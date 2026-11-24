@@ -21,6 +21,6 @@ export const replyKind = defineNotificationKind({
     })),
     next: waiting.next,
   }),
-  words: ({ facts }: { facts: ReplyFacts }) => ({ title: words.title(facts.names), detail: facts.message, kind: words.kind }),
+  words: ({ facts }: { facts: ReplyFacts }) => ({ title: words.title(facts.names), detail: facts.message, kind: words.kind, dismissed: words.dismissed(facts.names) }),
   opens: opensRecord,
 });

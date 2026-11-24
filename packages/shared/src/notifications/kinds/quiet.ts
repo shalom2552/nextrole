@@ -24,6 +24,11 @@ export const quietKind = defineNotificationKind({
     })),
     next: waiting.next,
   }),
-  words: ({ facts }: { facts: QuietFacts }, { today }) => ({ title: words.title(facts.names), detail: words.detail(daysSince(facts.since, today)), kind: words.kind }),
+  words: ({ facts }: { facts: QuietFacts }, { today }) => ({
+    title: words.title(facts.names),
+    detail: words.detail(daysSince(facts.since, today)),
+    kind: words.kind,
+    dismissed: words.dismissed(facts.names),
+  }),
   opens: opensRecord,
 });

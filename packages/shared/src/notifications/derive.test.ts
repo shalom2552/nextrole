@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { type Settings, settingDefinitions } from "../settings/settings.js";
-import { type DerivedNotification, deriveNotifications, type NotificationState, notificationList, notificationOpens, notificationWords } from "./derive.js";
+import { formatTime } from "../copy/format.js";
+import { type DerivedNotification, deriveNotifications, type NotificationState, notificationList, notificationOpens, notificationWhen, notificationWords } from "./derive.js";
 import { type NotificationFacts, type WaitingSubject, waitingNotices } from "./facts.js";
 
 const now = new Date("2026-11-23T12:00:00.000Z");
@@ -60,8 +61,32 @@ describe("Follow-Up due", () => {
   test("words the days overdue and the Follow-Up's note", () => {
     const words = notificationWords(one(facts([due])), { today });
     const { followUpDue } = copy.app.notifications;
-    expect(words).toEqual({ title: followUpDue.title("Meridian Insurance"), detail: `${followUpDue.overdue(1)}${copy.common.separator}Ask about the offer`, kind: followUpDue.kind });
+    expect(words).toEqual({
+      title: followUpDue.title("Meridian Insurance"),
+      detail: `${followUpDue.overdue(1)}${copy.common.separator}Ask about the offer`,
+      kind: followUpDue.kind,
+      dismissed: followUpDue.dismissed("Meridian Insurance"),
+    });
+    expect(words?.dismissed).toBe("Follow-up for “Meridian Insurance” dismissed");
     expect(notificationWords(one(facts([{ ...due, followUp: null }])), { today: "2026-11-22" })?.detail).toBe(followUpDue.dueToday);
+  });
+});
+
+describe("when a Notification happened", () => {
+  const dueAt = (at: string, timed: boolean) =>
+    one(facts([subject({ type: "contacts", id: lena, name: "Lena Hartmann", state: "followUpDue", cause: { at, interaction: null }, followUp: { at, timed, note: null } })]));
+  const { when } = copy.app.notifications;
+
+  test("is the time for a moment today, and Today for a Follow-Up on a day with no time", () => {
+    expect(notificationWhen(dueAt("2026-11-23T09:30:00.000Z", true), { today })).toBe(formatTime("2026-11-23T09:30:00.000Z"));
+    expect(notificationWhen(dueAt("2026-11-23T00:00:00.000Z", false), { today })).toBe(when.today);
+    const owed = one(facts([subject({ type: "contacts", id: mia, name: "Mia Schröder", state: "waitingOnMe", cause: { at: "2026-11-23T08:15:00.000Z", interaction: message } })]));
+    expect(notificationWhen(owed, { today })).toBe(formatTime("2026-11-23T08:15:00.000Z"));
+  });
+
+  test("on an earlier day is the day, with no time", () => {
+    expect(notificationWhen(dueAt("2026-11-22T09:30:00.000Z", true), { today })).toBe(when.yesterday);
+    expect(notificationWhen(dueAt("2026-11-22T00:00:00.000Z", false), { today })).toBe(when.yesterday);
   });
 });
 
@@ -76,6 +101,7 @@ describe("a reply owed", () => {
       title: copy.app.notifications.reply.title(["Mia Schröder"]),
       detail: "Message from Mia Schröder",
       kind: copy.app.notifications.reply.kind,
+      dismissed: copy.app.notifications.reply.dismissed(["Mia Schröder"]),
     });
   });
 
@@ -108,6 +134,7 @@ describe("a Quiet thread", () => {
       title: copy.app.notifications.quiet.title(["Mia Schröder"]),
       detail: copy.app.notifications.quiet.detail(22),
       kind: copy.app.notifications.quiet.kind,
+      dismissed: copy.app.notifications.quiet.dismissed(["Mia Schröder"]),
     });
   });
 

@@ -46,9 +46,10 @@ export const plannedKind = defineNotificationKind({
   },
   tally: ({ facts }) => (facts.passed ? "plannedPassed" : "planned"),
   words: ({ facts }: { facts: PlannedFacts }, { today }) => {
-    if (facts.passed) return { title: words.happened(facts.name), detail: words.plannedFor(dayWords(facts.startsAt, today, words.plannedDay), formatTime(facts.startsAt)), kind: words.kind };
     const time = formatTime(facts.startsAt);
-    return { title: facts.name, detail: localDay(facts.startsAt) === today ? words.startsAt(time) : words.startsTomorrow(time), kind: words.kind };
+    const said = { kind: words.kind, dismissed: words.dismissed(facts.name) };
+    if (facts.passed) return { title: words.happened(facts.name), detail: words.plannedFor(dayWords(facts.startsAt, today, words.plannedDay), time), ...said };
+    return { title: facts.name, detail: localDay(facts.startsAt) === today ? words.startsAt(time) : words.startsTomorrow(time), ...said };
   },
   opens: opensRecord,
 });

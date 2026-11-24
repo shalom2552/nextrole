@@ -40,7 +40,7 @@ test("a row keeps its description at a readable width, so values that do not fit
     const content = field.querySelector("[data-slot=field-content]")?.className.split(" ") ?? [];
     const control = field.querySelector("[data-setting-control]")?.className.split(" ") ?? [];
     expect(field.className.split(" ")).toContain("flex-wrap");
-    expect(content).toEqual(expect.arrayContaining(["basis-xs", "min-w-0"]));
+    expect(content).toEqual(expect.arrayContaining(["basis-setting-text", "min-w-0"]));
     expect(control).not.toEqual(expect.arrayContaining([expect.stringMatching(/^(grow|flex-1)$/)]));
     expect(control).toContain("max-w-full");
   }

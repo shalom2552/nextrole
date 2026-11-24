@@ -1,5 +1,6 @@
 import { type SelectSetting, settingDefinitions } from "@nextrole/shared";
 import { useEffect } from "react";
+import { storedValue, storeValue } from "@/lib/stored";
 import { useSettings } from "./api";
 
 const motion: SelectSetting = settingDefinitions.reduceMotion;
@@ -30,14 +31,14 @@ function applyMotion(choice: string) {
 }
 
 export function applyCachedMotion() {
-  setMotion(localStorage.getItem(storageKey) ?? motion.default, window.matchMedia(query).matches);
+  setMotion(storedValue(storageKey) ?? motion.default, window.matchMedia(query).matches);
 }
 
 export function MotionSync() {
   const choice = useSettings().data?.reduceMotion;
   useEffect(() => {
     if (!choice) return undefined;
-    localStorage.setItem(storageKey, choice);
+    storeValue(storageKey, choice);
     return applyMotion(choice);
   }, [choice]);
   return null;

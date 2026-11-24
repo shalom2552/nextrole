@@ -201,14 +201,14 @@ function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }
   return (
     <Breadcrumb className="min-w-0">
       <BreadcrumbList className="flex-nowrap gap-inline text-crumb">
-        <BreadcrumbItem className="shrink-0">
+        <BreadcrumbItem className="shrink-0 max-md:hidden">
           <BreadcrumbLink asChild className="rounded-item text-muted-foreground">
             <Link to={parent.to} search={left.search} onClick={stepBack}>
               {parent.label}
             </Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
-        <BreadcrumbSeparator className="shrink-0 text-faint">
+        <BreadcrumbSeparator className="shrink-0 text-faint max-md:hidden">
           <ChevronRightIcon />
         </BreadcrumbSeparator>
         <BreadcrumbItem className="min-w-0">

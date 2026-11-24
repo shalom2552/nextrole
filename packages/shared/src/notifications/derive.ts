@@ -1,4 +1,4 @@
-import { copy } from "../copy/index.js";
+import { copy, formatTime } from "../copy/index.js";
 import type { NotificationFacts } from "./facts.js";
 import { type DeriveContext, dayWords, type NotificationDraft, type NotificationKind, type NotificationWords, type Tallied, type WordsContext } from "./kind.js";
 import { type NotificationKindSlug, notificationKinds } from "./registry.js";
@@ -88,6 +88,8 @@ export function notificationOpens(notification: DerivedNotification): { to: stri
   return kindOf(notification.kind)?.opens(notification) ?? null;
 }
 
-export function notificationWhen({ at }: Pick<DerivedNotification, "at">, { today }: WordsContext): string {
-  return dayWords(at, today, copy.app.notifications.when);
+export function notificationWhen(notification: DerivedNotification, { today }: WordsContext): string {
+  const { when } = copy.app.notifications;
+  const moment = !kindOf(notification.kind)?.dayOnly?.(notification);
+  return dayWords(notification.at, today, { ...when, today: moment ? formatTime(notification.at) : when.today });
 }

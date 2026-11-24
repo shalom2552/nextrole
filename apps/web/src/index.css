@@ -28,13 +28,22 @@
 
 @media (hover: hover) {
     [data-slot="notification-controls"] {
+        --notification-reach: calc((var(--spacing-control-sm) - var(--spacing-icon)) / 2);
         position: absolute;
-        inset-inline-end: 0;
-        top: calc(var(--spacing-linked-row-y) + (var(--text-row-title--line-height) - var(--spacing-control-sm)) / 2);
+        inset-inline-end: calc(var(--bleed) + var(--spacing-picker-item-x) - var(--notification-reach));
+        padding-inline-end: 0;
+        top: calc(var(--spacing-inbox-row-y) + (var(--text-row-title--line-height) - var(--spacing-control-sm)) / 2);
+    }
+    [data-slot="notification-when"] {
+        min-inline-size: calc(2 * var(--spacing-control-sm) - (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
     }
     [data-slot="notification-row"]:is(:hover, :focus-within) [data-slot="notification-when"] {
         visibility: hidden;
     }
+}
+
+[data-slot="notification-row"][data-unread]:is(:hover, :has(> :first-child:focus-visible)) {
+    background-image: linear-gradient(var(--primary-tint), var(--primary-tint));
 }
 
 @utility unseen {
@@ -159,6 +168,7 @@
     --spacing-setting-row: 3rem;
     --spacing-setting-row-y: calc((var(--spacing-setting-row) - var(--spacing-control) - var(--spacing-hairline)) / 2);
     --spacing-setting-label: 8rem;
+    --spacing-setting-text: 20rem;
     --spacing-option-row: 2.625rem;
     --spacing-option-row-y: 0.25rem;
     --spacing-option-row-x: calc(var(--spacing-card) - (var(--spacing-option-handle) - var(--spacing-icon)) / 2);
@@ -233,6 +243,9 @@
     --spacing-filter-menu: 17.5rem;
     --spacing-inbox: 25rem;
     --spacing-inbox-height: 35rem;
+    --spacing-inbox-row-y: 0.625rem;
+    --spacing-inbox-skeleton-title: 0.625rem;
+    --spacing-inbox-skeleton-detail: 0.5rem;
     --spacing-filter-label: 60%;
     --spacing-scroll-fade: 1.5rem;
     --spacing-cue: 0.375rem;
@@ -1902,6 +1915,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --color-panel-tint: var(--panel-tint);
     --color-primary-ink: var(--primary-ink);
     --color-primary-tint: var(--primary-tint);
+    --color-on-tint-muted: var(--on-tint-muted);
     --color-surface-2: var(--surface-2);
     --color-rule-strong: var(--rule-strong);
     --color-option-tint: color-mix(in oklch, var(--option-color) 18%, transparent);
@@ -1979,6 +1993,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --primary-hover: oklch(from var(--primary) calc(l + 0.06 - 0.12 * clamp(0, (l - 0.5) * 1000, 1)) c h);
     --primary-ink: oklch(from var(--primary) min(l, 0.5) c h);
     --primary-tint: oklch(from var(--primary-ink) l c h / 0.11);
+    --on-tint-muted: var(--muted-foreground);
     --ring: oklch(from var(--primary-ink) calc(l + (1 - l) * 0.2) c h);
     --focus-field: 0 0 0 calc(var(--spacing-focus-outline) - var(--spacing-hairline)) var(--ring);
 }
@@ -2033,6 +2048,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
 .dark {
     --primary-ink: oklch(from var(--primary) max(l, 0.75) c h);
     --primary-tint: oklch(from var(--primary-ink) l c h / 0.15);
+    --on-tint-muted: color-mix(in oklab, var(--muted-foreground) 45%, var(--foreground));
     --ring: oklch(from var(--primary-ink) calc(l * 0.8) c h);
 }
 

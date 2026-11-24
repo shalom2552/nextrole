@@ -30,7 +30,7 @@ afterEach(() => {
 
 const followUpDue = (n: number, name: string, read: boolean): Notification => {
   const at = new Date(Date.now() - hourMs).toISOString();
-  return { key: `followUpDue:contacts:${testId(n)}`, kind: "followUpDue", cause: at, at, record: { type: "contacts", id: testId(n) }, facts: { name, note: null }, read };
+  return { key: `followUpDue:contacts:${testId(n)}`, kind: "followUpDue", cause: at, at, record: { type: "contacts", id: testId(n) }, facts: { name, note: null, timed: true }, read };
 };
 
 const listOf = (notifications: Notification[], counts: Partial<NotificationList> = {}): NotificationList => ({
@@ -71,8 +71,14 @@ const named = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "
 
 const rows = (panel: HTMLElement) => [...panel.querySelectorAll('[data-slot="notification-row"]')];
 
-test("the tabs count every Notification and every unread one, not only those listed, and the list says more exist", async () => {
-  serveLists(listOf([followUpDue(1, "Lena Hartmann", false), followUpDue(2, "Amit Levi", true)], { total: 140, unread: 120 }));
+test("the tabs count every Notification and every unread one, the Unread tab lists unread ones the All list leaves out, and each list says more exist", async () => {
+  const counts = { total: 140, unread: 120 };
+  const reads = vi.fn(async (url: string) => {
+    if (!url.startsWith("/api/notifications?")) return Response.json([]);
+    if (url.includes("unread=true")) return Response.json(listOf([followUpDue(1, "Lena Hartmann", false), followUpDue(3, "Noa Cohen", false)], counts));
+    return Response.json(listOf([followUpDue(1, "Lena Hartmann", false), followUpDue(2, "Amit Levi", true)], counts));
+  });
+  vi.stubGlobal("fetch", reads);
   await renderShell();
   const panel = await openInbox(120);
 
@@ -81,9 +87,10 @@ test("the tabs count every Notification and every unread one, not only those lis
   expect(within(panel).getByText(words.more(2, 140))).toBeDefined();
 
   fireEvent.click(within(panel).getByRole("radio", { name: words.unreadTab(120) }));
-  expect(rows(panel)).toHaveLength(1);
-  expect(within(panel).getByText(words.followUpDue.title("Lena Hartmann"))).toBeDefined();
-  expect(within(panel).getByText(words.more(1, 120))).toBeDefined();
+  expect(await within(panel).findByText(words.followUpDue.title("Noa Cohen"))).toBeDefined();
+  expect(rows(panel)).toHaveLength(2);
+  expect(within(panel).queryByText(words.followUpDue.title("Amit Levi"))).toBeNull();
+  expect(within(panel).getByText(words.more(2, 120))).toBeDefined();
 });
 
 test("each tab says when it is empty, and no more line shows when every Notification is listed", async () => {
@@ -148,9 +155,14 @@ const interaction = (n: number, values: EntityRecord["values"], updatedAt: strin
   updatedAt,
 });
 
-function serveRecords(records: Record<string, EntityRecord[]>) {
+function serveRecords(records: Record<string, EntityRecord[]>, settings: Record<string, unknown> = {}) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
-  serve({ records: { contacts: [], organizations: [], applications: [], interactions: [], ...records }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists, settings: { notifyDigest: false } });
+  serve({
+    records: { contacts: [], organizations: [], applications: [], interactions: [], ...records },
+    fallback: fakeViewsApi([], lists.fetch).fetch,
+    lists: lists.lists,
+    settings: { notifyDigest: false, ...settings },
+  });
 }
 
 async function openInboxOnContacts(unread: number) {
@@ -178,7 +190,7 @@ test("pressing a row opens its record, closes the inbox and marks that Notificat
   expect(await screen.findByRole("button", { name: words.named(0) })).toBeDefined();
 });
 
-test("a planned Interaction shows before it starts, then asks whether it happened, and both open it", async () => {
+test("a planned Interaction shows before it starts, then asks whether it happened with It Happened in place of Dismiss, and both open it", async () => {
   const lena = contact(1, "Lena Hartmann");
   const earlier = new Date(Date.now() - 2 * 86_400_000).toISOString();
   const soon = interaction(10, { occurredAt: new Date(Date.now() + 30 * 60_000).toISOString(), contacts: [lena.id] }, earlier);
@@ -189,6 +201,8 @@ test("a planned Interaction shows before it starts, then asks whether it happene
   const callName = copy.records.interactions.name("call", "outgoing", ["Lena Hartmann"]);
   const meetingName = copy.records.interactions.name("meeting", "outgoing", ["Lena Hartmann"]);
   expect(await within(panel).findByText(callName)).toBeDefined();
+  expect(within(rowOf(panel, callName)).getByRole("button", { name: words.dismiss })).toBeDefined();
+  expect(within(rowOf(panel, words.planned.happened(meetingName))).getByRole("button", { name: words.itHappened })).toBeDefined();
   fireEvent.click(within(panel).getByRole("link", { name: named(words.planned.happened(meetingName)) }));
 
   expect(await screen.findByRole("heading", { level: 1, name: meetingName })).toBeDefined();
@@ -225,7 +239,8 @@ test("Mark All Read marks every Notification on the server, then waits for somet
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
   const panel = await openInboxOnContacts(2);
   const markAll = await within(panel).findByRole("button", { name: words.markAllRead });
-  expect(markAll).toHaveProperty("disabled", false);
+  expect(markAll.getAttribute("aria-disabled")).toBeNull();
+  markAll.focus();
 
   fireEvent.click(markAll);
 
@@ -233,7 +248,11 @@ test("Mark All Read marks every Notification on the server, then waits for somet
   expect(stateWrites().at(-1)).toMatchObject({ all: true, read: true });
   expect(stateWrites().at(-1)).not.toHaveProperty("items");
   expect(within(panel).getByRole("radio", { name: words.unreadTab(0) })).toBeDefined();
-  expect(within(panel).getByRole("button", { name: words.markAllRead })).toHaveProperty("disabled", true);
+  expect(markAll.getAttribute("aria-disabled")).toBe("true");
+  expect(document.activeElement).toBe(markAll);
+
+  fireEvent.click(markAll);
+  expect(stateWrites()).toHaveLength(1);
 });
 
 test("Dismiss takes the row out at once with Undo, and Undo brings it back as read as it was", async () => {
@@ -253,7 +272,7 @@ test("Dismiss takes the row out at once with Undo, and Undo brings it back as re
   expect(stateWrites().at(-1)).not.toHaveProperty("read");
   expect(within(panel).getByRole("radio", { name: words.all(2) })).toBeDefined();
   expect(document.activeElement).toBe(within(panel).getByRole("link", { name: named(words.followUpDue.title("Amit Levi")) }));
-  const toast = await screen.findByText(words.dismissed);
+  const toast = await screen.findByText(words.followUpDue.dismissed("Lena Hartmann"));
 
   fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
 
@@ -331,6 +350,96 @@ test("a failed change keeps the list as the server has it and says what failed",
 
   expect(await screen.findByText(named(words.dismissError))).toBeDefined();
   expect(within(panel).getByText(lena)).toBeDefined();
-  expect(screen.queryByText(words.dismissed)).toBeNull();
+  expect(screen.queryByText(words.followUpDue.dismissed("Lena Hartmann"))).toBeNull();
   expect(screen.getByRole("button", { name: words.named(1) })).toBeDefined();
+});
+
+test("an Undo the server could not carry out says so", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const panel = await openInboxOnContacts(2);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
+  const toast = await screen.findByText(words.followUpDue.dismissed("Lena Hartmann"));
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url !== "/api/notifications/state") return served(url, init);
+    await served(url, { ...init, body: JSON.stringify({ ...JSON.parse(String(init?.body)), items: [{ key: "gone", cause: "gone" }] }) });
+    return served(`/api/notifications?timeZone=UTC`).then(async (answer) => Response.json({ data: await answer.json(), change: null }));
+  });
+
+  fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
+
+  expect(await screen.findByText(named(copy.app.undo.error))).toBeDefined();
+  expect(within(panel).queryByText(lena)).toBeNull();
+});
+
+test("a dismiss the server skipped keeps its row and says nothing was dismissed", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  const panel = await openInboxOnContacts(1);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+  const served = globalThis.fetch;
+  let posted = 0;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url !== "/api/notifications/state") return served(url, init);
+    posted += 1;
+    return served(`/api/notifications?timeZone=UTC`).then(async (answer) => Response.json({ data: await answer.json(), change: null }));
+  });
+
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
+
+  await waitFor(() => expect(posted).toBe(1));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(within(panel).getByText(lena)).toBeDefined();
+  expect(screen.queryByText(words.followUpDue.dismissed("Lena Hartmann"))).toBeNull();
+});
+
+test("the Unread tab reads unread ones again after a change, and a row read there leaves at once", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const served = globalThis.fetch;
+  const calls = vi.fn((url: string, init?: RequestInit) => served(url, init));
+  vi.stubGlobal("fetch", calls);
+  const unreadReads = () => calls.mock.calls.filter(([url]) => url.startsWith("/api/notifications?") && url.includes("unread=true")).length;
+  const panel = await openInboxOnContacts(2);
+  fireEvent.click(await within(panel).findByRole("radio", { name: words.unreadTab(2) }));
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+  const before = unreadReads();
+
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markRead }));
+
+  await waitFor(() => expect(within(panel).queryByText(lena)).toBeNull());
+  await waitFor(() => expect(unreadReads()).toBeGreaterThan(before));
+  expect(rows(panel)).toHaveLength(1);
+});
+
+test("a status by the bell says the unread count when it goes up, and not on load", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  const panel = await openInboxOnContacts(1);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+  const said = (text: string) => document.querySelector('[data-slot="notifications-said"][aria-live="polite"]')?.textContent === text;
+  expect(said(words.named(1))).toBe(false);
+
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markRead }));
+  await screen.findByRole("button", { name: words.named(0) });
+  fireEvent.click(await within(rowOf(panel, lena)).findByRole("button", { name: words.markUnread }));
+
+  await waitFor(() => expect(said(words.named(1))).toBe(true));
+});
+
+test("the digest opens nothing: pressing it marks it read and keeps the inbox open", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] }, { notifyDigest: true, digestTime: "00:00" });
+  const panel = await openInboxOnContacts(2);
+  const digest = await within(panel).findByRole("button", { name: named(words.digest.title) });
+  expect(within(panel).queryByRole("link", { name: named(words.digest.title) })).toBeNull();
+
+  fireEvent.click(digest);
+
+  await waitFor(() => expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: "digest" }], read: true }));
+  expect(await screen.findByRole("button", { name: words.named(1) })).toBeDefined();
+  expect(screen.getByRole("dialog", { name: words.title })).toBeDefined();
+  expect(screen.getByRole("heading", { level: 1, name: copy.terms.contact.title.many })).toBeDefined();
+  expect(within(panel).getByText(words.digest.title)).toBeDefined();
 });

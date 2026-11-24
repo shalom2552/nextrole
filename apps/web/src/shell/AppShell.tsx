@@ -2,6 +2,7 @@ import { copy } from "@nextrole/shared";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { BriefcaseBusinessIcon } from "lucide-react";
 import { type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { storedValue, storeValue } from "@/lib/stored";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { mainColumnSelector, pageScrollerProps } from "@/components/page-scroller";
@@ -55,14 +56,14 @@ const collapsedKey = "sidebarCollapsed";
 const bell = <NotificationsBell />;
 
 function ShellSidebarProvider({ full, children }: { full: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(() => localStorage.getItem(collapsedKey) !== "true");
+  const [open, setOpen] = useState(() => storedValue(collapsedKey) !== "true");
   return (
     <SidebarProvider
       open={full && open}
       onOpenChange={(next) => {
         if (!full) return;
         setOpen(next);
-        localStorage.setItem(collapsedKey, String(!next));
+        storeValue(collapsedKey, String(!next));
       }}
       className="pr-safe-right pl-safe-left md:h-svh"
       style={sidebarWidths}

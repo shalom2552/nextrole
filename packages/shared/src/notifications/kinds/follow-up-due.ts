@@ -5,6 +5,7 @@ import { defineNotificationKind, opensRecord } from "../kind.js";
 export interface FollowUpDueFacts {
   name: string;
   note: string | null;
+  timed: boolean;
 }
 
 const words = copy.app.notifications.followUpDue;
@@ -15,7 +16,7 @@ export const followUpDueKind = defineNotificationKind({
   derive: ({ waiting }) => ({
     drafts: waiting.subjects.flatMap(({ type, id, state, cause, name, followUp }) =>
       state === "followUpDue"
-        ? [{ key: `followUpDue:${type}:${id}`, cause: cause.at, at: cause.at, record: { type, id }, facts: { name, note: followUp?.note ?? null } }]
+        ? [{ key: `followUpDue:${type}:${id}`, cause: cause.at, at: cause.at, record: { type, id }, facts: { name, note: followUp?.note ?? null, timed: followUp?.timed ?? false } }]
         : [],
     ),
     next: waiting.next,
@@ -23,7 +24,13 @@ export const followUpDueKind = defineNotificationKind({
   words: ({ at, facts }: { at: string; facts: FollowUpDueFacts }, { today }) => {
     const days = daysSince(at, today);
     const due = days === 0 ? words.dueToday : words.overdue(days);
-    return { title: words.title(facts.name), detail: facts.note ? `${due}${copy.common.separator}${facts.note}` : due, kind: words.kind };
+    return {
+      title: words.title(facts.name),
+      detail: facts.note ? `${due}${copy.common.separator}${facts.note}` : due,
+      kind: words.kind,
+      dismissed: words.dismissed(facts.name),
+    };
   },
+  dayOnly: ({ facts }) => !facts.timed,
   opens: opensRecord,
 });

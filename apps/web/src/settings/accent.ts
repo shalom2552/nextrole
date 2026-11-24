@@ -1,5 +1,6 @@
 import { settingDefinitions, type Swatch, type SwatchSetting } from "@nextrole/shared";
 import { useEffect } from "react";
+import { storedValue, storeValue } from "@/lib/stored";
 import { documentTheme } from "../theme";
 import { useSettings } from "./api";
 
@@ -19,14 +20,14 @@ function applyAccent(key: string) {
 }
 
 export function applyCachedAccent() {
-  applyAccent(localStorage.getItem(storageKey) ?? accent.default);
+  applyAccent(storedValue(storageKey) ?? accent.default);
 }
 
 export function AccentSync() {
   const key = useSettings().data?.accentColor;
   useEffect(() => {
     if (!key) return;
-    localStorage.setItem(storageKey, key);
+    storeValue(storageKey, key);
     applyAccent(key);
   }, [key]);
   return null;

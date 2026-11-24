@@ -2,9 +2,13 @@ import { common } from "./common.js";
 import { capitalized, count, list, plural, quote } from "./format.js";
 import { terms } from "./terms.js";
 
-const { color, followUp, interaction, pipeline, quiet, stage, waitingOnThem } = terms;
+const { color, followUp, interaction, pipeline, quiet, stage } = terms;
 
 const appName = "NextRole";
+
+const quietAfter = `${quiet.title} After`;
+
+const digestTime = "Digest Time";
 
 export const app = {
   appName,
@@ -81,17 +85,17 @@ export const app = {
       description: "Changes within this time merge into one history entry. 0 turns it off.",
     },
     quietDays: {
-      label: `${terms.quiet.title} After`,
+      label: quietAfter,
       description: `${capitalized(terms.waitingOnThem.sentence)} turns to ${terms.quiet.sentence} after this many days with nothing new.`,
     },
     reminders: {
       title: "Reminders",
-      digest: { label: "Daily Digest", description: "What needs you today, once a day at the digest time." },
+      digest: { label: "Daily Digest", description: `A summary of what needs you, from ${digestTime} each day.` },
       followUpDue: { label: `${followUp.title.many} Due`, description: `When a ${followUp.sentence.one} date arrives.` },
-      quiet: { label: `Gone ${quiet.title}`, description: `When ${waitingOnThem.sentence} turns to ${quiet.sentence}.` },
+      quiet: { label: `Went ${quiet.title}`, description: `When someone you’re waiting on hasn’t replied in ${quietAfter} days.` },
       reply: { label: "Replies Owed", description: "When someone is waiting on your reply." },
       planned: { label: `Planned ${interaction.title.many}`, description: `Before each planned ${interaction.sentence.one} starts.` },
-      digestTime: { label: "Digest Time" },
+      digestTime: { label: digestTime },
       reminderLead: {
         label: "Remind Me Before",
         description: `How long before a planned ${interaction.sentence.one} starts.`,
@@ -122,7 +126,7 @@ export const app = {
     markUnread: "Mark as Unread",
     dismiss: "Dismiss",
     markAllRead: "Mark All Read",
-    dismissed: "Notification dismissed",
+    itHappened: "It Happened",
     markReadError: "Couldn’t mark the notification as read.",
     markUnreadError: "Couldn’t mark the notification as unread.",
     dismissError: "Couldn’t dismiss the notification.",
@@ -133,12 +137,18 @@ export const app = {
       dueToday: "Due today",
       overdue: (days: number) => `${count(days, common.days)} overdue`,
       kind: followUp.title.one,
+      dismissed: (name: string) => `${capitalized(followUp.sentence.one)} for ${quote(name)} dismissed`,
     },
-    reply: { title: (names: readonly string[]) => `Reply to ${list(names, "and")}`, kind: "Reply" },
+    reply: {
+      title: (names: readonly string[]) => `Reply to ${list(names, "and")}`,
+      kind: "Reply",
+      dismissed: (names: readonly string[]) => `Reply owed to ${quote(list(names, "and"))} dismissed`,
+    },
     quiet: {
       title: (names: readonly string[]) => `${list(names, "and")} Went ${quiet.title}`,
       detail: (days: number) => `No reply in ${count(days, common.days)}`,
       kind: quiet.title,
+      dismissed: (names: readonly string[]) => `${capitalized(quiet.sentence)} thread with ${quote(list(names, "and"))} dismissed`,
     },
     planned: {
       startsAt: (time: string) => `Starts at ${time}`,
@@ -147,6 +157,7 @@ export const app = {
       plannedFor: (day: string, time: string) => `Planned for ${day} at ${time}`,
       plannedDay: { today: "today", yesterday: "yesterday" },
       kind: "Planned",
+      dismissed: (name: string) => `Reminder for ${quote(name)} dismissed`,
     },
     digest: {
       title: "Today’s Digest",
@@ -158,6 +169,7 @@ export const app = {
         plannedPassed: (n: number) => `${count(n, interaction.sentence)} to confirm`,
       },
       kind: "Digest",
+      dismissed: "Today’s digest dismissed",
     },
   },
 } as const;

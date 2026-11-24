@@ -20,6 +20,7 @@ beforeEach(() => serveInbox(0));
 afterEach(() => {
   window.innerWidth = startWidth;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   localStorage.clear();
 });
 
@@ -106,6 +107,19 @@ test("a collapsed sidebar stays collapsed after a reload", async () => {
 
   await renderAppAt(1280);
   expect(sidebarState()).toBe("expanded");
+});
+
+test("blocked storage leaves the shell up and the toggle working", async () => {
+  const blocked = () => {
+    throw new DOMException("blocked", "SecurityError");
+  };
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
+  await renderAppAt(1280);
+
+  expect(sidebarState()).toBe("expanded");
+  fireEvent.click(screen.getByRole("button", { name: copy.app.nav.hideSidebar }));
+  expect(sidebarState()).toBe("collapsed");
 });
 
 test("the rail below lg leaves the stored choice alone", async () => {

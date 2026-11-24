@@ -66,6 +66,15 @@ test("before the first render, the cached choice applies, and with none the syst
   expect(reduced()).toBe(false);
 });
 
+test("blocked storage falls back to the system's preference instead of throwing", () => {
+  fakeSystemMotion(true);
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new DOMException("blocked", "SecurityError");
+  });
+  applyCachedMotion();
+  expect(reduced()).toBe(true);
+});
+
 test("System follows the preference as it changes, caches the choice, and stops listening when unmounted", async () => {
   const system = fakeSystemMotion(false);
   const { unmount } = renderSync();

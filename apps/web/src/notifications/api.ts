@@ -1,18 +1,24 @@
 import { copy, type Notification, type NotificationList, type Written } from "@nextrole/shared";
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, browserTimeZone } from "../api/client";
 import { notificationsKey } from "../api/keys";
 import { useRefetchAt } from "../entities/use-refetch-when-due";
 import { useUndoableMutation } from "../undo/undo";
 
+const unreadKey = [...notificationsKey, "unread"];
+
+const listPath = (unread: boolean) => `/api/notifications?timeZone=${encodeURIComponent(browserTimeZone())}${unread ? "&unread=true" : ""}`;
+
 export function useNotifications() {
-  const query = useQuery({
-    queryKey: notificationsKey,
-    queryFn: () => apiRequest<NotificationList>(`/api/notifications?timeZone=${encodeURIComponent(browserTimeZone())}`),
-  });
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: notificationsKey, queryFn: () => apiRequest<NotificationList>(listPath(false)) });
   const next = query.data?.next;
-  useRefetchAt(typeof next === "string" ? Date.parse(next) : null, query.refetch);
+  useRefetchAt(typeof next === "string" ? Date.parse(next) : null, () => queryClient.invalidateQueries({ queryKey: notificationsKey }));
   return query;
+}
+
+export function useUnreadNotifications() {
+  return useQuery({ queryKey: unreadKey, queryFn: () => apiRequest<NotificationList>(listPath(true)) });
 }
 
 type Flags = { read: boolean; dismissed?: never } | { dismissed: boolean; read?: never };
@@ -27,6 +33,12 @@ function failed({ read, dismissed, all }: NotificationStateChange): string {
   return read ? words.markReadError : words.markUnreadError;
 }
 
+function leaveUnread(queryClient: QueryClient, list: NotificationList, { items, all, read, dismissed }: NotificationStateChange) {
+  if (!read && !dismissed) return;
+  const left = new Set(items?.map((item) => item.key));
+  queryClient.setQueryData<NotificationList>(unreadKey, (unread) => unread && { ...list, notifications: all ? [] : unread.notifications.filter((notification) => !left.has(notification.key)) });
+}
+
 export function useNotificationState() {
   return useUndoableMutation({
     mutationFn: ({ items, all, ...flags }: NotificationStateChange) =>
@@ -34,8 +46,11 @@ export function useNotificationState() {
         method: "POST",
         body: { timeZone: browserTimeZone(), ...(all ? { all } : { items: items.map(({ key, cause }) => ({ key, cause })) }), ...flags },
       }),
-    cache: (queryClient, list) => queryClient.setQueryData(notificationsKey, list),
-    refetch: [],
+    cache: (queryClient, list, change) => {
+      queryClient.setQueryData(notificationsKey, list);
+      leaveUnread(queryClient, list, change);
+    },
+    refetch: [unreadKey],
     errorToast: failed,
   });
 }

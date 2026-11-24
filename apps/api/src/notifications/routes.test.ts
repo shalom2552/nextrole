@@ -108,7 +108,7 @@ test("a Follow-Up shows once it comes due, with its note, and the answer says wh
     cause: iso(23, 15),
     at: iso(23, 15),
     record: { type: "contacts", id: lena },
-    facts: { name: "Lena Hartmann", note: "Ask about the offer" },
+    facts: { name: "Lena Hartmann", note: "Ask about the offer", timed: true },
     read: false,
   });
 });

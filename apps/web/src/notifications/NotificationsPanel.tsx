@@ -1,4 +1,4 @@
-import { copy, type Notification, type NotificationList } from "@nextrole/shared";
+import { copy, type Notification, type NotificationList, notificationOpens, notificationWords } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { BellIcon, CheckCheckIcon, SettingsIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -13,8 +13,8 @@ import { useToday } from "../hooks/use-today";
 import { SubViewHeader } from "../lists/SubViews";
 import { settingsLayout } from "../settings/layout";
 import { settingsSectionPath } from "../settings/SettingsPage";
-import { showUndoToast } from "../undo/undo";
-import { useNotificationState } from "./api";
+import { refocusIfLost, showMessageToast, showUndoToast } from "../undo/undo";
+import { useNotificationState, useUnreadNotifications } from "./api";
 import { NotificationRow } from "./NotificationRow";
 
 type Tab = "all" | "unread";
@@ -22,6 +22,10 @@ type Tab = "all" | "unread";
 const words = copy.app.notifications;
 
 const remindersPath = settingsSectionPath(settingsLayout.find((section) => section.id === "reminders") ?? settingsLayout[0]);
+
+const rowPress = (key: string) => `[data-key="${CSS.escape(key)}"] > :first-child`;
+
+const lists = (list: NotificationList, { key, cause }: Notification) => list.notifications.some((listed) => listed.key === key && listed.cause === cause);
 
 interface NotificationsPanelProps {
   query: LoadingQuery<NotificationList>;
@@ -33,11 +37,15 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const [tab, setTab] = useState<Tab>("all");
   const today = useToday();
   const state = useNotificationState();
+  const unreadQuery = useUnreadNotifications();
   const list = query.data;
+  const shownQuery = tab === "all" ? query : unreadQuery;
+  const shown = shownQuery.data?.notifications ?? [];
   const rowsRef = useRef<HTMLUListElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const leaving = useRef<{ key: string; index: number } | null>(null);
-  const shown = list ? (tab === "all" ? list.notifications : list.notifications.filter((notification) => !notification.read)) : [];
+  const markingAll = useRef(false);
+  const noneUnread = !list || list.unread === 0;
 
   useLayoutEffect(() => {
     const left = leaving.current;
@@ -45,8 +53,8 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
     leaving.current = null;
     const active = document.activeElement;
     if (active && active !== document.body && active.isConnected) return;
-    const links = rowsRef.current?.querySelectorAll<HTMLElement>("[data-slot=notification-row] > a");
-    const next = links?.[Math.min(left.index, links.length - 1)];
+    const presses = rowsRef.current?.querySelectorAll<HTMLElement>("[data-slot=notification-row] > :first-child");
+    const next = presses?.[Math.min(left.index, presses.length - 1)];
     (next ?? tabsRef.current?.querySelector<HTMLElement>("[data-state=checked]"))?.focus();
   });
 
@@ -57,29 +65,47 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
     leaving.current = null;
   };
   const open = (notification: Notification) => {
-    if (!notification.read) state.mutate({ items: [notification], read: true });
-    close();
+    const opens = notificationOpens(notification) !== null;
+    if (!notification.read) {
+      if (!opens && tab === "unread") leave(notification);
+      state.mutateAsync({ items: [notification], read: true }).catch(stay);
+    }
+    if (opens) close();
   };
   const toggleRead = (notification: Notification) => {
     if (tab === "unread") leave(notification);
     state.mutateAsync({ items: [notification], read: !notification.read }).catch(stay);
   };
   const dismiss = (notification: Notification) => {
+    const said = notificationWords(notification, { today })?.dismissed;
     leave(notification);
     state
       .mutateAsync({ items: [notification], dismissed: true })
-      .then(() => showUndoToast(words.dismissed, () => restore(notification)))
+      .then(({ data }) => {
+        if (data.notifications.some((listed) => listed.key === notification.key)) return stay();
+        if (said) showUndoToast(said, () => restore(notification));
+      })
       .catch(stay);
   };
   const restore = (notification: Notification) => {
+    const before = query.data?.total ?? 0;
     state
       .mutateAsync({ items: [notification], dismissed: false })
-      .then(() => {
-        const active = document.activeElement;
-        if (active && active !== document.body && !active.closest("[data-sonner-toaster]")) return;
-        rowsRef.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(notification.key)}"] > a`)?.focus();
+      .then(({ data }) => {
+        if (!lists(data, notification) && data.total <= before) return showMessageToast(copy.app.undo.error);
+        refocusIfLost(rowsRef.current?.querySelector(rowPress(notification.key)));
       })
       .catch(() => {});
+  };
+  const markAllRead = () => {
+    if (noneUnread || markingAll.current) return;
+    markingAll.current = true;
+    void state
+      .mutateAsync({ all: true, read: true })
+      .catch(() => {})
+      .finally(() => {
+        markingAll.current = false;
+      });
   };
 
   return (
@@ -89,32 +115,31 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
         action={
           list && (
             <div ref={tabsRef} className="contents">
-            <SegmentedControl<Tab>
-              label={words.show}
-              options={[
-                { value: "all", label: words.all(list.total) },
-                { value: "unread", label: words.unreadTab(list.unread) },
-              ]}
-              value={tab}
-              onChange={setTab}
-            />
+              <SegmentedControl<Tab>
+                label={words.show}
+                options={[
+                  { value: "all", label: words.all(list.total) },
+                  { value: "unread", label: words.unreadTab(list.unread) },
+                ]}
+                value={tab}
+                onChange={setTab}
+              />
             </div>
           )
         }
       />
       <div className="flex min-h-0 flex-1 flex-col">
-        <Loaded query={query} title={words.loadError} loading={<Loading />}>
+        <Loaded query={shownQuery} title={words.loadError} loading={<Loading />}>
           {(loaded) => {
-            const rows = shown;
             const total = tab === "all" ? loaded.total : loaded.unread;
             if (total === 0) {
               const empty = tab === "all" ? words.empty : words.emptyUnread;
               return <EmptyState icon={tab === "all" ? BellIcon : CheckCheckIcon} title={empty.title} description={empty.description} />;
             }
             return (
-              <MenuScroller>
-                <ul ref={rowsRef} className="flex flex-col gap-rows">
-                  {rows.map((notification) => (
+              <MenuScroller className={listBleed}>
+                <ul ref={rowsRef} className="flex flex-col">
+                  {shown.map((notification) => (
                     <NotificationRow
                       key={notification.key}
                       notification={notification}
@@ -126,7 +151,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
                     />
                   ))}
                 </ul>
-                {total > rows.length && <p className="shrink-0 px-picker-item-x py-picker-x text-menu-note text-faint">{words.more(rows.length, total)}</p>}
+                {total > shown.length && <p className="shrink-0 px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-picker-x text-menu-note text-faint">{words.more(shown.length, total)}</p>}
               </MenuScroller>
             );
           }}
@@ -134,7 +159,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
       </div>
       <MenuRule />
       <div className="flex shrink-0 justify-between">
-        <button type="button" disabled={!list || list.unread === 0} onClick={() => state.mutate({ all: true, read: true })} className={cn(pickerRow(touch), "w-auto disabled:pointer-events-none disabled:opacity-disabled")}>
+        <button type="button" aria-disabled={noneUnread || undefined} onClick={markAllRead} className={cn(pickerRow(touch), "w-auto aria-disabled:cursor-default aria-disabled:opacity-disabled aria-disabled:hover:bg-transparent")}>
           <CheckCheckIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
           <span className="min-w-0 truncate">{words.markAllRead}</span>
         </button>
@@ -147,13 +172,28 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   );
 }
 
-const loadingRows = ["first", "second", "third"];
+const listBleed = "[--bleed:var(--picker-x,var(--spacing-menu-pad))] -mx-(--bleed) -mt-menu-pad";
+
+const loadingRows = ["first", "second", "third", "fourth", "fifth", "sixth"];
 
 function Loading() {
   return (
-    <div role="status" aria-label={copy.common.loadingLabel} className="flex flex-col gap-rows px-picker-item-x py-linked-row-y">
+    <div role="status" aria-label={copy.common.loadingLabel} className={cn("flex flex-col", listBleed)}>
       {loadingRows.map((row) => (
-        <Skeleton key={row} className="h-loading-row w-full" />
+        <div key={row} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-option-columns border-b px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-inbox-row-y">
+          <Skeleton className="size-avatar rounded-full" />
+          <div className="flex flex-col">
+            <div className="flex h-(--text-row-title--line-height) items-center">
+              <Skeleton className="h-inbox-skeleton-title w-loading-name max-w-full" />
+            </div>
+            <div className="flex h-(--text-caption--line-height) items-center">
+              <Skeleton className="h-inbox-skeleton-detail w-full" />
+            </div>
+            <div className="flex h-(--text-caption--line-height) items-center">
+              <Skeleton className="h-inbox-skeleton-detail w-loading-short" />
+            </div>
+          </div>
+        </div>
       ))}
     </div>
   );

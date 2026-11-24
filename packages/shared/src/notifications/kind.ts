@@ -43,6 +43,7 @@ export interface NotificationWords {
   title: string;
   detail: string;
   kind: string;
+  dismissed: string;
 }
 
 export interface Tallied {
@@ -56,6 +57,7 @@ export interface NotificationKind<Slug extends string = string, Key extends stri
   derive(facts: NotificationFacts, context: DeriveContext, others: readonly Tallied[]): Derived<Facts>;
   tally?(notification: NotificationDraft<Facts>): string;
   words(notification: NotificationDraft<Facts>, context: WordsContext): NotificationWords;
+  dayOnly?(notification: NotificationDraft<Facts>): boolean;
   opens(notification: NotificationDraft<Facts>): { to: string } | null;
 }
 

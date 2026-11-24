@@ -139,7 +139,7 @@ function useUndo() {
   });
 }
 
-function refocusIfLost(refocus: Element | null | undefined) {
+export function refocusIfLost(refocus: Element | null | undefined) {
   const active = document.activeElement;
   const lost = active === null || active === document.body || active.closest("[data-sonner-toaster]") !== null;
   if (lost && refocus instanceof HTMLElement && refocus.isConnected) refocus.focus();
@@ -169,11 +169,18 @@ function ToastButtons({ children }: { children: ReactNode }) {
   );
 }
 
-export function showUndoToast(label: string, onUndo: () => void) {
+interface UndoToastExtras {
+  note?: string;
+  other?: { label: string; onPress: () => void };
+}
+
+export function showUndoToast(label: string, onUndo: () => void, { note, other }: UndoToastExtras = {}) {
   showToast(label, {
     lost: true,
+    note,
     action: (
       <ToastButtons>
+        {other && <ToastButton label={other.label} onPress={other.onPress} />}
         <ToastButton label={copy.app.undo.button} onPress={onUndo} />
       </ToastButtons>
     ),
@@ -225,22 +232,12 @@ export function useUndoableMutation<Data, Variables>({
       const pressed = document.activeElement;
       if (change && named !== null) {
         const offersUndo = offer !== undefined || (typeof undoable === "function" ? undoable(variables) : undoable);
-        showToast(
-          named ?? change.label,
-          offersUndo
-            ? {
-                lost: true,
-                note: offer?.note,
-                action: (
-                  <ToastButtons>
-                    {offer && <ToastButton label={offer.action} onPress={() => void offer.onAction().then(() => refocusIfLost(pressed))} />}
-                    <ToastButton label={copy.app.undo.button} onPress={() => undo.mutate({ kind: "change", id: change.id, refocus: pressed })} />
-                  </ToastButtons>
-                ),
-                duration: undoToastDuration,
-              }
-            : undefined,
-        );
+        if (offersUndo) {
+          showUndoToast(named ?? change.label, () => undo.mutate({ kind: "change", id: change.id, refocus: pressed }), {
+            note: offer?.note,
+            other: offer && { label: offer.action, onPress: () => void offer.onAction().then(() => refocusIfLost(pressed)) },
+          });
+        } else showToast(named ?? change.label);
       }
       await onSuccess?.(data);
       void refetchAfterWrite(queryClient, keys, overMove);

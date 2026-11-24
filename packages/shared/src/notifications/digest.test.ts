@@ -75,15 +75,16 @@ describe("the daily digest", () => {
     expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", something, { notifyDigest: false }))).toBeUndefined();
   });
 
-  test("counts the other kinds as of now and opens the Dashboard", () => {
+  test("counts the other kinds as of now and opens nothing until the Dashboard is built", () => {
     const digest = digestOf(derive("2026-11-23T12:00:00.000Z", "UTC")) as DerivedNotification;
     const { digest: words, separator } = { ...copy.app.notifications, separator: copy.common.separator };
     expect(notificationWords(digest, { today: "2026-11-23" })).toEqual({
       title: words.title,
       detail: [words.counts.reply(2), words.counts.followUpDue(1)].join(separator),
       kind: words.kind,
+      dismissed: words.dismissed,
     });
-    expect(notificationOpens(digest)).toEqual({ to: "/" });
+    expect(notificationOpens(digest)).toBeNull();
   });
 
   test("counts only what is not dismissed, so it matches the inbox", () => {

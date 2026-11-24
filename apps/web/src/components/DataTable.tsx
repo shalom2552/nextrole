@@ -85,18 +85,19 @@ const oneLineClipped = cn(oneLine, "truncate");
 
 const shrinkBeforeScroll = 0.95;
 
-function useRoom(table: RefObject<HTMLTableElement | null>) {
-  const [room, setRoom] = useState<number>();
+function useFits(table: RefObject<HTMLTableElement | null>, widths: number) {
+  const [fits, setFits] = useState(false);
   useLayoutEffect(() => {
     const box = table.current?.parentElement;
     if (!box) return;
-    setRoom(box.clientWidth);
+    const update = () => setFits(box.clientWidth >= widths * shrinkBeforeScroll);
+    update();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setRoom(box.clientWidth));
+    const observer = new ResizeObserver(update);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [table]);
-  return room;
+  }, [table, widths]);
+  return fits;
 }
 
 const stackedSecondary = 3;
@@ -444,8 +445,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   const boxShare = useBoxShare(tableRef, selection !== undefined);
   const widthOf = (column: DataTableColumn<Row>) => column.minWidth + (column === primary ? boxShare : 0);
   const widths = columns.reduce((sum, column) => sum + widthOf(column), 0);
-  const room = useRoom(tableRef);
-  const fits = room !== undefined && room >= widths * shrinkBeforeScroll;
+  const fits = useFits(tableRef, widths);
   const id = useId();
   const isTitle = (columnId: string) => columnId === primary?.id;
   const boxed = (columnId: string) => selection !== undefined && isTitle(columnId);
