@@ -1,6 +1,6 @@
-import { copy, type EntityValues, type FieldDefinition, type FixedListSlug, followUpAt, followUpField, localInstant, type WaitingState, waitingStates } from "@nextrole/shared";
+import { copy, daysSince, type EntityValues, type FieldDefinition, type FixedListSlug, followUpAt, followUpField, type WaitingState, waitingStates } from "@nextrole/shared";
 import { cn } from "@/lib/utils";
-import { calendarDaysSince, formatDays } from "../entities/fields/day";
+import { formatDays } from "../entities/fields/day";
 import { DotName } from "../option-lists/OptionBadge";
 
 type Tone = "attention" | "notice" | "pending" | "idle" | "done";
@@ -29,7 +29,7 @@ const overdue = copy.optionLists.fixed.waitingStates.followUpOverdue;
 
 function followUpOverdue(value: string, values: EntityValues, today: string): Age | null {
   const at = value === "followUpDue" ? followUpAt(values[followUpField.key]) : null;
-  const days = at === null ? 0 : calendarDaysSince(at, localInstant(today));
+  const days = at === null ? 0 : daysSince(at, today);
   return days > 0 ? { shown: overdue(formatDays(days, "narrow")), spoken: overdue(formatDays(days, "long")) } : null;
 }
 

@@ -1,5 +1,6 @@
 import { copy } from "../../copy/index.js";
-import { daysSince, defineNotificationKind, opensRecord } from "../kind.js";
+import { daysSince } from "../../lists/filters.js";
+import { defineNotificationKind, opensRecord } from "../kind.js";
 import { type SharedThreadFacts, sharedThreads } from "./shared-thread.js";
 
 export interface QuietFacts extends SharedThreadFacts {

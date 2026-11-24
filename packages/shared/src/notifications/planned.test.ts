@@ -109,10 +109,10 @@ describe("a planned Interaction whose time has passed", () => {
     const { planned: words } = copy.app.notifications;
     const time = formatTime(startsAt);
     const said = (today: string) => notificationWords(asking as DerivedNotification, { today });
-    expect(said("2026-11-23")).toEqual({ title: words.happened("Call with Lena Hartmann"), detail: words.plannedFor.today(time), kind: words.kind });
+    expect(said("2026-11-23")).toEqual({ title: words.happened("Call with Lena Hartmann"), detail: words.plannedFor(words.plannedDay.today, time), kind: words.kind });
     expect(said("2026-11-23")?.title).toBe("Did the Call with Lena Hartmann Happen?");
-    expect(said("2026-11-24")?.detail).toBe(words.plannedFor.yesterday(time));
-    expect(said("2026-11-29")?.detail).toBe(words.plannedFor.on("Monday", time));
-    expect(said("2026-11-30")?.detail).toBe(words.plannedFor.on("Nov 23", time));
+    expect(said("2026-11-24")?.detail).toBe(words.plannedFor(words.plannedDay.yesterday, time));
+    expect(said("2026-11-29")?.detail).toBe(words.plannedFor("Monday", time));
+    expect(said("2026-11-30")?.detail).toBe(words.plannedFor("Nov 23", time));
   });
 });

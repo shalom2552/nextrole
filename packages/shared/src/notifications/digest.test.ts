@@ -3,7 +3,7 @@ import { copy } from "../copy/index.js";
 import { type Settings, settingDefinitions } from "../settings/settings.js";
 import { type DerivedNotification, deriveNotifications, type NotificationState, notificationOpens, notificationWords } from "./derive.js";
 import type { NotificationFacts, WaitingSubject } from "./facts.js";
-import { derivingKinds } from "./registry.js";
+import { notificationKinds } from "./registry.js";
 
 const defaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])) as Settings;
 
@@ -110,6 +110,6 @@ describe("the daily digest", () => {
 
   test("has words to count every other kind", () => {
     const counted = Object.keys(copy.app.notifications.digest.counts);
-    expect(derivingKinds.map((kind) => kind.slug).filter((slug) => slug !== "digest" && !counted.includes(slug))).toEqual([]);
+    expect(notificationKinds.map((kind) => kind.slug).filter((slug) => slug !== "digest" && !counted.includes(slug))).toEqual([]);
   });
 });

@@ -33,14 +33,18 @@ export function localDateTime(iso: string, timeZone: string): string {
   return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
 }
 
+const wallOf = (ms: number, timeZone: string) => {
+  const p = zoneParts(ms, timeZone);
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+};
+
+const dayMs = 86_400_000;
+
 export function zonedInstant(date: string, time: string, timeZone: string): string {
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];
   const [hour, minute] = time.split(":").map(Number) as [number, number];
   const wall = Date.UTC(year, month - 1, day, hour, minute);
-  let guess = wall;
-  for (let pass = 0; pass < 2; pass++) {
-    const p = zoneParts(guess, timeZone);
-    guess += wall - Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
-  }
-  return new Date(guess).toISOString();
+  const [before, after] = [wall - dayMs, wall + dayMs].map((near) => wall - (wallOf(near, timeZone) - near)) as [number, number];
+  const fitting = [before, after].filter((at) => wallOf(at, timeZone) === wall);
+  return new Date(fitting.length > 0 ? Math.min(...fitting) : before).toISOString();
 }

@@ -96,6 +96,16 @@ export function localDay(value: unknown): string | null {
   return Number.isNaN(time) ? null : dayOf(new Date(time));
 }
 
+const dayNumber = (day: string) => {
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  return Date.UTC(year, month - 1, date) / 86_400_000;
+};
+
+export function daysSince(at: string, today: string): number {
+  const day = localDay(at);
+  return day === null ? 0 : Math.max(0, dayNumber(today) - dayNumber(day));
+}
+
 function dayTest(filter: FilterOf<"date">, today: string): (day: string) => boolean {
   const resolve = (slot: FilterDay | null) => (slot === null ? null : resolveFilterDay(slot, today));
   if (filter.op === "between") {

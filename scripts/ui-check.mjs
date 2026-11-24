@@ -61,6 +61,7 @@ async function targets(browser) {
   const field = (await getJson("/api/custom-fields"))[0];
   if (field) list.push({ path: `/fields/${field.entityType}/${field.id}`, label: `/fields/${field.entityType}/:id (field sheet)` });
   list.push({ path: "/fields/lists", label: "/fields/lists (New List dialog)", open: "New List" });
+  list.push({ path: "/applications", label: "/applications (Notifications inbox)", open: /^Notifications/, hover: "[data-slot=notification-row]" });
   return list.filter((t) => !pathFilters.length || pathFilters.some((f) => (t.label ?? t.path).includes(f) || t.path.includes(f)));
 }
 
@@ -416,6 +417,7 @@ for (const [width, height] of widths.flatMap((width) => [[width, TALL], [width, 
           await page.getByRole("button", { name: target.open, exact: true }).filter({ visible: true }).first().click();
           await page.locator("[role=dialog]").first().waitFor();
           await settle(page);
+          if (target.hover && !phone) await page.locator(`[role=dialog] ${target.hover}`).first().hover().catch(() => {});
         }
         const issues = target.menu ? await walkMenu(page, target) : await page.evaluate(measure);
         for (const issue of issues) found.push({ label, width: size, ...issue });

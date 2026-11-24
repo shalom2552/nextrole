@@ -144,11 +144,8 @@ export const app = {
       startsAt: (time: string) => `Starts at ${time}`,
       startsTomorrow: (time: string) => `Starts tomorrow at ${time}`,
       happened: (name: string) => `Did the ${name} Happen?`,
-      plannedFor: {
-        today: (time: string) => `Planned for today at ${time}`,
-        yesterday: (time: string) => `Planned for yesterday at ${time}`,
-        on: (day: string, time: string) => `Planned for ${day} at ${time}`,
-      },
+      plannedFor: (day: string, time: string) => `Planned for ${day} at ${time}`,
+      plannedDay: { today: "today", yesterday: "yesterday" },
       kind: "Planned",
     },
     digest: {

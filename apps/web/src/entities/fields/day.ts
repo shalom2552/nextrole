@@ -41,10 +41,6 @@ const calendarDay = (at: Date) => Date.UTC(at.getFullYear(), at.getMonth(), at.g
 const unitFormat = (unit: "day" | "hour" | "minute", count: number, unitDisplay: "long" | "narrow" = "long") =>
   new Intl.NumberFormat(undefined, { style: "unit", unit, unitDisplay }).format(count);
 
-export function calendarDaysSince(at: string, now: Date): number {
-  return Math.max(0, Math.round((calendarDay(now) - calendarDay(new Date(at))) / dayMs));
-}
-
 export const formatDays = (days: number, display: "long" | "narrow") => unitFormat("day", days, display);
 
 export function formatDuration(from: Date, to: Date): string {

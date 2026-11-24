@@ -9,7 +9,7 @@ export * from "./kind.js";
 
 export type { DigestFacts } from "./kinds/digest.js";
 export type { FollowUpDueFacts } from "./kinds/follow-up-due.js";
-export type { PlannedFacts } from "./kinds/planned.js";
+export { type PlannedFacts, plannedAsksForMs, plannedLeadMs } from "./kinds/planned.js";
 export type { QuietFacts } from "./kinds/quiet.js";
 export type { ReplyFacts } from "./kinds/reply.js";
 
@@ -19,10 +19,6 @@ type Kind = (typeof notificationKinds)[number];
 
 export type NotificationKindSlug = Kind["slug"];
 export type NotificationToggleKey = Kind["setting"]["key"];
-
-export const derivingKinds = notificationKinds.filter((kind): kind is Extract<Kind, { derive: unknown }> => "derive" in kind);
-
-export type DerivingKindSlug = (typeof derivingKinds)[number]["slug"];
 
 export const notificationToggleKeys = notificationKinds.map((kind) => kind.setting.key) as [NotificationToggleKey, ...NotificationToggleKey[]];
 

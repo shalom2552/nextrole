@@ -7,6 +7,8 @@ import {
   interactionType,
   messageIds,
   type NotificationFacts,
+  plannedAsksForMs,
+  plannedLeadMs,
   readFollowUp,
   type RelatedRecord,
   type Settings,
@@ -37,10 +39,6 @@ const subjectTypes = Object.keys(waitingThreads) as WaitingSubjectType[];
 
 const waitingFields = new Set<string>([followUpField.key, applicationStageField.key]);
 
-const minuteMs = 60_000;
-
-const asksForMs = 7 * 86_400_000;
-
 export function notificationFacts({ entities, stores, settings }: FactsSources): LoadFacts {
   const storeOf = (slug: EntitySlug) => registrationOf(stores.map((store) => ({ type: store.type, store })), slug).store;
   const subjects = subjectTypes.map((slug) => {
@@ -56,7 +54,7 @@ export function notificationFacts({ entities, stores, settings }: FactsSources):
   const plannedRows = async (db: JournalReader, now: Date, lead: number) => {
     const reach = new Date(now.getTime() + lead).toISOString();
     const nextAfter = sql`(SELECT min(${occurredAt}) FROM ${interactions} WHERE ${occurredAt} > ${reach}::timestamptz)`;
-    const passedSince = new Date(now.getTime() - asksForMs);
+    const passedSince = new Date(now.getTime() - plannedAsksForMs);
     const rows = await db
       .select({ id: interactions.id, occurredAt, updatedAt: interactions.updatedAt })
       .from(interactions)
@@ -84,20 +82,28 @@ export function notificationFacts({ entities, stores, settings }: FactsSources):
       }
     }
     const { notices, next } = waitingNotices(inputs);
-    const planned = await plannedRows(db, now, Number(current.reminderLead) * minuteMs);
+    const planned = await plannedRows(db, now, plannedLeadMs(current));
     const named = async (slug: EntitySlug, ids: readonly string[]) => (ids.length === 0 ? new Map<string, RelatedRecord>() : await storeOf(slug).related(db, ids));
     const names = new Map<string, RelatedRecord>();
     for (const slug of subjectTypes) {
       const ids = notices.filter((notice) => notice.type === slug).map((notice) => notice.id);
       for (const [id, record] of await named(slug, ids)) names.set(id, record);
     }
-    const interactionNames = await named(interactionType.slug as EntitySlug, [...new Set([...messageIds(notices), ...planned.map((row) => row.id)])]);
-    const messages = Object.fromEntries([...interactionNames].map(([id, record]) => [id, record.title]));
+    const replyIds = messageIds(notices);
+    const interactionIds = [...new Set([...replyIds, ...planned.map((row) => row.id)])];
+    const interactionTitles = new Map([...(await named(interactionType.slug as EntitySlug, interactionIds))].map(([id, record]) => [id, record.title]));
+    const messages = Object.fromEntries(replyIds.flatMap((id) => {
+      const title = interactionTitles.get(id);
+      return title === undefined ? [] : [[id, title]];
+    }));
     const waiting = notices.flatMap((notice) => {
       const record = names.get(notice.id);
       return record ? [{ ...notice, name: subjectName(notice.type, record) }] : [];
     });
-    const plannedNamed = planned.flatMap((row) => (messages[row.id] === undefined ? [] : [{ ...row, name: messages[row.id] as string }]));
+    const plannedNamed = planned.flatMap((row) => {
+      const name = interactionTitles.get(row.id);
+      return name === undefined ? [] : [{ ...row, name }];
+    });
     return { facts: { waiting: { subjects: waiting, messages, next }, planned: plannedNamed }, settings: current };
   };
 }

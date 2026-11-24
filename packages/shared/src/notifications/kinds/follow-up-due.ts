@@ -1,5 +1,6 @@
 import { copy } from "../../copy/index.js";
-import { daysSince, defineNotificationKind, opensRecord } from "../kind.js";
+import { daysSince } from "../../lists/filters.js";
+import { defineNotificationKind, opensRecord } from "../kind.js";
 
 export interface FollowUpDueFacts {
   name: string;

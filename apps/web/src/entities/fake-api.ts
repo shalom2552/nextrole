@@ -367,7 +367,8 @@ function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFac
 function notificationsRoute(api: FakeEntitiesApi, url: string, init: RequestInit | undefined): Response {
   const now = new Date();
   const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-  const zone = body?.timeZone ?? new URLSearchParams(url.split("?")[1]).get("timeZone");
+  const query = new URLSearchParams(url.split("?")[1]);
+  const zone = body?.timeZone ?? query.get("timeZone");
   const facts = notificationFactsIn(api, now);
   const derive = () => deriveNotifications(facts, { now, zone, settings: { ...settingDefaults, ...api.settings } }, api.notificationStates);
   if (init?.method === "POST") {
@@ -382,7 +383,7 @@ function notificationsRoute(api: FakeEntitiesApi, url: string, init: RequestInit
     }
   }
   const { derived, next } = derive();
-  const list = notificationList(derived, next, api.notificationStates);
+  const list = notificationList(derived, next, api.notificationStates, query.get("unread") === "true");
   return Response.json(init?.method === "POST" ? { data: list, change: null } : list);
 }
 

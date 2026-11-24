@@ -10,6 +10,11 @@ function zoneOf(value: unknown): string {
   return value;
 }
 
+function unreadOnly(value: unknown): boolean {
+  if (value !== undefined && value !== "true") throw new Refusal(400, copy.server.notifications.filterError);
+  return value === "true";
+}
+
 const isItem = (item: unknown) => isRecord(item) && typeof item.key === "string" && typeof item.cause === "string";
 
 const isFlag = (value: unknown) => value === undefined || typeof value === "boolean";
@@ -35,7 +40,10 @@ function changeOf(body: unknown): NotificationChange {
 
 export function notificationRoutes(db: Db, store: NotificationStore) {
   return async (app: FastifyInstance) => {
-    app.get("/api/notifications", (request) => store.list(db, zoneOf(isRecord(request.query) ? request.query.timeZone : undefined)));
+    app.get("/api/notifications", (request) => {
+      const { timeZone, unread } = isRecord(request.query) ? request.query : {};
+      return store.list(db, zoneOf(timeZone), unreadOnly(unread));
+    });
 
     app.post("/api/notifications/state", async (request): Promise<Written<NotificationList>> => ({ data: await store.mark(db, changeOf(request.body)), change: null }));
   };

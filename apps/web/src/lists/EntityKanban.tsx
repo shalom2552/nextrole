@@ -1,11 +1,11 @@
 import {
   copy,
+  daysSince,
   type EntityRecord,
   type EntitySlug,
   entityTitle,
   isEmptyValue,
   type ListField,
-  localInstant,
   type OptionListDefinition,
   type ResolvedEntityType,
 } from "@nextrole/shared";
@@ -13,7 +13,7 @@ import { Fragment, type ReactNode, useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import type { KanbanColumn } from "../components/Kanban";
 import { dateText } from "../entities/fields/cells";
-import { calendarDaysSince, formatDays } from "../entities/fields/day";
+import { formatDays } from "../entities/fields/day";
 import { listedFields } from "../entities/fields/list-parts";
 import { useToday } from "../hooks/use-today";
 import { entityLooks } from "../entities/look";
@@ -115,7 +115,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
 
 function CardAge({ at, today }: { at: unknown; today: string }) {
   if (typeof at !== "string") return null;
-  const days = calendarDaysSince(at, localInstant(today));
+  const days = daysSince(at, today);
   return (
     <span className="shrink-0 text-caption text-muted-foreground">
       <span aria-hidden>{formatDays(days, "narrow")}</span>

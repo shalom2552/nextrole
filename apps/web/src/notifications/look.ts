@@ -1,7 +1,7 @@
-import type { DerivingKindSlug, Notification, PlannedFacts } from "@nextrole/shared";
+import type { Notification, NotificationKindSlug } from "@nextrole/shared";
 import { AlarmClockIcon, BellRingIcon, CalendarCheckIcon, CalendarClockIcon, type LucideIcon, ReplyIcon, SunIcon } from "lucide-react";
 
-const kindIcons: Record<DerivingKindSlug, LucideIcon> = {
+const kindIcons: Record<NotificationKindSlug, LucideIcon> = {
   digest: SunIcon,
   followUpDue: BellRingIcon,
   reply: ReplyIcon,
@@ -10,4 +10,4 @@ const kindIcons: Record<DerivingKindSlug, LucideIcon> = {
 };
 
 export const notificationIcon = (notification: Notification): LucideIcon =>
-  notification.kind === "planned" && (notification.facts as PlannedFacts).passed ? CalendarCheckIcon : kindIcons[notification.kind];
+  notification.kind === "planned" && notification.facts.passed ? CalendarCheckIcon : kindIcons[notification.kind];

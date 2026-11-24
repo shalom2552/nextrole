@@ -1,4 +1,5 @@
-import { localDay } from "../lists/filters.js";
+import { formatMonthDay, formatWeekday } from "../copy/format.js";
+import { daysSince } from "../lists/filters.js";
 import type { EntitySlug } from "../registry.js";
 import type { KindSettings } from "../settings/settings.js";
 import type { NotificationFacts } from "./facts.js";
@@ -8,11 +9,6 @@ export interface NotificationToggle<Key extends string = string> {
   label: string;
   description: string;
   default: boolean;
-}
-
-export interface NotificationKind<Slug extends string = string, Key extends string = string> {
-  slug: Slug;
-  setting: NotificationToggle<Key>;
 }
 
 export interface DeriveContext {
@@ -53,34 +49,23 @@ export interface Tallied {
   tally: string;
 }
 
-export interface NotificationRule<Facts = unknown> {
-  derive: (facts: NotificationFacts, context: DeriveContext, others: readonly Tallied[]) => Derived<Facts>;
+export interface NotificationKind<Slug extends string = string, Key extends string = string, Facts = unknown> {
+  slug: Slug;
+  setting: NotificationToggle<Key>;
   summary?: true;
-  tally?: (notification: NotificationDraft<Facts>) => string;
-  words: (notification: NotificationDraft<Facts>, context: WordsContext) => NotificationWords;
-  opens: (notification: NotificationDraft<Facts>) => { to: string } | null;
+  derive(facts: NotificationFacts, context: DeriveContext, others: readonly Tallied[]): Derived<Facts>;
+  tally?(notification: NotificationDraft<Facts>): string;
+  words(notification: NotificationDraft<Facts>, context: WordsContext): NotificationWords;
+  opens(notification: NotificationDraft<Facts>): { to: string } | null;
 }
 
-export interface DerivingKind<Slug extends string = string, Key extends string = string, Facts = unknown>
-  extends NotificationKind<Slug, Key>,
-    NotificationRule<Facts> {}
+export const defineNotificationKind = <const Slug extends string, const Key extends string, Facts>(kind: NotificationKind<Slug, Key, Facts>) => kind;
 
-export function defineNotificationKind<const Slug extends string, const Key extends string, Facts>(kind: DerivingKind<Slug, Key, Facts>): DerivingKind<Slug, Key, Facts>;
-export function defineNotificationKind<const Slug extends string, const Key extends string>(kind: NotificationKind<Slug, Key>): NotificationKind<Slug, Key>;
-export function defineNotificationKind(kind: NotificationKind): NotificationKind {
-  return kind;
-}
+export const opensRecord = <Facts>({ record }: NotificationDraft<Facts>): { to: string } | null => (record ? { to: `/${record.type}/${record.id}` } : null);
 
-export const opensRecord = ({ record }: NotificationDraft): { to: string } | null => (record ? { to: `/${record.type}/${record.id}` } : null);
-
-const dayMs = 86_400_000;
-
-const dayNumber = (day: string) => {
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
-  return Date.UTC(year, month - 1, date) / dayMs;
-};
-
-export function daysSince(at: string, today: string): number {
-  const day = localDay(at);
-  return day === null ? 0 : Math.max(0, dayNumber(today) - dayNumber(day));
+export function dayWords(at: string, today: string, near: { today: string; yesterday: string }): string {
+  const days = daysSince(at, today);
+  if (days === 0) return near.today;
+  if (days === 1) return near.yesterday;
+  return days < 7 ? formatWeekday(at) : formatMonthDay(at);
 }

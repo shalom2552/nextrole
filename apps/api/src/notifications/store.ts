@@ -2,10 +2,10 @@ import {
   currentNotifications,
   type DerivedNotification,
   deriveNotifications,
-  derivingKinds,
   enabledKinds,
   type NotificationList,
   type NotificationState,
+  notificationKinds,
   notificationList,
 } from "@nextrole/shared";
 import { inArray, sql } from "drizzle-orm";
@@ -22,7 +22,7 @@ export interface NotificationChange {
 }
 
 export interface NotificationStore {
-  list: (db: JournalReader, timeZone: string) => Promise<NotificationList>;
+  list: (db: JournalReader, timeZone: string, unreadOnly: boolean) => Promise<NotificationList>;
   mark: (db: JournalDb, change: NotificationChange) => Promise<NotificationList>;
 }
 
@@ -34,6 +34,10 @@ const stateOf = (row: Pick<StoredRow, "key" | "cause" | "readAt" | "dismissedAt"
   read: row.readAt !== null,
   dismissed: row.dismissedAt !== null,
 });
+
+const keptForMs = 30 * 86_400_000;
+
+const lastMarked = (row: StoredRow) => Math.max(...[row.readAt, row.dismissedAt].map((at) => at?.getTime() ?? Number.NEGATIVE_INFINITY));
 
 const flagged = (flag: boolean | undefined, kept: Date | null | undefined, at: Date) => (flag === undefined ? (kept ?? null) : flag ? at : null);
 
@@ -50,9 +54,9 @@ export function createNotificationStore(load: LoadFacts, now: () => Date): Notif
   }
 
   return {
-    async list(db, timeZone) {
+    async list(db, timeZone, unreadOnly) {
       const { rows, derived, next } = await derive(db, timeZone);
-      return notificationList(derived, next, rows.map(stateOf));
+      return notificationList(derived, next, rows.map(stateOf), unreadOnly);
     },
 
     mark(db, { timeZone, items, read, dismissed }) {
@@ -78,8 +82,9 @@ export function createNotificationStore(load: LoadFacts, now: () => Date): Notif
               set: { kind: sql`excluded.kind`, cause: sql`excluded.cause`, readAt: sql`excluded.read_at`, dismissedAt: sql`excluded.dismissed_at`, updatedAt: sql`now()` },
             });
         });
-        const off = new Set<string>(derivingKinds.filter((kind) => !enabledKinds(settings).includes(kind)).map((kind) => kind.slug));
-        const gone = [...rows.values()].filter((row) => !current.has(row.key) && !off.has(row.kind));
+        const on = new Set<string>(enabledKinds(settings).map((kind) => kind.slug));
+        const off = new Set<string>(notificationKinds.flatMap((kind) => (on.has(kind.slug) ? [] : [kind.slug])));
+        const gone = [...rows.values()].filter((row) => !current.has(row.key) && !off.has(row.kind) && lastMarked(row) < at.getTime() - keptForMs);
         await inBatches(gone, 1, async (batch) => {
           await tx.delete(notificationStates).where(
             inArray(

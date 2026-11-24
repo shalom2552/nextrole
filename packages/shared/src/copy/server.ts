@@ -50,9 +50,10 @@ export const server = {
   },
 
   notifications: {
-    noTimeZoneError: "Name the time zone, like Europe/Berlin.",
-    itemsError: "Send the notifications as a list of keys with their causes, or all as true.",
-    noChangeError: "Set read or dismissed to true or false.",
+    noTimeZoneError: "Name the time zone.",
+    filterError: "Unknown notifications filter.",
+    itemsError: "Name the notifications to change.",
+    noChangeError: "Say what to change.",
   },
 
   mentions: { toError: `Name the ${record.sentence.one} by its ID to list its mentions.` },

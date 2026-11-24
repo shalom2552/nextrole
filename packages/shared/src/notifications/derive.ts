@@ -1,16 +1,13 @@
-import { formatMonthDay, formatWeekday } from "../copy/format.js";
 import { copy } from "../copy/index.js";
 import type { NotificationFacts } from "./facts.js";
-import { type DeriveContext, daysSince, type NotificationDraft, type NotificationWords, type Tallied, type WordsContext } from "./kind.js";
-import { type DerivingKindSlug, derivingKinds, type NotificationKindSlug } from "./registry.js";
+import { type DeriveContext, dayWords, type NotificationDraft, type NotificationKind, type NotificationWords, type Tallied, type WordsContext } from "./kind.js";
+import { type NotificationKindSlug, notificationKinds } from "./registry.js";
 
-export interface DerivedNotification extends NotificationDraft {
-  kind: DerivingKindSlug;
-}
+type DerivedBy<Kind> = Kind extends NotificationKind<infer Slug, string, infer Facts> ? NotificationDraft<Facts> & { kind: Slug } : never;
 
-export interface Notification extends DerivedNotification {
-  read: boolean;
-}
+export type DerivedNotification = DerivedBy<(typeof notificationKinds)[number]>;
+
+export type Notification = DerivedNotification & { read: boolean };
 
 export interface NotificationList {
   notifications: Notification[];
@@ -28,7 +25,9 @@ export interface NotificationState {
   dismissed: boolean;
 }
 
-export const enabledKinds = (settings: Readonly<Record<string, unknown>>) => derivingKinds.filter((kind) => settings[kind.setting.key] === true);
+const kinds: readonly NotificationKind<NotificationKindSlug>[] = notificationKinds;
+
+export const enabledKinds = (settings: Readonly<Record<string, unknown>>) => kinds.filter((kind) => settings[kind.setting.key] === true);
 
 const stateFor = (notification: Pick<NotificationDraft, "key" | "cause">, states: ReadonlyMap<string, NotificationState>) => {
   const state = states.get(notification.key);
@@ -44,12 +43,12 @@ export function deriveNotifications(
   const shown: Tallied[] = [];
   const byKey = new Map(states.map((state) => [state.key, state]));
   let next: string | null = null;
-  const kinds = enabledKinds(context.settings);
-  for (const kind of [...kinds.filter((kind) => !("summary" in kind)), ...kinds.filter((kind) => "summary" in kind)]) {
+  const enabled = enabledKinds(context.settings);
+  for (const kind of [...enabled.filter((kind) => !kind.summary), ...enabled.filter((kind) => kind.summary)]) {
     const found = kind.derive(facts, context, shown);
     for (const draft of found.drafts) {
-      derived.push({ ...draft, kind: kind.slug });
-      if (!stateFor(draft, byKey)?.dismissed) shown.push({ tally: kind.tally?.(draft as never) ?? kind.slug });
+      derived.push({ ...draft, kind: kind.slug } as DerivedNotification);
+      if (!stateFor(draft, byKey)?.dismissed) shown.push({ tally: kind.tally?.(draft) ?? kind.slug });
     }
     if (found.next !== null && Date.parse(found.next) > context.now.getTime() && (next === null || found.next < next)) next = found.next;
   }
@@ -68,29 +67,27 @@ export function currentNotifications(derived: readonly DerivedNotification[], st
     .toSorted(newestFirst);
 }
 
-export function notificationList(derived: readonly DerivedNotification[], next: string | null, states: readonly NotificationState[]): NotificationList {
+export function notificationList(derived: readonly DerivedNotification[], next: string | null, states: readonly NotificationState[], unreadOnly = false): NotificationList {
   const notifications = currentNotifications(derived, states);
+  const unread = notifications.filter((notification) => !notification.read);
   return {
-    notifications: notifications.slice(0, notificationListLimit),
+    notifications: (unreadOnly ? unread : notifications).slice(0, notificationListLimit),
     total: notifications.length,
-    unread: notifications.filter((notification) => !notification.read).length,
+    unread: unread.length,
     next,
   };
 }
 
-const kindOf = (slug: NotificationKindSlug) => derivingKinds.find((kind) => kind.slug === slug);
+const kindOf = (slug: NotificationKindSlug) => kinds.find((kind) => kind.slug === slug);
 
 export function notificationWords(notification: DerivedNotification, context: WordsContext): NotificationWords | null {
-  return kindOf(notification.kind)?.words(notification as never, context) ?? null;
+  return kindOf(notification.kind)?.words(notification, context) ?? null;
 }
 
 export function notificationOpens(notification: DerivedNotification): { to: string } | null {
-  return kindOf(notification.kind)?.opens(notification as never) ?? null;
+  return kindOf(notification.kind)?.opens(notification) ?? null;
 }
 
 export function notificationWhen({ at }: Pick<DerivedNotification, "at">, { today }: WordsContext): string {
-  const days = daysSince(at, today);
-  if (days === 0) return copy.app.notifications.when.today;
-  if (days === 1) return copy.app.notifications.when.yesterday;
-  return days < 7 ? formatWeekday(at) : formatMonthDay(at);
+  return dayWords(at, today, copy.app.notifications.when);
 }
