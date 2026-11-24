@@ -22,3 +22,5 @@ export const article = (word: string, { start = false } = {}) => {
   if (start) return an ? "An" : "A";
   return an ? "an" : "a";
 };
+
+export const formatTime = (at: string) => new Date(at).toLocaleTimeString(undefined, { timeStyle: "short" });

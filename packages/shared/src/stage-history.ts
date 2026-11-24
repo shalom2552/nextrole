@@ -1,3 +1,4 @@
+import { clockSkewMs } from "./clock.js";
 import { records } from "./copy/records.js";
 import { terms } from "./copy/terms.js";
 import { applicationStageField } from "./entities/applications.js";
@@ -28,8 +29,6 @@ const fields: readonly FieldDefinition[] = [
   { key: "stageId", label: stageHistoryLabels.stageId, kind: "singleOption", list: applicationStageField.list, required: true },
   { key: "enteredAt", label: stageHistoryLabels.enteredAt, kind: "date", time: true, required: true },
 ];
-
-export const clockSkewMs = 60_000;
 
 export function parseStageHistoryEntry(input: unknown, mode: "create", now: Date): FieldsResult<StageHistoryDraft>;
 export function parseStageHistoryEntry(input: unknown, mode: "update", now: Date): FieldsResult<StageHistoryPatch>;

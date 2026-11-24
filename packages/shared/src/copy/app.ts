@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { capitalized, count, list, quote } from "./format.js";
+import { capitalized, count, list, plural, quote } from "./format.js";
 import { terms } from "./terms.js";
 
 const { color, followUp, interaction, pipeline, quiet, stage, waitingOnThem } = terms;
@@ -117,6 +117,21 @@ export const app = {
       title: (names: readonly string[]) => `${list(names, "and")} Went ${quiet.title}`,
       detail: (days: number) => `No reply in ${count(days, common.days)}`,
       kind: quiet.title,
+    },
+    planned: {
+      startsAt: (time: string) => `Starts at ${time}`,
+      startsTomorrow: (time: string) => `Starts tomorrow at ${time}`,
+      kind: "Planned",
+    },
+    digest: {
+      title: "Today’s Digest",
+      counts: {
+        reply: (n: number) => `${count(n, { one: "reply", many: "replies" })} owed`,
+        followUpDue: (n: number) => `${count(n, followUp.sentence)} due`,
+        quiet: (n: number) => `${n} went ${quiet.sentence}`,
+        planned: (n: number) => `${n} planned ${plural(n, interaction.sentence)}`,
+      },
+      kind: "Digest",
     },
   },
 } as const;

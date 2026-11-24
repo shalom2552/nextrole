@@ -2,6 +2,7 @@ import {
   applicationStageField,
   type EntitySlug,
   followUpField,
+  happenedBy,
   interactionType,
   messageIds,
   type NotificationFacts,
@@ -13,11 +14,13 @@ import {
   type WaitingSubjectType,
   waitingNotices,
 } from "@nextrole/shared";
+import { and, gt, lte, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { waitingThreads } from "../entities/parts.js";
 import { kindPart, type Row } from "../entities/kinds.js";
 import { type EntityRegistration, registrationOf } from "../entities/registration.js";
 import type { EntityStore } from "../entities/store.js";
+import { interactionColumns } from "../interactions/happened.js";
 import { waitingFacts } from "../interactions/waiting.js";
 import type { JournalReader } from "../journal/journal.js";
 
@@ -33,6 +36,8 @@ const subjectTypes = Object.keys(waitingThreads) as WaitingSubjectType[];
 
 const waitingFields = new Set<string>([followUpField.key, applicationStageField.key]);
 
+const minuteMs = 60_000;
+
 export function notificationFacts({ entities, stores, settings }: FactsSources): LoadFacts {
   const storeOf = (slug: EntitySlug) => registrationOf(stores.map((store) => ({ type: store.type, store })), slug).store;
   const subjects = subjectTypes.map((slug) => {
@@ -42,6 +47,18 @@ export function notificationFacts({ entities, stores, settings }: FactsSources):
     for (const field of fields) for (const key of Object.keys(kindPart(field).write(field, null))) columns[key] = table[key] as PgColumn;
     return { slug, table, fields, columns, reads: waitingThreads[slug] };
   });
+  const interactions = registrationOf(entities, interactionType.slug as EntitySlug).table;
+  const { occurredAt } = interactionColumns({ table: interactions });
+
+  const plannedRows = async (db: JournalReader, now: Date, lead: number) => {
+    const reach = new Date(now.getTime() + lead).toISOString();
+    const nextAfter = sql`(SELECT min(${occurredAt}) FROM ${interactions} WHERE ${occurredAt} > ${reach}::timestamptz)`;
+    const rows = await db
+      .select({ id: interactions.id, occurredAt })
+      .from(interactions)
+      .where(and(gt(occurredAt, happenedBy(now)), lte(occurredAt, sql`coalesce(${nextAfter}, ${reach}::timestamptz)`)));
+    return rows.map((row) => ({ id: row.id as string, occurredAt: (row.occurredAt as Date).toISOString() }));
+  };
 
   return async (db, now) => {
     const current = await settings(db);
@@ -58,17 +75,20 @@ export function notificationFacts({ entities, stores, settings }: FactsSources):
       }
     }
     const { notices, next } = waitingNotices(inputs);
+    const planned = await plannedRows(db, now, Number(current.reminderLead) * minuteMs);
     const named = async (slug: EntitySlug, ids: readonly string[]) => (ids.length === 0 ? new Map<string, RelatedRecord>() : await storeOf(slug).related(db, ids));
     const names = new Map<string, RelatedRecord>();
     for (const slug of subjectTypes) {
       const ids = notices.filter((notice) => notice.type === slug).map((notice) => notice.id);
       for (const [id, record] of await named(slug, ids)) names.set(id, record);
     }
-    const messages = Object.fromEntries([...(await named(interactionType.slug as EntitySlug, messageIds(notices)))].map(([id, record]) => [id, record.title]));
+    const interactionNames = await named(interactionType.slug as EntitySlug, [...new Set([...messageIds(notices), ...planned.map((row) => row.id)])]);
+    const messages = Object.fromEntries([...interactionNames].map(([id, record]) => [id, record.title]));
     const waiting = notices.flatMap((notice) => {
       const record = names.get(notice.id);
       return record ? [{ ...notice, name: subjectName(notice.type, record) }] : [];
     });
-    return { facts: { waiting: { subjects: waiting, messages, next } }, settings: current };
+    const plannedNamed = planned.flatMap((row) => (messages[row.id] === undefined ? [] : [{ ...row, name: messages[row.id] as string }]));
+    return { facts: { waiting: { subjects: waiting, messages, next }, planned: plannedNamed }, settings: current };
   };
 }

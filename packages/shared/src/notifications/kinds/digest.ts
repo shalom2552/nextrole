@@ -1,7 +1,39 @@
 import { copy } from "../../copy/index.js";
+import { resolveFilterDay } from "../../lists/filters.js";
+import { zonedDay, zonedInstant } from "../../zone.js";
 import { defineNotificationKind } from "../kind.js";
+
+export interface DigestFacts {
+  counts: Readonly<Record<string, number>>;
+}
+
+const words = copy.app.notifications.digest;
+
+const countsOf = (others: readonly { kind: string }[]) => {
+  const counts: Record<string, number> = {};
+  for (const { kind } of others) counts[kind] = (counts[kind] ?? 0) + 1;
+  return counts;
+};
 
 export const digestKind = defineNotificationKind({
   slug: "digest",
   setting: { key: "notifyDigest", ...copy.app.settings.reminders.digest, default: true },
+  summary: true,
+  derive: (_facts, { now, zone, settings }, others) => {
+    const today = zonedDay(now, zone);
+    const from = zonedInstant(today, settings.digestTime, zone);
+    const showing = Date.parse(from) <= now.getTime();
+    return {
+      drafts: showing && others.length > 0 ? [{ key: "digest", cause: today, at: from, record: null, facts: { counts: countsOf(others) } }] : [],
+      next: showing ? zonedInstant(resolveFilterDay({ days: 1 }, today), "00:00", zone) : from,
+    };
+  },
+  words: ({ facts }: { facts: DigestFacts }) => ({
+    title: words.title,
+    detail: Object.entries(words.counts)
+      .flatMap(([kind, counted]) => (facts.counts[kind] ? [counted(facts.counts[kind])] : []))
+      .join(copy.common.separator),
+    kind: words.kind,
+  }),
+  opens: () => ({ to: "/" }),
 });

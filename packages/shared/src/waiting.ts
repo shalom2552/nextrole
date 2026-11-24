@@ -2,7 +2,8 @@ import type { FollowUp } from "./fields/follow-up.js";
 import type { InteractionDirection, WaitingState } from "./fixed-lists.js";
 import { isClosedStage, isOpenStage } from "./option-lists/registry.js";
 import type { EntitySlug } from "./registry.js";
-import { clockSkewMs, currentEntry, type StageHistoryEntry, type StageOption } from "./stage-history.js";
+import { clockSkewMs, hasHappened } from "./clock.js";
+import { currentEntry, type StageHistoryEntry, type StageOption } from "./stage-history.js";
 
 export interface ThreadInteraction {
   id: string;
@@ -35,10 +36,6 @@ export interface WaitingFacts extends ThreadFacts {
 const dayMs = 86_400_000;
 
 export const dormantDaysAfterQuiet = 30;
-
-export const happenedBy = (now: Date) => new Date(now.getTime() + clockSkewMs);
-
-export const hasHappened = (at: string, now: Date) => Date.parse(at) <= happenedBy(now).getTime();
 
 function lastTouch({ last, stage }: Pick<WaitingFacts, "last" | "stage">, option: StageOption | undefined) {
   const logged = last && { at: Date.parse(last.occurredAt), direction: last.direction, interaction: last.id };

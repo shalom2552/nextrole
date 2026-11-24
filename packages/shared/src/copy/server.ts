@@ -51,7 +51,7 @@ export const server = {
 
   notifications: {
     noTimeZoneError: "Name the time zone, like Europe/Berlin.",
-    itemsError: "Notifications must be a list of keys with their causes.",
+    itemsError: "Send the notifications as a list of keys with their causes, or all as true.",
     noChangeError: "Set read or dismissed to true or false.",
   },
 

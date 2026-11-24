@@ -50,7 +50,8 @@ export interface NotificationWords {
 }
 
 export interface NotificationRule<Facts = unknown> {
-  derive: (facts: NotificationFacts, context: DeriveContext) => Derived<Facts>;
+  derive: (facts: NotificationFacts, context: DeriveContext, others: readonly { kind: string }[]) => Derived<Facts>;
+  summary?: true;
   words: (notification: NotificationDraft<Facts>, context: WordsContext) => NotificationWords;
   opens: (notification: NotificationDraft<Facts>) => { to: string } | null;
 }

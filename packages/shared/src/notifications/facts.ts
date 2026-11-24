@@ -31,12 +31,19 @@ export interface WaitingSubject extends WaitingNotice {
   name: string;
 }
 
+export interface PlannedInteraction {
+  id: string;
+  name: string;
+  occurredAt: string;
+}
+
 export interface NotificationFacts {
   waiting: {
     subjects: readonly WaitingSubject[];
     messages: Readonly<Record<string, string>>;
     next: string | null;
   };
+  planned: readonly PlannedInteraction[];
 }
 
 export function waitingNotices(inputs: readonly WaitingInput[]): WaitingNotices {

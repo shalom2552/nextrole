@@ -7,7 +7,7 @@ import { type NotificationFacts, type WaitingSubject, waitingNotices } from "./f
 const now = new Date("2026-11-23T12:00:00.000Z");
 const today = "2026-11-23";
 const defaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])) as Settings;
-const context = (settings: Partial<Settings> = {}) => ({ now, zone: "UTC", settings: { ...defaults, ...settings } });
+const context = (settings: Partial<Settings> = {}) => ({ now, zone: "UTC", settings: { ...defaults, notifyDigest: false, ...settings } });
 
 const mia = "0192f0a0-0000-7000-8000-000000000001";
 const lena = "0192f0a0-0000-7000-8000-000000000002";
@@ -24,6 +24,7 @@ const subject = (subject: Partial<WaitingSubject> & Pick<WaitingSubject, "type" 
 
 const facts = (subjects: WaitingSubject[], extra: Partial<NotificationFacts["waiting"]> = {}): NotificationFacts => ({
   waiting: { subjects, messages: { [message]: "Message from Mia Schröder" }, next: null, ...extra },
+  planned: [],
 });
 
 const derive = (given: NotificationFacts, settings?: Partial<Settings>) => deriveNotifications(given, context(settings));
@@ -142,8 +143,30 @@ describe("the list", () => {
         expect.objectContaining({ kind: "reply", read: false }),
         expect.objectContaining({ kind: "quiet", read: false }),
       ],
+      total: 3,
+      unread: 3,
       next: "2026-11-25T00:00:00.000Z",
     });
+  });
+
+  test("lists the newest hundred, and counts the whole list and its unread", () => {
+    const many = Array.from({ length: 101 }, (_, n) =>
+      subject({ type: "contacts", id: `contact-${n}`, name: `Contact ${n}`, state: "followUpDue", cause: { at: new Date(Date.UTC(2026, 10, 1, n)).toISOString(), interaction: null } }),
+    );
+    const { derived, next } = derive(facts(many));
+    const states: NotificationState[] = [
+      { key: "followUpDue:contacts:contact-0", cause: many[0]?.cause.at ?? "", read: true, dismissed: false },
+      { key: "followUpDue:contacts:contact-1", cause: many[1]?.cause.at ?? "", read: false, dismissed: true },
+    ];
+    const capped = notificationList(derived, next, states.slice(0, 1));
+    expect(capped.notifications).toHaveLength(100);
+    expect(capped.notifications[0]?.key).toBe("followUpDue:contacts:contact-100");
+    expect(capped.notifications.at(-1)?.key).toBe("followUpDue:contacts:contact-1");
+    expect({ total: capped.total, unread: capped.unread }).toEqual({ total: 101, unread: 100 });
+
+    const dismissed = notificationList(derived, next, states);
+    expect(dismissed.notifications.at(-1)).toMatchObject({ key: "followUpDue:contacts:contact-0", read: true });
+    expect({ total: dismissed.total, unread: dismissed.unread }).toEqual({ total: 100, unread: 99 });
   });
 
   test("reads its stored state only while the cause is the same", () => {

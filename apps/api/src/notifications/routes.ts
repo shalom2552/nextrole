@@ -14,14 +14,20 @@ const isItem = (item: unknown) => isRecord(item) && typeof item.key === "string"
 
 const isFlag = (value: unknown) => value === undefined || typeof value === "boolean";
 
+function itemsOf(items: unknown, all: unknown): NotificationChange["items"] {
+  if (all === true && items === undefined) return "all";
+  if (all !== undefined || !Array.isArray(items) || !items.every(isItem)) throw new Refusal(400, copy.server.notifications.itemsError);
+  return items as NotificationChange["items"];
+}
+
 function changeOf(body: unknown): NotificationChange {
-  const { timeZone, items, read, dismissed } = isRecord(body) ? body : {};
+  const { timeZone, items, all, read, dismissed } = isRecord(body) ? body : {};
   const zone = zoneOf(timeZone);
-  if (!Array.isArray(items) || !items.every(isItem)) throw new Refusal(400, copy.server.notifications.itemsError);
+  const target = itemsOf(items, all);
   if (!isFlag(read) || !isFlag(dismissed) || (read === undefined && dismissed === undefined)) throw new Refusal(400, copy.server.notifications.noChangeError);
   return {
     timeZone: zone,
-    items: items as NotificationChange["items"],
+    items: target,
     ...(read !== undefined && { read: read as boolean }),
     ...(dismissed !== undefined && { dismissed: dismissed as boolean }),
   };

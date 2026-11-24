@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { copy } from "../copy/index.js";
-import { type ConvertContext, convertValue, isTimeZone, seedOptionNames, valueText } from "./convert.js";
+import { type ConvertContext, convertValue, seedOptionNames, valueText } from "./convert.js";
 import type { CustomFieldSettings } from "./custom-fields.js";
 
 const text: CustomFieldSettings = { kind: "text" };
@@ -121,12 +121,6 @@ test("valueText reads options by name and a checked box as its yes word", () => 
 
 test("valueText shows a relation's titles and skips a record it does not know", () => {
   expect(valueText([grace.id, "gone", ada.id], relations, people, "UTC")).toBe("Grace, Ada");
-});
-
-test("isTimeZone accepts IANA names only", () => {
-  expect(isTimeZone("Europe/Berlin")).toBe(true);
-  expect(isTimeZone("Mars/Base")).toBe(false);
-  expect(isTimeZone(3)).toBe(false);
 });
 
 test("a new list's options are the trimmed distinct names, first spelling kept, ignoring case", () => {

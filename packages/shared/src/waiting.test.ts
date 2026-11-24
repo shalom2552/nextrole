@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { StageHistoryEntry } from "./stage-history.js";
-import { clearsFollowUp, hasHappened, type ThreadInteraction, type WaitingFacts, waitingCause, waitingNext, waitingState } from "./waiting.js";
+import { hasHappened } from "./clock.js";
+import { clearsFollowUp, type ThreadInteraction, type WaitingFacts, waitingCause, waitingNext, waitingState } from "./waiting.js";
 
 const now = new Date("2026-11-23T12:00:00.000Z");
 const quietDays = 7;

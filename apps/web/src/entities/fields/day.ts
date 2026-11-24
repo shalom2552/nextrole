@@ -1,5 +1,7 @@
 import { copy, dayOf } from "@nextrole/shared";
 
+export { formatTime } from "@nextrole/shared";
+
 function localDate(day: string): Date {
   const [year, month, date] = day.split("-").map(Number) as [number, number, number];
   return new Date(year, month - 1, date);
@@ -26,10 +28,6 @@ export function formatShortInstant(at: string, today: string): string {
 
 export function formatInstantDay(at: string): string {
   return new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
-}
-
-export function formatTime(at: string): string {
-  return new Date(at).toLocaleTimeString(undefined, { timeStyle: "short" });
 }
 
 export function formatInstant(at: string): string {

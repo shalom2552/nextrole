@@ -28,6 +28,7 @@ beforeEach(async () => {
     await tx.delete(contacts);
     await tx.delete(settings);
     await tx.delete(notificationStates);
+    await tx.insert(settings).values({ notifyDigest: false });
   });
 });
 
@@ -52,6 +53,12 @@ const log = (direction: "outgoing" | "incoming", occurredAt: string, links: obje
 
 const followUp = (at: string, note: string | null = null) => ({ followUp: { at, timed: true, note } });
 
+const call = (id: string, occurredAt: string) => create("interactions", { kind: "call", direction: "outgoing", occurredAt, contacts: [id] });
+
+const minute = 60_000;
+
+const at = (iso: string, ms = 0) => new Date(Date.parse(iso) + ms);
+
 async function list(): Promise<NotificationList> {
   const response = await request("GET", `/api/notifications?timeZone=${encodeURIComponent(zone)}`);
   expect(response.statusCode, response.body).toBe(200);
@@ -66,9 +73,9 @@ async function only(): Promise<Notification> {
   return notifications[0] as Notification;
 }
 
-async function mark(notifications: readonly Pick<Notification, "key" | "cause">[], change: { read?: boolean; dismissed?: boolean }) {
-  const items = notifications.map(({ key, cause }) => ({ key, cause }));
-  const response = await request("POST", "/api/notifications/state", { timeZone: zone, items, ...change });
+async function mark(notifications: readonly Pick<Notification, "key" | "cause">[] | "all", change: { read?: boolean; dismissed?: boolean }) {
+  const target = notifications === "all" ? { all: true } : { items: notifications.map(({ key, cause }) => ({ key, cause })) };
+  const response = await request("POST", "/api/notifications/state", { timeZone: zone, ...target, ...change });
   expect(response.statusCode, response.body).toBe(200);
   const written = response.json();
   expect(written.change).toBeNull();
@@ -77,7 +84,7 @@ async function mark(notifications: readonly Pick<Notification, "key" | "cause">[
 
 test("a Follow-Up shows once it comes due, with its note, and the answer says when to look again", async () => {
   const lena = await contact("Lena Hartmann", followUp(iso(23, 15), "Ask about the offer"));
-  expect(await list()).toEqual({ notifications: [], next: iso(23, 15) });
+  expect(await list()).toEqual({ notifications: [], total: 0, unread: 0, next: iso(23, 15) });
 
   clock = new Date(iso(23, 15));
   expect(await only()).toEqual({
@@ -148,7 +155,7 @@ test("read and unread are kept on the server for the cause they were set on", as
   expect((await mark([due], { read: false })).notifications).toEqual([{ ...due, read: false }]);
   await mark([due], { read: true });
   await mark([due], { dismissed: true });
-  expect(await mark([due], { dismissed: false })).toEqual({ notifications: [{ ...due, read: true }], next: null });
+  expect(await mark([due], { dismissed: false })).toEqual({ notifications: [{ ...due, read: true }], total: 1, unread: 0, next: null });
 });
 
 test("a change sent for a cause that has changed since is skipped", async () => {
@@ -176,6 +183,8 @@ test("an unknown or missing time zone, a bad item list or no change to make is r
   const post = (body: object) => request("POST", "/api/notifications/state", body);
   expect((await post({ timeZone: "Mars/Base", items: [], read: true })).statusCode).toBe(400);
   expect((await post({ timeZone: zone, items: [{ key: 1 }], read: true })).json()).toEqual({ message: copy.server.notifications.itemsError });
+  expect((await post({ timeZone: zone, all: "yes", read: true })).json()).toEqual({ message: copy.server.notifications.itemsError });
+  expect((await post({ timeZone: zone, all: true, items: [], read: true })).json()).toEqual({ message: copy.server.notifications.itemsError });
   expect((await post({ timeZone: zone, items: [] })).json()).toEqual({ message: copy.server.notifications.noChangeError });
   expect((await post({ timeZone: zone, items: [], read: "yes" })).json()).toEqual({ message: copy.server.notifications.noChangeError });
 });
@@ -223,16 +232,137 @@ test("reading and marking take the same statements for one record of each kind a
     await log("outgoing", iso(1), { contacts: [await contact(`Quiet ${n}`)] });
     await contact(`Due ${n}`, followUp(iso(22)));
     await contact(`Later ${n}`, followUp(iso(28)));
+    await call(await contact(`Planned ${n}`), new Date(Date.parse(iso(23, 12)) + 30 * minute).toISOString());
+    await call(await contact(`Later call ${n}`), iso(24));
   };
+  expect((await request("PATCH", "/api/settings", { notifyDigest: true })).statusCode).toBe(200);
   const count = async () => {
     const items = (await listed()).map(({ key, cause }) => ({ key, cause }));
     return {
       read: await statements(() => request("GET", `/api/notifications?timeZone=${zone}`)),
       mark: await statements(() => request("POST", "/api/notifications/state", { timeZone: zone, items, read: true })),
+      markAll: await statements(() => request("POST", "/api/notifications/state", { timeZone: zone, all: true, read: false })),
     };
   };
   await add(1);
   const one = await count();
   for (const n of [2, 3, 4]) await add(n);
   expect(await count()).toEqual(one);
+});
+
+test("a planned Interaction shows from Remind Me Before ahead of its start, until it starts", async () => {
+  const lena = await contact("Lena Hartmann");
+  const planned = await call(lena, iso(23, 14));
+  expect(await list()).toEqual({ notifications: [], total: 0, unread: 0, next: iso(23, 13) });
+
+  clock = at(iso(23, 13), -1);
+  expect(await listed()).toEqual([]);
+
+  clock = at(iso(23, 13));
+  expect(await list()).toEqual({
+    notifications: [
+      {
+        key: `planned:${planned.id}`,
+        kind: "planned",
+        cause: iso(23, 14),
+        at: iso(23, 13),
+        record: { type: "interactions", id: planned.id },
+        facts: { name: planned.values.title, startsAt: iso(23, 14) },
+        read: false,
+      },
+    ],
+    total: 1,
+    unread: 1,
+    next: at(iso(23, 14), -minute).toISOString(),
+  });
+
+  clock = at(iso(23, 14), -minute - 1);
+  expect(await listed()).toHaveLength(1);
+  clock = at(iso(23, 14), -minute);
+  expect(await listed()).toEqual([]);
+});
+
+test("a shorter Remind Me Before holds a planned Interaction back, and moving a dismissed one brings it back", async () => {
+  const planned = await call(await contact("Lena Hartmann"), iso(23, 14));
+  clock = at(iso(23, 13), 30 * minute);
+  expect((await request("PATCH", "/api/settings", { reminderLead: "15" })).statusCode).toBe(200);
+  expect(await list()).toMatchObject({ notifications: [], next: at(iso(23, 14), -15 * minute).toISOString() });
+
+  expect((await request("PATCH", "/api/settings", { reminderLead: "60" })).statusCode).toBe(200);
+  await mark([await only()], { dismissed: true });
+  expect(await listed()).toEqual([]);
+
+  expect((await request("PATCH", `/api/entities/interactions/${planned.id}`, { occurredAt: at(iso(23, 14), 15 * minute).toISOString() })).statusCode).toBe(200);
+  expect(await only()).toMatchObject({ key: `planned:${planned.id}`, cause: "2026-11-23T14:15:00.000Z", read: false });
+});
+
+const digestOn = async () => expect((await request("PATCH", "/api/settings", { notifyDigest: true })).statusCode).toBe(200);
+
+test("the digest shows from Digest Time in the browser's zone until its midnight, counting the other kinds", async () => {
+  await digestOn();
+  await contact("Lena Hartmann", followUp(iso(22)));
+
+  clock = new Date("2026-11-23T07:29:59.999Z");
+  expect(await list()).toMatchObject({ notifications: [{ kind: "followUpDue" }], next: "2026-11-23T07:30:00.000Z" });
+
+  clock = new Date("2026-11-23T07:30:00.000Z");
+  const { notifications, next } = await list();
+  expect(notifications.map((notification) => notification.kind)).toEqual(["digest", "followUpDue"]);
+  expect(notifications[0]).toEqual({
+    key: "digest",
+    kind: "digest",
+    cause: "2026-11-23",
+    at: "2026-11-23T07:30:00.000Z",
+    record: null,
+    facts: { counts: { followUpDue: 1 } },
+    read: false,
+  });
+  expect(next).toBe("2026-11-23T23:00:00.000Z");
+
+  clock = new Date("2026-11-23T23:00:00.000Z");
+  expect((await listed()).map((notification) => notification.kind)).toEqual(["followUpDue"]);
+});
+
+test("the digest is left out with nothing to report, or with its switch off", async () => {
+  await digestOn();
+  expect(await list()).toEqual({ notifications: [], total: 0, unread: 0, next: "2026-11-23T23:00:00.000Z" });
+
+  await contact("Lena Hartmann", followUp(iso(22)));
+  expect((await listed()).map((notification) => notification.kind)).toEqual(["digest", "followUpDue"]);
+  expect((await request("PATCH", "/api/settings", { notifyDigest: false })).statusCode).toBe(200);
+  expect((await listed()).map((notification) => notification.kind)).toEqual(["followUpDue"]);
+});
+
+test("a dismissed digest stays gone that day and comes back the next", async () => {
+  await digestOn();
+  await contact("Lena Hartmann", followUp(iso(22)));
+  const [digest] = await listed();
+  await mark([digest as Notification], { dismissed: true });
+  expect((await listed()).map((notification) => notification.kind)).toEqual(["followUpDue"]);
+
+  clock = new Date("2026-11-24T07:29:00.000Z");
+  expect((await listed()).map((notification) => notification.kind)).toEqual(["followUpDue"]);
+  clock = new Date("2026-11-24T07:30:00.000Z");
+  expect((await listed())[0]).toMatchObject({ kind: "digest", cause: "2026-11-24", read: false });
+});
+
+test("the list answers the newest hundred with counts over all, and all marks every one on the server", async () => {
+  const hour = (n: number) => new Date(Date.UTC(2026, 10, 1, n)).toISOString();
+  for (let n = 0; n <= 100; n++) await contact(`Contact ${n}`, followUp(hour(n)));
+
+  const first = await list();
+  expect(first.notifications).toHaveLength(100);
+  expect(first.notifications.at(-1)?.cause).toBe(hour(1));
+  expect({ total: first.total, unread: first.unread }).toEqual({ total: 101, unread: 101 });
+
+  const read = await mark("all", { read: true });
+  expect({ total: read.total, unread: read.unread }).toEqual({ total: 101, unread: 0 });
+  expect(read.notifications.every((notification) => notification.read)).toBe(true);
+  expect(await list()).toMatchObject({ total: 101, unread: 0 });
+
+  await mark(first.notifications.slice(0, 1), { dismissed: true });
+  expect(await list()).toMatchObject({ total: 100, unread: 0 });
+  expect((await list()).notifications.at(-1)).toMatchObject({ cause: hour(0), read: true });
+
+  expect(await mark("all", { dismissed: true })).toEqual({ notifications: [], total: 0, unread: 0, next: null });
 });

@@ -11,5 +11,5 @@ import { terms } from "./terms.js";
 
 export const copy = { terms, common, app, lists, records, fields, optionLists, server, changes, starter } as const;
 
-export { article, capitalized, count, list, plural, quote } from "./format.js";
+export { article, capitalized, count, formatTime, list, plural, quote } from "./format.js";
 export type { Forms, Noun, Term } from "./terms.js";

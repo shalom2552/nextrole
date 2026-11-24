@@ -1,4 +1,5 @@
 import {
+  currentNotifications,
   type DerivedNotification,
   deriveNotifications,
   derivingKinds,
@@ -15,7 +16,7 @@ import { notificationStates } from "./table.js";
 
 export interface NotificationChange {
   timeZone: string;
-  items: readonly { key: string; cause: string }[];
+  items: readonly { key: string; cause: string }[] | "all";
   read?: boolean;
   dismissed?: boolean;
 }
@@ -57,7 +58,7 @@ export function createNotificationStore(load: LoadFacts, now: () => Date): Notif
         const current = new Map<string, DerivedNotification>(derived.map((notification) => [notification.key, notification]));
         const rows = new Map((await stored(tx)).map((row) => [row.key, row]));
         const written = new Map<string, Omit<StoredRow, "id" | "createdAt" | "updatedAt">>();
-        for (const { key, cause } of items) {
+        for (const { key, cause } of items === "all" ? currentNotifications(derived, [...rows.values()].map(stateOf)) : items) {
           const found = current.get(key);
           if (!found || found.cause !== cause) continue;
           const row = rows.get(key);

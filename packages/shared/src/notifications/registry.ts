@@ -7,7 +7,9 @@ import { replyKind } from "./kinds/reply.js";
 
 export * from "./kind.js";
 
+export type { DigestFacts } from "./kinds/digest.js";
 export type { FollowUpDueFacts } from "./kinds/follow-up-due.js";
+export type { PlannedFacts } from "./kinds/planned.js";
 export type { QuietFacts } from "./kinds/quiet.js";
 export type { ReplyFacts } from "./kinds/reply.js";
 

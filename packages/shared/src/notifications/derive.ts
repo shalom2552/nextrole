@@ -12,8 +12,12 @@ export interface Notification extends DerivedNotification {
 
 export interface NotificationList {
   notifications: Notification[];
+  total: number;
+  unread: number;
   next: string | null;
 }
+
+export const notificationListLimit = 100;
 
 export interface NotificationState {
   key: string;
@@ -27,8 +31,9 @@ export const enabledKinds = (settings: Readonly<Record<string, unknown>>) => der
 export function deriveNotifications(facts: NotificationFacts, context: DeriveContext): { derived: DerivedNotification[]; next: string | null } {
   const derived: DerivedNotification[] = [];
   let next: string | null = null;
-  for (const kind of enabledKinds(context.settings)) {
-    const found = kind.derive(facts, context);
+  const kinds = enabledKinds(context.settings);
+  for (const kind of [...kinds.filter((kind) => !("summary" in kind)), ...kinds.filter((kind) => "summary" in kind)]) {
+    const found = kind.derive(facts, context, derived);
     derived.push(...found.drafts.map((draft) => ({ ...draft, kind: kind.slug })));
     if (found.next !== null && Date.parse(found.next) > context.now.getTime() && (next === null || found.next < next)) next = found.next;
   }
@@ -42,13 +47,24 @@ const stateFor = (notification: Pick<NotificationDraft, "key" | "cause">, states
 
 const newestFirst = (a: DerivedNotification, b: DerivedNotification) => Date.parse(b.at) - Date.parse(a.at) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 
-export function notificationList(derived: readonly DerivedNotification[], next: string | null, states: readonly NotificationState[]): NotificationList {
+export function currentNotifications(derived: readonly DerivedNotification[], states: readonly NotificationState[]): Notification[] {
   const byKey = new Map(states.map((state) => [state.key, state]));
-  const notifications = derived.flatMap((notification) => {
-    const state = stateFor(notification, byKey);
-    return state?.dismissed ? [] : [{ ...notification, read: state?.read ?? false }];
-  });
-  return { notifications: notifications.toSorted(newestFirst), next };
+  return derived
+    .flatMap((notification) => {
+      const state = stateFor(notification, byKey);
+      return state?.dismissed ? [] : [{ ...notification, read: state?.read ?? false }];
+    })
+    .toSorted(newestFirst);
+}
+
+export function notificationList(derived: readonly DerivedNotification[], next: string | null, states: readonly NotificationState[]): NotificationList {
+  const notifications = currentNotifications(derived, states);
+  return {
+    notifications: notifications.slice(0, notificationListLimit),
+    total: notifications.length,
+    unread: notifications.filter((notification) => !notification.read).length,
+    next,
+  };
 }
 
 const kindOf = (slug: NotificationKindSlug) => derivingKinds.find((kind) => kind.slug === slug);
