@@ -137,4 +137,4 @@ Later: push notifications; read-only sharing (for example with a career coach); 
 
 - **Auth.** Needed only if the app is ever reachable outside the tailnet.
 - **Importing Interactions** from Gmail or LinkedIn messages.
-- **Data model details** for Phases 2 to 5: designed and approved per phase, per [engineering](../wiki/engineering.md). Phase 1 is settled in [decisions D11 to D19](../wiki/decisions.md); stack and deployment in D4, backups in D7.
+- **Data model details** for Phases 2 to 5: designed and approved per phase, per [engineering](../wiki/engineering.md). Phase 1 is settled in [decisions D11 to D19](../wiki/decisions.md); stack and deployment in D4.

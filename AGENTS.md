@@ -12,7 +12,7 @@ The user is not a web designer or developer, and often names a solution when the
 ## Code
 
 - Strict YAGNI: build only what was asked. No unasked features or boilerplate.
-- Code holds code only, no comments: `check` fails on one. A reason the code cannot show goes in the wiki (`wiki/gotchas.md`), where it is kept true. The lines tools read stay: `@ts-expect-error`, `biome-ignore`, `/// <reference>`, `shellcheck`. (user)
+- Code holds code only, no comments: `check` fails on one. A reason the code cannot show goes in the wiki, per `wiki/rules.md`. The lines tools read stay: `@ts-expect-error`, `biome-ignore`, `/// <reference>`, `shellcheck`. (user)
 
 ## Writing
 
@@ -30,8 +30,8 @@ The user is not a web designer or developer, and often names a solution when the
 
 - At the start of each task, read `wiki/index.md`, then only the pages its "Read when" column sends you to.
 - Before your first wiki write in a session, read `wiki/rules.md`.
+- Most tasks write nothing: a request carried out lives in the code.
 - Where the wiki and a source disagree, trust the source.
-- Record what you learn about the user and project (preferences, corrections, conventions) in the wiki. It ships with the repo; your own agent memory stays on one machine.
 
 ## Docs
 

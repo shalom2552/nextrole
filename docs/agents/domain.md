@@ -8,11 +8,11 @@ How the engineering skills consume this repo's domain docs. They live in the wik
 - `wiki/decisions.md`: the decision log (works as ADRs). List headings with `grep -n '^## D' wiki/decisions.md`, read the ones touching your area.
 - `docs/vision.md`: product direction, phases, open questions.
 
-Do not create `GLOSSARY.md` or `docs/adr/`. New terms go in `wiki/glossary.md`, new decisions as the next `D<n>` entry in `wiki/decisions.md`, following `wiki/rules.md`.
+Do not create `GLOSSARY.md` or `docs/adr/`: terms and decisions live in the wiki, per `wiki/rules.md`.
 
 ## Use the glossary's vocabulary
 
-Name domain concepts (issue titles, proposals, test names) with glossary terms. Don't use the listed "Avoid" synonyms. A missing term is a gap: note it for `/domain-modeling`.
+Name domain concepts (issue titles, proposals, test names) with glossary terms. Don't use the listed "Avoid" synonyms.
 
 ## Flag decision conflicts
 
