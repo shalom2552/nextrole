@@ -106,7 +106,7 @@ describe("the daily digest", () => {
     ];
     const digest = digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", { waiting: { subjects: [], messages: {}, next: null }, planned })) as DerivedNotification;
     expect(digest.facts).toEqual({ counts: { planned: 1, plannedPassed: 2 } });
-    expect(notificationWords(digest, { today: "2026-11-23" })?.detail).toBe("1 planned interaction · 2 interactions to confirm");
+    expect(notificationWords(digest, { today: "2026-11-23" })?.detail).toBe([copy.app.notifications.digest.counts.planned(1), copy.app.notifications.digest.counts.plannedPassed(2)].join(copy.common.separator));
   });
 
   test("has words to count every other kind", () => {

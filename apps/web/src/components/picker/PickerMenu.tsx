@@ -93,15 +93,15 @@ export const bleed = "[--bleed:var(--picker-x,var(--spacing-menu-pad))] -mx-(--b
 
 export const sheetRules = "**:data-[slot=menu-rule]:-mx-display-x";
 
-const note = "px-picker-item-x py-picker-x text-left text-menu-note text-faint";
+export const pickerNote = "px-picker-item-x py-picker-x text-left text-menu-note text-faint";
 
 export function PickerEmpty({ children = copy.common.noMatches }: { children?: ReactNode }) {
-  return <CommandEmpty className={note}>{children}</CommandEmpty>;
+  return <CommandEmpty className={pickerNote}>{children}</CommandEmpty>;
 }
 
 export function PickerLoading({ label }: { label: string }) {
   return (
-    <CommandPrimitive.Loading label={label} className={note}>
+    <CommandPrimitive.Loading label={label} className={pickerNote}>
       {label}
     </CommandPrimitive.Loading>
   );
@@ -109,7 +109,7 @@ export function PickerLoading({ label }: { label: string }) {
 
 export function PickerError({ error, fallback }: { error: unknown; fallback: string }) {
   return (
-    <p role="alert" className={cn(note, "text-destructive")}>
+    <p role="alert" className={cn(pickerNote, "text-destructive")}>
       {errorMessage(error, fallback)}
     </p>
   );
@@ -163,16 +163,33 @@ interface PickerActionProps {
   touch: boolean;
   disabled?: boolean;
   destructive?: boolean;
-  onSelect: () => void;
+  className?: string;
+  onSelect: (pressed: HTMLButtonElement) => unknown;
 }
 
-export function PickerAction({ label, icon: Icon, touch, disabled = false, destructive = false, onSelect }: PickerActionProps) {
+export function PickerAction({ label, icon: Icon, touch, disabled = false, destructive = false, className, onSelect }: PickerActionProps) {
+  const running = useRef(false);
   return (
     <button
       type="button"
-      disabled={disabled}
-      onClick={onSelect}
-      className={cn(pickerRow(touch), "shrink-0 disabled:opacity-disabled", destructive && "text-destructive")}
+      data-slot="picker-action"
+      aria-disabled={disabled || undefined}
+      onClick={(event) => {
+        if (disabled || running.current) return;
+        const ran = onSelect(event.currentTarget);
+        if (!(ran instanceof Promise)) return;
+        running.current = true;
+        const release = () => {
+          running.current = false;
+        };
+        ran.then(release, release);
+      }}
+      className={cn(
+        pickerRow(touch),
+        "shrink-0 aria-disabled:cursor-default aria-disabled:opacity-disabled aria-disabled:hover:bg-transparent",
+        destructive && "text-destructive",
+        className,
+      )}
     >
       <Icon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
       <span className="min-w-0 truncate">{label}</span>

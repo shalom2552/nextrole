@@ -1,3 +1,4 @@
+import { dayMs } from "../clock.js";
 import type { FieldDefinition } from "../entity-types.js";
 import { datePattern, parseFieldValue } from "../fields/values.js";
 import { isUuid } from "../ids.js";
@@ -98,7 +99,7 @@ export function localDay(value: unknown): string | null {
 
 const dayNumber = (day: string) => {
   const [year, month, date] = day.split("-").map(Number) as [number, number, number];
-  return Date.UTC(year, month - 1, date) / 86_400_000;
+  return Date.UTC(year, month - 1, date) / dayMs;
 };
 
 export function daysSince(at: string, today: string): number {

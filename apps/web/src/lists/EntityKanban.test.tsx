@@ -2,9 +2,10 @@ import {
   applicationType,
   builtInViews,
   copy,
+  dayMs,
   defaultListState,
-  type EntityRecord,
   emptyEntityValues,
+  type EntityRecord,
   type Option,
   optionLists,
   organizationType,
@@ -164,7 +165,7 @@ test("a board by an optional list with no colors draws no dots, keeps a column f
 });
 
 test("a card shows its record's name, second line and Waiting state, not the value it is grouped by, and links to its record", async () => {
-  const ahead = { at: new Date(Date.now() + 3 * 86_400_000).toISOString(), timed: false, note: null };
+  const ahead = { at: new Date(Date.now() + 3 * dayMs).toISOString(), timed: false, note: null };
   setup([{ ...backend, values: { ...backend.values, followUp: ahead } }, data]);
   await openBoard();
 
@@ -188,7 +189,7 @@ test("a card with no second line keeps its place for one, so every card is one h
 test("a card leaves out Not Started and Closed, keeping the line's place so every card is one height", async () => {
   const lost = stages.map((one) => (one.name === "Rejected" ? { ...one, extras: { category: "lost" } } : one));
   const rejectedId = stages.find((one) => one.name === "Rejected")?.id;
-  const ahead = { at: new Date(Date.now() + 3 * 86_400_000).toISOString(), timed: false, note: null };
+  const ahead = { at: new Date(Date.now() + 3 * dayMs).toISOString(), timed: false, note: null };
   const waitingOne = application(6, acme, { role: dataRole.id, stage: saved.id, followUp: ahead });
   setup([backend, waitingOne, application(5, bootcamp, { role: dataRole.id, stage: rejectedId })], [], [pipelineView], { stages: structuredClone(lost) });
   await openBoard();

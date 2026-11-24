@@ -1,5 +1,6 @@
 import {
   currentNotifications,
+  dayMs,
   type DerivedNotification,
   deriveNotifications,
   enabledKinds,
@@ -36,11 +37,14 @@ const stateOf = (row: Pick<StoredRow, "key" | "cause" | "readAt" | "dismissedAt"
   dismissed: row.dismissedAt !== null,
 });
 
-const keptForMs = 30 * 86_400_000;
+const keptForMs = 30 * dayMs;
 
 const lastMarked = (row: StoredRow) => Math.max(...[row.readAt, row.dismissedAt].map((at) => at?.getTime() ?? Number.NEGATIVE_INFINITY));
 
-const flagged = (flag: boolean | undefined, kept: Date | null | undefined, at: Date) => (flag === undefined ? (kept ?? null) : flag ? at : null);
+function nextStamp(flag: boolean | undefined, kept: Date | null | undefined, at: Date) {
+  const was = kept ?? null;
+  return flag === undefined || flag === (was !== null) ? was : flag ? at : null;
+}
 
 export function createNotificationStore(load: LoadFacts, now: () => Date): NotificationStore {
   const stored = (db: JournalReader) => db.select().from(notificationStates);
@@ -63,16 +67,28 @@ export function createNotificationStore(load: LoadFacts, now: () => Date): Notif
     mark(db, { timeZone, items, read, dismissed }) {
       return db.transaction(async (tx) => {
         const first = await derive(tx, timeZone);
-        const { at, settings, derived } = first;
-        const current = new Map<string, DerivedNotification>(derived.map((notification) => [notification.key, notification]));
+        const { at, settings } = first;
         const rows = new Map(first.rows.map((row) => [row.key, row]));
         const written = new Map<string, Omit<StoredRow, "id" | "createdAt" | "updatedAt">>();
-        for (const { key, cause } of items === "all" ? currentNotifications(derived, [...rows.values()].map(stateOf)) : items) {
-          const found = current.get(key);
-          if (!found || found.cause !== cause) continue;
-          const row = rows.get(key);
-          const kept = row?.cause === cause ? row : undefined;
-          written.set(key, { key, kind: found.kind, cause, readAt: flagged(read, kept?.readAt, at), dismissedAt: flagged(dismissed, kept?.dismissedAt, at) });
+        const statesNow = () => [...[...rows.values()].filter((row) => !written.has(row.key)), ...written.values()].map(stateOf);
+        const sent = items === "all" ? currentNotifications(first.derived, statesNow()) : items;
+        let derived = first.derived;
+        let pending = sent;
+        while (pending.length > 0) {
+          const current = new Map<string, DerivedNotification>(derived.map((notification) => [notification.key, notification]));
+          const waiting = pending.filter(({ key, cause }) => current.get(key)?.cause !== cause);
+          if (waiting.length === pending.length) break;
+          for (const { key, cause } of pending) {
+            const found = current.get(key);
+            if (!found || found.cause !== cause) continue;
+            const row = rows.get(key);
+            const kept = row?.cause === cause ? row : undefined;
+            const readAt = nextStamp(read, kept?.readAt, at);
+            const dismissedAt = nextStamp(dismissed, kept?.dismissedAt, at);
+            if (readAt !== (kept?.readAt ?? null) || dismissedAt !== (kept?.dismissedAt ?? null)) written.set(key, { key, kind: found.kind, cause, readAt, dismissedAt });
+          }
+          pending = waiting;
+          derived = first.rederive(statesNow()).derived;
         }
         await inBatches([...written.values()], rowParameters(notificationStates), async (batch) => {
           await tx
@@ -85,7 +101,8 @@ export function createNotificationStore(load: LoadFacts, now: () => Date): Notif
         });
         const on = new Set<string>(enabledKinds(settings).map((kind) => kind.slug));
         const off = new Set<string>(notificationKinds.flatMap((kind) => (on.has(kind.slug) ? [] : [kind.slug])));
-        const gone = [...rows.values()].filter((row) => !current.has(row.key) && !off.has(row.kind) && lastMarked(row) < at.getTime() - keptForMs);
+        const listed = new Set(derived.map((notification) => notification.key));
+        const gone = [...rows.values()].filter((row) => !listed.has(row.key) && !written.has(row.key) && !off.has(row.kind) && lastMarked(row) < at.getTime() - keptForMs);
         await inBatches(gone, 1, async (batch) => {
           await tx.delete(notificationStates).where(
             inArray(
@@ -95,9 +112,9 @@ export function createNotificationStore(load: LoadFacts, now: () => Date): Notif
           );
         });
         for (const row of gone) rows.delete(row.key);
-        const states = [...[...rows.values()].filter((row) => !written.has(row.key)), ...written.values()].map(stateOf);
+        const states = statesNow();
         const after = first.rederive(states);
-        return { list: notificationList(after.derived, after.next, states), marked: [...written.values()].map(({ key, cause }) => ({ key, cause })) };
+        return { list: notificationList(after.derived, after.next, states), marked: sent.flatMap(({ key, cause }) => (written.has(key) ? [{ key, cause }] : [])) };
       });
     },
   };

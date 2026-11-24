@@ -1,4 +1,4 @@
-import { copy, dayOf, type StageHistoryEntry } from "@nextrole/shared";
+import { copy, dayMs, dayOf, type StageHistoryEntry } from "@nextrole/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, applied, backend, elsewhere, openAddress, pickOption, rejected, resetPage, setupApplications, wishlist } from "../entities/entity-pages-fixtures";
@@ -91,7 +91,7 @@ test("a day after today is refused at the field, and the calendar offers none", 
   await openBackend();
   expect(box().getAttribute("max")).toBe(dayOf(new Date()));
 
-  pick(dayOf(new Date(Date.now() + 2 * 86_400_000)));
+  pick(dayOf(new Date(Date.now() + 2 * dayMs)));
 
   const error = await screen.findByText(copy.records.stageHistory.futureError(label));
   expect(box().getAttribute("aria-describedby")).toBe(error.id);

@@ -1,4 +1,4 @@
-import { copy, notificationToggleKeys, type SettingKey } from "@nextrole/shared";
+import { copy, notificationToggleKeys, reminderTimeKeys, type SettingKey } from "@nextrole/shared";
 import { BellIcon, type LucideIcon, SettingsIcon } from "lucide-react";
 
 export interface SettingsGroupLayout {
@@ -7,16 +7,18 @@ export interface SettingsGroupLayout {
   keys: readonly [SettingKey, ...SettingKey[]];
 }
 
-export interface SettingsSectionLayout {
-  id: string;
+export interface SettingsSectionLayout<Id extends string = string> {
+  id: Id;
   title: string;
   description?: string;
   icon: LucideIcon;
   groups: readonly [SettingsGroupLayout, ...SettingsGroupLayout[]];
 }
 
-export const settingsLayout: readonly [SettingsSectionLayout, ...SettingsSectionLayout[]] = [
-  {
+const section = <const Id extends string>(layout: SettingsSectionLayout<Id>) => layout;
+
+export const settingsLayout = [
+  section({
     id: "general",
     title: copy.app.settings.general,
     icon: SettingsIcon,
@@ -24,11 +26,15 @@ export const settingsLayout: readonly [SettingsSectionLayout, ...SettingsSection
       { title: copy.app.settings.appearance, keys: ["accentColor", "reduceMotion"] },
       { title: copy.app.settings.pipeline, keys: ["stageGraceMinutes", "quietDays"] },
     ],
-  },
-  {
+  }),
+  section({
     id: "reminders",
     title: copy.app.settings.reminders.title,
     icon: BellIcon,
-    groups: [{ keys: notificationToggleKeys }, { keys: ["digestTime", "reminderLead"] }],
-  },
-];
+    groups: [{ keys: notificationToggleKeys }, { keys: reminderTimeKeys }],
+  }),
+] as const;
+
+export type SettingsSectionId = (typeof settingsLayout)[number]["id"];
+
+export const settingsSections = Object.fromEntries(settingsLayout.map((layout) => [layout.id, layout])) as Record<SettingsSectionId, SettingsSectionLayout>;

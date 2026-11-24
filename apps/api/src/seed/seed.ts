@@ -2,6 +2,7 @@ import {
   applicationAppliedField,
   copy,
   type CustomFieldDefinition,
+  dayMs,
   dayOf,
   type FollowUp,
   type InteractionDirection,
@@ -14,8 +15,6 @@ import {
 const names = copy.starter.fields;
 
 const base = process.env.SEED_API_URL ?? "http://api:3000";
-
-const dayMs = 86_400_000;
 
 const daysFromNow = (days: number) => resolveFilterDay({ days }, dayOf(new Date()));
 

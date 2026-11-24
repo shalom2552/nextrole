@@ -2,8 +2,9 @@ import {
   applicationType,
   builtInViews,
   copy,
-  type EntityRecord,
+  dayMs,
   emptyEntityValues,
+  type EntityRecord,
   interactionType,
   type Option,
   optionLists,
@@ -28,7 +29,6 @@ const acme = testRecord(1, { ...emptyEntityValues(organizationType), name: "Acme
 const backend: EntityRecord = testRecord(3, { ...emptyEntityValues(applicationType), organization: acme.id, stage: applied.id });
 const globex = testRecord(2, { ...emptyEntityValues(organizationType), name: "Globex" });
 const frontend: EntityRecord = testRecord(4, { ...emptyEntityValues(applicationType), organization: globex.id, stage: applied.id });
-const day = 86_400_000;
 const touch = (n: number, offset: number) =>
   testRecord(n, { ...emptyEntityValues(interactionType), kind: "call", direction: "outgoing", occurredAt: new Date(Date.now() + offset).toISOString(), applications: [backend.id] });
 
@@ -95,7 +95,7 @@ test("a changed filter saves into the Pipeline view", async () => {
 });
 
 test("a card shows the days since its Application's last Interaction, counting no planned one, and nothing when there is none", async () => {
-  serve({ organizations: [acme, globex], applications: [backend, frontend], interactions: [touch(30, -3 * day), touch(31, -day), touch(32, 2 * day)] });
+  serve({ organizations: [acme, globex], applications: [backend, frontend], interactions: [touch(30, -3 * dayMs), touch(31, -dayMs), touch(32, 2 * dayMs)] });
   open();
 
   const since = copy.records.interactions.sinceLastContact("");

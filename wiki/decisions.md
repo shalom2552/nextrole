@@ -111,6 +111,7 @@ What is in force and why. How it is built: the code and docs/agents/development.
 
 ## D82 Notifications are derived on each read; only read and dismissed state is stored, outside the change journal
 - Why: like Waiting (D16), a derived list cannot go stale and needs no scheduler.
-- Read, unread and dismiss never enter Ctrl+Z, an exception to D15: undoing "read" later would surprise. The dismiss toast has its own Undo. (user)
+- Read, unread and dismiss never enter the journal, an exception to D15: undoing "read" later would surprise. Their toast has its own Undo. (user)
+- Ctrl+Z runs that toast's Undo only while the toast shows (`outsideJournal` in `undo.tsx`): otherwise it undid an unrelated record right after a dismiss. (user)
 - State is keyed by Notification and cause, so a dismissed one returns only when its cause changes. (user)
 - Rejected: stored Notification rows written by a timer, because they must be kept in step with every record change.

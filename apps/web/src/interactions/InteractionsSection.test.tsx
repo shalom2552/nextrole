@@ -1,4 +1,4 @@
-import { contactType, copy, emptyEntityValues, type EntityRecord, interactionType, type Option, organizationType } from "@nextrole/shared";
+import { contactType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, type Option, organizationType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, applicationLists, backend, escapeRegExp, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
@@ -15,15 +15,14 @@ const linkedin: Option = { id: testId(60), name: "LinkedIn", position: 0, color:
 const interaction = (n: number, values: EntityRecord["values"]) =>
   testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction: "outgoing", ...values });
 
-const day = 86_400_000;
 const at = (offset: number) => new Date(Date.now() + offset).toISOString();
 const notes = (line: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: line }] }] });
 
-const older = interaction(10, { occurredAt: at(-3 * day), kind: "call", contacts: [lena.id] });
-const newer = interaction(11, { occurredAt: at(-day), direction: "incoming", contacts: [lena.id], medium: linkedin.id, notes: notes("Asked about the team") });
-const later = interaction(12, { occurredAt: at(5 * day), kind: "meeting", contacts: [lena.id] });
-const sooner = interaction(13, { occurredAt: at(2 * day), kind: "call", contacts: [lena.id] });
-const viaApplication = interaction(14, { occurredAt: at(-2 * day), kind: "meeting", applications: [application.id] });
+const older = interaction(10, { occurredAt: at(-3 * dayMs), kind: "call", contacts: [lena.id] });
+const newer = interaction(11, { occurredAt: at(-dayMs), direction: "incoming", contacts: [lena.id], medium: linkedin.id, notes: notes("Asked about the team") });
+const later = interaction(12, { occurredAt: at(5 * dayMs), kind: "meeting", contacts: [lena.id] });
+const sooner = interaction(13, { occurredAt: at(2 * dayMs), kind: "call", contacts: [lena.id] });
+const viaApplication = interaction(14, { occurredAt: at(-2 * dayMs), kind: "meeting", applications: [application.id] });
 
 const made = copy.records.interactions.name;
 const details = () => screen.getByRole("region", { name: copy.records.page.detailsTitle });
@@ -103,7 +102,7 @@ test("a row links to its Interaction and shows its Medium, the first line of its
 
 test("a row names the other linked records, never the record whose page it is on", async () => {
   const amit = testRecord(30, { ...emptyEntityValues(contactType), name: "Amit Levi" });
-  setup([interaction(15, { occurredAt: at(-day), kind: "call", contacts: [lena.id, amit.id] }), viaApplication]);
+  setup([interaction(15, { occurredAt: at(-dayMs), kind: "call", contacts: [lena.id, amit.id] }), viaApplication]);
   api.records.contacts?.push(structuredClone(amit));
   const card = await openCard();
   await waitFor(() => expect(rowNames(card)).toEqual([made("call", "outgoing", ["Amit Levi"])]));
@@ -331,7 +330,7 @@ test("a log the server refuses says it couldn't log, adds no row, and the button
 });
 
 test("a long timeline draws only the rows near the screen, and scrolling draws the rest", async () => {
-  setup(Array.from({ length: 300 }, (_, index) => interaction(100 + index, { occurredAt: at(-(index + 1) * day), contacts: [lena.id] })));
+  setup(Array.from({ length: 300 }, (_, index) => interaction(100 + index, { occurredAt: at(-(index + 1) * dayMs), contacts: [lena.id] })));
   const card = await openCard();
   await waitFor(() => expect(rowNames(card).length).toBeGreaterThan(0));
 

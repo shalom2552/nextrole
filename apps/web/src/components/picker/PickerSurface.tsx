@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive, Slot } from "radix-ui";
-import { type CSSProperties, createContext, type KeyboardEvent, type ReactElement, type ReactNode, type Ref, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, createContext, type KeyboardEvent, type ReactElement, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,8 @@ interface PickerSurfaceProps {
   slot: string;
   align?: "start" | "end";
   className?: string;
+  hold?: boolean;
+  footer?: (inSheet: boolean) => ReactNode;
   children: (inSheet: boolean) => ReactNode;
 }
 
@@ -43,24 +45,37 @@ const SheetPagesContext = createContext<SheetPages | null>(null);
 
 export const useSheetPages = () => useContext(SheetPagesContext);
 
-export function SheetBody({ slot, ref, children }: { slot: string; ref?: Ref<HTMLDivElement>; children: ReactNode }) {
+interface SheetBodyProps {
+  slot: string;
+  ref?: Ref<HTMLDivElement>;
+  footer?: ReactNode;
+  children: ReactNode;
+}
+
+export function SheetBody({ slot, ref, footer, children }: SheetBodyProps) {
   return (
-    <div ref={ref} data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col px-display-x pt-menu-pad pb-dialog-y [--picker-x:var(--spacing-display-x)]", sheetRules)}>
-      <UncappedLists value>{children}</UncappedLists>
-    </div>
+    <>
+      <div ref={ref} data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col px-display-x pt-menu-pad [--picker-x:var(--spacing-display-x)]", footer ? "pb-menu-pad" : "pb-dialog-y", sheetRules)}>
+        <UncappedLists value>{children}</UncappedLists>
+      </div>
+      {footer && <div className="flex h-dialog-head shrink-0 items-center border-t px-display-x">{footer}</div>}
+    </>
   );
 }
 
-export function PickerSurface({ open, onOpenChange, title, trigger, slot, align = "start", className, children }: PickerSurfaceProps) {
+export function PickerSurface({ open, onOpenChange, title, trigger, slot, align = "start", className, hold = false, footer, children }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  const heights = useRef<Heights>({ floor: 0, moving: null });
+  useTallestHeight(hold && !sheet ? content : null, heights);
   useBackCloses(open && !sheet ? 1 : 0, () => onOpenChange(false));
   const pressedInside = useOutsidePressOnlyCloses(open && !sheet, () => onOpenChange(false));
 
   if (sheet) {
     return (
-      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} trigger={trigger} slot={slot}>
+      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} trigger={trigger} slot={slot} footer={footer?.(true)}>
         {children(true)}
       </PickerSheet>
     );
@@ -72,6 +87,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
         {trigger}
       </PopoverPrimitive.Trigger>
       <PopoverContent
+        ref={setContent}
         data-slot={slot}
         aria-label={title}
         align={align}
@@ -101,20 +117,31 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
         style={belowRoom(open ? triggerRef.current : null)}
         className={cn(
           "w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-[min(var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-menu-cap))] gap-0 rounded-menu p-menu-pad ring-0",
+          hold && "min-h-[min(var(--picker-held,0px),var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-menu-cap))]",
+          footer && "p-0",
           className,
         )}
       >
         <SheetPagesContext.Provider value={null}>
-          <UncappedLists value={false}>{children(false)}</UncappedLists>
+          <UncappedLists value={false}>
+            {footer ? (
+              <>
+                <div className="flex min-h-0 flex-1 flex-col p-menu-pad">{children(false)}</div>
+                <div className="flex shrink-0 items-center border-t p-menu-pad">{footer(false)}</div>
+              </>
+            ) : (
+              children(false)
+            )}
+          </UncappedLists>
         </SheetPagesContext.Provider>
       </PopoverContent>
     </Popover>
   );
 }
 
-type PickerSheetProps = Pick<PickerSurfaceProps, "open" | "onOpenChange" | "title" | "trigger" | "slot"> & { children: ReactNode };
+type PickerSheetProps = Pick<PickerSurfaceProps, "open" | "onOpenChange" | "title" | "trigger" | "slot"> & { footer: ReactNode; children: ReactNode };
 
-function PickerSheet({ open, onOpenChange, title, trigger, slot, children }: PickerSheetProps) {
+function PickerSheet({ open, onOpenChange, title, trigger, slot, footer, children }: PickerSheetProps) {
   const [page, show] = useState<SheetPage | null>(null);
   const [end, setEnd] = useState<HTMLElement | null>(null);
   const [body, setBody] = useState<HTMLDivElement | null>(null);
@@ -133,7 +160,7 @@ function PickerSheet({ open, onOpenChange, title, trigger, slot, children }: Pic
         autoFocus={false}
       >
         <SheetPagesContext.Provider value={pages}>
-          <SheetBody ref={setBody} slot={slot}>
+          <SheetBody ref={setBody} slot={slot} footer={footer}>
             {children}
           </SheetBody>
         </SheetPagesContext.Provider>
@@ -147,24 +174,31 @@ interface Heights {
   moving: Animation | null;
 }
 
-function hold(sheet: HTMLElement, heights: Heights) {
-  heights.floor = Math.max(heights.floor, sheet.getBoundingClientRect().height);
-  sheet.style.minHeight = `min(${heights.floor}px, var(--spacing-drawer-height))`;
+function hold(surface: HTMLElement, heights: Heights) {
+  heights.floor = Math.max(heights.floor, surface.offsetHeight);
+  surface.style.setProperty("--picker-held", `${heights.floor}px`);
+}
+
+function useTallestHeight(surface: HTMLElement | null, heights: RefObject<Heights>) {
+  useEffect(() => {
+    if (!surface || typeof ResizeObserver === "undefined") return;
+    const held = heights.current;
+    held.floor = 0;
+    const observer = new ResizeObserver(() => {
+      if (!held.moving) hold(surface, held);
+    });
+    observer.observe(surface);
+    return () => observer.disconnect();
+  }, [surface, heights]);
 }
 
 function usePageHeights(body: HTMLElement | null) {
   const heights = useRef<Heights>({ floor: 0, moving: null });
   const sheet = body?.closest<HTMLElement>("[role=dialog]") ?? null;
+  useTallestHeight(sheet, heights);
 
   useEffect(() => {
-    if (!sheet || typeof ResizeObserver === "undefined") return;
-    const held = heights.current;
-    held.floor = 0;
-    const observer = new ResizeObserver(() => {
-      if (!held.moving) hold(sheet, held);
-    });
-    observer.observe(sheet);
-    return () => observer.disconnect();
+    sheet?.style.setProperty("min-height", "min(var(--picker-held, 0px), var(--spacing-drawer-height))");
   }, [sheet]);
 
   return useCallback(
@@ -175,7 +209,7 @@ function usePageHeights(body: HTMLElement | null) {
       held.moving?.cancel();
       held.moving = null;
       held.floor = 0;
-      sheet.style.minHeight = "";
+      sheet.style.removeProperty("--picker-held");
       flushSync(change);
       const to = sheet.getBoundingClientRect().height;
       if (Math.abs(to - from) < 1 || motionIsReduced()) return hold(sheet, held);

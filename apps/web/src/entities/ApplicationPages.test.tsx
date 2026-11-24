@@ -1,4 +1,4 @@
-import { applicationType, contactApplicationsLink, contactType, copy, count, emptyEntityValues, type LinkOf, type Option } from "@nextrole/shared";
+import { applicationType, contactApplicationsLink, contactType, copy, count, dayMs, emptyEntityValues, type LinkOf, type Option } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { testId, testPalette } from "../option-lists/fake-api";
@@ -273,7 +273,7 @@ test("on a phone a row shows the role under the Organization and the Stage on th
 
 test("on a phone a row shows an active Waiting state under its Stage, and nothing for Not Started or Closed", async () => {
   window.innerWidth = 360;
-  const ahead = { at: new Date(Date.now() + 3 * 86_400_000).toISOString(), timed: false, note: null };
+  const ahead = { at: new Date(Date.now() + 3 * dayMs).toISOString(), timed: false, note: null };
   const closed = testRecord(7, { ...emptyEntityValues(applicationType), organization: bootcamp.id, role: dataRole.id, stage: rejected.id });
   setupApplications([{ ...backend, values: { ...backend.values, followUp: ahead } }, elsewhere, closed], { records: { interactions: [] } });
   await openAddress("/applications");

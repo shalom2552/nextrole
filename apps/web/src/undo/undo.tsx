@@ -19,12 +19,18 @@ type Moved = { undone: ChangeSummary } | { redone: ChangeSummary };
 const undoToastDuration = 6500;
 const toastDuration = 2800;
 
+let toastUndo: { id: string | number; run: () => void } | null = null;
+
+function forgetToastUndo() {
+  toastUndo = null;
+}
+
 export function showToast(label: string, { lost = false, note, ...data }: ExternalToast & { lost?: boolean; note?: string } = {}) {
+  forgetToastUndo();
   toast.dismiss();
   placeOnMainPanel();
   const title = note ? <ToastLines label={label} note={note} /> : <ToastLabel label={label} />;
-  if (lost) toast.message(title, data);
-  else toast.success(title, data);
+  return lost ? toast.message(title, data) : toast.success(title, data);
 }
 
 function fitToLines(text: HTMLElement | null) {
@@ -172,20 +178,39 @@ function ToastButtons({ children }: { children: ReactNode }) {
 interface UndoToastExtras {
   note?: string;
   other?: { label: string; onPress: () => void };
+  outsideJournal?: boolean;
 }
 
-export function showUndoToast(label: string, onUndo: () => void, { note, other }: UndoToastExtras = {}) {
-  showToast(label, {
+export function showUndoToast(label: string, onUndo: () => void, { note, other, outsideJournal = false }: UndoToastExtras = {}) {
+  const forget = () => {
+    if (toastUndo?.run === undo) forgetToastUndo();
+  };
+  const undo = () => {
+    forget();
+    onUndo();
+  };
+  const id = showToast(label, {
     lost: true,
     note,
     action: (
       <ToastButtons>
         {other && <ToastButton label={other.label} onPress={other.onPress} />}
-        <ToastButton label={copy.app.undo.button} onPress={onUndo} />
+        <ToastButton label={copy.app.undo.button} onPress={undo} />
       </ToastButtons>
     ),
     duration: undoToastDuration,
+    onDismiss: forget,
+    onAutoClose: forget,
   });
+  if (outsideJournal) toastUndo = { id, run: undo };
+}
+
+function runToastUndo(): boolean {
+  const undo = toastUndo;
+  if (!undo || !toast.getToasts().some((shown) => shown.id === undo.id)) return false;
+  toast.dismiss();
+  undo.run();
+  return true;
 }
 
 export interface ToastOffer {
@@ -230,6 +255,7 @@ export function useUndoableMutation<Data, Variables>({
       const offer = offers?.(answer);
       const named = toastLabel?.(variables, data);
       const pressed = document.activeElement;
+      if (change) forgetToastUndo();
       if (change && named !== null) {
         const offersUndo = offer !== undefined || (typeof undoable === "function" ? undoable(variables) : undoable);
         if (offersUndo) {
@@ -281,6 +307,7 @@ function UndoShortcut() {
       const isUndoKey = event.key.toLowerCase() === "z" && (event.ctrlKey || event.metaKey) && !event.altKey;
       if (!isUndoKey || event.repeat || isTextEntry(event.target)) return;
       event.preventDefault();
+      if (!event.shiftKey && runToastUndo()) return;
       mutate(event.shiftKey ? { kind: "redo" } : { kind: "latest" });
     }
     window.addEventListener("keydown", onKeyDown);

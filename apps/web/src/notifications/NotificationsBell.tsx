@@ -1,22 +1,25 @@
-import { copy } from "@nextrole/shared";
+import { copy, type NotificationList } from "@nextrole/shared";
 import { BellIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Cue, IconButton } from "../components/IconButton";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { useNotifications } from "./api";
-import { NotificationsPanel } from "./NotificationsPanel";
+import { NotificationsFooter, NotificationsPanel } from "./NotificationsPanel";
 
 const words = copy.app.notifications;
 
-function useRiseSaid(unread: number | undefined) {
+const occasion = ({ key, cause }: { key: string; cause: string }) => JSON.stringify([key, cause]);
+
+function useUnreadAnnouncement(list: NotificationList | undefined) {
   const [said, setSaid] = useState("");
-  const last = useRef(unread);
+  const seen = useRef<Set<string> | null>(null);
   useEffect(() => {
-    const before = last.current;
-    last.current = unread;
-    if (unread === undefined || before === undefined || unread === before) return;
-    setSaid(unread > before ? words.named(unread) : "");
-  }, [unread]);
+    if (!list) return;
+    const known = seen.current;
+    const arrived = list.notifications.some((notification) => !notification.read && known !== null && !known.has(occasion(notification)));
+    seen.current = new Set([...(known ?? []), ...list.notifications.map(occasion)]);
+    setSaid(arrived ? words.named(list.unread) : "");
+  }, [list]);
   return said;
 }
 
@@ -24,7 +27,8 @@ export function NotificationsBell() {
   const [open, setOpen] = useState(false);
   const query = useNotifications();
   const unread = query.data?.unread ?? 0;
-  const said = useRiseSaid(query.data?.unread);
+  const said = useUnreadAnnouncement(query.data);
+  const close = () => setOpen(false);
   const trigger = (
     <IconButton label={words.named(unread)} icon={BellIcon} variant="outline" size="icon" className="relative" badge={unread > 0 && <Cue slot="notifications-cue" />} />
   );
@@ -36,10 +40,12 @@ export function NotificationsBell() {
         title={words.title}
         slot="notifications"
         align="end"
-        className="w-inbox min-h-[min(max(var(--inbox-held,0px),var(--spacing-inbox-min)),var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-inbox-height))] [--spacing-menu-cap:var(--spacing-inbox-height)]"
+        hold
+        className="w-inbox min-h-[min(max(var(--picker-held,0px),var(--spacing-inbox-min)),var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-inbox-height))] [--spacing-menu-cap:var(--spacing-inbox-height)]"
         trigger={trigger}
+        footer={(inSheet) => <NotificationsFooter query={query} touch={inSheet} close={close} />}
       >
-        {(inSheet) => <NotificationsPanel query={query} touch={inSheet} close={() => setOpen(false)} />}
+        {(inSheet) => <NotificationsPanel query={query} touch={inSheet} close={close} />}
       </PickerSurface>
       <span aria-live="polite" data-slot="notifications-said" className="sr-only">
         {said}

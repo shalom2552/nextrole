@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type Notification, type NotificationList, type NotificationMarked } from "@nextrole/shared";
+import { copy, dayMs, type EntityRecord, type Notification, type NotificationList, type NotificationMarked } from "@nextrole/shared";
 import pg from "pg";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
@@ -226,11 +226,11 @@ test("a write sweeps the stored state of a Notification gone and never read or d
   await post(await listed(), { read: true });
   expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`, `reply:${read.id}`].toSorted());
 
-  clock = at(start.toISOString(), 30 * 86_400_000);
+  clock = at(start.toISOString(), 30 * dayMs);
   await post(await listed(), { read: true });
   expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`, `reply:${read.id}`].toSorted());
 
-  clock = at(start.toISOString(), 30 * 86_400_000 + 1);
+  clock = at(start.toISOString(), 30 * dayMs + 1);
   await post(await listed(), { read: true });
   expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`]);
 });
@@ -350,7 +350,7 @@ test("once its time passes a planned Interaction asks whether it happened, unrea
         key: `planned:${planned.id}`,
         kind: "planned",
         cause: asks,
-        at: asks,
+        at: iso(23, 14),
         record: { type: "interactions", id: planned.id },
         facts: { name: planned.values.title, startsAt: iso(23, 14), passed: true },
         read: false,
@@ -533,4 +533,38 @@ test("Dismiss All dismisses every Notification, listed or not, and names them, s
   expect(undone.data.notifications.map(({ key }) => key)).not.toContain(earlier?.key);
   expect(undone.data.notifications.find(({ key }) => key === read?.key)).toMatchObject({ read: true });
   expect(undone.marked).toContainEqual({ key: expect.stringContaining("followUpDue:contacts:"), cause: hour(0) });
+});
+
+test("Undo of Dismiss All brings every Notification back, the digest too, and names exactly what was sent", async () => {
+  await digestOn();
+  await contact("Lena Hartmann", followUp(iso(22)));
+  await contact("Mia Schröder", followUp(iso(21)));
+  const before = await listed();
+  expect(before.map(({ kind }) => kind)).toEqual(["digest", "followUpDue", "followUpDue"]);
+
+  const all = await post("all", { dismissed: true });
+  expect(all.marked).toHaveLength(3);
+  expect(all.data.notifications).toEqual([]);
+
+  const undone = await post(all.marked, { dismissed: false });
+  expect(undone.marked).toEqual(all.marked);
+  expect(undone.data.notifications).toEqual(before);
+});
+
+test("marked names only what a call changed, so Undo of Mark All Read makes the same ones unread again", async () => {
+  const names = ["Ada", "Ben", "Cleo", "Dan", "Eva"];
+  for (const [n, name] of names.entries()) await contact(name, followUp(iso(18 + n)));
+  const [first, second] = await listed();
+  const read = [first, second] as Notification[];
+  expect((await post(read, { read: true })).marked).toHaveLength(2);
+  expect((await post(read, { read: true })).marked).toEqual([]);
+  expect((await post(read, { dismissed: false })).marked).toEqual([]);
+
+  const unreadKeys = (await listed()).filter(({ read }) => !read).map(({ key }) => key);
+  const all = await post("all", { read: true });
+  expect(all.marked.map(({ key }) => key).toSorted()).toEqual(unreadKeys.toSorted());
+
+  const undone = await post(all.marked, { read: false });
+  expect(undone.marked).toEqual(all.marked);
+  expect(undone.data.notifications.filter(({ read }) => !read).map(({ key }) => key).toSorted()).toEqual(unreadKeys.toSorted());
 });

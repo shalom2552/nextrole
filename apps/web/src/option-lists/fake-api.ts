@@ -14,6 +14,7 @@ import {
   userListDefinition,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
+import { noNotifications } from "../notifications/fake-api";
 
 export function testId(n: number): string {
   return `0190a1b2-0000-7000-8000-${String(n).padStart(12, "0")}`;
@@ -53,7 +54,7 @@ export function fakeOptionListsApi(
 
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
-    if (url.startsWith("/api/notifications?")) return Response.json({ notifications: [], total: 0, unread: 0, next: null });
+    if (url.startsWith("/api/notifications?")) return Response.json(noNotifications);
     if (url === "/api/settings") {
       if (method !== "PATCH") return Response.json(settings);
       const patch = JSON.parse(String(init?.body));

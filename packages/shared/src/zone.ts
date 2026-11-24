@@ -1,3 +1,5 @@
+import { dayMs } from "./clock.js";
+
 export function isTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || value === "") return false;
   try {
@@ -37,8 +39,6 @@ const wallOf = (ms: number, timeZone: string) => {
   const p = zoneParts(ms, timeZone);
   return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
 };
-
-const dayMs = 86_400_000;
 
 export function zonedInstant(date: string, time: string, timeZone: string): string {
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];

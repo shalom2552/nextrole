@@ -106,6 +106,7 @@ export const spacingTokens = [
   "inbox-min",
   "inbox-row-y",
   "inbox-row-stacked",
+  "inbox-lines",
   "inbox-skeleton-title",
   "inbox-skeleton-detail",
   "filter-label",

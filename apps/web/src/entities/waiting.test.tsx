@@ -1,4 +1,4 @@
-import { contactType, copy, emptyEntityValues, type EntityRecord, interactionType, optionLists, waitingStates } from "@nextrole/shared";
+import { contactType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, optionLists, waitingStates } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { fakeOptionListsApi, testPalette } from "../option-lists/fake-api";
@@ -12,7 +12,7 @@ const aaron = contact(1, "Aaron Abel");
 const lena = contact(2, "Lena Hartmann");
 const amit = contact(3, "Amit Levi");
 const interaction = (n: number, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction: "outgoing", ...values });
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const daysAgo = (days: number) => new Date(Date.now() - days * dayMs).toISOString();
 const sent = interaction(10, { occurredAt: daysAgo(14), contacts: [lena.id] });
 const replied = interaction(11, { occurredAt: daysAgo(2), direction: "incoming", contacts: [amit.id] });
 

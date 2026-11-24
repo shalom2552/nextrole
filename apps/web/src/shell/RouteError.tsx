@@ -1,16 +1,18 @@
 import { copy } from "@nextrole/shared";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { LoadError } from "../components/LoadError";
-import { Page } from "../components/Page";
+import { Page, PageBarEnd } from "../components/Page";
 
 const title = copy.app.routeError.title;
 const wayOut = copy.app.routeError.wayOut;
 
 export function PageError({ error, reset }: ErrorComponentProps) {
   return (
-    <Page title={copy.app.routeError.pageTitle} layout="collection">
-      <LoadError title={title} error={error} fallback={wayOut} onRetry={reset} />
-    </Page>
+    <PageBarEnd value={null}>
+      <Page title={copy.app.routeError.pageTitle} layout="collection">
+        <LoadError title={title} error={error} fallback={wayOut} onRetry={reset} />
+      </Page>
+    </PageBarEnd>
   );
 }
 

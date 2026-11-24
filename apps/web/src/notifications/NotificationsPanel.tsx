@@ -1,17 +1,17 @@
 import { copy, type Notification, type NotificationList, type NotificationRef, notificationOpens, notificationWords } from "@nextrole/shared";
-import { BellIcon, CheckCheckIcon, ListXIcon, SettingsIcon } from "lucide-react";
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { BellIcon, CheckCheckIcon, ListXIcon, type LucideIcon, SettingsIcon } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { LoadingQuery } from "../api/query-client";
 import { EmptyState } from "../components/EmptyState";
 import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
-import { MenuRule, MenuScroller, pickerRow } from "../components/picker/PickerMenu";
+import { MenuScroller, PickerAction, pickerNote } from "../components/picker/PickerMenu";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { useToday } from "../hooks/use-today";
 import { SubViewHeader } from "../lists/SubViews";
-import { settingsLayout } from "../settings/layout";
+import { settingsSections } from "../settings/layout";
 import { settingsSectionPath } from "../settings/SettingsPage";
 import { refocusIfLost, showMessageToast, showUndoToast } from "../undo/undo";
 import { useNotificationState, useUnreadNotifications } from "./api";
@@ -21,20 +21,40 @@ type Tab = "all" | "unread";
 
 const words = copy.app.notifications;
 
-const remindersPath = settingsSectionPath(settingsLayout.find((section) => section.id === "reminders") ?? settingsLayout[0]);
+interface TabLook {
+  label: (n?: number) => string;
+  count: (list: NotificationList) => number;
+  empty: { title: string; description: string };
+  icon: LucideIcon;
+  readLeaves: boolean;
+}
 
-const rowPress = (key: string) => `[data-key="${CSS.escape(key)}"] > :first-child`;
+const tabs: Record<Tab, TabLook> = {
+  all: { label: words.all, count: (list) => list.total, empty: words.empty, icon: BellIcon, readLeaves: false },
+  unread: { label: words.unreadTab, count: (list) => list.unread, empty: words.emptyUnread, icon: CheckCheckIcon, readLeaves: true },
+};
 
-const lists = (list: NotificationList, { key, cause }: Notification) => list.notifications.some((listed) => listed.key === key && listed.cause === cause);
+const remindersPath = settingsSectionPath(settingsSections.reminders);
 
-function useHeldHeight(region: RefObject<HTMLElement | null>, holds: boolean, shown: NotificationList | undefined) {
-  const floor = useRef(0);
-  useLayoutEffect(() => {
-    const surface = region.current?.closest<HTMLElement>('[data-slot="notifications"]');
-    if (!holds || !surface || !shown) return;
-    floor.current = Math.max(floor.current, surface.offsetHeight);
-    surface.style.setProperty("--inbox-held", `${floor.current}px`);
-  }, [region, holds, shown]);
+const rowPress = (key?: string) => `[data-slot=notification-row]${key === undefined ? "" : `[data-key="${CSS.escape(key)}"]`} > :first-child`;
+
+type NotificationState = ReturnType<typeof useNotificationState>;
+
+type Restore = { dismissed: false; read?: never } | { read: false; dismissed?: never };
+
+function undoMarked(state: NotificationState, marked: readonly NotificationRef[], restore: Restore, partial: (n: number) => string, refocus: () => Element | null | undefined) {
+  state
+    .mutateAsync({ items: marked, undo: true, ...restore })
+    .then(({ data }) => {
+      const restored = (ref: NotificationRef) =>
+        data.marked.some((done) => done.key === ref.key && done.cause === ref.cause) ||
+        data.list.notifications.some((listed) => listed.key === ref.key && listed.cause === ref.cause && (restore.read === false ? !listed.read : true));
+      const missed = marked.filter((ref) => !restored(ref)).length;
+      if (missed === marked.length) return showMessageToast(copy.app.undo.error);
+      if (missed > 0) return showMessageToast(partial(missed));
+      refocusIfLost(refocus());
+    })
+    .catch(() => {});
 }
 
 interface NotificationsPanelProps {
@@ -49,17 +69,11 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const state = useNotificationState();
   const unreadQuery = useUnreadNotifications();
   const list = query.data;
-  const shownQuery = tab === "all" ? query : unreadQuery;
+  const shownQuery = { all: query, unread: unreadQuery }[tab];
   const shown = shownQuery.data?.notifications ?? [];
   const rowsRef = useRef<HTMLUListElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const leaving = useRef<{ key: string; index: number } | null>(null);
-  const regionRef = useRef<HTMLDivElement>(null);
-  const markingAll = useRef(false);
-  const dismissingAll = useRef(false);
-  const noneUnread = !list || list.unread === 0;
-  const none = !list || list.total === 0;
-  useHeldHeight(regionRef, !touch, shownQuery.data);
 
   useLayoutEffect(() => {
     const left = leaving.current;
@@ -67,81 +81,41 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
     leaving.current = null;
     const active = document.activeElement;
     if (active && active !== document.body && active.isConnected) return;
-    const presses = rowsRef.current?.querySelectorAll<HTMLElement>("[data-slot=notification-row] > :first-child");
+    const presses = rowsRef.current?.querySelectorAll<HTMLElement>(rowPress());
     const next = presses?.[Math.min(left.index, presses.length - 1)];
     (next ?? tabsRef.current?.querySelector<HTMLElement>("[data-state=checked]"))?.focus();
   });
 
-  const leave = (notification: Notification) => {
+  const focusNextOnLeave = (notification: Notification) => {
     leaving.current = { key: notification.key, index: shown.indexOf(notification) };
   };
-  const stay = () => {
+  const cancelLeave = () => {
     leaving.current = null;
   };
   const open = (notification: Notification) => {
     const opens = notificationOpens(notification) !== null;
     if (!notification.read) {
-      if (!opens && tab === "unread") leave(notification);
-      state.mutateAsync({ items: [notification], read: true }).catch(stay);
+      if (!opens && tabs[tab].readLeaves) focusNextOnLeave(notification);
+      state.mutateAsync({ items: [notification], read: true }).catch(cancelLeave);
     }
     if (opens) close();
   };
   const toggleRead = (notification: Notification) => {
-    if (tab === "unread") leave(notification);
-    state.mutateAsync({ items: [notification], read: !notification.read }).catch(stay);
+    if (tabs[tab].readLeaves) focusNextOnLeave(notification);
+    state.mutateAsync({ items: [notification], read: !notification.read }).catch(cancelLeave);
   };
   const dismiss = (notification: Notification) => {
     const said = notificationWords(notification, { today })?.dismissed;
-    leave(notification);
+    focusNextOnLeave(notification);
     state
       .mutateAsync({ items: [notification], dismissed: true })
-      .then(({ data }) => {
-        if (data.list.notifications.some((listed) => listed.key === notification.key)) return stay();
-        if (said) showUndoToast(said, () => restore(notification));
+      .then(({ data: { marked } }) => {
+        if (marked.length === 0) return cancelLeave();
+        if (!said) return;
+        const pressOf = () => rowsRef.current?.querySelector(rowPress(notification.key));
+        showUndoToast(said, () => undoMarked(state, marked, { dismissed: false }, words.notRestored, pressOf), { outsideJournal: true });
       })
-      .catch(stay);
-  };
-  const restore = (notification: Notification) => {
-    const before = query.data?.total ?? 0;
-    state
-      .mutateAsync({ items: [notification], dismissed: false })
-      .then(({ data }) => {
-        if (!lists(data.list, notification) && data.list.total <= before) return showMessageToast(copy.app.undo.error);
-        refocusIfLost(rowsRef.current?.querySelector(rowPress(notification.key)));
-      })
-      .catch(() => {});
-  };
-  const markAllRead = () => {
-    if (noneUnread || markingAll.current) return;
-    markingAll.current = true;
-    void state
-      .mutateAsync({ all: true, read: true })
-      .catch(() => {})
-      .finally(() => {
-        markingAll.current = false;
-      });
-  };
-  const dismissAll = (pressed: HTMLElement) => {
-    if (none || dismissingAll.current) return;
-    dismissingAll.current = true;
-    void state
-      .mutateAsync({ all: true, dismissed: true })
-      .then(({ data }) => {
-        if (data.marked.length > 0) showUndoToast(words.dismissedAll(data.marked.length), () => restoreAll(data.marked, pressed));
-      })
-      .catch(() => {})
-      .finally(() => {
-        dismissingAll.current = false;
-      });
-  };
-  const restoreAll = (marked: NotificationRef[], pressed: HTMLElement) => {
-    state
-      .mutateAsync({ items: marked, dismissed: false })
-      .then(({ data }) => {
-        if (data.marked.length < marked.length) return showMessageToast(copy.app.undo.error);
-        refocusIfLost(pressed);
-      })
-      .catch(() => {});
+      .catch(cancelLeave);
   };
 
   return (
@@ -153,8 +127,8 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
             <SegmentedControl<Tab>
               label={words.show}
               options={[
-                { value: "all", label: words.all(list?.total) },
-                { value: "unread", label: words.unreadTab(list?.unread) },
+                { value: "all", label: tabs.all.label(list?.total) },
+                { value: "unread", label: tabs.unread.label(list?.unread) },
               ]}
               value={tab}
               onChange={setTab}
@@ -162,13 +136,13 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
           </div>
         }
       />
-      <div ref={regionRef} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col">
         <Loaded query={shownQuery} title={words.loadError} loading={<Loading touch={touch} />}>
           {(loaded) => {
-            const total = tab === "all" ? loaded.total : loaded.unread;
+            const total = tabs[tab].count(loaded);
             if (total === 0) {
-              const empty = tab === "all" ? words.empty : words.emptyUnread;
-              return <EmptyState icon={tab === "all" ? BellIcon : CheckCheckIcon} title={empty.title} description={empty.description} />;
+              const { empty, icon } = tabs[tab];
+              return <EmptyState icon={icon} title={empty.title} description={empty.description} />;
             }
             return (
               <MenuScroller className={listBleed}>
@@ -185,31 +159,49 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
                     />
                   ))}
                 </ul>
-                {total > shown.length && <p className="shrink-0 px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-picker-x text-menu-note text-faint">{words.more(shown.length, total)}</p>}
+                {total > shown.length && <p className={cn(pickerNote, "mx-(--bleed) shrink-0")}>{words.more(shown.length, total)}</p>}
               </MenuScroller>
             );
           }}
         </Loaded>
       </div>
-      <MenuRule />
-      <div data-slot="notifications-footer" data-stacked={touch || undefined} className="flex shrink-0 items-center">
-        <button type="button" aria-disabled={noneUnread || undefined} onClick={markAllRead} className={cn(pickerRow(touch), footerAction)}>
-          <CheckCheckIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
-          <span className="min-w-0 truncate">{words.markAllRead}</span>
-        </button>
-        <button type="button" aria-disabled={none || undefined} onClick={(event) => dismissAll(event.currentTarget)} className={cn(pickerRow(touch), footerAction)}>
-          <ListXIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
-          <span className="min-w-0 truncate">{words.dismissAll}</span>
-        </button>
-        <IconButton label={words.reminderSettings} icon={SettingsIcon} to={remindersPath} onClick={close} size={touch ? "icon" : "icon-sm"} className={cn("ms-auto me-(--notification-end)", touch && "size-button-hit")} />
-      </div>
     </>
   );
 }
 
-const listBleed = "[--bleed:var(--picker-x,var(--spacing-menu-pad))] -mx-(--bleed) -mt-menu-pad";
+export function NotificationsFooter({ query, touch, close }: NotificationsPanelProps) {
+  const state = useNotificationState();
+  const list = query.data;
+  const noneUnread = !list || list.unread === 0;
+  const none = !list || list.total === 0;
 
-const footerAction = "w-auto min-w-0 aria-disabled:cursor-default aria-disabled:opacity-disabled aria-disabled:hover:bg-transparent";
+  const markAllRead = (pressed: HTMLElement) =>
+    state
+      .mutateAsync({ all: true, read: true })
+      .then(({ data: { marked } }) => {
+        if (marked.length === 0) return;
+        showUndoToast(words.markedAllRead(marked.length), () => undoMarked(state, marked, { read: false }, words.notMarkedUnread, () => pressed), { outsideJournal: true });
+      })
+      .catch(() => {});
+  const dismissAll = (pressed: HTMLElement) =>
+    state
+      .mutateAsync({ all: true, dismissed: true })
+      .then(({ data: { marked } }) => {
+        if (marked.length === 0) return;
+        showUndoToast(words.dismissedAll(marked.length), () => undoMarked(state, marked, { dismissed: false }, words.notRestored, () => pressed), { outsideJournal: true });
+      })
+      .catch(() => {});
+
+  return (
+    <div data-slot="notifications-footer" data-stacked={touch || undefined} className="flex min-w-0 flex-1 items-center">
+      <PickerAction label={words.markAllRead} icon={CheckCheckIcon} touch={touch} disabled={noneUnread} className="w-auto min-w-0 shrink" onSelect={markAllRead} />
+      <PickerAction label={words.dismissAll} icon={ListXIcon} touch={touch} disabled={none} className="w-auto min-w-0 shrink" onSelect={dismissAll} />
+      <IconButton label={words.reminderSettings} icon={SettingsIcon} to={remindersPath} onClick={close} size={touch ? "icon" : "icon-sm"} className={cn("ms-auto me-(--notification-end)", touch && "size-button-hit")} />
+    </div>
+  );
+}
+
+const listBleed = "[--bleed:var(--picker-x,var(--spacing-menu-pad))] -mx-(--bleed) -mt-menu-pad";
 
 const loadingRows = ["first", "second", "third", "fourth", "fifth", "sixth"];
 

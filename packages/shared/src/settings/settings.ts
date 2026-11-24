@@ -96,7 +96,9 @@ export type KindSettings = SettingsOf<typeof generalSettings & typeof reminderTi
 
 export const settingDefinitions = defineSettings({ ...generalSettings, ...notificationToggles, ...reminderTimes });
 
-export const reminderSettingKeys = [...notificationToggleKeys, ...(Object.keys(reminderTimes) as (keyof typeof reminderTimes)[])];
+export const reminderTimeKeys = Object.keys(reminderTimes) as [keyof typeof reminderTimes, ...(keyof typeof reminderTimes)[]];
+
+export const reminderSettingKeys = [...notificationToggleKeys, ...reminderTimeKeys];
 
 export type Settings = SettingsOf<typeof settingDefinitions>;
 export type SettingsPatch = SettingsPatchOf<typeof settingDefinitions>;

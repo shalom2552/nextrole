@@ -73,7 +73,7 @@ describe("a planned Interaction whose time has passed", () => {
     kind: "planned",
     key: `planned:${call}`,
     cause: "2026-11-23T13:59:00.000Z",
-    at: "2026-11-23T13:59:00.000Z",
+    at: "2026-11-23T14:00:00.000Z",
     record: { type: "interactions", id: call },
     facts: { name: "Call with Lena Hartmann", startsAt: "2026-11-23T14:00:00.000Z", passed: true },
   };

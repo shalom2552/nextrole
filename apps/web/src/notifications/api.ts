@@ -23,13 +23,14 @@ export function useUnreadNotifications() {
 
 type Flags = { read: boolean; dismissed?: never } | { dismissed: boolean; read?: never };
 
-export type NotificationStateChange = Flags & ({ items: readonly NotificationRef[]; all?: never } | { all: true; items?: never });
+export type NotificationStateChange = Flags & ({ items: readonly NotificationRef[]; all?: never; undo?: boolean } | { all: true; items?: never; undo?: never });
 
 const words = copy.app.notifications;
 
-function failed({ read, dismissed, all }: NotificationStateChange): string {
+function failed({ read, dismissed, all, undo }: NotificationStateChange): string {
+  if (undo) return copy.app.undo.error;
   if (all) return dismissed ? words.dismissAllError : words.markAllReadError;
-  if (dismissed !== undefined) return dismissed ? words.dismissError : copy.app.undo.error;
+  if (dismissed !== undefined) return words.dismissError;
   return read ? words.markReadError : words.markUnreadError;
 }
 
@@ -42,7 +43,7 @@ function leaveUnread(queryClient: QueryClient, list: NotificationList, { items, 
 export function useNotificationState() {
   const queryClient = useQueryClient();
   return useUndoableMutation({
-    mutationFn: async ({ items, all, ...flags }: NotificationStateChange) => {
+    mutationFn: async ({ items, all, undo: _undo, ...flags }: NotificationStateChange) => {
       const { data, change, marked } = await apiRequest<NotificationMarked>("/api/notifications/state", {
         method: "POST",
         body: { timeZone: browserTimeZone(), ...(all ? { all } : { items: items.map(({ key, cause }) => ({ key, cause })) }), ...flags },

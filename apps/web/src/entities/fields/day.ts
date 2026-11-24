@@ -1,4 +1,4 @@
-import { copy, dayOf } from "@nextrole/shared";
+import { copy, dayMs, dayOf } from "@nextrole/shared";
 
 export { formatTime } from "@nextrole/shared";
 
@@ -34,7 +34,6 @@ export function formatInstant(at: string): string {
   return new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-const dayMs = 86_400_000;
 const wallClock = (at: Date) => Date.UTC(at.getFullYear(), at.getMonth(), at.getDate(), at.getHours(), at.getMinutes(), at.getSeconds(), at.getMilliseconds());
 const calendarDay = (at: Date) => Date.UTC(at.getFullYear(), at.getMonth(), at.getDate());
 

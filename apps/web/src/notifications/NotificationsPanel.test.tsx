@@ -1,6 +1,7 @@
 import {
   contactType,
   copy,
+  dayMs,
   emptyEntityValues,
   type EntityRecord,
   interactionType,
@@ -194,7 +195,7 @@ test("pressing a row opens its record, closes the inbox and marks that Notificat
 
 test("a planned Interaction shows before it starts, then asks whether it happened with It Happened in place of Dismiss, and both open it", async () => {
   const lena = contact(1, "Lena Hartmann");
-  const earlier = new Date(Date.now() - 2 * 86_400_000).toISOString();
+  const earlier = new Date(Date.now() - 2 * dayMs).toISOString();
   const soon = interaction(10, { occurredAt: new Date(Date.now() + 30 * 60_000).toISOString(), contacts: [lena.id] }, earlier);
   const passed = interaction(11, { occurredAt: new Date(Date.now() - hourMs).toISOString(), contacts: [lena.id], kind: "meeting" }, earlier);
   serveRecords({ contacts: [lena], interactions: [soon, passed] });
@@ -420,19 +421,29 @@ test("the Unread tab reads unread ones again after a change, and a row read ther
   expect(rows(panel)).toHaveLength(1);
 });
 
-test("a status by the bell says the unread count when it goes up, and not on load", async () => {
+test("a status by the bell says the unread count when a Notification arrives, not on load nor when the user's own action raises it", async () => {
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
   const panel = await openInboxOnContacts(1);
   const lena = words.followUpDue.title("Lena Hartmann");
   await within(panel).findByText(lena);
-  const said = (text: string) => document.querySelector('[data-slot="notifications-said"][aria-live="polite"]')?.textContent === text;
-  expect(said(words.named(1))).toBe(false);
+  const said = () => document.querySelector('[data-slot="notifications-said"][aria-live="polite"]')?.textContent;
+  expect(said()).toBe("");
 
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markRead }));
   await screen.findByRole("button", { name: words.named(0) });
   fireEvent.click(await within(rowOf(panel, lena)).findByRole("button", { name: words.markUnread }));
+  await screen.findByRole("button", { name: words.named(1) });
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
+  const toast = await screen.findByText(words.followUpDue.dismissed("Lena Hartmann"));
+  fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
+  await screen.findByRole("button", { name: words.named(1) });
+  expect(said()).toBe("");
 
-  await waitFor(() => expect(said(words.named(1))).toBe(true));
+  api.records.contacts?.push(dueContact(2, "Amit Levi"));
+  focusManager.setFocused(false);
+  focusManager.setFocused(true);
+
+  await waitFor(() => expect(said()).toBe(words.named(2)));
 });
 
 test("the digest opens nothing: pressing it marks it read and keeps the inbox open", async () => {
@@ -460,6 +471,8 @@ test("on desktop a row's actions stand in one column, Dismiss over its read togg
 
   expect(rowOf(panel, lena).hasAttribute("data-stacked")).toBe(false);
   expect(actionOrder(rowOf(panel, lena))).toEqual([words.dismiss, words.markRead]);
+  const title = within(rowOf(panel, lena)).getByText(lena);
+  for (const action of within(rowOf(panel, lena)).getAllByRole("button")) expect(action.getAttribute("aria-describedby")).toBe(title.id);
 });
 
 test("on a phone a row is laid out stacked with Dismiss over its read toggle, and a digest's wrapped detail is clamped to the row", async () => {
@@ -475,20 +488,37 @@ test("on a phone a row is laid out stacked with Dismiss over its read toggle, an
   expect(within(sheet).getByRole("link", { name: words.reminderSettings })).toBeDefined();
 });
 
-test("the popover keeps the height it opened at while its tabs change", async () => {
-  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
-  const panel = await openInboxOnContacts(2);
-  await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
-  let height = 420;
-  Object.defineProperty(panel, "offsetHeight", { configurable: true, get: () => height });
+test("the popover keeps the tallest height it reached while open", async () => {
+  const observed: ((entries: ResizeObserverEntry[]) => void)[] = [];
+  const Observer = window.ResizeObserver;
+  window.ResizeObserver = class {
+    constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+      observed.push(callback);
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  try {
+    serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+    const panel = await openInboxOnContacts(2);
+    await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
+    let height = 420;
+    Object.defineProperty(panel, "offsetHeight", { configurable: true, get: () => height });
+    const resized = () => {
+      for (const callback of observed) callback([]);
+    };
 
-  fireEvent.click(within(panel).getByRole("radio", { name: words.unreadTab(2) }));
-  await waitFor(() => expect(panel.style.getPropertyValue("--inbox-held")).toBe("420px"));
+    resized();
+    expect(panel.style.getPropertyValue("--picker-held")).toBe("420px");
 
-  height = 300;
-  fireEvent.click(within(panel).getByRole("radio", { name: words.all(2) }));
-  await waitFor(() => expect(rows(panel)).toHaveLength(2));
-  expect(panel.style.getPropertyValue("--inbox-held")).toBe("420px");
+    height = 300;
+    fireEvent.click(within(panel).getByRole("radio", { name: words.unreadTab(2) }));
+    resized();
+    expect(panel.style.getPropertyValue("--picker-held")).toBe("420px");
+  } finally {
+    window.ResizeObserver = Observer;
+  }
 });
 
 test("Dismiss All dismisses every Notification with one Undo that brings back only those, and waits for something to dismiss", async () => {
@@ -550,21 +580,106 @@ test("a list read already on its way when a change lands does not bring the dism
   expect(screen.getByRole("button", { name: words.named(0) })).toBeDefined();
 });
 
-test("a Dismiss All Undo that brings back fewer than it dismissed says so", async () => {
+function answerStateWith(change: (body: { items?: unknown[] }) => object) {
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+    if (url !== "/api/notifications/state") return served(url, init);
+    return served(url, { ...init, body: JSON.stringify(change(JSON.parse(String(init?.body)))) });
+  });
+}
+
+test("a Dismiss All Undo that brings back fewer than it dismissed says how many it could not restore", async () => {
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
   const panel = await openInboxOnContacts(2);
   await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
   fireEvent.click(within(panel).getByRole("button", { name: words.dismissAll }));
   const toast = await screen.findByText(words.dismissedAll(2));
-  const served = globalThis.fetch;
-  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
-    if (url !== "/api/notifications/state") return served(url, init);
-    const body = JSON.parse(String(init?.body));
-    return served(url, { ...init, body: JSON.stringify({ ...body, items: body.items.slice(0, 1) }) });
-  });
+  answerStateWith((body) => ({ ...body, items: body.items?.slice(0, 1) }));
+
+  fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
+
+  expect(await screen.findByText(named(words.notRestored(1)))).toBeDefined();
+  expect(screen.queryByText(named(copy.app.undo.error))).toBeNull();
+  expect(rows(panel)).toHaveLength(1);
+});
+
+test("a Dismiss All Undo that brings back none says the undo failed", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const panel = await openInboxOnContacts(2);
+  await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
+  fireEvent.click(within(panel).getByRole("button", { name: words.dismissAll }));
+  const toast = await screen.findByText(words.dismissedAll(2));
+  answerStateWith((body) => ({ ...body, items: [] }));
 
   fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
 
   expect(await screen.findByText(named(copy.app.undo.error))).toBeDefined();
-  expect(rows(panel)).toHaveLength(1);
+  expect(rows(panel)).toHaveLength(0);
+});
+
+test("a dismiss the server skipped on the Unread tab, of a row the All list does not reach, shows no dismissed toast", async () => {
+  const listed = followUpDue(1, "Lena Hartmann", true);
+  const beyond = followUpDue(2, "Amit Levi", false);
+  const all = listOf([listed], { total: 101, unread: 1 });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/api/notifications/state") return Response.json({ data: all, change: null, marked: [] });
+      if (!url.startsWith("/api/notifications?")) return Response.json([]);
+      return Response.json(url.includes("unread=true") ? listOf([beyond], { total: 101, unread: 1 }) : all);
+    }),
+  );
+  await renderShell();
+  const panel = await openInbox(1);
+  fireEvent.click(await within(panel).findByRole("radio", { name: words.unreadTab(1) }));
+  const amit = words.followUpDue.title("Amit Levi");
+  await within(panel).findByText(amit);
+
+  fireEvent.click(within(rowOf(panel, amit)).getByRole("button", { name: words.dismiss }));
+
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.queryByText(words.followUpDue.dismissed("Amit Levi"))).toBeNull();
+});
+
+test("Mark All Read offers Undo, which marks unread again only the ones it marked, outside Ctrl+Z's history", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi"), dueContact(3, "Noa Cohen")] });
+  const undone = intercept("/api/changes/undo-latest", () => Response.json({ undone: { id: "c1", label: "Name changed" } }));
+  const panel = await openInboxOnContacts(3);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markRead }));
+  await screen.findByRole("button", { name: words.named(2) });
+
+  fireEvent.click(within(panel).getByRole("button", { name: words.markAllRead }));
+  const toast = await screen.findByText(words.markedAllRead(2));
+  expect(screen.getByRole("button", { name: words.named(0) })).toBeDefined();
+
+  fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
+
+  expect(await screen.findByRole("button", { name: words.named(2) })).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ read: false, items: [{ key: expect.any(String) }, { key: expect.any(String) }] });
+  expect(within(rowOf(panel, lena)).getByRole("button", { name: words.markUnread })).toBeDefined();
+  expect(undone()).toBe(0);
+});
+
+test("Ctrl+Z while a dismiss's Undo toast shows runs that Undo and nothing else, then works on the history again", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const undone = intercept("/api/changes/undo-latest", () => Response.json({ undone: { id: "c1", label: "Name changed" } }));
+  const panel = await openInboxOnContacts(2);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
+  await screen.findByText(words.followUpDue.dismissed("Lena Hartmann"));
+
+  fireEvent.keyDown(panel, { key: "z", ctrlKey: true });
+
+  expect(await within(panel).findByText(lena)).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ dismissed: false });
+  expect(undone()).toBe(0);
+  await waitFor(() => expect(screen.queryByText(words.followUpDue.dismissed("Lena Hartmann"))).toBeNull());
+
+  fireEvent.keyDown(panel, { key: "z", ctrlKey: true });
+
+  await waitFor(() => expect(undone()).toBe(1));
+  expect(stateWrites()).toHaveLength(2);
 });

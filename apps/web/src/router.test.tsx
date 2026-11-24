@@ -7,9 +7,10 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { entityNavItems, entityPageRoutes } from "./entities/parts";
 import type { NavItem, PageRoute } from "./shell/nav";
 import { createAppRouter } from "./router";
+import { answerEmpty } from "./notifications/fake-api";
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", async () => Response.json([]));
+  vi.stubGlobal("fetch", answerEmpty);
 });
 
 afterEach(() => {
@@ -76,7 +77,7 @@ function Broken(): never {
   throw new Error("render failed");
 }
 
-test("a page that fails to render shows an error inside the shell, and retrying renders it again", async () => {
+test("a page that fails to render shows an error inside the shell, without the bell that may have failed, and retrying renders it again", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
   let broken = true;
@@ -88,6 +89,7 @@ test("a page that fails to render shows an error inside the shell, and retrying 
   const alert = await screen.findByRole("alert");
   expect(within(alert).queryByText(/render failed/)).toBeNull();
   expect(screen.getByRole("link", { name: copy.app.nav.dashboard })).toBeDefined();
+  expect(screen.queryByRole("button", { name: copy.app.notifications.named(0) })).toBeNull();
   const lines = [screen.getByRole("heading", { level: 1 }), ...within(alert).getAllByRole("paragraph")].map((line) => line.textContent);
   expect(lines).toHaveLength(3);
   expect(lines.some((line, index) => lines.some((other, at) => at !== index && other && line?.includes(other)))).toBe(false);

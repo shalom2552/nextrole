@@ -1,4 +1,4 @@
-import { clockSkewMs } from "../../clock.js";
+import { clockSkewMs, dayMs } from "../../clock.js";
 import { copy, formatTime } from "../../copy/index.js";
 import { localDay } from "../../lists/filters.js";
 import type { KindSettings } from "../../settings/settings.js";
@@ -12,7 +12,7 @@ export interface PlannedFacts {
 
 const words = copy.app.notifications.planned;
 
-export const plannedAsksForMs = 7 * 86_400_000;
+export const plannedAsksForMs = 7 * dayMs;
 
 export const plannedLeadMs = (settings: Pick<KindSettings, "reminderLead">) => Number(settings.reminderLead) * 60_000;
 
@@ -37,8 +37,7 @@ export const plannedKind = defineNotificationKind({
         if (showing) drafts.push({ key: `planned:${id}`, cause: occurredAt, at: new Date(enters).toISOString(), record, facts: { name, startsAt: occurredAt, passed: false } });
         changesAt(showing ? passes : enters);
       } else if (now.getTime() < ends && Date.parse(updatedAt) < passes) {
-        const at = new Date(passes).toISOString();
-        drafts.push({ key: `planned:${id}`, cause: at, at, record, facts: { name, startsAt: occurredAt, passed: true } });
+        drafts.push({ key: `planned:${id}`, cause: new Date(passes).toISOString(), at: occurredAt, record, facts: { name, startsAt: occurredAt, passed: true } });
         changesAt(ends);
       }
     }

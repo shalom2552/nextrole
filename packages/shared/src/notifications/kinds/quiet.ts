@@ -1,3 +1,4 @@
+import { quietAt } from "../../clock.js";
 import { copy } from "../../copy/index.js";
 import { daysSince } from "../../lists/filters.js";
 import { defineNotificationKind, opensRecord } from "../kind.js";
@@ -9,8 +10,6 @@ export interface QuietFacts extends SharedThreadFacts {
 
 const words = copy.app.notifications.quiet;
 
-const dayMs = 86_400_000;
-
 export const quietKind = defineNotificationKind({
   slug: "quiet",
   setting: { key: "notifyQuiet", ...copy.app.settings.reminders.quiet, default: true },
@@ -18,7 +17,7 @@ export const quietKind = defineNotificationKind({
     drafts: sharedThreads(waiting.subjects, "quiet").map(({ thread, cause, record, names }) => ({
       key: `quiet:${thread}`,
       cause: cause.at,
-      at: new Date(Date.parse(cause.at) + settings.quietDays * dayMs).toISOString(),
+      at: new Date(quietAt(Date.parse(cause.at), settings.quietDays)).toISOString(),
       record,
       facts: { names, since: cause.at },
     })),

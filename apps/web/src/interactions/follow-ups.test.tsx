@@ -1,4 +1,4 @@
-import { type ClearedFollowUp, contactType, copy, emptyEntityValues, followUpField, interactionType, organizationType } from "@nextrole/shared";
+import { type ClearedFollowUp, contactType, copy, dayMs, emptyEntityValues, followUpField, interactionType, organizationType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { api, applicationLists, backend, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
@@ -6,20 +6,19 @@ import { testRecord } from "../entities/fake-api";
 import { formatTime } from "../entities/fields/day";
 import { fakeViewsApi } from "../views/fake-api";
 
-const day = 86_400_000;
 const at = (offset: number) => new Date(Date.now() + offset).toISOString();
 const dayText = (iso: string) => {
   const date = new Date(iso);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
-const due = { at: new Date(new Date(Date.now() - 2 * day).setHours(0, 0, 0, 0)).toISOString(), timed: false, note: "Ask about the take-home" };
-const later = { at: new Date(new Date(Date.now() + 3 * day).setHours(0, 0, 0, 0)).toISOString(), timed: false, note: null };
+const due = { at: new Date(new Date(Date.now() - 2 * dayMs).setHours(0, 0, 0, 0)).toISOString(), timed: false, note: "Ask about the take-home" };
+const later = { at: new Date(new Date(Date.now() + 3 * dayMs).setHours(0, 0, 0, 0)).toISOString(), timed: false, note: null };
 
 const lena = testRecord(1, { ...emptyEntityValues(contactType), name: "Lena Hartmann" });
 const acme = testRecord(2, { ...emptyEntityValues(organizationType), name: "Acme" });
 const application = { ...backend, values: { ...backend.values, organization: acme.id } };
-const older = testRecord(10, { ...emptyEntityValues(interactionType), kind: "call", direction: "outgoing", occurredAt: at(-5 * day), contacts: [lena.id] });
+const older = testRecord(10, { ...emptyEntityValues(interactionType), kind: "call", direction: "outgoing", occurredAt: at(-5 * dayMs), contacts: [lena.id] });
 
 const quick = copy.records.interactions;
 const words = copy.records.followUps;
@@ -127,7 +126,7 @@ test("Keep leaves alone a Follow-Up set again since the log", async () => {
   replied(card);
   await toastSays(words.cleared(1));
 
-  const moved = new Date(new Date(Date.now() + 5 * day).setHours(0, 0, 0, 0)).toISOString();
+  const moved = new Date(new Date(Date.now() + 5 * dayMs).setHours(0, 0, 0, 0)).toISOString();
   fireEvent.click(await addButton(card));
   fireEvent.change(lineDay(card), { target: { value: dayText(moved) } });
   leave(card);
@@ -184,7 +183,7 @@ test("a planned Interaction clears nothing and toasts as any new record does", a
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.interaction) });
   await within(screen.getByRole("group", { name: copy.terms.contact.title.many })).findByRole("link", { name: "Lena Hartmann" });
   const when = screen.getByLabelText(quick.occurredAt) as HTMLInputElement;
-  const ahead = new Date(Date.now() + 4 * day);
+  const ahead = new Date(Date.now() + 4 * dayMs);
   act(() => when.focus());
   fireEvent.change(when, { target: { value: `${dayText(ahead.toISOString())}T10:00` } });
   const save = screen.getByRole("button", { name: copy.common.save });
@@ -219,7 +218,7 @@ test("the card's Follow-Up shows as one line that opens the same control in plac
 
   expect(document.activeElement).toBe(lineDay(card));
   expect(lineDay(card).value).toBe(dayText(later.at));
-  const moved = new Date(Date.parse(later.at) + 2 * day).toISOString();
+  const moved = new Date(Date.parse(later.at) + 2 * dayMs).toISOString();
   fireEvent.change(lineDay(card), { target: { value: dayText(moved) } });
   leave(card);
   await waitFor(() => expect(stored("applications")).toEqual({ at: moved, timed: false, note: null }));

@@ -2,7 +2,7 @@ import type { FollowUp } from "./fields/follow-up.js";
 import type { InteractionDirection, WaitingState } from "./fixed-lists.js";
 import { isClosedStage, isOpenStage } from "./option-lists/registry.js";
 import type { EntitySlug } from "./registry.js";
-import { clockSkewMs, hasHappened } from "./clock.js";
+import { clockSkewMs, dayMs, hasHappened, quietAt } from "./clock.js";
 import { currentEntry, type StageHistoryEntry, type StageOption } from "./stage-history.js";
 
 export interface ThreadInteraction {
@@ -33,8 +33,6 @@ export interface WaitingFacts extends ThreadFacts {
   stage?: StageFacts;
 }
 
-const dayMs = 86_400_000;
-
 export const dormantDaysAfterQuiet = 30;
 
 function lastTouch({ last, stage }: Pick<WaitingFacts, "last" | "stage">, option: StageOption | undefined) {
@@ -60,7 +58,7 @@ export function waitingState(facts: WaitingFacts): WaitingState | null {
   if (followUp) return Date.parse(followUp.at) <= now.getTime() ? "followUpDue" : "waitingOnThem";
   if (!touch) return stage ? "notStarted" : planned ? "waitingOnThem" : null;
   if (touch.direction === "incoming") return "waitingOnMe";
-  return !planned && now.getTime() - touch.at > quietDays * dayMs ? "quiet" : "waitingOnThem";
+  return !planned && now.getTime() > quietAt(touch.at, quietDays) ? "quiet" : "waitingOnThem";
 }
 
 export interface WaitingCause {
@@ -88,7 +86,7 @@ export function waitingNext(facts: WaitingFacts, nextPlanned: string | null): st
   const touches = [last?.occurredAt, moved].flatMap((at) => (at ? [Date.parse(at)] : []));
   const candidates = [
     ...(followUp ? [Date.parse(followUp.at)] : []),
-    ...touches.flatMap((at) => [at + quietDays * dayMs + 1, at + (quietDays + dormantDaysAfterQuiet) * dayMs]),
+    ...touches.flatMap((at) => [quietAt(at, quietDays) + 1, at + (quietDays + dormantDaysAfterQuiet) * dayMs]),
   ]
     .filter((at) => at > now)
     .toSorted((a, b) => a - b);

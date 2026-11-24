@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { copy, type CustomFieldDefinition, dormantDaysAfterQuiet, settingDefinitions, starterFields } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, dayMs, dormantDaysAfterQuiet, settingDefinitions, starterFields } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -35,7 +35,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(picked.every((role) => roles.has(role))).toBe(true);
 
   const appliedDays = (await testApp.app.inject({ url: "/api/entities/applications" })).json<{ values: { applied: string | null } }[]>().map(({ values }) => values.applied);
-  const daysAgo = appliedDays.flatMap((at) => (at === null ? [] : [(Date.now() - Date.parse(at)) / 86_400_000]));
+  const daysAgo = appliedDays.flatMap((at) => (at === null ? [] : [(Date.now() - Date.parse(at)) / dayMs]));
   expect(appliedDays.some((at) => at === null)).toBe(true);
   expect(daysAgo.some((days) => days < 7)).toBe(true);
   expect(daysAgo.some((days) => days > 7)).toBe(true);
@@ -64,7 +64,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(states("applications")).toEqual(new Set(["followUpDue", "waitingOnMe", "quiet", "waitingOnThem", "notStarted", "closed"]));
   expect(states("contacts")).toEqual(new Set(["followUpDue", "waitingOnMe", "quiet", "waitingOnThem", null]));
   const dormantDays = settingDefinitions.quietDays.default + dormantDaysAfterQuiet;
-  const lastContactDaysAgo = (record: Followed) => (record.values.lastContact ? (Date.now() - Date.parse(record.values.lastContact)) / 86_400_000 : null);
+  const lastContactDaysAgo = (record: Followed) => (record.values.lastContact ? (Date.now() - Date.parse(record.values.lastContact)) / dayMs : null);
   expect(records.contacts.some((record) => record.values.waiting === null && lastContactDaysAgo(record) === null)).toBe(true);
   expect(records.contacts.some((record) => record.values.waiting === null && (lastContactDaysAgo(record) ?? 0) > dormantDays)).toBe(true);
 

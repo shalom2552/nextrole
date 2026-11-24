@@ -375,14 +375,19 @@ function notificationsRoute(api: FakeEntitiesApi, url: string, init: RequestInit
   const marked: NotificationRef[] = [];
   if (init?.method === "POST") {
     api.writes.push({ method: "POST", url, body });
-    const { derived } = derive();
-    const items: NotificationRef[] = body.all ? currentNotifications(derived, api.notificationStates) : body.items;
-    for (const { key, cause } of items) {
-      if (!derived.some((notification) => notification.key === key && notification.cause === cause)) continue;
-      const kept = api.notificationStates.find((state) => state.key === key && state.cause === cause);
-      const state = { key, cause, read: body.read ?? kept?.read ?? false, dismissed: body.dismissed ?? kept?.dismissed ?? false };
-      api.notificationStates = [...api.notificationStates.filter((other) => other.key !== key), state];
-      marked.push({ key, cause });
+    let left: NotificationRef[] = body.all ? currentNotifications(derive().derived, api.notificationStates) : body.items;
+    for (let before = Number.POSITIVE_INFINITY; left.length > 0 && left.length < before; ) {
+      before = left.length;
+      const { derived } = derive();
+      left = left.filter(({ key, cause }) => {
+        if (!derived.some((notification) => notification.key === key && notification.cause === cause)) return true;
+        const kept = api.notificationStates.find((state) => state.key === key && state.cause === cause);
+        const state = { key, cause, read: body.read ?? kept?.read ?? false, dismissed: body.dismissed ?? kept?.dismissed ?? false };
+        if (state.read === (kept?.read ?? false) && state.dismissed === (kept?.dismissed ?? false)) return false;
+        api.notificationStates = [...api.notificationStates.filter((other) => other.key !== key), state];
+        marked.push({ key, cause });
+        return false;
+      });
     }
   }
   const { derived, next } = derive();

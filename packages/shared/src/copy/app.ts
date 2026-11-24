@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { capitalized, count, list, plural, quote } from "./format.js";
+import { capitalized, count, list, quote } from "./format.js";
 import { terms } from "./terms.js";
 
 const { color, followUp, interaction, pipeline, quiet, stage } = terms;
@@ -9,6 +9,8 @@ const appName = "NextRole";
 const quietAfter = `${quiet.title} After`;
 
 const digestTime = "Digest Time";
+
+const notifications = { one: "notification", many: "notifications" };
 
 export const app = {
   appName,
@@ -127,7 +129,10 @@ export const app = {
     dismiss: "Dismiss",
     markAllRead: "Mark All Read",
     dismissAll: "Dismiss All",
-    dismissedAll: (n: number) => `${count(n, { one: "notification", many: "notifications" })} dismissed`,
+    dismissedAll: (n: number) => `${count(n, notifications)} dismissed`,
+    markedAllRead: (n: number) => `${count(n, notifications)} marked as read`,
+    notRestored: (n: number) => `Couldn’t restore ${count(n, notifications)}.`,
+    notMarkedUnread: (n: number) => `Couldn’t mark ${count(n, notifications)} as unread.`,
     itHappened: "It Happened",
     markReadError: "Couldn’t mark the notification as read.",
     markUnreadError: "Couldn’t mark the notification as unread.",
@@ -165,11 +170,11 @@ export const app = {
     digest: {
       title: "Today’s Digest",
       counts: {
-        reply: (n: number) => `${count(n, { one: "reply", many: "replies" })} owed`,
-        followUpDue: (n: number) => `${count(n, followUp.sentence)} due`,
-        quiet: (n: number) => `${n} went ${quiet.sentence}`,
-        planned: (n: number) => `${n} planned ${plural(n, interaction.sentence)}`,
-        plannedPassed: (n: number) => `${count(n, interaction.sentence)} to confirm`,
+        reply: (n: number) => `${n} to reply`,
+        followUpDue: (n: number) => count(n, followUp.sentence),
+        quiet: (n: number) => `${n} ${quiet.sentence}`,
+        planned: (n: number) => `${n} planned`,
+        plannedPassed: (n: number) => `${n} to confirm`,
       },
       kind: "Digest",
       dismissed: "Today’s digest dismissed",

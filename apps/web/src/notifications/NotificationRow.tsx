@@ -1,7 +1,7 @@
 import { copy, type Notification, notificationOpens, notificationWhen, notificationWords } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { CheckIcon, MailIcon, MailOpenIcon, XIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
 import { Cue, IconButton } from "../components/IconButton";
 import { notificationIcon } from "./look";
@@ -20,13 +20,14 @@ interface NotificationRowProps {
 const press = "grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-option-columns self-stretch py-inbox-row-y px-picker-item-x text-left outline-none";
 
 export function NotificationRow({ notification, today, touch, onOpen, onToggleRead, onDismiss }: NotificationRowProps) {
+  const titleId = useId();
   const text = notificationWords(notification, { today });
   if (!text) return null;
   const opens = notificationOpens(notification);
   const Icon = notificationIcon(notification);
   const unread = !notification.read;
-  const asked = notification.kind === "planned" && notification.facts.passed;
-  const wraps = touch && notification.kind === "digest";
+  const passedPlanned = notification.kind === "planned" && notification.facts.passed;
+  const wraps = notification.kind === "digest";
   const size = touch ? "icon" : "icon-sm";
   const hit = touch ? "size-button-hit" : undefined;
   const when = (
@@ -43,19 +44,21 @@ export function NotificationRow({ notification, today, touch, onOpen, onToggleRe
       </span>
       <span className="flex min-w-0 flex-col">
         <span className="flex min-w-0 items-baseline gap-buttons">
-          <span data-slot="notification-title" className={cn("min-w-0 flex-1 truncate", unread ? "text-row-title text-foreground" : "text-body text-muted-foreground")}>
+          <span id={titleId} data-slot="notification-title" className={cn("min-w-0 flex-1 truncate", unread ? "text-row-title text-foreground" : "text-body text-muted-foreground")}>
             {text.title}
           </span>
           {!touch && when}
         </span>
-        <span data-slot="notification-detail" className={cn("min-h-(--text-caption--line-height) text-caption text-muted-foreground", wraps ? "line-clamp-2 wrap-break-word" : "truncate")}>
-          {text.detail}
-        </span>
-        <span className="flex min-w-0 text-caption text-muted-foreground">
-          <span data-slot="notification-kind" className="min-w-0 truncate">
-            {text.kind}
+        <span className={cn("flex min-w-0 flex-col", !touch && "h-inbox-lines overflow-hidden")}>
+          <span data-slot="notification-detail" className={cn("min-h-(--text-caption--line-height) shrink-0 text-caption text-muted-foreground", wraps ? "line-clamp-2 wrap-break-word" : "truncate")}>
+            {text.detail}
           </span>
-          {touch && when}
+          <span className="flex min-w-0 shrink-0 text-caption text-muted-foreground">
+            <span data-slot="notification-kind" className="min-w-0 truncate">
+              {text.kind}
+            </span>
+            {touch && when}
+          </span>
         </span>
       </span>
       {unread && <span className="sr-only">{words.unread}</span>}
@@ -73,8 +76,15 @@ export function NotificationRow({ notification, today, touch, onOpen, onToggleRe
         </button>
       )}
       <span data-slot="notification-controls" className={cn("flex shrink-0 flex-col", !touch && "row-idle:unseen")}>
-        <IconButton label={asked ? words.itHappened : words.dismiss} icon={asked ? CheckIcon : XIcon} size={size} className={hit} onClick={() => onDismiss(notification)} />
-        <IconButton label={unread ? words.markRead : words.markUnread} icon={unread ? MailOpenIcon : MailIcon} size={size} className={hit} onClick={() => onToggleRead(notification)} />
+        <IconButton
+          label={passedPlanned ? words.itHappened : words.dismiss}
+          icon={passedPlanned ? CheckIcon : XIcon}
+          size={size}
+          className={hit}
+          aria-describedby={titleId}
+          onClick={() => onDismiss(notification)}
+        />
+        <IconButton label={unread ? words.markRead : words.markUnread} icon={unread ? MailOpenIcon : MailIcon} size={size} className={hit} aria-describedby={titleId} onClick={() => onToggleRead(notification)} />
       </span>
     </li>
   );

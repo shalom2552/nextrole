@@ -6,12 +6,13 @@ import { Building2 } from "lucide-react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
 import { createAppRouter } from "../router";
+import { answerEmpty } from "../notifications/fake-api";
 
 const desktopWidth = window.innerWidth;
 
 beforeEach(() => {
   window.innerWidth = 500;
-  vi.stubGlobal("fetch", async () => Response.json([]));
+  vi.stubGlobal("fetch", answerEmpty);
 });
 
 afterEach(() => {

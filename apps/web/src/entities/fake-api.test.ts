@@ -1,4 +1,4 @@
-import { applicationType, contactType, emptyEntityValues, type EntityRecord, interactionType, organizationType } from "@nextrole/shared";
+import { applicationType, contactType, dayMs, emptyEntityValues, type EntityRecord, interactionType, organizationType } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
@@ -116,7 +116,7 @@ test("a Follow-Up is answered as the api stores it, and one with a note but no d
 
 test("Waiting is worked out by the shared rule, and a log clears the Follow-Ups of its records as the api does", async () => {
   const wishlist = testId(90);
-  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const daysAgo = (days: number) => new Date(Date.now() - days * dayMs).toISOString();
   const due = { at: daysAgo(1), timed: false, note: "Ask" };
   const api = fakeEntitiesApi({
     records: structuredClone({
@@ -148,7 +148,7 @@ test("Waiting is worked out by the shared rule, and a log clears the Follow-Ups 
 });
 
 test("Waiting in the fake reads its Quiet After setting, holds a thread with a planned Interaction at Waiting on Them, and a clear moves Updated", async () => {
-  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const daysAgo = (days: number) => new Date(Date.now() - days * dayMs).toISOString();
   const settings: Record<string, unknown> = {};
   const api = fakeEntitiesApi({
     records: structuredClone({

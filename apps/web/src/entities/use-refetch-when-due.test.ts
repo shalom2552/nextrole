@@ -1,4 +1,4 @@
-import { contactType, emptyEntityValues, type EntityRecord } from "@nextrole/shared";
+import { contactType, dayMs, emptyEntityValues, type EntityRecord } from "@nextrole/shared";
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { testRecord } from "./fake-api";
@@ -32,7 +32,7 @@ test("a Follow-Up coming due reads the records again just after, and once more a
 
 test("a Follow-Up further ahead than a timer can wait reads again at the longest wait, not at once", () => {
   const refetch = vi.fn();
-  const records = dueIn(30 * 86_400_000);
+  const records = dueIn(30 * dayMs);
   renderHook(() => useRefetchWhenDue(records, refetch));
 
   vi.advanceTimersByTime(1000);
