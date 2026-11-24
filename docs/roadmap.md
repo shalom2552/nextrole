@@ -55,6 +55,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #74 Message templates (not planned)
 - [x] #22 Waiting on me, Waiting on them, Quiet
 - [ ] #75 Notifications inbox and reminder settings
+- [ ] #98 Color switch for option lists
 - [ ] #97 Filter and group by relation fields
 - [ ] #68 Dashboard layout and Widget base
 - [ ] #23 Dashboard v1
