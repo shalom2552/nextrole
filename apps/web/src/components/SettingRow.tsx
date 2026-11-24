@@ -11,8 +11,8 @@ const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel
   inline: { row: "", label: "min-w-setting-label", phoneLabel: "max-md:min-w-setting-label max-md:flex-1", control: "", hint: "max-md:order-last max-md:mb-label" },
   wrap: { row: "flex-wrap", label: "basis-setting-label", phoneLabel: "max-md:grow max-md:basis-auto max-md:min-w-setting-label", control: "max-w-full shrink-0 grow", hint: "max-md:order-last max-md:mb-label" },
   "under-on-phone": {
-    row: "flex-wrap",
-    label: "basis-setting-label",
+    row: "flex-wrap md:gap-y-label",
+    label: "basis-xs",
     phoneLabel: "max-md:basis-full max-md:mt-label",
     control:
       "max-w-full shrink-0 max-md:my-label max-md:basis-full max-md:items-stretch max-md:**:data-[slot=segmented-choice]:flex-1 max-md:**:data-[slot=segmented-control]:flex",

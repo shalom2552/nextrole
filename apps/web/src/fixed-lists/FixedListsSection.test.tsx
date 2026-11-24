@@ -32,6 +32,20 @@ test("the rows carry no group titles of their own, as the section title already 
   expect(screen.queryAllByRole("img")).toEqual([]);
 });
 
+test("a row keeps its description at a readable width, so values that do not fit beside it wrap under it, start-aligned", () => {
+  renderSection();
+
+  for (const list of fixedLists) {
+    const field = row(list.title);
+    const content = field.querySelector("[data-slot=field-content]")?.className.split(" ") ?? [];
+    const control = field.querySelector("[data-setting-control]")?.className.split(" ") ?? [];
+    expect(field.className.split(" ")).toContain("flex-wrap");
+    expect(content).toEqual(expect.arrayContaining(["basis-xs", "min-w-0"]));
+    expect(control).not.toEqual(expect.arrayContaining([expect.stringMatching(/^(grow|flex-1)$/)]));
+    expect(control).toContain("max-w-full");
+  }
+});
+
 test("a newly declared list shows with no other change", () => {
   const targets: FixedList = {
     slug: "target-metrics",
