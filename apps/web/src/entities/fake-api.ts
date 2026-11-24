@@ -55,6 +55,7 @@ import {
   deriveNotifications,
   messageIds,
   type NotificationFacts,
+  type NotificationRef,
   type NotificationState,
   notificationList,
   readFollowUp,
@@ -371,20 +372,22 @@ function notificationsRoute(api: FakeEntitiesApi, url: string, init: RequestInit
   const zone = body?.timeZone ?? query.get("timeZone");
   const facts = notificationFactsIn(api, now);
   const derive = () => deriveNotifications(facts, { now, zone, settings: { ...settingDefaults, ...api.settings } }, api.notificationStates);
+  const marked: NotificationRef[] = [];
   if (init?.method === "POST") {
     api.writes.push({ method: "POST", url, body });
     const { derived } = derive();
-    const items: { key: string; cause: string }[] = body.all ? currentNotifications(derived, api.notificationStates) : body.items;
+    const items: NotificationRef[] = body.all ? currentNotifications(derived, api.notificationStates) : body.items;
     for (const { key, cause } of items) {
       if (!derived.some((notification) => notification.key === key && notification.cause === cause)) continue;
       const kept = api.notificationStates.find((state) => state.key === key && state.cause === cause);
       const state = { key, cause, read: body.read ?? kept?.read ?? false, dismissed: body.dismissed ?? kept?.dismissed ?? false };
       api.notificationStates = [...api.notificationStates.filter((other) => other.key !== key), state];
+      marked.push({ key, cause });
     }
   }
   const { derived, next } = derive();
   const list = notificationList(derived, next, api.notificationStates, query.get("unread") === "true");
-  return Response.json(init?.method === "POST" ? { data: list, change: null } : list);
+  return Response.json(init?.method === "POST" ? { data: list, change: null, marked } : list);
 }
 
 const linksTo = (field: EntityType["fields"][number], slug: string) => field.kind === "relation" && field.target === slug;

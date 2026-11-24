@@ -4,6 +4,7 @@ import {
   deriveNotifications,
   enabledKinds,
   type NotificationList,
+  type NotificationRef,
   type NotificationState,
   notificationKinds,
   notificationList,
@@ -16,14 +17,14 @@ import { notificationStates } from "./table.js";
 
 export interface NotificationChange {
   timeZone: string;
-  items: readonly { key: string; cause: string }[] | "all";
+  items: readonly NotificationRef[] | "all";
   read?: boolean;
   dismissed?: boolean;
 }
 
 export interface NotificationStore {
   list: (db: JournalReader, timeZone: string, unreadOnly: boolean) => Promise<NotificationList>;
-  mark: (db: JournalDb, change: NotificationChange) => Promise<NotificationList>;
+  mark: (db: JournalDb, change: NotificationChange) => Promise<{ list: NotificationList; marked: NotificationRef[] }>;
 }
 
 type StoredRow = typeof notificationStates.$inferSelect;
@@ -96,7 +97,7 @@ export function createNotificationStore(load: LoadFacts, now: () => Date): Notif
         for (const row of gone) rows.delete(row.key);
         const states = [...[...rows.values()].filter((row) => !written.has(row.key)), ...written.values()].map(stateOf);
         const after = first.rederive(states);
-        return notificationList(after.derived, after.next, states);
+        return { list: notificationList(after.derived, after.next, states), marked: [...written.values()].map(({ key, cause }) => ({ key, cause })) };
       });
     },
   };

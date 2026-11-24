@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type Notification, type NotificationList } from "@nextrole/shared";
+import { copy, type EntityRecord, type Notification, type NotificationList, type NotificationMarked } from "@nextrole/shared";
 import pg from "pg";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
@@ -88,14 +88,16 @@ async function only(): Promise<Notification> {
   return notifications[0] as Notification;
 }
 
-async function mark(notifications: readonly Pick<Notification, "key" | "cause">[] | "all", change: { read?: boolean; dismissed?: boolean }) {
+async function marked(notifications: readonly Pick<Notification, "key" | "cause">[] | "all", change: { read?: boolean; dismissed?: boolean }): Promise<NotificationMarked> {
   const target = notifications === "all" ? { all: true } : { items: notifications.map(({ key, cause }) => ({ key, cause })) };
   const response = await request("POST", "/api/notifications/state", { timeZone: zone, ...target, ...change });
   expect(response.statusCode, response.body).toBe(200);
   const written = response.json();
   expect(written.change).toBeNull();
-  return written.data as NotificationList;
+  return written;
 }
+
+const mark = async (notifications: readonly Pick<Notification, "key" | "cause">[] | "all", change: { read?: boolean; dismissed?: boolean }) => (await marked(notifications, change)).data;
 
 test("a Follow-Up shows once it comes due, with its note, and the answer says when to look again", async () => {
   const lena = await contact("Lena Hartmann", followUp(iso(23, 15), "Ask about the offer"));
@@ -178,7 +180,9 @@ test("a change sent for a cause that has changed since is skipped", async () => 
   const stale = await only();
   await request("PATCH", `/api/entities/contacts/${lena}`, followUp(iso(23, 9)));
 
-  expect((await mark([stale], { dismissed: true })).notifications).toMatchObject([{ cause: iso(23, 9), read: false }]);
+  const answer = await marked([stale], { dismissed: true });
+  expect(answer.data.notifications).toMatchObject([{ cause: iso(23, 9), read: false }]);
+  expect(answer.marked).toEqual([]);
   expect(await only()).toMatchObject({ cause: iso(23, 9), read: false });
 });
 
@@ -508,4 +512,26 @@ test("unread lists the newest hundred unread ones, older than the newest hundred
   const unread = await list("&unread=true");
   expect(unread).toMatchObject({ total: 102, unread: 2, next: null });
   expect(unread.notifications.map(({ key, read }) => ({ key, read }))).toEqual([1, 0].map((n) => ({ key: `followUpDue:contacts:${ids[n]}`, read: false })));
+});
+
+test("Dismiss All dismisses every Notification, listed or not, and names them, so sending those back restores exactly them", async () => {
+  const hour = (n: number) => new Date(Date.UTC(2026, 10, 1, n)).toISOString();
+  for (let n = 0; n <= 101; n++) await contact(`Contact ${n}`, followUp(hour(n)));
+  const [earlier, read] = (await list()).notifications;
+  await mark([earlier as Notification], { dismissed: true });
+  await mark([read as Notification], { read: true });
+
+  const all = await marked("all", { dismissed: true });
+  expect(all.data).toEqual({ notifications: [], total: 0, unread: 0, next: null });
+  expect(all.marked).toHaveLength(101);
+  expect(all.marked).toContainEqual({ key: read?.key, cause: read?.cause });
+  expect(all.marked.map(({ key }) => key)).not.toContain(earlier?.key);
+  expect(all.marked).toContainEqual({ key: expect.stringContaining("followUpDue:contacts:"), cause: hour(0) });
+
+  const undone = await marked(all.marked, { dismissed: false });
+  expect(undone.marked).toHaveLength(101);
+  expect(undone.data).toMatchObject({ total: 101, unread: 100 });
+  expect(undone.data.notifications.map(({ key }) => key)).not.toContain(earlier?.key);
+  expect(undone.data.notifications.find(({ key }) => key === read?.key)).toMatchObject({ read: true });
+  expect(undone.marked).toContainEqual({ key: expect.stringContaining("followUpDue:contacts:"), cause: hour(0) });
 });

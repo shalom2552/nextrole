@@ -1,4 +1,4 @@
-import { copy, isRecord, isTimeZone, type NotificationList, type Written } from "@nextrole/shared";
+import { copy, isRecord, isTimeZone, type NotificationMarked } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { Refusal } from "../errors.js";
@@ -45,6 +45,9 @@ export function notificationRoutes(db: Db, store: NotificationStore) {
       return store.list(db, zoneOf(timeZone), unreadOnly(unread));
     });
 
-    app.post("/api/notifications/state", async (request): Promise<Written<NotificationList>> => ({ data: await store.mark(db, changeOf(request.body)), change: null }));
+    app.post("/api/notifications/state", async (request): Promise<NotificationMarked> => {
+      const { list, marked } = await store.mark(db, changeOf(request.body));
+      return { data: list, change: null, marked };
+    });
   };
 }

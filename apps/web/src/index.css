@@ -26,24 +26,48 @@
     }
 }
 
-@media (hover: hover) {
-    [data-slot="notification-controls"] {
-        --notification-reach: calc((var(--spacing-control-sm) - var(--spacing-icon)) / 2);
-        position: absolute;
-        inset-inline-end: calc(var(--bleed) + var(--spacing-picker-item-x) - var(--notification-reach));
-        padding-inline-end: 0;
-        top: calc(var(--spacing-inbox-row-y) + (var(--text-row-title--line-height) - var(--spacing-control-sm)) / 2);
-    }
-    [data-slot="notification-when"] {
-        min-inline-size: calc(2 * var(--spacing-control-sm) - (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
-    }
-    [data-slot="notification-row"]:is(:hover, :focus-within) [data-slot="notification-when"] {
-        visibility: hidden;
+@custom-variant notification-idle {
+    @media (hover: hover) {
+        [data-slot="notification-row"]:not(:hover, :has(:focus-visible)) & {
+            @slot;
+        }
     }
 }
 
-[data-slot="notification-row"][data-unread]:is(:hover, :has(> :first-child:focus-visible)) {
-    background-image: linear-gradient(var(--primary-tint), var(--primary-tint));
+[data-slot="notification-row"] {
+    --notification-fill: transparent;
+    --notification-reach: calc((var(--spacing-control-sm) - var(--spacing-icon)) / 2);
+    background-color: var(--notification-fill);
+    &:has(:focus-visible) {
+        --notification-fill: var(--muted);
+    }
+    @media (hover: hover) {
+        &:hover {
+            --notification-fill: var(--muted);
+        }
+        &:not([data-stacked]) {
+            & [data-slot="notification-controls"] {
+                position: absolute;
+                inset-inline-end: calc(var(--bleed) + var(--spacing-picker-item-x) - var(--notification-reach));
+                top: calc(var(--spacing-inbox-row-y) + (var(--text-row-title--line-height) - var(--spacing-control-sm)) / 2);
+            }
+            & [data-slot="notification-when"] {
+                min-inline-size: calc(2 * var(--spacing-control-sm) - var(--notification-reach));
+            }
+            &:is(:hover, :has(:focus-visible)) [data-slot="notification-when"] {
+                visibility: hidden;
+            }
+        }
+    }
+    &[data-stacked] [data-slot="notification-controls"] {
+        margin-inline-end: calc(var(--spacing-picker-item-x) - (var(--spacing-button-hit) - var(--spacing-control-icon)) / 2);
+    }
+}
+
+[data-slot="notification-dot"] {
+    box-shadow:
+        0 0 0 var(--spacing-cue-ring) var(--notification-fill),
+        0 0 0 var(--spacing-cue-ring) var(--popover);
 }
 
 @utility unseen {
@@ -243,13 +267,16 @@
     --spacing-filter-menu: 17.5rem;
     --spacing-inbox: 25rem;
     --spacing-inbox-height: 35rem;
+    --spacing-inbox-min: 17.5rem;
     --spacing-inbox-row-y: 0.625rem;
+    --spacing-inbox-row-stacked: calc(2 * var(--spacing-button-hit) + var(--spacing-hairline));
     --spacing-inbox-skeleton-title: 0.625rem;
     --spacing-inbox-skeleton-detail: 0.5rem;
     --spacing-filter-label: 60%;
     --spacing-scroll-fade: 1.5rem;
     --spacing-cue: 0.375rem;
     --spacing-cue-inset: 0.125rem;
+    --spacing-cue-ring: 0.125rem;
     --spacing-view-tab: 12rem;
     --spacing-view-menu: 16.25rem;
     --spacing-stacked-y: 0.625rem;
@@ -1915,7 +1942,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --color-panel-tint: var(--panel-tint);
     --color-primary-ink: var(--primary-ink);
     --color-primary-tint: var(--primary-tint);
-    --color-on-tint-muted: var(--on-tint-muted);
     --color-surface-2: var(--surface-2);
     --color-rule-strong: var(--rule-strong);
     --color-option-tint: color-mix(in oklch, var(--option-color) 18%, transparent);
@@ -1993,7 +2019,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --primary-hover: oklch(from var(--primary) calc(l + 0.06 - 0.12 * clamp(0, (l - 0.5) * 1000, 1)) c h);
     --primary-ink: oklch(from var(--primary) min(l, 0.5) c h);
     --primary-tint: oklch(from var(--primary-ink) l c h / 0.11);
-    --on-tint-muted: var(--muted-foreground);
     --ring: oklch(from var(--primary-ink) calc(l + (1 - l) * 0.2) c h);
     --focus-field: 0 0 0 calc(var(--spacing-focus-outline) - var(--spacing-hairline)) var(--ring);
 }
@@ -2048,7 +2073,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
 .dark {
     --primary-ink: oklch(from var(--primary) max(l, 0.75) c h);
     --primary-tint: oklch(from var(--primary-ink) l c h / 0.15);
-    --on-tint-muted: color-mix(in oklab, var(--muted-foreground) 45%, var(--foreground));
     --ring: oklch(from var(--primary-ink) calc(l * 0.8) c h);
 }
 

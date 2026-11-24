@@ -36,7 +36,7 @@ export function NotificationsBell() {
         title={words.title}
         slot="notifications"
         align="end"
-        className="w-inbox h-[min(var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-inbox-height))] [--spacing-menu-cap:var(--spacing-inbox-height)]"
+        className="w-inbox min-h-[min(max(var(--inbox-held,0px),var(--spacing-inbox-min)),var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-inbox-height))] [--spacing-menu-cap:var(--spacing-inbox-height)]"
         trigger={trigger}
       >
         {(inSheet) => <NotificationsPanel query={query} touch={inSheet} close={() => setOpen(false)} />}

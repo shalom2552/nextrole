@@ -1,3 +1,4 @@
+import type { Written } from "../changes.js";
 import { copy, formatTime } from "../copy/index.js";
 import type { NotificationFacts } from "./facts.js";
 import { type DeriveContext, dayWords, type NotificationDraft, type NotificationKind, type NotificationWords, type Tallied, type WordsContext } from "./kind.js";
@@ -14,6 +15,12 @@ export interface NotificationList {
   total: number;
   unread: number;
   next: string | null;
+}
+
+export type NotificationRef = Pick<DerivedNotification, "key" | "cause">;
+
+export interface NotificationMarked extends Written<NotificationList> {
+  marked: NotificationRef[];
 }
 
 export const notificationListLimit = 100;

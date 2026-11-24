@@ -113,7 +113,7 @@ test("with nothing at all the inbox says how Notifications get here", async () =
   expect(within(panel).getByText(words.empty.description)).toBeDefined();
 });
 
-test("the inbox shows loading rows, then a failed load with Retry that reads again", async () => {
+test("the inbox shows loading rows under tabs already in place, then a failed load with Retry that reads again", async () => {
   let fail: (answer: Response) => void = () => {};
   const failed = new Promise<Response>((resolve) => {
     fail = resolve;
@@ -127,6 +127,8 @@ test("the inbox shows loading rows, then a failed load with Retry that reads aga
   const panel = await openInbox();
 
   expect(within(panel).getByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
+  expect(within(panel).getByRole("radio", { name: words.all() })).toBeDefined();
+  expect(within(panel).getByRole("radio", { name: words.unreadTab() })).toBeDefined();
   fail(Response.json({ message: copy.common.unexpectedError }, { status: 400 }));
   expect(await within(panel).findByText(words.loadError)).toBeDefined();
 
@@ -220,9 +222,13 @@ test("a row's check marks it read and then unread again, and the bell and tabs f
   const lena = words.followUpDue.title("Lena Hartmann");
   await within(panel).findByText(lena);
 
+  expect(rowOf(panel, lena).querySelector('[aria-hidden="true"] > [data-slot="notification-dot"]')).not.toBeNull();
+  expect(within(rowOf(panel, lena)).getByText(words.unread)).toBeDefined();
+
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markRead }));
 
   expect(await within(rowOf(panel, lena)).findByRole("button", { name: words.markUnread })).toBeDefined();
+  expect(rowOf(panel, lena).querySelector('[data-slot="notification-dot"]')).toBeNull();
   expect(within(panel).getByRole("radio", { name: words.unreadTab(1) })).toBeDefined();
   expect(screen.getByRole("button", { name: words.named(1) })).toBeDefined();
   expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: expect.stringContaining("followUpDue:contacts:") }], read: true });
@@ -365,7 +371,7 @@ test("an Undo the server could not carry out says so", async () => {
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (url !== "/api/notifications/state") return served(url, init);
     await served(url, { ...init, body: JSON.stringify({ ...JSON.parse(String(init?.body)), items: [{ key: "gone", cause: "gone" }] }) });
-    return served(`/api/notifications?timeZone=UTC`).then(async (answer) => Response.json({ data: await answer.json(), change: null }));
+    return served(`/api/notifications?timeZone=UTC`).then(async (answer) => Response.json({ data: await answer.json(), change: null, marked: [] }));
   });
 
   fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
@@ -384,7 +390,7 @@ test("a dismiss the server skipped keeps its row and says nothing was dismissed"
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (url !== "/api/notifications/state") return served(url, init);
     posted += 1;
-    return served(`/api/notifications?timeZone=UTC`).then(async (answer) => Response.json({ data: await answer.json(), change: null }));
+    return served(`/api/notifications?timeZone=UTC`).then(async (answer) => Response.json({ data: await answer.json(), change: null, marked: [] }));
   });
 
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
@@ -442,4 +448,72 @@ test("the digest opens nothing: pressing it marks it read and keeps the inbox op
   expect(screen.getByRole("dialog", { name: words.title })).toBeDefined();
   expect(screen.getByRole("heading", { level: 1, name: copy.terms.contact.title.many })).toBeDefined();
   expect(within(panel).getByText(words.digest.title)).toBeDefined();
+});
+
+test("on a phone a row stacks Dismiss over its read toggle beside the text; on desktop the toggle comes first", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  window.innerWidth = 360;
+  const sheet = await openInboxOnContacts(1);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(sheet).findByText(lena);
+
+  expect(rowOf(sheet, lena).hasAttribute("data-stacked")).toBe(true);
+  expect(within(rowOf(sheet, lena)).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([words.dismiss, words.markRead]);
+  expect(within(sheet).getByRole("link", { name: words.reminderSettings })).toBeDefined();
+});
+
+test("on desktop a row's toggle comes before Dismiss and nothing stacks", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  const panel = await openInboxOnContacts(1);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+
+  expect(rowOf(panel, lena).hasAttribute("data-stacked")).toBe(false);
+  expect(within(rowOf(panel, lena)).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([words.markRead, words.dismiss]);
+});
+
+test("the popover keeps the height it opened at while its tabs change", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const panel = await openInboxOnContacts(2);
+  await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
+  let height = 420;
+  Object.defineProperty(panel, "offsetHeight", { configurable: true, get: () => height });
+
+  fireEvent.click(within(panel).getByRole("radio", { name: words.unreadTab(2) }));
+  await waitFor(() => expect(panel.style.getPropertyValue("--inbox-held")).toBe("420px"));
+
+  height = 300;
+  fireEvent.click(within(panel).getByRole("radio", { name: words.all(2) }));
+  await waitFor(() => expect(rows(panel)).toHaveLength(2));
+  expect(panel.style.getPropertyValue("--inbox-held")).toBe("420px");
+});
+
+test("Dismiss All dismisses every Notification with one Undo that brings back only those, and waits for something to dismiss", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi"), dueContact(3, "Noa Cohen")] });
+  const panel = await openInboxOnContacts(3);
+  const noa = words.followUpDue.title("Noa Cohen");
+  await within(panel).findByText(noa);
+  fireEvent.click(within(rowOf(panel, noa)).getByRole("button", { name: words.dismiss }));
+  await waitFor(() => expect(rows(panel)).toHaveLength(2));
+  const dismissAll = within(panel).getByRole("button", { name: words.dismissAll });
+  expect(dismissAll.getAttribute("aria-disabled")).toBeNull();
+  dismissAll.focus();
+
+  fireEvent.click(dismissAll);
+
+  expect(await within(panel).findByText(words.empty.title)).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ all: true, dismissed: true });
+  expect(dismissAll.getAttribute("aria-disabled")).toBe("true");
+  expect(document.activeElement).toBe(dismissAll);
+  expect(screen.getByRole("button", { name: words.named(0) })).toBeDefined();
+  fireEvent.click(dismissAll);
+  expect(stateWrites()).toHaveLength(2);
+  const toast = await screen.findByText(words.dismissedAll(2));
+
+  fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
+
+  await waitFor(() => expect(rows(panel)).toHaveLength(2));
+  expect(stateWrites().at(-1)).toMatchObject({ dismissed: false, items: [{ key: expect.any(String) }, { key: expect.any(String) }] });
+  expect(within(panel).queryByText(noa)).toBeNull();
+  expect(within(panel).getByRole("radio", { name: words.all(2) })).toBeDefined();
 });
