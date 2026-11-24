@@ -31,6 +31,8 @@ export * from "./lists/state.js";
 export * from "./lists/views.js";
 export * from "./registry.js";
 export * from "./notifications/registry.js";
+export * from "./notifications/derive.js";
+export * from "./notifications/facts.js";
 export * from "./settings/kinds.js";
 export * from "./settings/settings.js";
 export * from "./change-labels.js";

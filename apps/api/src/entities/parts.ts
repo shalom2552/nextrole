@@ -21,6 +21,8 @@ const contactThread = latestInteractions(interactions, "contacts");
 const applicationThread = latestInteractions(interactions, "applications");
 const histories = stageHistories(applicationStageHistory);
 
+export const waitingThreads = { contacts: { thread: contactThread }, applications: { thread: applicationThread, histories } } as const;
+
 export const apiEntityParts: EntityParts<ApiEntityPart> = {
   organizations: entityTables(organizationType, apiOptionListParts, tablesOf),
   contacts: {

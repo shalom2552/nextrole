@@ -1,5 +1,5 @@
 import { copy } from "../copy/index.js";
-import { notificationToggles } from "../notifications/registry.js";
+import { notificationToggleKeys, notificationToggles } from "../notifications/registry.js";
 import { type FieldsResult, failFields, isRecord } from "../parse.js";
 import { type SettingDefinition, type SettingValue, settingValueError } from "./kinds.js";
 
@@ -30,26 +30,7 @@ export function parseSettingsPatch<D extends SettingDefinitions>(definitions: D,
 
 const reminders = copy.app.settings.reminders;
 
-const reminderSettings = defineSettings({
-  ...notificationToggles,
-  digestTime: { kind: "time", label: reminders.digestTime.label, default: "08:30" },
-  reminderLead: {
-    kind: "select",
-    label: reminders.reminderLead.label,
-    description: reminders.reminderLead.description,
-    options: [
-      { value: "15", label: reminders.reminderLead.minutes15 },
-      { value: "30", label: reminders.reminderLead.minutes30 },
-      { value: "60", label: reminders.reminderLead.hour1 },
-      { value: "1440", label: reminders.reminderLead.day1 },
-    ],
-    default: "60",
-  },
-});
-
-export const reminderSettingKeys = Object.keys(reminderSettings) as (keyof typeof reminderSettings)[];
-
-export const settingDefinitions = defineSettings({
+const generalSettings = defineSettings({
   accentColor: {
     kind: "swatch",
     label: copy.app.settings.accentColor.label,
@@ -93,8 +74,29 @@ export const settingDefinitions = defineSettings({
     max: 60,
     default: 7,
   },
-  ...reminderSettings,
 });
+
+const reminderTimes = defineSettings({
+  digestTime: { kind: "time", label: reminders.digestTime.label, default: "08:30" },
+  reminderLead: {
+    kind: "select",
+    label: reminders.reminderLead.label,
+    description: reminders.reminderLead.description,
+    options: [
+      { value: "15", label: reminders.reminderLead.minutes15 },
+      { value: "30", label: reminders.reminderLead.minutes30 },
+      { value: "60", label: reminders.reminderLead.hour1 },
+      { value: "1440", label: reminders.reminderLead.day1 },
+    ],
+    default: "60",
+  },
+});
+
+export type KindSettings = SettingsOf<typeof generalSettings & typeof reminderTimes>;
+
+export const settingDefinitions = defineSettings({ ...generalSettings, ...notificationToggles, ...reminderTimes });
+
+export const reminderSettingKeys = [...notificationToggleKeys, ...(Object.keys(reminderTimes) as (keyof typeof reminderTimes)[])];
 
 export type Settings = SettingsOf<typeof settingDefinitions>;
 export type SettingsPatch = SettingsPatchOf<typeof settingDefinitions>;

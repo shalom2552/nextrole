@@ -49,6 +49,12 @@ export const server = {
     noLinkError: `${link.title.one} not found.`,
   },
 
+  notifications: {
+    noTimeZoneError: "Name the time zone, like Europe/Berlin.",
+    itemsError: "Notifications must be a list of keys with their causes.",
+    noChangeError: "Set read or dismissed to true or false.",
+  },
+
   mentions: { toError: `Name the ${record.sentence.one} by its ID to list its mentions.` },
 
   optionLists: {

@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { capitalized, quote } from "./format.js";
+import { capitalized, count, list, quote } from "./format.js";
 import { terms } from "./terms.js";
 
 const { color, followUp, interaction, pipeline, quiet, stage, waitingOnThem } = terms;
@@ -102,6 +102,21 @@ export const app = {
         hour1: "1 Hour",
         day1: "1 Day",
       },
+    },
+  },
+
+  notifications: {
+    followUpDue: {
+      title: (name: string) => `Follow Up with ${name}`,
+      dueToday: "Due today",
+      overdue: (days: number) => `${count(days, common.days)} overdue`,
+      kind: followUp.title.one,
+    },
+    reply: { title: (names: readonly string[]) => `Reply to ${list(names, "and")}`, kind: "Reply" },
+    quiet: {
+      title: (names: readonly string[]) => `${list(names, "and")} Went ${quiet.title}`,
+      detail: (days: number) => `No reply in ${count(days, common.days)}`,
+      kind: quiet.title,
     },
   },
 } as const;

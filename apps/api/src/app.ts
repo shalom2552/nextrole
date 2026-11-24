@@ -30,6 +30,9 @@ import { type LinkRegistration, linkRegistrations } from "./links/parts.js";
 import { linkRoutes } from "./links/routes.js";
 import { createLinkStore } from "./links/store.js";
 import { mentionRoutes } from "./mentions/routes.js";
+import { notificationFacts } from "./notifications/facts.js";
+import { notificationRoutes } from "./notifications/routes.js";
+import { createNotificationStore } from "./notifications/store.js";
 import { createMentionStore } from "./mentions/store.js";
 import { searchRoutes } from "./search/routes.js";
 import { secure } from "./security.js";
@@ -116,6 +119,8 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   for (const store of links) app.register(linkRoutes(database.db, store, journal));
   app.register(mentionRoutes(database.db, createMentionStore(entities, relations, createSubtitles({ lists: apiOptionListParts }))));
   app.register(searchRoutes(database.db, createSearchStore(entityParts, { lists: apiOptionListParts })));
+  const facts = notificationFacts({ entities: parts.entities, stores: entities, settings: settings.read });
+  app.register(notificationRoutes(database.db, createNotificationStore(facts, now)));
 
   return app;
 }

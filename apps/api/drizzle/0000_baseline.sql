@@ -189,6 +189,17 @@ CREATE TABLE "mentions" (
 	CONSTRAINT "mentions_to_type_known" CHECK ("mentions"."to_type" IN ('organizations', 'contacts', 'applications', 'interactions'))
 );
 --> statement-breakpoint
+CREATE TABLE "notification_states" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"key" text NOT NULL,
+	"kind" text NOT NULL,
+	"cause" text NOT NULL,
+	"read_at" timestamp with time zone,
+	"dismissed_at" timestamp with time zone
+);
+--> statement-breakpoint
 CREATE TABLE "organization_kinds" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -351,6 +362,7 @@ CREATE UNIQUE INDEX "mediums_name_unique" ON "mediums" USING btree (lower("name"
 CREATE INDEX "mediums_color_id" ON "mediums" USING btree ("color_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "mentions_unique" ON "mentions" USING btree ("from_id","to_id");--> statement-breakpoint
 CREATE INDEX "mentions_to_id" ON "mentions" USING btree ("to_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "notification_states_key" ON "notification_states" USING btree ("key");--> statement-breakpoint
 CREATE UNIQUE INDEX "organization_kinds_name_unique" ON "organization_kinds" USING btree (lower("name"));--> statement-breakpoint
 CREATE INDEX "organization_kinds_color_id" ON "organization_kinds" USING btree ("color_id");--> statement-breakpoint
 CREATE INDEX "organizations_kind_id" ON "organizations" USING btree ("kind_id");--> statement-breakpoint

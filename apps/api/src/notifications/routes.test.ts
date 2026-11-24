@@ -1,0 +1,238 @@
+import { copy, type EntityRecord, type Notification, type NotificationList } from "@nextrole/shared";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { changes, contacts, interactions, notificationStates, organizations, settings } from "../db/schema.js";
+import { withoutJournal } from "../journal/journal.js";
+import { createTestApp, type TestApp } from "../test-app.js";
+
+let testApp: TestApp;
+let clock: Date;
+
+const start = new Date("2026-11-23T12:00:00.000Z");
+const iso = (day: number, hour = 12) => new Date(Date.UTC(2026, 10, day, hour)).toISOString();
+const zone = "Europe/Berlin";
+
+beforeAll(async () => {
+  testApp = await createTestApp({ now: () => clock });
+});
+
+afterAll(async () => {
+  await testApp.close();
+});
+
+beforeEach(async () => {
+  clock = start;
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.delete(interactions);
+    await tx.delete(organizations);
+    await tx.delete(contacts);
+    await tx.delete(settings);
+    await tx.delete(notificationStates);
+  });
+});
+
+function request(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) {
+  return testApp.app.inject({ method, url, payload });
+}
+
+async function create(slug: string, values: object): Promise<EntityRecord> {
+  const response = await request("POST", `/api/entities/${slug}`, values);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json().data;
+}
+
+const contact = async (name: string, values: object = {}) => (await create("contacts", { name, ...values })).id;
+
+async function application(name = "Halcyon") {
+  const organization = await create("organizations", { name });
+  return (await create("applications", { organization: organization.id })).id;
+}
+
+const log = (direction: "outgoing" | "incoming", occurredAt: string, links: object) => create("interactions", { kind: "message", direction, occurredAt, ...links });
+
+const followUp = (at: string, note: string | null = null) => ({ followUp: { at, timed: true, note } });
+
+async function list(): Promise<NotificationList> {
+  const response = await request("GET", `/api/notifications?timeZone=${encodeURIComponent(zone)}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json();
+}
+
+const listed = async () => (await list()).notifications;
+
+async function only(): Promise<Notification> {
+  const notifications = await listed();
+  expect(notifications).toHaveLength(1);
+  return notifications[0] as Notification;
+}
+
+async function mark(notifications: readonly Pick<Notification, "key" | "cause">[], change: { read?: boolean; dismissed?: boolean }) {
+  const items = notifications.map(({ key, cause }) => ({ key, cause }));
+  const response = await request("POST", "/api/notifications/state", { timeZone: zone, items, ...change });
+  expect(response.statusCode, response.body).toBe(200);
+  const written = response.json();
+  expect(written.change).toBeNull();
+  return written.data as NotificationList;
+}
+
+test("a Follow-Up shows once it comes due, with its note, and the answer says when to look again", async () => {
+  const lena = await contact("Lena Hartmann", followUp(iso(23, 15), "Ask about the offer"));
+  expect(await list()).toEqual({ notifications: [], next: iso(23, 15) });
+
+  clock = new Date(iso(23, 15));
+  expect(await only()).toEqual({
+    key: `followUpDue:contacts:${lena}`,
+    kind: "followUpDue",
+    cause: iso(23, 15),
+    at: iso(23, 15),
+    record: { type: "contacts", id: lena },
+    facts: { name: "Lena Hartmann", note: "Ask about the offer" },
+    read: false,
+  });
+});
+
+test("a dismissed Follow-Up stays gone until its date changes", async () => {
+  const lena = await contact("Lena Hartmann", followUp(iso(22)));
+  expect((await mark([await only()], { dismissed: true })).notifications).toEqual([]);
+  expect(await listed()).toEqual([]);
+
+  expect((await request("PATCH", `/api/entities/contacts/${lena}`, followUp(iso(23, 9)))).statusCode).toBe(200);
+  expect(await only()).toMatchObject({ cause: iso(23, 9), read: false });
+});
+
+test("a reply a Contact and their Application share is one Notification naming the Contact and opening the Application", async () => {
+  const mia = await contact("Mia Schröder");
+  const halcyon = await application();
+  const message = await log("incoming", iso(21), { contacts: [mia], applications: [halcyon] });
+
+  expect(await only()).toMatchObject({
+    key: `reply:${message.id}`,
+    kind: "reply",
+    cause: iso(21),
+    record: { type: "applications", id: halcyon },
+    facts: { names: ["Mia Schröder"], message: message.values.title },
+  });
+});
+
+test("a dismissed reply returns with a new incoming message", async () => {
+  const mia = await contact("Mia Schröder");
+  await log("incoming", iso(20), { contacts: [mia] });
+  await mark([await only()], { dismissed: true });
+  expect(await listed()).toEqual([]);
+
+  const newer = await log("incoming", iso(22), { contacts: [mia] });
+  expect(await only()).toMatchObject({ key: `reply:${newer.id}`, read: false });
+});
+
+test("a Quiet thread a Contact and their Application share is one Notification, and returns after a new outgoing touch goes Quiet", async () => {
+  const mia = await contact("Mia Schröder");
+  const halcyon = await application();
+  await log("outgoing", iso(10), { contacts: [mia], applications: [halcyon] });
+  expect(await only()).toMatchObject({ kind: "quiet", cause: iso(10), at: iso(17), record: { type: "applications", id: halcyon }, facts: { names: ["Mia Schröder"] } });
+  await mark(await listed(), { dismissed: true });
+
+  const touch = await log("outgoing", iso(23, 11), { contacts: [mia] });
+  expect(await listed()).toEqual([]);
+  expect((await list()).next).toBe(new Date(Date.parse(iso(30, 11)) + 1).toISOString());
+
+  clock = new Date(iso(30, 12));
+  expect(await only()).toMatchObject({ key: `quiet:${touch.id}`, record: { type: "contacts", id: mia }, read: false });
+});
+
+test("read and unread are kept on the server for the cause they were set on", async () => {
+  await contact("Lena Hartmann", followUp(iso(22)));
+  const due = await only();
+
+  expect((await mark([due], { read: true })).notifications).toEqual([{ ...due, read: true }]);
+  expect(await only()).toMatchObject({ read: true });
+  expect((await mark([due], { read: false })).notifications).toEqual([{ ...due, read: false }]);
+  await mark([due], { read: true });
+  await mark([due], { dismissed: true });
+  expect(await mark([due], { dismissed: false })).toEqual({ notifications: [{ ...due, read: true }], next: null });
+});
+
+test("a change sent for a cause that has changed since is skipped", async () => {
+  const lena = await contact("Lena Hartmann", followUp(iso(22)));
+  const stale = await only();
+  await request("PATCH", `/api/entities/contacts/${lena}`, followUp(iso(23, 9)));
+
+  expect((await mark([stale], { dismissed: true })).notifications).toMatchObject([{ cause: iso(23, 9), read: false }]);
+  expect(await only()).toMatchObject({ cause: iso(23, 9), read: false });
+});
+
+test("a kind turned off in Settings derives nothing", async () => {
+  const mia = await contact("Mia Schröder");
+  await log("incoming", iso(21), { contacts: [mia] });
+  expect((await request("PATCH", "/api/settings", { notifyReply: false })).statusCode).toBe(200);
+  expect(await listed()).toEqual([]);
+});
+
+test("an unknown or missing time zone, a bad item list or no change to make is refused", async () => {
+  const unknown = await request("GET", "/api/notifications?timeZone=Mars%2FBase");
+  expect(unknown.statusCode).toBe(400);
+  expect(unknown.json().message).toBe(copy.server.fields.timeZoneError("Mars/Base"));
+  expect((await request("GET", "/api/notifications")).json()).toEqual({ message: copy.server.notifications.noTimeZoneError });
+
+  const post = (body: object) => request("POST", "/api/notifications/state", body);
+  expect((await post({ timeZone: "Mars/Base", items: [], read: true })).statusCode).toBe(400);
+  expect((await post({ timeZone: zone, items: [{ key: 1 }], read: true })).json()).toEqual({ message: copy.server.notifications.itemsError });
+  expect((await post({ timeZone: zone, items: [] })).json()).toEqual({ message: copy.server.notifications.noChangeError });
+  expect((await post({ timeZone: zone, items: [], read: "yes" })).json()).toEqual({ message: copy.server.notifications.noChangeError });
+});
+
+test("a write sweeps the stored state of Notifications that are gone", async () => {
+  const mia = await contact("Mia Schröder");
+  await log("incoming", iso(21), { contacts: [mia] });
+  await mark([await only()], { read: true });
+  const lena = await contact("Lena Hartmann", followUp(iso(22)));
+  expect((await request("DELETE", `/api/entities/contacts/${mia}`)).statusCode).toBe(200);
+
+  await mark(await listed(), { read: true });
+  const kept = await testApp.database.db.select({ key: notificationStates.key }).from(notificationStates);
+  expect(kept).toEqual([{ key: `followUpDue:contacts:${lena}` }]);
+});
+
+test("read and dismiss write no change, so undo still takes back the last edit", async () => {
+  const lena = await contact("Lena Hartmann", followUp(iso(22)));
+  expect((await request("PATCH", `/api/entities/contacts/${lena}`, { name: "Lena H." })).statusCode).toBe(200);
+  const before = await testApp.database.db.select({ id: changes.id }).from(changes);
+
+  await mark([await only()], { dismissed: true });
+  expect(await testApp.database.db.select({ id: changes.id }).from(changes)).toEqual(before);
+
+  expect((await request("POST", "/api/changes/undo-latest")).statusCode).toBe(200);
+  expect((await request("GET", `/api/entities/contacts/${lena}`)).json().values.name).toBe("Lena Hartmann");
+  expect(await listed()).toEqual([]);
+});
+
+async function statements(run: () => Promise<{ statusCode: number }>): Promise<number> {
+  const spy = vi.spyOn(pg.Client.prototype, "query");
+  try {
+    expect((await run()).statusCode).toBe(200);
+    return spy.mock.calls.length;
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+test("reading and marking take the same statements for one record of each kind as for several", async () => {
+  const add = async (n: number) => {
+    const mia = await contact(`Mia ${n}`);
+    const halcyon = await application(`Halcyon ${n}`);
+    await log("incoming", iso(21), { contacts: [mia], applications: [halcyon] });
+    await log("outgoing", iso(1), { contacts: [await contact(`Quiet ${n}`)] });
+    await contact(`Due ${n}`, followUp(iso(22)));
+    await contact(`Later ${n}`, followUp(iso(28)));
+  };
+  const count = async () => {
+    const items = (await listed()).map(({ key, cause }) => ({ key, cause }));
+    return {
+      read: await statements(() => request("GET", `/api/notifications?timeZone=${zone}`)),
+      mark: await statements(() => request("POST", "/api/notifications/state", { timeZone: zone, items, read: true })),
+    };
+  };
+  await add(1);
+  const one = await count();
+  for (const n of [2, 3, 4]) await add(n);
+  expect(await count()).toEqual(one);
+});

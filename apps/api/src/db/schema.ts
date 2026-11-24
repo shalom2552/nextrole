@@ -11,6 +11,7 @@ export { changeRows, changes } from "../journal/tables.js";
 export { contactApplicationLinks, contactOrganizationLinks } from "../links/parts.js";
 export { contactKinds, hiringRoles, locations, mediums, organizationKinds, roles, stages } from "../option-lists/parts.js";
 export { mentions } from "../mentions/table.js";
+export { notificationStates } from "../notifications/table.js";
 export { palette } from "../option-lists/palette.js";
 export { userListOptions, userLists } from "../option-lists/user-tables.js";
 export { savedViews } from "../views/table.js";

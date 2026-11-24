@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { StageHistoryEntry } from "./stage-history.js";
-import { clearsFollowUp, hasHappened, type ThreadInteraction, type WaitingFacts, waitingState } from "./waiting.js";
+import { clearsFollowUp, hasHappened, type ThreadInteraction, type WaitingFacts, waitingCause, waitingNext, waitingState } from "./waiting.js";
 
 const now = new Date("2026-11-23T12:00:00.000Z");
 const quietDays = 7;
@@ -199,5 +199,62 @@ describe("a log clears a Follow-Up", () => {
     expect(clearsFollowUp("2026-11-23T12:00:30.000Z", now, null)).toBe(true);
     expect(clearsFollowUp("2026-11-23T12:01:00.001Z", now, null)).toBe(false);
     expect(clearsFollowUp("2026-11-18T09:00:00.000Z", now, "2026-11-20T09:00:00.000Z")).toBe(false);
+  });
+});
+
+describe("the cause of a Waiting state", () => {
+  const causeOf = (facts: Partial<WaitingFacts>) => {
+    const full = { now, quietDays, last: null, planned: false, followUp: null, ...facts };
+    return waitingCause(full, waitingState(full));
+  };
+
+  test("of Follow-Up Due is the Follow-Up's date", () => {
+    expect(causeOf({ followUp: { at: "2026-11-20T00:00:00.000Z" }, last: replied("2026-11-21T09:00:00.000Z") })).toEqual({ at: "2026-11-20T00:00:00.000Z", interaction: null });
+  });
+
+  test("of Waiting on Me is the incoming Interaction", () => {
+    expect(causeOf({ last: replied("2026-11-21T09:00:00.000Z") })).toEqual({ at: "2026-11-21T09:00:00.000Z", interaction: said("incoming", "").id });
+  });
+
+  test("of Quiet is the last touch, an outgoing Interaction or a move out of an open Stage", () => {
+    expect(causeOf({ last: sent("2026-11-01T09:00:00.000Z") })).toEqual({ at: "2026-11-01T09:00:00.000Z", interaction: said("outgoing", "").id });
+    expect(causeOf({ stage: appliedOn("2026-11-10T09:00:00.000Z"), last: sent("2026-11-01T09:00:00.000Z") })).toEqual({ at: "2026-11-10T09:00:00.000Z", interaction: null });
+  });
+
+  test("is none for the states nobody is told about", () => {
+    expect(causeOf({ last: sent("2026-11-20T09:00:00.000Z") })).toBeNull();
+    expect(causeOf({ stage: inWishlist })).toBeNull();
+    expect(causeOf({})).toBeNull();
+    expect(causeOf({ followUp: { at: "2026-11-26T00:00:00.000Z" } })).toBeNull();
+  });
+});
+
+describe("the next change of Waiting", () => {
+  const nextOf = (facts: Partial<WaitingFacts>, nextPlanned: string | null = null) =>
+    waitingNext({ now, quietDays, last: null, planned: nextPlanned !== null, followUp: null, ...facts }, nextPlanned);
+
+  test("is when a Follow-Up comes due", () => {
+    expect(nextOf({ followUp: { at: "2026-11-26T00:00:00.000Z" }, last: sent("2026-11-01T09:00:00.000Z") })).toBe("2026-11-26T00:00:00.000Z");
+  });
+
+  test("is the instant a thread goes Quiet", () => {
+    expect(nextOf({ last: sent("2026-11-20T09:00:00.000Z") })).toBe("2026-11-27T09:00:00.001Z");
+    expect(nextOf({ stage: appliedOn("2026-11-20T09:00:00.000Z") })).toBe("2026-11-27T09:00:00.001Z");
+  });
+
+  test("is the instant a Contact goes dormant", () => {
+    expect(nextOf({ last: sent("2026-11-01T09:00:00.000Z") })).toBe("2026-12-08T09:00:00.000Z");
+    expect(nextOf({ last: replied("2026-11-01T09:00:00.000Z") })).toBe("2026-12-08T09:00:00.000Z");
+  });
+
+  test("is when a planned Interaction happens, a minute early for a fast clock", () => {
+    expect(nextOf({ last: sent("2026-11-01T09:00:00.000Z") }, "2026-11-24T10:00:00.000Z")).toBe("2026-11-24T09:59:00.000Z");
+  });
+
+  test("is none when nothing changes with time", () => {
+    expect(nextOf({})).toBeNull();
+    expect(nextOf({ followUp: { at: "2026-11-20T00:00:00.000Z" } })).toBeNull();
+    expect(nextOf({ stage: inWishlist })).toBeNull();
+    expect(nextOf({ stage: appliedOn("2026-11-01T09:00:00.000Z"), last: replied("2026-11-02T09:00:00.000Z") })).toBeNull();
   });
 });
