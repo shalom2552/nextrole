@@ -1,7 +1,7 @@
 import { copy } from "../../copy/index.js";
 import { resolveFilterDay } from "../../lists/filters.js";
 import { zonedDay, zonedInstant } from "../../zone.js";
-import { defineNotificationKind } from "../kind.js";
+import { defineNotificationKind, type Tallied } from "../kind.js";
 
 export interface DigestFacts {
   counts: Readonly<Record<string, number>>;
@@ -9,9 +9,9 @@ export interface DigestFacts {
 
 const words = copy.app.notifications.digest;
 
-const countsOf = (others: readonly { kind: string }[]) => {
+const countsOf = (others: readonly Tallied[]) => {
   const counts: Record<string, number> = {};
-  for (const { kind } of others) counts[kind] = (counts[kind] ?? 0) + 1;
+  for (const { tally } of others) counts[tally] = (counts[tally] ?? 0) + 1;
   return counts;
 };
 

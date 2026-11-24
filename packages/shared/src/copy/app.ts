@@ -119,6 +119,12 @@ export const app = {
     planned: {
       startsAt: (time: string) => `Starts at ${time}`,
       startsTomorrow: (time: string) => `Starts tomorrow at ${time}`,
+      happened: (name: string) => `Did the ${name} Happen?`,
+      plannedFor: {
+        today: (time: string) => `Planned for today at ${time}`,
+        yesterday: (time: string) => `Planned for yesterday at ${time}`,
+        on: (day: string, time: string) => `Planned for ${day} at ${time}`,
+      },
       kind: "Planned",
     },
     digest: {
@@ -128,6 +134,7 @@ export const app = {
         followUpDue: (n: number) => `${count(n, followUp.sentence)} due`,
         quiet: (n: number) => `${n} went ${quiet.sentence}`,
         planned: (n: number) => `${n} planned ${plural(n, interaction.sentence)}`,
+        plannedPassed: (n: number) => `${count(n, interaction.sentence)} to confirm`,
       },
       kind: "Digest",
     },

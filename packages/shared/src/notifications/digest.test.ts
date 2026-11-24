@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { type Settings, settingDefinitions } from "../settings/settings.js";
-import { type DerivedNotification, deriveNotifications, notificationOpens, notificationWords } from "./derive.js";
+import { type DerivedNotification, deriveNotifications, type NotificationState, notificationOpens, notificationWords } from "./derive.js";
 import type { NotificationFacts, WaitingSubject } from "./facts.js";
 import { derivingKinds } from "./registry.js";
 
@@ -20,13 +20,13 @@ const owed = (id: string): WaitingSubject => ({ ...due(id), state: "waitingOnMe"
 
 const facts = (subjects: WaitingSubject[]): NotificationFacts => ({
   waiting: { subjects, messages: {}, next: null },
-  planned: [{ id: "call", name: "Call with Lena Hartmann", occurredAt: "2026-12-01T09:00:00.000Z" }],
+  planned: [{ id: "call", name: "Call with Lena Hartmann", occurredAt: "2026-12-01T09:00:00.000Z", updatedAt: "2026-11-01T09:00:00.000Z" }],
 });
 
 const something = facts([due("a"), owed("b"), owed("c")]);
 
-const derive = (at: string, zone: string, given = something, settings: Partial<Settings> = {}) =>
-  deriveNotifications(given, { now: new Date(at), zone, settings: { ...defaults, ...settings } });
+const derive = (at: string, zone: string, given = something, settings: Partial<Settings> = {}, states: NotificationState[] = []) =>
+  deriveNotifications(given, { now: new Date(at), zone, settings: { ...defaults, ...settings } }, states);
 
 const digestOf = (found: { derived: DerivedNotification[] }) => found.derived.find((notification) => notification.kind === "digest");
 
@@ -84,6 +84,28 @@ describe("the daily digest", () => {
       kind: words.kind,
     });
     expect(notificationOpens(digest)).toEqual({ to: "/" });
+  });
+
+  test("counts only what is not dismissed, so it matches the inbox", () => {
+    const { derived } = derive("2026-11-23T12:00:00.000Z", "UTC");
+    const states = (keys: string[], cause?: string): NotificationState[] =>
+      derived.filter((found) => keys.includes(found.key)).map((found) => ({ key: found.key, cause: cause ?? found.cause, read: true, dismissed: true }));
+    expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", something, {}, states(["reply:b"])))?.facts).toEqual({ counts: { followUpDue: 1, reply: 1 } });
+    expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", something, {}, states(["reply:b"], "2026-10-01T00:00:00.000Z")))?.facts).toEqual({
+      counts: { followUpDue: 1, reply: 2 },
+    });
+    expect(digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", something, {}, states(["reply:b", "reply:c", "followUpDue:contacts:a"])))).toBeUndefined();
+  });
+
+  test("counts planned Interactions whose time has passed apart from those ahead", () => {
+    const planned = [
+      { id: "ahead", name: "Call with Lena Hartmann", occurredAt: "2026-11-23T12:30:00.000Z", updatedAt: "2026-11-20T09:00:00.000Z" },
+      { id: "passed", name: "Call with Mia Schröder", occurredAt: "2026-11-22T12:00:00.000Z", updatedAt: "2026-11-20T09:00:00.000Z" },
+      { id: "passed too", name: "Call", occurredAt: "2026-11-21T12:00:00.000Z", updatedAt: "2026-11-20T09:00:00.000Z" },
+    ];
+    const digest = digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", { waiting: { subjects: [], messages: {}, next: null }, planned })) as DerivedNotification;
+    expect(digest.facts).toEqual({ counts: { planned: 1, plannedPassed: 2 } });
+    expect(notificationWords(digest, { today: "2026-11-23" })?.detail).toBe("1 planned interaction · 2 interactions to confirm");
   });
 
   test("has words to count every other kind", () => {

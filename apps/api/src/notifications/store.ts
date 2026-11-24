@@ -38,25 +38,29 @@ const stateOf = (row: Pick<StoredRow, "key" | "cause" | "readAt" | "dismissedAt"
 const flagged = (flag: boolean | undefined, kept: Date | null | undefined, at: Date) => (flag === undefined ? (kept ?? null) : flag ? at : null);
 
 export function createNotificationStore(load: LoadFacts, now: () => Date): NotificationStore {
+  const stored = (db: JournalReader) => db.select().from(notificationStates);
+
   async function derive(db: JournalReader, timeZone: string) {
     const at = now();
     const { facts, settings } = await load(db, at);
-    return { at, settings, ...deriveNotifications(facts, { now: at, zone: timeZone, settings }) };
+    const rows = await stored(db);
+    const context = { now: at, zone: timeZone, settings };
+    const rederive = (states: readonly NotificationState[]) => deriveNotifications(facts, context, states);
+    return { at, settings, rows, rederive, ...rederive(rows.map(stateOf)) };
   }
-
-  const stored = (db: JournalReader) => db.select().from(notificationStates);
 
   return {
     async list(db, timeZone) {
-      const { derived, next } = await derive(db, timeZone);
-      return notificationList(derived, next, (await stored(db)).map(stateOf));
+      const { rows, derived, next } = await derive(db, timeZone);
+      return notificationList(derived, next, rows.map(stateOf));
     },
 
     mark(db, { timeZone, items, read, dismissed }) {
       return db.transaction(async (tx) => {
-        const { at, settings, derived, next } = await derive(tx, timeZone);
+        const first = await derive(tx, timeZone);
+        const { at, settings, derived } = first;
         const current = new Map<string, DerivedNotification>(derived.map((notification) => [notification.key, notification]));
-        const rows = new Map((await stored(tx)).map((row) => [row.key, row]));
+        const rows = new Map(first.rows.map((row) => [row.key, row]));
         const written = new Map<string, Omit<StoredRow, "id" | "createdAt" | "updatedAt">>();
         for (const { key, cause } of items === "all" ? currentNotifications(derived, [...rows.values()].map(stateOf)) : items) {
           const found = current.get(key);
@@ -85,8 +89,9 @@ export function createNotificationStore(load: LoadFacts, now: () => Date): Notif
           );
         });
         for (const row of gone) rows.delete(row.key);
-        const states = [...rows.values()].filter((row) => !written.has(row.key)).map(stateOf);
-        return notificationList(derived, next, [...states, ...[...written.values()].map(stateOf)]);
+        const states = [...[...rows.values()].filter((row) => !written.has(row.key)), ...written.values()].map(stateOf);
+        const after = first.rederive(states);
+        return notificationList(after.derived, after.next, states);
       });
     },
   };

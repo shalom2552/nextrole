@@ -1,5 +1,6 @@
 import { copy, type EntityRecord, type Notification, type NotificationList } from "@nextrole/shared";
 import pg from "pg";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { changes, contacts, interactions, notificationStates, organizations, settings } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -56,6 +57,20 @@ const followUp = (at: string, note: string | null = null) => ({ followUp: { at, 
 const call = (id: string, occurredAt: string) => create("interactions", { kind: "call", direction: "outgoing", occurredAt, contacts: [id] });
 
 const minute = 60_000;
+
+const lastWritten = (id: string, at: string) =>
+  withoutJournal(testApp.database.db, async (tx) => {
+    await tx
+      .update(interactions)
+      .set({ createdAt: new Date(at), updatedAt: new Date(at) })
+      .where(eq(interactions.id, id));
+  });
+
+async function plannedCall(occurredAt: string) {
+  const planned = await call(await contact("Lena Hartmann"), occurredAt);
+  await lastWritten(planned.id, iso(20));
+  return planned;
+}
 
 const at = (iso: string, ms = 0) => new Date(Date.parse(iso) + ms);
 
@@ -233,6 +248,7 @@ test("reading and marking take the same statements for one record of each kind a
     await contact(`Due ${n}`, followUp(iso(22)));
     await contact(`Later ${n}`, followUp(iso(28)));
     await call(await contact(`Planned ${n}`), new Date(Date.parse(iso(23, 12)) + 30 * minute).toISOString());
+    await lastWritten((await call(await contact(`Passed ${n}`), iso(22))).id, iso(20));
     await call(await contact(`Later call ${n}`), iso(24));
   };
   expect((await request("PATCH", "/api/settings", { notifyDigest: true })).statusCode).toBe(200);
@@ -251,8 +267,7 @@ test("reading and marking take the same statements for one record of each kind a
 });
 
 test("a planned Interaction shows from Remind Me Before ahead of its start, until it starts", async () => {
-  const lena = await contact("Lena Hartmann");
-  const planned = await call(lena, iso(23, 14));
+  const planned = await plannedCall(iso(23, 14));
   expect(await list()).toEqual({ notifications: [], total: 0, unread: 0, next: iso(23, 13) });
 
   clock = at(iso(23, 13), -1);
@@ -267,7 +282,7 @@ test("a planned Interaction shows from Remind Me Before ahead of its start, unti
         cause: iso(23, 14),
         at: iso(23, 13),
         record: { type: "interactions", id: planned.id },
-        facts: { name: planned.values.title, startsAt: iso(23, 14) },
+        facts: { name: planned.values.title, startsAt: iso(23, 14), passed: false },
         read: false,
       },
     ],
@@ -277,9 +292,59 @@ test("a planned Interaction shows from Remind Me Before ahead of its start, unti
   });
 
   clock = at(iso(23, 14), -minute - 1);
-  expect(await listed()).toHaveLength(1);
+  expect(await listed()).toMatchObject([{ cause: iso(23, 14), facts: { passed: false } }]);
+});
+
+test("once its time passes a planned Interaction asks whether it happened, unread again, for 7 days", async () => {
+  const planned = await plannedCall(iso(23, 14));
+  clock = at(iso(23, 13));
+  await mark([await only()], { read: true, dismissed: true });
+  expect(await list()).toMatchObject({ notifications: [], next: at(iso(23, 14), -minute).toISOString() });
+
   clock = at(iso(23, 14), -minute);
-  expect(await listed()).toEqual([]);
+  const asks = at(iso(23, 14), -minute).toISOString();
+  expect(await list()).toEqual({
+    notifications: [
+      {
+        key: `planned:${planned.id}`,
+        kind: "planned",
+        cause: asks,
+        at: asks,
+        record: { type: "interactions", id: planned.id },
+        facts: { name: planned.values.title, startsAt: iso(23, 14), passed: true },
+        read: false,
+      },
+    ],
+    total: 1,
+    unread: 1,
+    next: iso(30, 14),
+  });
+
+  clock = at(iso(30, 14), -1);
+  expect(await listed()).toHaveLength(1);
+  clock = at(iso(30, 14));
+  expect(await list()).toMatchObject({ notifications: [], total: 0 });
+});
+
+test("a planned Interaction stops asking once dismissed, edited after its time, moved or deleted", async () => {
+  const dismissed = await plannedCall(iso(23, 9));
+  const edited = await plannedCall(iso(23, 10));
+  const moved = await plannedCall(iso(23, 11));
+  const deleted = await plannedCall(iso(23, 11));
+  const kept = await plannedCall(iso(22, 18));
+  const keys = async () => (await listed()).map((notification) => notification.key).toSorted();
+  expect(await keys()).toEqual([dismissed, edited, moved, deleted, kept].map(({ id }) => `planned:${id}`).toSorted());
+
+  await mark((await listed()).filter((notification) => notification.key === `planned:${dismissed.id}`), { dismissed: true });
+  expect((await request("PATCH", `/api/entities/interactions/${edited.id}`, { contacts: [await contact("Mia Schröder")] })).statusCode).toBe(200);
+  expect((await request("PATCH", `/api/entities/interactions/${moved.id}`, { occurredAt: iso(23, 8) })).statusCode).toBe(200);
+  expect((await request("DELETE", `/api/entities/interactions/${deleted.id}`)).statusCode).toBe(200);
+  expect(await keys()).toEqual([`planned:${kept.id}`]);
+});
+
+test("an Interaction logged after its time never asks whether it happened", async () => {
+  await call(await contact("Lena Hartmann"), iso(23, 11));
+  expect(await list()).toMatchObject({ notifications: [], total: 0 });
 });
 
 test("a shorter Remind Me Before holds a planned Interaction back, and moving a dismissed one brings it back", async () => {
@@ -331,6 +396,18 @@ test("the digest is left out with nothing to report, or with its switch off", as
   expect((await listed()).map((notification) => notification.kind)).toEqual(["digest", "followUpDue"]);
   expect((await request("PATCH", "/api/settings", { notifyDigest: false })).statusCode).toBe(200);
   expect((await listed()).map((notification) => notification.kind)).toEqual(["followUpDue"]);
+});
+
+test("the digest counts only what is not dismissed, so it matches the inbox", async () => {
+  await digestOn();
+  await contact("Lena Hartmann", followUp(iso(22)));
+  await contact("Mia Schröder", followUp(iso(21)));
+  const [digest, first, second] = await listed();
+  expect(digest).toMatchObject({ kind: "digest", facts: { counts: { followUpDue: 2 } } });
+
+  expect((await mark([first as Notification], { dismissed: true })).notifications).toMatchObject([{ kind: "digest", facts: { counts: { followUpDue: 1 } } }, { key: second?.key }]);
+  expect(await listed()).toMatchObject([{ kind: "digest", facts: { counts: { followUpDue: 1 } } }, { key: second?.key }]);
+  expect(await mark([second as Notification], { dismissed: true })).toMatchObject({ notifications: [], total: 0 });
 });
 
 test("a dismissed digest stays gone that day and comes back the next", async () => {

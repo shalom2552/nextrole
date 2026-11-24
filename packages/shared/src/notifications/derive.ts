@@ -1,5 +1,5 @@
 import type { NotificationFacts } from "./facts.js";
-import type { DeriveContext, NotificationDraft, NotificationWords, WordsContext } from "./kind.js";
+import type { DeriveContext, NotificationDraft, NotificationWords, Tallied, WordsContext } from "./kind.js";
 import { type DerivingKindSlug, derivingKinds, type NotificationKindSlug } from "./registry.js";
 
 export interface DerivedNotification extends NotificationDraft {
@@ -28,22 +28,31 @@ export interface NotificationState {
 
 export const enabledKinds = (settings: Readonly<Record<string, unknown>>) => derivingKinds.filter((kind) => settings[kind.setting.key] === true);
 
-export function deriveNotifications(facts: NotificationFacts, context: DeriveContext): { derived: DerivedNotification[]; next: string | null } {
-  const derived: DerivedNotification[] = [];
-  let next: string | null = null;
-  const kinds = enabledKinds(context.settings);
-  for (const kind of [...kinds.filter((kind) => !("summary" in kind)), ...kinds.filter((kind) => "summary" in kind)]) {
-    const found = kind.derive(facts, context, derived);
-    derived.push(...found.drafts.map((draft) => ({ ...draft, kind: kind.slug })));
-    if (found.next !== null && Date.parse(found.next) > context.now.getTime() && (next === null || found.next < next)) next = found.next;
-  }
-  return { derived, next };
-}
-
 const stateFor = (notification: Pick<NotificationDraft, "key" | "cause">, states: ReadonlyMap<string, NotificationState>) => {
   const state = states.get(notification.key);
   return state?.cause === notification.cause ? state : undefined;
 };
+
+export function deriveNotifications(
+  facts: NotificationFacts,
+  context: DeriveContext,
+  states: readonly NotificationState[] = [],
+): { derived: DerivedNotification[]; next: string | null } {
+  const derived: DerivedNotification[] = [];
+  const shown: Tallied[] = [];
+  const byKey = new Map(states.map((state) => [state.key, state]));
+  let next: string | null = null;
+  const kinds = enabledKinds(context.settings);
+  for (const kind of [...kinds.filter((kind) => !("summary" in kind)), ...kinds.filter((kind) => "summary" in kind)]) {
+    const found = kind.derive(facts, context, shown);
+    for (const draft of found.drafts) {
+      derived.push({ ...draft, kind: kind.slug });
+      if (!stateFor(draft, byKey)?.dismissed) shown.push({ tally: kind.tally?.(draft as never) ?? kind.slug });
+    }
+    if (found.next !== null && Date.parse(found.next) > context.now.getTime() && (next === null || found.next < next)) next = found.next;
+  }
+  return { derived, next };
+}
 
 const newestFirst = (a: DerivedNotification, b: DerivedNotification) => Date.parse(b.at) - Date.parse(a.at) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 

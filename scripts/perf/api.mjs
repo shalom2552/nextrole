@@ -137,6 +137,12 @@ await measure("GET /api/mentions", "most mentioned record", get(`/api/mentions?t
 await measure("GET /api/search", "picker, empty term, organizations", get("/api/search?q=&types=organizations&limit=20&offset=0"));
 await measure("GET /api/search", "picker, 'an', all types", get("/api/search?q=an&types=organizations%2Ccontacts%2Capplications&limit=20&offset=0"));
 await measure("GET /api/search", "'labs', contacts, page 2", get("/api/search?q=labs&types=organizations%2Ccontacts%2Capplications&limit=20&offset=20"));
+const notificationPath = "/api/notifications?timeZone=UTC";
+await measure("GET /api/notifications", "", get(notificationPath));
+const firstNotification = (await ok("GET", notificationPath)).notifications[0];
+await measure("POST /api/notifications/state", "mark one read", (i) =>
+  request("POST", "/api/notifications/state", { timeZone: "UTC", items: [{ key: firstNotification.key, cause: firstNotification.cause }], read: i % 2 === 0 }),
+);
 await measure("GET /api/views", "applications", get("/api/views?entityType=applications"));
 await measure("GET /api/custom-fields", "all types", get("/api/custom-fields"));
 await measure("GET /api/custom-fields", "applications", get("/api/custom-fields?entityType=applications"));

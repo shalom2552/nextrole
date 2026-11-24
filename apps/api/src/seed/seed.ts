@@ -441,6 +441,16 @@ async function main() {
     interactionCount++;
   }
 
+  await call("POST", "/api/entities/interactions", {
+    kind: "call",
+    direction: "outgoing",
+    occurredAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+    medium: pick(mediums, mediumNames.phone),
+    contacts: [contactIds[3]],
+    applications: [applicationIds[3]],
+  });
+  interactionCount++;
+
   const contactNamed = (name: string) => contactIds[contacts.findIndex(([contact]) => contact === name)] as string;
   const applicationNamed = (organization: string, role: string) =>
     applicationIds[applications.findIndex(([org, appRole]) => organizations[org]?.[0] === organization && appRole === role)] as string;

@@ -81,4 +81,13 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
     expect(filter?.values, `${type} ${name}`).toBeDefined();
     expect(records[type].some((record) => filter?.values?.includes(record.values.waiting ?? "")), `${type} ${name}`).toBe(true);
   }
+
+  const zone = "UTC";
+  const { notifications } = (await testApp.app.inject({ url: `/api/notifications?timeZone=${zone}` })).json<{ notifications: { kind: string; record: { type: string; id: string } | null }[] }>();
+  const kinds = new Set(notifications.map((notification) => notification.kind));
+  for (const kind of ["followUpDue", "reply", "quiet", "planned"]) expect(kinds.has(kind), kind).toBe(true);
+  const planned = notifications.find((notification) => notification.kind === "planned");
+  const interaction = (await testApp.app.inject({ url: `/api/entities/interactions/${planned?.record?.id}` })).json<{ values: { contacts: string[]; applications: string[] } }>();
+  expect(interaction.values.contacts.length).toBeGreaterThan(0);
+  expect(interaction.values.applications.length).toBeGreaterThan(0);
 });

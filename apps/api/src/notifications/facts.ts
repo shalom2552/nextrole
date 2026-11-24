@@ -1,5 +1,6 @@
 import {
   applicationStageField,
+  clockSkewMs,
   type EntitySlug,
   followUpField,
   happenedBy,
@@ -14,7 +15,7 @@ import {
   type WaitingSubjectType,
   waitingNotices,
 } from "@nextrole/shared";
-import { and, gt, lte, sql } from "drizzle-orm";
+import { and, gt, lt, lte, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { waitingThreads } from "../entities/parts.js";
 import { kindPart, type Row } from "../entities/kinds.js";
@@ -38,6 +39,8 @@ const waitingFields = new Set<string>([followUpField.key, applicationStageField.
 
 const minuteMs = 60_000;
 
+const asksForMs = 7 * 86_400_000;
+
 export function notificationFacts({ entities, stores, settings }: FactsSources): LoadFacts {
   const storeOf = (slug: EntitySlug) => registrationOf(stores.map((store) => ({ type: store.type, store })), slug).store;
   const subjects = subjectTypes.map((slug) => {
@@ -53,11 +56,17 @@ export function notificationFacts({ entities, stores, settings }: FactsSources):
   const plannedRows = async (db: JournalReader, now: Date, lead: number) => {
     const reach = new Date(now.getTime() + lead).toISOString();
     const nextAfter = sql`(SELECT min(${occurredAt}) FROM ${interactions} WHERE ${occurredAt} > ${reach}::timestamptz)`;
+    const passedSince = new Date(now.getTime() - asksForMs);
     const rows = await db
-      .select({ id: interactions.id, occurredAt })
+      .select({ id: interactions.id, occurredAt, updatedAt: interactions.updatedAt })
       .from(interactions)
-      .where(and(gt(occurredAt, happenedBy(now)), lte(occurredAt, sql`coalesce(${nextAfter}, ${reach}::timestamptz)`)));
-    return rows.map((row) => ({ id: row.id as string, occurredAt: (row.occurredAt as Date).toISOString() }));
+      .where(
+        or(
+          and(gt(occurredAt, happenedBy(now)), lte(occurredAt, sql`coalesce(${nextAfter}, ${reach}::timestamptz)`)),
+          and(gt(occurredAt, passedSince), lte(occurredAt, happenedBy(now)), lt(interactions.updatedAt, sql`${occurredAt} - ${`${clockSkewMs} milliseconds`}::interval`)),
+        ),
+      );
+    return rows.map((row) => ({ id: row.id as string, occurredAt: (row.occurredAt as Date).toISOString(), updatedAt: (row.updatedAt as Date).toISOString() }));
   };
 
   return async (db, now) => {

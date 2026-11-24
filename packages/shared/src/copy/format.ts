@@ -24,3 +24,7 @@ export const article = (word: string, { start = false } = {}) => {
 };
 
 export const formatTime = (at: string) => new Date(at).toLocaleTimeString(undefined, { timeStyle: "short" });
+
+export const formatWeekday = (at: string) => new Date(at).toLocaleDateString(undefined, { weekday: "long" });
+
+export const formatMonthDay = (at: string) => new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });

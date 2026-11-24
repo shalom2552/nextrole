@@ -35,6 +35,7 @@ export interface PlannedInteraction {
   id: string;
   name: string;
   occurredAt: string;
+  updatedAt: string;
 }
 
 export interface NotificationFacts {

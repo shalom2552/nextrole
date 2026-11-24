@@ -49,9 +49,14 @@ export interface NotificationWords {
   kind: string;
 }
 
+export interface Tallied {
+  tally: string;
+}
+
 export interface NotificationRule<Facts = unknown> {
-  derive: (facts: NotificationFacts, context: DeriveContext, others: readonly { kind: string }[]) => Derived<Facts>;
+  derive: (facts: NotificationFacts, context: DeriveContext, others: readonly Tallied[]) => Derived<Facts>;
   summary?: true;
+  tally?: (notification: NotificationDraft<Facts>) => string;
   words: (notification: NotificationDraft<Facts>, context: WordsContext) => NotificationWords;
   opens: (notification: NotificationDraft<Facts>) => { to: string } | null;
 }
