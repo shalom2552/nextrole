@@ -193,3 +193,144 @@ test("a planned Interaction shows before it starts, then asks whether it happene
 
   expect(await screen.findByRole("heading", { level: 1, name: meetingName })).toBeDefined();
 });
+
+const rowOf = (panel: HTMLElement, title: string) => within(panel).getByText(title).closest('[data-slot="notification-row"]') as HTMLElement;
+
+const stateWrites = () => api.writes.filter((write) => write.url === "/api/notifications/state").map((write) => write.body);
+
+const dueContact = (n: number, name: string) => contact(n, name, { followUp: { at: new Date(Date.now() - (n + 1) * hourMs).toISOString(), timed: true, note: null } });
+
+test("a row's check marks it read and then unread again, and the bell and tabs follow", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const panel = await openInboxOnContacts(2);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markRead }));
+
+  expect(await within(rowOf(panel, lena)).findByRole("button", { name: words.markUnread })).toBeDefined();
+  expect(within(panel).getByRole("radio", { name: words.unreadTab(1) })).toBeDefined();
+  expect(screen.getByRole("button", { name: words.named(1) })).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: expect.stringContaining("followUpDue:contacts:") }], read: true });
+
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markUnread }));
+
+  expect(await within(rowOf(panel, lena)).findByRole("button", { name: words.markRead })).toBeDefined();
+  expect(within(panel).getByRole("radio", { name: words.unreadTab(2) })).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ read: false });
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
+});
+
+test("Mark All Read marks every Notification on the server, then waits for something unread", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const panel = await openInboxOnContacts(2);
+  const markAll = await within(panel).findByRole("button", { name: words.markAllRead });
+  expect(markAll).toHaveProperty("disabled", false);
+
+  fireEvent.click(markAll);
+
+  expect(await screen.findByRole("button", { name: words.named(0) })).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ all: true, read: true });
+  expect(stateWrites().at(-1)).not.toHaveProperty("items");
+  expect(within(panel).getByRole("radio", { name: words.unreadTab(0) })).toBeDefined();
+  expect(within(panel).getByRole("button", { name: words.markAllRead })).toHaveProperty("disabled", true);
+});
+
+test("Dismiss takes the row out at once with Undo, and Undo brings it back as read as it was", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi"), dueContact(3, "Noa Cohen")] });
+  const panel = await openInboxOnContacts(3);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markRead }));
+  await within(rowOf(panel, lena)).findByRole("button", { name: words.markUnread });
+
+  const dismiss = within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss });
+  dismiss.focus();
+  fireEvent.click(dismiss);
+
+  await waitFor(() => expect(within(panel).queryByText(lena)).toBeNull());
+  expect(stateWrites().at(-1)).toMatchObject({ dismissed: true });
+  expect(stateWrites().at(-1)).not.toHaveProperty("read");
+  expect(within(panel).getByRole("radio", { name: words.all(2) })).toBeDefined();
+  expect(document.activeElement).toBe(within(panel).getByRole("link", { name: named(words.followUpDue.title("Amit Levi")) }));
+  const toast = await screen.findByText(words.dismissed);
+
+  fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
+
+  expect(await within(panel).findByText(lena)).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: expect.stringContaining("followUpDue:contacts:") }], dismissed: false });
+  expect(within(rowOf(panel, lena)).getByRole("button", { name: words.markUnread })).toBeDefined();
+  expect(within(panel).getByRole("radio", { name: words.unreadTab(2) })).toBeDefined();
+});
+
+test("after the last row of a list leaves, focus goes to the row before it, then to the tabs", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const panel = await openInboxOnContacts(2);
+  fireEvent.click(await within(panel).findByRole("radio", { name: words.unreadTab(2) }));
+  const last = rows(panel).at(-1) as HTMLElement;
+  const first = rows(panel)[0] as HTMLElement;
+  const read = within(last).getByRole("button", { name: words.markRead });
+  read.focus();
+  fireEvent.click(read);
+
+  await waitFor(() => expect(rows(panel)).toHaveLength(1));
+  expect(document.activeElement).toBe(within(first).getByRole("link"));
+
+  const dismiss = within(first).getByRole("button", { name: words.dismiss });
+  dismiss.focus();
+  fireEvent.click(dismiss);
+
+  await waitFor(() => expect(rows(panel)).toHaveLength(0));
+  expect(document.activeElement).toBe(within(panel).getByRole("radio", { name: words.unreadTab(0) }));
+});
+
+function intercept(url: string, answer: () => Response) {
+  const served = globalThis.fetch;
+  const calls = vi.fn(async (called: string, init?: RequestInit) => (called === url ? answer() : served(called, init)));
+  vi.stubGlobal("fetch", calls);
+  return () => calls.mock.calls.filter(([called]) => called === url).length;
+}
+
+test("Tab goes from a row's link to its check and Dismiss, then on to the next row", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
+  const panel = await openInboxOnContacts(2);
+  await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
+
+  const list = panel.querySelector("ul") as HTMLElement;
+  const order = [...list.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].map((control) => control.getAttribute("aria-label") ?? control.tagName);
+  expect(order).toEqual(["A", words.markRead, words.dismiss, "A", words.markRead, words.dismiss]);
+  expect(list.querySelector("a button, a a")).toBeNull();
+});
+
+test("after a read change, Ctrl+Z still asks the server to undo its last change, and no toast offers Undo", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  const undone = intercept("/api/changes/undo-latest", () => Response.json({ undone: { id: "c1", label: "Name changed" } }));
+  const panel = await openInboxOnContacts(1);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+  const read = within(rowOf(panel, lena)).getByRole("button", { name: words.markRead });
+
+  fireEvent.click(read);
+  await within(rowOf(panel, lena)).findByRole("button", { name: words.markUnread });
+  expect(screen.queryByRole("button", { name: copy.app.undo.button })).toBeNull();
+
+  fireEvent.keyDown(within(rowOf(panel, lena)).getByRole("button", { name: words.markUnread }), { key: "z", ctrlKey: true });
+
+  await waitFor(() => expect(undone()).toBe(1));
+  expect(stateWrites()).toHaveLength(1);
+});
+
+test("a failed change keeps the list as the server has it and says what failed", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  intercept("/api/notifications/state", () => Response.json({ message: "Nope." }, { status: 400 }));
+  const panel = await openInboxOnContacts(1);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+
+  fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
+
+  expect(await screen.findByText(named(words.dismissError))).toBeDefined();
+  expect(within(panel).getByText(lena)).toBeDefined();
+  expect(screen.queryByText(words.dismissed)).toBeNull();
+  expect(screen.getByRole("button", { name: words.named(1) })).toBeDefined();
+});

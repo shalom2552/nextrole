@@ -26,6 +26,17 @@
     }
 }
 
+@media (hover: hover) {
+    [data-slot="notification-controls"] {
+        position: absolute;
+        inset-inline-end: 0;
+        top: calc(var(--spacing-linked-row-y) + (var(--text-row-title--line-height) - var(--spacing-control-sm)) / 2);
+    }
+    [data-slot="notification-row"]:is(:hover, :focus-within) [data-slot="notification-when"] {
+        visibility: hidden;
+    }
+}
+
 @utility unseen {
     opacity: 0;
     pointer-events: none;

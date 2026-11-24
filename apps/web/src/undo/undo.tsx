@@ -169,6 +169,18 @@ function ToastButtons({ children }: { children: ReactNode }) {
   );
 }
 
+export function showUndoToast(label: string, onUndo: () => void) {
+  showToast(label, {
+    lost: true,
+    action: (
+      <ToastButtons>
+        <ToastButton label={copy.app.undo.button} onPress={onUndo} />
+      </ToastButtons>
+    ),
+    duration: undoToastDuration,
+  });
+}
+
 export interface ToastOffer {
   note: string;
   action: string;

@@ -1,4 +1,4 @@
-import type { Notification, NotificationList, Written } from "@nextrole/shared";
+import { copy, type Notification, type NotificationList, type Written } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, browserTimeZone } from "../api/client";
 import { notificationsKey } from "../api/keys";
@@ -15,14 +15,27 @@ export function useNotifications() {
   return query;
 }
 
-export function useMarkRead() {
+type Flags = { read: boolean; dismissed?: never } | { dismissed: boolean; read?: never };
+
+export type NotificationStateChange = Flags & ({ items: readonly Pick<Notification, "key" | "cause">[]; all?: never } | { all: true; items?: never });
+
+const words = copy.app.notifications;
+
+function failed({ read, dismissed, all }: NotificationStateChange): string {
+  if (all) return words.markAllReadError;
+  if (dismissed !== undefined) return dismissed ? words.dismissError : copy.app.undo.error;
+  return read ? words.markReadError : words.markUnreadError;
+}
+
+export function useNotificationState() {
   return useUndoableMutation({
-    mutationFn: (notifications: readonly Pick<Notification, "key" | "cause">[]) =>
+    mutationFn: ({ items, all, ...flags }: NotificationStateChange) =>
       apiRequest<Written<NotificationList>>("/api/notifications/state", {
         method: "POST",
-        body: { timeZone: browserTimeZone(), items: notifications.map(({ key, cause }) => ({ key, cause })), read: true },
+        body: { timeZone: browserTimeZone(), ...(all ? { all } : { items: items.map(({ key, cause }) => ({ key, cause })) }), ...flags },
       }),
     cache: (queryClient, list) => queryClient.setQueryData(notificationsKey, list),
     refetch: [],
+    errorToast: failed,
   });
 }
