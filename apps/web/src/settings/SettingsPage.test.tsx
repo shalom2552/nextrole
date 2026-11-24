@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { copy, notificationKinds, settingDefinitions } from "@nextrole/shared";
+import { copy, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
 import { App } from "../App";
 import { settingsLayout } from "./layout";
 
@@ -93,7 +93,7 @@ test("Settings opens from the sidebar on its first section, one section per view
   expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
 });
 
-test("each section holds its settings in groups, a titled group a region named by its title, and every setting appears in exactly one section", async () => {
+test("each section holds its settings in groups, a titled group a region named by its title, and every setting but a list's Color switch appears in exactly one section", async () => {
   await openSettings();
   const shown: string[] = [];
 
@@ -110,7 +110,7 @@ test("each section holds its settings in groups, a titled group a region named b
     }
   }
 
-  expect(shown.sort()).toEqual(Object.keys(settingDefinitions).sort());
+  expect(shown.sort()).toEqual(Object.keys(settingDefinitions).filter((key) => !Object.hasOwn(optionListColorSettings, key)).sort());
 });
 
 test("a saved setting shows itself, with no toast; Ctrl+Z undoes it and Ctrl+Shift+Z redoes it", async () => {

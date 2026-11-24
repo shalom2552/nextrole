@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { notificationKinds } from "../notifications/registry.js";
-import { defineSettings, parseSettingsPatch, settingDefinitions } from "./settings.js";
+import { optionListColorKey, optionLists } from "../option-lists/registry.js";
+import { defineSettings, optionListColorSettings, parseSettingsPatch, settingDefinitions } from "./settings.js";
 
 const definitions = defineSettings({
   quietDays: { kind: "integer", label: "Quiet after", unit: { one: "day", many: "days" }, min: 1, max: 90, default: 14 },
@@ -155,4 +156,19 @@ test("the digest goes at 08:30 and a planned interaction reminds 1 hour before u
     value: { digestTime: "07:05", reminderLead: "1440" },
   });
   expect(parseSettingsPatch(settingDefinitions, { reminderLead: "45" })).toMatchObject({ ok: false, errors: { reminderLead: expect.any(String) } });
+});
+
+test("each palette list outside its own section has a Color setting, off by default; Colors and Stages have none", () => {
+  expect(optionListColorSettings).toEqual({
+    organizationKindsColor: { kind: "boolean", label: copy.app.settings.listColor(copy.terms.organizationKind.title.many), default: false },
+    contactKindsColor: { kind: "boolean", label: copy.app.settings.listColor(copy.terms.contactKind.title.many), default: false },
+    locationsColor: { kind: "boolean", label: copy.app.settings.listColor(copy.terms.location.title.many), default: false },
+    rolesColor: { kind: "boolean", label: copy.app.settings.listColor(copy.terms.role.title.many), default: false },
+    hiringRolesColor: { kind: "boolean", label: copy.app.settings.listColor(copy.terms.hiringRole.title.many), default: false },
+    mediumsColor: { kind: "boolean", label: copy.app.settings.listColor(copy.terms.medium.title.many), default: false },
+  });
+  for (const key of Object.keys(optionListColorSettings)) expect(settingDefinitions).toHaveProperty(key);
+  expect(optionListColorKey("organization-kinds")).toBe("organizationKindsColor");
+  for (const slug of ["palette", "stages", "0190a1b2-0000-7000-8000-0000000000ff"]) expect(optionListColorKey(slug)).toBeUndefined();
+  expect(optionLists.map((list) => optionListColorKey(list.slug)).filter(Boolean)).toEqual(Object.keys(optionListColorSettings));
 });

@@ -1,9 +1,9 @@
 import type { Noun } from "../copy/terms.js";
-import type { SettingDefinitions } from "../settings/settings.js";
+import type { SettingDefinitions } from "../settings/define.js";
 
 export type ColorSource = "palette" | "own";
 
-export interface OptionListDefinition<Slug extends string = string, Color extends ColorSource = ColorSource> {
+export interface OptionListDefinition<Slug extends string = string, Color extends ColorSource = ColorSource, Own extends true | undefined = true | undefined> {
   slug: Slug;
   title: string;
   hint?: string;
@@ -12,15 +12,15 @@ export interface OptionListDefinition<Slug extends string = string, Color extend
   owner?: string;
   extras: SettingDefinitions;
   colored?: boolean;
-  ownSection?: true;
+  ownSection?: Own;
   initial?: (options: readonly Option[]) => Option | undefined;
   rule?: (options: readonly OptionDraft[]) => string | null;
   pickerGroups?: string;
 }
 
-export function defineOptionList<const Slug extends string, const Color extends ColorSource>(
-  definition: OptionListDefinition<Slug, Color>,
-): OptionListDefinition<Slug, Color> {
+export function defineOptionList<const Slug extends string, const Color extends ColorSource, const Own extends true | undefined = undefined>(
+  definition: OptionListDefinition<Slug, Color, Own>,
+): OptionListDefinition<Slug, Color, Own> {
   return definition;
 }
 

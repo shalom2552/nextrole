@@ -28,7 +28,7 @@ export interface UserListStore {
 
 const gone = () => new Refusal(404, listGone);
 
-const toList = ({ id, title }: typeof userLists.$inferSelect): UserOptionList => ({ id, title });
+const toList = ({ id, title, colored }: typeof userLists.$inferSelect): UserOptionList => ({ id, title, colored });
 
 export function createUserListStore(context: StoreContext): UserListStore {
   async function lockRow(tx: JournalTx, id: string, strength: "key share" | "update") {

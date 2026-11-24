@@ -10,7 +10,7 @@ import {
   type OptionListSave,
   type OptionUsers,
 } from "@nextrole/shared";
-import { and, asc, count, eq, getTableName, inArray, max, sql } from "drizzle-orm";
+import { and, asc, eq, getTableName, inArray, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
 import { holds, replaced, stripped } from "../custom-fields/values-sql.js";
@@ -107,12 +107,14 @@ export function createOptionListStore(
   async function append(tx: JournalTx, names: readonly string[]): Promise<Option[]> {
     await hold(tx);
     if (names.length === 0) return [];
-    const [last] = await tx.select({ position: max(table.position), options: count() }).from(table).where(inList);
-    const start = ((last?.position as number | null) ?? -1) + 1;
+    const existing = (await tx.select({ position: table.position, color: table.color }).from(table).where(inList)) as { position: number; color: string }[];
+    const start = existing.reduce((last, row) => Math.max(last, row.position), -1) + 1;
     const colors = definition.color === "own" ? [] : await paletteIds(tx);
+    const used = existing.map((row) => row.color);
     const added = names.map((name, index) => {
-      const color = definition.color === "own" ? newColorHex : nextColor(colors, (last?.options ?? 0) + index);
+      const color = definition.color === "own" ? newColorHex : nextColor(colors, used);
       if (!color) throw new Refusal(409, paletteEmpty);
+      used.push(color);
       return values({ name, color, extras: extrasDefaults(definition) }, start + index);
     });
     return ((await insert(tx, added)) as Row[]).map(toOption);

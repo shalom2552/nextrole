@@ -128,8 +128,18 @@ export function parseOptionName(definition: OptionListDefinition, input: unknown
   });
 }
 
-export function nextColor(paletteIds: readonly string[], optionCount: number): string | undefined {
-  return paletteIds[optionCount % paletteIds.length];
+export function nextColor(paletteIds: readonly string[], used: readonly string[]): string | undefined {
+  const uses = new Map(paletteIds.map((id) => [id, 0]));
+  for (const id of used) {
+    const count = uses.get(id);
+    if (count !== undefined) uses.set(id, count + 1);
+  }
+  let least: string | undefined;
+  let fewest = Number.POSITIVE_INFINITY;
+  for (const [id, count] of uses) {
+    if (count < fewest) [least, fewest] = [id, count];
+  }
+  return least;
 }
 
 export function extrasDefaults(definition: OptionListDefinition): Record<string, unknown> {

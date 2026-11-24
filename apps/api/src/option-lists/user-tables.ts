@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, foreignKeyIndexes } from "../db/columns.js";
 import { palette } from "./palette.js";
 import { optionNameUnique } from "./table.js";
@@ -11,6 +11,7 @@ export const userLists = pgTable(
   {
     ...baseColumns(),
     title: text("title").notNull(),
+    colored: boolean("colored").notNull().default(false),
   },
   (table) => [uniqueIndex(userListTitleUnique).on(sql`lower(${table.title})`)],
 );

@@ -65,6 +65,7 @@ export const app = {
     mustBeOneOfColors: (label: string) => `${label} must be one of its ${color.sentence.many}.`,
     mustBeTime: (label: string) => `${label} must be a time like 08:30.`,
     minutes: { one: "minute", many: "minutes" },
+    listColor: (list: string) => `${list} ${color.title.one}`,
     accentColor: {
       label: `Accent ${color.title.one}`,
       white: "White",

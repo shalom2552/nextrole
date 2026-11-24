@@ -51,7 +51,7 @@ function serveViews(saved: SavedView[] = []) {
     locations: structuredClone(places),
     [stageList]: [structuredClone(seed), structuredClone(seriesA)],
   });
-  lists.userLists.push({ id: stageList, title: "Stages" });
+  lists.userLists.push({ id: stageList, title: "Stages", colored: false });
   views = fakeViewsApi(structuredClone(saved), lists.fetch);
   fetchViews = views.fetch;
   serve({ records: structuredClone(records), fallback: (url, init) => fetchViews(url, init) }, [score, stage]);

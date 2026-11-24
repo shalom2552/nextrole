@@ -2,6 +2,7 @@ import { copy, type Noun, quote } from "./copy/index.js";
 import { type CustomFieldDefinition, customFieldKindLabels, customFieldSettingLabels, type ListChoice } from "./fields/custom-fields.js";
 import type { Option, OptionListDefinition, OptionListSave } from "./option-lists/definition.js";
 import { isBuiltInList, optionLists } from "./option-lists/registry.js";
+import type { UserOptionList, UserOptionListPatch } from "./option-lists/user-lists.js";
 import { isRecord } from "./parse.js";
 import { entityTypeOf } from "./registry.js";
 
@@ -36,7 +37,16 @@ export const changeLabel = {
   linkChanged: changes.linkChanged,
   fieldPatched,
   optionsSaved,
+  listPatched,
 };
+
+function listPatched(list: UserOptionList, patch: UserOptionListPatch): string {
+  if (patch.title !== undefined && patch.title !== list.title) return changeLabel.renamed(list.title, patch.title);
+  if (patch.colored !== undefined && patch.colored !== list.colored) {
+    return changeLabel.set({ text: copy.terms.color.title.one, user: false }, list.title, patch.colored ? changes.settingValue.on : changes.settingValue.off);
+  }
+  return changeLabel.edited(copy.terms.list, list.title);
+}
 
 function fieldPatched(current: CustomFieldDefinition<ListChoice>, next: CustomFieldDefinition<ListChoice>, userListTitle: (id: string) => string | undefined): string {
   if (next.kind !== current.kind) return changeLabel.isNow(next.label, customFieldKindLabels[next.kind]);

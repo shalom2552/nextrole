@@ -211,5 +211,6 @@ export const optionLists = {
     nameTaken: (option: Noun, name: string) => `${article(option.sentence.one, { start: true })} ${option.sentence.one} named ${quote(name)} already exists.`,
     listNotObject: `${article(terms.list.sentence.one, { start: true })} ${terms.list.sentence.one} must be a set of named values.`,
     unknownSetting: (key: string) => `Unknown ${terms.list.sentence.one} setting ${quote(key)}.`,
+    colorOnOrOff: `${terms.color.title.one} must be on or off.`,
   },
 } as const;

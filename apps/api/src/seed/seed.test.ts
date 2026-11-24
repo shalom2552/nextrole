@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { copy, type CustomFieldDefinition, dayMs, dormantDaysAfterQuiet, settingDefinitions, starterFields } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, dayMs, dormantDaysAfterQuiet, optionListColorSettings, settingDefinitions, starterFields, type UserOptionList } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -29,6 +29,14 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
     expect(new Set(fields.map((field) => field.label.toLowerCase())).size).toBe(fields.length);
     for (const field of fields.slice(0, starters.length)) expect(field.filled, `${type} ${field.label}`).toBeGreaterThan(0);
   }
+  const userLists = (await testApp.app.inject({ url: "/api/option-lists" })).json<UserOptionList[]>();
+  expect(userLists.some((list) => list.colored)).toBe(true);
+  expect(userLists.some((list) => !list.colored)).toBe(true);
+  const settings = (await testApp.app.inject({ url: "/api/settings" })).json<Record<string, unknown>>();
+  const builtInColors = Object.keys(optionListColorSettings).map((key) => settings[key]);
+  expect(builtInColors).toContain(true);
+  expect(builtInColors).toContain(false);
+
   const roles = new Set((await testApp.app.inject({ url: "/api/option-lists/roles" })).json<{ id: string }[]>().map((role) => role.id));
   const picked = (await testApp.app.inject({ url: "/api/entities/applications" })).json<{ values: { role: string | null } }[]>().flatMap(({ values }) => values.role ?? []);
   expect(picked.length).toBeGreaterThan(0);

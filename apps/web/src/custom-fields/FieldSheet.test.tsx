@@ -283,7 +283,7 @@ test("Edit list pushes the list editor inside the sheet, and Back returns to the
 });
 
 test("a user list shows its name, not its id, in the type text and the undo toast", async () => {
-  const sources = { id: testId(500), title: "Sources" };
+  const sources = { id: testId(500), title: "Sources", colored: false };
   options.userLists.push(sources);
   api.definitions = [...api.definitions, { ...workMode(), filled: 2 } as typeof api.definitions[number]];
   api.losses = (patch) => (patch.list === sources.id ? [salary] : []);
@@ -298,7 +298,7 @@ test("a user list shows its name, not its id, in the type text and the undo toas
 });
 
 test("when the user's lists fail to load, a field on one says so in its row and List, which offers Retry", async () => {
-  const sources = { id: testId(500), title: "Sources" };
+  const sources = { id: testId(500), title: "Sources", colored: false };
   options.userLists.push(sources);
   api.definitions = [...api.definitions, { ...workMode(), list: sources.id, filled: 2 } as typeof api.definitions[number]];
   let fail = true;

@@ -8,11 +8,12 @@ import { optionLists } from "./registry.js";
 export interface UserOptionList {
   id: string;
   title: string;
+  colored: boolean;
 }
 
-export type UserOptionListDraft = Omit<UserOptionList, "id">;
+export type UserOptionListDraft = Pick<UserOptionList, "title">;
 
-export type UserOptionListPatch = Partial<UserOptionListDraft>;
+export type UserOptionListPatch = Partial<Omit<UserOptionList, "id">>;
 
 export const maxListTitleLength = 80;
 
@@ -27,6 +28,7 @@ export function userListDefinition(list: UserOptionList): OptionListDefinition {
     labels: terms.option,
     color: "palette",
     extras: {},
+    colored: list.colored,
   };
 }
 
@@ -39,7 +41,7 @@ export function parseListTitle(input: unknown): ParseResult<string> {
   return ok(title);
 }
 
-const listKeys = ["title"];
+const listKeys = ["title", "colored"];
 
 export function parseUserListPatch(input: unknown): ParseResult<UserOptionListPatch> {
   if (!isRecord(input)) return fail(copy.errors.listNotObject);
@@ -51,10 +53,15 @@ export function parseUserListPatch(input: unknown): ParseResult<UserOptionListPa
     if (!title.ok) return title;
     patch.title = title.value;
   }
+  if (Object.hasOwn(input, "colored")) {
+    if (typeof input.colored !== "boolean") return fail(copy.errors.colorOnOrOff);
+    patch.colored = input.colored;
+  }
   return ok(patch);
 }
 
 export function parseUserListCreate(input: unknown): ParseResult<UserOptionListDraft> {
+  if (isRecord(input) && Object.hasOwn(input, "colored")) return fail(copy.errors.unknownSetting("colored"));
   const patch = parseUserListPatch(input);
   if (!patch.ok) return patch;
   if (patch.value.title === undefined) return fail(nameRequired);

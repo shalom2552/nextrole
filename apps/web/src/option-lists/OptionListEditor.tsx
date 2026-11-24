@@ -1,7 +1,10 @@
-import { copy, type OptionListDefinition } from "@nextrole/shared";
+import { copy, hasColorSwitch, type OptionListDefinition } from "@nextrole/shared";
 import type { ReactNode } from "react";
 import { DialogViewBody } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
+import { SwitchRow } from "../components/SwitchRow";
+import { useCurrentDefinition } from "./api";
+import { isColored, useSetListColored } from "./colors";
 import { OptionListRows, type OptionReadout } from "./OptionListRows";
 import { type OptionListDraft, useOptionListDraft } from "./use-option-list-draft";
 
@@ -22,19 +25,33 @@ export function OptionListEditor({ definition, readout, children }: OptionListEd
 }
 
 export function OptionListDialogView({ definition }: { definition: OptionListDefinition }) {
-  const draft = useOptionListDraft(definition);
+  const draft = useOptionListDraft(useCurrentDefinition(definition));
 
   return (
     <DialogViewBody>
-      <OptionsGroup draft={draft} />
+      <div className="flex flex-col gap-cards">
+        <OptionsGroup draft={draft} />
+      </div>
     </DialogViewBody>
+  );
+}
+
+function ColorGroup({ definition }: { definition: OptionListDefinition }) {
+  const setColored = useSetListColored(definition);
+  return (
+    <RowGroup>
+      <SwitchRow label={copy.terms.color.title.one} value={isColored(definition)} onSave={setColored} />
+    </RowGroup>
   );
 }
 
 export function OptionsGroup({ draft }: { draft: OptionListDraft }) {
   return (
-    <RowGroup title={copy.optionLists.options.title}>
-      <OptionListRows draft={draft} />
-    </RowGroup>
+    <>
+      {hasColorSwitch(draft.definition) && <ColorGroup definition={draft.definition} />}
+      <RowGroup title={copy.optionLists.options.title}>
+        <OptionListRows draft={draft} />
+      </RowGroup>
+    </>
   );
 }

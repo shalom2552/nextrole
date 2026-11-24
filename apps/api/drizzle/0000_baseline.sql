@@ -259,6 +259,12 @@ CREATE TABLE "settings" (
 	"reduce_motion" text DEFAULT 'system' NOT NULL,
 	"stage_grace_minutes" integer DEFAULT 5 NOT NULL,
 	"quiet_days" integer DEFAULT 7 NOT NULL,
+	"organization_kinds_color" boolean DEFAULT false NOT NULL,
+	"contact_kinds_color" boolean DEFAULT false NOT NULL,
+	"locations_color" boolean DEFAULT false NOT NULL,
+	"roles_color" boolean DEFAULT false NOT NULL,
+	"hiring_roles_color" boolean DEFAULT false NOT NULL,
+	"mediums_color" boolean DEFAULT false NOT NULL,
 	"notify_digest" boolean DEFAULT true NOT NULL,
 	"notify_follow_up_due" boolean DEFAULT true NOT NULL,
 	"notify_reply" boolean DEFAULT true NOT NULL,
@@ -293,7 +299,8 @@ CREATE TABLE "user_lists" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"title" text NOT NULL
+	"title" text NOT NULL,
+	"colored" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "application_stage_history" ADD CONSTRAINT "application_stage_history_application_id_applications_id_fk" FOREIGN KEY ("application_id") REFERENCES "public"."applications"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

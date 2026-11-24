@@ -3,6 +3,7 @@ import {
   copy,
   listName,
   listTitleTaken,
+  nextColor,
   optionNameTaken,
   type Option,
   type OptionListDefinition,
@@ -74,7 +75,7 @@ export function fakeOptionListsApi(
       if ([...definitions, ...userLists.map(userListDefinition)].some((list) => list.title.toLowerCase() === title.toLowerCase())) {
         return Response.json({ message: listTitleTaken }, { status: 409 });
       }
-      const created: UserOptionList = { id: testId(nextId++), title };
+      const created: UserOptionList = { id: testId(nextId++), title, colored: false };
       userLists.push(created);
       lists[created.id] = [];
       return Response.json({ data: created, change: change(changeLabel.added(copy.terms.list, title)) });
@@ -83,9 +84,9 @@ export function fakeOptionListsApi(
     const listMatch = url.match(/^\/api\/option-lists\/([^/]+)$/);
     const userList = userLists.find((list) => list.id === listMatch?.[1]);
     if (userList && method === "PATCH") {
-      const was = userList.title;
-      Object.assign(userList, JSON.parse(String(init?.body)));
-      const label = userList.title !== was ? changeLabel.renamed(was, userList.title) : changeLabel.edited(copy.terms.list, was);
+      const patch = JSON.parse(String(init?.body));
+      const label = changeLabel.listPatched(userList, patch);
+      Object.assign(userList, patch);
       return Response.json({ data: userList, change: change(label) });
     }
     if (userList && method === "DELETE") {
@@ -104,12 +105,11 @@ export function fakeOptionListsApi(
       if (current.some((option) => option.name.toLowerCase() === String(name).toLowerCase())) {
         return Response.json({ message: optionNameTaken(definition, name) }, { status: 409 });
       }
-      const palette = lists.palette ?? [];
       const option: Option = {
         id: testId(nextId++),
         name,
         position: current.length,
-        color: palette[current.length % palette.length]?.id ?? "",
+        color: nextColor((lists.palette ?? []).map((color) => color.id), current.map((one) => one.color)) ?? "",
         extras: {},
       };
       lists[slug] = [...current, option];

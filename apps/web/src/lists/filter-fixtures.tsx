@@ -9,6 +9,7 @@ import {
   organizationType,
   resolveEntityType,
 } from "@nextrole/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
 import { type ReactElement, useState } from "react";
@@ -22,7 +23,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const stages = uuid(900);
 const base = { entityType: "organizations", position: 0, showInTable: true } as const;
 
-export const ids = { headcount: uuid(1), founded: uuid(2), stage: uuid(3), remote: uuid(4), seed: uuid(901), seriesA: uuid(902) };
+export const ids = { headcount: uuid(1), founded: uuid(2), stage: uuid(3), remote: uuid(4), stageList: stages, seed: uuid(901), seriesA: uuid(902) };
 
 const custom: CustomFieldDefinition[] = [
   { ...base, id: ids.headcount, label: "Headcount", kind: "number", min: null, max: null },
@@ -70,9 +71,11 @@ function renderState(view: HarnessProps["view"], initial: ListState, listFields:
   const component = () => <Harness view={view} initial={initial} listFields={listFields} onState={(state) => (latest = state)} />;
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
-    <TooltipProvider>
-      <RouterProvider router={router} />
-    </TooltipProvider>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <TooltipProvider>
+        <RouterProvider router={router} />
+      </TooltipProvider>
+    </QueryClientProvider>,
   );
   return () => latest;
 }

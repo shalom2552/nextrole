@@ -164,6 +164,16 @@ test("a board by an optional list with no colors draws no dots, keeps a column f
   expect(newHref(none)).toBe(newPath(applicationType));
 });
 
+test("a board by a list with its Color switch on draws each column's dot, and its cards stay plain", async () => {
+  optionApi.settings.rolesColor = true;
+  await openBoard("&group=role");
+
+  await waitFor(() => expect(column("Backend Engineer").closest("[data-slot=kanban-column]")?.querySelector("[data-slot=color-dot]")).not.toBeNull());
+  const dots = [...board().querySelectorAll("[data-slot=kanban-column]")].map((one) => (one.querySelector("[data-slot=color-dot]") as HTMLElement | null)?.style.cssText);
+  expect(dots.slice(0, 2).every((dot) => dot?.includes(blue.color))).toBe(true);
+  expect(board().querySelector("[data-slot=kanban-card] [data-slot=color-dot]")).toBeNull();
+});
+
 test("a card shows its record's name, second line and Waiting state, not the value it is grouped by, and links to its record", async () => {
   const ahead = { at: new Date(Date.now() + 3 * dayMs).toISOString(), timed: false, note: null };
   setup([{ ...backend, values: { ...backend.values, followUp: ahead } }, data]);

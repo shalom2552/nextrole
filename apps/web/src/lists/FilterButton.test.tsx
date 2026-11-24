@@ -1,6 +1,7 @@
-import { copy, type ListFilter, relativeDaysMax } from "@nextrole/shared";
+import { copy, type ListFilter, paletteList, relativeDaysMax } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
+import { fakeOptionListsApi } from "../option-lists/fake-api";
 import { FilterButton } from "./FilterButton";
 import { fields, ids, manyFields, renderControls } from "./filter-fixtures";
 
@@ -8,6 +9,7 @@ const desktopWidth = window.innerWidth;
 
 afterEach(() => {
   window.innerWidth = desktopWidth;
+  vi.unstubAllGlobals();
 });
 
 function renderMenu(filters: Parameters<typeof renderControls>[1] = [], listFields = fields) {
@@ -408,6 +410,18 @@ test("an option's name, cut in a narrow menu, shows in full on hover", async () 
   renderMenu();
   await openField("Stage");
   expect(within(screen.getByRole("option", { name: "Series A" })).getByTitle("Series A")).toBeDefined();
+});
+
+test("an option list with its Color switch on shows each option's dot by its name", async () => {
+  const api = fakeOptionListsApi([paletteList], { palette: [{ id: "gray", name: "Gray", position: 0, color: "#6b7280", extras: {} }] });
+  api.userLists.push({ id: ids.stageList, title: "Stage", colored: true });
+  vi.stubGlobal("fetch", api.fetch);
+  renderMenu();
+  await openField("Stage");
+
+  const options = () => screen.getAllByRole("option").map((option) => option.querySelector("[data-slot=color-dot]") !== null);
+  await waitFor(() => expect(options()).toEqual([true, true]));
+  expect(within(screen.getByRole("option", { name: "Seed" })).getByTitle("Seed")).toBeDefined();
 });
 
 test("a checkbox field filters by checked or not", async () => {

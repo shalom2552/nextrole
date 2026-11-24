@@ -23,7 +23,7 @@ beforeEach(() => {
     [seniority]: [option(50, "Junior", 0)],
     "hiring-roles": [recruiter, option(61, "Interviewer", 1)],
   }, { [recruiter.id]: { records: 0, links: 1, history: 0 } });
-  lists.userLists.push({ id: seniority, title: "Seniority" });
+  lists.userLists.push({ id: seniority, title: "Seniority", colored: false });
   custom = fakeCustomFieldsApi(
     [testCustomField(0, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false })],
     lists.fetch,
@@ -173,6 +173,45 @@ test("a user list renames by pressing its name and shows in the title", async ()
 
   expect(await screen.findByRole("dialog", { name: "Pipeline" })).toBeDefined();
   expect(lists.userLists[0]?.title).toBe("Pipeline");
+});
+
+const writes = (method: string) => lists.fetch.mock.calls.filter(([, init]) => init?.method === method).map(([url, init]) => [url, JSON.parse(String(init?.body))]);
+const swatch = (sheet: HTMLElement, name: string) => within(sheet).queryByRole("button", { name: copy.optionLists.colors.colorOf(name) });
+
+test("a user list's sheet has a Color switch, off; on, every row shows its swatch at once, by one save of the list and none of its options; off again hides them", async () => {
+  await openLists(`/fields/lists/${seniority}`);
+  const sheet = await screen.findByRole("dialog", { name: "Seniority" });
+  await within(sheet).findAllByRole("textbox", { name: copy.optionLists.name });
+  const colorSwitch = within(sheet).getByRole("switch", { name: copy.terms.color.title.one });
+  expect(colorSwitch.getAttribute("aria-checked")).toBe("false");
+  expect(swatch(sheet, "Junior")).toBeNull();
+
+  fireEvent.click(colorSwitch);
+
+  await waitFor(() => expect(swatch(sheet, "Junior")).not.toBeNull());
+  expect(writes("PATCH")).toEqual([[`/api/option-lists/${seniority}`, { colored: true }]]);
+  expect(writes("PUT")).toEqual([]);
+  expect(lists.userLists[0]?.colored).toBe(true);
+
+  fireEvent.click(within(sheet).getByRole("switch", { name: copy.terms.color.title.one }));
+  await waitFor(() => expect(swatch(sheet, "Junior")).toBeNull());
+  expect(lists.userLists[0]?.colored).toBe(false);
+});
+
+test("a built-in list's sheet has a Color switch that saves its own setting, and its rows take a swatch after the drag handle", async () => {
+  await openLists("/fields/lists/organization-kinds");
+  const sheet = await screen.findByRole("dialog", { name: organizationKindsList.title });
+  await within(sheet).findAllByRole("textbox", { name: copy.optionLists.name });
+
+  fireEvent.click(within(sheet).getByRole("switch", { name: copy.terms.color.title.one }));
+
+  const employer = await within(sheet).findByRole("button", { name: copy.optionLists.colors.colorOf("Employer") });
+  expect(writes("PATCH")).toEqual([["/api/settings", { organizationKindsColor: true }]]);
+  expect(writes("PUT")).toEqual([]);
+  const row = employer.closest("li") as HTMLElement;
+  const handle = within(row).getByRole("button", { name: copy.common.components.sortable.move("Employer") });
+  expect(handle.compareDocumentPosition(employer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(employer.compareDocumentPosition(within(row).getByRole("textbox", { name: copy.optionLists.name })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test("a user list a field uses refuses to delete with the api's message; once unused, deleting closes the sheet and removes the row", async () => {

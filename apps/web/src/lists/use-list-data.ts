@@ -50,7 +50,7 @@ export function useListData(builtIn: EntityType): LoadingQuery<ListData> & { sha
   const records = useEntityList(builtIn);
   const refs = useMemo(() => listRefsOf(type), [type]);
   const listDefinitions = useMemo(
-    () => refs.map((ref) => (isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition({ id: ref, title: "" }))),
+    () => refs.map((ref) => (isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition({ id: ref, title: "", colored: false }))),
     [refs],
   );
   const lists = useOptionLists(listDefinitions);

@@ -210,6 +210,16 @@ test("a quick-add appends the option with the next Palette color and default ext
   expect(await addMode("Office")).toMatchObject({ color: color("Red").id, position: 1 });
 });
 
+test("a quick-add takes the color the list uses least, so one freed by a delete comes back first", async () => {
+  await addMode("Remote");
+  const office = await addMode("Office");
+  const hybrid = await addMode("Hybrid");
+  expect(hybrid.color).toBe(color("Orange").id);
+  await save("desk-modes", (await list("desk-modes")).filter((option) => option.id !== office.id), { deleted: [office.id] });
+
+  expect(await addMode("Desk")).toMatchObject({ color: color("Red").id, position: 2 });
+});
+
 test("a quick-add of an existing name is refused, ignoring case", async () => {
   await addMode("Remote");
 

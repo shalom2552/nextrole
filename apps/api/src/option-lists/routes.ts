@@ -64,10 +64,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       if (!list) return reply;
       const patch = parseUserListPatch(request.body);
       if (!patch.ok) return reply.code(400).send({ message: patch.message });
-      return refusingTitle(() =>
-        journal.record(
-          patch.value.title !== undefined && patch.value.title !== list.title ? changeLabel.renamed(list.title, patch.value.title) : changeLabel.edited(copy.terms.list, list.title), (tx) => userLists.update(tx, list.id, patch.value)),
-      );
+      return refusingTitle(() => journal.record(changeLabel.listPatched(list, patch.value), (tx) => userLists.update(tx, list.id, patch.value)));
     });
 
     app.delete<{ Params: ListParams }>("/api/option-lists/:slug", async (request, reply) => {

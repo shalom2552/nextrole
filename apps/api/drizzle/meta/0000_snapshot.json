@@ -1,5 +1,5 @@
 {
-  "id": "c05ac307-3ff6-466a-9d03-a50cd5a633eb",
+  "id": "f7b7c218-b96c-4050-a22e-913dd21b3f02",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2682,6 +2682,48 @@
           "notNull": true,
           "default": 7
         },
+        "organization_kinds_color": {
+          "name": "organization_kinds_color",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "contact_kinds_color": {
+          "name": "contact_kinds_color",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "locations_color": {
+          "name": "locations_color",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "roles_color": {
+          "name": "roles_color",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "hiring_roles_color": {
+          "name": "hiring_roles_color",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "mediums_color": {
+          "name": "mediums_color",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "notify_digest": {
           "name": "notify_digest",
           "type": "boolean",
@@ -3017,6 +3059,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "colored": {
+          "name": "colored",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {

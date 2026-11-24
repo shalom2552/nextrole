@@ -166,7 +166,7 @@ describe("Organizations list settings", () => {
       locations: structuredClone(places),
       [stageList]: [structuredClone(seed), structuredClone(seriesA)],
     });
-    lists.userLists.push({ id: stageList, title: "Stages" });
+    lists.userLists.push({ id: stageList, title: "Stages", colored: false });
     serve({ records: structuredClone(records), fallback: fakeViewsApi([], lists.fetch).fetch }, customFields);
   });
 

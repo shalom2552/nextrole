@@ -215,6 +215,8 @@ async function main() {
   const industries = await listOptions(orgFields.industry.list);
   const sizes = await listOptions(orgFields.size.list);
   const priorities = await optionIds(orgFields.interest.list, []);
+  await call("PATCH", `/api/option-lists/${orgFields.interest.list}`, { colored: true });
+  await call("PATCH", "/api/settings", { organizationKindsColor: true });
   const priorityNames = copy.starter.lists.priorities.options;
   const techs = await listOptions(orgFields.techStack.list);
   const contactFields = {

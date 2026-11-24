@@ -1,6 +1,7 @@
-import type { Option, OptionListDefinition, OptionListRef } from "@nextrole/shared";
+import { type Option, type OptionListDefinition, type OptionListRef, optionListColorKey } from "@nextrole/shared";
 import { useCallback } from "react";
-import { type OptionListRead, useListDefinitionOf, usePalette } from "./api";
+import { useUpdateSettings } from "../settings/api";
+import { type OptionListRead, useListDefinitionOf, usePalette, useUpdateList } from "./api";
 
 export function isColored(definition: OptionListDefinition): boolean {
   return definition.color === "own" || definition.colored === true;
@@ -21,4 +22,15 @@ export function useOptionColors(): (list: OptionListRef, color: string) => strin
   const definitionOf = useListDefinitionOf();
   const palette = usePalette().data;
   return useCallback((list: OptionListRef, color: string) => hexOf(definitionOf(list), color, palette), [definitionOf, palette]);
+}
+
+export function useSetListColored(definition: OptionListDefinition): (colored: boolean) => Promise<null> {
+  const settings = useUpdateSettings();
+  const list = useUpdateList();
+  return async (colored) => {
+    const key = optionListColorKey(definition.slug);
+    if (key) await settings.mutateAsync({ [key]: colored });
+    else await list.mutateAsync({ id: definition.slug, patch: { colored } });
+    return null;
+  };
 }

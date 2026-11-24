@@ -61,17 +61,31 @@ const allLists = async (): Promise<UserOptionList[]> => (await inject("GET", "/a
 test("a list is created, renamed and given its color switch, each one undoable change", async () => {
   const created = await inject("POST", "/api/option-lists", { title: " Team sizes " });
   expect(created.json()).toMatchObject({
-    data: { title: "Team sizes" },
+    data: { title: "Team sizes", colored: false },
     change: { label: copy.changes.added(copy.terms.list, "Team sizes") },
   });
   const { id } = created.json().data;
   const renamed = await inject("PATCH", `/api/option-lists/${id}`, { title: "Sizes" });
-  expect(renamed.json()).toMatchObject({ data: { id, title: "Sizes" } });
-  expect(await allLists()).toEqual([{ id, title: "Sizes" }]);
+  expect(renamed.json()).toMatchObject({ data: { id, title: "Sizes", colored: false } });
+  const colored = await inject("PATCH", `/api/option-lists/${id}`, { colored: true });
+  expect(colored.json()).toMatchObject({
+    data: { id, title: "Sizes", colored: true },
+    change: { label: copy.changes.set(copy.terms.color.title.one, "Sizes", copy.changes.settingValue.on) },
+  });
+  expect(await allLists()).toEqual([{ id, title: "Sizes", colored: true }]);
+  expect((await inject("PATCH", `/api/option-lists/${id}`, { colored: true })).json().change).toBeNull();
+  await undo(colored.json().change.id);
+  expect(await allLists()).toEqual([{ id, title: "Sizes", colored: false }]);
   await undo(renamed.json().change.id);
   expect(await allLists()).toMatchObject([{ title: "Team sizes" }]);
   await undo(created.json().change.id);
   expect(await allLists()).toEqual([]);
+});
+
+test("a color switch must be on or off, and a built-in list keeps its switch in settings", async () => {
+  const modes = await makeList("Modes");
+  expect((await inject("PATCH", `/api/option-lists/${modes.id}`, { colored: "yes" })).json()).toEqual({ message: copy.optionLists.errors.colorOnOrOff });
+  expect((await inject("PATCH", "/api/option-lists/locations", { colored: true })).statusCode).toBe(409);
 });
 
 test("list names are unique ignoring case, built-in names included", async () => {

@@ -1,4 +1,4 @@
-import { copy, notificationKinds, settingDefinitions } from "@nextrole/shared";
+import { copy, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -78,4 +78,18 @@ test("each Notification toggle and the reminder lead save, one change each", asy
   const lead = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { reminderLead: "1440" } });
   expect(lead.json().data.reminderLead).toBe("1440");
   expect(lead.json().change).not.toBeNull();
+});
+
+test("every list's Color starts off and turns on as one change named for the list", async () => {
+  const settings = (await testApp.app.inject({ method: "GET", url: "/api/settings" })).json();
+  for (const key of Object.keys(optionListColorSettings)) expect(settings[key], key).toBe(false);
+
+  const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { mediumsColor: true } });
+
+  expect(response.json()).toMatchObject({
+    data: { mediumsColor: true },
+    change: { label: copy.changes.changedWhole(copy.app.settings.listColor(copy.terms.medium.title.many), "changed") },
+  });
+  await testApp.app.inject({ method: "POST", url: `/api/changes/${response.json().change.id}/undo` });
+  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json().mediumsColor).toBe(false);
 });

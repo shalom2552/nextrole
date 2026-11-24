@@ -7,9 +7,12 @@ import {
   type OptionListRef,
   type OptionListSave,
   type OptionUsers,
+  optionListColorKey,
   optionListDefinition,
+  type OptionListSlug,
   optionLists,
   paletteList,
+  type Settings,
   stageCategories,
   stagesList,
   type UserOptionList,
@@ -24,6 +27,7 @@ import { byTitle, dropRow, putRow, swapOptionValues } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { entitiesKey, userListsKey } from "../api/keys";
+import { useSettings } from "../settings/api";
 import { useUndoableMutation } from "../undo/undo";
 
 const optionListsKey = ["option-lists"];
@@ -118,20 +122,41 @@ function useUserLists() {
   return useQuery({ queryKey: userListsKey, queryFn: () => apiRequest<UserOptionList[]>("/api/option-lists") });
 }
 
-function definitionOf(ref: OptionListRef, userLists: readonly UserOptionList[] | undefined): OptionListDefinition {
-  if (isBuiltInList(ref)) return optionListDefinition(ref);
-  return userListDefinition(userLists?.find((list) => list.id === ref) ?? { id: ref, title: "" });
+function colorOn(ref: OptionListRef, settings: Settings | undefined): boolean {
+  const key = optionListColorKey(ref);
+  return key !== undefined && settings?.[key] === true;
+}
+
+function builtInDefinition(slug: OptionListSlug, colored: boolean): OptionListDefinition {
+  const definition = optionListDefinition(slug);
+  return colored ? { ...definition, colored } : definition;
+}
+
+const unknownList = (ref: OptionListRef): UserOptionList => ({ id: ref, title: "", colored: false });
+
+function definitionOf(ref: OptionListRef, userLists: readonly UserOptionList[] | undefined, settings: Settings | undefined): OptionListDefinition {
+  if (isBuiltInList(ref)) return builtInDefinition(ref, colorOn(ref, settings));
+  return userListDefinition(userLists?.find((list) => list.id === ref) ?? unknownList(ref));
 }
 
 export function useListDefinition(ref: OptionListRef): OptionListDefinition {
   const { data } = useUserLists();
+  const settings = useSettings().data;
   const found = isBuiltInList(ref) ? undefined : data?.find((list) => list.id === ref);
-  return useMemo(() => definitionOf(ref, found && [found]), [ref, found]);
+  const colored = colorOn(ref, settings);
+  return useMemo(() => (isBuiltInList(ref) ? builtInDefinition(ref, colored) : userListDefinition(found ?? unknownList(ref))), [ref, found, colored]);
 }
 
 export function useListDefinitionOf(): (ref: OptionListRef) => OptionListDefinition {
   const { data } = useUserLists();
-  return useCallback((ref: OptionListRef) => definitionOf(ref, data), [data]);
+  const settings = useSettings().data;
+  return useCallback((ref: OptionListRef) => definitionOf(ref, data, settings), [data, settings]);
+}
+
+export function useCurrentDefinition(definition: OptionListDefinition): OptionListDefinition {
+  const { data } = useUserLists();
+  const current = useListDefinition(definition.slug);
+  return isBuiltInList(definition.slug) || data?.some((list) => list.id === definition.slug) ? current : definition;
 }
 
 const putList = (queryClient: QueryClient, list: UserOptionList) => putRow(queryClient, userListsKey, list, (a, b) => byTitle(a.title, b.title));
@@ -171,14 +196,16 @@ interface ListDefinitions {
 
 export function useListDefinitions(): ListDefinitions {
   const { data, isSuccess, error, isFetching, refetch } = useUserLists();
+  const settings = useSettings().data;
   return useMemo(
     () => ({
-      definitions: [...optionLists.filter((list) => !list.ownSection), ...(data ?? []).map(userListDefinition)].toSorted((a, b) =>
-        a.title.localeCompare(b.title),
-      ),
+      definitions: [
+        ...optionLists.filter((list) => !list.ownSection).map((list) => builtInDefinition(list.slug, colorOn(list.slug, settings))),
+        ...(data ?? []).map(userListDefinition),
+      ].toSorted((a, b) => a.title.localeCompare(b.title)),
       userLists: { data, isSuccess, error, isFetching, refetch },
     }),
-    [data, isSuccess, error, isFetching, refetch],
+    [data, settings, isSuccess, error, isFetching, refetch],
   );
 }
 

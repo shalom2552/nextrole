@@ -2,6 +2,8 @@ import { copy } from "@nextrole/shared";
 import { useState } from "react";
 import { CommandItem } from "@/components/ui/command";
 import { inputName } from "../../components/native-input";
+import { useOptionColors } from "../../option-lists/colors";
+import { ColorDot } from "../../option-lists/OptionBadge";
 import { PickerSearch } from "../../components/picker/PickerSearch";
 import { matchesName, PickerCheckBox, PickerCommand, PickerEmpty, PickerItemName, PickerList, pickerItem } from "../../components/picker/PickerMenu";
 import { dropFilter, type FilterEditorProps, type FilterUi, filterFor, putFilter, searchPast } from "./filter-change";
@@ -11,6 +13,8 @@ function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditor
   const options = field.options?.(context) ?? [];
   const chosen = filter?.ids ?? [];
   const item = pickerItem(touch);
+  const colorOf = useOptionColors();
+  const list = field.field?.kind === "singleOption" || field.field?.kind === "multiOption" ? field.field.list : undefined;
 
   function toggle(id: string) {
     onChange((state) => {
@@ -30,9 +34,11 @@ function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditor
         <PickerEmpty>{options.length === 0 ? copy.lists.filter.noOptions : undefined}</PickerEmpty>
         {options.map((option) => {
           const checked = chosen.includes(option.id);
+          const hex = list && colorOf(list, option.color);
           return (
             <CommandItem key={option.id} value={option.id} keywords={[option.name]} aria-checked={checked} onSelect={() => toggle(option.id)} className={item}>
               <PickerCheckBox checked={checked} />
+              {hex && <ColorDot hex={hex} className="size-option-dot" />}
               <PickerItemName name={option.name} />
             </CommandItem>
           );

@@ -1,7 +1,7 @@
 import { optionLists as copy } from "../copy/option-lists.js";
 import { terms } from "../copy/terms.js";
 import { type StageCategory, stageCategories } from "../fixed-lists.js";
-import { defineSettings } from "../settings/settings.js";
+import { defineSettings } from "../settings/define.js";
 import { defineOptionList, type OptionListDefinition } from "./definition.js";
 
 export const paletteList = defineOptionList({
@@ -125,4 +125,21 @@ export function optionListDefinition(slug: OptionListSlug): OptionListDefinition
   const definition = optionLists.find((list) => list.slug === slug);
   if (!definition) throw new Error(`no option list ${slug}`);
   return definition;
+}
+
+export function hasColorSwitch(definition: Pick<OptionListDefinition, "color" | "ownSection">): boolean {
+  return definition.color === "palette" && !definition.ownSection;
+}
+
+type ColorSwitchList = Extract<(typeof optionLists)[number], { color: "palette"; ownSection?: undefined }>;
+
+export const colorSwitchLists = optionLists.filter(hasColorSwitch) as ColorSwitchList[];
+
+type CamelCase<S extends string> = S extends `${infer Head}-${infer Tail}` ? `${Head}${Capitalize<CamelCase<Tail>>}` : S;
+
+export type OptionListColorKey = `${CamelCase<ColorSwitchList["slug"]>}Color`;
+
+export function optionListColorKey(slug: string): OptionListColorKey | undefined {
+  if (!colorSwitchLists.some((list) => list.slug === slug)) return undefined;
+  return `${slug.replace(/-(.)/g, (_, letter: string) => letter.toUpperCase())}Color` as OptionListColorKey;
 }

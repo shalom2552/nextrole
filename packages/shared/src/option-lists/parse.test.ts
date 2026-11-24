@@ -151,11 +151,14 @@ test("a quick-add refuses a name the list has, whatever its case", () => {
   expect(parseOptionName(stages, { name: "Ghosted" }, ["Wishlist", "Applied"])).toEqual({ ok: true, value: "Ghosted" });
 });
 
-test("new options take Palette colors in turn", () => {
-  expect(nextColor([red, blue], 0)).toBe(red);
-  expect(nextColor([red, blue], 1)).toBe(blue);
-  expect(nextColor([red, blue], 2)).toBe(red);
-  expect(nextColor([], 3)).toBeUndefined();
+test("a new option takes the color its list uses least, the first in Colors order on a tie", () => {
+  const green = "0190a1b2-0000-7000-8000-0000000000c3";
+  expect(nextColor([red, blue, green], [])).toBe(red);
+  expect(nextColor([red, blue, green], [red])).toBe(blue);
+  expect(nextColor([red, blue, green], [red, green])).toBe(blue);
+  expect(nextColor([red, blue, green], [red, blue, green, blue])).toBe(red);
+  expect(nextColor([red, blue], [red, red, "0190a1b2-0000-7000-8000-0000000000ff"])).toBe(blue);
+  expect(nextColor([], [red])).toBeUndefined();
 });
 
 test("a new option's extras start at their defaults", () => {

@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
 import { UndoProvider } from "../undo/undo";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
+import { useListDefinition } from "./api";
 import { OptionPicker } from "./OptionPicker";
 
 const workModes = defineOptionList({
@@ -159,7 +160,7 @@ test("Edit list opens the list's editor in a dialog, with no Save button", async
 });
 
 test("Edit list names the add box by the list's own noun, Stages and a user list alike", async () => {
-  const reading = { id: testId(90), title: "Reading list" };
+  const reading = { id: testId(90), title: "Reading list", colored: false };
   api.userLists.push(reading);
   api.lists.stages = [];
   api.lists[reading.id] = [];
@@ -184,6 +185,49 @@ test("Edit list names the add box by the list's own noun, Stages and a user list
   const sheet = await screen.findByRole("dialog", { name: own.title });
   expect(await within(sheet).findByRole("textbox", { name: copy.optionLists.options.addLabel(copy.terms.option) })).toBeDefined();
   expect(within(sheet).getByRole("textbox", { name: copy.optionLists.sheet.nameLabel })).toBeDefined();
+});
+
+const reading = { id: testId(90), title: "Reading list", colored: false };
+
+function ReadingPicker() {
+  const [value, setValue] = useState<string | null>(null);
+  return <OptionPicker definition={useListDefinition(reading.id)} label={reading.title} value={value} onChange={setValue} />;
+}
+
+test("Edit list shows the list's Color switch, off, and turning it on gives every row its swatch there and every option its dot in the menu", async () => {
+  api.userLists.push({ ...reading });
+  api.lists[reading.id] = structuredClone(modes);
+  const own = userListDefinition(reading);
+  renderInApp(ReadingPicker);
+
+  await open(own.title);
+  fireEvent.click(await screen.findByRole("button", { name: copy.optionLists.picker.editList }));
+  const sheet = await screen.findByRole("dialog", { name: own.title });
+  await within(sheet).findAllByRole("textbox", { name: copy.optionLists.name });
+  const colorSwitch = within(sheet).getByRole("switch", { name: copy.terms.color.title.one });
+  expect(colorSwitch.getAttribute("aria-checked")).toBe("false");
+  expect(within(sheet).queryByRole("button", { name: copy.optionLists.colors.colorOf("Remote") })).toBeNull();
+
+  fireEvent.click(colorSwitch);
+
+  expect(await within(sheet).findByRole("button", { name: copy.optionLists.colors.colorOf("Remote") })).toBeDefined();
+  expect(api.saves).toEqual([]);
+  fireEvent.keyDown(sheet, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const list = await open(own.title);
+  const options = await within(list).findAllByRole("option", { name: /Remote|Office/ });
+  expect(options.map((option) => option.querySelector("[data-slot=color-dot]") !== null)).toEqual([true, true]);
+});
+
+test("Stages, colored by its own section, has no Color switch in Edit list", async () => {
+  api.lists.stages = [];
+  renderInApp(() => <OptionPicker definition={stagesList} label={stagesList.title} value={null} onChange={() => {}} />);
+
+  await open(stagesList.title);
+  fireEvent.click(await screen.findByRole("button", { name: copy.optionLists.picker.editList }));
+  const stages = await screen.findByRole("dialog", { name: stagesList.title });
+  await within(stages).findByRole("textbox", { name: copy.optionLists.options.addLabel(stagesList.labels) });
+  expect(within(stages).queryByRole("switch")).toBeNull();
 });
 
 test("the Edit list row stays under the options while a search hides them all", async () => {
