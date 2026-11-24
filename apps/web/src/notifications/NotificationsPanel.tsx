@@ -1,4 +1,4 @@
-import { copy, type Notification, type NotificationList, type NotificationRef, notificationOpens, notificationWords } from "@nextrole/shared";
+import { copy, type Notification, type NotificationList, type NotificationRef, notificationOpens, notificationWords, sameNotification } from "@nextrole/shared";
 import { BellIcon, CheckCheckIcon, ListXIcon, type LucideIcon, SettingsIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,12 +26,12 @@ interface TabLook {
   count: (list: NotificationList) => number;
   empty: { title: string; description: string };
   icon: LucideIcon;
-  readLeaves: boolean;
+  unreadOnly: boolean;
 }
 
 const tabs: Record<Tab, TabLook> = {
-  all: { label: words.all, count: (list) => list.total, empty: words.empty, icon: BellIcon, readLeaves: false },
-  unread: { label: words.unreadTab, count: (list) => list.unread, empty: words.emptyUnread, icon: CheckCheckIcon, readLeaves: true },
+  all: { label: words.all, count: (list) => list.total, empty: words.empty, icon: BellIcon, unreadOnly: false },
+  unread: { label: words.unreadTab, count: (list) => list.unread, empty: words.emptyUnread, icon: CheckCheckIcon, unreadOnly: true },
 };
 
 const remindersPath = settingsSectionPath(settingsSections.reminders);
@@ -40,15 +40,15 @@ const rowPress = (key?: string) => `[data-slot=notification-row]${key === undefi
 
 type NotificationState = ReturnType<typeof useNotificationState>;
 
-type Restore = { dismissed: false; read?: never } | { read: false; dismissed?: never };
+type UndoFlags = { dismissed: false; read?: never } | { read: false; dismissed?: never };
 
-function undoMarked(state: NotificationState, marked: readonly NotificationRef[], restore: Restore, partial: (n: number) => string, refocus: () => Element | null | undefined) {
+function undoMarked(state: NotificationState, marked: readonly NotificationRef[], undo: UndoFlags, partial: (n: number) => string, refocus: () => Element | null | undefined) {
   state
-    .mutateAsync({ items: marked, undo: true, ...restore })
+    .mutateAsync({ items: marked, undo: true, ...undo })
     .then(({ data }) => {
       const restored = (ref: NotificationRef) =>
-        data.marked.some((done) => done.key === ref.key && done.cause === ref.cause) ||
-        data.list.notifications.some((listed) => listed.key === ref.key && listed.cause === ref.cause && (restore.read === false ? !listed.read : true));
+        data.marked.some((done) => sameNotification(done, ref)) ||
+        data.list.notifications.some((listed) => sameNotification(listed, ref) && (undo.read === false ? !listed.read : true));
       const missed = marked.filter((ref) => !restored(ref)).length;
       if (missed === marked.length) return showMessageToast(copy.app.undo.error);
       if (missed > 0) return showMessageToast(partial(missed));
@@ -69,7 +69,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const state = useNotificationState();
   const unreadQuery = useUnreadNotifications();
   const list = query.data;
-  const shownQuery = { all: query, unread: unreadQuery }[tab];
+  const shownQuery = tabs[tab].unreadOnly ? unreadQuery : query;
   const shown = shownQuery.data?.notifications ?? [];
   const rowsRef = useRef<HTMLUListElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -95,13 +95,13 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const open = (notification: Notification) => {
     const opens = notificationOpens(notification) !== null;
     if (!notification.read) {
-      if (!opens && tabs[tab].readLeaves) focusNextOnLeave(notification);
+      if (!opens && tabs[tab].unreadOnly) focusNextOnLeave(notification);
       state.mutateAsync({ items: [notification], read: true }).catch(cancelLeave);
     }
     if (opens) close();
   };
   const toggleRead = (notification: Notification) => {
-    if (tabs[tab].readLeaves) focusNextOnLeave(notification);
+    if (tabs[tab].unreadOnly) focusNextOnLeave(notification);
     state.mutateAsync({ items: [notification], read: !notification.read }).catch(cancelLeave);
   };
   const dismiss = (notification: Notification) => {
@@ -175,31 +175,33 @@ export function NotificationsFooter({ query, touch, close }: NotificationsPanelP
   const noneUnread = !list || list.unread === 0;
   const none = !list || list.total === 0;
 
-  const markAllRead = (pressed: HTMLElement) =>
+  const actOnAll = (change: { read: true; dismissed?: never } | { dismissed: true; read?: never }, said: (n: number) => string, undo: UndoFlags, partial: (n: number) => string) => (pressed: HTMLElement) =>
     state
-      .mutateAsync({ all: true, read: true })
+      .mutateAsync({ all: true, ...change })
       .then(({ data: { marked } }) => {
         if (marked.length === 0) return;
-        showUndoToast(words.markedAllRead(marked.length), () => undoMarked(state, marked, { read: false }, words.notMarkedUnread, () => pressed), { outsideJournal: true });
+        showUndoToast(said(marked.length), () => undoMarked(state, marked, undo, partial, () => pressed), { outsideJournal: true });
       })
       .catch(() => {});
-  const dismissAll = (pressed: HTMLElement) =>
-    state
-      .mutateAsync({ all: true, dismissed: true })
-      .then(({ data: { marked } }) => {
-        if (marked.length === 0) return;
-        showUndoToast(words.dismissedAll(marked.length), () => undoMarked(state, marked, { dismissed: false }, words.notRestored, () => pressed), { outsideJournal: true });
-      })
-      .catch(() => {});
+  const markAllRead = actOnAll({ read: true }, words.markedAllRead, { read: false }, words.notMarkedUnread);
+  const dismissAll = actOnAll({ dismissed: true }, words.dismissedAll, { dismissed: false }, words.notRestored);
+  const action = cn("w-auto min-w-0 shrink", iconOnly, touch ? iconOnlyTouch : iconOnlyPointer);
 
   return (
-    <div data-slot="notifications-footer" data-stacked={touch || undefined} className="flex min-w-0 flex-1 items-center">
-      <PickerAction label={words.markAllRead} icon={CheckCheckIcon} touch={touch} disabled={noneUnread} className="w-auto min-w-0 shrink" onSelect={markAllRead} />
-      <PickerAction label={words.dismissAll} icon={ListXIcon} touch={touch} disabled={none} className="w-auto min-w-0 shrink" onSelect={dismissAll} />
+    <div data-slot="notifications-footer" data-stacked={touch || undefined} className="@container/inbox-footer flex min-w-0 flex-1 items-center">
+      <PickerAction label={words.markAllRead} icon={CheckCheckIcon} touch={touch} disabled={noneUnread} className={action} onSelect={markAllRead} />
+      <PickerAction label={words.dismissAll} icon={ListXIcon} touch={touch} disabled={none} className={action} onSelect={dismissAll} />
       <IconButton label={words.reminderSettings} icon={SettingsIcon} to={remindersPath} onClick={close} size={touch ? "icon" : "icon-sm"} className={cn("ms-auto me-(--notification-end)", touch && "size-button-hit")} />
     </div>
   );
 }
+
+const iconOnly =
+  "@max-inbox-labels/inbox-footer:shrink-0 @max-inbox-labels/inbox-footer:justify-center @max-inbox-labels/inbox-footer:px-0 @max-inbox-labels/inbox-footer:text-muted-foreground @max-inbox-labels/inbox-footer:first:ms-(--notification-end) @max-inbox-labels/inbox-footer:[&>span]:sr-only @max-inbox-labels/inbox-footer:[&>svg]:opacity-100";
+
+const iconOnlyTouch = "@max-inbox-labels/inbox-footer:size-button-hit @max-inbox-labels/inbox-footer:[&>svg]:size-control-icon";
+
+const iconOnlyPointer = "@max-inbox-labels/inbox-footer:size-control-sm @max-inbox-labels/inbox-footer:min-h-control-sm";
 
 const listBleed = "[--bleed:var(--picker-x,var(--spacing-menu-pad))] -mx-(--bleed) -mt-menu-pad";
 

@@ -49,17 +49,17 @@ export function NotificationRow({ notification, today, touch, onOpen, onToggleRe
           </span>
           {!touch && when}
         </span>
-        <span className={cn("flex min-w-0 flex-col", !touch && "h-inbox-lines overflow-hidden")}>
-          <span data-slot="notification-detail" className={cn("min-h-(--text-caption--line-height) shrink-0 text-caption text-muted-foreground", wraps ? "line-clamp-2 wrap-break-word" : "truncate")}>
-            {text.detail}
-          </span>
-          <span className="flex min-w-0 shrink-0 text-caption text-muted-foreground">
+        <span data-slot="notification-detail" className={cn("min-h-(--text-caption--line-height) text-caption text-muted-foreground", wraps ? "line-clamp-2 wrap-break-word" : "truncate", wraps && !touch && "min-h-inbox-lines")}>
+          {text.detail}
+        </span>
+        {(touch || !wraps) && (
+          <span className="flex min-w-0 text-caption text-muted-foreground">
             <span data-slot="notification-kind" className="min-w-0 truncate">
               {text.kind}
             </span>
             {touch && when}
           </span>
-        </span>
+        )}
       </span>
       {unread && <span className="sr-only">{words.unread}</span>}
     </>

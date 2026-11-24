@@ -117,7 +117,6 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
         style={belowRoom(open ? triggerRef.current : null)}
         className={cn(
           "w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-[min(var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-menu-cap))] gap-0 rounded-menu p-menu-pad ring-0",
-          hold && "min-h-[min(var(--picker-held,0px),var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-menu-cap))]",
           footer && "p-0",
           className,
         )}

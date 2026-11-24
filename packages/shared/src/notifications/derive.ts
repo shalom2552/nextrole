@@ -19,6 +19,8 @@ export interface NotificationList {
 
 export type NotificationRef = Pick<DerivedNotification, "key" | "cause">;
 
+export const sameNotification = (one: NotificationRef, other: NotificationRef) => one.key === other.key && one.cause === other.cause;
+
 export interface NotificationMarked extends Written<NotificationList> {
   marked: NotificationRef[];
 }
@@ -38,7 +40,7 @@ export const enabledKinds = (settings: Readonly<Record<string, unknown>>) => kin
 
 const stateFor = (notification: Pick<NotificationDraft, "key" | "cause">, states: ReadonlyMap<string, NotificationState>) => {
   const state = states.get(notification.key);
-  return state?.cause === notification.cause ? state : undefined;
+  return state && sameNotification(state, notification) ? state : undefined;
 };
 
 export function deriveNotifications(

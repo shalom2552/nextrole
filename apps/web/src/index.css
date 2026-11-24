@@ -34,43 +34,6 @@
     }
 }
 
-[data-slot="notifications-footer"] {
-    container: inbox-footer / inline-size;
-    --notification-hit: var(--spacing-control-sm);
-    --notification-icon: var(--spacing-icon);
-    &[data-stacked] {
-        --notification-hit: var(--spacing-button-hit);
-        --notification-icon: var(--spacing-control-icon);
-    }
-}
-@container inbox-footer (width < --theme(--container-inbox-labels)) {
-    [data-slot="notifications-footer"] > [data-slot="picker-action"] {
-        position: relative;
-        flex: none;
-        justify-content: center;
-        inline-size: var(--notification-hit);
-        min-block-size: var(--notification-hit);
-        padding-inline: 0;
-        color: var(--muted-foreground);
-        &:first-child {
-            margin-inline-start: var(--notification-end);
-        }
-        & > svg {
-            inline-size: var(--notification-icon);
-            block-size: var(--notification-icon);
-            opacity: 1;
-        }
-        & > span {
-            position: absolute;
-            inline-size: 1px;
-            block-size: 1px;
-            overflow: hidden;
-            clip-path: inset(50%);
-            white-space: nowrap;
-        }
-    }
-}
-
 [data-slot="notification-row"] {
     --notification-fill: transparent;
     --notification-column: calc(var(--spacing-control-sm) - var(--notification-reach));

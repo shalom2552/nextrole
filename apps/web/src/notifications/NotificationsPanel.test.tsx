@@ -446,11 +446,13 @@ test("a status by the bell says the unread count when a Notification arrives, no
   await waitFor(() => expect(said()).toBe(words.named(2)));
 });
 
-test("the digest opens nothing: pressing it marks it read and keeps the inbox open", async () => {
+test("the digest opens nothing, shows no kind line on desktop where its detail may take two lines, and pressing it marks it read and keeps the inbox open", async () => {
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] }, { notifyDigest: true, digestTime: "00:00" });
   const panel = await openInboxOnContacts(2);
   const digest = await within(panel).findByRole("button", { name: named(words.digest.title) });
   expect(within(panel).queryByRole("link", { name: named(words.digest.title) })).toBeNull();
+  expect(digest.querySelector('[data-slot="notification-kind"]')).toBeNull();
+  expect(digest.querySelector('[data-slot="notification-detail"]')?.classList.contains("line-clamp-2")).toBe(true);
 
   fireEvent.click(digest);
 
@@ -485,6 +487,7 @@ test("on a phone a row is laid out stacked with Dismiss over its read toggle, an
   expect(rowOf(sheet, lena).hasAttribute("data-stacked")).toBe(true);
   expect(actionOrder(rowOf(sheet, lena))).toEqual([words.dismiss, words.markRead]);
   expect(rowOf(sheet, words.digest.title).querySelector('[data-slot="notification-detail"]')?.classList.contains("line-clamp-2")).toBe(true);
+  expect(rowOf(sheet, words.digest.title).querySelector('[data-slot="notification-kind"]')?.textContent).toBe(words.digest.kind);
   expect(within(sheet).getByRole("link", { name: words.reminderSettings })).toBeDefined();
 });
 

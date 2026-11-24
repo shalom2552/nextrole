@@ -1,4 +1,4 @@
-import { copy, type NotificationList } from "@nextrole/shared";
+import { copy, type NotificationList, type NotificationRef, sameNotification } from "@nextrole/shared";
 import { BellIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Cue, IconButton } from "../components/IconButton";
@@ -8,16 +8,15 @@ import { NotificationsFooter, NotificationsPanel } from "./NotificationsPanel";
 
 const words = copy.app.notifications;
 
-const occasion = ({ key, cause }: { key: string; cause: string }) => JSON.stringify([key, cause]);
-
 function useUnreadAnnouncement(list: NotificationList | undefined) {
   const [said, setSaid] = useState("");
-  const seen = useRef<Set<string> | null>(null);
+  const seen = useRef<NotificationRef[] | null>(null);
   useEffect(() => {
     if (!list) return;
     const known = seen.current;
-    const arrived = list.notifications.some((notification) => !notification.read && known !== null && !known.has(occasion(notification)));
-    seen.current = new Set([...(known ?? []), ...list.notifications.map(occasion)]);
+    const isNew = (notification: NotificationRef) => !known?.some((seenOne) => sameNotification(seenOne, notification));
+    const arrived = known !== null && list.notifications.some((notification) => !notification.read && isNew(notification));
+    seen.current = [...(known ?? []), ...list.notifications.filter(isNew).map(({ key, cause }) => ({ key, cause }))];
     setSaid(arrived ? words.named(list.unread) : "");
   }, [list]);
   return said;
