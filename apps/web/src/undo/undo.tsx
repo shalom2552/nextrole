@@ -28,7 +28,6 @@ function forgetToastUndo() {
 export function showToast(label: string, { lost = false, note, ...data }: ExternalToast & { lost?: boolean; note?: string } = {}) {
   forgetToastUndo();
   toast.dismiss();
-  placeOnMainPanel();
   const title = note ? <ToastLines label={label} note={note} /> : <ToastLabel label={label} />;
   return lost ? toast.message(title, data) : toast.success(title, data);
 }
@@ -88,7 +87,6 @@ export function showErrorToast(error: unknown, failed: string) {
 }
 
 export function showMessageToast(message: string) {
-  placeOnMainPanel();
   toast.error(<ToastLabel label={message} />);
 }
 

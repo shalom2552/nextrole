@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { BriefcaseBusinessIcon } from "lucide-react";
-import { type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useId, useRef, useState } from "react";
 import { storedValue, storeValue } from "@/lib/stored";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,6 @@ import { mainColumnSelector, pageScrollerProps } from "@/components/page-scrolle
 import { PageBarEnd } from "../components/Page";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { NotificationsBell } from "../notifications/NotificationsBell";
-import { placeOnMainPanel } from "../undo/undo";
 import {
   Sidebar,
   SidebarContent,
@@ -76,7 +75,6 @@ function ShellSidebarProvider({ full, children }: { full: boolean; children: Rea
 export function AppShell({ nav }: AppShellProps) {
   const level = useShellLevel();
   const content = useRef<HTMLElement>(null);
-  useLayoutEffect(placeOnMainPanel, []);
   const full = level === "full";
   return (
     <TooltipProvider>
