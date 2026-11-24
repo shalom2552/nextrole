@@ -1,7 +1,8 @@
 import { copy } from "@nextrole/shared";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { BriefcaseBusinessIcon } from "lucide-react";
-import { type CSSProperties, useId, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { mainColumnSelector, pageScrollerProps } from "@/components/page-scroller";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
@@ -20,6 +21,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useBelow } from "../hooks/use-below";
@@ -46,19 +48,34 @@ const sidebarWidths = {
   "--sidebar-width-icon": "calc(var(--spacing-sidebar-icon) - var(--spacing) * 4)",
 } as CSSProperties;
 
+const collapsedKey = "sidebarCollapsed";
+
+function ShellSidebarProvider({ full, children }: { full: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(() => localStorage.getItem(collapsedKey) !== "true");
+  return (
+    <SidebarProvider
+      open={full && open}
+      onOpenChange={(next) => {
+        if (!full) return;
+        setOpen(next);
+        localStorage.setItem(collapsedKey, String(!next));
+      }}
+      className="pr-safe-right pl-safe-left md:h-svh"
+      style={sidebarWidths}
+    >
+      {children}
+    </SidebarProvider>
+  );
+}
+
 export function AppShell({ nav }: AppShellProps) {
   const level = useShellLevel();
-  const [expanded, setExpanded] = useState(true);
   const content = useRef<HTMLElement>(null);
   useLayoutEffect(placeOnMainPanel, []);
+  const full = level === "full";
   return (
     <TooltipProvider>
-      <SidebarProvider
-        open={expanded && level === "full"}
-        onOpenChange={(open) => level === "full" && setExpanded(open)}
-        className="pr-safe-right pl-safe-left md:h-svh"
-        style={sidebarWidths}
-      >
+      <ShellSidebarProvider full={full}>
         <Button
           variant="outline"
           className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-inset focus-visible:left-inset focus-visible:z-50"
@@ -68,16 +85,11 @@ export function AppShell({ nav }: AppShellProps) {
         </Button>
         {level !== "phone" && (
           <Sidebar variant="inset" collapsible="icon" className="data-[side=left]:left-safe-left p-0 group-data-[collapsible=icon]:w-sidebar-icon">
-            <SidebarHeader className="h-sidebar-header flex-row items-center justify-between px-sidebar-x pt-inset pb-0 group-data-[collapsible=icon]:justify-center">
+            <SidebarHeader className={cn("relative h-sidebar-header flex-row items-center px-sidebar-x pt-inset pb-0", full && "group/toggle")}>
               <Brand />
-              {level === "full" && expanded && <SidebarToggle label={copy.app.nav.hideSidebar} />}
+              {full && <SidebarToggle />}
             </SidebarHeader>
-            {level === "full" && !expanded && (
-              <div className="flex justify-center px-sidebar-x">
-                <SidebarToggle label={copy.app.nav.showSidebar} />
-              </div>
-            )}
-            <SidebarContent>
+            <SidebarContent className="group-data-[collapsible=icon]:overflow-auto">
               {nav.sections.map((section) => (
                 <NavGroup key={section.label} section={section} />
               ))}
@@ -93,29 +105,44 @@ export function AppShell({ nav }: AppShellProps) {
           </UnsavedChangesGuard>
         </SidebarInset>
         {level === "phone" && <PhoneNav nav={nav} />}
-      </SidebarProvider>
+      </ShellSidebarProvider>
     </TooltipProvider>
   );
 }
 
-function SidebarToggle({ label }: { label: string }) {
+const collapsedShowsToggle = "group-data-[collapsible=icon]:group-hover/toggle:opacity-0 group-data-[collapsible=icon]:group-has-focus-visible/toggle:opacity-0";
+
+function SidebarToggle() {
+  const { state } = useSidebar();
+  const label = state === "expanded" ? copy.app.nav.hideSidebar : copy.app.nav.showSidebar;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <SidebarTrigger className="text-muted-foreground" label={label} />
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <span
+      data-sidebar-fade
+      className="absolute top-inset right-sidebar-toggle flex h-bar items-center group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:group-hover/toggle:opacity-100 group-data-[collapsible=icon]:group-has-focus-visible/toggle:opacity-100"
+    >
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <SidebarTrigger className="text-muted-foreground" label={label} />
+        </TooltipTrigger>
+        <TooltipContent side="right">{label}</TooltipContent>
+      </Tooltip>
+    </span>
   );
 }
 
 function Brand() {
   return (
     <span className="flex min-w-0 items-center gap-nav-gap px-brand-x text-page-title text-foreground">
-      <span aria-hidden className="flex size-brand shrink-0 items-center justify-center rounded-item bg-primary text-primary-foreground">
+      <span
+        aria-hidden
+        data-sidebar-fade
+        className={cn("flex size-brand shrink-0 items-center justify-center rounded-item bg-primary text-primary-foreground", collapsedShowsToggle)}
+      >
         <BriefcaseBusinessIcon className="size-brand-icon" />
       </span>
-      <span className="truncate group-data-[collapsible=icon]:sr-only">{copy.app.appName}</span>
+      <span data-sidebar-fade className="truncate group-data-[collapsible=icon]:text-clip group-data-[collapsible=icon]:opacity-0">
+        {copy.app.appName}
+      </span>
     </span>
   );
 }
@@ -126,7 +153,7 @@ function NavGroup({ section }: { section: NavSection }) {
     <SidebarGroup role="group" aria-labelledby={labelId} className="px-sidebar-x pt-nav-group-top pb-nav-group-bottom">
       <SidebarGroupLabel
         id={labelId}
-        className="h-nav-label px-nav-item-x text-field-label text-faint group-data-[collapsible=icon]:-mt-nav-label"
+        className="h-nav-label overflow-hidden whitespace-nowrap px-nav-item-x text-field-label text-faint group-data-[collapsible=icon]:-mt-nav-label"
       >
         {section.label}
       </SidebarGroupLabel>
@@ -138,7 +165,7 @@ function NavGroup({ section }: { section: NavSection }) {
 }
 
 const navButton =
-  "h-nav-item hover:bg-row-hover data-active:hover:bg-sidebar-accent gap-nav-gap rounded-item px-nav-item-x text-nav group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:px-nav-item-x!";
+  "h-nav-item hover:bg-row-hover data-active:hover:bg-sidebar-accent gap-nav-gap rounded-item px-nav-item-x py-0 text-nav group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:px-nav-item-x!";
 
 function NavMenu({ items }: { items: readonly NavItem[] }) {
   const { pathname } = useLocation();
@@ -149,7 +176,9 @@ function NavMenu({ items }: { items: readonly NavItem[] }) {
           <SidebarMenuButton asChild isActive={isCurrent(item, pathname)} tooltip={item.label} className={navButton}>
             <Link {...navLink(item, pathname)}>
               <item.icon />
-              <span>{item.label}</span>
+              <span data-sidebar-fade className="group-data-[collapsible=icon]:text-clip group-data-[collapsible=icon]:opacity-0">
+                {item.label}
+              </span>
             </Link>
           </SidebarMenuButton>
         </SidebarMenuItem>

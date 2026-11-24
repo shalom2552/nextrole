@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
 import { createAppRouter } from "../router";
@@ -16,6 +16,7 @@ beforeEach(() => {
 afterEach(() => {
   window.innerWidth = startWidth;
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 async function renderAppAt(width: number, path = "/", heading: string = copy.app.nav.dashboard) {
@@ -58,13 +59,57 @@ test("between md and lg the sidebar is a rail with no toggle, and the shortcut l
   expect(sidebarState()).toBe("collapsed");
 });
 
-test("from lg the sidebar is open and its toggle, named for what it will do, collapses it to the rail", async () => {
+test("from lg the sidebar is open and its one toggle, named for what it will do, collapses it to the rail and keeps focus", async () => {
   await renderAppAt(1280);
 
   expect(sidebarState()).toBe("expanded");
+  const toggle = screen.getByRole("button", { name: copy.app.nav.hideSidebar });
+  toggle.focus();
+  fireEvent.click(toggle);
+  expect(sidebarState()).toBe("collapsed");
+  expect(screen.getByRole("button", { name: copy.app.nav.showSidebar })).toBe(toggle);
+  expect(document.activeElement).toBe(toggle);
+  fireEvent.click(toggle);
+  expect(sidebarState()).toBe("expanded");
+});
+
+test("from lg the shortcut toggles the sidebar", async () => {
+  await renderAppAt(1280);
+
+  fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+  expect(sidebarState()).toBe("collapsed");
+  fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+  expect(sidebarState()).toBe("expanded");
+});
+
+test("mounting the shell writes nothing to local storage", async () => {
+  await renderAppAt(1280);
+  cleanup();
+  await renderAppAt(900);
+
+  expect(localStorage.length).toBe(0);
+});
+
+test("a collapsed sidebar stays collapsed after a reload", async () => {
+  await renderAppAt(1280);
   fireEvent.click(screen.getByRole("button", { name: copy.app.nav.hideSidebar }));
+  cleanup();
+
+  await renderAppAt(1280);
   expect(sidebarState()).toBe("collapsed");
   fireEvent.click(screen.getByRole("button", { name: copy.app.nav.showSidebar }));
+  cleanup();
+
+  await renderAppAt(1280);
+  expect(sidebarState()).toBe("expanded");
+});
+
+test("the rail below lg leaves the stored choice alone", async () => {
+  await renderAppAt(900);
+  fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+  cleanup();
+
+  await renderAppAt(1280);
   expect(sidebarState()).toBe("expanded");
 });
 

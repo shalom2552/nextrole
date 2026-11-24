@@ -73,6 +73,7 @@ export const spacingTokens = [
   "sidebar-icon",
   "sidebar-x",
   "sidebar-header",
+  "sidebar-toggle",
   "nav-group-top",
   "nav-group-bottom",
   "nav-label",
