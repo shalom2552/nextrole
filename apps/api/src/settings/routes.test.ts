@@ -1,4 +1,4 @@
-import { copy, settingDefinitions } from "@nextrole/shared";
+import { copy, notificationKinds, settingDefinitions } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -55,4 +55,27 @@ test("Quiet After saves whole days from 1 to 60 and refuses the rest at its key"
     expect(refused.json().message).toEqual(expect.any(String));
   }
   expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json().quietDays).toBe(60);
+});
+
+test("Digest Time saves a 24-hour time and refuses anything else at its key", async () => {
+  const patch = (digestTime: unknown) => testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { digestTime } });
+
+  expect((await patch("07:45")).json().data.digestTime).toBe("07:45");
+  for (const value of ["7:45", "24:00", "07:45:00", null]) {
+    const refused = await patch(value);
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json()).toEqual({ message: copy.app.settings.mustBeTime(copy.app.settings.reminders.digestTime.label) });
+  }
+  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json().digestTime).toBe("07:45");
+});
+
+test("each Notification toggle and the reminder lead save, one change each", async () => {
+  for (const kind of notificationKinds) {
+    const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { [kind.setting.key]: false } });
+    expect(response.json().data[kind.setting.key]).toBe(false);
+    expect(response.json().change).not.toBeNull();
+  }
+  const lead = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { reminderLead: "1440" } });
+  expect(lead.json().data.reminderLead).toBe("1440");
+  expect(lead.json().change).not.toBeNull();
 });

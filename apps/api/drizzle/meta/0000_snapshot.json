@@ -1,5 +1,5 @@
 {
-  "id": "6965f7aa-ecc2-4a2e-a5ff-191046393346",
+  "id": "af4b96a6-a65e-461f-bb24-694e0df2c42b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2601,6 +2601,55 @@
           "primaryKey": false,
           "notNull": true,
           "default": 7
+        },
+        "notify_digest": {
+          "name": "notify_digest",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "notify_follow_up_due": {
+          "name": "notify_follow_up_due",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "notify_reply": {
+          "name": "notify_reply",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "notify_quiet": {
+          "name": "notify_quiet",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "notify_planned": {
+          "name": "notify_planned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "digest_time": {
+          "name": "digest_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'08:30'"
+        },
+        "reminder_lead": {
+          "name": "reminder_lead",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'60'"
         }
       },
       "indexes": {

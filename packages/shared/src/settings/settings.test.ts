@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { copy } from "../copy/index.js";
+import { notificationKinds } from "../notifications/registry.js";
 import { defineSettings, parseSettingsPatch, settingDefinitions } from "./settings.js";
 
 const definitions = defineSettings({
@@ -119,4 +120,39 @@ test("a number setting's error starts with the setting's label", () => {
     const result = parseSettingsPatch(settingDefinitions, { [key]: 999 });
     expect(result.ok ? null : result.errors?.[key]?.startsWith(`${settingDefinitions[key].label} `)).toBe(true);
   }
+});
+
+test("a time setting takes a 24-hour time as HH:MM and refuses the rest at its key", () => {
+  const times = defineSettings({ at: { kind: "time", label: "At", default: "08:30" } });
+  for (const value of ["00:00", "08:30", "23:59"]) {
+    expect(parseSettingsPatch(times, { at: value })).toEqual({ ok: true, value: { at: value } });
+  }
+  for (const value of ["24:00", "8:30", "08:60", "08:30:00", "", null, 830]) {
+    expect(parseSettingsPatch(times, { at: value })).toMatchObject({ ok: false, errors: { at: copy.app.settings.mustBeTime("At") } });
+  }
+});
+
+test("a time setting with an invalid default is rejected when defined", () => {
+  expect(() => defineSettings({ at: { kind: "time", label: "At", default: "25:00" } })).toThrow(
+    `setting at has an invalid default: ${copy.app.settings.mustBeTime("At")}`,
+  );
+});
+
+test("each Notification kind brings its own on/off setting, on by default", () => {
+  expect(notificationKinds.map((kind) => kind.slug).sort()).toEqual(["digest", "followUpDue", "planned", "quiet", "reply"]);
+  for (const kind of notificationKinds) {
+    const definition = settingDefinitions[kind.setting.key];
+    expect(definition).toMatchObject({ kind: "boolean", label: kind.setting.label, description: kind.setting.description, default: true });
+  }
+});
+
+test("the digest goes at 08:30 and a planned interaction reminds 1 hour before unless changed", () => {
+  expect(settingDefinitions.digestTime.default).toBe("08:30");
+  expect(settingDefinitions.reminderLead.default).toBe("60");
+  expect(settingDefinitions.reminderLead.options.map((option) => option.value)).toEqual(["15", "30", "60", "1440"]);
+  expect(parseSettingsPatch(settingDefinitions, { digestTime: "07:05", reminderLead: "1440" })).toEqual({
+    ok: true,
+    value: { digestTime: "07:05", reminderLead: "1440" },
+  });
+  expect(parseSettingsPatch(settingDefinitions, { reminderLead: "45" })).toMatchObject({ ok: false, errors: { reminderLead: expect.any(String) } });
 });

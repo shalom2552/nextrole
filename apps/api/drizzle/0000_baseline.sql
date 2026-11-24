@@ -247,7 +247,14 @@ CREATE TABLE "settings" (
 	"accent_color" text DEFAULT 'white' NOT NULL,
 	"reduce_motion" text DEFAULT 'system' NOT NULL,
 	"stage_grace_minutes" integer DEFAULT 5 NOT NULL,
-	"quiet_days" integer DEFAULT 7 NOT NULL
+	"quiet_days" integer DEFAULT 7 NOT NULL,
+	"notify_digest" boolean DEFAULT true NOT NULL,
+	"notify_follow_up_due" boolean DEFAULT true NOT NULL,
+	"notify_reply" boolean DEFAULT true NOT NULL,
+	"notify_quiet" boolean DEFAULT true NOT NULL,
+	"notify_planned" boolean DEFAULT true NOT NULL,
+	"digest_time" text DEFAULT '08:30' NOT NULL,
+	"reminder_lead" text DEFAULT '60' NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "stages" (

@@ -1,5 +1,5 @@
-import { copy, type SettingKey } from "@nextrole/shared";
-import { type LucideIcon, SettingsIcon } from "lucide-react";
+import { copy, notificationToggleKeys, type SettingKey } from "@nextrole/shared";
+import { BellIcon, type LucideIcon, SettingsIcon } from "lucide-react";
 
 export interface SettingsGroupLayout {
   title?: string;
@@ -24,5 +24,11 @@ export const settingsLayout: readonly [SettingsSectionLayout, ...SettingsSection
       { title: copy.app.settings.appearance, keys: ["accentColor", "reduceMotion"] },
       { title: copy.app.settings.pipeline, keys: ["stageGraceMinutes", "quietDays"] },
     ],
+  },
+  {
+    id: "reminders",
+    title: copy.app.settings.reminders.title,
+    icon: BellIcon,
+    groups: [{ keys: notificationToggleKeys }, { keys: ["digestTime", "reminderLead"] }],
   },
 ];

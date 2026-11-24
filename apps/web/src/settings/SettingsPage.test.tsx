@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { copy, settingDefinitions } from "@nextrole/shared";
+import { copy, notificationKinds, settingDefinitions } from "@nextrole/shared";
 import { App } from "../App";
 import { settingsLayout } from "./layout";
 
@@ -11,15 +11,16 @@ interface Change {
 }
 
 function fakeApi() {
-  const state = { accentColor: "white", stageGraceMinutes: 5, quietDays: 7 };
+  const state: Record<string, unknown> = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default]));
   const journal: Change[] = [];
   const undone: (Change & { after: string })[] = [];
   const requests: string[] = [];
+  const patches: unknown[] = [];
 
   function undo(change: Change | undefined) {
     if (!change) return Response.json({ message: copy.changes.undo.nothingToUndoError }, { status: 404 });
     journal.splice(journal.indexOf(change), 1);
-    undone.push({ ...change, after: state.accentColor });
+    undone.push({ ...change, after: String(state.accentColor) });
     state.accentColor = change.before;
     return Response.json({ undone: { id: change.id, label: change.label } });
   }
@@ -37,7 +38,8 @@ function fakeApi() {
     requests.push(`${method} ${url}`);
     if (method === "GET" && url === "/api/settings") return Response.json(state);
     if (method === "PATCH" && url === "/api/settings") {
-      const change = { id: `c${journal.length + 1}`, label: "Changed Accent color", before: state.accentColor };
+      const change = { id: `c${journal.length + 1}`, label: "Changed Accent color", before: String(state.accentColor) };
+      patches.push(JSON.parse(String(init?.body)));
       Object.assign(state, JSON.parse(String(init?.body)));
       journal.push(change);
       undone.length = 0;
@@ -50,7 +52,7 @@ function fakeApi() {
     return Response.json({ message: "not found" }, { status: 404 });
   });
 
-  return { fetch, requests };
+  return { fetch, requests, patches };
 }
 
 let api: ReturnType<typeof fakeApi>;
@@ -184,4 +186,45 @@ test("Quiet After sits with the Pipeline settings and saves whole days, refusing
   fireEvent.change(box, { target: { value: "10" } });
   fireEvent.keyDown(box, { key: "Enter" });
   await waitFor(() => expect(api.requests).toContain("PATCH /api/settings"));
+});
+
+async function openReminders() {
+  window.history.replaceState(null, "", "/settings/reminders");
+  render(<App />);
+  return screen.findByRole("region", { name: copy.app.settings.reminders.title });
+}
+
+test("Reminders comes after General and holds a switch per Notification kind, then Digest Time and Remind Me Before", async () => {
+  const region = await openReminders();
+
+  const sections = within(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).getAllByRole("link");
+  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.general, copy.app.settings.reminders.title]);
+  const switches = await within(region).findAllByRole("switch");
+  expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
+  expect(within(region).getByLabelText(copy.app.settings.reminders.digestTime.label)).toBeDefined();
+  expect(within(region).getByRole("radiogroup", { name: copy.app.settings.reminders.reminderLead.label })).toBeDefined();
+});
+
+test("each Notification switch saves its own setting at once", async () => {
+  const region = await openReminders();
+
+  for (const kind of notificationKinds) {
+    fireEvent.click(await within(region).findByRole("switch", { name: kind.setting.label }));
+    await waitFor(() => expect(api.patches).toContainEqual({ [kind.setting.key]: false }));
+  }
+});
+
+test("Digest Time saves when the box is left, and Remind Me Before saves on choosing", async () => {
+  const region = await openReminders();
+
+  const time = (await within(region).findByLabelText(copy.app.settings.reminders.digestTime.label)) as HTMLInputElement;
+  await waitFor(() => expect(time.value).toBe("08:30"));
+  time.focus();
+  fireEvent.change(time, { target: { value: "07:15" } });
+  expect(api.patches).toEqual([]);
+  fireEvent.blur(time);
+  await waitFor(() => expect(api.patches).toEqual([{ digestTime: "07:15" }]));
+
+  fireEvent.click(within(region).getByRole("radio", { name: copy.app.settings.reminders.reminderLead.day1 }));
+  await waitFor(() => expect(api.patches).toContainEqual({ reminderLead: "1440" }));
 });

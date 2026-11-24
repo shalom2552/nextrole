@@ -1,4 +1,5 @@
 import { copy } from "../copy/index.js";
+import { notificationToggles } from "../notifications/registry.js";
 import { type FieldsResult, failFields, isRecord } from "../parse.js";
 import { type SettingDefinition, type SettingValue, settingValueError } from "./kinds.js";
 
@@ -26,6 +27,27 @@ export function parseSettingsPatch<D extends SettingDefinitions>(definitions: D,
   }
   return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value: input as SettingsPatchOf<D> };
 }
+
+const reminders = copy.app.settings.reminders;
+
+const reminderSettings = defineSettings({
+  ...notificationToggles,
+  digestTime: { kind: "time", label: reminders.digestTime.label, default: "08:30" },
+  reminderLead: {
+    kind: "select",
+    label: reminders.reminderLead.label,
+    description: reminders.reminderLead.description,
+    options: [
+      { value: "15", label: reminders.reminderLead.minutes15 },
+      { value: "30", label: reminders.reminderLead.minutes30 },
+      { value: "60", label: reminders.reminderLead.hour1 },
+      { value: "1440", label: reminders.reminderLead.day1 },
+    ],
+    default: "60",
+  },
+});
+
+export const reminderSettingKeys = Object.keys(reminderSettings) as (keyof typeof reminderSettings)[];
 
 export const settingDefinitions = defineSettings({
   accentColor: {
@@ -71,6 +93,7 @@ export const settingDefinitions = defineSettings({
     max: 60,
     default: 7,
   },
+  ...reminderSettings,
 });
 
 export type Settings = SettingsOf<typeof settingDefinitions>;

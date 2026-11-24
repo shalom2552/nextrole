@@ -15,9 +15,9 @@ import {
   type SalaryPeriod,
   salaryPeriods,
 } from "@nextrole/shared";
-import { CalendarIcon, ClockIcon, ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
+import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { type ChangeEvent, type ComponentProps, type ReactElement, type ReactNode, type Ref, useRef, useState } from "react";
+import { type ChangeEvent, type ComponentProps, type ReactElement, type Ref, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { DateBox } from "../../components/DateBox";
 import { IconButton } from "../../components/IconButton";
 import { LineInput } from "../../components/LineInput";
 import { SegmentedControl } from "../../components/SegmentedControl";
@@ -208,24 +209,6 @@ export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy,
       aria-describedby={describedBy}
       onChange={(event) => onChange(fromLocalDateTime(event.target.value))}
     />
-  );
-}
-
-interface DateBoxProps {
-  time?: boolean;
-  clearable?: boolean;
-  worded?: boolean;
-  className?: string;
-  children: ReactNode;
-}
-
-export function DateBox({ time, clearable, worded, className, children }: DateBoxProps) {
-  const Icon = time ? ClockIcon : CalendarIcon;
-  return (
-    <div data-slot="date-input" data-clearable={clearable || undefined} data-worded={worded || undefined} className={cn("relative flex min-w-0 items-center", className)}>
-      {children}
-      <Icon data-slot="date-icon" aria-hidden className="pointer-events-none absolute" />
-    </div>
   );
 }
 

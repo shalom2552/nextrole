@@ -2,7 +2,7 @@ import { common } from "./common.js";
 import { capitalized, quote } from "./format.js";
 import { terms } from "./terms.js";
 
-const { color, pipeline, stage } = terms;
+const { color, followUp, interaction, pipeline, quiet, stage, waitingOnThem } = terms;
 
 const appName = "NextRole";
 
@@ -57,6 +57,7 @@ export const app = {
     mustBeOnOrOff: (label: string) => `${label} must be on or off.`,
     mustBeOneOfChoices: (label: string) => `${label} must be one of its choices.`,
     mustBeOneOfColors: (label: string) => `${label} must be one of its ${color.sentence.many}.`,
+    mustBeTime: (label: string) => `${label} must be a time like 08:30.`,
     minutes: { one: "minute", many: "minutes" },
     accentColor: {
       label: `Accent ${color.title.one}`,
@@ -84,6 +85,23 @@ export const app = {
     quietDays: {
       label: `${terms.quiet.title} After`,
       description: `${capitalized(terms.waitingOnThem.sentence)} turns to ${terms.quiet.sentence} after this many days with nothing new.`,
+    },
+    reminders: {
+      title: "Reminders",
+      digest: { label: "Daily Digest", description: "What needs you today, once a day at the digest time." },
+      followUpDue: { label: `${followUp.title.many} Due`, description: `When a ${followUp.sentence.one} date arrives.` },
+      quiet: { label: `Gone ${quiet.title}`, description: `When ${waitingOnThem.sentence} turns to ${quiet.sentence}.` },
+      reply: { label: "Replies Owed", description: "When someone is waiting on your reply." },
+      planned: { label: `Planned ${interaction.title.many}`, description: `Before each planned ${interaction.sentence.one} starts.` },
+      digestTime: { label: "Digest Time" },
+      reminderLead: {
+        label: "Remind Me Before",
+        description: `How long before a planned ${interaction.sentence.one} starts.`,
+        minutes15: "15 Min",
+        minutes30: "30 Min",
+        hour1: "1 Hour",
+        day1: "1 Day",
+      },
     },
   },
 } as const;

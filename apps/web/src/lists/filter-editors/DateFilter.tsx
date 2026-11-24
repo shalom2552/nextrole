@@ -8,7 +8,7 @@ import { LineInput, numberBoxSize } from "../../components/LineInput";
 import { inputName, nativeInput } from "../../components/native-input";
 import { SegmentedControl, segmentedFill } from "../../components/SegmentedControl";
 import { Comparison, type ComparisonInputProps } from "./Comparison";
-import { DateBox } from "../../entities/fields/controls";
+import { DateBox } from "../../components/DateBox";
 import { formatDay } from "../../entities/fields/day";
 import { applyDraft, type ComparisonDraft, draftErrors, type FilterEditorProps, type FilterUi, notReadMessage, readDraft, readsAsFilter } from "./filter-change";
 
