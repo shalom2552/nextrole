@@ -8,10 +8,9 @@ import { SegmentedScroller, segmentedScrollChoice } from "./SegmentedScroller";
 interface SegmentedNavProps {
   label: string;
   items: readonly PageNavItem[];
-  replace?: boolean;
 }
 
-export function SegmentedNav({ label, items, replace = false }: SegmentedNavProps) {
+export function SegmentedNav({ label, items }: SegmentedNavProps) {
   const { pathname } = useLocation();
   const nav = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -20,7 +19,7 @@ export function SegmentedNav({ label, items, replace = false }: SegmentedNavProp
       <SegmentedScroller ref={scroller} over={nav}>
         <div className="flex items-center gap-segment">
           {items.map((item) => (
-            <SegmentedNavLink key={item.to} item={item} current={isCurrentItem(pathname, item)} replace={replace} />
+            <SegmentedNavLink key={item.to} item={item} current={isCurrentItem(pathname, item)} />
           ))}
         </div>
       </SegmentedScroller>
@@ -28,14 +27,14 @@ export function SegmentedNav({ label, items, replace = false }: SegmentedNavProp
   );
 }
 
-function SegmentedNavLink({ item, current, replace }: { item: PageNavItem; current: boolean; replace: boolean }) {
+function SegmentedNavLink({ item, current }: { item: PageNavItem; current: boolean }) {
   const ref = useRef<HTMLAnchorElement>(null);
   useShownWhenCurrent(ref, current);
   return (
     <Link
       ref={ref}
       to={item.to}
-      replace={replace}
+      replace
       aria-current={current ? "page" : undefined}
       data-slot="segmented-choice"
       className={cn(segmentedChoice, segmentedScrollChoice, "text-view-tab", current && segmentedCurrent)}

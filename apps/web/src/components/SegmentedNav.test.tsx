@@ -12,8 +12,8 @@ const items = [
   { label: "Organizations", to: "/organizations" },
 ];
 
-test("with replace, switching between the views keeps one history entry", async () => {
-  const root = createRootRoute({ component: () => (<><SegmentedNav label="Record types" items={items} replace /><Outlet /></>) });
+test("switching between the views keeps one history entry", async () => {
+  const root = createRootRoute({ component: () => (<><SegmentedNav label="Record types" items={items} /><Outlet /></>) });
   const pages = items.map((item) => createRoute({ getParentRoute: () => root, path: item.to, component: () => <p>{item.label} page</p> }));
   const history = createMemoryHistory({ initialEntries: ["/contacts"] });
   const router = createRouter({ routeTree: root.addChildren(pages), history });

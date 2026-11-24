@@ -17,8 +17,10 @@ function renderAt(path: string, items: readonly PageNavItem[], body: () => React
     ),
   });
   const routes = ["/things/one", "/things/two"].map((route) => createRoute({ getParentRoute: () => root, path: route, component: body }));
-  const router = createRouter({ routeTree: root.addChildren(routes), history: createMemoryHistory({ initialEntries: [path] }) });
+  const history = createMemoryHistory({ initialEntries: [path] });
+  const router = createRouter({ routeTree: root.addChildren(routes), history });
   render(<RouterProvider router={router} />);
+  return history;
 }
 
 const current = (nav: HTMLElement) =>
@@ -41,6 +43,21 @@ test("route items link to their sub-routes and the current one is marked", async
   fireEvent.click(within(nav).getByRole("link", { name: "One" }));
 
   await vi.waitFor(() => expect(current(nav)).toEqual(["One"]));
+});
+
+test("switching items replaces the history entry, so Back skips them", async () => {
+  const history = renderAt("/things/one", [
+    { label: "One", to: "/things/one" },
+    { label: "Two", to: "/things/two" },
+  ]);
+  const nav = await screen.findByRole("navigation", { name: "Tabs" });
+
+  fireEvent.click(within(nav).getByRole("link", { name: "Two" }));
+  await vi.waitFor(() => expect(current(nav)).toEqual(["Two"]));
+  fireEvent.click(within(nav).getByRole("link", { name: "One" }));
+  await vi.waitFor(() => expect(current(nav)).toEqual(["One"]));
+
+  expect(history.location.state.__TSR_index).toBe(0);
 });
 
 test("the current item scrolls into view, so a tab past the phone's edge shows on open", async () => {

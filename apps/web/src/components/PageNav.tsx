@@ -64,7 +64,7 @@ function PageNavLink({ item, current, className }: { item: PageNavItem; current:
   const ref = useRef<HTMLAnchorElement>(null);
   useShownWhenCurrent(ref, current);
   return (
-    <Link ref={ref} to={item.to} data-slot="page-nav-link" aria-current={current ? "page" : undefined} className={className}>
+    <Link ref={ref} to={item.to} replace data-slot="page-nav-link" aria-current={current ? "page" : undefined} className={className}>
       {item.icon && <item.icon />}
       {item.label}
     </Link>

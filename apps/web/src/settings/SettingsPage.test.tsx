@@ -154,6 +154,29 @@ test("on a phone the bare address opens the first section, and the section tabs"
   expect(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).toBeDefined();
 });
 
+test.each([
+  ["a desktop", 1280],
+  ["a phone", 400],
+])("on %s, switching sections adds no history, so Back leaves Settings for the page before it", async (_, width) => {
+  vi.stubGlobal("innerWidth", width);
+  window.history.replaceState(null, "", "/");
+  render(<App />);
+  if (width < 768) fireEvent.click(await screen.findByRole("button", { name: copy.app.nav.more }));
+  fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.settings }));
+  const sectionLink = async (title: string) =>
+    within(await screen.findByRole("navigation", { name: copy.app.settings.sectionsLabel, hidden: true })).getByRole("link", { name: title, hidden: true });
+  await waitFor(async () => expect((await sectionLink(settingsLayout[0].title)).getAttribute("aria-current")).toBe("page"));
+
+  const switches = settingsLayout.map((section) => section.title).toReversed();
+  for (const title of [...switches, ...switches]) {
+    fireEvent.click(await sectionLink(title));
+    await waitFor(async () => expect((await sectionLink(title)).getAttribute("aria-current")).toBe("page"));
+  }
+
+  window.history.back();
+  await waitFor(() => expect(window.location.pathname).toBe("/"));
+});
+
 test("merging quick Stage changes saves in minutes, with its help once", async () => {
   await openSettings();
 
