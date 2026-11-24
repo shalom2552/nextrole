@@ -352,7 +352,7 @@ docker compose run --rm deps npm run db:seed -w @nextrole/api
 
 `apps/api/src/seed/seed.ts` calls the running `api` over HTTP (`SEED_API_URL`, default `http://api:3000`), so validation and the change journal apply. It refuses to run when any Organization, Contact or Application exists, and fails when a starter field it fills is missing (renamed or deleted). `src/seed/seed.test.ts` runs it against a test api. A run that fails midway leaves partial data: reset, then seed again.
 
-The seed is ours to change whenever other sample data helps.
+There is one seed, and it is ours to change whenever other sample data helps. A change that adds a kind of data (a field kind, a setting, a view option) adds a sample of it to this seed and its test in the same change, not to a second seed.
 
 `scripts/add-records.mjs` adds thousands of made-up records on top of what is there, for stress checks by hand. It reads the fields from the api as it runs, so fields added or renamed later are filled too; it creates no fields and no list options. `DRY=1` builds every value and writes nothing; `VERBOSE=1` prints samples.
 
