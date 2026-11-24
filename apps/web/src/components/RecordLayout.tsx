@@ -58,7 +58,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
         {switches && (
           <div
             data-slot="record-switches"
-            className="col-span-full row-start-3 mt-(--record-switches-top) flex min-w-0 flex-col gap-fields md:flex-row md:flex-wrap md:gap-x-fact-gap md:gap-y-buttons"
+            className="col-span-full row-start-3 mt-(--record-switches-top) flex min-w-0 flex-col gap-buttons md:flex-row md:flex-wrap md:gap-x-fact-gap"
           >
             {switches}
           </div>
@@ -89,12 +89,9 @@ export function RecordFact({ label, htmlFor, typed = false, children }: RecordFa
   );
 }
 
-export function RecordSwitch({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
+export function RecordSwitch({ children }: { children: ReactNode }) {
   return (
-    <div data-slot="record-switch" className="flex min-w-0 flex-col gap-label md:flex-row md:items-center md:gap-icon-label">
-      <label htmlFor={htmlFor} className="text-field-label text-muted-foreground">
-        {label}
-      </label>
+    <div data-slot="record-switch" className="min-w-0">
       {children}
     </div>
   );
@@ -128,10 +125,11 @@ export function RecordSectionEmpty({ children }: { children: ReactNode }) {
 interface RecordPropertiesProps {
   title: string;
   fieldsPath?: string;
+  switches?: ReactNode;
   children: ReactNode;
 }
 
-export function RecordProperties({ title, fieldsPath, children }: RecordPropertiesProps) {
+export function RecordProperties({ title, fieldsPath, switches, children }: RecordPropertiesProps) {
   return (
     <RecordSection
       title={title}
@@ -146,6 +144,11 @@ export function RecordProperties({ title, fieldsPath, children }: RecordProperti
         )
       }
     >
+      {switches && (
+        <div data-slot="record-switches" className="flex min-w-0 flex-wrap gap-x-fact-gap gap-y-buttons">
+          {switches}
+        </div>
+      )}
       {Children.count(children) > 0 ? (
         <div data-slot="record-properties" className="columns-(--spacing-property-min) gap-x-property-columns">
           {children}

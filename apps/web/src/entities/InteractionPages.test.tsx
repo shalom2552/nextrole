@@ -117,25 +117,60 @@ test("the record page shows its made name as text, and changing the Type saves i
   expect(await screen.findByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Lena Hartmann"]) })).toBeDefined();
 });
 
-function expectSwitchesOutsideHeaderAndDetails() {
+const switchNames = [copy.records.interactions.kind, copy.records.interactions.direction];
+
+function panelBeside() {
+  document.documentElement.style.setProperty("--container-record-panel-beside", "48rem");
+  document.documentElement.style.fontSize = "16px";
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.tagName === "MAIN" ? 1200 : 0;
+    },
+  });
+}
+
+afterEach(() => {
+  document.documentElement.removeAttribute("style");
+  Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
+});
+
+function expectOnlyTheDateInHeader() {
   const header = document.querySelector("[data-slot=record-header]") as HTMLElement;
   const facts = header.querySelectorAll("[data-slot=record-fact]");
   expect(facts).toHaveLength(1);
   expect(facts[0]?.querySelector("[data-slot=date-input]")).not.toBeNull();
-  for (const label of [copy.records.interactions.kind, copy.records.interactions.direction]) {
-    const group = screen.getByRole("radiogroup", { name: label });
-    expect(group.closest("[data-slot=record-switches]")).not.toBeNull();
-    expect(header.querySelector("[data-slot=record-facts]")?.contains(group) || details().contains(group)).toBe(false);
-  }
+  for (const label of switchNames) expect(screen.queryByText(label)).toBeNull();
   expect(within(details()).getByText(copy.terms.medium.title.one)).toBeDefined();
+  return header;
 }
 
-test("the record page's header shows only the date, Type and Direction sit between it and the notes, and Medium is in Details", async () => {
+function expectSwitchesFirstInDetails() {
+  const header = expectOnlyTheDateInHeader();
+  const firstProperty = details().querySelector("[data-slot=record-property]") as HTMLElement;
+  for (const label of switchNames) {
+    const group = within(details()).getByRole("radiogroup", { name: label });
+    expect(header.contains(group)).toBe(false);
+    expect(group.compareDocumentPosition(firstProperty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+}
+
+function expectSwitchesUnderHeader() {
+  const header = expectOnlyTheDateInHeader();
+  for (const label of switchNames) {
+    const group = screen.getByRole("radiogroup", { name: label });
+    expect(header.contains(group)).toBe(true);
+    expect(details().contains(group)).toBe(false);
+  }
+}
+
+test("with Details beside the page, Type and Direction lead Details with no visible names, and still save", async () => {
+  panelBeside();
   setupInteractions([reply]);
   await openAddress(`/interactions/${reply.id}`);
   await screen.findByRole("heading", { level: 1, name: made("message", "incoming", ["Amit Levi"]) });
 
-  expectSwitchesOutsideHeaderAndDetails();
+  expectSwitchesFirstInDetails();
   expect(await within(details()).findByText(linkedin.name)).toBeDefined();
 
   fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.interactionDirections.outgoing }));
@@ -143,20 +178,25 @@ test("the record page's header shows only the date, Type and Direction sit betwe
   expect(await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Amit Levi"]) })).toBeDefined();
 });
 
-test("the New page places Type, Direction and Medium as the record page does", async () => {
+test("with Details beside the page, the New page places Type, Direction and Medium as the record page does", async () => {
+  panelBeside();
   await openNew();
-  expectSwitchesOutsideHeaderAndDetails();
+  expectSwitchesFirstInDetails();
 });
 
-test("each switch shows its name beside it", async () => {
-  await openAddress(`/interactions/${call.id}`);
-  await screen.findByRole("heading", { level: 1, name: made("call", "outgoing", ["Lena Hartmann"]) });
+test("with Details under the page, Type and Direction sit under the header with no visible names", async () => {
+  setupInteractions([reply]);
+  await openAddress(`/interactions/${reply.id}`);
+  await screen.findByRole("heading", { level: 1, name: made("message", "incoming", ["Amit Levi"]) });
+  expectSwitchesUnderHeader();
+});
 
-  const switches = document.querySelector("[data-slot=record-switches]") as HTMLElement;
-  for (const label of [copy.records.interactions.kind, copy.records.interactions.direction]) {
-    const shown = within(switches).getByText(label);
-    expect(shown.closest(".sr-only")).toBeNull();
-    expect(shown.getAttribute("for")).toBe(screen.getByRole("radiogroup", { name: label }).id);
+test("with Details under the page, New puts Type and Direction under the header, before Cancel and Save", async () => {
+  await openNew();
+  expectSwitchesUnderHeader();
+  const direction = screen.getByRole("radiogroup", { name: copy.records.interactions.direction });
+  for (const name of [copy.common.cancel, copy.common.save]) {
+    expect(direction.compareDocumentPosition(screen.getByRole("button", { name })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }
 });
 
@@ -183,14 +223,6 @@ test("a Meeting has no Direction switch, on its record or on New, and the stored
   fireEvent.click(screen.getByRole("radio", { name: kindName("call") }));
   await screen.findByRole("radiogroup", { name: copy.records.interactions.direction });
   expect(checked(copy.records.interactions.direction)).toBe(copy.optionLists.fixed.interactionDirections.incoming);
-});
-
-test("on New the switches come before Cancel and Save", async () => {
-  await openNew();
-  const direction = screen.getByRole("radiogroup", { name: copy.records.interactions.direction });
-  for (const name of [copy.common.cancel, copy.common.save]) {
-    expect(direction.compareDocumentPosition(screen.getByRole("button", { name })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
 });
 
 test("the only link left has no remove button, and one of two has", async () => {

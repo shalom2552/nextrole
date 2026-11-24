@@ -15,6 +15,7 @@ import { listPart } from "./fields/list-parts";
 import { initials, showsInitials } from "./look";
 import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
+import { usePanelBeside } from "./use-panel-beside";
 
 export type ComputedControl = { control: (id: string) => ReactNode } | { shown: ReactNode };
 
@@ -48,6 +49,14 @@ const unknownRows = ["a", "b", "c", "d", "e"];
 
 export function EntityRecordSkeleton({ type, icon, menu = false, action = false, cards = false }: { type: EntityType; icon: LucideIcon; menu?: boolean; action?: boolean; cards?: boolean }) {
   const { facts, switches, notes, card } = recordPageFields(type);
+  const beside = usePanelBeside();
+  const switchRow =
+    switches.length > 0 &&
+    switches.map((field) => (
+      <RecordSwitch key={field.key}>
+        <Skeleton className="h-control w-full md:w-loading-value" />
+      </RecordSwitch>
+    ));
   return (
     <Page
       title={type.labels.title.one}
@@ -55,7 +64,7 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
       layout="record"
       parent={listParent(type)}
       panel={
-        <RecordProperties title={copy.records.page.detailsTitle}>
+        <RecordProperties title={copy.records.page.detailsTitle} switches={beside && switchRow}>
           {card.length > 0
             ? card.map((field) => (
                 <RecordProperty key={field.key} label={field.label} wide={webKindPart(field).wide}>
@@ -87,14 +96,7 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
         }
         action={action && <Skeleton className="h-control w-loading-value" />}
         menu={menu && <Skeleton className="size-control" />}
-        switches={
-          switches.length > 0 &&
-          switches.map((field) => (
-            <RecordSwitch key={field.key} label={field.label}>
-              <Skeleton className="h-control w-full md:w-loading-value" />
-            </RecordSwitch>
-          ))
-        }
+        switches={!beside && switchRow}
         notes={notes && <Skeleton className={cn("box-content h-rich-text w-full rounded-card border border-transparent", richTextSize)} />}
       />
       {cards && <Skeleton className="h-loading-card w-full rounded-card" />}
@@ -127,6 +129,7 @@ export function EntityRecordView({
   const idPrefix = givenPrefix ?? ownPrefix;
   const { name, facts, switches: allSwitches, notes, card: all } = recordPageFields(type);
   const switches = allSwitches.filter((field) => type.recordPage.shownWhen?.[field.key]?.(values) ?? true);
+  const beside = usePanelBeside();
   const draft = draftDirty !== undefined;
   const card = draft ? all.filter(isStoredField) : all;
 
@@ -166,8 +169,13 @@ export function EntityRecordView({
     </RecordFact>
   );
 
-  const details = (card.length > 0 || fieldsPath !== undefined) && (
-    <RecordProperties title={copy.records.page.detailsTitle} fieldsPath={fieldsPath}>
+  const switchRow = switches.length > 0 && switches.map((field) => <RecordSwitch key={field.key}>{inline(field)}</RecordSwitch>);
+  const details = (card.length > 0 || (beside && switches.length > 0) || fieldsPath !== undefined) && (
+    <RecordProperties
+      title={copy.records.page.detailsTitle}
+      fieldsPath={fieldsPath}
+      switches={beside && switchRow}
+    >
       {card.map((field) => {
         const { placeholder = copy.common.none, wide } = webKindPart(field);
         return (
@@ -201,14 +209,7 @@ export function EntityRecordView({
         facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} />}
-        switches={
-          switches.length > 0 &&
-          switches.map((field) => (
-            <RecordSwitch key={field.key} label={field.label} htmlFor={fieldControlId(idPrefix, field)}>
-              {inline(field)}
-            </RecordSwitch>
-          ))
-        }
+        switches={!beside && switchRow}
         notes={notes && inline(notes, notes.placeholder ?? notes.label)}
       />
       {children}
