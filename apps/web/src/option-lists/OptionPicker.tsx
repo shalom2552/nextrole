@@ -1,8 +1,7 @@
-import { copy, type Option, type OptionListDefinition, optionGroups } from "@nextrole/shared";
+import { copy, list as listOf, type Option, type OptionListDefinition, optionGroups } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
-import { Fragment, type ReactElement, useState } from "react";
+import { type ReactElement, useState } from "react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
-import { cn } from "@/lib/utils";
 import { showErrorToast } from "../undo/undo";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
@@ -28,7 +27,7 @@ import { loadFailure } from "../api/query-client";
 import { useAddOption, useOptionList } from "./api";
 import { listEditView } from "./ListEditView";
 import { isColored, useOptionHex } from "./colors";
-import { ColorDot } from "./OptionBadge";
+import { ColorDot, ColorOption } from "./OptionBadge";
 
 const text = copy.optionLists.picker;
 
@@ -75,15 +74,16 @@ export function OptionPicker(props: OptionPickerProps) {
   const hexOf = useOptionHex(definition);
   const dotHex = chosen.length === 1 && chosen[0] ? hexOf(chosen[0].color) : undefined;
   const dotNames =
-    chosen.length > 1 && isColored(definition)
-      ? chosen.map((option, index) => (
-          <Fragment key={option.id}>
-            {index > 0 && <span className="sr-only">, </span>}
-            <ColorDot hex={hexOf(option.color)} className={cn("me-option-dot-gap size-option-dot align-middle", index > 0 && "ms-chips")} />
-            {option.name}
-          </Fragment>
-        ))
-      : undefined;
+    chosen.length > 1 && isColored(definition) ? (
+      <>
+        <span aria-hidden className="inline-flex max-w-full items-center gap-chips align-top">
+          {chosen.map((option, index) => (
+            <ColorOption key={option.id} name={option.name} hex={hexOf(option.color)} className={index < chosen.length - 1 ? "shrink-0" : undefined} />
+          ))}
+        </span>
+        <span className="sr-only">{listOf(chosen.map((option) => option.name), "and")}</span>
+      </>
+    ) : undefined;
 
   const menu = (inSheet: boolean) => (
     <PickerMenu {...props} options={options} list={list} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />

@@ -1,14 +1,14 @@
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
-import { copy, type EntityType, type FieldDefinition, fieldsOnCards } from "@nextrole/shared";
+import { copy, type EntityType, type FieldDefinition } from "@nextrole/shared";
 import { ChevronRightIcon, Columns3Icon, GalleryVerticalEndIcon, LockIcon } from "lucide-react";
-import { type ReactNode, useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { IconMark } from "../components/IconMark";
 import { AddRow } from "../components/CardRow";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ruledRow, SortableRows, useSortableRow } from "../components/SortableRows";
-import { type CustomFieldListing, useCustomFields, useReorderCustomFields, useResolvedType } from "./api";
+import { type CustomFieldListing, useCustomFields, useFieldsOnCards, useReorderCustomFields } from "./api";
 import { useListTitle } from "../option-lists/api";
 import { NewFieldSheet } from "./NewFieldSheet";
 import { builtInKindText, customKindText } from "./kind-labels";
@@ -29,8 +29,7 @@ const kindText = "min-w-0 truncate text-help text-muted-foreground";
 export function FieldRows({ type, selected, onOpen }: { type: EntityType; selected?: string; onOpen: (field: OpenedField) => void }) {
   const list = useCustomFields(type);
   const reorder = useReorderCustomFields(type);
-  const { type: resolved } = useResolvedType(type);
-  const onCards = useMemo(() => fieldsOnCards(resolved).byDefault, [resolved]);
+  const onCards = useFieldsOnCards(type).byDefault;
   const [order, setOrder] = useState<string[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);

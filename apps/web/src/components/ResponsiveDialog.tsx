@@ -147,8 +147,6 @@ export function ResponsiveDialog({
     [focus.ref],
   );
   const turn = useHeldSheetHeight(open && mobile && !dock ? surface : null);
-  const turnNow = useRef(turn);
-  turnNow.current = turn;
 
   const [docked, setDocked] = useState(open);
   if (open && !docked) setDocked(true);
@@ -185,10 +183,10 @@ export function ResponsiveDialog({
         const id = nextId.current;
         nextId.current += 1;
         const opener = pressedOpener();
-        turnNow.current(() => setPushed((current) => [...current, { ...view, id, opener }]));
+        turn(() => setPushed((current) => [...current, { ...view, id, opener }]));
       },
     }),
-    [],
+    [turn],
   );
 
   function leave(kind: Leaving) {
@@ -196,14 +194,16 @@ export function ResponsiveDialog({
       flushSync(() => setDirty(new Map()));
       return onOpenChange(false);
     }
-    turn(() => {
-      setDirty((current) => {
-        const next = new Map(current);
-        next.delete(top.id);
-        return next;
-      });
-      setPushed((current) => current.slice(0, -1));
-    });
+    turn(() =>
+      flushSync(() => {
+        setDirty((current) => {
+          const next = new Map(current);
+          next.delete(top.id);
+          return next;
+        });
+        setPushed((current) => current.slice(0, -1));
+      }),
+    );
     focusFirst([...top.opener, contentNode.current]);
   }
 

@@ -1,4 +1,4 @@
-import { changeLabel, copy, defineOptionList, listName, type Option, paletteList, stagesList, userListDefinition } from "@nextrole/shared";
+import { changeLabel, copy, defineOptionList, list, listName, type Option, paletteList, stagesList, userListDefinition } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -314,8 +314,8 @@ test("a several-values box from a colored list shows a dot by each chosen name, 
   renderInApp(ColoredMultiPicker);
 
   const box = await screen.findByRole("combobox", { name: "Colored modes" });
-  await waitFor(() => expect(box.querySelectorAll("[data-slot=color-dot]")).toHaveLength(2));
-  expect(box.textContent).toBe("Remote, Office");
+  await waitFor(() => expect(box.querySelectorAll("[data-slot=color-option] [data-slot=color-dot]")).toHaveLength(2));
+  expect(box.querySelector(".sr-only")?.textContent).toBe(list(["Remote", "Office"], "and"));
 });
 
 test("a short list also has the search field, on top of the options, so a choice can be created", async () => {

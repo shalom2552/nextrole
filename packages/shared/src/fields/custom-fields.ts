@@ -55,25 +55,36 @@ export type CustomFieldSettings<List extends ListChoice = OptionListRef> =
   | { kind: "list"; list: List; several: boolean }
   | { kind: "relation"; target: EntitySlug; several: boolean };
 
-export interface CustomFieldBase {
+const switchErrors = { showInTable: copy.fields.errors.showInTableOnOff, showOnCards: copy.fields.errors.showOnCardsOnOff } as const;
+
+export type CustomFieldSwitch = keyof typeof switchErrors;
+
+export type CustomFieldSwitches = Record<CustomFieldSwitch, boolean>;
+
+export const customFieldSwitches = Object.keys(switchErrors) as CustomFieldSwitch[];
+
+export const switchesOff = Object.fromEntries(customFieldSwitches.map((key) => [key, false])) as CustomFieldSwitches;
+
+export const switchesOf = (source: CustomFieldSwitches): CustomFieldSwitches =>
+  Object.fromEntries(customFieldSwitches.map((key) => [key, source[key]])) as CustomFieldSwitches;
+
+export interface CustomFieldBase extends CustomFieldSwitches {
   id: string;
   entityType: EntitySlug;
   label: string;
   position: number;
-  showInTable: boolean;
-  showOnCards: boolean;
 }
 
 export type CustomFieldDefinition<List extends ListChoice = OptionListRef> = CustomFieldBase & CustomFieldSettings<List>;
 
-export type CustomFieldDraft<List extends ListChoice = OptionListRef> = Pick<CustomFieldBase, "label" | "showInTable" | "showOnCards"> &
+export type CustomFieldDraft<List extends ListChoice = OptionListRef> = Pick<CustomFieldBase, "label" | CustomFieldSwitch> &
   CustomFieldSettings<List>;
 
 export const maxCustomFieldLabelLength = 80;
 
 type Errors = Record<string, string>;
 
-const commonKeys = ["label", "kind", "showInTable", "showOnCards"];
+const commonKeys: readonly string[] = ["label", "kind", ...customFieldSwitches];
 
 const settingKeys: { readonly [K in CustomFieldKind]: readonly string[] } = {
   text: [],
@@ -121,19 +132,13 @@ function setting<T>(
 
 const readBoolean = (value: unknown) => (typeof value === "boolean" ? value : undefined);
 
-const switchKeys = { showInTable: copy.fields.errors.showInTableOnOff, showOnCards: copy.fields.errors.showOnCardsOnOff } as const;
-
-type Switches = Pick<CustomFieldBase, keyof typeof switchKeys>;
-
-function readSwitches(input: Record<string, unknown>, current: Switches | undefined, errors: Errors): Switches | undefined {
-  const read = (key: keyof Switches) => {
+function readSwitches(input: Record<string, unknown>, current: CustomFieldSwitches | undefined, errors: Errors): CustomFieldSwitches | undefined {
+  const read = customFieldSwitches.map((key) => {
     const value = Object.hasOwn(input, key) ? readBoolean(input[key]) : (current?.[key] ?? false);
-    if (value === undefined) errors[key] = switchKeys[key];
-    return value;
-  };
-  const showInTable = read("showInTable");
-  const showOnCards = read("showOnCards");
-  return showInTable === undefined || showOnCards === undefined ? undefined : { showInTable, showOnCards };
+    if (value === undefined) errors[key] = switchErrors[key];
+    return [key, value] as const;
+  });
+  return read.every(([, value]) => value !== undefined) ? (Object.fromEntries(read) as CustomFieldSwitches) : undefined;
 }
 
 const readBound = (value: unknown) =>

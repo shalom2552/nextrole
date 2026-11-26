@@ -4,8 +4,11 @@ import {
   type CustomFieldDefinition,
   type CustomFieldDraft,
   type CustomFieldLoss,
+  type CustomFieldSwitch,
+  type CustomFieldSwitches,
   entityTypeOf,
   isBuiltInList,
+  switchesOff,
   type UserOptionList,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
@@ -21,10 +24,10 @@ interface FakeCustomFieldsApi {
   refuse: { status: number; message: string } | null;
 }
 
-type CustomFieldInput = CustomFieldDefinition extends infer D ? (D extends unknown ? Omit<D, "id" | "position" | "showInTable" | "showOnCards"> & { showInTable?: boolean; showOnCards?: boolean } : never) : never;
+type CustomFieldInput = CustomFieldDefinition extends infer D ? (D extends unknown ? Omit<D, "id" | "position" | CustomFieldSwitch> & Partial<CustomFieldSwitches> : never) : never;
 
 export function testCustomField(n: number, definition: CustomFieldInput): CustomFieldListing {
-  return { id: testId(900 + n), position: n, showInTable: false, showOnCards: false, filled: 0, ...definition } as CustomFieldListing;
+  return { id: testId(900 + n), position: n, ...switchesOff, filled: 0, ...definition } as CustomFieldListing;
 }
 
 export function fakeCustomFieldsApi(definitions: CustomFieldListing[], fallback: Fetch): FakeCustomFieldsApi {

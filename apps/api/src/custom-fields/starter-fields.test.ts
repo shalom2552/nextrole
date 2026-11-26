@@ -8,6 +8,7 @@ import {
   type StarterOption,
   starterFields,
   starterOptions,
+  switchesOff,
   type UserOptionList,
 } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
@@ -61,7 +62,7 @@ describe("a fresh install", () => {
 
     const installed = await Promise.all((await fields(type)).map(asDeclared));
 
-    expect(installed).toEqual(starterFields[type].map(({ key: _key, ...draft }) => draft));
+    expect(installed).toEqual(starterFields[type].map(({ key: _key, ...draft }) => ({ ...switchesOff, ...draft })));
   });
 
   test("a fresh database has each built-in list's starter options in order, each with its color", async () => {

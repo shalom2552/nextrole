@@ -3,7 +3,11 @@ import {
   type CustomFieldDefinition,
   type CustomFieldDraft,
   type CustomFieldLoss,
+  type CustomFieldSwitch,
+  type EntitySlug,
   type EntityType,
+  type FieldsOnCards,
+  fieldsOnCards,
   type ListChoice,
   type ResolvedEntityType,
   resolveEntityType,
@@ -16,10 +20,11 @@ import { apiRequest, browserTimeZone } from "../api/client";
 import { allLoaded, type LoadingQuery } from "../api/query-client";
 import { customFieldsKey, entitiesKey, userListsKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
+import { entityLooks } from "../entities/look";
 
 export type CustomFieldListing = CustomFieldDefinition & { filled: number };
 
-export type CustomFieldPatch = Partial<Pick<CustomFieldDefinition, "label" | "showInTable" | "showOnCards">> & Record<string, unknown>;
+export type CustomFieldPatch = Partial<Pick<CustomFieldDefinition, "label" | CustomFieldSwitch>> & Record<string, unknown>;
 
 const noDefinitions: readonly CustomFieldListing[] = [];
 
@@ -52,6 +57,12 @@ export function useResolvedType(type: EntityType): { type: ResolvedEntityType; f
   const definitions = fields.data ?? noDefinitions;
   const resolved = useMemo(() => resolveEntityType(type, definitions), [type, definitions]);
   return { type: resolved, fields };
+}
+
+export function useFieldsOnCards(type: EntityType): FieldsOnCards {
+  const { type: resolved } = useResolvedType(type);
+  const age = entityLooks[type.slug as EntitySlug]?.cardAge;
+  return useMemo(() => fieldsOnCards(resolved, age), [resolved, age]);
 }
 
 const typeWrites = (type: EntityType) => [typeKey(type), [...entitiesKey, type.slug], userListsKey];

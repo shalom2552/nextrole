@@ -25,19 +25,26 @@ function onCardsByDefault(type: EntityType, field: ListField): boolean {
 
 export function cardSetup(type: EntityType, fields: readonly ListField[], group: string | null, age?: string): CardSetup {
   const choices = columnFields(fields).filter((field) => field.key !== group && field.key !== age);
-  const offered = new Set(choices.filter((field) => !field.title).map((field) => field.key));
-  const own = ownLines(type, group).filter((key) => offered.has(key));
+  const lineKeys = new Set(choices.filter((field) => !field.title).map((field) => field.key));
+  const own = ownLines(type, group).filter((key) => lineKeys.has(key));
   const defaults = choices.filter((field) => !field.title && onCardsByDefault(type, field)).map((field) => field.key);
   return { choices, own, defaults };
 }
 
-export function fieldsOnCards(type: ResolvedEntityType): { offered: ReadonlySet<string>; byDefault: ReadonlySet<string> } {
+export interface FieldsOnCards {
+  canBeLine: ReadonlySet<string>;
+  byDefault: ReadonlySet<string>;
+}
+
+export function fieldsOnCards(type: ResolvedEntityType, age?: string): FieldsOnCards {
   const fields = listFieldsOf(type);
   const boards = boardFields(fields);
-  const columns = columnFields(fields).filter((field) => boards.some((board) => board.key !== field.key));
-  const offered = columns.filter((field) => !field.title);
-  const byDefault = columns.filter((field) => field.title || onCardsByDefault(type, field));
-  return { offered: new Set(offered.map((field) => field.key)), byDefault: new Set(byDefault.map((field) => field.key)) };
+  const onSomeBoard = columnFields(fields).filter((field) => field.key !== age && boards.some((board) => board.key !== field.key));
+  const keys = (shown: readonly ListField[]) => new Set(shown.map((field) => field.key));
+  return {
+    canBeLine: keys(onSomeBoard.filter((field) => !field.title)),
+    byDefault: keys(onSomeBoard.filter((field) => field.title || onCardsByDefault(type, field))),
+  };
 }
 
 export function shownCardFields(cardFields: readonly string[] | null, setup: CardSetup): readonly string[] {

@@ -8,6 +8,7 @@ import {
   type StarterOption,
   starterFields,
   starterOptions,
+  switchesOff,
 } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { journaledTables } from "../db/journaled-tables.js";
@@ -68,7 +69,7 @@ export async function installStarterFields(db: JournalDb): Promise<Refusal | nul
         if (pending.length === 0) continue;
         const names = [...type.fields, ...(await readDefinitions(tx, type.slug))].map((field) => field.label.toLowerCase());
         for (const { key, ...draft } of pending) {
-          if (!names.includes(draft.label.toLowerCase())) await customFields.create(tx, type.slug, draft, (list) => listOf(tx, list));
+          if (!names.includes(draft.label.toLowerCase())) await customFields.create(tx, type.slug, { ...switchesOff, ...draft }, (list) => listOf(tx, list));
           await tx.insert(installedStarterFields).values({ entityType: type.slug, key });
         }
       }

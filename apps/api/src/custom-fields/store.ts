@@ -6,6 +6,7 @@ import {
   type CustomFieldSettings,
   convertValue,
   copy,
+  customFieldSwitches,
   type EntitySlug,
   isBuiltInList,
   isNewList,
@@ -13,6 +14,7 @@ import {
   type OptionListParts,
   type OptionListRef,
   seedOptionNames,
+  switchesOf,
 } from "@nextrole/shared";
 import { and, asc, eq, max, type SQL, sql } from "drizzle-orm";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
@@ -83,19 +85,19 @@ export interface CustomFieldStore {
   remove: (tx: JournalTx, id: string) => Promise<void>;
 }
 
-const baseKeys = new Set(["id", "entityType", "label", "position", "showInTable", "showOnCards", "kind"]);
+const baseKeys = new Set<string>(["id", "entityType", "label", "position", "kind", ...customFieldSwitches]);
 
 function toDefinition(row: Row): CustomFieldDefinition {
-  const { id, entityType, label, position, showInTable, showOnCards, kind, settings } = row;
-  return { id, entityType, label, position, showInTable, showOnCards, kind, ...settings } as CustomFieldDefinition;
+  const { id, entityType, label, position, kind, settings } = row;
+  return { id, entityType, label, position, ...switchesOf(row), kind, ...settings } as CustomFieldDefinition;
 }
 
 function toRow(definition: CustomFieldDefinition<ListChoice>) {
   const settings = Object.fromEntries(Object.entries(definition).filter(([key]) => !baseKeys.has(key)));
-  const { entityType, label, position, showInTable, showOnCards, kind } = definition;
+  const { entityType, label, position, kind } = definition;
   const list = definition.kind === "list" ? definition.list : undefined;
   const userListId = typeof list === "string" && !isBuiltInList(list) ? list : null;
-  return { entityType, label, position, showInTable, showOnCards, kind, settings, userListId };
+  return { entityType, label, position, ...switchesOf(definition), kind, settings, userListId };
 }
 
 export async function readDefinitions(
