@@ -1,0 +1,43 @@
+import { copy, type Dashboard, type DashboardEdit, type Written } from "@nextrole/shared";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "../api/client";
+import { isGone } from "../api/query-client";
+import { useUndoableMutation } from "../undo/undo";
+
+const dashboardKey = ["dashboard"];
+const dashboardPath = "/api/dashboard";
+
+const putDashboard = (queryClient: QueryClient, dashboard: Dashboard) => queryClient.setQueryData(dashboardKey, dashboard);
+
+export function useDashboard() {
+  return useQuery({ queryKey: dashboardKey, queryFn: () => apiRequest<Dashboard>(dashboardPath) });
+}
+
+export function useDashboardEdit() {
+  const queryClient = useQueryClient();
+  return useUndoableMutation({
+    mutationFn: async (edit: DashboardEdit) => {
+      try {
+        return await apiRequest<Written<Dashboard>>(dashboardPath, { method: "PATCH", body: edit });
+      } catch (error) {
+        if (isGone(error)) void queryClient.invalidateQueries({ queryKey: dashboardKey });
+        throw error;
+      }
+    },
+    toastLabel: (edit) => ("remove" in edit ? undefined : null),
+    undoable: (edit) => "remove" in edit,
+    cache: putDashboard,
+    refetch: [dashboardKey],
+    errorToast: copy.dashboard.editError,
+  });
+}
+
+export function useResetDashboard() {
+  return useUndoableMutation({
+    mutationFn: () => apiRequest<Written<Dashboard>>(dashboardPath, { method: "DELETE", body: {} }),
+    undoable: true,
+    cache: putDashboard,
+    refetch: [dashboardKey],
+    errorToast: copy.dashboard.resetError,
+  });
+}

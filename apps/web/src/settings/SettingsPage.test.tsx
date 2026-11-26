@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { copy, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
 import { App } from "../App";
+import { dashboardPath, noDashboard } from "../dashboard/fake-api";
 import { settingsLayout } from "./layout";
 
 interface Change {
@@ -37,6 +38,7 @@ function fakeApi() {
     const method = init?.method ?? "GET";
     requests.push(`${method} ${url}`);
     if (method === "GET" && url === "/api/settings") return Response.json(state);
+    if (method === "GET" && url === dashboardPath) return Response.json(noDashboard);
     if (method === "PATCH" && url === "/api/settings") {
       const change = { id: `c${journal.length + 1}`, label: "Changed Accent color", before: String(state.accentColor) };
       patches.push(JSON.parse(String(init?.body)));

@@ -31,6 +31,9 @@ export const dashboard = {
     reset: `${place.title} layout reset`,
   },
 
+  editError: `Couldn’t change the ${place.sentence} layout.`,
+  resetError: `Couldn’t reset the ${place.sentence} layout.`,
+
   errors: {
     oneChange: `Name one ${place.sentence} change.`,
     unknownChange: (name: string) => `Unknown ${place.sentence} change ${quote(name)}.`,

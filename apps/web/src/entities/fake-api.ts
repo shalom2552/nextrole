@@ -61,6 +61,7 @@ import {
   sameNotification,
   readFollowUp,
   settingDefaults,
+  type StoredDashboard,
   subjectName,
   type ThreadOutlook,
   type WaitingFacts,
@@ -69,6 +70,7 @@ import {
   waitingNotices,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
+import { dashboardPath, type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
 import { testId } from "../option-lists/fake-api";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -83,6 +85,7 @@ interface FakeEntitiesApi {
   lists: Record<string, Option[]>;
   settings: Record<string, unknown>;
   notificationStates: NotificationState[];
+  dashboard: FakeDashboardApi;
 }
 
 type Records = Record<string, EntityRecord[]>;
@@ -251,6 +254,7 @@ interface FakeEntitiesOptions {
   stageHistory?: Record<string, StageHistoryEntry[]>;
   lists?: Record<string, Option[]>;
   settings?: Record<string, unknown>;
+  dashboard?: StoredDashboard | null;
 }
 
 export function fakeEntitiesApi({
@@ -263,8 +267,9 @@ export function fakeEntitiesApi({
   stageHistory = {},
   lists = {},
   settings = {},
+  dashboard = null,
 }: FakeEntitiesOptions): FakeEntitiesApi {
-  const api: FakeEntitiesApi = { fetch: vi.fn(), records, links, roles, writes: [], stageHistory, lists, settings, notificationStates: [] };
+  const api: FakeEntitiesApi = { fetch: vi.fn(), records, links, roles, writes: [], stageHistory, lists, settings, notificationStates: [], dashboard: fakeDashboardApi(dashboard) };
   const { writes } = api;
   const stores = new Map<string, LinkStore>([...registeredLinks, link].map((each) => [each.slug, each.slug === link.slug ? api : { links: [], roles: [] }]));
   let nextId = 500;
@@ -275,6 +280,7 @@ export function fakeEntitiesApi({
     if (url.startsWith("/api/search?")) return search(api, new URLSearchParams(url.slice("/api/search?".length)));
     if (url.startsWith("/api/mentions?")) return Response.json([]);
     if (url.startsWith("/api/notifications")) return notificationsRoute(api, url, init);
+    if (url === dashboardPath) return api.dashboard.fetch(url, init);
     const linked = [link, ...registeredLinks].find((candidate) => candidate.slug === url.match(/^\/api\/links\/([^/?]+)/)?.[1]);
     if (linked) {
       return linkRoute(api, stores.get(linked.slug) as LinkStore, linked, url, init, () => nextId++, nextChangeId);
