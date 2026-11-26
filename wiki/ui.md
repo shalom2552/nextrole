@@ -16,6 +16,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - Undo in a toast only where a change destroys something; Ctrl+Z undoes any change. (user)
 - Act at once and offer Undo. Confirm only before a loss Undo cannot restore or the user cannot see coming. (user)
 - Errors show at the field; the client checks only what the server cannot. (user)
+- Toasts sit at the bottom center of the window, not of the main panel. (user)
 
 ## Editing
 
@@ -29,6 +30,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - No dead ends: a picker can add to its set or leads where you can, and every view has a way back. (user)
 - On a phone Back closes the top sheet, view, picker or menu first (`useBackCloses`).
 - The phone keyboard opens only when typing is the task.
+- A phone sheet keeps its height within a page (`held-height.ts`), so a control never jumps from under the finger; a page turn resizes it.
 
 ## Rows and values
 
@@ -36,7 +38,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - A name does wrap in a phone dialog title or picker row, and in Details, since a cut name cannot be read on touch.
 - Data never disappears without notice: hidden board columns are counted, and table columns never hide by width. (user)
 - A "+N" in a row is not a control: the row is a link.
-- Options show as plain text; color only where the list's logic needs it (Stages, Tags), as a dot. (user)
+- Options show as plain text unless the list's Color switch is on (Stages always); color shows as a dot. (user)
 - Rows reorder by drag, with no up and down buttons. (user)
 - A list never filters by something its editor is not showing.
 
@@ -48,6 +50,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - A few fixed choices are a segmented control; more go in a menu. (user)
 - One record layout for every type; Details lists every field, empty ones too. (user)
 - Settings and Fields & Lists share one look: section header, then cards of ruled rows. (user)
+- Their card holds still and only its content scrolls; on a phone the page scrolls. Lost once in a rework. (user)
 
 ## Pieces
 
@@ -61,8 +64,7 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`.
 - Today's local day: `useToday`; the clock by the minute: `useMinuteClock`.
 - Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`.
-- A new filter type: a `ListFilter` variant, a `filterKinds` entry and a `filterUis` entry.
-- A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
+- A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
 - Built once, by its issue: generic link display (#28), Dashboard Widget base (#68), Calendar component (#29).
 
 ## Self-check
