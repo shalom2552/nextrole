@@ -8,11 +8,12 @@ interface TitledCardProps {
   icon?: LucideIcon;
   count?: number;
   control?: ReactNode;
+  lead?: ReactNode;
   flush?: boolean;
   children: ReactNode;
 }
 
-export function TitledCard({ title, icon: Icon, count, control, flush = false, children }: TitledCardProps) {
+export function TitledCard({ title, icon: Icon, count, control, lead, flush = false, children }: TitledCardProps) {
   const headingId = useId();
   const titleText = (
     <CardTitle id={headingId} role="heading" aria-level={2} className="min-w-0 truncate text-card-title">
@@ -23,6 +24,7 @@ export function TitledCard({ title, icon: Icon, count, control, flush = false, c
     <Card role="region" aria-labelledby={headingId} className={cn("rounded-card pt-0", flush && "gap-0 pb-0")}>
       <CardHeader className="flex h-card-header items-center justify-between gap-buttons border-b [.border-b]:pb-0">
         <div className="flex min-w-0 items-center gap-icon-label">
+          {lead}
           {Icon && <Icon aria-hidden className="size-icon shrink-0 text-faint" />}
           {count === undefined ? (
             titleText

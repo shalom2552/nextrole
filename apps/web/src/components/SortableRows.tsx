@@ -48,9 +48,11 @@ export function useDragAnnouncements(words: DragWords, own: (active: Active) => 
   );
 }
 
-const ownRow = (active: Active) => active.id;
+export const mouseDrag = { activationConstraint: { distance: 5 } };
 
-function sortableWords(ids: readonly string[]): DragWords {
+export const ownRow = (active: Active) => active.id;
+
+export function sortableWords(ids: readonly string[]): DragWords {
   const name = (row: Active) => String(row.data.current?.label ?? "");
   const place = (row: Active | Over) => copy.common.components.sortable.position(ids.indexOf(String(row.id)) + 1, ids.length);
   return {

@@ -604,6 +604,12 @@
     border-style: dashed;
     border-color: var(--rule-strong);
 }
+[data-slot="widget-overlay"] > [data-slot="card"] {
+    min-width: 0;
+    overflow: visible;
+    border-color: var(--rule-strong);
+    box-shadow: var(--shadow-kanban-card);
+}
 :is(button, a)[data-variant][data-size][data-edit-control][aria-disabled="true"] {
     --button-tint: transparent;
     color: var(--muted-foreground);
@@ -1098,7 +1104,7 @@
 :is([data-slot="dropdown-menu-label"], [data-slot="dropdown-menu-radio-item"]) {
     padding-inline-start: calc(var(--spacing-picker-item-x) + var(--spacing-icon) + var(--spacing-icon-label));
 }
-[data-slot="kanban-column"][data-insert]::before {
+:is([data-slot="kanban-column"], [data-slot="dashboard-widget"])[data-insert]::before {
     content: "";
     position: absolute;
     inset-block: 0;
@@ -1110,6 +1116,12 @@
 }
 [data-slot="kanban-column"][data-insert="after"]::before {
     inset-inline-end: calc(-0.5 * var(--spacing-kanban-gap) - var(--spacing-kanban-insert));
+}
+[data-slot="dashboard-widget"][data-insert="before"]::before {
+    inset-inline-start: calc(-0.5 * (var(--spacing-card) + var(--spacing-kanban-insert)));
+}
+[data-slot="dashboard-widget"][data-insert="after"]::before {
+    inset-inline-end: calc(-0.5 * (var(--spacing-card) + var(--spacing-kanban-insert)));
 }
 :is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"])[data-variant="destructive"]:focus {
     background-color: var(--accent);

@@ -199,6 +199,40 @@ test("a width pick sends one resize, and the Widget takes it", async () => {
   expect(writes()).toEqual([{ method: "PATCH", body: { resize: { id: testId(2), span: 3 } } }]);
 });
 
+const grip = (title: string) => within(cellNamed(title)).queryByRole("button", { name: copy.common.components.sortable.move(title) });
+
+test("from two columns each Widget's header starts with a grip named for it, left out of the Tab order", async () => {
+  mainWidth(700);
+  await openDashboard();
+  expect(screen.queryByRole("button", { name: copy.common.components.sortable.move(types.reply) })).toBeNull();
+  await customize();
+
+  for (const title of [types.reply, types.quiet, types.followUpDue]) {
+    const handle = grip(title);
+    expect(within(handle?.closest("[data-slot=card-header]") as HTMLElement).getAllByRole("button")[0]).toBe(handle);
+    expect(handle?.tabIndex).toBe(-1);
+  }
+});
+
+test("on one column there is no grip, since the arrows move Widgets there", async () => {
+  await openDashboard();
+  await customize();
+
+  expect(grip(types.reply)).toBeNull();
+  expect(button(types.reply, edit.moveDown)).toBeDefined();
+});
+
+test("a touch screen gets no grip even with two columns, since drag is mouse only", async () => {
+  mainWidth(700);
+  const matchMedia = window.matchMedia;
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => (query === "(any-hover: hover)" ? { ...matchMedia(query), matches: false } : matchMedia(query)));
+  await openDashboard();
+  await customize();
+
+  expect(grip(types.reply)).toBeNull();
+  expect(button(types.reply, edit.moveLater)).toBeDefined();
+});
+
 test("Remove sends one remove with an Undo toast, and focus moves to Remove on the Widget now in its place", async () => {
   await openDashboard();
   await customize();

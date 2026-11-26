@@ -3,7 +3,7 @@ import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, type LucideI
 import { IconButton } from "../components/IconButton";
 import { SegmentedControl } from "../components/SegmentedControl";
 
-export type EditControl = "earlier" | "later" | "remove";
+export type EditControl = "earlier" | "later" | "remove" | "grip";
 
 export type SendEdit = (edit: DashboardEdit, control?: EditControl) => void;
 

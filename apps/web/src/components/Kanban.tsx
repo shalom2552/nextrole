@@ -36,7 +36,7 @@ import { useListWindow } from "./list-window";
 import { Loaded } from "./LoadError";
 import { kanbanColumnScrollerProps, kanbanColumnSelector } from "./page-scroller";
 import { useScrollEdges, useSidewaysWheel } from "./scroll-edges";
-import { type DragWords, useDragAnnouncements } from "./SortableRows";
+import { type DragWords, mouseDrag, useDragAnnouncements } from "./SortableRows";
 
 export interface KanbanAdd {
   label: string;
@@ -79,8 +79,6 @@ interface Stop {
 }
 
 const columnId = (key: string | null): UniqueIdentifier => (key === null ? "none" : `column:${key}`);
-
-const mouse = { activationConstraint: { distance: 5 } };
 
 const keyboardCodes: KeyboardCodes = { start: [KeyboardCode.Space], end: [KeyboardCode.Space, KeyboardCode.Enter], cancel: [KeyboardCode.Esc] };
 
@@ -300,7 +298,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
     return rect && { x: rect.left + rect.width / 2 - width / 2, y: currentCoordinates.y };
   }, []);
   const keyboard = useMemo(() => ({ coordinateGetter, keyboardCodes }), [coordinateGetter]);
-  const sensors = useSensors(useSensor(MouseSensor, mouse), useSensor(ColumnKeyboardSensor, keyboard));
+  const sensors = useSensors(useSensor(MouseSensor, mouseDrag), useSensor(ColumnKeyboardSensor, keyboard));
   const words = useMemo(() => columnWords(stops), []);
   const announcements = useDragAnnouncements(words, ownColumn);
   const accessibility = useMemo(() => ({ announcements, screenReaderInstructions: { draggable: copy.lists.kanban.instructions } }), [announcements]);
