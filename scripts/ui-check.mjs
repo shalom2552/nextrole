@@ -38,7 +38,7 @@ async function railLinks(browser, path, prefix) {
 }
 
 async function targets(browser) {
-  const list = [{ path: "/", label: "/ (Dashboard)" }];
+  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Customize Dashboard" }];
   const logged = await getJson("/api/entities/interactions");
   const linked = (logged.find((record) => record.values.contacts.length && record.values.applications.length) ?? logged[0])?.values;
   for (const type of TYPES) {
@@ -413,6 +413,10 @@ for (const [width, height] of widths.flatMap((width) => [[width, TALL], [width, 
       try {
         await page.goto(BASE + target.path);
         await settle(page);
+        if (target.press) {
+          await page.getByRole("button", { name: target.press, exact: true }).filter({ visible: true }).first().click();
+          await settle(page);
+        }
         if (target.open) {
           await page.getByRole("button", { name: target.open, exact: true }).filter({ visible: true }).first().click();
           await page.locator("[role=dialog]").first().waitFor();

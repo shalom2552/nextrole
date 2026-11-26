@@ -20,6 +20,7 @@ import { useBackCloses } from "./history-layers";
 import { pageGutter } from "./page-gutter";
 
 interface ActionBase {
+  id?: string;
   label: string;
   icon: LucideIcon;
   variant?: "default" | "destructive";
@@ -149,7 +150,7 @@ function MenuChoiceGroup({ choice }: { choice: MenuChoice }) {
 const linked = (action: Action, content: ReactNode) => (action.to !== undefined ? <Link to={action.to}>{content}</Link> : content);
 
 function ActionButton({ action, labeled }: { action: Action; labeled: boolean }) {
-  const { label, icon: Icon, variant = "default", primary, disabled } = action;
+  const { id, label, icon: Icon, variant = "default", primary, disabled } = action;
   const content = (
     <>
       <Icon />
@@ -158,6 +159,7 @@ function ActionButton({ action, labeled }: { action: Action; labeled: boolean })
   );
   const button = (
     <Button
+      id={id}
       variant={primary || variant === "destructive" ? variant : "outline"}
       size={labeled ? "default" : "icon"}
       disabled={disabled}

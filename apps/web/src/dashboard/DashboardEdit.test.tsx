@@ -1,0 +1,247 @@
+import { copy, type StoredDashboard, type Widget } from "@nextrole/shared";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { App } from "../App";
+import { fakeEntitiesApi } from "../entities/fake-api";
+import { answerEmpty } from "../notifications/fake-api";
+import { testId } from "../option-lists/fake-api";
+
+const words = copy.dashboard;
+const edit = words.edit;
+const types = words.kinds.needsYou.types;
+
+const widget = (n: number, kinds: keyof typeof types, span: Widget["span"] = 1): Widget => ({ id: testId(n), kind: "needsYou", span, options: { kinds } });
+const three: StoredDashboard = { preset: "threeEven", widgets: [widget(1, "reply"), widget(2, "quiet"), widget(3, "followUpDue")] };
+
+const desktopWidth = window.innerWidth;
+let api: ReturnType<typeof fakeEntitiesApi>;
+
+afterEach(() => {
+  window.innerWidth = desktopWidth;
+  document.documentElement.removeAttribute("style");
+  Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  window.history.replaceState(null, "", "/");
+});
+
+function mainWidth(width: number) {
+  document.documentElement.style.setProperty("--container-dashboard-two", "36rem");
+  document.documentElement.style.setProperty("--container-dashboard-three", "60rem");
+  document.documentElement.style.fontSize = "16px";
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.tagName === "MAIN" ? width : 0;
+    },
+  });
+}
+
+async function openDashboard(dashboard: StoredDashboard | null = three) {
+  api = fakeEntitiesApi({ records: {}, fallback: answerEmpty, dashboard });
+  vi.stubGlobal("fetch", api.fetch);
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard });
+}
+
+async function customize() {
+  fireEvent.click(await screen.findByRole("button", { name: edit.customizeDashboard }));
+  return screen.findByRole("button", { name: edit.done });
+}
+
+const cells = () => [...document.querySelectorAll<HTMLElement>("[data-slot=dashboard-widget]")];
+const titles = () => cells().map((cell) => within(cell).getByRole("heading").textContent);
+const cellNamed = (title: string) => screen.getByRole("region", { name: title }).closest<HTMLElement>("[data-slot=dashboard-widget]") as HTMLElement;
+const button = (title: string, name: string) => within(cellNamed(title)).getByRole("button", { name });
+const writes = () => api.dashboard.writes;
+
+test("Customize turns edit mode on with Done in its place, and Done turns it off", async () => {
+  await openDashboard();
+  await screen.findByRole("region", { name: types.reply });
+  expect(screen.queryByRole("button", { name: edit.remove })).toBeNull();
+
+  const done = await customize();
+  expect(document.activeElement).toBe(done);
+  expect(screen.queryByRole("button", { name: edit.customizeDashboard })).toBeNull();
+  expect(within(cellNamed(types.reply)).getAllByRole("button").map((one) => one.getAttribute("aria-label"))).toEqual([
+    words.settings(types.reply),
+    edit.moveUp,
+    edit.moveDown,
+    edit.remove,
+  ]);
+  expect(cells().every((cell) => cell.hasAttribute("data-editing"))).toBe(true);
+
+  fireEvent.click(done);
+  const customizeButton = await screen.findByRole("button", { name: edit.customizeDashboard });
+  expect(document.activeElement).toBe(customizeButton);
+  expect(screen.queryByRole("button", { name: edit.remove })).toBeNull();
+  expect(cells().some((cell) => cell.hasAttribute("data-editing"))).toBe(false);
+  expect(writes()).toEqual([]);
+});
+
+test("in edit mode every Widget body is inert, and out of it none is", async () => {
+  await openDashboard();
+  await screen.findByRole("region", { name: types.reply });
+  const bodies = () => [...document.querySelectorAll<HTMLElement>("[data-slot=widget-body]")];
+  expect(bodies().some((body) => body.hasAttribute("inert"))).toBe(false);
+
+  await customize();
+  expect(bodies()).toHaveLength(3);
+  expect(bodies().every((body) => body.hasAttribute("inert"))).toBe(true);
+});
+
+test("on a phone Back leaves edit mode and stays on the Dashboard", async () => {
+  window.innerWidth = 400;
+  await openDashboard();
+  await customize();
+  await waitFor(() => expect(window.history.state?.layers?.length).toBe(1));
+
+  act(() => window.history.back());
+
+  expect(await screen.findByRole("button", { name: edit.customizeDashboard })).toBeDefined();
+  expect(screen.queryByRole("button", { name: edit.remove })).toBeNull();
+  expect(window.location.pathname).toBe("/");
+});
+
+test("on one column the arrows go up and down and there is no width control", async () => {
+  await openDashboard();
+  await customize();
+
+  expect(button(types.reply, edit.moveUp)).toBeDefined();
+  expect(button(types.reply, edit.moveDown)).toBeDefined();
+  expect(screen.queryByRole("radiogroup", { name: edit.width })).toBeNull();
+});
+
+test("Move Later sends one move to the next Widget's place, then focus stays on Move Later of the moved Widget, scrolled into view", async () => {
+  await openDashboard();
+  await customize();
+  const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+  const later = button(types.reply, edit.moveDown);
+  later.focus();
+
+  fireEvent.click(later);
+
+  await waitFor(() => expect(titles()).toEqual([types.quiet, types.reply, types.followUpDue]));
+  expect(writes()).toEqual([{ method: "PATCH", body: { move: { id: testId(1), to: testId(2) } } }]);
+  expect(document.activeElement).toBe(button(types.reply, edit.moveDown));
+  expect(scrolled.mock.contexts).toContain(cellNamed(types.reply));
+});
+
+test("Move Earlier sends one move to the previous Widget's place and keeps focus on Move Earlier", async () => {
+  await openDashboard();
+  await customize();
+  const earlier = button(types.followUpDue, edit.moveUp);
+  earlier.focus();
+
+  fireEvent.click(earlier);
+
+  await waitFor(() => expect(titles()).toEqual([types.reply, types.followUpDue, types.quiet]));
+  expect(writes()).toEqual([{ method: "PATCH", body: { move: { id: testId(3), to: testId(2) } } }]);
+  expect(document.activeElement).toBe(button(types.followUpDue, edit.moveUp));
+});
+
+test("the arrows at the ends are aria-disabled, keep focus and send nothing", async () => {
+  await openDashboard();
+  await customize();
+  const first = button(types.reply, edit.moveUp);
+  const last = button(types.followUpDue, edit.moveDown);
+
+  expect(first.getAttribute("aria-disabled")).toBe("true");
+  expect(last.getAttribute("aria-disabled")).toBe("true");
+  expect(first.hasAttribute("disabled")).toBe(false);
+  expect(button(types.reply, edit.moveDown).hasAttribute("aria-disabled")).toBe(false);
+  for (const end of [first, last]) {
+    end.focus();
+    fireEvent.click(end);
+    expect(document.activeElement).toBe(end);
+  }
+  await act(async () => {});
+  expect(writes()).toEqual([]);
+});
+
+test("moving a Widget to an end leaves focus on the arrow, now aria-disabled", async () => {
+  await openDashboard();
+  await customize();
+  const later = button(types.quiet, edit.moveDown);
+  later.focus();
+
+  fireEvent.click(later);
+
+  await waitFor(() => expect(titles()).toEqual([types.reply, types.followUpDue, types.quiet]));
+  const now = button(types.quiet, edit.moveDown);
+  expect(document.activeElement).toBe(now);
+  expect(now.getAttribute("aria-disabled")).toBe("true");
+});
+
+test("from two columns the arrows go left and right, and Width offers only the sizes that fit", async () => {
+  mainWidth(700);
+  await openDashboard({ preset: "threeEven", widgets: [widget(1, "reply", 3), widget(2, "quiet")] });
+  await customize();
+
+  expect(button(types.reply, edit.moveEarlier)).toBeDefined();
+  expect(button(types.reply, edit.moveLater)).toBeDefined();
+  const width = within(cellNamed(types.reply)).getByRole("radiogroup", { name: edit.width });
+  expect(within(width).getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"))).toEqual([words.sizes[1], words.sizes[2]]);
+  expect(within(width).getByRole("radio", { name: words.sizes[2] }).getAttribute("aria-checked")).toBe("true");
+});
+
+test("a width pick sends one resize, and the Widget takes it", async () => {
+  mainWidth(1200);
+  await openDashboard();
+  await customize();
+  const width = within(cellNamed(types.quiet)).getByRole("radiogroup", { name: edit.width });
+  expect(within(width).getAllByRole("radio")).toHaveLength(3);
+  expect(within(width).getByRole("radio", { name: words.sizes[1] }).getAttribute("aria-checked")).toBe("true");
+
+  fireEvent.click(within(width).getByRole("radio", { name: words.sizes[3] }));
+
+  await waitFor(() => expect(cellNamed(types.quiet).style.getPropertyValue("--widget-three")).toBe("3"));
+  expect(writes()).toEqual([{ method: "PATCH", body: { resize: { id: testId(2), span: 3 } } }]);
+});
+
+test("Remove sends one remove with an Undo toast, and focus moves to Remove on the Widget now in its place", async () => {
+  await openDashboard();
+  await customize();
+  const remove = button(types.quiet, edit.remove);
+  remove.focus();
+
+  fireEvent.click(remove);
+
+  await waitFor(() => expect(titles()).toEqual([types.reply, types.followUpDue]));
+  expect(writes()).toEqual([{ method: "PATCH", body: { remove: testId(2) } }]);
+  expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
+  expect(document.activeElement).toBe(button(types.followUpDue, edit.remove));
+});
+
+test("removing the last Widget there is moves focus to Done", async () => {
+  await openDashboard({ preset: "threeEven", widgets: [widget(1, "reply")] });
+  await customize();
+  const remove = button(types.reply, edit.remove);
+  remove.focus();
+
+  fireEvent.click(remove);
+
+  expect(await screen.findByText(words.empty.title)).toBeDefined();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: edit.done }));
+});
+
+test("the empty Dashboard's button turns edit mode on", async () => {
+  await openDashboard({ preset: "threeEven", widgets: [] });
+
+  fireEvent.click(await screen.findByRole("button", { name: edit.customize }));
+
+  expect(document.activeElement).toBe(await screen.findByRole("button", { name: edit.done }));
+  expect(screen.queryByRole("button", { name: edit.customize })).toBeNull();
+  expect(screen.getByText(words.empty.title)).toBeDefined();
+});
+
+test("while the Dashboard loads or fails there is nothing to customize", async () => {
+  api = fakeEntitiesApi({ records: {}, fallback: answerEmpty, dashboard: three });
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    url === "/api/dashboard" ? Promise.resolve(Response.json({ message: copy.common.unexpectedError }, { status: 500 })) : api.fetch(url, init),
+  );
+  render(<App />);
+
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("button", { name: edit.customizeDashboard })).toBeNull();
+});

@@ -18,20 +18,13 @@ export function WidgetFrame({ widget, kind, editing = false, controls }: WidgetF
   const { Body } = kind;
 
   return (
-    <TitledCard
-      title={title}
-      icon={kind.icon}
-      control={
-        (controls || configurable) && (
-          <div className="flex shrink-0 items-center gap-buttons">
-            {controls}
-            {configurable && <WidgetOptionsMenu widget={widget} kind={kind} title={title} options={options} />}
-          </div>
-        )
-      }
-      flush
-    >
-      <div inert={editing} className="min-w-0">
+    <TitledCard title={title} icon={kind.icon} control={configurable && <WidgetOptionsMenu widget={widget} kind={kind} title={title} options={options} />} flush>
+      {controls && (
+        <div data-slot="widget-edit-bar" className="flex min-h-card-header flex-wrap items-center gap-buttons border-b px-card">
+          {controls}
+        </div>
+      )}
+      <div inert={editing} data-slot="widget-body" className="min-w-0 overflow-hidden rounded-b-card">
         <Body options={options} />
       </div>
     </TitledCard>

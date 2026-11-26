@@ -37,6 +37,19 @@ export const dashboard = {
 
   sizes: { 1: "Small", 2: "Medium", 3: "Large" },
 
+  edit: {
+    customizeDashboard: `Customize ${place.title}`,
+    customize: "Customize",
+    done: "Done",
+    width: "Width",
+    sizeLetters: { 1: "S", 2: "M", 3: "L" },
+    moveEarlier: "Move Earlier",
+    moveLater: "Move Later",
+    moveUp: "Move Up",
+    moveDown: "Move Down",
+    remove: `Remove ${widget.title.one}`,
+  },
+
   presets: {
     threeEven: "Three Even",
     wideCenter: "Wide Center",

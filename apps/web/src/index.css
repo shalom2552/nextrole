@@ -592,6 +592,20 @@
     box-shadow: none;
     border: 1px solid var(--border);
 }
+[data-slot="dashboard-widget"] > [data-slot="card"] {
+    min-width: 0;
+    overflow: visible;
+}
+[data-slot="dashboard-widget"][data-editing] > [data-slot="card"] {
+    border-style: dashed;
+    border-color: var(--rule-strong);
+}
+:is(button, a)[data-variant][data-size][data-edit-control][aria-disabled="true"] {
+    --button-tint: transparent;
+    color: var(--muted-foreground);
+    opacity: var(--opacity-disabled);
+    cursor: default;
+}
 
 :is([data-slot="dialog-close"], [data-sidebar="trigger"]) {
     width: var(--spacing-control);

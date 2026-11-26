@@ -147,12 +147,13 @@ test("a title that follows an option names the region, the heading and the gear"
   expect(await gear("Bold Box")).toBeDefined();
 });
 
-test("while editing, the body is inert and the controls sit before the gear", async () => {
+test("while editing, the body is inert and the controls sit in a bar under the header, after the gear", async () => {
   renderFrame(sample, {}, { editing: true, controls: <button type="button">Edit Control</button> });
 
   expect((await screen.findByText("Showing 3 plain")).closest("[inert]")).not.toBeNull();
   const buttons = within(screen.getByRole("region", { name: sample.words.title })).getAllByRole("button");
-  expect(buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Edit Control", copy.dashboard.settings(sample.words.title)]);
+  expect(buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([copy.dashboard.settings(sample.words.title), "Edit Control"]);
+  expect(screen.getByRole("button", { name: "Edit Control" }).closest("[data-slot=widget-edit-bar]")?.closest("[data-slot=card-header]")).toBeNull();
 });
 
 test("out of edit mode the body is not inert", async () => {

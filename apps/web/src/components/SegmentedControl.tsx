@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 interface SegmentedControlProps<V extends string> extends Pick<ComponentProps<"div">, "onPointerDown" | "onKeyDown"> {
   id?: string;
   label: string;
-  options: readonly { value: V; label: string; icon?: LucideIcon }[];
+  options: readonly { value: V; label: string; icon?: LucideIcon; short?: string }[];
   value: V;
   onChange: (value: V) => void;
   disabled?: boolean;
@@ -89,7 +89,7 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
           />
         );
         const choice = { value: option.value, "data-slot": "segmented-choice", className: cn(segmentedChoice, "data-[state=checked]:text-foreground disabled:opacity-disabled") };
-        if (!Icon)
+        if (!Icon && option.short === undefined)
           return (
             <RadioGroup.Item key={option.value} {...choice}>
               {thumbMark}
@@ -101,7 +101,7 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
             <RadioGroup.Item {...choice} aria-label={option.label} asChild>
               <TooltipTrigger>
                 {thumbMark}
-                <Icon aria-hidden className="size-icon" />
+                {Icon ? <Icon aria-hidden className="size-icon" /> : option.short}
               </TooltipTrigger>
             </RadioGroup.Item>
             <TooltipContent>{option.label}</TooltipContent>
