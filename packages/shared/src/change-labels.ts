@@ -1,4 +1,7 @@
 import { copy, type Noun, quote } from "./copy/index.js";
+import { type DashboardEdit, editedWidgetId, widgetIndex } from "./dashboard/edit.js";
+import { readWidget, shownSpan, type StoredDashboard, storedWidgets } from "./dashboard/layout.js";
+import { presetOf } from "./dashboard/presets.js";
 import { type CustomFieldDefinition, customFieldKindLabels, customFieldSettingLabels, type ListChoice } from "./fields/custom-fields.js";
 import type { Option, OptionListDefinition, OptionListSave } from "./option-lists/definition.js";
 import { isBuiltInList, optionLists } from "./option-lists/registry.js";
@@ -38,6 +41,7 @@ export const changeLabel = {
   fieldPatched,
   optionsSaved,
   listPatched,
+  dashboardReset: copy.dashboard.changes.reset,
 };
 
 function listPatched(list: UserOptionList, patch: UserOptionListPatch): string {
@@ -102,3 +106,20 @@ export const moveLabel = {
   refused: changes.undo.refusedToast,
   alreadyUndone: changes.undo.alreadyUndoneToast,
 };
+
+function widgetTitle(kind: string | undefined): string | undefined {
+  const { kinds } = copy.dashboard;
+  return kind !== undefined && Object.hasOwn(kinds, kind) ? kinds[kind as keyof typeof kinds].title : undefined;
+}
+
+export function dashboardEditLabel(before: StoredDashboard, edit: DashboardEdit): string {
+  const { changes: said, presets, sizes, widgetName } = copy.dashboard;
+  if ("preset" in edit) return said.presetSet(presets[edit.preset]);
+  if ("add" in edit) return said.added(widgetName(widgetTitle(edit.add.kind)));
+  const widgets = storedWidgets(before);
+  const name = widgetName(widgetTitle(readWidget(widgets[widgetIndex(widgets, editedWidgetId(edit) as string)])?.kind));
+  if ("remove" in edit) return said.removed(name);
+  if ("move" in edit) return said.moved(name);
+  if ("resize" in edit) return said.resized(name, sizes[shownSpan(edit.resize.span, presetOf(before.preset))]);
+  return said.optionsChanged(name);
+}

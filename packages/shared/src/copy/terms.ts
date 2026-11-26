@@ -64,6 +64,9 @@ export const terms = {
   palette: { title: "Colors", sentence: "Colors" },
   color: { title: { one: "Color", many: "Colors" }, sentence: { one: "color", many: "colors" } },
 
+  dashboard: { title: "Dashboard", sentence: "Dashboard" },
+  widget: { title: { one: "Widget", many: "Widgets" }, sentence: { one: "widget", many: "widgets" } },
+
   view: { title: { one: "View", many: "Views" }, sentence: { one: "view", many: "views" } },
   column: { title: { one: "Column", many: "Columns" }, sentence: { one: "column", many: "columns" } },
 } as const satisfies Record<string, Noun | Term>;

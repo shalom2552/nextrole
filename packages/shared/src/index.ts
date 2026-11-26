@@ -1,6 +1,7 @@
 export * from "./copy/index.js";
 export * from "./mentions.js";
 export * from "./bulk.js";
+export * from "./dashboard/index.js";
 export * from "./entities/applications.js";
 export * from "./entities/contacts.js";
 export * from "./entities/interactions.js";

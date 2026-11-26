@@ -19,7 +19,7 @@ export const app = {
   nav: {
     workspace: "Workspace",
     collections: "Collections",
-    dashboard: "Dashboard",
+    dashboard: terms.dashboard.title,
     calendar: "Calendar",
     pipeline: pipeline.title,
     docs: "Docs",
