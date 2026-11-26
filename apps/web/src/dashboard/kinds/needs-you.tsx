@@ -5,7 +5,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { Loaded } from "../../components/LoadError";
 import { useToday } from "../../hooks/use-today";
 import { LinkedRecordRow } from "../../links/LinkedRecordRow";
-import { useNotifications } from "../../notifications/api";
+import { useBellNotifications } from "../../notifications/api";
 import { defineWidgetKind } from "../kind";
 
 const words = copy.dashboard.kinds.needsYou;
@@ -67,7 +67,7 @@ export default defineWidgetKind({
   },
   title: ({ kinds }) => (kinds === "all" ? words.title : words.types[kinds]),
   Body: function NeedsYou({ options: { kinds, show } }) {
-    const query = useNotifications();
+    const query = useBellNotifications();
     const today = useToday();
     return (
       <Loaded query={query} title={copy.app.notifications.loadError} inline className="p-card" loading={<Loading />}>

@@ -4,13 +4,13 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { createQueryClient } from "../api/query-client";
-import { testId } from "../option-lists/fake-api";
-import { UndoProvider } from "../undo/undo";
-import { type FakeDashboardApi, fakeDashboardApi } from "./fake-api";
-import { widgetKinds } from "./kinds";
-import needsYou from "./kinds/needs-you";
-import { WidgetFrame } from "./WidgetFrame";
+import { createQueryClient } from "../../api/query-client";
+import { testId } from "../../option-lists/fake-api";
+import { UndoProvider } from "../../undo/undo";
+import { type FakeDashboardApi, fakeDashboardApi } from "../fake-api";
+import { widgetKinds } from "../kinds";
+import { WidgetFrame } from "../WidgetFrame";
+import needsYou from "./needs-you";
 
 const words = copy.dashboard.kinds.needsYou;
 const inbox = copy.app.notifications;

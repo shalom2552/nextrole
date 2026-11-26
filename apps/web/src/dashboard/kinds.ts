@@ -1,7 +1,7 @@
 import type { Widget } from "@nextrole/shared";
 import type { WidgetKind } from "./kind";
 
-const files = import.meta.glob<WidgetKind>("./kinds/*.tsx", { eager: true, import: "default" });
+const files = import.meta.glob<WidgetKind>(["./kinds/*.tsx", "!./kinds/*.test.tsx"], { eager: true, import: "default" });
 
 export const widgetKinds: readonly WidgetKind[] = Object.values(files);
 

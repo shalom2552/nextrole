@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { copy, isWidgetKind, type Widget } from "@nextrole/shared";
 import { BoxIcon } from "lucide-react";
 import { expect, test } from "vitest";
@@ -53,4 +56,13 @@ test("every kind file has a slug the api takes, once, and its words from the cat
   expect(slugs.every(isWidgetKind)).toBe(true);
   expect(new Set(slugs).size).toBe(slugs.length);
   expect(widgetKinds.every((kind) => kind.words === words[kind.slug])).toBe(true);
+});
+
+test("a test file beside the kinds is not taken as a kind", () => {
+  const files = readdirSync(join(import.meta.dirname, "kinds")).filter((name) => name.endsWith(".tsx"));
+  const kindFiles = files.filter((name) => !name.endsWith(".test.tsx"));
+
+  expect(files.length).toBeGreaterThan(kindFiles.length);
+  expect(widgetKinds).toHaveLength(kindFiles.length);
+  expect(widgetKinds.every((kind) => typeof kind?.slug === "string")).toBe(true);
 });

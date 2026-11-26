@@ -19,6 +19,7 @@ import { testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { createAppRouter } from "../router";
 import { fakeViewsApi } from "../views/fake-api";
+import { answerEmpty } from "./fake-api";
 
 const words = copy.app.notifications;
 const hourMs = 3_600_000;
@@ -44,7 +45,7 @@ const listOf = (notifications: Notification[], counts: Partial<NotificationList>
 
 function serveLists(...answers: (NotificationList | Response)[]) {
   const reads = vi.fn(async (url: string) => {
-    if (!url.startsWith("/api/notifications?")) return Response.json([]);
+    if (!url.startsWith("/api/notifications?")) return answerEmpty(url);
     const answer = answers.length > 1 ? answers.shift() : answers[0];
     return answer instanceof Response ? answer : Response.json(answer);
   });
@@ -75,7 +76,7 @@ const rows = (panel: HTMLElement) => [...panel.querySelectorAll('[data-slot="not
 test("the tabs count every Notification and every unread one, the Unread tab lists unread ones the All list leaves out, and each list says more exist", async () => {
   const counts = { total: 140, unread: 120 };
   const reads = vi.fn(async (url: string) => {
-    if (!url.startsWith("/api/notifications?")) return Response.json([]);
+    if (!url.startsWith("/api/notifications?")) return answerEmpty(url);
     if (url.includes("unread=true")) return Response.json(listOf([followUpDue(1, "Lena Hartmann", false), followUpDue(3, "Noa Cohen", false)], counts));
     return Response.json(listOf([followUpDue(1, "Lena Hartmann", false), followUpDue(2, "Amit Levi", true)], counts));
   });
@@ -120,7 +121,7 @@ test("the inbox shows loading rows under tabs already in place, then a failed lo
     fail = resolve;
   });
   const reads = vi.fn(async (url: string) => {
-    if (!url.startsWith("/api/notifications?")) return Response.json([]);
+    if (!url.startsWith("/api/notifications?")) return answerEmpty(url);
     return reads.mock.calls.filter(([called]) => called.startsWith("/api/notifications?")).length === 1 ? failed : Response.json(listOf([followUpDue(1, "Lena Hartmann", false)]));
   });
   vi.stubGlobal("fetch", reads);
@@ -628,7 +629,7 @@ test("a dismiss the server skipped on the Unread tab, of a row the All list does
     "fetch",
     vi.fn(async (url: string) => {
       if (url === "/api/notifications/state") return Response.json({ data: all, change: null, marked: [] });
-      if (!url.startsWith("/api/notifications?")) return Response.json([]);
+      if (!url.startsWith("/api/notifications?")) return answerEmpty(url);
       return Response.json(url.includes("unread=true") ? listOf([beyond], { total: 101, unread: 1 }) : all);
     }),
   );

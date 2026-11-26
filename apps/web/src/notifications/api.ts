@@ -9,12 +9,18 @@ const unreadKey = [...notificationsKey, "unread"];
 
 const listPath = (unread: boolean) => `/api/notifications?timeZone=${encodeURIComponent(browserTimeZone())}${unread ? "&unread=true" : ""}`;
 
+const readList = () => apiRequest<NotificationList>(listPath(false));
+
 export function useNotifications() {
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: notificationsKey, queryFn: () => apiRequest<NotificationList>(listPath(false)) });
+  const query = useQuery({ queryKey: notificationsKey, queryFn: readList });
   const next = query.data?.next;
   useRefetchAt(typeof next === "string" ? Date.parse(next) : null, () => queryClient.invalidateQueries({ queryKey: notificationsKey }));
   return query;
+}
+
+export function useBellNotifications() {
+  return useQuery({ queryKey: notificationsKey, queryFn: readList, refetchOnMount: false });
 }
 
 export function useUnreadNotifications() {

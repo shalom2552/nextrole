@@ -38,7 +38,7 @@ async function railLinks(browser, path, prefix) {
 }
 
 async function targets(browser) {
-  const list = [];
+  const list = [{ path: "/", label: "/ (Dashboard)" }];
   const logged = await getJson("/api/entities/interactions");
   const linked = (logged.find((record) => record.values.contacts.length && record.values.applications.length) ?? logged[0])?.values;
   for (const type of TYPES) {
@@ -198,9 +198,9 @@ function measure() {
   const ONE_LINE = [
     "[data-slot=list-toolbar]", "button", "a[data-variant]", "[role=tab]", "[data-slot=segmented-control]", "[data-slot=view-tabs]",
     "[data-slot=page-nav-link]", "[data-slot=table-head]", "[data-slot=table-cell]", "[data-slot=stacked-row]", "[data-slot=card-row]",
-    "[data-slot=option-row]", "[data-slot=kanban-column] h2", "[data-slot=kanban-card]",
+    "[data-slot=option-row]", "[data-slot=kanban-column] h2", "[data-slot=kanban-card]", "[data-slot=card-header]",
   ].join(", ");
-  const MAY_WRAP = "[data-slot=record-properties], [data-slot$=-title], [data-slot$=-description], [data-slot=command-item]";
+  const MAY_WRAP = "[data-slot=record-properties], [data-slot$=-title]:not([data-slot=card-title]), [data-slot$=-description], [data-slot=command-item]";
   const lineOwner = (n) => {
     let p = n.parentElement;
     while (p.parentElement && getComputedStyle(p).display === "inline") p = p.parentElement;

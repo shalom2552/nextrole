@@ -31,6 +31,10 @@ export const dashboard = {
     },
   },
 
+  empty: { title: `No ${widget.title.many}`, description: `${capitalized(widget.sentence.many)} you add show here.` },
+
+  loadError: common.loadError(place.title),
+
   sizes: { 1: "Small", 2: "Medium", 3: "Large" },
 
   presets: {
