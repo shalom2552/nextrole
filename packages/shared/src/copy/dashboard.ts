@@ -19,6 +19,8 @@ export const dashboard = {
     twoEven: "Two Even",
   },
 
+  settings: (title: string) => `${title} Settings`,
+
   widgetName: (title: string | undefined) => (title === undefined ? widget.title.one : `${title} ${widget.sentence.one}`),
 
   changes: {

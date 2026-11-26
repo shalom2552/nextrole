@@ -1,0 +1,19 @@
+import type { Widget } from "@nextrole/shared";
+import type { WidgetKind } from "./kind";
+
+const files = import.meta.glob<WidgetKind>("./kinds/*.tsx", { eager: true, import: "default" });
+
+export const widgetKinds: readonly WidgetKind[] = Object.values(files);
+
+export interface ShownWidget {
+  widget: Widget;
+  kind: WidgetKind;
+}
+
+export function shownWidgets(widgets: readonly Widget[], kinds: readonly WidgetKind[] = widgetKinds): ShownWidget[] {
+  const bySlug = new Map(kinds.map((kind) => [kind.slug, kind]));
+  return widgets.flatMap((widget) => {
+    const kind = bySlug.get(widget.kind);
+    return kind ? [{ widget, kind }] : [];
+  });
+}

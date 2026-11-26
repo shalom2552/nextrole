@@ -14,6 +14,7 @@ import {
   PickerError,
   PickerRetry,
   PickerFooterAction,
+  pickerGroup,
   PickerItemName,
   PickerList,
   PickerLoading,
@@ -131,9 +132,6 @@ export function OptionPickerMenu(props: SinglePickerProps & { touch: boolean }) 
   return <PickerMenu {...props} options={list.data ?? []} list={list} />;
 }
 
-const groupLook =
-  "p-0 **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint";
-
 type PickerMenuProps = OptionPickerProps & {
   options: Option[];
   list: ReturnType<typeof useOptionList>;
@@ -222,7 +220,7 @@ function PickerMenu(props: PickerMenuProps) {
           ? groups
               .filter((group) => group.options.length > 0)
               .map((group) => (
-                <CommandGroup key={group.value} heading={group.label} className={groupLook}>
+                <CommandGroup key={group.value} heading={group.label} className={pickerGroup}>
                   {group.options.map(optionItem)}
                 </CommandGroup>
               ))
