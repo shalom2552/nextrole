@@ -14,6 +14,7 @@ export const customFieldDefinitions = pgTable(
     label: text("label").notNull(),
     position: integer("position").notNull(),
     showInTable: boolean("show_in_table").notNull().default(false),
+    showOnCards: boolean("show_on_cards").notNull().default(false),
     kind: text("kind").notNull(),
     settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
     userListId: uuid("user_list_id").references(() => userLists.id),

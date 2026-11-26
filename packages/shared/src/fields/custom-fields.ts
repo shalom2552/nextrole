@@ -61,18 +61,19 @@ export interface CustomFieldBase {
   label: string;
   position: number;
   showInTable: boolean;
+  showOnCards: boolean;
 }
 
 export type CustomFieldDefinition<List extends ListChoice = OptionListRef> = CustomFieldBase & CustomFieldSettings<List>;
 
-export type CustomFieldDraft<List extends ListChoice = OptionListRef> = Pick<CustomFieldBase, "label" | "showInTable"> &
+export type CustomFieldDraft<List extends ListChoice = OptionListRef> = Pick<CustomFieldBase, "label" | "showInTable" | "showOnCards"> &
   CustomFieldSettings<List>;
 
 export const maxCustomFieldLabelLength = 80;
 
 type Errors = Record<string, string>;
 
-const commonKeys = ["label", "kind", "showInTable"];
+const commonKeys = ["label", "kind", "showInTable", "showOnCards"];
 
 const settingKeys: { readonly [K in CustomFieldKind]: readonly string[] } = {
   text: [],
@@ -119,6 +120,21 @@ function setting<T>(
 }
 
 const readBoolean = (value: unknown) => (typeof value === "boolean" ? value : undefined);
+
+const switchKeys = { showInTable: copy.fields.errors.showInTableOnOff, showOnCards: copy.fields.errors.showOnCardsOnOff } as const;
+
+type Switches = Pick<CustomFieldBase, keyof typeof switchKeys>;
+
+function readSwitches(input: Record<string, unknown>, current: Switches | undefined, errors: Errors): Switches | undefined {
+  const read = (key: keyof Switches) => {
+    const value = Object.hasOwn(input, key) ? readBoolean(input[key]) : (current?.[key] ?? false);
+    if (value === undefined) errors[key] = switchKeys[key];
+    return value;
+  };
+  const showInTable = read("showInTable");
+  const showOnCards = read("showOnCards");
+  return showInTable === undefined || showOnCards === undefined ? undefined : { showInTable, showOnCards };
+}
 
 const readBound = (value: unknown) =>
   value === null ? null : typeof value === "number" && Number.isFinite(value) ? value : undefined;
@@ -227,16 +243,15 @@ export function parseCustomFieldCreate(
   if (!isRecord(input)) return { ok: false, message: copy.fields.errors.mustBeObject, errors: {} };
   const errors: Errors = {};
   const label = parseLabel(type, definitions, undefined, input.label, errors);
-  const showInTable = Object.hasOwn(input, "showInTable") ? readBoolean(input.showInTable) : false;
-  if (showInTable === undefined) errors.showInTable = copy.fields.errors.showInTableOnOff;
+  const switches = readSwitches(input, undefined, errors);
   if (!isCustomFieldKind(input.kind)) {
     errors.kind = copy.fields.errors.pickType;
     return failFields(errors);
   }
   checkKeys(input, input.kind, errors);
   const settings = parseSettings(input.kind, input, undefined, errors);
-  if (label === undefined || showInTable === undefined || settings === null) return failFields(errors);
-  return finish({ label, showInTable, ...settings }, errors);
+  if (label === undefined || switches === undefined || settings === null) return failFields(errors);
+  return finish({ label, ...switches, ...settings }, errors);
 }
 
 export function parseCustomFieldPatch(
@@ -250,8 +265,7 @@ export function parseCustomFieldPatch(
   const label = Object.hasOwn(input, "label")
     ? parseLabel(type, definitions, current.id, input.label, errors)
     : current.label;
-  const showInTable = Object.hasOwn(input, "showInTable") ? readBoolean(input.showInTable) : current.showInTable;
-  if (showInTable === undefined) errors.showInTable = copy.fields.errors.showInTableOnOff;
+  const switches = readSwitches(input, current, errors);
   const kind = Object.hasOwn(input, "kind") ? input.kind : current.kind;
   if (!isCustomFieldKind(kind)) {
     errors.kind = copy.fields.errors.pickType;
@@ -259,9 +273,9 @@ export function parseCustomFieldPatch(
   }
   checkKeys(input, kind, errors);
   const settings = parseSettings(kind, input, current, errors);
-  if (label === undefined || showInTable === undefined || settings === null) return failFields(errors);
+  if (label === undefined || switches === undefined || settings === null) return failFields(errors);
   const { id, entityType, position } = current;
-  return finish({ id, entityType, position, label, showInTable, ...settings }, errors);
+  return finish({ id, entityType, position, label, ...switches, ...settings }, errors);
 }
 
 export type ResolvedField = FieldDefinition & { custom: CustomFieldDefinition | null };

@@ -17,8 +17,9 @@ test("the user's own names are quoted, the app's words are not", () => {
 });
 
 test("a field's patch is named by what it changed, with the new value", () => {
-  const founded = { id: "f", entityType: "organizations", label: "Founded", position: 0, showInTable: false, kind: "text" } as CustomFieldDefinition;
+  const founded = { id: "f", entityType: "organizations", label: "Founded", position: 0, showInTable: false, showOnCards: false, kind: "text" } as CustomFieldDefinition;
   const noList = () => undefined;
+  expect(changeLabel.fieldPatched(founded, { ...founded, showOnCards: true }, noList)).toBe(changes.set(fields.settings.showOnCards, "Founded", changes.settingValue.on));
   expect(changeLabel.fieldPatched(founded, { ...founded, kind: "date", time: false }, noList)).toBe(changes.isNow("Founded", fields.types.date));
   expect(changeLabel.fieldPatched(founded, { ...founded, label: "Started" }, noList)).toBe(changes.renamed("Founded", "Started"));
   const tags: CustomFieldDefinition = { ...founded, label: "Tags", kind: "list", list: "locations", several: false };
@@ -57,7 +58,7 @@ test("a bulk change names the value, how many records, and the new value", () =>
 });
 
 test("a field's setting is named with its new value in the user's words", () => {
-  const base = { id: "f", entityType: "organizations", label: "Score", position: 0, showInTable: false } as const;
+  const base = { id: "f", entityType: "organizations", label: "Score", position: 0, showInTable: false, showOnCards: false } as const;
   const noList = () => undefined;
   const score: CustomFieldDefinition = { ...base, kind: "number", min: null, max: 5 };
   expect(changeLabel.fieldPatched(score, { ...score, max: 10 }, noList)).toBe(changes.set(fields.settings.max, "Score", "10"));
@@ -76,7 +77,7 @@ test("a field's setting is named with its new value in the user's words", () => 
 });
 
 test("a field's patch that changes no named setting reads as the field edited", () => {
-  const field: CustomFieldDefinition = { id: "f", entityType: "organizations", label: "Motto", position: 0, showInTable: false, kind: "text" };
+  const field: CustomFieldDefinition = { id: "f", entityType: "organizations", label: "Motto", position: 0, showInTable: false, showOnCards: false, kind: "text" };
 
   expect(changeLabel.fieldPatched(field, { ...field, position: 3 }, () => undefined)).toBe(changes.edited(terms.field, "Motto"));
 });

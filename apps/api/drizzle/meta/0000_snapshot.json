@@ -1,5 +1,5 @@
 {
-  "id": "f7b7c218-b96c-4050-a22e-913dd21b3f02",
+  "id": "b32a75a9-ecac-416e-ba0b-14e65033b028",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1039,6 +1039,13 @@
         },
         "show_in_table": {
           "name": "show_in_table",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "show_on_cards": {
+          "name": "show_on_cards",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

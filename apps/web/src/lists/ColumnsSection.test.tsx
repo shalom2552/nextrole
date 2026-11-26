@@ -7,8 +7,8 @@ import { renderDisplay as renderWith } from "./filter-fixtures";
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const base = { entityType: "organizations" } as const;
 const custom: CustomFieldDefinition[] = [
-  { ...base, position: 0, showInTable: true, id: uuid(1), label: "Headcount", kind: "number", min: null, max: null },
-  { ...base, position: 1, showInTable: false, id: uuid(2), label: "Website", kind: "url" },
+  { ...base, position: 0, showInTable: true, showOnCards: false, id: uuid(1), label: "Headcount", kind: "number", min: null, max: null },
+  { ...base, position: 1, showInTable: false, showOnCards: false, id: uuid(2), label: "Website", kind: "url" },
 ];
 const fields = listFieldsOf(resolveEntityType(organizationType, custom));
 const label = { name: copy.records.fields.name, kind: copy.terms.kind.title.one, location: copy.terms.location.title.one };

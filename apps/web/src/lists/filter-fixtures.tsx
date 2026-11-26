@@ -21,7 +21,7 @@ import type { ListChange } from "./use-list-state";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const stages = uuid(900);
-const base = { entityType: "organizations", position: 0, showInTable: true } as const;
+const base = { entityType: "organizations", position: 0, showInTable: true, showOnCards: false } as const;
 
 export const ids = { headcount: uuid(1), founded: uuid(2), stage: uuid(3), remote: uuid(4), stageList: stages, seed: uuid(901), seriesA: uuid(902) };
 

@@ -1,14 +1,14 @@
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
-import { copy, type EntityType, type FieldDefinition } from "@nextrole/shared";
-import { ChevronRightIcon, Columns3Icon, LockIcon } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { copy, type EntityType, type FieldDefinition, fieldsOnCards } from "@nextrole/shared";
+import { ChevronRightIcon, Columns3Icon, GalleryVerticalEndIcon, LockIcon } from "lucide-react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { IconMark } from "../components/IconMark";
 import { AddRow } from "../components/CardRow";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ruledRow, SortableRows, useSortableRow } from "../components/SortableRows";
-import { type CustomFieldListing, useCustomFields, useReorderCustomFields } from "./api";
+import { type CustomFieldListing, useCustomFields, useReorderCustomFields, useResolvedType } from "./api";
 import { useListTitle } from "../option-lists/api";
 import { NewFieldSheet } from "./NewFieldSheet";
 import { builtInKindText, customKindText } from "./kind-labels";
@@ -21,7 +21,7 @@ export type OpenedField = FieldDefinition | CustomFieldListing;
 
 
 const grid =
-  "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_auto_auto]";
+  "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_auto_auto_auto]";
 const row = cn(ruledRow, "pr-card relative max-md:min-h-linked-row-min max-md:py-0 transition-colors hover:bg-row-hover has-[>button:active]:bg-muted aria-[current=true]:bg-muted");
 const open = "grid grid-cols-subgrid items-center text-left outline-none after:absolute after:inset-0";
 const kindText = "min-w-0 truncate text-help text-muted-foreground";
@@ -29,6 +29,8 @@ const kindText = "min-w-0 truncate text-help text-muted-foreground";
 export function FieldRows({ type, selected, onOpen }: { type: EntityType; selected?: string; onOpen: (field: OpenedField) => void }) {
   const list = useCustomFields(type);
   const reorder = useReorderCustomFields(type);
+  const { type: resolved } = useResolvedType(type);
+  const onCards = useMemo(() => fieldsOnCards(resolved).byDefault, [resolved]);
   const [order, setOrder] = useState<string[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,8 +68,9 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
           {type.fields.map((field) => (
             <li key={field.key} aria-current={field.key === selected || undefined} className={row}>
               <OpenButton label={field.label} kind={builtInKindText(field)} mark={<IconMark label={copy.fields.sheet.builtInLabel} tip={copy.fields.sheet.builtInField} icon={LockIcon} className="relative z-10 size-option-handle" />} onClick={() => onOpen(field)}>
-                <span aria-hidden className="max-md:hidden" />
-                {listPart(field) ? shownInTable : <span aria-hidden className="max-md:hidden" />}
+                {blank}
+                {listPart(field) ? shownInTable : blank}
+                {onCards.has(field.key) ? shownOnCards : blank}
               </OpenButton>
             </li>
           ))}
@@ -76,7 +79,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
           {() => (
             <SortableRows ids={custom.map((field) => field.id)} onMove={move}>
               {custom.map((field) => (
-                <CustomRow key={field.id} field={field} selected={field.id === selected} onOpen={onOpen} />
+                <CustomRow key={field.id} field={field} onCards={onCards.has(field.id)} selected={field.id === selected} onOpen={onOpen} />
               ))}
             </SortableRows>
           )}
@@ -120,9 +123,12 @@ function OpenButton({ label, kind, mark, onClick, children }: { label: string; k
   );
 }
 
-const shownInTable = <IconMark label={copy.fields.rows.shownInTable} icon={Columns3Icon} className="relative z-10 size-option-handle max-md:hidden" />;
+const blank = <span aria-hidden className="max-md:hidden" />;
+const markClass = "relative z-10 size-option-handle max-md:hidden";
+const shownInTable = <IconMark label={copy.fields.rows.shownInTable} icon={Columns3Icon} className={markClass} />;
+const shownOnCards = <IconMark label={copy.fields.rows.shownOnCards} icon={GalleryVerticalEndIcon} className={markClass} />;
 
-function CustomRow({ field, selected, onOpen }: { field: CustomFieldListing; selected: boolean; onOpen: (field: OpenedField) => void }) {
+function CustomRow({ field, onCards, selected, onOpen }: { field: CustomFieldListing; onCards: boolean; selected: boolean; onOpen: (field: OpenedField) => void }) {
   const { rowProps, isDragging, handle } = useSortableRow(field.id, field.label);
   const listTitle = useListTitle();
   return (
@@ -130,7 +136,8 @@ function CustomRow({ field, selected, onOpen }: { field: CustomFieldListing; sel
       <span className="relative z-10">{handle}</span>
       <OpenButton label={field.label} kind={customKindText(field, listTitle)} onClick={() => onOpen(field)}>
         <span className="min-w-0 truncate text-help text-muted-foreground tabular-nums max-md:hidden">{copy.fields.sheet.filled(field.filled)}</span>
-        {field.showInTable ? shownInTable : <span aria-hidden className="max-md:hidden" />}
+        {field.showInTable ? shownInTable : blank}
+        {onCards ? shownOnCards : blank}
       </OpenButton>
     </li>
   );

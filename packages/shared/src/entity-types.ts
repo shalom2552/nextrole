@@ -98,7 +98,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   capabilities: EntityCapabilities;
   duplicate?: { reset: readonly NoInfer<Key>[] };
   subtitleField?: NoInfer<Key>;
-  list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key>; cardFields?: readonly string[] };
+  list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key>; cardFields?: readonly NoInfer<Key>[] };
   atLeastOne?: AtLeastOne<NoInfer<Key>>;
   derived?: Readonly<Partial<Record<NoInfer<Key>, Derive>>>;
 }

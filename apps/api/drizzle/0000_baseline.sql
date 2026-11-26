@@ -95,6 +95,7 @@ CREATE TABLE "custom_field_definitions" (
 	"label" text NOT NULL,
 	"position" integer NOT NULL,
 	"show_in_table" boolean DEFAULT false NOT NULL,
+	"show_on_cards" boolean DEFAULT false NOT NULL,
 	"kind" text NOT NULL,
 	"settings" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"user_list_id" uuid,

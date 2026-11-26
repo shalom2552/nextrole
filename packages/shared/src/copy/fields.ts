@@ -8,6 +8,7 @@ const settings = {
   label: common.name,
   kind: terms.fieldType.title.one,
   showInTable: "Show in Table",
+  showOnCards: "Show on Cards",
   list: list.title.one,
   target: "Links To",
   several: "Allow Multiple",
@@ -35,6 +36,7 @@ export const fields = {
   settings,
   settingDescriptions: {
     showInTable: "Shows as a column unless a view hides it.",
+    showOnCards: "Shows on board cards unless a view chooses its own.",
     several: `Each ${record.sentence.one} can have more than one.`,
     min: "The lowest number allowed. Leave empty for no limit.",
     max: "The highest number allowed. Leave empty for no limit.",
@@ -54,6 +56,7 @@ export const fields = {
     unknownSetting: (key: string) => `Unknown ${field.sentence.one} setting ${quote(key)}.`,
     unknownField: (key: string) => `Unknown ${field.sentence.one} ${quote(key)}.`,
     showInTableOnOff: `${settings.showInTable} must be on or off.`,
+    showOnCardsOnOff: `${settings.showOnCards} must be on or off.`,
     severalOnOff: `${settings.several} must be on or off.`,
     timeOnOff: `${settings.time} must be on or off.`,
     minNumber: `${settings.min} must be a number, or empty.`,
@@ -139,6 +142,7 @@ export const fields = {
     loadError: common.loadError(field.title.many),
     newLabel: `New ${field.title.one}`,
     shownInTable: "Shown in Table",
+    shownOnCards: "Shown on Cards",
   },
 
   boundError: "Enter a number.",

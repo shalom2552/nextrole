@@ -17,6 +17,7 @@ const custom = (id: string, settings: CustomFieldSettings): CustomFieldDefinitio
   label: id,
   position: 0,
   showInTable: false,
+  showOnCards: false,
   ...settings,
 });
 

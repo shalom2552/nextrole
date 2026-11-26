@@ -7,7 +7,7 @@ import { parseEntityValues } from "./entity-values.js";
 const id = (n: number) => `0190a1b2-0000-7000-8000-00000000000${n}`;
 
 const field = (n: number, rest: Partial<CustomFieldDefinition> & Pick<CustomFieldDefinition, "label">) =>
-  ({ id: id(n), entityType: "organizations", position: n, showInTable: false, kind: "text", ...rest }) as CustomFieldDefinition;
+  ({ id: id(n), entityType: "organizations", position: n, showInTable: false, showOnCards: false, kind: "text", ...rest }) as CustomFieldDefinition;
 
 const salary = field(1, { label: "Salary range" });
 const contactNote = field(2, { label: "Salary range", entityType: "contacts" });
@@ -15,21 +15,22 @@ const definitions = [salary, contactNote];
 
 const create = (input: unknown) => parseCustomFieldCreate(organizationType, definitions, input);
 
-test("a create needs only a name and a kind, its name trimmed and NUL dropped; Table starts off and settings take their defaults", () => {
+test("a create needs only a name and a kind, its name trimmed and NUL dropped; Table and Cards start off and settings take their defaults", () => {
   expect(create({ label: "  Work mode ", kind: "text" })).toEqual({
     ok: true,
-    value: { label: "Work mode", showInTable: false, kind: "text" },
+    value: { label: "Work mode", showInTable: false, showOnCards: false, kind: "text" },
   });
   expect(create({ label: `Work${String.fromCharCode(0)} mode`, kind: "text" })).toMatchObject({ ok: true, value: { label: "Work mode" } });
   expect(create({ label: "Applied", kind: "date" })).toEqual({
     ok: true,
-    value: { label: "Applied", showInTable: false, kind: "date", time: false },
+    value: { label: "Applied", showInTable: false, showOnCards: false, kind: "date", time: false },
   });
-  expect(create({ label: "Score", kind: "number", showInTable: true })).toEqual({
+  expect(create({ label: "Score", kind: "number", showInTable: true, showOnCards: true })).toEqual({
     ok: true,
-    value: { label: "Score", showInTable: true, kind: "number", min: null, max: null },
+    value: { label: "Score", showInTable: true, showOnCards: true, kind: "number", min: null, max: null },
   });
 });
+
 
 test("a create refuses a missing name, a long name and an unknown kind", () => {
   expect(create({ kind: "text" })).toMatchObject({ ok: false, errors: { label: expect.any(String) } });
@@ -88,7 +89,7 @@ test("a list field takes a user list id or a new list by name", () => {
 test("a list field needs an option list other than the Palette", () => {
   expect(create({ label: "Mode", kind: "list", list: "locations" })).toEqual({
     ok: true,
-    value: { label: "Mode", showInTable: false, kind: "list", list: "locations", several: false },
+    value: { label: "Mode", showInTable: false, showOnCards: false, kind: "list", list: "locations", several: false },
   });
   expect(create({ label: "Mode", kind: "list", list: "locations", several: true })).toMatchObject({ ok: true, value: { several: true } });
   expect(create({ label: "Mode", kind: "list" })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
@@ -103,7 +104,7 @@ test("a list field needs an option list other than the Palette", () => {
 test("a relation field needs a target record type", () => {
   expect(create({ label: "Referrer", kind: "relation", target: "contacts" })).toEqual({
     ok: true,
-    value: { label: "Referrer", showInTable: false, kind: "relation", target: "contacts", several: false },
+    value: { label: "Referrer", showInTable: false, showOnCards: false, kind: "relation", target: "contacts", several: false },
   });
   expect(create({ label: "Referrer", kind: "relation", target: "nope" })).toMatchObject({
     ok: false,
@@ -115,7 +116,14 @@ const patch = (current: CustomFieldDefinition, input: unknown) => parseCustomFie
 
 test("a patch changes only what it names", () => {
   expect(patch(salary, { showInTable: true })).toEqual({ ok: true, value: { ...salary, showInTable: true } });
+  expect(patch(salary, { showOnCards: true })).toEqual({ ok: true, value: { ...salary, showOnCards: true } });
   expect(patch(salary, {})).toEqual({ ok: true, value: salary });
+});
+
+test("Show in Table and Show on Cards must each be on or off", () => {
+  expect(create({ label: "Score", kind: "text", showOnCards: "yes" })).toMatchObject({ ok: false, errors: { showOnCards: copy.fields.errors.showOnCardsOnOff } });
+  expect(patch(salary, { showOnCards: 1 })).toMatchObject({ ok: false, errors: { showOnCards: copy.fields.errors.showOnCardsOnOff } });
+  expect(patch(salary, { showInTable: null })).toMatchObject({ ok: false, errors: { showInTable: copy.fields.errors.showInTableOnOff } });
 });
 
 test("a field can be renamed to its own name in another case, but not to another field's", () => {
@@ -130,7 +138,7 @@ test("a patch keeps settings of an unchanged kind and resets them for a new kind
   expect(patch(score, { kind: "number" })).toEqual({ ok: true, value: score });
   expect(patch(score, { kind: "text" })).toEqual({
     ok: true,
-    value: { id: score.id, entityType: "organizations", position: 3, label: "Score", showInTable: false, kind: "text" },
+    value: { id: score.id, entityType: "organizations", position: 3, label: "Score", showInTable: false, showOnCards: false, kind: "text" },
   });
   expect(patch(score, { kind: "list" })).toMatchObject({ ok: false, errors: { list: expect.any(String) } });
   expect(patch(score, { time: true })).toMatchObject({ ok: false, errors: { time: copy.fields.errors.unknownSetting("time") } });
@@ -197,7 +205,7 @@ test("a resolved type validates custom values by id, with their range", () => {
 });
 
 test("a salary field has no settings and resolves to the salary kind, parsed as a built-in salary is", () => {
-  expect(create({ label: "Pay", kind: "salary" })).toEqual({ ok: true, value: { label: "Pay", showInTable: false, kind: "salary" } });
+  expect(create({ label: "Pay", kind: "salary" })).toEqual({ ok: true, value: { label: "Pay", showInTable: false, showOnCards: false, kind: "salary" } });
   expect(create({ label: "Pay", kind: "salary", min: 1 })).toMatchObject({ ok: false, errors: { min: copy.fields.errors.unknownSetting("min") } });
   const pay = field(3, { label: "Pay", kind: "salary" });
   const resolved = resolveEntityType(organizationType, [pay]);

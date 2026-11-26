@@ -83,19 +83,19 @@ export interface CustomFieldStore {
   remove: (tx: JournalTx, id: string) => Promise<void>;
 }
 
-const baseKeys = new Set(["id", "entityType", "label", "position", "showInTable", "kind"]);
+const baseKeys = new Set(["id", "entityType", "label", "position", "showInTable", "showOnCards", "kind"]);
 
 function toDefinition(row: Row): CustomFieldDefinition {
-  const { id, entityType, label, position, showInTable, kind, settings } = row;
-  return { id, entityType, label, position, showInTable, kind, ...settings } as CustomFieldDefinition;
+  const { id, entityType, label, position, showInTable, showOnCards, kind, settings } = row;
+  return { id, entityType, label, position, showInTable, showOnCards, kind, ...settings } as CustomFieldDefinition;
 }
 
 function toRow(definition: CustomFieldDefinition<ListChoice>) {
   const settings = Object.fromEntries(Object.entries(definition).filter(([key]) => !baseKeys.has(key)));
-  const { entityType, label, position, showInTable, kind } = definition;
+  const { entityType, label, position, showInTable, showOnCards, kind } = definition;
   const list = definition.kind === "list" ? definition.list : undefined;
   const userListId = typeof list === "string" && !isBuiltInList(list) ? list : null;
-  return { entityType, label, position, showInTable, kind, settings, userListId };
+  return { entityType, label, position, showInTable, showOnCards, kind, settings, userListId };
 }
 
 export async function readDefinitions(

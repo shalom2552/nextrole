@@ -27,10 +27,3 @@ test("a starter list made with its field comes with options", () => {
     }
   }
 });
-
-test("every field a type shows on its cards by default is one of its built-in or starter fields", () => {
-  for (const type of entityTypes) {
-    const keys = [...type.fields, ...starterFields[type.slug]].map((field) => field.key);
-    for (const key of type.list?.cardFields ?? []) expect(keys, `${type.slug} ${key}`).toContain(key);
-  }
-});

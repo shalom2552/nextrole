@@ -68,7 +68,7 @@ test("the direction button says which way the list runs and flips it", async () 
   expect(state().sort).toEqual({ field: "name", direction: "asc" });
 });
 
-const base = { entityType: "organizations", position: 0, showInTable: false, kind: "number", min: null, max: null } as const;
+const base = { entityType: "organizations", position: 0, showInTable: false, showOnCards: false, kind: "number", min: null, max: null } as const;
 const many: CustomFieldDefinition[] = [1, 2, 3, 4, 5].map((n) => ({ ...base, id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, label: `Score ${n}` }));
 
 test("past seven fields the list has a search that finds a field by its name", async () => {

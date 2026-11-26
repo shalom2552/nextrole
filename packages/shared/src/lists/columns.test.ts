@@ -8,8 +8,8 @@ import { defaultListState } from "./state.js";
 
 const base = { entityType: "organizations" } as const;
 const definitions: CustomFieldDefinition[] = [
-  { ...base, position: 0, id: "score", label: "Score", kind: "number", min: null, max: null, showInTable: true },
-  { ...base, position: 1, id: "nickname", label: "Nickname", kind: "text", showInTable: false },
+  { ...base, position: 0, id: "score", label: "Score", kind: "number", min: null, max: null, showInTable: true, showOnCards: false },
+  { ...base, position: 1, id: "nickname", label: "Nickname", kind: "text", showInTable: false, showOnCards: false },
 ];
 const fields = listFieldsOf(resolveEntityType(organizationType, definitions));
 const keys = (shown: readonly { key: string }[]) => shown.map((field) => field.key);

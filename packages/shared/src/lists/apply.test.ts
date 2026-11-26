@@ -13,7 +13,7 @@ import { defaultListState, type ListState, type SortDirection } from "./state.js
 
 const today = "2024-02-01";
 
-const base = { entityType: "organizations", position: 0, showInTable: false } as const;
+const base = { entityType: "organizations", position: 0, showInTable: false, showOnCards: false } as const;
 const definitions: CustomFieldDefinition[] = [
   { ...base, id: "score", label: "Score", kind: "number", min: null, max: null },
   { ...base, id: "founded", label: "Founded", kind: "date", time: false },

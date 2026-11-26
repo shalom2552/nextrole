@@ -48,7 +48,7 @@ function NewFieldView({ type, onCreated }: Pick<NewFieldSheetProps, "type" | "on
   const [errors, setErrors] = useState<{ name?: string; list?: string; form?: string }>({});
 
   async function submit() {
-    const draft = { label, showInTable: false, kind, ...(kind === "list" ? { list, several } : {}), ...(kind === "relation" ? { target, several } : {}) };
+    const draft = { label, showInTable: false, showOnCards: false, kind, ...(kind === "list" ? { list, several } : {}), ...(kind === "relation" ? { target, several } : {}) };
     const checked = parseCustomFieldCreate(type, [], draft);
     if (!checked.ok) {
       setErrors({ name: checked.errors.label, list: checked.errors.list, form: Object.entries(checked.errors).find(([key]) => key !== "label" && key !== "list")?.[1] });

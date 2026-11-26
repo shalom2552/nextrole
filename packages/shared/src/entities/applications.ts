@@ -43,5 +43,5 @@ export const applicationType = defineEntityType({
   capabilities: { taggable: true, linkable: true, inNav: true },
   duplicate: { reset: ["stage", "followUp"] },
   subtitleField: "role",
-  list: { sort: { field: "relevance", direction: "asc" }, kanban: "stage", cardFields: ["applied", "source", "referrer"] },
+  list: { sort: { field: "relevance", direction: "asc" }, kanban: "stage", cardFields: ["applied"] },
 });

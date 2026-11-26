@@ -1,9 +1,8 @@
 import type { EntityType } from "../entity-types.js";
-import { starterFields } from "../fields/starter-fields.js";
-import type { EntitySlug } from "../registry.js";
+import type { ResolvedEntityType } from "../fields/custom-fields.js";
 import { columnFields } from "./columns.js";
 import { isSameKeys, toggleKey } from "./keys.js";
-import type { ListField } from "./fields.js";
+import { boardFields, type ListField, listFieldsOf } from "./fields.js";
 
 export interface CardSetup {
   choices: readonly ListField[];
@@ -18,15 +17,27 @@ function ownLines(type: EntityType, group: string | null): string[] {
   return [...keys].flatMap((key) => key ?? []);
 }
 
+function onCardsByDefault(type: EntityType, field: ListField): boolean {
+  const custom = field.field?.custom;
+  if (custom) return custom.showOnCards;
+  return ownLines(type, null).includes(field.key) || (type.list?.cardFields ?? []).includes(field.key);
+}
+
 export function cardSetup(type: EntityType, fields: readonly ListField[], group: string | null, age?: string): CardSetup {
   const choices = columnFields(fields).filter((field) => field.key !== group && field.key !== age);
   const offered = new Set(choices.filter((field) => !field.title).map((field) => field.key));
   const own = ownLines(type, group).filter((key) => offered.has(key));
-  const wanted = type.list?.cardFields ?? [];
-  const starters = new Set((starterFields[type.slug as EntitySlug] ?? []).filter((field) => wanted.includes(field.key)).map((field) => field.label.toLowerCase()));
-  const byDefault = (field: ListField) =>
-    own.includes(field.key) || (field.field?.custom ? starters.has(field.label.toLowerCase()) : offered.has(field.key) && wanted.includes(field.key));
-  return { choices, own, defaults: choices.filter(byDefault).map((field) => field.key) };
+  const defaults = choices.filter((field) => !field.title && onCardsByDefault(type, field)).map((field) => field.key);
+  return { choices, own, defaults };
+}
+
+export function fieldsOnCards(type: ResolvedEntityType): { offered: ReadonlySet<string>; byDefault: ReadonlySet<string> } {
+  const fields = listFieldsOf(type);
+  const boards = boardFields(fields);
+  const columns = columnFields(fields).filter((field) => boards.some((board) => board.key !== field.key));
+  const offered = columns.filter((field) => !field.title);
+  const byDefault = columns.filter((field) => field.title || onCardsByDefault(type, field));
+  return { offered: new Set(offered.map((field) => field.key)), byDefault: new Set(byDefault.map((field) => field.key)) };
 }
 
 export function shownCardFields(cardFields: readonly string[] | null, setup: CardSetup): readonly string[] {

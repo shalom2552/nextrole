@@ -1,7 +1,7 @@
-import { copy, type CustomFieldKind, customFieldKindLabels, type EntityType, type FieldDefinition, maxCustomFieldLabelLength, customFieldSettingLabels } from "@nextrole/shared";
+import { copy, type CustomFieldKind, customFieldKindLabels, type EntityType, type FieldDefinition, fieldsOnCards, maxCustomFieldLabelLength, customFieldSettingLabels } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, LockIcon, Trash2Icon } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IconMark } from "../components/IconMark";
 import { InlineField } from "../components/InlineField";
@@ -10,7 +10,7 @@ import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
-import { type CustomFieldListing, previewCustomField, useCustomFields, useDeleteCustomField, usePatchCustomField } from "./api";
+import { type CustomFieldListing, previewCustomField, useCustomFields, useDeleteCustomField, usePatchCustomField, useResolvedType } from "./api";
 import { ChoiceField } from "./ChoiceField";
 import { ConvertView } from "./ConvertView";
 import { FieldGoneView } from "./FieldGoneView";
@@ -25,6 +25,8 @@ const dropsValues = (setting: Record<string, unknown>) => "list" in setting || "
 
 function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: CustomFieldListing; onDelete: () => void }) {
   const patch = usePatchCustomField(type);
+  const { type: resolved } = useResolvedType(type);
+  const cardLine = useMemo(() => fieldsOnCards(resolved).offered.has(field.id), [resolved, field.id]);
   const stack = useDialogStack();
   const nameId = useId();
   const typeId = useId();
@@ -92,6 +94,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
         </SettingRow>
         <FieldSettings field={field} onSetting={save} />
         <SwitchRow label={customFieldSettingLabels.showInTable} description={copy.fields.settingDescriptions.showInTable} value={field.showInTable} onSave={(showInTable) => save({ showInTable })} />
+        {cardLine && <SwitchRow label={customFieldSettingLabels.showOnCards} description={copy.fields.settingDescriptions.showOnCards} value={field.showOnCards} onSave={(showOnCards) => save({ showOnCards })} />}
       </RowGroup>
     </DialogViewBody>
   );

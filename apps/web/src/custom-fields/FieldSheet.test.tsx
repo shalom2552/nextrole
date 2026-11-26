@@ -118,6 +118,42 @@ test("the Show in table switch saves at once, without a toast", async () => {
   expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 });
 
+test("the Show on Cards switch sits right under Show in Table and saves at once, without a toast", async () => {
+  const sheet = await openSheet("Salary range");
+
+  const inTable = within(sheet).getByRole("switch", { name: copy.fields.settings.showInTable });
+  const onCards = within(sheet).getByRole("switch", { name: copy.fields.settings.showOnCards });
+  expect(within(sheet).getAllByRole("switch").slice(-2)).toEqual([inTable, onCards]);
+  expect(within(sheet).getByText(copy.fields.settingDescriptions.showOnCards)).toBeDefined();
+  fireEvent.click(onCards);
+
+  await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ showOnCards: true })]));
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
+  const row = screen.getByRole("button", { name: "Salary range", hidden: true }).closest("li") as HTMLElement;
+  expect(await within(row).findByRole("img", { name: copy.fields.rows.shownOnCards, hidden: true })).toBeDefined();
+});
+
+test("Show on Cards is left out where the field can never be a card line: the only field a board can be grouped by", async () => {
+  vi.stubGlobal(
+    "fetch",
+    fakeCustomFieldsApi([testCustomField(0, { entityType: "organizations", label: "Tier", kind: "list", list: "locations", several: false })], options.fetch).fetch,
+  );
+  const lone = { ...organizations, fields: organizations.fields.filter((field) => field.kind !== "singleOption") };
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <CustomFieldSheet type={lone} fieldId={testId(900)} onClose={() => {}} /> }), history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+
+  expect(await screen.findByRole("switch", { name: copy.fields.settings.showInTable })).toBeDefined();
+  expect(screen.queryByRole("switch", { name: copy.fields.settings.showOnCards })).toBeNull();
+});
+
 test("deleting a field with values does not ask, since Undo brings back the field and its values: it closes the sheet and offers Undo", async () => {
   const sheet = await openSheet("Salary range");
 

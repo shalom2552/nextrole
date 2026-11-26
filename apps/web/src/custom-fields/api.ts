@@ -19,7 +19,7 @@ import { useUndoableMutation } from "../undo/undo";
 
 export type CustomFieldListing = CustomFieldDefinition & { filled: number };
 
-export type CustomFieldPatch = Partial<Pick<CustomFieldDefinition, "label" | "showInTable">> & Record<string, unknown>;
+export type CustomFieldPatch = Partial<Pick<CustomFieldDefinition, "label" | "showInTable" | "showOnCards">> & Record<string, unknown>;
 
 const noDefinitions: readonly CustomFieldListing[] = [];
 

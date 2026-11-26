@@ -21,7 +21,7 @@ const context: ListContext = {
 };
 
 function customFields(entityType: (typeof entityTypes)[number]["slug"]): CustomFieldDefinition[] {
-  const base = { entityType, position: 0, showInTable: true };
+  const base = { entityType, position: 0, showInTable: true, showOnCards: false };
   return customFieldKinds.flatMap((kind, index): CustomFieldDefinition[] => {
     const field = { ...base, id: uuid(index * 2 + 1), label: `Custom ${kind}` };
     const other = { ...base, id: uuid(index * 2 + 2), label: `Custom ${kind} 2` };

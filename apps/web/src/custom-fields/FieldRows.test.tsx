@@ -20,7 +20,7 @@ beforeEach(() => {
     [
       { ...testCustomField(0, { entityType: "organizations", label: "Salary range", kind: "text" }), filled: 4 },
       testCustomField(1, { entityType: "organizations", label: "Excitement", kind: "number", min: null, max: null, showInTable: true }),
-      testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false }),
+      testCustomField(3, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false, showInTable: true, showOnCards: true }),
       testCustomField(2, { entityType: "contacts", label: "Birthday", kind: "date", time: false }),
     ],
     options.fetch,
@@ -68,6 +68,19 @@ test("a row shows its kind, filled count and a quiet column icon", async () => {
   expect(within(salary as HTMLElement).queryByRole("img", { name: copy.fields.rows.shownInTable })).toBeNull();
   expect(within(excitement as HTMLElement).getByRole("img", { name: copy.fields.rows.shownInTable })).toBeDefined();
   expect(within(workMode as HTMLElement).getByText(copy.fields.kindWith(copy.fields.types.list, copy.terms.location.title.many))).toBeDefined();
+});
+
+test("a row shows a card icon after the column icon when it is on cards by default: built-in lines by the type, custom fields by Show on Cards", async () => {
+  await renderRows();
+
+  const items = screen.getAllByRole("listitem").filter((item) => item.tagName === "LI") as HTMLElement[];
+  const onCards = (item: HTMLElement) => within(item).queryByRole("img", { name: copy.fields.rows.shownOnCards }) !== null;
+  expect(items.map(onCards)).toEqual([true, true, true, false, false, false, true]);
+  const [name, , , , , , workMode] = items;
+  for (const item of [name, workMode] as HTMLElement[]) {
+    const marks = within(item).getAllByRole("img").map((mark) => mark.getAttribute("aria-label"));
+    expect(marks.slice(-2)).toEqual([copy.fields.rows.shownInTable, copy.fields.rows.shownOnCards]);
+  }
 });
 
 test("built-in rows name their kind, a list with its list", async () => {

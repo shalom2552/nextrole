@@ -66,7 +66,7 @@ test("create puts a field last in its type and returns it with a zero filled cou
   const second = await create("organizations", "Stage", { kind: "number", min: 1 });
   const other = await create("contacts", "Nickname");
   expect([first.position, second.position, other.position]).toEqual([0, 1, 0]);
-  expect(second).toMatchObject({ entityType: "organizations", kind: "number", min: 1, max: null, showInTable: false, filled: 0 });
+  expect(second).toMatchObject({ entityType: "organizations", kind: "number", min: 1, max: null, showInTable: false, showOnCards: false, filled: 0 });
 });
 
 test("create is refused with errors by key", async () => {
@@ -102,11 +102,12 @@ test("a checkbox counts as filled only when checked", async () => {
   expect(field).toMatchObject({ id: remote.id, filled: 1 });
 });
 
-test("patch changes label, settings and showInTable", async () => {
+test("patch changes label, settings, showInTable and showOnCards", async () => {
   const field = await create("organizations", "Score", { kind: "number" });
-  const patched = await inject("PATCH", `/api/custom-fields/${field.id}`, { label: "Rating", max: 5, showInTable: true });
+  const patched = await inject("PATCH", `/api/custom-fields/${field.id}`, { label: "Rating", max: 5, showInTable: true, showOnCards: true });
   expect(patched.statusCode).toBe(200);
-  expect(patched.json().data).toMatchObject({ label: "Rating", max: 5, showInTable: true, kind: "number" });
+  expect(patched.json().data).toMatchObject({ label: "Rating", max: 5, showInTable: true, showOnCards: true, kind: "number" });
+  expect((await inject("PATCH", `/api/custom-fields/${field.id}`, { showOnCards: "on" })).json().errors).toEqual({ showOnCards: copy.fields.errors.showOnCardsOnOff });
   expect((await inject("PATCH", `/api/custom-fields/${field.id}`, { label: "" })).statusCode).toBe(400);
   expect((await inject("PATCH", "/api/custom-fields/nope", { label: "x" })).statusCode).toBe(404);
 });
@@ -252,6 +253,17 @@ test("a rename of a field whose saved settings came back from jsonb converts not
   const renamed = await inject("PATCH", `/api/custom-fields/${score.id}`, { label: "Rating" });
   expect(renamed.statusCode).toBe(200);
   expect((await customOf(odd.id)).custom).toEqual({ [score.id]: 50 });
+});
+
+test("Show on Cards turns on as one change named for it, and undo turns it off", async () => {
+  const score = await create("organizations", "Score");
+  const patched = await inject("PATCH", `/api/custom-fields/${score.id}`, { showOnCards: true });
+  expect(patched.statusCode).toBe(200);
+  expect(patched.json().change.label).toBe(copy.changes.set(copy.fields.settings.showOnCards, "Score", copy.changes.settingValue.on));
+  expect((await inject("GET", "/api/custom-fields?entityType=organizations")).json()[0]).toMatchObject({ showOnCards: true, showInTable: false });
+  expect((await inject("POST", `/api/changes/${patched.json().change.id}/undo`)).statusCode).toBe(200);
+  expect((await inject("GET", "/api/custom-fields?entityType=organizations")).json()[0]).toMatchObject({ showOnCards: false });
+  expect((await inject("PATCH", `/api/custom-fields/${score.id}`, { showOnCards: false })).json().change).toBeNull();
 });
 
 test("a PATCH that changes nothing writes no change", async () => {

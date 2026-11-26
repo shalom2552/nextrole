@@ -226,7 +226,7 @@ async function main() {
     website: contactStarter.field(names.website),
     howWeMet: contactStarter.list(names.howWeMet),
     introducedBy: contactStarter.field(names.introducedBy),
-    rating: await field("contacts", { label: "Closeness", kind: "number", min: 1, max: 5 }),
+    rating: await field("contacts", { label: "Closeness", kind: "number", min: 1, max: 5, showOnCards: true }),
     wouldRefer: await field("contacts", { label: "Would Refer Me", kind: "checkbox" }),
     coffeeChat: await field("contacts", { label: "Coffee Chat", kind: "date", time: true }),
   };
