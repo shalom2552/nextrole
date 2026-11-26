@@ -4,7 +4,7 @@ import { boardGroup, canBeBoard, type ListField, openingSort } from "./fields.js
 import { filterMatcher, type ListFilter } from "./filters.js";
 import { groupRecords, type ListGroup, noneGroupKey } from "./groups.js";
 import { inOrder } from "./keys.js";
-import type { ListContext, SortKey } from "./kinds.js";
+import { collator, type ListContext, type SortKey } from "./kinds.js";
 import { isSameSetting, type ListSort, type ListState } from "./state.js";
 
 export interface ListResult {
@@ -12,8 +12,6 @@ export interface ListResult {
   records: readonly EntityRecord[];
   groups: readonly ListGroup[];
 }
-
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 const unaccented: Record<string, string> = { æ: "ae", œ: "oe", ø: "o", ł: "l", đ: "d", ð: "d", þ: "th", ß: "ss", ı: "i", ħ: "h" };
 
@@ -28,13 +26,13 @@ const fold = (text: string) =>
 
 const titleOf = (fields: readonly ListField[]) => fields.find((field) => field.title);
 
-const haystacks = new WeakMap<ListContext, WeakMap<readonly ListField[], WeakMap<EntityRecord, string>>>();
+const haystacks = new WeakMap<ListContext["options"], WeakMap<readonly ListField[], WeakMap<EntityRecord, string>>>();
 
 function haystackOf(record: EntityRecord, fields: readonly ListField[], context: ListContext): string {
-  let byFields = haystacks.get(context);
+  let byFields = haystacks.get(context.options);
   if (!byFields) {
     byFields = new WeakMap();
-    haystacks.set(context, byFields);
+    haystacks.set(context.options, byFields);
   }
   let byRecord = byFields.get(fields);
   if (!byRecord) {
@@ -95,7 +93,7 @@ function cleanFilter(filter: ListFilter, field: ListField | undefined, context: 
   const offered = new Set(field.options(context).map((option) => option.id));
   const ids = filter.ids.filter((id) => offered.has(id));
   if (ids.length === filter.ids.length) return filter;
-  return ids.length > 0 ? { ...filter, ids } : null;
+  return ids.length > 0 || filter.empty ? { ...filter, ids } : null;
 }
 
 export function resolveListState(state: ListState, fields: readonly ListField[], context: ListContext): ListState {

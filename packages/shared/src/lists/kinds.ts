@@ -10,8 +10,15 @@ import { type FilterType, localDay } from "./filters.js";
 import type { SortDirection } from "./state.js";
 import { lists } from "../copy/lists.js";
 
+export interface FilterChoice {
+  id: string;
+  name: string;
+  color?: string;
+}
+
 export interface ListContext {
   options: (list: OptionListRef) => readonly Option[];
+  linked: (field: string) => readonly FilterChoice[];
 }
 
 export interface ListGrouping {
@@ -38,10 +45,12 @@ interface ListKind<K extends DeclaredFieldKind> {
   filter: FilterType | null;
   filterValue?: Reader<K, unknown>;
   filterHint?: string;
-  options?: (field: FieldOfKind<K>, context: ListContext) => readonly Option[];
+  options?: (field: FieldOfKind<K>, context: ListContext) => readonly FilterChoice[];
   grouping: ((field: FieldOfKind<K>) => ListGrouping) | null;
   column: boolean;
 }
+
+export const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
@@ -83,6 +92,35 @@ const byFixedValue = (field: FieldOfKind<"fixedOption">): ListGrouping => ({
     const value = record.values[field.key];
     return fixedValueOf(fixedListOf(field.fixedList), value) ? [value as string] : [];
   },
+  noneLabel: noValueOf(field),
+  dropValue: null,
+});
+
+const byName = (a: FilterChoice, b: FilterChoice) => collator.compare(a.name, b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+export function linkedRecordsOf(records: readonly EntityRecord[]): ListContext["linked"] {
+  const byField = new Map<string, readonly FilterChoice[]>();
+  return (field) => {
+    const known = byField.get(field);
+    if (known) return known;
+    const named = new Map<string, FilterChoice>();
+    for (const record of records)
+      for (const id of ids(record.values[field])) {
+        const related = record.related?.[id];
+        if (related && !named.has(id)) named.set(id, { id, name: related.oneLine });
+      }
+    const linked = [...named.values()].toSorted(byName);
+    byField.set(field, linked);
+    return linked;
+  };
+}
+
+const byRecord = (field: FieldOfKind<"relation">): ListGrouping => ({
+  groups: (_context, records, sorted) => {
+    const linked = linkedRecordsOf(records)(field.key).map((choice) => ({ key: choice.id, label: choice.name }));
+    return sorted === "desc" ? linked.toReversed() : linked;
+  },
+  keysOf: (record) => ids(record.values[field.key]),
   noneLabel: noValueOf(field),
   dropValue: null,
 });
@@ -176,8 +214,9 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
         .join("\n"),
     sortKey: (value, _field, record) => textKey(typeof value === "string" ? record.related?.[value]?.oneLine : null),
     sortable: (field) => !field.several,
-    filter: null,
-    grouping: null,
+    filter: "options",
+    options: (field, context) => context.linked(field.key),
+    grouping: byRecord,
     column: true,
   },
   salary: { text: null, sortKey: yearlySalary, filter: "number", filterValue: yearlySalary, filterHint: lists.filter.salaryHint, grouping: null, column: true },

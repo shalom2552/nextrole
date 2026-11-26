@@ -30,7 +30,7 @@ const lists: Record<string, Option[]> = {
   locations: [option("l-zurich", "Zürich", 0)],
   sectors: [option("s-health", "Healthcare", 0), option("s-fin", "Fintech", 1)],
 };
-const context: ListContext = { options: (list) => lists[list] ?? [] };
+const context: ListContext = { options: (list) => lists[list] ?? [], linked: () => [] };
 
 let next = 0;
 function record(name: string, values: Record<string, unknown> = {}): EntityRecord {

@@ -1,4 +1,4 @@
-import { copy, type ListFilter } from "@nextrole/shared";
+import { copy, type FilterOf, type ListFilter } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { FilterChips } from "./FilterChips";
@@ -75,6 +75,17 @@ test.each<[string, ListFilter, string]>([
   ["on or before days ago", { ...founded, op: "between", from: null, to: { days: -3 } }, words.onOrBefore(words.daysAgo(3))],
 ])("a date filter reads %s", async (_name, filter, condition) => {
   expect(await chipText(filter)).toBe(`Founded: ${condition}`);
+});
+
+test.each<[string, Omit<FilterOf<"options">, "field" | "type">, string]>([
+  ["is not some options", { ids: [ids.seed], not: true }, words.not("Seed")],
+  ["is empty", { ids: [], empty: true }, copy.lists.state.noValue("Stage")],
+  ["is an option or empty", { ids: [ids.seed], empty: true }, `${copy.lists.state.noValue("Stage")}, Seed`],
+  ["is not empty", { ids: [], empty: true, not: true }, words.notEmpty],
+  ["is neither an option nor empty", { ids: [ids.seed], empty: true, not: true }, words.not(`${copy.lists.state.noValue("Stage")}, Seed`)],
+])("a list filter reads %s", async (_name, condition, text) => {
+  renderChips([{ field: ids.stage, type: "options", ...condition }]);
+  expect((await screen.findByRole("button", { name: /^Stage:/ })).textContent).toBe(`Stage: ${text}`);
 });
 
 test("a small decimal shows every digit typed, where a table cell would round it to 0", async () => {

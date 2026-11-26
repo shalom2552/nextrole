@@ -65,6 +65,12 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(values.some((value) => value.contacts.length + value.applications.length + value.organizations.length > 1)).toBe(true);
   expect(values.some((value) => value.applications.length > 0)).toBe(true);
   expect(values.some((value) => value.organizations.length > 0)).toBe(true);
+  const interactionViews = (await testApp.app.inject({ url: "/api/views?entityType=interactions" })).json<{ name: string; state: unknown }[]>();
+  expect(interactionViews.find((view) => view.name === "About an Application, by Contact")?.state).toMatchObject({
+    filters: [{ field: "applications", type: "options", ids: [], empty: true, not: true }],
+    group: "contacts",
+  });
+  expect(values.some((value) => value.applications.length > 0 && value.contacts.length > 0)).toBe(true);
 
   type Followed = { values: { waiting: string | null; lastContact?: string | null; followUp: { at: string; timed: boolean; note: string | null } | null } };
   const records = {

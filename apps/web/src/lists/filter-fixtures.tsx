@@ -23,7 +23,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const stages = uuid(900);
 const base = { entityType: "organizations", position: 0, showInTable: true, showOnCards: false } as const;
 
-export const ids = { headcount: uuid(1), founded: uuid(2), stage: uuid(3), remote: uuid(4), stageList: stages, seed: uuid(901), seriesA: uuid(902) };
+export const ids = { headcount: uuid(1), founded: uuid(2), stage: uuid(3), remote: uuid(4), referrer: uuid(10), stageList: stages, seed: uuid(901), seriesA: uuid(902), dana: uuid(801), eli: uuid(802) };
 
 const custom: CustomFieldDefinition[] = [
   { ...base, id: ids.headcount, label: "Headcount", kind: "number", min: null, max: null },
@@ -49,26 +49,28 @@ export const context: ListContext = {
           { id: ids.seriesA, name: "Series A", position: 1, color: "gray", extras: {} },
         ]
       : [],
+  linked: () => [],
 };
 
 interface HarnessProps {
   view: (controls: ListControls) => ReactElement;
   initial: ListState;
   listFields: readonly ListField[];
+  listContext: ListContext;
   onState: (state: ListState) => void;
 }
 
-function Harness({ view, initial, listFields, onState }: HarnessProps) {
+function Harness({ view, initial, listFields, listContext, onState }: HarnessProps) {
   const [state, setState] = useState(initial);
   onState(state);
   const onChange = (change: ListChange) =>
     setState((current) => ({ ...current, ...(typeof change === "function" ? change(current) : change) }));
-  return view({ fields: listFields, state, onChange, context });
+  return view({ fields: listFields, state, onChange, context: listContext });
 }
 
-function renderState(view: HarnessProps["view"], initial: ListState, listFields: readonly ListField[]) {
+function renderState(view: HarnessProps["view"], initial: ListState, listFields: readonly ListField[], listContext = context) {
   let latest = initial;
-  const component = () => <Harness view={view} initial={initial} listFields={listFields} onState={(state) => (latest = state)} />;
+  const component = () => <Harness view={view} initial={initial} listFields={listFields} listContext={listContext} onState={(state) => (latest = state)} />;
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -80,10 +82,25 @@ function renderState(view: HarnessProps["view"], initial: ListState, listFields:
   return () => latest;
 }
 
-export function renderControls(view: HarnessProps["view"], filters: ListFilter[] = [], listFields: readonly ListField[] = fields) {
-  const state = renderState(view, { ...defaultListState(organizationType), filters }, listFields);
+export function renderControls(view: HarnessProps["view"], filters: ListFilter[] = [], listFields: readonly ListField[] = fields, listContext = context) {
+  const state = renderState(view, { ...defaultListState(organizationType), filters }, listFields, listContext);
   return { filters: () => state().filters };
 }
+
+export const relationFields = listFieldsOf(
+  resolveEntityType(organizationType, [{ ...base, id: ids.referrer, label: "Referrer", kind: "relation", target: "contacts", several: false }]),
+);
+
+export const relationContext: ListContext = {
+  ...context,
+  linked: (field) =>
+    field === ids.referrer
+      ? [
+          { id: ids.dana, name: "Dana Cole" },
+          { id: ids.eli, name: "Eli Brandt" },
+        ]
+      : [],
+};
 
 export const builtInFields = listFieldsOf(resolveEntityType(organizationType, []));
 export const nextControl = "Next control";

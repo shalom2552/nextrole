@@ -90,7 +90,7 @@ const noFields: readonly ListField[] = [];
 
 const noKeys: readonly string[] = [];
 
-const noContext: ListContext = { options: () => [] };
+const noContext: ListContext = { options: () => [], linked: () => [] };
 
 const rowId = (record: EntityRecord) => record.id;
 
@@ -121,15 +121,16 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   );
   const definitionOf = useListDefinitionOf();
   const listContext = data?.context;
+  const listOptions = listContext?.options;
   const optionSource = useMemo(
     () =>
-      listContext &&
+      listOptions &&
       ((list: OptionListRef): OptionSource => ({
         definition: definitionOf(list),
-        options: { data: listContext.options(list), error: null, isFetching: false },
+        options: { data: listOptions(list), error: null, isFetching: false },
         hexOf: (color) => colorOf(list, color),
       })),
-    [listContext, definitionOf, colorOf],
+    [listOptions, definitionOf, colorOf],
   );
   const fields = data?.fields;
   const daySort = deferredState?.sort.field;
@@ -171,7 +172,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on what `identify` reads, not on it.
   const name = useMemo(
     () => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""),
-    [type, identify === undefined, listContext],
+    [type, identify === undefined, listOptions],
   );
   const picked = useMemo(() => {
     const byId = new Map(data?.records.map((record) => [record.id, record]));

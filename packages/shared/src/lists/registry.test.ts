@@ -6,14 +6,15 @@ import { entityTypes } from "../registry.js";
 import { applyListState } from "./apply.js";
 import { type ListField, listFieldsOf } from "./fields.js";
 import type { FilterType, ListFilter } from "./filters.js";
-import type { ListContext } from "./kinds.js";
+import { type ListContext, linkedRecordsOf } from "./kinds.js";
 import { defaultListState, parseListState } from "./state.js";
 
 const today = "2024-02-01";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const list = uuid(900);
-const context: ListContext = {
+const optionsContext: ListContext = {
+  linked: () => [],
   options: () => [
     { id: uuid(901), name: "First", position: 0, color: "gray", extras: {} },
     { id: uuid(902), name: "Second", position: 1, color: "gray", extras: {} },
@@ -84,7 +85,7 @@ function sampleOf(field: ResolvedField, n: 0 | 1): unknown {
 const sampleFilter: { [T in FilterType]: (field: string) => ListFilter } = {
   number: (field) => ({ field, type: "number", op: "between", from: 0, to: 1 }),
   date: (field) => ({ field, type: "date", op: "before", date: "2024-01-02" }),
-  options: (field) => ({ field, type: "options", ids: [uuid(901)] }),
+  options: (field) => ({ field, type: "options", ids: [uuid(901), uuid(801)] }),
   checkbox: (field) => ({ field, type: "checkbox", checked: true }),
   fixed: (field) => ({ field, type: "fixed", values: [...new Set(fixedLists.flatMap((fixed) => fixed.values.map((entry) => entry.value)))] }),
 };
@@ -104,6 +105,7 @@ describe.each(entityTypes)("$slug", (entityType) => {
     values: Object.fromEntries(type.fields.map((field) => [field.key, n === 2 ? null : sampleOf(field, n)])),
     related: { [uuid(801)]: { id: uuid(801), title: "Dana", oneLine: "Dana" }, [uuid(802)]: { id: uuid(802), title: "Eli", oneLine: "Eli" } },
   }));
+  const context: ListContext = { ...optionsContext, linked: linkedRecordsOf(records) };
 
   test("every searchable key has text", () => {
     for (const key of type.searchable) expect(fields.find((field) => field.key === key)?.text, key).toBeTypeOf("function");
@@ -148,7 +150,7 @@ describe.each(entityTypes)("$slug", (entityType) => {
 
   test("applyListState groups by every groupable field, every record in a group, counted once, the empty record in the last group", () => {
     const groupable = fields.filter((field) => field.grouping && field.field);
-    for (const field of groupable) expect(["checkbox", "singleOption", "multiOption", "fixedOption", "date", "followUp"], field.key).toContain(field.field?.kind);
+    for (const field of groupable) expect(["checkbox", "singleOption", "multiOption", "fixedOption", "date", "followUp", "relation"], field.key).toContain(field.field?.kind);
     for (const field of groupable) {
       const { groups, records: shown } = applyListState(records, { ...defaultListState(type), group: field.key }, fields, context, today);
       expect(new Set(groups.flatMap((group) => group.rows.map((row) => row.id))), field.key).toEqual(new Set(records.map((record) => record.id)));

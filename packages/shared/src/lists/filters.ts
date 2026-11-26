@@ -24,7 +24,7 @@ export type ListFilter =
   | ({ field: string; type: "number"; op: "between" } & FilterRange<number>)
   | { field: string; type: "date"; op: Exclude<DateFilterOp, "between">; date: FilterDay }
   | ({ field: string; type: "date"; op: "between" } & FilterRange<FilterDay>)
-  | { field: string; type: "options"; ids: readonly string[] }
+  | { field: string; type: "options"; ids: readonly string[]; not?: true; empty?: true }
   | { field: string; type: "fixed"; values: readonly string[] }
   | { field: string; type: "checkbox"; checked: boolean };
 
@@ -169,13 +169,23 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
   },
   options: {
     read: (input, field) => {
-      const { ids } = input;
-      const valid = Array.isArray(ids) && ids.length > 0 && ids.every(isUuid) && new Set(ids).size === ids.length;
-      return holdsOnly(input, ["field", "type", "ids"]) && valid ? { field, type: "options", ids } : null;
+      const { ids, not, empty } = input;
+      const flags = (["not", "empty"] as const).filter((flag) => Object.hasOwn(input, flag));
+      const valid =
+        Array.isArray(ids) &&
+        (ids.length > 0 || empty === true) &&
+        ids.every(isUuid) &&
+        new Set(ids).size === ids.length &&
+        flags.every((flag) => input[flag] === true);
+      return holdsOnly(input, ["field", "type", "ids", ...flags]) && valid ? { field, type: "options", ids, ...(not === true && { not }), ...(empty === true && { empty }) } : null;
     },
-    matcher: (filter) => (value) => {
-      const held: unknown[] = Array.isArray(value) ? value : [value];
-      return held.some((id) => typeof id === "string" && filter.ids.includes(id));
+    matcher: (filter) => {
+      const chosen = new Set(filter.ids);
+      return (value) => {
+        const held = (Array.isArray(value) ? value : [value]).filter((id): id is string => typeof id === "string" && id !== "");
+        const hit = held.some((id) => chosen.has(id)) || (filter.empty === true && held.length === 0);
+        return hit !== (filter.not === true);
+      };
     },
   },
   fixed: {

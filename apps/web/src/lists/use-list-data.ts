@@ -4,6 +4,7 @@ import {
   isBuiltInList,
   type ListContext,
   type ListField,
+  linkedRecordsOf,
   listFieldsOf,
   type Option,
   type OptionListRef,
@@ -31,17 +32,19 @@ function listRefsOf(type: ResolvedEntityType): OptionListRef[] {
   return [...new Set(refs)];
 }
 
-function useListContext(refs: readonly OptionListRef[], lists: readonly (readonly Option[] | undefined)[]): ListContext {
+function useListOptions(refs: readonly OptionListRef[], lists: readonly (readonly Option[] | undefined)[]): ListContext["options"] {
   const build = () => {
     const byRef = new Map(refs.map((ref, index) => [ref, lists[index] ?? noOptions]));
-    return { refs, lists, context: { options: (list: OptionListRef) => byRef.get(list) ?? noOptions } };
+    return { refs, lists, options: (list: OptionListRef) => byRef.get(list) ?? noOptions };
   };
   const [built, setBuilt] = useState(build);
-  if (built.refs === refs && built.lists.length === lists.length && built.lists.every((list, index) => list === lists[index])) return built.context;
+  if (built.refs === refs && built.lists.length === lists.length && built.lists.every((list, index) => list === lists[index])) return built.options;
   const next = build();
   setBuilt(next);
-  return next.context;
+  return next.options;
 }
+
+const noRecords: readonly EntityRecord[] = [];
 
 export type ListShape = Pick<ListData, "type" | "fields">;
 
@@ -54,10 +57,11 @@ export function useListData(builtIn: EntityType): LoadingQuery<ListData> & { sha
     [refs],
   );
   const lists = useOptionLists(listDefinitions);
-  const context = useListContext(
+  const options = useListOptions(
     refs,
     lists.map((list) => list.data),
   );
+  const context = useMemo(() => ({ options, linked: linkedRecordsOf(records.data ?? noRecords) }), [options, records.data]);
   const fields = useMemo(() => listFieldsOf(type), [type]);
   const loaded = allLoaded<unknown>([records, definitions, ...lists]);
   const ready = loaded.data !== undefined;

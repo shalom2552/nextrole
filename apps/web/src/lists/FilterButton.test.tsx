@@ -1,9 +1,9 @@
-import { copy, type ListFilter, paletteList, relativeDaysMax } from "@nextrole/shared";
+import { applicationType, copy, type ListFilter, listFieldsOf, paletteList, relativeDaysMax, resolveEntityType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { fakeOptionListsApi } from "../option-lists/fake-api";
 import { FilterButton } from "./FilterButton";
-import { fields, ids, manyFields, renderControls } from "./filter-fixtures";
+import { fields, ids, manyFields, relationContext, relationFields, renderControls } from "./filter-fixtures";
 
 const desktopWidth = window.innerWidth;
 
@@ -12,9 +12,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderMenu(filters: Parameters<typeof renderControls>[1] = [], listFields = fields) {
+function renderMenu(filters: Parameters<typeof renderControls>[1] = [], listFields = fields, listContext?: Parameters<typeof renderControls>[3]) {
   const touch = window.innerWidth < 768;
-  return renderControls((controls) => <FilterButton {...controls} touch={touch} disabled={false} />, filters, listFields);
+  return renderControls((controls) => <FilterButton {...controls} touch={touch} disabled={false} />, filters, listFields, listContext);
 }
 
 async function openField(label: string) {
@@ -54,7 +54,8 @@ test("each kind of field opens its own editor", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
   fireEvent.click(await screen.findByRole("option", { name: "Stage" }));
-  expect(within(screen.getByRole("listbox", { name: "Stage" })).getAllByRole("option").map((row) => row.textContent)).toEqual(["Seed", "Series A"]);
+  expect(within(screen.getByRole("listbox", { name: "Stage" })).getAllByRole("option").map((row) => row.textContent)).toEqual([copy.lists.state.noValue("Stage"), "Seed", "Series A"]);
+  expect(within(condition()).getAllByRole("radio").map((radio) => radio.textContent)).toEqual([copy.lists.filter.is, copy.lists.filter.isNot]);
 
   fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
   fireEvent.click(await screen.findByRole("option", { name: "Remote" }));
@@ -406,6 +407,56 @@ test("options are any of, two quick taps both land, and unchecking the last remo
   expect(list.filters()).toEqual([]);
 });
 
+test("Is Not keeps the records without the chosen options, and No <Field> those with none, each change landing at once", async () => {
+  const list = renderMenu();
+  await openField("Stage");
+  const none = screen.getByRole("option", { name: copy.lists.state.noValue("Stage") });
+  choose(copy.lists.filter.isNot);
+  expect(list.filters()).toEqual([]);
+
+  fireEvent.click(screen.getByRole("option", { name: "Seed" }));
+  expect(list.filters()).toEqual([{ field: ids.stage, type: "options", ids: [ids.seed], not: true }]);
+  fireEvent.click(none);
+  expect(list.filters()).toEqual([{ field: ids.stage, type: "options", ids: [ids.seed], not: true, empty: true }]);
+  expect(none.getAttribute("aria-checked")).toBe("true");
+
+  choose(copy.lists.filter.is);
+  expect(list.filters()).toEqual([{ field: ids.stage, type: "options", ids: [ids.seed], empty: true }]);
+  fireEvent.click(screen.getByRole("option", { name: "Seed" }));
+  expect(list.filters()).toEqual([{ field: ids.stage, type: "options", ids: [], empty: true }]);
+  fireEvent.click(none);
+  expect(list.filters()).toEqual([]);
+});
+
+test("a filter that is Is Not opens on Is Not, and its row says so", async () => {
+  renderMenu([{ field: ids.stage, type: "options", ids: [ids.seed], not: true }]);
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.filter.title}`) }));
+  expect(screen.getByRole("option", { name: /^Stage/ }).textContent).toBe(`Stage${copy.lists.filter.not("Seed")}`);
+  fireEvent.click(screen.getByRole("option", { name: /^Stage/ }));
+  expect(within(condition()).getByRole("radio", { name: copy.lists.filter.isNot }).getAttribute("aria-checked")).toBe("true");
+});
+
+test("a relation filters by the records the list links to, with No <Field> first", async () => {
+  const list = renderMenu([], relationFields, relationContext);
+  await openField("Referrer");
+  expect(within(screen.getByRole("listbox", { name: "Referrer" })).getAllByRole("option").map((row) => row.textContent)).toEqual([
+    copy.lists.state.noValue("Referrer"),
+    "Dana Cole",
+    "Eli Brandt",
+  ]);
+  fireEvent.click(screen.getByRole("option", { name: "Eli Brandt" }));
+  expect(list.filters()).toEqual([{ field: ids.referrer, type: "options", ids: [ids.eli] }]);
+  choose(copy.lists.filter.isNot);
+  expect(list.filters()).toEqual([{ field: ids.referrer, type: "options", ids: [ids.eli], not: true }]);
+});
+
+test("a required field offers no No <Field> row", async () => {
+  const stage = copy.terms.stage.title.one;
+  renderMenu([], listFieldsOf(resolveEntityType(applicationType, [])));
+  await openField(stage);
+  expect(within(screen.getByRole("listbox", { name: stage })).queryByRole("option", { name: copy.lists.state.noValue(stage) })).toBeNull();
+});
+
 test("an option's name, cut in a narrow menu, shows in full on hover", async () => {
   renderMenu();
   await openField("Stage");
@@ -420,7 +471,7 @@ test("an option list with its Color switch on shows each option's dot by its nam
   await openField("Stage");
 
   const options = () => screen.getAllByRole("option").map((option) => option.querySelector("[data-slot=color-dot]") !== null);
-  await waitFor(() => expect(options()).toEqual([true, true]));
+  await waitFor(() => expect(options()).toEqual([false, true, true]));
   expect(within(screen.getByRole("option", { name: "Seed" })).getByTitle("Seed")).toBeDefined();
 });
 

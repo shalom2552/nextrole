@@ -13,7 +13,7 @@ import { defaultListState, type ListState } from "./state.js";
 const today = "2024-02-01";
 
 const fields = listFieldsOf(resolveEntityType(interactionType, []));
-const context: ListContext = { options: () => [] };
+const context: ListContext = { options: () => [], linked: () => [] };
 
 let next = 0;
 function record(name: string, kind: string | null): EntityRecord {

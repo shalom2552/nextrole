@@ -8,7 +8,7 @@ import type { EntityRecord } from "../fields/entity-values.js";
 import type { Option } from "../option-lists/definition.js";
 import { applyListState, resolveListState } from "./apply.js";
 import { boardFields, listFieldsOf } from "./fields.js";
-import type { ListContext } from "./kinds.js";
+import { type ListContext, linkedRecordsOf } from "./kinds.js";
 import { defaultListState, type ListState } from "./state.js";
 import { readStoredState } from "./views.js";
 
@@ -41,7 +41,7 @@ const lists: Record<string, Option[]> = {
   "organization-kinds": [option(agency, "Agency", 1), option(staffing, "Staffing", 2), option(employer, "Employer", 0)],
   sectors: [option(health, "Healthcare", 0)],
 };
-const context: ListContext = { options: (list) => lists[list] ?? [] };
+const context: ListContext = { options: (list) => lists[list] ?? [], linked: () => [] };
 
 let next = 0;
 function record(name: string, values: Record<string, unknown> = {}): EntityRecord {
@@ -115,8 +115,8 @@ test("a checkbox groups into checked, then unchecked including boxes never set",
   ]);
 });
 
-test("single and multi selects, checkboxes and dates group; other kinds do not", () => {
-  expect(fields.filter((field) => field.grouping).map((field) => field.key)).toEqual(["kind", "location", "founded", "remote", "sectors", "updatedAt"]);
+test("single and multi selects, checkboxes, dates and relations group; other kinds do not", () => {
+  expect(fields.filter((field) => field.grouping).map((field) => field.key)).toEqual(["kind", "location", "contact", "founded", "remote", "sectors", "updatedAt"]);
 });
 
 test("a card dropped in a column takes that column's value; a multi select has none", () => {
@@ -177,7 +177,7 @@ describe("a multi select", () => {
 
 test("a group by a field that is gone, changed to a kind that cannot group, or cannot group shows one ungrouped list", () => {
   const changed = fieldsWith([custom("remote", { kind: "number", min: null, max: null })]);
-  for (const group of ["gone", "contact", "score", "name"]) {
+  for (const group of ["gone", "score", "name"]) {
     expect(resolveListState(state({ group }), fields, context).group, group).toBeNull();
     expect(grouped(records, { group }), group).toEqual([{ key: null, label: null, names: ["Acme", "Globex", "Hooli", "Initech", "Umbrella"] }]);
   }
@@ -190,7 +190,7 @@ test("option fields list their options in list order; other fields have none", (
   expect(byKey.kind?.options?.(context).map((found) => found.name)).toEqual(["Employer", "Agency", "Staffing"]);
   expect(byKey.sectors?.options?.(context).map((found) => found.name)).toEqual(["Healthcare"]);
   expect(byKey.score?.options).toBeNull();
-  expect(byKey.contact?.options).toBeNull();
+  expect(byKey.remote?.options).toBeNull();
 });
 
 describe("a date", () => {
@@ -302,5 +302,72 @@ describe("a date", () => {
     expect(boardFields(listFieldsOf(resolveEntityType(applicationType, []))).map((field) => field.key)).not.toContain("applied");
     const kanban = { ...defaultListState(applicationType), viewType: "kanban" as const, group: "applied" };
     expect(resolveListState(kanban, listFieldsOf(resolveEntityType(applicationType, [])), context).group).toBe("stage");
+  });
+});
+
+describe("a relation", () => {
+  const [dana, eli, ava, removed] = [801, 802, 803, 804].map(uuid) as [string, string, string, string];
+  const linked = fieldsWith([...definitions, custom("people", { kind: "relation", target: "contacts", several: true })]);
+  const named: Record<string, string> = { [dana]: "Dana Cole", [eli]: "eli Brandt", [ava]: "Ava Stone" };
+  const related = (values: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.values(values)
+        .flat()
+        .flatMap((id) => {
+          const name = typeof id === "string" ? named[id] : undefined;
+          return name === undefined ? [] : [[id, { id, title: name, oneLine: name }]];
+        }),
+    );
+  const linkedRecord = (name: string, values: Record<string, unknown>): EntityRecord => ({ ...record(name, values), related: related(values) });
+  const rows = [
+    linkedRecord("Initech", { people: [eli, dana], contact: dana }),
+    linkedRecord("Acme", { people: [ava], contact: eli }),
+    linkedRecord("Globex", { people: [], contact: null }),
+    linkedRecord("Hooli", { people: [removed], contact: removed }),
+  ];
+  const byRelation = (patch: Partial<ListState>, shown = rows) =>
+    applyListState(shown, state(patch), linked, { ...context, linked: linkedRecordsOf(shown) }, today).groups.map((group) => ({
+      key: group.key,
+      label: group.label,
+      names: group.rows.map((row) => row.values.name),
+    }));
+
+  test("bands are the linked records A to Z by name, a record under each it links to, then No <Field> for none or only unknown ones", () => {
+    expect(byRelation({ group: "people" })).toEqual([
+      { key: ava, label: "Ava Stone", names: ["Acme"] },
+      { key: dana, label: "Dana Cole", names: ["Initech"] },
+      { key: eli, label: "eli Brandt", names: ["Initech"] },
+      { key: null, label: copy.lists.state.noValue("people"), names: ["Globex", "Hooli"] },
+    ]);
+  });
+
+  test("a record in two bands counts once in the shown records", () => {
+    const result = applyListState(rows, state({ group: "people" }), linked, { ...context, linked: linkedRecordsOf(rows) }, today);
+    expect(result.groups.flatMap((group) => group.rows)).toHaveLength(5);
+    expect(result.records.map((found) => found.values.name)).toEqual(["Acme", "Initech", "Globex", "Hooli"]);
+  });
+
+  test("bands run Z to A when the list is sorted by that relation, descending", () => {
+    expect(byRelation({ group: "contact", sort: { field: "contact", direction: "desc" } }).map((group) => group.label)).toEqual([
+      "eli Brandt",
+      "Dana Cole",
+      copy.lists.state.noValue("contact"),
+    ]);
+    expect(byRelation({ group: "contact", sort: { field: "name", direction: "desc" } }).map((group) => group.key)).toEqual([dana, eli, null]);
+  });
+
+  test("bands come only from the shown records", () => {
+    expect(byRelation({ group: "people", search: "acme" }).map((group) => group.key)).toEqual([ava, null]);
+  });
+
+  test("is never a board's column field, so a kanban grouped by one falls back", () => {
+    expect(boardFields(linked).map((field) => field.key)).not.toContain("people");
+    expect(boardFields(linked).map((field) => field.key)).not.toContain("contact");
+    const kanban = { ...defaultListState(organizationType), viewType: "kanban" as const, group: "contact" };
+    expect(resolveListState(kanban, linked, context).group).toBe("kind");
+  });
+
+  test("a table keeps a relation group", () => {
+    expect(resolveListState(state({ group: "people" }), linked, context).group).toBe("people");
   });
 });

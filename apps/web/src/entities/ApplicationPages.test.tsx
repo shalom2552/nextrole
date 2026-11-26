@@ -7,11 +7,13 @@ import {
   api,
   backend,
   backendRole,
+  bands,
   bootcamp,
   dataRole,
   elsewhere,
   escapeRegExp,
   hold,
+  json,
   newApplicationLabel,
   openAddress,
   openMoreMenu,
@@ -295,6 +297,21 @@ test("the list opens on Relevance: an Application waiting on someone before one 
   expect(rows.map((row) => within(row).getAllByRole("link")[0]?.getAttribute("href"))).toEqual(
     [backend.id, lateApplied.id, elsewhere.id].map((id) => `/applications/${id}`),
   );
+});
+
+test("the list groups and filters by Organization, offering the Organizations it links to and no No Organization", async () => {
+  const another = testRecord(8, { ...emptyEntityValues(applicationType), organization: acme.id, role: dataRole.id, stage: wishlist.id });
+  setupApplications([backend, elsewhere, another]);
+  await openAddress(`/applications?group=${json("organization")}`);
+  await waitFor(() => expect(bands()).toEqual(["Acme2", "Bootcamp1"]));
+
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.lists.filter.title}`) }));
+  fireEvent.click(await screen.findByRole("option", { name: new RegExp(`^${copy.terms.organization.title.one}`) }));
+  const choices = within(screen.getByRole("listbox", { name: copy.terms.organization.title.one })).getAllByRole("option");
+  expect(choices.map((choice) => choice.textContent)).toEqual(["Acme", "Bootcamp"]);
+  fireEvent.click(screen.getByRole("option", { name: "Bootcamp" }));
+  await waitFor(() => expect(bands()).toEqual(["Bootcamp1"]));
+  expect(JSON.parse(new URLSearchParams(window.location.search).get("filters") ?? "null")).toEqual([{ field: "organization", type: "options", ids: [bootcamp.id] }]);
 });
 
 function setupPeople(links: LinkOf[]) {

@@ -17,7 +17,7 @@ const label = { name: copy.records.fields.name, kind: copy.terms.kind.title.one,
 const kindChip = `${label.kind}: Employer`;
 const removeKind = copy.lists.filter.removeChip(label.kind);
 const employer = "00000000-0000-4000-8000-000000000001";
-const context = { options: (list: string) => (list === "organization-kinds" ? [{ id: employer, name: "Employer", position: 0, color: "gray", extras: {} }] : []) };
+const context = { options: (list: string) => (list === "organization-kinds" ? [{ id: employer, name: "Employer", position: 0, color: "gray", extras: {} }] : []), linked: () => [] };
 const desktopWidth = window.innerWidth;
 
 afterEach(() => {

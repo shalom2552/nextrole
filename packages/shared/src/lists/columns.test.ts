@@ -29,12 +29,12 @@ test("a list gives its fields plus the title, in field order", () => {
 
 test("unknown keys show nothing and resolve drops them", () => {
   expect(keys(visibleFields(["gone", "kind"], fields))).toEqual(["name", "kind"]);
-  const resolved = resolveListState({ ...defaultListState(organizationType), columns: ["gone", "kind"] }, fields, { options: () => [] });
+  const resolved = resolveListState({ ...defaultListState(organizationType), columns: ["gone", "kind"] }, fields, { options: () => [], linked: () => [] });
   expect(resolved.columns).toEqual(["kind"]);
 });
 
 test("a view whose chosen columns were all deleted shows the title alone, and reads as changed so it can be reset", () => {
-  const resolved = resolveListState({ ...defaultListState(organizationType), columns: ["gone", "lost"] }, fields, { options: () => [] });
+  const resolved = resolveListState({ ...defaultListState(organizationType), columns: ["gone", "lost"] }, fields, { options: () => [], linked: () => [] });
   expect(resolved.columns).toEqual([]);
   expect(keys(visibleFields(resolved.columns, fields))).toEqual(["name"]);
   expect(isDefaultColumns(resolved.columns, fields)).toBe(false);

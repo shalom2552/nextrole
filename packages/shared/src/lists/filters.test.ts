@@ -1,12 +1,12 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { Option } from "../option-lists/definition.js";
 import { applyListState, resolveListState } from "./apply.js";
 import { listFieldsOf } from "./fields.js";
-import { dayOf, type ListFilter, resolveFilterDay } from "./filters.js";
-import type { ListContext } from "./kinds.js";
+import { dayOf, type FilterOf, type ListFilter, readFilter, resolveFilterDay } from "./filters.js";
+import { type ListContext, linkedRecordsOf } from "./kinds.js";
 import { defaultListState, type ListState } from "./state.js";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -28,6 +28,8 @@ const definitions = [
   custom("sectors", { kind: "list", list: "sectors", several: true }),
   custom("remote", { kind: "checkbox" }),
   custom("nickname", { kind: "text" }),
+  custom("contact", { kind: "relation", target: "contacts", several: false }),
+  custom("people", { kind: "relation", target: "contacts", several: true }),
 ];
 const fieldsWith = (list: CustomFieldDefinition[]) => listFieldsOf(resolveEntityType(organizationType, list));
 const fields = fieldsWith(definitions);
@@ -37,7 +39,8 @@ const lists: Record<string, Option[]> = {
   "organization-kinds": [option(agency, "Agency", 1), option(employer, "Employer", 0), option(staffing, "Staffing", 2)],
   sectors: [option(health, "Healthcare", 0), option(fin, "Fintech", 1), option(ai, "AI", 2)],
 };
-const context: ListContext = { options: (list) => lists[list] ?? [] };
+const context: ListContext = { options: (list) => lists[list] ?? [], linked: () => [] };
+const contextOf = (records: readonly EntityRecord[]): ListContext => ({ ...context, linked: linkedRecordsOf(records) });
 
 let next = 0;
 function record(name: string, values: Record<string, unknown> = {}): EntityRecord {
@@ -48,7 +51,7 @@ function record(name: string, values: Record<string, unknown> = {}): EntityRecor
 const state = (filters: ListFilter[], patch: Partial<ListState> = {}): ListState => ({ ...defaultListState(organizationType), filters, ...patch });
 const today = "2024-02-01";
 const matchedOn = (day: string, records: readonly EntityRecord[], ...filters: ListFilter[]) =>
-  applyListState(records, state(filters), fields, context, day).records.map((found) => found.values.name);
+  applyListState(records, state(filters), fields, contextOf(records), day).records.map((found) => found.values.name);
 const matched = (records: readonly EntityRecord[], ...filters: ListFilter[]) => matchedOn(today, records, ...filters);
 
 afterEach(() => {
@@ -252,6 +255,81 @@ test("a multi select matches when it holds any of the chosen options", () => {
   ];
   expect(matched(records, { field: "sectors", type: "options", ids: [fin, ai] })).toEqual(["AI", "Both"]);
   expect(matched(records, { field: "sectors", type: "options", ids: [health] })).toEqual(["Both", "Health"]);
+});
+
+test("a list filter's Is Not keeps records holding none of the chosen options, those with none included", () => {
+  const records = [record("Both", { sectors: [health, fin] }), record("Health", { sectors: [health] }), record("AI", { sectors: [ai] }), record("None", { sectors: [] }), record("Missing")];
+  expect(matched(records, { field: "sectors", type: "options", ids: [health], not: true })).toEqual(["AI", "Missing", "None"]);
+});
+
+test("a list filter's No <Field> matches the records with no option, alone or with options, and Is Not of it those with one", () => {
+  const records = [record("Acme", { kind: employer }), record("Globex", { kind: agency }), record("None", { kind: null }), record("Missing")];
+  expect(matched(records, { field: "kind", type: "options", ids: [], empty: true })).toEqual(["Missing", "None"]);
+  expect(matched(records, { field: "kind", type: "options", ids: [agency], empty: true })).toEqual(["Globex", "Missing", "None"]);
+  expect(matched(records, { field: "kind", type: "options", ids: [], empty: true, not: true })).toEqual(["Acme", "Globex"]);
+  expect(matched(records, { field: "kind", type: "options", ids: [agency], empty: true, not: true })).toEqual(["Acme"]);
+});
+
+describe("a relation filter", () => {
+  const [dana, eli, ava] = [801, 802, 803].map(uuid) as [string, string, string];
+  const named: Record<string, string> = { [dana]: "Dana", [eli]: "Eli", [ava]: "Ava" };
+  const linked = (name: string, people: string[], contact: string | null = null): EntityRecord => ({
+    ...record(name, { people, contact }),
+    related: Object.fromEntries([...people, ...(contact ? [contact] : [])].map((id) => [id, { id, title: named[id] ?? "", oneLine: named[id] ?? "" }])),
+  });
+  const records = [linked("Both", [dana, eli], dana), linked("Dana", [dana]), linked("Ava", [ava], ava), linked("None", [])];
+
+  test.each<[string, Omit<FilterOf<"options">, "field" | "type">, string[]]>([
+    ["Is any of the chosen", { ids: [eli, ava] }, ["Ava", "Both"]],
+    ["Is Not any of the chosen", { ids: [dana], not: true }, ["Ava", "None"]],
+    ["Is empty", { ids: [], empty: true }, ["None"]],
+    ["Is Not empty", { ids: [], empty: true, not: true }, ["Ava", "Both", "Dana"]],
+    ["Is one of them or empty", { ids: [ava], empty: true }, ["Ava", "None"]],
+    ["Is Not one of them nor empty", { ids: [ava], empty: true, not: true }, ["Both", "Dana"]],
+  ])("on several links: %s", (_name, condition, names) => {
+    expect(matched(records, { field: "people", type: "options", ...condition })).toEqual(names);
+  });
+
+  test("on a single link matches its one record", () => {
+    expect(matched(records, { field: "contact", type: "options", ids: [dana] })).toEqual(["Both"]);
+    expect(matched(records, { field: "contact", type: "options", ids: [], empty: true })).toEqual(["Dana", "None"]);
+  });
+
+  test("offers the records the list links to through the field, A to Z, each once", () => {
+    const field = fields.find((candidate) => candidate.key === "people");
+    expect(field?.filter).toBe("options");
+    expect(field?.options?.(contextOf(records)).map((choice) => choice.name)).toEqual(["Ava", "Dana", "Eli"]);
+  });
+
+  test("resolve drops a record no row links to any more, and the filter once none are left, but keeps No <Field>", () => {
+    const filters: ListFilter[] = [
+      { field: "people", type: "options", ids: [eli, dana] },
+      { field: "contact", type: "options", ids: [ava] },
+    ];
+    const held = state(filters);
+    const left = [linked("Dana", [dana]), linked("None", [])];
+    expect(resolveListState(held, fields, contextOf(left)).filters).toEqual([{ field: "people", type: "options", ids: [dana] }]);
+    expect(held.filters).toEqual(filters);
+    expect(resolveListState(state([{ field: "contact", type: "options", ids: [ava], empty: true }]), fields, contextOf(left)).filters).toEqual([
+      { field: "contact", type: "options", ids: [], empty: true },
+    ]);
+    expect(resolveListState(held, fields, contextOf(records)).filters).toEqual(filters);
+  });
+});
+
+test("a list filter saved before Is Not and No <Field> reads unchanged", () => {
+  const old = { field: "kind", type: "options", ids: [employer] };
+  expect(readFilter(JSON.parse(JSON.stringify(old)))).toEqual(old);
+  expect(Object.keys(readFilter(old) ?? {})).toEqual(["field", "type", "ids"]);
+});
+
+test.each<[string, unknown]>([
+  ["Is Not written as false", { field: "kind", type: "options", ids: [employer], not: false }],
+  ["No <Field> written as false", { field: "kind", type: "options", ids: [employer], empty: false }],
+  ["no options and no No <Field>", { field: "kind", type: "options", ids: [], not: true }],
+  ["an unknown setting", { field: "kind", type: "options", ids: [employer], op: "none" }],
+])("a list filter with %s is refused", (_name, input) => {
+  expect(readFilter(input)).toBeNull();
 });
 
 test("a checkbox filter matches checked boxes, or boxes not checked including those never set", () => {

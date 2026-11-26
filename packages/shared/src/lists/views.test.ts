@@ -107,6 +107,16 @@ test("a filter of days from today saves and reads back as itself", () => {
   expect(readStoredState(relative, organizationType)).toEqual(relative);
 });
 
+test("a filter by linked records, with Is Not and No <Field>, and a group by a relation save and read back as themselves", () => {
+  const linked = {
+    ...fullState,
+    group: "introducedBy",
+    filters: [...fullState.filters, { field: "introducedBy", type: "options", ids: [uuid(3)], not: true, empty: true }],
+  };
+  expect(parseViewPatch({ state: linked }, contactType)).toEqual({ ok: true, value: { state: linked } });
+  expect(readStoredState(JSON.parse(JSON.stringify(linked)), contactType)).toEqual(linked);
+});
+
 test("a stored filter with unreadable days costs only itself", () => {
   const filters = [fullState.filters[0], { field: "founded", type: "date", op: "before", date: { days: 7, unit: "week" } }, fullState.filters[1]];
   expect(readStoredState({ ...fullState, filters }, organizationType).filters).toEqual(fullState.filters);

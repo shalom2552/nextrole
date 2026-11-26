@@ -79,7 +79,7 @@ export const listData: ListData = {
   type: resolved,
   fields: listFieldsOf(resolved),
   records: [],
-  context: { options: () => [{ id: employer, name: "Employer", position: 0, color: "gray", extras: {} }] },
+  context: { options: () => [{ id: employer, name: "Employer", position: 0, color: "gray", extras: {} }], linked: () => [] },
 };
 
 export const stale: ListFilter = { field: "deleted-field", type: "checkbox", checked: true };
@@ -111,7 +111,7 @@ export const applicationData: ListData = {
   type: application,
   fields: listFieldsOf(application),
   records: [],
-  context: { options: () => [{ id: offer, name: "Offer", position: 0, color: "gray", extras: {} }] },
+  context: { options: () => [{ id: offer, name: "Offer", position: 0, color: "gray", extras: {} }], linked: () => [] },
 };
 
 const pipelineView = builtInViews.find(({ key }) => key === "pipeline");

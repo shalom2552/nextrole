@@ -505,6 +505,7 @@ async function main() {
     ["applications", "Applied in the Past 7 Days", { filters: [{ field: applicationAppliedField.key, type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: applicationAppliedField.key, direction: "desc" } }],
     ["applications", "Over 150K a Year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
     ["interactions", "Upcoming", { filters: [{ field: "occurredAt", type: "date", op: "after", date: { days: 0 } }], sort: { field: "occurredAt", direction: "asc" } }],
+    ["interactions", "About an Application, by Contact", { filters: [{ field: "applications", type: "options", ids: [], empty: true, not: true }], group: "contacts" }],
   ];
   for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
 

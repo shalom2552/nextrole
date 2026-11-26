@@ -16,7 +16,7 @@ import { boardColumns } from "./board-columns";
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [applied, interviewing, offer, kindA, kindB] = [uuid(1), uuid(2), uuid(3), uuid(4), uuid(5)];
 
-const context: ListContext = { options: () => [] };
+const context: ListContext = { options: () => [], linked: () => [] };
 const card = (n: number): EntityRecord => ({ id: uuid(100 + n), createdAt: "", updatedAt: "", values: emptyEntityValues(applicationType) });
 
 const applications = resolveEntityType(applicationType, []);

@@ -60,7 +60,7 @@ test("Last Contact of Contacts and Applications is a column the list sorts and f
     const lastContact = listFieldsOf(resolveEntityType(type, [])).find((field) => field.key === "lastContact");
     expect([lastContact?.column, lastContact?.filter]).toEqual([true, "date"]);
     const record = (at: string | null) => ({ id: "r", createdAt: "", updatedAt: "", values: { lastContact: at } });
-    const key = (at: string | null) => lastContact?.sortKey?.(record(at), { options: () => [] });
+    const key = (at: string | null) => lastContact?.sortKey?.(record(at), { options: () => [], linked: () => [] });
     expect(key("2026-11-17T10:00:00.000Z")).toBeGreaterThan(key("2026-11-16T10:00:00.000Z") as number);
     expect(key(null)).toBeNull();
   }
@@ -71,7 +71,7 @@ test("Contacts sort by Last Contact, either way, those never contacted last", ()
   const contact = (name: string, lastContact: string | null) => ({ id: name, createdAt: "", updatedAt: "", values: { name, lastContact } });
   const records = [contact("Ada", "2026-11-10T09:00:00.000Z"), contact("Ben", null), contact("Cy", "2026-11-17T09:00:00.000Z"), contact("Dee", "2026-11-01T09:00:00.000Z")];
   const sorted = (direction: "asc" | "desc") =>
-    applyListState(records, { ...defaultListState(contactType), sort: { field: "lastContact", direction } }, fields, { options: () => [] }, today).records.map((record) => record.id);
+    applyListState(records, { ...defaultListState(contactType), sort: { field: "lastContact", direction } }, fields, { options: () => [], linked: () => [] }, today).records.map((record) => record.id);
 
   expect(sorted("desc")).toEqual(["Cy", "Ada", "Dee", "Ben"]);
   expect(sorted("asc")).toEqual(["Dee", "Ada", "Cy", "Ben"]);
@@ -84,7 +84,7 @@ test("every list can sort, filter and group by when a record was last updated; i
   expect([updated?.column, updated?.filter, updated?.text]).toEqual([false, "date", null]);
   expect(updated?.grouping?.byTime).toBe(true);
   const record = (updatedAt: string) => ({ id: "r", createdAt: "", updatedAt, values: {} });
-  const key = (updatedAt: string) => updated?.sortKey?.(record(updatedAt), { options: () => [] }) as number;
+  const key = (updatedAt: string) => updated?.sortKey?.(record(updatedAt), { options: () => [], linked: () => [] }) as number;
   expect(key("2026-11-17T10:00:00Z")).toBeGreaterThan(key("2026-11-16T10:00:00Z"));
 });
 
@@ -94,7 +94,7 @@ test("a list falls back to the order it opens on: Applications and Contacts to R
   expect(openingSort(listFieldsOf(resolveEntityType(contactType, [])))).toEqual({ field: relevanceKey, direction: "asc" });
   expect(openingSort(listFieldsOf(resolveEntityType(organizationType, [])))).toEqual({ field: "name", direction: "asc" });
   const state = { ...defaultListState(applicationType), sort: { field: "gone", direction: "asc" as const } };
-  expect(resolveListState(state, applications, { options: () => [] }).sort).toEqual({ field: relevanceKey, direction: "asc" });
+  expect(resolveListState(state, applications, { options: () => [], linked: () => [] }).sort).toEqual({ field: relevanceKey, direction: "asc" });
 });
 
 test("a board can group by single selects and checkboxes only", () => {
@@ -141,7 +141,7 @@ const thread = (name: string, waiting: WaitingState | null, updatedAt: string, l
   values: { name, waiting, lastContact },
 });
 const byRelevance = (records: ReturnType<typeof thread>[], direction: "asc" | "desc" = "asc") =>
-  applyListState(records, { ...defaultListState(tracked), sort: { field: relevanceKey, direction } }, listFieldsOf(tracked), { options: () => [] }, today).records.map(
+  applyListState(records, { ...defaultListState(tracked), sort: { field: relevanceKey, direction } }, listFieldsOf(tracked), { options: () => [], linked: () => [] }, today).records.map(
     (record) => record.id,
   );
 

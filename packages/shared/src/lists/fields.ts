@@ -2,9 +2,8 @@ import { lastContactField } from "../entities/interactions.js";
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
 import { waitingStates } from "../fixed-lists.js";
-import type { Option } from "../option-lists/definition.js";
 import type { FilterType } from "./filters.js";
-import { byMonth, type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
+import { byMonth, type FilterChoice, type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
 import type { ListSort, SortDirection } from "./state.js";
 import { lists } from "../copy/lists.js";
 
@@ -18,7 +17,7 @@ export interface ListField {
   filter: FilterType | null;
   filterValue: (record: EntityRecord, context: ListContext) => unknown;
   filterHint?: string;
-  options: ((context: ListContext) => readonly Option[]) | null;
+  options: ((context: ListContext) => readonly FilterChoice[]) | null;
   grouping: ListGrouping | null;
   column: boolean;
   opensOn?: SortDirection;

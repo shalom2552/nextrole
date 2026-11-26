@@ -83,6 +83,20 @@ test("in a table the Group list offers every date, built-in and computed", async
   for (const date of [copy.terms.applied.title, copy.terms.lastContact.title]) expect(options).toContain(date);
 });
 
+test("a relation groups a table, and is never a board's column field", async () => {
+  const organization = copy.terms.organization.title.one;
+  renderDisplay({ listFields: applicationFields });
+  let panel = await openPanel();
+  fireEvent.click(panel.getByRole("button", { name: copy.lists.display.noGrouping }));
+  expect(within(panel.getByRole("listbox", { name: copy.lists.display.groupBy })).getByRole("option", { name: organization })).toBeDefined();
+  cleanup();
+
+  renderDisplay({ listFields: applicationFields, initial: { viewType: "kanban", group: "stage" } });
+  panel = await openPanel();
+  fireEvent.click(panel.getByRole("button", { name: copy.lists.display.groupedBy(stage) }));
+  expect(within(panel.getByRole("listbox", { name: copy.lists.display.groupBy })).queryByRole("option", { name: organization })).toBeNull();
+});
+
 test("in a kanban the board's default group raises no cue, and another group does", async () => {
   renderDisplay({ listFields: applicationFields, initial: { viewType: "kanban", group: "stage" } });
   const button = await screen.findByRole("button", { name: copy.lists.display.title });
