@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
-import { type ComponentProps, Fragment, type ReactNode, useId, useRef, useState } from "react";
+import { type ComponentProps, Fragment, type ReactElement, type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -27,11 +27,13 @@ interface ActionBase {
   primary?: boolean;
   inMenu?: boolean;
   disabled?: boolean;
+  unavailable?: string;
   separated?: boolean;
   afterClose?: () => void;
 }
 
-export type Action = ActionBase & ({ onClick: () => void; to?: never } | { to: string; onClick?: never });
+export type Action = ActionBase &
+  ({ onClick: () => void; to?: never; control?: never } | { to: string; onClick?: never; control?: never } | { control: ReactElement; onClick?: never; to?: never });
 
 export interface MenuChoice {
   label: string;
@@ -56,7 +58,7 @@ export function Actions({ actions, className }: { actions: readonly Action[]; cl
   const limit = narrow ? visibleLimit.narrow : visibleLimit.wide;
   const buttons = actions.filter((action) => !action.inMenu);
   const shown = buttons.slice(0, limit);
-  const inMenu = actions.filter((action) => !shown.includes(action));
+  const inMenu = actions.filter((action) => !shown.includes(action) && action.control === undefined);
 
   return (
     <ActionRow className={cn("shrink-0", className)}>
@@ -150,6 +152,7 @@ function MenuChoiceGroup({ choice }: { choice: MenuChoice }) {
 const linked = (action: Action, content: ReactNode) => (action.to !== undefined ? <Link to={action.to}>{content}</Link> : content);
 
 function ActionButton({ action, labeled }: { action: Action; labeled: boolean }) {
+  if (action.control) return action.control;
   const { id, label, icon: Icon, variant = "default", primary, disabled } = action;
   const content = (
     <>
@@ -180,7 +183,9 @@ function ActionButton({ action, labeled }: { action: Action; labeled: boolean })
 }
 
 function MenuItem({ action, onSelected }: { action: Action; onSelected: () => void }) {
-  const { label, icon: Icon, variant, disabled, onClick } = action;
+  const labelId = useId();
+  const reasonId = useId();
+  const { label, icon: Icon, variant, disabled, unavailable, onClick } = action;
   const content = (
     <>
       <Icon />
@@ -191,13 +196,32 @@ function MenuItem({ action, onSelected }: { action: Action; onSelected: () => vo
     <DropdownMenuItem
       variant={variant === "destructive" ? "destructive" : "default"}
       disabled={disabled}
-      onSelect={() => {
+      {...(unavailable && { "aria-disabled": true, "aria-labelledby": labelId, "aria-describedby": reasonId })}
+      onSelect={(event) => {
+        if (unavailable) {
+          event.preventDefault();
+          return;
+        }
         onSelected();
         onClick?.();
       }}
-      asChild={action.to !== undefined}
+      asChild={action.to !== undefined && !unavailable}
     >
-      {linked(action, content)}
+      {unavailable ? (
+        <>
+          <Icon className="opacity-disabled" />
+          <span className="flex min-w-0 flex-col">
+            <span id={labelId} className="opacity-disabled">
+              {label}
+            </span>
+            <span id={reasonId} data-slot="menu-item-reason" className="text-menu-note text-faint">
+              {unavailable}
+            </span>
+          </span>
+        </>
+      ) : (
+        linked(action, content)
+      )}
     </DropdownMenuItem>
   );
 }

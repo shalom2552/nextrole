@@ -38,7 +38,7 @@ async function railLinks(browser, path, prefix) {
 }
 
 async function targets(browser) {
-  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Customize Dashboard" }, { path: "/", label: "/ (Dashboard gallery)", press: "Customize Dashboard", open: "Add Widget" }];
+  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Customize Dashboard" }, { path: "/", label: "/ (Dashboard gallery)", press: "Customize Dashboard", open: "Add Widget" }, { path: "/", label: "/ (Dashboard layout menu)", press: "Customize Dashboard", open: "Dashboard Layout", desktop: true }];
   const logged = await getJson("/api/entities/interactions");
   const linked = (logged.find((record) => record.values.contacts.length && record.values.applications.length) ?? logged[0])?.values;
   for (const type of TYPES) {
@@ -395,7 +395,7 @@ const found = [];
 const blocked = new Set();
 for (const [width, height] of widths.flatMap((width) => [[width, TALL], [width, SHORT]])) {
   const phone = width < MD;
-  const shown = pages.filter((target) => height === TALL || target.menu);
+  const shown = pages.filter((target) => (height === TALL || target.menu) && !(phone && target.desktop));
   if (shown.length === 0) continue;
   const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
   await context.route("**/api/**", (route) => {

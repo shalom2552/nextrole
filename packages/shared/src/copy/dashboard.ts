@@ -51,6 +51,9 @@ export const dashboard = {
     moveUp: "Move Up",
     moveDown: "Move Down",
     remove: `Remove ${widget.title.one}`,
+    layout: `${place.title} Layout`,
+    resetLayout: "Reset Layout",
+    resetUnavailable: "Already the default layout.",
   },
 
   gallery: {

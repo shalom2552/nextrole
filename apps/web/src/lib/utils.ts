@@ -172,6 +172,8 @@ export const spacingTokens = [
   "tile-icon",
   "avatar",
   "gallery-icon",
+  "preset-picture",
+  "preset-picture-gap",
   "linked-row",
   "linked-row-y",
   "linked-row-x",
@@ -315,7 +317,7 @@ export const spacingTokens = [
   "switch-knob",
   "switch-inset",
 ] as const;
-export const radiusTokens = ["inset", "panel", "control", "tile", "chip", "frame", "more-item", "sheet", "tab", "rich-code", "menu", "item", "card", "input", "checkbox", "dialog", "key"] as const;
+export const radiusTokens = ["inset", "panel", "control", "tile", "chip", "frame", "more-item", "sheet", "tab", "rich-code", "menu", "item", "card", "input", "checkbox", "dialog", "key", "preset-column"] as const;
 export const opacityTokens = ["idle", "disabled", "menu-icon"] as const;
 
 export const cn = createCn({

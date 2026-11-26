@@ -1,5 +1,5 @@
 import { copy, type Dashboard, type DashboardEdit, presetOf } from "@nextrole/shared";
-import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon } from "lucide-react";
+import { CheckIcon, Columns3Icon, LayoutDashboardIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,9 +8,10 @@ import { EmptyState } from "../components/EmptyState";
 import { useBackCloses } from "../components/history-layers";
 import { Loaded } from "../components/LoadError";
 import { Page } from "../components/Page";
-import { useDashboard, useDashboardEdit } from "./api";
-import { DashboardGrid } from "./DashboardGrid";
+import { useDashboard, useDashboardEdit, useResetDashboard } from "./api";
+import { DashboardGrid, useColumnsShown } from "./DashboardGrid";
 import { shownWidgets } from "./kinds";
+import { PresetMenu } from "./PresetMenu";
 import type { EditControl } from "./WidgetEditControls";
 import { WidgetGallery } from "./WidgetGallery";
 
@@ -24,13 +25,17 @@ export function DashboardPage() {
   useBackCloses(editing ? 1 : 0, () => setEditing(false));
   useFocusOnToggle(editing, toggleId);
 
+  const layout = useLayoutActions(query.data, toggleId);
+
   const actions: Action[] =
     query.data === undefined
       ? []
       : editing
         ? [
             { label: words.edit.addWidget, icon: PlusIcon, onClick: () => setAdding(true) },
+            ...layout.preset,
             { id: toggleId, label: words.edit.done, icon: CheckIcon, primary: true, onClick: () => setEditing(false) },
+            layout.reset,
           ]
         : [{ id: toggleId, label: words.edit.customizeDashboard, icon: PencilIcon, onClick: () => setEditing(true) }];
 
@@ -41,6 +46,28 @@ export function DashboardPage() {
       </Loaded>
     </Page>
   );
+}
+
+function useLayoutActions(dashboard: Dashboard | undefined, toggleId: string) {
+  const columns = useColumnsShown();
+  const edit = useDashboardEdit();
+  const reset = useResetDashboard();
+  const preset: Action[] =
+    dashboard && columns > 1
+      ? [{ label: words.edit.layout, icon: Columns3Icon, control: <PresetMenu preset={dashboard.preset} onPick={(key) => edit.mutate({ preset: key })} /> }]
+      : [];
+  const resetAction: Action = {
+    label: words.edit.resetLayout,
+    icon: RotateCcwIcon,
+    inMenu: true,
+    unavailable: dashboard?.custom ? undefined : words.edit.resetUnavailable,
+    onClick: () => {},
+    afterClose: () => {
+      document.getElementById(toggleId)?.focus();
+      reset.mutate();
+    },
+  };
+  return { preset, reset: resetAction };
 }
 
 function useFocusOnToggle(editing: boolean, toggleId: string) {

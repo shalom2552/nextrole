@@ -1,4 +1,4 @@
-import { copy, type StoredDashboard, type Widget } from "@nextrole/shared";
+import { copy, dashboardPresets, type StoredDashboard, type Widget } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -244,4 +244,105 @@ test("while the Dashboard loads or fails there is nothing to customize", async (
 
   await screen.findByRole("alert");
   expect(screen.queryByRole("button", { name: edit.customizeDashboard })).toBeNull();
+});
+
+const barButtons = () =>
+  within(screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement)
+    .getAllByRole("button")
+    .map((one) => one.getAttribute("aria-label") ?? one.textContent);
+const grid = () => document.querySelector<HTMLElement>("[data-slot=dashboard-grid]");
+const layoutButton = () => screen.getByRole("button", { name: edit.layout });
+
+async function openLayout() {
+  fireEvent.click(layoutButton());
+  return screen.findByRole("dialog", { name: edit.layout });
+}
+
+async function openMore() {
+  fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  return screen.findByRole("menu");
+}
+
+test("from two columns the page bar holds Add Widget, the layout menu, Done and the menu with Reset Layout", async () => {
+  mainWidth(1200);
+  await openDashboard();
+  await customize();
+
+  expect(barButtons().slice(0, 4)).toEqual([edit.addWidget, edit.layout, edit.done, copy.common.moreActions]);
+  expect(within(await openMore()).getByRole("menuitem", { name: edit.resetLayout })).toBeDefined();
+});
+
+test("on one column there is no layout menu, since every preset shows one column there", async () => {
+  await openDashboard();
+  await customize();
+
+  expect(barButtons().slice(0, 3)).toEqual([edit.addWidget, edit.done, copy.common.moreActions]);
+  expect(screen.queryByRole("button", { name: edit.layout })).toBeNull();
+});
+
+test("the layout menu lists every preset with its picture, the current one checked", async () => {
+  mainWidth(1200);
+  await openDashboard();
+  await customize();
+  const menu = await openLayout();
+
+  const options = within(menu).getAllByRole("option");
+  expect(options.map((one) => one.textContent)).toEqual(dashboardPresets.map((preset) => preset.name));
+  expect(options.map((one) => one.getAttribute("aria-checked"))).toEqual(dashboardPresets.map((preset) => String(preset.key === "threeEven")));
+  expect(options.map((one) => one.querySelectorAll("[data-slot=preset-picture] > span").length)).toEqual(dashboardPresets.map((preset) => preset.columns.length));
+});
+
+test("a preset pick sends one preset edit, the grid takes its columns, and focus goes back to the layout button", async () => {
+  mainWidth(1200);
+  await openDashboard();
+  await customize();
+  const menu = await openLayout();
+
+  fireEvent.click(within(menu).getByRole("option", { name: words.presets.wideCenter }));
+
+  await waitFor(() => expect(grid()?.style.getPropertyValue("--dashboard-three")).toBe("minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)"));
+  expect(writes()).toEqual([{ method: "PATCH", body: { preset: "wideCenter" } }]);
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: edit.layout })).toBeNull());
+  expect(document.activeElement).toBe(layoutButton());
+  expect(screen.getByRole("button", { name: edit.done })).toBeDefined();
+});
+
+test("picking the preset already saved sends nothing", async () => {
+  mainWidth(1200);
+  await openDashboard();
+  await customize();
+  const menu = await openLayout();
+
+  fireEvent.click(within(menu).getByRole("option", { name: words.presets.threeEven }));
+  await act(async () => {});
+
+  expect(writes()).toEqual([]);
+});
+
+test("Reset Layout resets at once with an Undo toast, stays in edit mode, and puts focus on Done", async () => {
+  await openDashboard();
+  await customize();
+  fireEvent.click(within(await openMore()).getByRole("menuitem", { name: edit.resetLayout }));
+
+  await waitFor(() => expect(titles()).toEqual([words.kinds.needsYou.title]));
+  expect(writes()).toEqual([{ method: "DELETE", body: {} }]);
+  expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
+  expect(screen.getByRole("button", { name: edit.done })).toBeDefined();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: edit.done }));
+});
+
+test("on the default layout Reset Layout is unavailable, says why, and sends nothing", async () => {
+  await openDashboard(null);
+  await customize();
+  const menu = await openMore();
+  const reset = within(menu).getByRole("menuitem", { name: edit.resetLayout });
+
+  expect(reset.getAttribute("aria-disabled")).toBe("true");
+  expect(document.getElementById(reset.getAttribute("aria-describedby") ?? "")?.textContent).toBe(edit.resetUnavailable);
+
+  fireEvent.click(reset);
+  await act(async () => {});
+
+  expect(writes()).toEqual([]);
+  expect(screen.getByRole("menu")).toBeDefined();
 });

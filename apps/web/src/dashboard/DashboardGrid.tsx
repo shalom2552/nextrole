@@ -15,7 +15,7 @@ export const spanAt = (span: WidgetSpan, preset: DashboardPreset, shown: Columns
 
 const template = (columns: readonly number[]) => columns.map((share) => `minmax(0,${share}fr)`).join(" ");
 
-function useColumnsShown(): ColumnsShown {
+export function useColumnsShown(): ColumnsShown {
   const two = useMainReaches("--container-dashboard-two");
   const three = useMainReaches("--container-dashboard-three");
   return three ? 3 : two ? 2 : 1;
