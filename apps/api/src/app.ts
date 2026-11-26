@@ -14,6 +14,8 @@ import { palette } from "./option-lists/palette.js";
 import { userListOptions, userLists as userListTable } from "./option-lists/user-tables.js";
 import { customFieldRoutes } from "./custom-fields/routes.js";
 import { customFieldDefinitions } from "./custom-fields/table.js";
+import { dashboardRoutes } from "./dashboard/routes.js";
+import { createDashboardStore } from "./dashboard/store.js";
 import { lockOrder } from "./db/lock-order.js";
 import { createReferences } from "./db/references.js";
 import { entityRegistrations } from "./entities/parts.js";
@@ -111,6 +113,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
 
   app.register(customFieldRoutes(database.db, customFields, userLists, journal));
   app.register(viewRoutes(database.db, createViewStore(), journal));
+  app.register(dashboardRoutes(database.db, createDashboardStore(), journal));
   app.register(optionListRoutes(database.db, optionLists, userLists, journal));
   const clearFollowUps = clearFollowUpsOnLog(parts.entities, registrationOf(parts.entities, interactionType.slug), now);
   app.register(entityRoutes(database.db, entities, journal, { [interactionType.slug]: clearFollowUps }));

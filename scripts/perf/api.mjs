@@ -312,6 +312,10 @@ await measure("POST /api/views", "", async (i) => {
 }, { warm: true });
 await measure("PATCH /api/views/:id", "rename", (i) => request("PATCH", `/api/views/${madeViews[i + 1]}`, { name: `Perf view renamed ${i}` }));
 await measure("DELETE /api/views/:id", "", (i) => request("DELETE", `/api/views/${madeViews[i + 1]}`, {}));
+const [shownWidget] = (await ok("GET", "/api/dashboard")).widgets;
+await measure("PATCH /api/dashboard", "resize a Widget", (i) => request("PATCH", "/api/dashboard", { resize: { id: shownWidget.id, span: i % 2 ? 1 : 2 } }));
+await measure("GET /api/dashboard", "saved layout", get("/api/dashboard"));
+await measure("DELETE /api/dashboard", "reset, then undo", () => request("DELETE", "/api/dashboard", {}), { after: () => ok("POST", "/api/changes/undo-latest", {}) });
 const grace = (await ok("GET", "/api/settings")).stageGraceMinutes;
 await measure("PATCH /api/settings", "stage grace minutes", (i) => request("PATCH", "/api/settings", { stageGraceMinutes: i % 2 ? grace : grace + 1 }));
 

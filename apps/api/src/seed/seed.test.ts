@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { copy, type CustomFieldDefinition, dayMs, dormantDaysAfterQuiet, optionListColorSettings, settingDefinitions, starterFields, type UserOptionList } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, type Dashboard, dayMs, defaultDashboard, dormantDaysAfterQuiet, optionListColorSettings, settingDefinitions, starterFields, type UserOptionList } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -98,6 +98,12 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
     expect(filter?.values, `${type} ${name}`).toBeDefined();
     expect(records[type].some((record) => filter?.values?.includes(record.values.waiting ?? "")), `${type} ${name}`).toBe(true);
   }
+
+  const dashboard = (await testApp.app.inject({ url: "/api/dashboard" })).json<Dashboard>();
+  expect(dashboard.custom).toBe(true);
+  expect(dashboard.preset).not.toBe(defaultDashboard.preset);
+  expect(dashboard.widgets.length).toBeGreaterThan(defaultDashboard.widgets.length);
+  expect(dashboard.widgets.some((widget) => widget.span > 1 && Object.keys(widget.options).length > 0)).toBe(true);
 
   const zone = "UTC";
   const { notifications } = (await testApp.app.inject({ url: `/api/notifications?timeZone=${zone}` })).json<{ notifications: { kind: string; record: { type: string; id: string } | null }[] }>();
