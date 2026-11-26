@@ -171,6 +171,7 @@ export const spacingTokens = [
   "record-name",
   "tile-icon",
   "avatar",
+  "gallery-icon",
   "linked-row",
   "linked-row-y",
   "linked-row-x",

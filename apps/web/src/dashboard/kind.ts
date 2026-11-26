@@ -19,6 +19,7 @@ export interface WidgetOption<Value extends WidgetOptionValue = WidgetOptionValu
 
 export interface WidgetWords {
   title: string;
+  description: string;
 }
 
 export interface WidgetBodyProps<Values extends WidgetOptionValues = WidgetOptionValues> {

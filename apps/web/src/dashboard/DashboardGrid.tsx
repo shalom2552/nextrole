@@ -43,6 +43,7 @@ export function DashboardGrid({ preset, widgets, editing, onEdit }: DashboardGri
           data-slot="dashboard-widget"
           data-widget-id={widget.id}
           data-editing={editing || undefined}
+          tabIndex={-1}
           style={{ "--widget-two": spanAt(widget.span, preset, 2), "--widget-three": spanAt(widget.span, preset, 3) } as CSSProperties}
           className="grid min-w-0 scroll-mt-bar-clear @dashboard-two/main:col-span-(--widget-two) @dashboard-three/main:col-span-(--widget-three) max-md:scroll-mb-tab-bar-clear"
         >

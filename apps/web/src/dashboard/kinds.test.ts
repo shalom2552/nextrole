@@ -11,7 +11,7 @@ import { shownWidgets, widgetKinds } from "./kinds";
 const sample = defineWidgetKind({
   slug: "sampleBox",
   icon: BoxIcon,
-  words: { title: "Sample Box" },
+  words: { title: "Sample Box", description: "Rows in a box." },
   span: 1,
   several: true,
   options: {

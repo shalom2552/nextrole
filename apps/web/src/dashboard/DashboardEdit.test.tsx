@@ -225,13 +225,13 @@ test("removing the last Widget there is moves focus to Done", async () => {
   expect(document.activeElement).toBe(screen.getByRole("button", { name: edit.done }));
 });
 
-test("the empty Dashboard's button turns edit mode on", async () => {
+test("in edit mode the empty Dashboard leaves Add Widget to the page bar", async () => {
   await openDashboard({ preset: "threeEven", widgets: [] });
+  expect(await screen.findByRole("button", { name: edit.addWidget })).toBeDefined();
 
-  fireEvent.click(await screen.findByRole("button", { name: edit.customize }));
+  await customize();
 
-  expect(document.activeElement).toBe(await screen.findByRole("button", { name: edit.done }));
-  expect(screen.queryByRole("button", { name: edit.customize })).toBeNull();
+  expect(screen.getAllByRole("button", { name: edit.addWidget })).toHaveLength(1);
   expect(screen.getByText(words.empty.title)).toBeDefined();
 });
 

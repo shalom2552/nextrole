@@ -15,7 +15,7 @@ import { WidgetFrame } from "./WidgetFrame";
 const sample = defineWidgetKind({
   slug: "sampleBox",
   icon: BoxIcon,
-  words: { title: "Sample Box" },
+  words: { title: "Sample Box", description: "Rows in a box." },
   span: 1,
   several: true,
   options: {
@@ -29,7 +29,7 @@ const sample = defineWidgetKind({
 const plain = defineWidgetKind({
   slug: "plainBox",
   icon: BoxIcon,
-  words: { title: "Plain Box" },
+  words: { title: "Plain Box", description: "A link in a box." },
   span: 2,
   several: false,
   options: {},

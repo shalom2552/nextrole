@@ -1,5 +1,5 @@
 import { copy, type Dashboard, type DashboardEdit, presetOf } from "@nextrole/shared";
-import { CheckIcon, LayoutDashboardIcon, PencilIcon } from "lucide-react";
+import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,12 +12,14 @@ import { useDashboard, useDashboardEdit } from "./api";
 import { DashboardGrid } from "./DashboardGrid";
 import { shownWidgets } from "./kinds";
 import type { EditControl } from "./WidgetEditControls";
+import { WidgetGallery } from "./WidgetGallery";
 
 const words = copy.dashboard;
 
 export function DashboardPage() {
   const query = useDashboard();
   const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
   const toggleId = useId();
   useBackCloses(editing ? 1 : 0, () => setEditing(false));
   useFocusOnToggle(editing, toggleId);
@@ -26,13 +28,16 @@ export function DashboardPage() {
     query.data === undefined
       ? []
       : editing
-        ? [{ id: toggleId, label: words.edit.done, icon: CheckIcon, primary: true, onClick: () => setEditing(false) }]
+        ? [
+            { label: words.edit.addWidget, icon: PlusIcon, onClick: () => setAdding(true) },
+            { id: toggleId, label: words.edit.done, icon: CheckIcon, primary: true, onClick: () => setEditing(false) },
+          ]
         : [{ id: toggleId, label: words.edit.customizeDashboard, icon: PencilIcon, onClick: () => setEditing(true) }];
 
   return (
     <Page title={copy.app.nav.dashboard} layout="collection" actions={actions}>
       <Loaded query={query} title={words.loadError} loading={<Skeleton role="status" aria-label={copy.common.loadingLabel} className="m-edge h-loading-card" />}>
-        {(dashboard) => <DashboardWidgets dashboard={dashboard} editing={editing} toggleId={toggleId} onCustomize={() => setEditing(true)} />}
+        {(dashboard) => <DashboardWidgets dashboard={dashboard} editing={editing} toggleId={toggleId} adding={adding} onAdding={setAdding} />}
       </Loaded>
     </Page>
   );
@@ -51,28 +56,35 @@ interface DashboardWidgetsProps {
   dashboard: Dashboard;
   editing: boolean;
   toggleId: string;
-  onCustomize: () => void;
+  adding: boolean;
+  onAdding: (adding: boolean) => void;
 }
 
-function DashboardWidgets({ dashboard, editing, toggleId, onCustomize }: DashboardWidgetsProps) {
+function DashboardWidgets({ dashboard, editing, toggleId, adding, onAdding }: DashboardWidgetsProps) {
   const widgets = shownWidgets(dashboard.widgets);
   const ids = widgets.map(({ widget }) => widget.id);
   const send = useEditThenFocus(ids, toggleId);
-  if (widgets.length === 0)
-    return (
-      <EmptyState icon={LayoutDashboardIcon} title={words.empty.title} description={words.empty.description}>
-        {!editing && (
-          <Button variant="outline" onClick={onCustomize}>
-            <PencilIcon />
-            {words.edit.customize}
-          </Button>
-        )}
-      </EmptyState>
-    );
-  return <DashboardGrid preset={presetOf(dashboard.preset)} widgets={widgets} editing={editing} onEdit={send} />;
+  const gallery = <WidgetGallery open={adding} onOpenChange={onAdding} widgets={dashboard.widgets} onAdd={(draft) => send({ add: draft })} />;
+  return (
+    <>
+      {widgets.length === 0 ? (
+        <EmptyState icon={LayoutDashboardIcon} title={words.empty.title} description={words.empty.description}>
+          {!editing && (
+            <Button variant="outline" onClick={() => onAdding(true)}>
+              <PlusIcon />
+              {words.edit.addWidget}
+            </Button>
+          )}
+        </EmptyState>
+      ) : (
+        <DashboardGrid preset={presetOf(dashboard.preset)} widgets={widgets} editing={editing} onEdit={send} />
+      )}
+      {gallery}
+    </>
+  );
 }
 
-type Pending = { from: string } & ({ moved: string; control: EditControl } | { removedAt: number });
+type Pending = { from: string } & ({ moved: string; control: EditControl } | { removedAt: number } | { added: true });
 
 const cellOf = (id: string) => document.querySelector<HTMLElement>(`[data-slot=dashboard-widget][data-widget-id="${id}"]`);
 const controlIn = (cell: HTMLElement | undefined | null, control: EditControl) => cell?.querySelector<HTMLElement>(`[data-edit-control=${control}]`);
@@ -92,6 +104,14 @@ function useEditThenFocus(ids: readonly string[], toggleId: string) {
     const after = pending.current;
     if (!after || after.from === order) return;
     pending.current = null;
+    if ("added" in after) {
+      const before = new Set(after.from.split(" "));
+      const cell = cellOf(order.split(" ").findLast((id) => !before.has(id)) ?? "");
+      if (!cell) return;
+      cell.focus({ preventScroll: true });
+      reveal(cell);
+      return;
+    }
     if ("moved" in after) {
       const cell = cellOf(after.moved);
       if (!cell || !(focusLost() || cell.contains(document.activeElement))) return;
@@ -106,7 +126,13 @@ function useEditThenFocus(ids: readonly string[], toggleId: string) {
 
   return (change: DashboardEdit, control?: EditControl) => {
     const after: Pending | null =
-      "remove" in change ? { from: order, removedAt: ids.indexOf(change.remove) } : "move" in change && control ? { from: order, moved: change.move.id, control } : null;
+      "add" in change
+        ? { from: order, added: true }
+        : "remove" in change
+          ? { from: order, removedAt: ids.indexOf(change.remove) }
+          : "move" in change && control
+            ? { from: order, moved: change.move.id, control }
+            : null;
     pending.current = after;
     edit.mutateAsync(change).catch(() => {
       if (pending.current === after) pending.current = null;

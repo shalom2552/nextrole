@@ -13,10 +13,13 @@ const needsYouTypes = {
   planned: `Planned ${interaction.title.many}`,
 };
 
+const full = (max: number) => `The ${place.sentence} holds at most ${max} ${widget.sentence.many}.`;
+
 export const dashboard = {
   kinds: {
     needsYou: {
       title: "Needs You",
+      description: `${capitalized(followUp.sentence.many)} due, replies owed, ${quiet.sentence} threads and planned ${interaction.sentence.many}, newest first.`,
       type: "Type",
       types: needsYouTypes,
       show: "Show",
@@ -39,7 +42,7 @@ export const dashboard = {
 
   edit: {
     customizeDashboard: `Customize ${place.title}`,
-    customize: "Customize",
+    addWidget: `Add ${widget.title.one}`,
     done: "Done",
     width: "Width",
     sizeLetters: { 1: "S", 2: "M", 3: "L" },
@@ -48,6 +51,12 @@ export const dashboard = {
     moveUp: "Move Up",
     moveDown: "Move Down",
     remove: `Remove ${widget.title.one}`,
+  },
+
+  gallery: {
+    description: `New ${widget.sentence.many} go at the end of the ${place.sentence}.`,
+    onDashboard: `On ${place.title}`,
+    full: (max: number) => `${full(max)} Remove one to add another.`,
   },
 
   presets: {
@@ -86,6 +95,6 @@ export const dashboard = {
     moveTo: `Name the ${widget.sentence.one} whose place it takes.`,
     preset: (name: string) => `Unknown layout ${quote(name)}.`,
     gone: `This ${widget.sentence.one} doesn’t exist. ${common.reload}`,
-    full: (max: number) => `The ${place.sentence} holds at most ${max} ${widget.sentence.many}.`,
+    full,
   },
 } as const;
