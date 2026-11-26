@@ -7,7 +7,7 @@ import type { Option } from "../option-lists/definition.js";
 import { applyListState, resolveListState } from "./apply.js";
 import { listFieldsOf } from "./fields.js";
 import { dayOf, type FilterOf, type ListFilter, readFilter, resolveFilterDay } from "./filters.js";
-import { type ListContext, linkedRecordsOf } from "./kinds.js";
+import { type ListContext, linkedRecordsOf, withChosen } from "./kinds.js";
 import { defaultListState, type ListState } from "./state.js";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -315,6 +315,29 @@ describe("a relation filter", () => {
       { field: "contact", type: "options", ids: [], empty: true },
     ]);
     expect(resolveListState(held, fields, contextOf(records)).filters).toEqual(filters);
+  });
+
+  test("a chosen record that still exists but no row links to stays chosen, named and checked, and the list shows nothing", () => {
+    const left = [linked("Dana", [dana]), linked("None", [])];
+    const filters: ListFilter[] = [{ field: "contact", type: "options", ids: [ava] }];
+    const kept = withChosen(contextOf(left), new Map([["contact", { kept: [{ id: ava, name: "Ava" }], pending: [] }]]));
+    expect(resolveListState(state(filters), fields, kept).filters).toEqual(filters);
+    expect(fields.find((field) => field.key === "contact")?.options?.(kept).map((choice) => choice.name)).toEqual(["Ava"]);
+    expect(applyListState(left, state(filters), fields, kept, today).records).toEqual([]);
+  });
+
+  test("a chosen record not yet known to exist or be gone stays chosen while its read is pending, and drops once it is not", () => {
+    const left = [linked("Dana", [dana])];
+    const filters: ListFilter[] = [{ field: "people", type: "options", ids: [dana, ava] }];
+    const pending = withChosen(contextOf(left), new Map([["people", { kept: [], pending: [ava] }]]));
+    expect(resolveListState(state(filters), fields, pending).filters).toEqual(filters);
+    expect(fields.find((field) => field.key === "people")?.options?.(pending).map((choice) => choice.name)).toEqual(["Dana"]);
+    expect(resolveListState(state(filters), fields, contextOf(left)).filters).toEqual([{ field: "people", type: "options", ids: [dana] }]);
+  });
+
+  test("with nothing chosen outside the links the context is the same one", () => {
+    const plain = contextOf(records);
+    expect(withChosen(plain, new Map())).toBe(plain);
   });
 });
 

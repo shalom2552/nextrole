@@ -11,6 +11,8 @@ import {
   recordIdentity,
   relatedRecord,
 } from "@nextrole/shared";
+import { useCallback, useMemo } from "react";
+import { useSameItems } from "../hooks/use-same-items";
 import { useOptionLists } from "../option-lists/api";
 
 const subtitleLists: readonly OptionListDefinition[] = [
@@ -27,23 +29,25 @@ type WithSubtitleText = (type: EntityType, record: Named) => Named;
 
 function useWithSubtitleText(): { withSubtitleText: WithSubtitleText; settled: boolean } {
   const lists = useOptionLists(subtitleLists);
-  return {
-    settled: lists.every((list) => !list.isPending),
-    withSubtitleText: (type, record) => {
+  const options = useSameItems(lists.map((list) => list.data));
+  const withSubtitleText = useCallback<WithSubtitleText>(
+    (type, record) => {
       const subtitle = type.subtitleField === undefined ? null : recordIdentity(type, record).subtitle;
       if (subtitle?.field.kind !== "singleOption") return record;
-      const options = lists[subtitleLists.findIndex((list) => list.slug === subtitle.field.list)]?.data;
-      return { ...record, subtitleText: options?.find((option) => option.id === subtitle.value)?.name ?? null };
+      const names = options[subtitleLists.findIndex((list) => list.slug === subtitle.field.list)];
+      return { ...record, subtitleText: names?.find((option) => option.id === subtitle.value)?.name ?? null };
     },
-  };
+    [options],
+  );
+  return { settled: lists.every((list) => !list.isPending), withSubtitleText };
 }
 
 export function useRecordIdentity(): ((type: EntityType, record: Named) => RecordIdentity) | undefined {
   const { withSubtitleText, settled } = useWithSubtitleText();
-  return settled ? (type, record) => recordIdentity(type, withSubtitleText(type, record)) : undefined;
+  return useMemo(() => (settled ? (type: EntityType, record: Named) => recordIdentity(type, withSubtitleText(type, record)) : undefined), [settled, withSubtitleText]);
 }
 
 export function useRelatedRecord(): (type: EntityType, record: Named & Pick<EntityRecord, "id">) => RelatedRecord {
   const { withSubtitleText } = useWithSubtitleText();
-  return (type, record) => relatedRecord(type, { ...withSubtitleText(type, record), id: record.id });
+  return useCallback((type, record) => relatedRecord(type, { ...withSubtitleText(type, record), id: record.id }), [withSubtitleText]);
 }

@@ -4,6 +4,7 @@ import {
   type EntityRecord,
   type EntitySlug,
   entityTitle,
+  type FieldDefinition,
   isEmptyValue,
   type ListField,
   type OptionListDefinition,
@@ -12,7 +13,7 @@ import {
 import { Fragment, type ReactNode, useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import type { KanbanColumn } from "../components/Kanban";
-import { dateText } from "../entities/fields/cells";
+import { dateText, numberText } from "../entities/fields/cells";
 import { formatDays } from "../entities/fields/day";
 import { listedFields } from "../entities/fields/list-parts";
 import { useToday } from "../hooks/use-today";
@@ -38,6 +39,11 @@ export interface EntityKanbanProps {
 }
 
 const rowId = (record: EntityRecord) => record.id;
+
+const labeledText: Partial<Record<FieldDefinition["kind"], (field: FieldDefinition, value: unknown) => string | null>> = {
+  date: (field, value) => (field.kind === "date" ? dateText(field, value) : null),
+  number: (_field, value) => numberText(value),
+};
 
 const fieldsOf = (type: ResolvedEntityType, keys: readonly string[]) => listedFields(keys.flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
 
@@ -73,8 +79,8 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
                   {index > 0 && copy.lists.board.cardJoin}
                   {one.kind === "checkbox" ? (
                     one.label
-                  ) : one.kind === "date" ? (
-                    copy.lists.board.cardDate(one.label, dateText(one, record.values[one.key]) ?? "")
+                  ) : one.kind in labeledText ? (
+                    copy.lists.board.cardLabeled(one.label, labeledText[one.kind]?.(one, record.values[one.key]) ?? "")
                   ) : (
                     <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} today={today} />
                   )}

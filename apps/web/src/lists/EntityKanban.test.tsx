@@ -471,6 +471,22 @@ test("a date on a card's fields line is led by its field's name, so it cannot be
   await waitFor(() => expect(document.querySelector("[data-slot=card-fields]")?.textContent).toBe("Deadline Nov 21, 2026"));
 });
 
+test("a number on a card's fields line is led by its field's name, alone or joined with other fields", async () => {
+  const score = testCustomField(76, { entityType: "applications", label: "Excitement Score", kind: "number", min: null, max: null });
+  const note = testCustomField(77, { entityType: "applications", label: "Note", kind: "text" });
+  const rated = { ...backend, values: { ...backend.values, [score.id]: 1200, [note.id]: "Warm" } };
+  const scored = { ...data, values: { ...data.values, [score.id]: 4 } };
+  setup([rated, scored], [score, note]);
+  await openBoard(`&card=${encodeURIComponent(JSON.stringify([note.id, score.id]))}`);
+
+  await waitFor(() =>
+    expect([...document.querySelectorAll("[data-slot=card-fields]")].map((line) => line.textContent)).toEqual([
+      `${copy.lists.board.cardLabeled("Excitement Score", (1200).toLocaleString())}${copy.lists.board.cardJoin}Warm`,
+      copy.lists.board.cardLabeled("Excitement Score", "4"),
+    ]),
+  );
+});
+
 test("a list page's board has no page menu", async () => {
   await openBoard();
 

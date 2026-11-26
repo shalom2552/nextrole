@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Command as CommandPrimitive } from "cmdk";
 import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
-import { type ComponentProps, createContext, type ReactNode, useContext, useRef } from "react";
+import { type ComponentProps, createContext, type ReactNode, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../../api/client";
@@ -47,8 +47,29 @@ export function matchesName(_value: string, search: string, keywords?: string[])
   return keywords?.some((keyword) => keyword.toLowerCase().includes(term)) ? 1 : 0;
 }
 
+interface SearchBoxState {
+  shown: boolean;
+  setShown: (shown: boolean) => void;
+}
+
+const SearchBox = createContext<SearchBoxState>({ shown: false, setShown: () => {} });
+
+export function useSearchBox() {
+  const { setShown } = useContext(SearchBox);
+  useLayoutEffect(() => {
+    setShown(true);
+    return () => setShown(false);
+  }, [setShown]);
+}
+
 export function PickerCommand({ className, ...props }: ComponentProps<typeof Command>) {
-  return <Command className={cn("min-h-0 overflow-visible rounded-none! bg-transparent p-0", className)} {...props} />;
+  const [shown, setShown] = useState(false);
+  const searchBox = useMemo(() => ({ shown, setShown }), [shown]);
+  return (
+    <SearchBox.Provider value={searchBox}>
+      <Command className={cn("min-h-0 overflow-visible rounded-none! bg-transparent p-0", className)} {...props} />
+    </SearchBox.Provider>
+  );
 }
 
 interface PickerListProps {
@@ -65,6 +86,10 @@ export function PickerList({ label, touch, children }: PickerListProps) {
   const uncapped = useContext(UncappedLists);
   const list = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(list, "y");
+  const searchBox = useContext(SearchBox);
+  useLayoutEffect(() => {
+    if (list.current) list.current.tabIndex = searchBox.shown ? -1 : 0;
+  }, [searchBox.shown]);
   return (
     <CommandList
       ref={list}

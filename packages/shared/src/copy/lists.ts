@@ -70,7 +70,10 @@ export const lists = {
     chosen: (n: number) => `${n} chosen`,
     is: "Is",
     isNot: "Is Not",
-    picked: (names: readonly string[], { not = false, empty = false } = {}) => `${not ? "not " : ""}${list([...names, ...(empty ? ["empty"] : [])], "or")}`,
+    picked: (names: readonly string[], { not = false, empty = false } = {}) => {
+      const picks = [...names, ...(empty ? ["empty"] : [])];
+      return not ? picks.map((pick) => `not ${pick}`).join(", ") : list(picks, "or");
+    },
     checked: "Checked",
     notChecked: "Not Checked",
     checkedCondition: "checked",
@@ -154,7 +157,7 @@ export const lists = {
     cardFieldsReset: `Reset Card ${field.title.many}`,
     cardFieldsChanged: (n: number) => `${count(n, field.sentence)} on cards`,
     cardJoin: common.separator,
-    cardDate: (label: string, date: string) => `${label} ${date}`,
+    cardLabeled: (label: string, value: string) => `${label} ${value}`,
     columnActions: (column: string) => `${common.moreActions} for ${column}`,
     rename: "Rename",
     moveLeft: "Move Left",

@@ -24,6 +24,6 @@ _Cap: 60 lines._
 - **`ColumnKeyboardSensor` empties dnd-kit's internal `scrollableAncestors`**: an upgrade can break board keyboard moves.
 - **Scripts hard-code the record types**: `TYPES` in `scripts/ui-check.mjs` and lists in `scripts/perf/`.
 - **The New page drafts "now" from the browser's clock**, so a fast clock saves a planned Interaction (`useDraftStart`).
-- **Default card fields are found by starter label** (`cardSetup`), so a renamed field drops out. Fix: a "Show on Cards" setting.
+- **A filter's choice list is not windowed** (`PickerList`): about 1,800 records take 3 s a pick on a phone. Fix: window it (`useListWindow`) under cmdk.
 - **A date box's kind lives in its draft text** (`-n`, `+n`, `kindOf`). Fix: a `{ kind, text }` draft (`DateFilter.tsx`).
 - **"N days" is worded in two places**: `count` in copy and `formatDays` in `day.ts`.

@@ -7,7 +7,7 @@ import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { Option } from "../option-lists/definition.js";
 import { applyListState, resolveListState } from "./apply.js";
-import { boardFields, listFieldsOf } from "./fields.js";
+import { boardFields, groupHidesColumn, listFieldsOf } from "./fields.js";
 import { type ListContext, linkedRecordsOf } from "./kinds.js";
 import { defaultListState, type ListState } from "./state.js";
 import { readStoredState } from "./views.js";
@@ -365,6 +365,14 @@ describe("a relation", () => {
     expect(boardFields(linked).map((field) => field.key)).not.toContain("contact");
     const kanban = { ...defaultListState(organizationType), viewType: "kanban" as const, group: "contact" };
     expect(resolveListState(kanban, linked, context).group).toBe("kind");
+  });
+
+  test("a group by a field that holds several values keeps its column, so a row shows its other links; one value hides it", () => {
+    expect(groupHidesColumn(linked, "people")).toBeNull();
+    expect(groupHidesColumn(linked, "sectors")).toBeNull();
+    expect(groupHidesColumn(linked, "contact")).toBe("contact");
+    expect(groupHidesColumn(linked, "kind")).toBe("kind");
+    expect(groupHidesColumn(linked, "founded")).toBeNull();
   });
 
   test("a table keeps a relation group", () => {

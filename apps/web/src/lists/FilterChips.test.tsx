@@ -79,11 +79,13 @@ test.each<[string, ListFilter, string]>([
 
 test.each<[string, Omit<FilterOf<"options">, "field" | "type">, string]>([
   ["is some options", { ids: [ids.seed, ids.seriesA] }, "Seed or Series A"],
-  ["is not some options", { ids: [ids.seed, ids.seriesA], not: true }, "not Seed or Series A"],
+  ["is not some options", { ids: [ids.seed, ids.seriesA], not: true }, "not Seed, not Series A"],
   ["is empty", { ids: [], empty: true }, "empty"],
   ["is an option or empty", { ids: [ids.seed], empty: true }, "Seed or empty"],
   ["is not empty", { ids: [], empty: true, not: true }, "not empty"],
-  ["is neither an option nor empty", { ids: [ids.seed], empty: true, not: true }, "not Seed or empty"],
+  ["is neither an option nor empty", { ids: [ids.seed], empty: true, not: true }, "not Seed, not empty"],
+  ["counted while a choice has no name yet", { ids: [ids.seed, ids.dana] }, words.chosen(2)],
+  ["counted under Is Not while a choice has no name yet", { ids: [ids.seed, ids.dana], not: true, empty: true }, words.picked([words.chosen(3)], { not: true })],
 ])("a list filter reads %s", async (_name, condition, text) => {
   renderChips([{ field: ids.stage, type: "options", ...condition }]);
   expect((await screen.findByRole("button", { name: /^Stage:/ })).textContent).toBe(`Stage: ${text}`);

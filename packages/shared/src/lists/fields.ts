@@ -108,8 +108,10 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
   }));
 }
 
-export const groupHidesColumn = (fields: readonly ListField[], group: string | null): string | null =>
-  group !== null && !fields.find((field) => field.key === group)?.grouping?.byTime ? group : null;
+export const groupHidesColumn = (fields: readonly ListField[], group: string | null): string | null => {
+  const grouping = group === null ? undefined : fields.find((field) => field.key === group)?.grouping;
+  return group !== null && !grouping?.byTime && !grouping?.several ? group : null;
+};
 
 export function boardFields(fields: readonly ListField[]): readonly ListField[] {
   return fields.filter((field) => field.grouping?.dropValue);

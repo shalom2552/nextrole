@@ -2,6 +2,7 @@ import { Command as CommandPrimitive } from "cmdk";
 import type { CSSProperties, KeyboardEvent } from "react";
 import { isComposing, LineInput } from "../LineInput";
 import { nativeInput } from "../native-input";
+import { useSearchBox } from "./PickerMenu";
 
 interface PickerSearchProps {
   value: string;
@@ -14,6 +15,7 @@ interface PickerSearchProps {
 export const pickerBox = (touch: boolean) => ({ "--line-box": touch ? "var(--spacing-picker-item-phone)" : "var(--spacing-picker-item)" }) as CSSProperties;
 
 export function PickerSearch({ value, onValueChange, name, label, placeholder }: PickerSearchProps) {
+  useSearchBox();
   return (
     <CommandPrimitive.Input asChild value={value} onValueChange={onValueChange}>
       <LineInput

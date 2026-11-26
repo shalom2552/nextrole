@@ -36,7 +36,7 @@ export const fields = {
   settings,
   settingDescriptions: {
     showInTable: "Shows as a column unless a view hides it.",
-    showOnCards: "Shows on board cards unless a view chooses its own.",
+    showOnCards: "Shows on board cards by default.",
     several: `Each ${record.sentence.one} can have more than one.`,
     min: "The lowest number allowed. Leave empty for no limit.",
     max: "The highest number allowed. Leave empty for no limit.",

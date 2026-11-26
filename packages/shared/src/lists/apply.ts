@@ -91,7 +91,8 @@ function cleanFilter(filter: ListFilter, field: ListField | undefined, context: 
   if (field?.filter !== filter.type) return null;
   if (filter.type !== "options" || !field.options) return filter;
   const offered = new Set(field.options(context).map((option) => option.id));
-  const ids = filter.ids.filter((id) => offered.has(id));
+  const pending = context.pending?.(field.key);
+  const ids = filter.ids.filter((id) => offered.has(id) || pending?.has(id));
   if (ids.length === filter.ids.length) return filter;
   return ids.length > 0 || filter.empty ? { ...filter, ids } : null;
 }

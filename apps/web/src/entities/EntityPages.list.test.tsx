@@ -332,9 +332,10 @@ describe("Organizations list settings", () => {
   });
 
   test("grouping by a multi select shows a record under each option it holds, while the count stays the number of records", async () => {
-    await openTypeList(`group=${json(rounds.id)}`);
+    await openTypeList(`group=${json(rounds.id)}&cols=${json([rounds.id])}`);
 
     await waitFor(() => expect(bands()).toEqual(["Seed1", "Series A2", `${copy.lists.state.noValue("Rounds")}1`]));
+    expect(headers()).toContain("Rounds");
     expect(titles()).toEqual(["Alpha Works", "Alpha Works", "Beta Labs", "Gamma Labs"]);
     expect(screen.getAllByRole("link", { name: "Alpha Works" }).map((link) => link.getAttribute("href"))).toEqual([`/organizations/${testId(61)}`, `/organizations/${testId(61)}`]);
     expect(screen.getByText(count(3))).toBeDefined();

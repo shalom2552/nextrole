@@ -1,5 +1,5 @@
 import { copy, type FilterOf, type ListField, type ListState, noneGroupKey } from "@nextrole/shared";
-import { useState } from "react";
+import { memo, useCallback, useRef, useState } from "react";
 import { CommandItem } from "@/components/ui/command";
 import { inputName } from "../../components/native-input";
 import { SegmentedControl, segmentedFill } from "../../components/SegmentedControl";
@@ -30,6 +30,25 @@ function changed(field: string, state: ListState, change: Change, not: boolean):
   return putFilter({ field, type: "options", ids: next.ids, ...(next.not && { not: true }), ...(next.empty && { empty: true }) })(state);
 }
 
+interface ChoiceProps {
+  id: string;
+  name: string;
+  hex: string | false | undefined;
+  checked: boolean;
+  className: string;
+  onToggle: (id: string) => void;
+}
+
+const Choice = memo(function Choice({ id, name, hex, checked, className, onToggle }: ChoiceProps) {
+  return (
+    <CommandItem value={id} keywords={[name]} aria-checked={checked} onSelect={() => onToggle(id)} className={className}>
+      <PickerCheckBox checked={checked} />
+      {hex && <ColorDot hex={hex} className="size-option-dot" />}
+      <PickerItemName name={name} />
+    </CommandItem>
+  );
+});
+
 function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditorProps<"options">) {
   const [search, setSearch] = useState("");
   const [drafted, setDrafted] = useState<Condition>(() => (filter?.not ? "isNot" : "is"));
@@ -54,6 +73,10 @@ function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditor
     });
   }
 
+  const toggleRef = useRef(toggle);
+  toggleRef.current = toggle;
+  const onToggle = useCallback((id: string) => toggleRef.current(id), []);
+
   function choose(next: Condition) {
     setDrafted(next);
     if (filter) change({ not: next === "isNot" || undefined });
@@ -75,17 +98,17 @@ function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditor
             <PickerItemName name={none} />
           </CommandItem>
         )}
-        {options.map((option) => {
-          const checked = chosen.includes(option.id);
-          const hex = list && option.color !== undefined && colorOf(list, option.color);
-          return (
-            <CommandItem key={option.id} value={option.id} keywords={[option.name]} aria-checked={checked} onSelect={() => toggle(option.id)} className={item}>
-              <PickerCheckBox checked={checked} />
-              {hex && <ColorDot hex={hex} className="size-option-dot" />}
-              <PickerItemName name={option.name} />
-            </CommandItem>
-          );
-        })}
+        {options.map((option) => (
+          <Choice
+            key={option.id}
+            id={option.id}
+            name={option.name}
+            hex={list && option.color !== undefined && colorOf(list, option.color)}
+            checked={chosen.includes(option.id)}
+            className={item}
+            onToggle={onToggle}
+          />
+        ))}
       </PickerList>
     </PickerCommand>
   );
@@ -94,7 +117,7 @@ function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditor
 export const optionsFilter: FilterUi<"options"> = {
   condition: (filter, field, context) => {
     const names = (field.options?.(context) ?? []).filter((option) => filter.ids.includes(option.id)).map((option) => option.name);
-    if (names.length === 0 && !filter.empty) return words.chosen(filter.ids.length);
+    if (names.length < filter.ids.length) return words.picked([words.chosen(filter.ids.length + (filter.empty ? 1 : 0))], { not: filter.not });
     return words.picked(names, { not: filter.not, empty: filter.empty });
   },
   Editor: OptionsFilter,

@@ -1,5 +1,6 @@
 import { applicationType, contactApplicationsLink, contactType, copy, count, dayMs, emptyEntityValues, type LinkOf, type Option } from "@nextrole/shared";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { testId, testPalette } from "../option-lists/fake-api";
 import {
@@ -302,6 +303,8 @@ test("the list opens on Relevance: an Application waiting on someone before one 
 test("the list groups and filters by Organization, offering the Organizations it links to and no No Organization", async () => {
   const another = testRecord(8, { ...emptyEntityValues(applicationType), organization: acme.id, role: dataRole.id, stage: wishlist.id });
   setupApplications([backend, elsewhere, another]);
+  const fetch = vi.fn(globalThis.fetch);
+  vi.stubGlobal("fetch", fetch);
   await openAddress(`/applications?group=${json("organization")}`);
   await waitFor(() => expect(bands()).toEqual(["Acme2", "Bootcamp1"]));
 
@@ -312,6 +315,33 @@ test("the list groups and filters by Organization, offering the Organizations it
   fireEvent.click(screen.getByRole("option", { name: "Bootcamp" }));
   await waitFor(() => expect(bands()).toEqual(["Bootcamp1"]));
   expect(JSON.parse(new URLSearchParams(window.location.search).get("filters") ?? "null")).toEqual([{ field: "organization", type: "options", ids: [bootcamp.id] }]);
+  expect(fetch.mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith("/api/entities/organizations/"))).toEqual([]);
+});
+
+test("a filter by an Organization no Application links to any more stays, names it, keeps it checked and shows no match; one since deleted is dropped", async () => {
+  const initech = organization(5, "Initech");
+  setupApplications([backend, elsewhere], { organizations: [acme, bootcamp, initech] });
+  await openAddress(`/applications?filters=${json([{ field: "organization", type: "options", ids: [initech.id] }])}`);
+
+  const chip = await screen.findByRole("button", { name: `${copy.terms.organization.title.one}: Initech` });
+  expect(await screen.findByText(copy.lists.empty.noMatches)).toBeDefined();
+  expect(screen.queryByRole("link", { name: "Acme" })).toBeNull();
+  fireEvent.click(chip);
+  expect((await screen.findByRole("option", { name: "Initech" })).getAttribute("aria-checked")).toBe("true");
+  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+
+  api.records.organizations = (api.records.organizations ?? []).filter((record) => record.id !== initech.id);
+  focusManager.setFocused(false);
+  act(() => focusManager.setFocused(true));
+  expect(await screen.findByRole("link", { name: "Acme" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: `${copy.terms.organization.title.one}: Initech` })).toBeNull();
+  cleanup();
+
+  setupApplications([backend, elsewhere]);
+  await openAddress(`/applications?filters=${json([{ field: "organization", type: "options", ids: [testId(98)] }])}`);
+  await screen.findByRole("link", { name: "Bootcamp" });
+  expect(screen.getByRole("link", { name: "Acme" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: new RegExp(`^${copy.terms.organization.title.one}:`) })).toBeNull();
 });
 
 function setupPeople(links: LinkOf[]) {

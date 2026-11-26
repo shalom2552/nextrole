@@ -67,6 +67,7 @@ What is in force and why. How it is built: the code and docs/agents/development.
 ## D35 Record lists share one table, and one search, sort, filter and group function over the full list
 - Why the function sits outside the table: phone rows, Kanban and widgets do not use the table. (user)
 - A filter naming something deleted is kept in the URL and views, so Undo of the delete brings it back.
+- A relation filter on a record no row links to any more still applies and shows No Matches; `use-chosen-records.ts` reads it to tell it from a deleted one. (user)
 
 ## D66 A mention shows its record's live name and greys out when the record is deleted
 - Rejected: removing a deleted record's mentions from every note, which edits other records. (user)

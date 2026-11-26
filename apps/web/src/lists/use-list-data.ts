@@ -12,10 +12,11 @@ import {
   type ResolvedEntityType,
   userListDefinition,
 } from "@nextrole/shared";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { allLoaded, type LoadingQuery } from "../api/query-client";
 import { useResolvedType } from "../custom-fields/api";
 import { useEntityList } from "../entities/api";
+import { useSameItems } from "../hooks/use-same-items";
 import { useOptionLists } from "../option-lists/api";
 
 export interface ListData {
@@ -33,15 +34,11 @@ function listRefsOf(type: ResolvedEntityType): OptionListRef[] {
 }
 
 function useListOptions(refs: readonly OptionListRef[], lists: readonly (readonly Option[] | undefined)[]): ListContext["options"] {
-  const build = () => {
-    const byRef = new Map(refs.map((ref, index) => [ref, lists[index] ?? noOptions]));
-    return { refs, lists, options: (list: OptionListRef) => byRef.get(list) ?? noOptions };
-  };
-  const [built, setBuilt] = useState(build);
-  if (built.refs === refs && built.lists.length === lists.length && built.lists.every((list, index) => list === lists[index])) return built.options;
-  const next = build();
-  setBuilt(next);
-  return next.options;
+  const loaded = useSameItems(lists);
+  return useMemo(() => {
+    const byRef = new Map(refs.map((ref, index) => [ref, loaded[index] ?? noOptions]));
+    return (list: OptionListRef) => byRef.get(list) ?? noOptions;
+  }, [refs, loaded]);
 }
 
 const noRecords: readonly EntityRecord[] = [];

@@ -14,11 +14,13 @@ import {
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
+import { type Identify, useChosenRecords } from "./use-chosen-records";
 import type { ListData } from "./use-list-data";
 
 export type ListChange = Partial<ListState> | ((state: ListState) => Partial<ListState>);
 
 export interface ListStateHandle {
+  data: ListData | undefined;
   state: ListState;
   change: (change: ListChange) => void;
   current: string | null;
@@ -114,13 +116,14 @@ function findBuiltIn(type: EntityType, viewKey: string | undefined): BuiltInView
 
 export interface ListStateOptions {
   viewKey?: string;
+  identify?: Identify;
 }
 
 export function useListState(
   type: EntityType,
-  data: ListData | undefined,
+  loaded: ListData | undefined,
   savedViews: LoadingQuery<readonly SavedView[]>,
-  { viewKey }: ListStateOptions = {},
+  { viewKey, identify }: ListStateOptions = {},
 ): ListStateHandle {
   const search: Search = useSearch({ strict: false });
   const navigate = useNavigate();
@@ -128,8 +131,9 @@ export function useListState(
   const builtIn = useMemo(() => findBuiltIn(type, viewKey), [type, viewKey]);
   const views = savedViews.data;
 
-  const resolve = useCallback((state: ListState) => (data ? resolveListState(state, data.fields, data.context) : state), [data]);
   const read = useMemo(() => readSearch(search, views, all, builtIn), [search, views, all, builtIn]);
+  const data = useChosenRecords(loaded, [...read.live.filters, ...(read.base?.filters ?? [])], identify);
+  const resolve = useCallback((state: ListState) => (data ? resolveListState(state, data.fields, data.context) : state), [data]);
   const state = useMemo(() => resolve(read.live), [resolve, read]);
   const saving = useMemo(() => (builtIn ? { ...read.live, search: builtIn.state.search } : read.live), [builtIn, read]);
   const dirty = useMemo(
@@ -225,5 +229,5 @@ export function useListState(
   );
 
   const current = builtIn ? (read.view?.id ?? null) : typeof search[viewParam] === "string" ? (search[viewParam] as string) : null;
-  return { state, change, current, fixed: builtIn !== null, viewQuery, dirty, saving, show, reset, settleAfter, forget };
+  return { data, state, change, current, fixed: builtIn !== null, viewQuery, dirty, saving, show, reset, settleAfter, forget };
 }

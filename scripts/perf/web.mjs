@@ -388,6 +388,9 @@ if (flowsWanted) {
   await page.evaluate(() => Promise.race([navigator.serviceWorker?.ready, new Promise((r) => setTimeout(r, 15000))]));
   const contactId = (await getJson("/api/entities/contacts"))[0].id;
   const appIds = (await getJson("/api/entities/applications")).map((a) => a.id);
+  const contactLinks = new Map();
+  for (const i of await getJson("/api/entities/interactions")) for (const id of i.values.contacts) contactLinks.set(id, { count: (contactLinks.get(id)?.count ?? 0) + 1, name: i.related[id].oneLine });
+  const busyContact = [...contactLinks.values()].sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1))[0].name;
 
   await flow(session, "move between lists: More > Contacts (not loaded yet)", {
     setup: async () => {
@@ -495,8 +498,8 @@ if (flowsWanted) {
     watch: "[data-slot=table-frame]",
     settle: true,
   });
-  const display = async (trigger, option) => {
-    await goto(session, "/contacts");
+  const display = async (trigger, option, path = "/contacts") => {
+    await goto(session, path);
     await tap(page.getByRole("button", { name: "Display", exact: true }));
     await tap(page.locator(`[data-sub-view-row=${trigger}]`));
     await page.getByRole("option", { name: option, exact: true }).waitFor();
@@ -525,6 +528,33 @@ if (flowsWanted) {
       await page.waitForTimeout(400);
     },
     act: () => tap(page.getByRole("option", { name: "Recruiter" })),
+    done: settled,
+    watch: "[data-slot=table-frame]",
+    settle: true,
+  });
+  await flow(session, "group (Interactions by Contacts)", {
+    setup: () => display("group", "Contacts", "/interactions"),
+    act: () => tap(page.getByRole("option", { name: "Contacts", exact: true })),
+    done: settled,
+    watch: "[data-slot=table-frame]",
+    settle: true,
+  });
+  await flow(session, "filter (Interactions, Contacts is one Contact)", {
+    setup: async () => {
+      await goto(session, "/interactions");
+      await tap(page.getByRole("button", { name: "Filter", exact: true }));
+      await tap(page.getByRole("option", { name: "Contacts", exact: true }));
+      await page.getByRole("option", { name: busyContact, exact: true }).first().waitFor();
+      await page.waitForTimeout(400);
+    },
+    act: () => tap(page.getByRole("option", { name: busyContact, exact: true }).first()),
+    done: settled,
+    watch: "[data-slot=table-frame]",
+    settle: true,
+  });
+  await flow(session, "group (Applications by Organization)", {
+    setup: () => display("group", "Organization", "/applications"),
+    act: () => tap(page.getByRole("option", { name: "Organization", exact: true })),
     done: settled,
     watch: "[data-slot=table-frame]",
     settle: true,

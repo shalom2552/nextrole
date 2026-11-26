@@ -10,6 +10,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Focus moved from a menu item's `onSelect` loses to the menu's trap: open the next thing from `onCloseAutoFocus` (`afterClose`).
 - A closing menu or dialog focuses its trigger even when it is gone, so the bulk bar waits a tick before focusing.
 - Build pickers on `PickerSurface`: it fixes Tab out of a portaled popover and cmdk lists that hear no arrows.
+- cmdk forces `tabIndex` -1 on its list, so `PickerList` sets it by hand: with no Search box the list is the Tab stop after the picker's controls.
 - `PickerSurface` keeps a popover below its trigger while there is room: Radix flips it over what it picks for.
 - Radix closes a popover on the `document` click, after the page's handlers ran: `useOutsidePressOnlyCloses` swallows that click.
 - Radix modals set `pointer-events: none` on `body`: a toast over a sheet needs `pointer-events-auto`.

@@ -40,5 +40,5 @@ Traps in the api, the database, shared code and tooling, and why code there that
 - `resolveFilterDay` uses `setUTCFullYear`: `Date.UTC` maps years 0 to 99 to the 1900s.
 - `new Date("YYYY-MM-DD")` is UTC midnight, the day before west of UTC: a local day comes from `dayOf`.
 - A day-only Follow-Up is local midnight where it was set, so its due test is right only in that zone.
-- The search text cache is keyed by context and fields too, since option names live outside the record (`haystacks`).
+- The search text cache is keyed by `context.options` and fields too, since option names live outside the record (`haystacks`).
 - Rich-text search text comes from walking the stored JSON: a ProseMirror node per record is too slow (`docText`).

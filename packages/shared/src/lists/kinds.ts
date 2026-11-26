@@ -19,6 +19,12 @@ export interface FilterChoice {
 export interface ListContext {
   options: (list: OptionListRef) => readonly Option[];
   linked: (field: string) => readonly FilterChoice[];
+  pending?: (field: string) => ReadonlySet<string>;
+}
+
+export interface ChosenRecords {
+  kept: readonly FilterChoice[];
+  pending: readonly string[];
 }
 
 export interface ListGrouping {
@@ -27,6 +33,7 @@ export interface ListGrouping {
   noneLabel: string;
   dropValue: ((key: string | null) => unknown) | null;
   byTime?: true;
+  several?: true;
 }
 
 export interface GroupColor {
@@ -72,6 +79,7 @@ const optionsOf = (field: FieldOfKind<"singleOption" | "multiOption">, context: 
 
 const byOption = (field: FieldOfKind<"singleOption" | "multiOption">): ListGrouping => ({
   dropValue: field.kind === "singleOption" ? (key) => key : null,
+  ...(field.kind === "multiOption" && { several: true as const }),
   groups: (context) => optionsOf(field, context).map((option) => ({ key: option.id, label: option.name, color: { list: field.list, color: option.color } })),
   keysOf: (record) => idsOf(record.values[field.key]),
   noneLabel: noValueOf(field),
@@ -112,6 +120,25 @@ export function linkedRecordsOf(records: readonly EntityRecord[]): ListContext["
   };
 }
 
+export function withChosen(context: ListContext, chosen: ReadonlyMap<string, ChosenRecords>): ListContext {
+  if (chosen.size === 0) return context;
+  const linkedCache = new Map<string, readonly FilterChoice[]>();
+  const pendingCache = new Map<string, ReadonlySet<string>>();
+  return {
+    ...context,
+    linked: (field) => {
+      const known = linkedCache.get(field) ?? [...context.linked(field), ...(chosen.get(field)?.kept ?? [])].toSorted(byName);
+      linkedCache.set(field, known);
+      return known;
+    },
+    pending: (field) => {
+      const known = pendingCache.get(field) ?? new Set(chosen.get(field)?.pending);
+      pendingCache.set(field, known);
+      return known;
+    },
+  };
+}
+
 const byRecord = (field: FieldOfKind<"relation">): ListGrouping => ({
   groups: (context, records, sorted) => {
     const shown = new Set(records.flatMap((record) => linkedIds(record, field.key)));
@@ -122,6 +149,7 @@ const byRecord = (field: FieldOfKind<"relation">): ListGrouping => ({
     return sorted === "desc" ? linked.toReversed() : linked;
   },
   keysOf: (record) => linkedIds(record, field.key),
+  ...(field.several && { several: true as const }),
   noneLabel: noValueOf(field),
   dropValue: null,
 });

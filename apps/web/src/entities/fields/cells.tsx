@@ -31,8 +31,10 @@ export function TextCell({ value }: FieldCellProps<"text" | "longText">) {
   return stored && <span title={stored}>{stored}</span>;
 }
 
+export const numberText = (value: unknown): string | null => (typeof value === "number" ? value.toLocaleString() : null);
+
 export function NumberCell({ value }: FieldCellProps<"number">) {
-  return typeof value === "number" ? value.toLocaleString() : null;
+  return numberText(value);
 }
 
 export function SalaryCell({ field, value }: FieldCellProps<"salary">) {

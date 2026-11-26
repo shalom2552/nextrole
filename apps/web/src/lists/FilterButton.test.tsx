@@ -1,5 +1,6 @@
 import { applicationType, copy, type ListFilter, listFieldsOf, paletteList, relativeDaysMax, resolveEntityType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { fakeOptionListsApi } from "../option-lists/fake-api";
 import { FilterButton } from "./FilterButton";
@@ -450,6 +451,36 @@ test("a relation filters by the records the list links to, with No <Field> first
   expect(list.filters()).toEqual([{ field: ids.referrer, type: "options", ids: [ids.eli], not: true }]);
 });
 
+const drawn: string[] = [];
+let realItemName: (props: { name: string }) => ReactNode = () => null;
+
+function CountedItemName(props: { name: string }) {
+  drawn.push(props.name);
+  return realItemName(props);
+}
+
+test("picking a record redraws its row, not the other choices", async ({ onTestFinished }) => {
+  onTestFinished(() => {
+    vi.doUnmock("../components/picker/PickerMenu");
+    vi.resetModules();
+  });
+  drawn.length = 0;
+  vi.resetModules();
+  vi.doMock("../components/picker/PickerMenu", async (original) => {
+    const actual = await original<typeof import("../components/picker/PickerMenu")>();
+    realItemName = actual.PickerItemName;
+    return { ...actual, PickerItemName: CountedItemName };
+  });
+  const { FilterButton: Counted } = await import("./FilterButton");
+  const fixtures = await import("./filter-fixtures");
+  fixtures.renderControls((controls) => <Counted {...controls} touch={false} disabled={false} />, [], fixtures.relationFields, fixtures.relationContext);
+  await openField("Referrer");
+  drawn.length = 0;
+  fireEvent.click(screen.getByRole("option", { name: "Eli Brandt" }));
+  expect(screen.getByRole("option", { name: "Eli Brandt" }).getAttribute("aria-checked")).toBe("true");
+  expect(drawn).not.toContain("Dana Cole");
+});
+
 test("a required field offers no No <Field> row", async () => {
   const stage = copy.terms.stage.title.one;
   renderMenu([], listFieldsOf(resolveEntityType(applicationType, [])));
@@ -540,6 +571,22 @@ test("on a phone the menu is a sheet whose editor raises no keyboard, and its bu
   expect(box).not.toBe(document.activeElement);
   expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: copy.common.back }));
   expect(box.getAttribute("inputmode")).toBe("decimal");
+});
+
+test("Tab from Is / Is Not lands on a short list with no search, so the menu stays open; a list with a search keeps the search as its stop", async () => {
+  renderMenu();
+  await openField("Stage");
+  const list = screen.getByRole("listbox", { name: "Stage" });
+  expect(list.tabIndex).toBe(0);
+  const is = within(condition()).getByRole("radio", { name: copy.lists.filter.is });
+  is.focus();
+  fireEvent.keyDown(is, { key: "Tab" });
+  expect(screen.getByRole("dialog", { name: copy.lists.filter.title })).toBeDefined();
+  cleanup();
+
+  renderMenu([], manyFields);
+  fireEvent.click(await screen.findByRole("button", { name: copy.lists.filter.title }));
+  expect((await screen.findByRole("listbox", { name: copy.lists.filter.filterBy })).tabIndex).toBe(-1);
 });
 
 test("past seven fields the list gets a search, focused on a desktop and left alone on a phone", async () => {

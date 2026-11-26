@@ -95,10 +95,11 @@ const noContext: ListContext = { options: () => [], linked: () => [] };
 const rowId = (record: EntityRecord) => record.id;
 
 export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewKey?: string }) {
-  const query = useListData(builtIn);
-  const data = query.data;
+  const { data: loaded, ...query } = useListData(builtIn);
   const savedViews = useSavedViews(builtIn);
-  const list = useListState(builtIn, data, savedViews, { viewKey });
+  const identify = useRecordIdentity();
+  const list = useListState(builtIn, loaded, savedViews, { viewKey, identify });
+  const data = list.data;
   const views = useViews(builtIn, savedViews, list);
   const searchBox = useRef<HTMLTextAreaElement>(null);
   const viewTabs = useViewTabs(views, searchBox);
@@ -168,11 +169,9 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const phone = useBelow("md");
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
   const selection = useSelection(waiting ? undefined : shown, `${list.current ?? ""}|${state.viewType}`);
-  const identify = useRecordIdentity();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on what `identify` reads, not on it.
   const name = useMemo(
     () => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""),
-    [type, identify === undefined, listOptions],
+    [type, identify],
   );
   const picked = useMemo(() => {
     const byId = new Map(data?.records.map((record) => [record.id, record]));
