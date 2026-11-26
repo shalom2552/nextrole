@@ -1,12 +1,34 @@
+import { app } from "./app.js";
 import { common } from "./common.js";
-import { quote } from "./format.js";
+import { capitalized, quote } from "./format.js";
 import { terms } from "./terms.js";
 
-const { dashboard: place, widget } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet } = terms;
+
+const needsYouTypes = {
+  all: "All",
+  followUpDue: `${followUp.title.many} Due`,
+  reply: "Replies Owed",
+  quiet: `${quiet.title} Threads`,
+  planned: `Planned ${interaction.title.many}`,
+};
 
 export const dashboard = {
   kinds: {
-    needsYou: { title: "Needs You" },
+    needsYou: {
+      title: "Needs You",
+      type: "Type",
+      types: needsYouTypes,
+      show: "Show",
+      shown: (n: number) => `${n} Notifications`,
+      empty: {
+        all: app.notifications.empty,
+        followUpDue: { title: `No ${needsYouTypes.followUpDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
+        reply: { title: `No ${needsYouTypes.reply}`, description: "Threads waiting on your reply show here." },
+        quiet: { title: `No ${needsYouTypes.quiet}`, description: `Threads that go ${quiet.sentence} while you wait on a reply show here.` },
+        planned: { title: `No ${needsYouTypes.planned}`, description: `Planned ${interaction.sentence.many} show here before they start.` },
+      },
+    },
   },
 
   sizes: { 1: "Small", 2: "Medium", 3: "Large" },
