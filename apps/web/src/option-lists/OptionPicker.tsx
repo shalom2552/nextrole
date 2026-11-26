@@ -1,7 +1,8 @@
 import { copy, type Option, type OptionListDefinition, optionGroups } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
-import { type ReactElement, useState } from "react";
+import { Fragment, type ReactElement, useState } from "react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
+import { cn } from "@/lib/utils";
 import { showErrorToast } from "../undo/undo";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
@@ -26,7 +27,7 @@ import { ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog
 import { loadFailure } from "../api/query-client";
 import { useAddOption, useOptionList } from "./api";
 import { listEditView } from "./ListEditView";
-import { useOptionHex } from "./colors";
+import { isColored, useOptionHex } from "./colors";
 import { ColorDot } from "./OptionBadge";
 
 const text = copy.optionLists.picker;
@@ -73,6 +74,16 @@ export function OptionPicker(props: OptionPickerProps) {
   const names = chosen.map((option) => option.name).join(", ");
   const hexOf = useOptionHex(definition);
   const dotHex = chosen.length === 1 && chosen[0] ? hexOf(chosen[0].color) : undefined;
+  const dotNames =
+    chosen.length > 1 && isColored(definition)
+      ? chosen.map((option, index) => (
+          <Fragment key={option.id}>
+            {index > 0 && <span className="sr-only">, </span>}
+            <ColorDot hex={hexOf(option.color)} className={cn("me-option-dot-gap size-option-dot align-middle", index > 0 && "ms-chips")} />
+            {option.name}
+          </Fragment>
+        ))
+      : undefined;
 
   const menu = (inSheet: boolean) => (
     <PickerMenu {...props} options={options} list={list} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />
@@ -96,6 +107,7 @@ export function OptionPicker(props: OptionPickerProps) {
       placeholder={unnamed && failure ? copy.optionLists.picker.notLoaded : placeholder}
       loading={unnamed && !failure}
       leading={dotHex && <ColorDot hex={dotHex} className="size-option-dot" />}
+      display={dotNames}
       className={className}
     />
   );

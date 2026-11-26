@@ -22,6 +22,7 @@ import { RecordSection } from "../components/RecordLayout";
 import { RelationPicker } from "../components/RelationPicker";
 import { SettingRow } from "../components/SettingRow";
 import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
+import { useListDefinition } from "../option-lists/api";
 import { OptionPicker } from "../option-lists/OptionPicker";
 import { linkedSide, type NewLink, useCreateLink, useLinks, useRemoveLink, useUpdateLink } from "./api";
 import { LinkedRecordRow } from "./LinkedRecordRow";
@@ -127,7 +128,7 @@ function EditLinkView({ link, row }: { link: LinkDefinition; row: LinkRowOf }) {
   const remove = useRemoveLink(link, row.other.oneLine);
   const view = useDialogView();
   const id = `link-${row.id}-role`;
-  const list = link.roleList;
+  const list = useListDefinition(link.roleList.slug);
 
   async function saveRole(roleId: string | null) {
     await update.mutateAsync({ id: row.id, patch: { roleId } });

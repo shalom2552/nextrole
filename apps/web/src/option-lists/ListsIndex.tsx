@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "../components/EmptyState";
+import { IconMark } from "../components/IconMark";
 import { LinkRows } from "../components/LinkRows";
 import { LoadError } from "../components/LoadError";
 import { loadFailure } from "../api/query-client";
@@ -13,6 +14,8 @@ import { useHeldWhileDocked } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
 import { SearchField } from "../lists/SearchField";
 import { useListDefinitions, useOptionLists } from "./api";
+import { isColored, useOptionColors } from "./colors";
+import { ColorDot } from "./OptionBadge";
 import { ListSheet } from "./ListSheet";
 import { NewListDialog } from "./NewListDialog";
 import { listPagePath, listsPath } from "./paths";
@@ -25,6 +28,8 @@ declare module "@tanstack/history" {
 
 const text = copy.optionLists.index;
 
+const stripMax = 5;
+
 export function ListsIndex() {
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
@@ -32,6 +37,7 @@ export function ListsIndex() {
   const { slug } = useParams({ strict: false }) as { slug?: string };
   const { definitions, userLists } = useListDefinitions();
   const lists = useOptionLists(definitions);
+  const colorOf = useOptionColors();
   const needle = query.trim().toLowerCase();
   const failures = [userLists, ...lists].flatMap((load) => {
     const failure = loadFailure(load);
@@ -42,7 +48,7 @@ export function ListsIndex() {
     const options: Option[] | undefined = lists[index]?.data;
     const matches = needle ? (options ?? []).filter((option) => option.name.toLowerCase().includes(needle)) : [];
     if (needle && !definition.title.toLowerCase().includes(needle) && matches.length === 0) return [];
-    return [{ definition, count: options?.length }];
+    return [{ definition, options }];
   });
 
   const router = useRouter();
@@ -87,11 +93,19 @@ export function ListsIndex() {
           )
         ) : (
           <LinkRows
-            rows={rows.map(({ definition, count }) => ({
+            rows={rows.map(({ definition, options }) => ({
               key: definition.slug,
               to: listPagePath(definition.slug),
               label: definition.title,
-              note: count === undefined ? undefined : countOf(count, copy.terms.option.sentence),
+              details:
+                isColored(definition) && options && options.length > 0 ? (
+                  <IconMark label={text.colorOn} className="justify-self-end gap-option-dot-gap">
+                    {options.slice(0, stripMax).map((option) => (
+                      <ColorDot key={option.id} hex={colorOf(definition.slug, option.color)} className="size-option-dot" />
+                    ))}
+                  </IconMark>
+                ) : undefined,
+              note: options === undefined ? undefined : countOf(options.length, copy.terms.option.sentence),
               link: { state: { listSheet: slug === undefined || openedHere }, replace: slug !== undefined, resetScroll: false },
             }))}
             icon={ListIcon}

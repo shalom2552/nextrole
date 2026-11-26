@@ -8,9 +8,10 @@ type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type" | "
   placeholder: string;
   loading?: boolean;
   leading?: ReactNode;
+  display?: ReactNode;
 };
 
-export function PickerTrigger({ text, placeholder, loading = false, leading, className, ...props }: PickerTriggerProps) {
+export function PickerTrigger({ text, placeholder, loading = false, leading, display, className, ...props }: PickerTriggerProps) {
   return (
     <button
       type="button"
@@ -29,7 +30,7 @@ export function PickerTrigger({ text, placeholder, loading = false, leading, cla
         <span className="flex min-w-0 items-center gap-option-dot-gap">
           {text && leading}
           <span data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint")}>
-            {text || placeholder}
+            {text ? (display ?? text) : placeholder}
             {text && <span data-slot="picker-text-end" aria-hidden />}
           </span>
         </span>

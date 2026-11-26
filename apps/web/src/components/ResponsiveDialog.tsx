@@ -11,6 +11,7 @@ import { ActionRow } from "./Actions";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { useBackCloses } from "./history-layers";
 import { IconButton } from "./IconButton";
+import { type Turn, useHeldSheetHeight } from "./held-height";
 import { focusFirst, pressedOpener, useReturnFocus } from "./return-focus";
 import { SectionDescription, useSidePanelSlot } from "./Page";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
@@ -34,6 +35,11 @@ interface DialogView {
 
 const StackContext = createContext<DialogStack | null>(null);
 const ViewContext = createContext<DialogView | null>(null);
+const TurnContext = createContext<Turn>((change) => change());
+
+export function useSheetTurn(): Turn {
+  return useContext(TurnContext);
+}
 
 export function useHeldWhileDocked<T>(value: T | undefined): T | undefined {
   const slot = useSidePanelSlot();
@@ -131,13 +137,18 @@ export function ResponsiveDialog({
   const [wasOpen, setWasOpen] = useState(open);
   const focus = useReturnFocus(open);
   const contentNode = useRef<HTMLElement | null>(null);
+  const [surface, setSurface] = useState<HTMLElement | null>(null);
   const contentRef = useCallback(
     (node: HTMLElement | null) => {
       contentNode.current = node;
+      setSurface(node);
       focus.ref(node);
     },
     [focus.ref],
   );
+  const turn = useHeldSheetHeight(open && mobile && !dock ? surface : null);
+  const turnNow = useRef(turn);
+  turnNow.current = turn;
 
   const [docked, setDocked] = useState(open);
   if (open && !docked) setDocked(true);
@@ -174,7 +185,7 @@ export function ResponsiveDialog({
         const id = nextId.current;
         nextId.current += 1;
         const opener = pressedOpener();
-        setPushed((current) => [...current, { ...view, id, opener }]);
+        turnNow.current(() => setPushed((current) => [...current, { ...view, id, opener }]));
       },
     }),
     [],
@@ -185,7 +196,7 @@ export function ResponsiveDialog({
       flushSync(() => setDirty(new Map()));
       return onOpenChange(false);
     }
-    flushSync(() => {
+    turn(() => {
       setDirty((current) => {
         const next = new Map(current);
         next.delete(top.id);
@@ -283,13 +294,15 @@ export function ResponsiveDialog({
 
   const content = (
     <StackContext.Provider value={stack}>
-      {views.map((view) => (
-        <ViewScope key={view.id} id={view.id} markDirty={markDirty} action={viewAction}>
-          <div hidden={view !== top} className="flex min-h-0 flex-1 flex-col">
-            {view.content}
-          </div>
-        </ViewScope>
-      ))}
+      <TurnContext.Provider value={turn}>
+        {views.map((view) => (
+          <ViewScope key={view.id} id={view.id} markDirty={markDirty} action={viewAction}>
+            <div hidden={view !== top} className="flex min-h-0 flex-1 flex-col">
+              {view.content}
+            </div>
+          </ViewScope>
+        ))}
+      </TurnContext.Provider>
     </StackContext.Provider>
   );
 

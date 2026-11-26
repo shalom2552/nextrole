@@ -90,15 +90,6 @@ export function showMessageToast(message: string) {
   toast.error(<ToastLabel label={message} />);
 }
 
-export function placeOnMainPanel() {
-  const main = document.querySelector("[data-slot=sidebar-inset]")?.getBoundingClientRect();
-  if (!main) return;
-  const root = document.documentElement.style;
-  const place = (name: string, value: string) => root.getPropertyValue(name) !== value && root.setProperty(name, value);
-  place("--toast-center", `${main.left + main.width / 2}px`);
-  place("--toast-room", `${main.width}px`);
-}
-
 async function refetchAfterMove(queryClient: QueryClient) {
   const movedAt = Date.now();
   moving.set(queryClient, (moving.get(queryClient) ?? 0) + 1);

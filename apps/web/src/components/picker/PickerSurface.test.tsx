@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Command, CommandItem, CommandList } from "@/components/ui/command";
 import { expect, test } from "vitest";
 import { ResponsiveDialog } from "../ResponsiveDialog";
-import { PickerSurface } from "./PickerSurface";
+import { PickerSurface, useSheetPages } from "./PickerSurface";
 
 function Picker() {
   const [open, setOpen] = useState(false);
@@ -200,5 +200,60 @@ test(
 
     press(screen.getByRole("button", { name: "Pressed 0" }));
     expect(screen.getByRole("button", { name: "Pressed 1" })).toBeDefined();
+  }),
+);
+
+function Pages() {
+  const pages = useSheetPages();
+  const [second, setSecond] = useState(false);
+  return (
+    <button type="button" onClick={() => pages?.turn(() => setSecond(true))}>
+      {second ? "Second page" : "First page"}
+    </button>
+  );
+}
+
+function PagedPicker() {
+  const [open, setOpen] = useState(false);
+  return (
+    <PickerSurface open={open} onOpenChange={setOpen} title="City" slot="test-picker" trigger={<button type="button">Pick</button>}>
+      {() => <Pages />}
+    </PickerSurface>
+  );
+}
+
+test(
+  "a phone picker sheet holds its tallest height through the sheet's own hold, and a page turn sizes it to the new page",
+  withWidth(500, async () => {
+    const callbacks: ((entries: ResizeObserverEntry[]) => void)[] = [];
+    const Observer = window.ResizeObserver;
+    window.ResizeObserver = class {
+      constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+        callbacks.push(callback);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      renderIn(PagedPicker);
+      fireEvent.click(await screen.findByRole("button", { name: "Pick" }));
+      const sheet = await screen.findByRole("dialog", { name: "City" });
+      let height = 420;
+      Object.defineProperty(sheet, "offsetHeight", { configurable: true, get: () => height });
+      const resized = () => {
+        for (const callback of callbacks) callback([]);
+      };
+
+      resized();
+      height = 300;
+      resized();
+      expect(sheet.style.getPropertyValue("--held-height")).toBe("420px");
+      fireEvent.click(within(sheet).getByRole("button", { name: "First page" }));
+      expect(within(sheet).getByRole("button", { name: "Second page" })).toBeDefined();
+      expect(sheet.style.getPropertyValue("--held-height")).toBe("300px");
+    } finally {
+      window.ResizeObserver = Observer;
+    }
   }),
 );

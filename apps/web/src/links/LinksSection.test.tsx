@@ -1,4 +1,4 @@
-import { contactApplicationsLink, copy, type LinkedFrom, type Noun, type LinkOf, type Option, optionLists } from "@nextrole/shared";
+import { contactApplicationsLink, copy, type LinkedFrom, type Noun, type LinkOf, type Option, optionListColorKey, optionLists } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -21,9 +21,10 @@ const interviewer: Option = { id: testId(21), name: "Interviewer", position: 1, 
 const lenaOnBackend = { id: testId(10), contactId: lena.id, applicationId: backend.id, role: { id: recruiter.id, name: recruiter.name } } as LinkOf;
 
 let api: ReturnType<typeof fakeEntitiesApi>;
+let lists: ReturnType<typeof fakeOptionListsApi>;
 
 beforeEach(() => {
-  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "hiring-roles": [recruiter, interviewer], roles: [seniorBackend] });
+  lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "hiring-roles": [recruiter, interviewer], roles: [seniorBackend] });
   api = fakeEntitiesApi({
     records: { contacts: [lena], organizations: [halcyon], applications: [backend] },
     fallback: async (url, init) => (url.startsWith("/api/changes") ? Response.json({ undone: { id: "x", label: "x" } }) : lists.fetch(url, init)),
@@ -107,6 +108,15 @@ test("the edit dialog picks the role from the link's own list", async () => {
   fireEvent.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: "Interviewer" }));
   await waitFor(() => expect(api.writes).toHaveLength(1));
   expect(api.writes[0]).toEqual({ method: "PATCH", url: `/api/links/contact-applications/${lenaOnBackend.id}`, body: { roleId: interviewer.id } });
+});
+
+test("with Hiring Roles colored, the edit dialog's role box shows the chosen role's dot", async () => {
+  lists.settings[optionListColorKey("hiring-roles") as string] = true;
+  renderSection({ application: backend.id }, { noun: copy.terms.person });
+  fireEvent.click(await screen.findByRole("button", { name: copy.records.links.edit("Lena Hartmann") }));
+  const dialog = await screen.findByRole("dialog", { name: "Lena Hartmann" });
+  const box = within(dialog).getByRole("combobox", { name: copy.terms.hiringRole.title.one });
+  await waitFor(() => expect(box.querySelector("[data-slot=color-dot]")).not.toBeNull());
 });
 
 test("the link edit sheet says what the role is for", async () => {

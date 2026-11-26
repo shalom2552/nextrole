@@ -172,3 +172,85 @@ test("each opening starts from a fresh first view", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Open" }));
   expect(await screen.findByRole("textbox", { name: "Draft" })).toHaveProperty("value", "");
 });
+
+function fakeResizes() {
+  const callbacks: ((entries: ResizeObserverEntry[]) => void)[] = [];
+  const Observer = window.ResizeObserver;
+  window.ResizeObserver = class {
+    constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+      callbacks.push(callback);
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  return {
+    resized: () => {
+      for (const callback of callbacks) callback([]);
+    },
+    restore: () => {
+      window.ResizeObserver = Observer;
+    },
+  };
+}
+
+function sized(element: HTMLElement, height: () => number) {
+  Object.defineProperty(element, "offsetHeight", { configurable: true, get: height });
+}
+
+test("on a phone a sheet keeps the tallest height it reached while its content shrinks, up to the sheet's own cap, and the next opening starts over", async () => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 500;
+  const resizes = fakeResizes();
+  try {
+    const router = createRouter({ routeTree: createRootRoute({ component: Opener }), history: createMemoryHistory({ initialEntries: ["/"] }) });
+    render(<RouterProvider router={router} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    const sheet = await screen.findByRole("dialog", { name: "New thing" });
+    let height = 420;
+    sized(sheet, () => height);
+
+    resizes.resized();
+    expect(sheet.style.getPropertyValue("--held-height")).toBe("420px");
+    height = 300;
+    resizes.resized();
+    expect(sheet.style.getPropertyValue("--held-height")).toBe("420px");
+    expect(sheet.style.getPropertyValue("min-height")).toContain("var(--spacing-drawer-height)");
+
+    fireEvent.keyDown(within(sheet).getByRole("textbox", { name: "Draft" }), { key: "Escape" });
+    await waitFor(() => expect(sheet.getAttribute("data-state")).toBe("closed"));
+    fireEvent.click(screen.getByRole("button", { name: "Open", hidden: true }));
+    const again = await screen.findByRole("dialog", { name: "New thing" });
+    sized(again, () => 200);
+    resizes.resized();
+    expect(again.style.getPropertyValue("--held-height")).toBe("200px");
+  } finally {
+    resizes.restore();
+    window.innerWidth = desktopWidth;
+  }
+});
+
+test("on a phone a pushed view and the way back each size the sheet to their own content again", async () => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 500;
+  const resizes = fakeResizes();
+  try {
+    renderDialog();
+    const sheet = await screen.findByRole("dialog", { name: "New thing" });
+    let height = 420;
+    sized(sheet, () => height);
+    resizes.resized();
+
+    height = 250;
+    fireEvent.click(within(sheet).getByRole("button", { name: "Open detail" }));
+    expect(sheet.style.getPropertyValue("--held-height")).toBe("250px");
+    height = 380;
+    resizes.resized();
+    height = 200;
+    fireEvent.click(within(sheet).getByRole("button", { name: copy.common.back }));
+    expect(sheet.style.getPropertyValue("--held-height")).toBe("200px");
+  } finally {
+    resizes.restore();
+    window.innerWidth = desktopWidth;
+  }
+});

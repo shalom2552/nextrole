@@ -31,6 +31,7 @@ const desktopWidth = window.innerWidth;
 
 afterEach(() => {
   star.mockClear();
+  vi.restoreAllMocks();
   window.innerWidth = desktopWidth;
 });
 
@@ -55,6 +56,20 @@ function Harness({ initial = records, total = records.length }: { initial?: type
     </TooltipProvider>
   );
 }
+
+test("the bar centers on the main panel, not the window, and sets that on itself rather than the page root", () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ x: 256, y: 0, width: 800, height: 600 }));
+  render(
+    <div data-slot="sidebar-inset">
+      <Harness />
+    </div>,
+  );
+
+  const bar = screen.getByRole("toolbar");
+  expect(bar.style.getPropertyValue("--bulk-bar-center")).toBe("656px");
+  expect(bar.style.getPropertyValue("--bulk-bar-room")).toBe("800px");
+  expect(document.documentElement.style.getPropertyValue("--bulk-bar-center")).toBe("");
+});
 
 test("nothing picked shows no bar", () => {
   render(<Harness initial={[]} />);

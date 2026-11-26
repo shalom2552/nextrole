@@ -1,7 +1,7 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
-import { isCurrentItem, type PageNavItem, useShownWhenCurrent } from "./PageNav";
+import { isCurrentItem, type PageNavItem, useFocusPanelAfterNavigate, useShownWhenCurrent } from "./PageNav";
 import { segmentedChoice, segmentedCurrent, segmentedTrack } from "./SegmentedControl";
 import { SegmentedScroller, segmentedScrollChoice } from "./SegmentedScroller";
 
@@ -30,11 +30,13 @@ export function SegmentedNav({ label, items }: SegmentedNavProps) {
 function SegmentedNavLink({ item, current }: { item: PageNavItem; current: boolean }) {
   const ref = useRef<HTMLAnchorElement>(null);
   useShownWhenCurrent(ref, current);
+  const focusPanel = useFocusPanelAfterNavigate(current);
   return (
     <Link
       ref={ref}
       to={item.to}
       replace
+      onClick={focusPanel}
       aria-current={current ? "page" : undefined}
       data-slot="segmented-choice"
       className={cn(segmentedChoice, segmentedScrollChoice, "text-view-tab", current && segmentedCurrent)}

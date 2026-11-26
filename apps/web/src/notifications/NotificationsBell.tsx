@@ -40,7 +40,7 @@ export function NotificationsBell() {
         slot="notifications"
         align="end"
         hold
-        className="w-inbox min-h-[min(max(var(--picker-held,0px),var(--spacing-inbox-min)),var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-inbox-height))] [--spacing-menu-cap:var(--spacing-inbox-height)]"
+        className="w-inbox min-h-[min(max(var(--held-height,0px),var(--spacing-inbox-min)),var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-inbox-height))] [--spacing-menu-cap:var(--spacing-inbox-height)]"
         trigger={trigger}
         footer={(inSheet) => <NotificationsFooter query={query} touch={inSheet} close={close} />}
       >

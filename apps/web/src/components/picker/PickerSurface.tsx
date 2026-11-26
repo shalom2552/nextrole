@@ -1,14 +1,13 @@
 import { Popover as PopoverPrimitive, Slot } from "radix-ui";
-import { type CSSProperties, createContext, type KeyboardEvent, type ReactElement, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { type CSSProperties, createContext, type KeyboardEvent, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { useBelow } from "../../hooks/use-below";
 import { useBackCloses } from "../history-layers";
 import { pageGutter } from "../page-gutter";
-import { motionIsReduced } from "../../settings/motion";
-import { keepForToast, ResponsiveDialog, useDialogStack } from "../ResponsiveDialog";
+import { useHeldHeight } from "../held-height";
+import { keepForToast, ResponsiveDialog, useDialogStack, useSheetTurn } from "../ResponsiveDialog";
 import { sheetRules, UncappedLists } from "./PickerMenu";
 
 export function usePickerSheet() {
@@ -47,15 +46,14 @@ export const useSheetPages = () => useContext(SheetPagesContext);
 
 interface SheetBodyProps {
   slot: string;
-  ref?: Ref<HTMLDivElement>;
   footer?: ReactNode;
   children: ReactNode;
 }
 
-export function SheetBody({ slot, ref, footer, children }: SheetBodyProps) {
+export function SheetBody({ slot, footer, children }: SheetBodyProps) {
   return (
     <>
-      <div ref={ref} data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col px-display-x pt-menu-pad [--picker-x:var(--spacing-display-x)]", footer ? "pb-menu-pad" : "pb-dialog-y", sheetRules)}>
+      <div data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col px-display-x pt-menu-pad [--picker-x:var(--spacing-display-x)]", footer ? "pb-menu-pad" : "pb-dialog-y", sheetRules)}>
         <UncappedLists value>{children}</UncappedLists>
       </div>
       {footer && <div className="flex h-dialog-head shrink-0 items-center border-t px-display-x">{footer}</div>}
@@ -68,8 +66,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
-  const heights = useRef<Heights>({ floor: 0, moving: null });
-  useTallestHeight(hold && !sheet ? content : null, heights);
+  useHeldHeight(hold && !sheet ? content : null);
   useBackCloses(open && !sheet ? 1 : 0, () => onOpenChange(false));
   const pressedInside = useOutsidePressOnlyCloses(open && !sheet, () => onOpenChange(false));
 
@@ -138,14 +135,17 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
   );
 }
 
+function PickerSheetPages({ show, end, children }: Pick<SheetPages, "show" | "end"> & { children: ReactNode }) {
+  const turn = useSheetTurn();
+  const pages = useMemo(() => ({ show, turn, end }), [show, turn, end]);
+  return <SheetPagesContext.Provider value={pages}>{children}</SheetPagesContext.Provider>;
+}
+
 type PickerSheetProps = Pick<PickerSurfaceProps, "open" | "onOpenChange" | "title" | "trigger" | "slot"> & { footer: ReactNode; children: ReactNode };
 
 function PickerSheet({ open, onOpenChange, title, trigger, slot, footer, children }: PickerSheetProps) {
   const [page, show] = useState<SheetPage | null>(null);
   const [end, setEnd] = useState<HTMLElement | null>(null);
-  const [body, setBody] = useState<HTMLDivElement | null>(null);
-  const turn = usePageHeights(body);
-  const pages = useMemo(() => ({ show, turn, end }), [turn, end]);
 
   return (
     <>
@@ -158,70 +158,13 @@ function PickerSheet({ open, onOpenChange, title, trigger, slot, footer, childre
         headEnd={<div ref={setEnd} className="-me-button-x ml-auto flex shrink-0 items-center" />}
         autoFocus={false}
       >
-        <SheetPagesContext.Provider value={pages}>
-          <SheetBody ref={setBody} slot={slot} footer={footer}>
+        <PickerSheetPages show={show} end={end}>
+          <SheetBody slot={slot} footer={footer}>
             {children}
           </SheetBody>
-        </SheetPagesContext.Provider>
+        </PickerSheetPages>
       </ResponsiveDialog>
     </>
-  );
-}
-
-interface Heights {
-  floor: number;
-  moving: Animation | null;
-}
-
-function hold(surface: HTMLElement, heights: Heights) {
-  heights.floor = Math.max(heights.floor, surface.offsetHeight);
-  surface.style.setProperty("--picker-held", `${heights.floor}px`);
-}
-
-function useTallestHeight(surface: HTMLElement | null, heights: RefObject<Heights>) {
-  useEffect(() => {
-    if (!surface || typeof ResizeObserver === "undefined") return;
-    const held = heights.current;
-    held.floor = 0;
-    const observer = new ResizeObserver(() => {
-      if (!held.moving) hold(surface, held);
-    });
-    observer.observe(surface);
-    return () => observer.disconnect();
-  }, [surface, heights]);
-}
-
-function usePageHeights(body: HTMLElement | null) {
-  const heights = useRef<Heights>({ floor: 0, moving: null });
-  const sheet = body?.closest<HTMLElement>("[role=dialog]") ?? null;
-  useTallestHeight(sheet, heights);
-
-  useEffect(() => {
-    sheet?.style.setProperty("min-height", "min(var(--picker-held, 0px), var(--spacing-drawer-height))");
-  }, [sheet]);
-
-  return useCallback(
-    (change: () => void) => {
-      if (!sheet) return change();
-      const held = heights.current;
-      const from = sheet.getBoundingClientRect().height;
-      held.moving?.cancel();
-      held.moving = null;
-      held.floor = 0;
-      sheet.style.removeProperty("--picker-held");
-      flushSync(change);
-      const to = sheet.getBoundingClientRect().height;
-      if (Math.abs(to - from) < 1 || motionIsReduced()) return hold(sheet, held);
-      const root = getComputedStyle(document.documentElement);
-      const moving = sheet.animate({ height: [`${from}px`, `${to}px`] }, { duration: parseFloat(root.getPropertyValue("--duration-surface")) || 0, easing: root.getPropertyValue("--ease-sheet") || "ease-out" });
-      held.moving = moving;
-      moving.onfinish = () => {
-        if (held.moving !== moving) return;
-        held.moving = null;
-        hold(sheet, held);
-      };
-    },
-    [sheet],
   );
 }
 

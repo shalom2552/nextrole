@@ -1,5 +1,6 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronRightIcon, type LucideIcon } from "lucide-react";
+import { type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
 import { AddRow, CardRowLead, cardRow, cardRowLed, cardRowText } from "./CardRow";
 
@@ -7,6 +8,7 @@ export interface LinkRow {
   key: string;
   to?: string;
   label: string;
+  details?: ReactNode;
   note?: string;
   link?: Pick<LinkProps, "state" | "resetScroll" | "replace">;
 }
@@ -18,12 +20,32 @@ interface LinkRowsProps {
   marked?: string;
 }
 
+const columns = {
+  plain: "grid-cols-[minmax(0,1fr)_auto_auto]",
+  led: "grid-cols-[auto_minmax(0,1fr)_auto_auto]",
+  detailed: "grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_auto_auto_auto]",
+  ledDetailed: "grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]",
+};
+
 export function LinkRows({ rows, icon: Icon, add, marked }: LinkRowsProps) {
-  const inner = cn("flex min-w-0 flex-1 items-center gap-option-columns self-stretch text-body", Icon ? cardRowLed : cardRowText);
+  const id = useId();
+  const detailed = rows.some((row) => row.details !== undefined);
+  const inner = cn("col-span-full grid grid-cols-subgrid items-center self-stretch text-body", Icon ? cardRowLed : cardRowText);
   return (
     <>
-      <ul>
-        {rows.map((row) => {
+      <ul className={cn("grid gap-x-option-columns", columns[detailed ? (Icon ? "ledDetailed" : "detailed") : Icon ? "led" : "plain"])}>
+        {rows.map((row, index) => {
+          const ids = { label: `${id}-${index}-label`, note: `${id}-${index}-note`, details: `${id}-${index}-details` };
+          const label = (
+            <span id={ids.label} className="min-w-0 truncate">
+              {row.label}
+            </span>
+          );
+          const note = (
+            <span id={ids.note} className="justify-self-end text-help text-muted-foreground tabular-nums">
+              {row.note}
+            </span>
+          );
           const content = (
             <>
               {Icon && (
@@ -31,18 +53,48 @@ export function LinkRows({ rows, icon: Icon, add, marked }: LinkRowsProps) {
                   <Icon className="text-faint" />
                 </CardRowLead>
               )}
-              <span className="min-w-0 flex-1 truncate">{row.label}</span>
-              {row.note !== undefined && <span className="shrink-0 text-help text-muted-foreground tabular-nums">{row.note}</span>}
+              {!detailed ? (
+                <>
+                  {label}
+                  {note}
+                </>
+              ) : row.details === undefined ? (
+                <span className="flex min-w-0 items-center justify-between gap-option-columns md:contents">
+                  {label}
+                  <span aria-hidden className="max-md:hidden" />
+                  {note}
+                </span>
+              ) : (
+                <span className="flex min-w-0 flex-col md:contents">
+                  {label}
+                  <span className="flex items-center gap-option-columns md:contents">
+                    <span id={ids.details} className="contents">
+                      {row.details}
+                    </span>
+                    {note}
+                  </span>
+                </span>
+              )}
             </>
           );
+          const described = [row.note !== undefined && ids.note, row.details !== undefined && ids.details].filter(Boolean).join(" ") || undefined;
           return (
-            <li key={row.key} data-slot="card-row" className={cn(cardRow, "flex last:border-b-0")}>
+            <li key={row.key} data-slot="card-row" className={cn(cardRow, "col-span-full grid grid-cols-subgrid last:border-b-0")}>
               {row.to === undefined ? (
-                <div className={inner}>{content}</div>
-              ) : (
-                <Link to={row.to} {...row.link} className={cn(inner, "outline-none hover:bg-row-hover aria-[current=page]:bg-muted", row.key === marked && "bg-muted")}>
+                <div className={inner}>
                   {content}
-                  <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />
+                  <span aria-hidden className="size-icon" />
+                </div>
+              ) : (
+                <Link
+                  to={row.to}
+                  {...row.link}
+                  aria-labelledby={ids.label}
+                  aria-describedby={described}
+                  className={cn(inner, row.details !== undefined && "max-md:min-h-linked-row-min", "outline-none hover:bg-row-hover aria-[current=page]:bg-muted", row.key === marked && "bg-muted")}
+                >
+                  {content}
+                  <ChevronRightIcon aria-hidden className="size-icon text-faint" />
                 </Link>
               )}
             </li>

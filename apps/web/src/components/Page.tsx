@@ -113,8 +113,8 @@ function ConfigPage({ nav, children }: { nav: Omit<PageNavProps, "className">; c
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <div data-slot="config-page" className="flex w-full flex-1 md:min-h-0">
-      <div {...configScrollerProps} className="@container/config min-w-0 flex-1 md:overflow-y-auto">
-        <div className="flex min-h-full flex-col @rail-beside/config:flex-row">
+      <div className="@container/config flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-1 flex-col md:min-h-0 @rail-beside/config:flex-row">
           <ConfigNav nav={nav} />
           <ConfigPanel>
             <SidePanelContext.Provider value={slot}>{children}</SidePanelContext.Provider>
@@ -138,17 +138,18 @@ function ConfigNav({ nav }: { nav: Omit<PageNavProps, "className"> }) {
   return (
     <PageNav
       {...nav}
-      className="sticky top-0 z-10 shrink-0 bg-background px-edge @rail-beside/config:w-rail @rail-beside/config:px-rail-x @rail-beside/config:self-start @rail-beside/config:py-rail-y"
+      className="shrink-0 px-edge @rail-beside/config:w-rail @rail-beside/config:overflow-y-auto @rail-beside/config:px-rail-x @rail-beside/config:py-rail-y"
     />
   );
 }
 
 function ConfigPanel({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 md:m-panel-margin md:rounded-panel md:border md:bg-card @max-rail-beside/config:md:mt-0 @rail-beside/config:ml-0">
-      <div className="flex min-w-0 flex-1 flex-col px-edge pt-record-phone-y pb-record-phone-bottom md:px-panel-x md:py-panel-y">
-        <div className="flex w-full max-w-panel flex-col gap-sections md:mx-auto">{children}</div>
-      </div>
+    <div
+      {...configScrollerProps}
+      className="flex min-w-0 flex-1 flex-col px-edge pt-record-phone-y pb-record-phone-bottom md:m-panel-margin md:min-h-0 md:overflow-y-auto md:rounded-panel md:border md:bg-card md:px-panel-x md:py-panel-y @max-rail-beside/config:md:mt-0 @rail-beside/config:ml-0"
+    >
+      <div className="flex w-full max-w-panel flex-col gap-sections md:mx-auto">{children}</div>
     </div>
   );
 }

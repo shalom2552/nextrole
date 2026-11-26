@@ -305,6 +305,19 @@ test("a colored list shows each option's dot in the menu and the chosen one's in
   expect(plain.querySelector("[data-slot=color-dot]")).toBeNull();
 });
 
+function ColoredMultiPicker() {
+  const [value, setValue] = useState<string[]>([testId(10), testId(11)]);
+  return <OptionPicker definition={coloredModes} label="Colored modes" multiple value={value} onChange={setValue} />;
+}
+
+test("a several-values box from a colored list shows a dot by each chosen name, as its table cell does", async () => {
+  renderInApp(ColoredMultiPicker);
+
+  const box = await screen.findByRole("combobox", { name: "Colored modes" });
+  await waitFor(() => expect(box.querySelectorAll("[data-slot=color-dot]")).toHaveLength(2));
+  expect(box.textContent).toBe("Remote, Office");
+});
+
 test("a short list also has the search field, on top of the options, so a choice can be created", async () => {
   renderInApp(SinglePicker);
 

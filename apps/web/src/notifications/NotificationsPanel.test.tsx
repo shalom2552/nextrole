@@ -513,12 +513,12 @@ test("the popover keeps the tallest height it reached while open", async () => {
     };
 
     resized();
-    expect(panel.style.getPropertyValue("--picker-held")).toBe("420px");
+    expect(panel.style.getPropertyValue("--held-height")).toBe("420px");
 
     height = 300;
     fireEvent.click(within(panel).getByRole("radio", { name: words.unreadTab(2) }));
     resized();
-    expect(panel.style.getPropertyValue("--picker-held")).toBe("420px");
+    expect(panel.style.getPropertyValue("--held-height")).toBe("420px");
   } finally {
     window.ResizeObserver = Observer;
   }

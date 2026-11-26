@@ -1,6 +1,6 @@
 import { bulkLimit, type EntityRecord, type ResolvedEntityType, copy } from "@nextrole/shared";
 import { LoaderCircleIcon, type LucideIcon, XIcon } from "lucide-react";
-import { type ComponentProps, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { type ComponentProps, useCallback, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ActionRow } from "../../components/Actions";
@@ -9,7 +9,7 @@ import { IconButton } from "../../components/IconButton";
 import { useMarkBulkBarShown } from "../../components/open-sheets";
 import { useScrollEdges, useSidewaysWheel } from "../../components/scroll-edges";
 import { useBelow } from "../../hooks/use-below";
-import { isTextEntry, placeOnMainPanel } from "../../undo/undo";
+import { isTextEntry } from "../../undo/undo";
 import type { BulkAction } from "./registry";
 import type { Selection } from "./use-selection";
 
@@ -38,6 +38,21 @@ export function BulkButton({ label, icon: Icon, destructive = false, busy = fals
   );
 }
 
+function placeOnMainPanel(bar: HTMLElement): () => void {
+  const main = document.querySelector("[data-slot=sidebar-inset]");
+  if (!main) return () => {};
+  const place = () => {
+    const panel = main.getBoundingClientRect();
+    bar.style.setProperty("--bulk-bar-center", `${panel.left + panel.width / 2}px`);
+    bar.style.setProperty("--bulk-bar-room", `${panel.width}px`);
+  };
+  place();
+  if (typeof ResizeObserver === "undefined") return () => {};
+  const observer = new ResizeObserver(place);
+  observer.observe(main);
+  return () => observer.disconnect();
+}
+
 interface BulkBarProps {
   type: ResolvedEntityType;
   records: readonly EntityRecord[];
@@ -58,16 +73,6 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
   useSidewaysWheel(row);
   useMarkBulkBarShown(shown);
 
-  useLayoutEffect(() => {
-    if (!shown) return;
-    placeOnMainPanel();
-    const main = document.querySelector("[data-slot=sidebar-inset]");
-    if (!main || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(placeOnMainPanel);
-    observer.observe(main);
-    return () => observer.disconnect();
-  }, [shown]);
-
   useEffect(() => {
     if (!shown) return;
     function clearOnEscape(event: KeyboardEvent) {
@@ -80,7 +85,9 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
   const holdsFocus = useRef(false);
   const barRef = useCallback((bar: HTMLDivElement | null) => {
     if (!bar) return;
+    const stopPlacing = placeOnMainPanel(bar);
     return () => {
+      stopPlacing();
       if (!holdsFocus.current && !bar.contains(document.activeElement)) return;
       holdsFocus.current = false;
       setTimeout(() => {

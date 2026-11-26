@@ -619,9 +619,9 @@
     }
 }
 [data-slot="bulk-bar"] {
-    left: var(--toast-center, 50%);
+    left: var(--bulk-bar-center, 50%);
     bottom: var(--spacing-toast-offset);
-    max-width: calc(var(--toast-room, 100vw) - 2 * var(--spacing-edge));
+    max-width: calc(var(--bulk-bar-room, 100vw) - 2 * var(--spacing-edge));
     translate: -50% 0;
 }
 [data-slot="table-frame"][data-bar-room] {
@@ -804,10 +804,12 @@
         position: absolute;
         inset: min(0px, 50% - var(--spacing-button-hit) / 2);
     }
-    [data-setting-control] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="switch"]) {
+    [data-setting-control] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="switch"]),
+    [data-slot="collapsible-trigger"] {
         position: relative;
     }
-    [data-setting-control] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="switch"])::after {
+    [data-setting-control] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="switch"])::after,
+    [data-slot="collapsible-trigger"]::after {
         content: "";
         position: absolute;
         inset: min(0px, 50% - var(--spacing-button-hit) / 2);

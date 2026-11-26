@@ -1,7 +1,8 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { type RefObject, useEffect, useRef } from "react";
+import { type MouseEvent, type RefObject, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { focusMainColumnIfLost } from "./page-scroller";
 import { useScrollEdges } from "./scroll-edges";
 
 export interface PageNavItem {
@@ -27,6 +28,17 @@ export function useShownWhenCurrent(ref: RefObject<HTMLElement | null>, current:
       mounted = false;
     };
   }, [ref, current]);
+}
+
+export function useFocusPanelAfterNavigate(current: boolean): (event: MouseEvent) => void {
+  const router = useRouter();
+  return (event) => {
+    if (current || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const stop = router.subscribe("onRendered", () => {
+      stop();
+      focusMainColumnIfLost();
+    });
+  };
 }
 
 export interface PageNavProps {
@@ -63,8 +75,9 @@ export function PageNav({ label, items, className }: PageNavProps) {
 function PageNavLink({ item, current, className }: { item: PageNavItem; current: boolean; className: string }) {
   const ref = useRef<HTMLAnchorElement>(null);
   useShownWhenCurrent(ref, current);
+  const focusPanel = useFocusPanelAfterNavigate(current);
   return (
-    <Link ref={ref} to={item.to} replace data-slot="page-nav-link" aria-current={current ? "page" : undefined} className={className}>
+    <Link ref={ref} to={item.to} replace data-slot="page-nav-link" aria-current={current ? "page" : undefined} className={className} onClick={focusPanel}>
       {item.icon && <item.icon />}
       {item.label}
     </Link>

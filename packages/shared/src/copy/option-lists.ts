@@ -86,6 +86,7 @@ export const optionLists = {
     emptyTitle: `No ${terms.list.title.many}`,
     emptyDescription: `${terms.list.title.many} you add show up here.`,
     newList: `New ${terms.list.title.one}`,
+    colorOn: `${terms.color.title.one} On`,
   },
 
   newList: {
@@ -106,6 +107,7 @@ export const optionLists = {
     usedByTitle: "Used By",
     fieldsLoadError: common.loadError(terms.field.title.many),
     unused: `No ${terms.field.sentence.many}`,
+    colorDescription: `Shows each ${terms.option.sentence.one}’s ${terms.color.sentence.one} by its name.`,
   },
 
   options: {

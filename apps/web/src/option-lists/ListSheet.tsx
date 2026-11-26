@@ -75,8 +75,7 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
 
   return (
     <DialogViewBody footer={footer} note={refusal && <ErrorText>{refusal}</ErrorText>}>
-      <div className="flex flex-col gap-cards">
-        <OptionsGroup draft={draft} />
+      <OptionsGroup draft={draft}>
         <RowGroup title={copy.optionLists.sheet.usedByTitle}>
           <Loaded
             query={custom}
@@ -94,7 +93,7 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
             }
           </Loaded>
         </RowGroup>
-      </div>
+      </OptionsGroup>
     </DialogViewBody>
   );
 }

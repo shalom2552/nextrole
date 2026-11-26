@@ -19,14 +19,30 @@ afterEach(() => {
   onlineManager.setOnline(true);
 });
 
+const setupNav = {
+  label: "Setup sections",
+  items: [
+    { label: "One", to: "/setup" },
+    { label: "Two", to: "/setup-two" },
+  ],
+};
+
 function renderPages(path: string) {
   const entityPages = [
     { path: "/things", page: () => <Page title="Things" layout="collection">list</Page> },
     {
       path: "/setup",
       page: () => (
-        <Page title="Setup" layout="config" nav={{ label: "Setup sections", items: [{ label: "One", to: "/setup" }] }}>
+        <Page title="Setup" layout="config" nav={setupNav}>
           config
+        </Page>
+      ),
+    },
+    {
+      path: "/setup-two",
+      page: () => (
+        <Page title="Setup" layout="config" nav={setupNav}>
+          config two
         </Page>
       ),
     },
@@ -91,6 +107,27 @@ test("a config page has a back arrow beside its plain title, going back in histo
   fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
 
   expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard })).toBeDefined();
+});
+
+test("a config page scrolls its panel alone, so the section nav and the panel's frame hold still", async () => {
+  window.innerWidth = desktopWidth;
+  renderPages("/setup");
+  const nav = await screen.findByRole("navigation", { name: "Setup sections" });
+  const scroller = screen.getByText("config").closest("[data-config-scroller]");
+
+  expect(scroller).not.toBeNull();
+  expect(scroller?.contains(nav)).toBe(false);
+});
+
+test("choosing a config section hands focus to that section's panel, so the keys scroll it", async () => {
+  window.innerWidth = desktopWidth;
+  renderPages("/setup");
+  const link = within(await screen.findByRole("navigation", { name: "Setup sections" })).getByRole("link", { name: "Two" });
+  link.focus();
+  fireEvent.click(link);
+
+  const panel = (await screen.findByText("config two")).closest("[data-config-scroller]");
+  await waitFor(() => expect(document.activeElement).toBe(panel));
 });
 
 test("a page without a parent shows the title alone", async () => {

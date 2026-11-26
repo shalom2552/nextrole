@@ -122,20 +122,16 @@ function useUserLists() {
   return useQuery({ queryKey: userListsKey, queryFn: () => apiRequest<UserOptionList[]>("/api/option-lists") });
 }
 
-function colorOn(ref: OptionListRef, settings: Settings | undefined): boolean {
-  const key = optionListColorKey(ref);
-  return key !== undefined && settings?.[key] === true;
-}
-
-function builtInDefinition(slug: OptionListSlug, colored: boolean): OptionListDefinition {
+function builtInDefinition(slug: OptionListSlug, settings: Settings | undefined): OptionListDefinition {
   const definition = optionListDefinition(slug);
-  return colored ? { ...definition, colored } : definition;
+  const key = optionListColorKey(slug);
+  return key !== undefined && settings?.[key] === true ? { ...definition, colored: true } : definition;
 }
 
 const unknownList = (ref: OptionListRef): UserOptionList => ({ id: ref, title: "", colored: false });
 
 function definitionOf(ref: OptionListRef, userLists: readonly UserOptionList[] | undefined, settings: Settings | undefined): OptionListDefinition {
-  if (isBuiltInList(ref)) return builtInDefinition(ref, colorOn(ref, settings));
+  if (isBuiltInList(ref)) return builtInDefinition(ref, settings);
   return userListDefinition(userLists?.find((list) => list.id === ref) ?? unknownList(ref));
 }
 
@@ -143,8 +139,7 @@ export function useListDefinition(ref: OptionListRef): OptionListDefinition {
   const { data } = useUserLists();
   const settings = useSettings().data;
   const found = isBuiltInList(ref) ? undefined : data?.find((list) => list.id === ref);
-  const colored = colorOn(ref, settings);
-  return useMemo(() => (isBuiltInList(ref) ? builtInDefinition(ref, colored) : userListDefinition(found ?? unknownList(ref))), [ref, found, colored]);
+  return useMemo(() => definitionOf(ref, found && [found], settings), [ref, found, settings]);
 }
 
 export function useListDefinitionOf(): (ref: OptionListRef) => OptionListDefinition {
@@ -200,7 +195,7 @@ export function useListDefinitions(): ListDefinitions {
   return useMemo(
     () => ({
       definitions: [
-        ...optionLists.filter((list) => !list.ownSection).map((list) => builtInDefinition(list.slug, colorOn(list.slug, settings))),
+        ...optionLists.filter((list) => !list.ownSection).map((list) => builtInDefinition(list.slug, settings)),
         ...(data ?? []).map(userListDefinition),
       ].toSorted((a, b) => a.title.localeCompare(b.title)),
       userLists: { data, isSuccess, error, isFetching, refetch },
