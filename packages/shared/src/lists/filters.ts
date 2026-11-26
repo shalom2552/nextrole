@@ -3,7 +3,7 @@ import type { FieldDefinition } from "../entity-types.js";
 import { datePattern, parseFieldValue } from "../fields/values.js";
 import { isUuid } from "../ids.js";
 import { isRecord } from "../parse.js";
-import { holdsOnly, isKey, isOneOf } from "./read.js";
+import { holdsOnly, idsOf, isKey, isOneOf } from "./read.js";
 
 export const numberFilterOps = ["lt", "gt", "eq", "between"] as const;
 
@@ -182,7 +182,7 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
     matcher: (filter) => {
       const chosen = new Set(filter.ids);
       return (value) => {
-        const held = (Array.isArray(value) ? value : [value]).filter((id): id is string => typeof id === "string" && id !== "");
+        const held = idsOf(value);
         const hit = held.some((id) => chosen.has(id)) || (filter.empty === true && held.length === 0);
         return hit !== (filter.not === true);
       };

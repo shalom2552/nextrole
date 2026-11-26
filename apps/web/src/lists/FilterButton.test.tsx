@@ -431,7 +431,7 @@ test("Is Not keeps the records without the chosen options, and No <Field> those 
 test("a filter that is Is Not opens on Is Not, and its row says so", async () => {
   renderMenu([{ field: ids.stage, type: "options", ids: [ids.seed], not: true }]);
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${copy.lists.filter.title}`) }));
-  expect(screen.getByRole("option", { name: /^Stage/ }).textContent).toBe(`Stage${copy.lists.filter.not("Seed")}`);
+  expect(screen.getByRole("option", { name: /^Stage/ }).textContent).toBe("Stagenot Seed");
   fireEvent.click(screen.getByRole("option", { name: /^Stage/ }));
   expect(within(condition()).getByRole("radio", { name: copy.lists.filter.isNot }).getAttribute("aria-checked")).toBe("true");
 });

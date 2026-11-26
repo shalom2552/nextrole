@@ -4,7 +4,6 @@ import {
   type EntityRecord,
   filterMatcher,
   groupKeyOf,
-  isRequiredField,
   type ListContext,
   type ListField,
   type ListState,
@@ -53,7 +52,6 @@ function columnMatcher({ field, state, context, today }: BoardSetup) {
 
 export function boardColumns(groups: readonly TableGroup<EntityRecord>[], setup: BoardSetup): Board {
   const { type, field, state } = setup;
-  const required = !!field.field && isRequiredField(type, field.field);
   const matches = columnMatcher(setup);
   const dropValue = field.grouping?.dropValue;
   const picked = new Set(state.hiddenColumns);
@@ -61,9 +59,9 @@ export function boardColumns(groups: readonly TableGroup<EntityRecord>[], setup:
   let pickedShown = 0;
   const columns = groups.flatMap(({ label, ...column }): KanbanColumn<EntityRecord>[] => {
     const noValue = column.key === null;
-    if ((noValue && required && column.rows.length === 0) || !matches(column.key)) return [];
+    if ((noValue && field.required && column.rows.length === 0) || !matches(column.key)) return [];
     const name = label ?? "";
-    const droppable = !(noValue && required);
+    const droppable = !(noValue && field.required);
     const value = dropValue?.(column.key) ?? null;
     const add = droppable &&
       dropValue && {

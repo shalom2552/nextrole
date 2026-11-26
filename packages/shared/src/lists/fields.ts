@@ -1,4 +1,5 @@
 import { lastContactField } from "../entities/interactions.js";
+import { isRequiredField } from "../entity-types.js";
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
 import { waitingStates } from "../fixed-lists.js";
@@ -12,6 +13,7 @@ export interface ListField {
   label: string;
   field: ResolvedField | null;
   title: boolean;
+  required: boolean;
   text: ((record: EntityRecord, context: ListContext) => string) | null;
   sortKey: ((record: EntityRecord, context: ListContext) => SortKey | null) | null;
   filter: FilterType | null;
@@ -32,6 +34,7 @@ const updated: ListField = {
   label: lists.state.updated,
   field: null,
   title: false,
+  required: false,
   text: null,
   sortKey: (record) => Date.parse(record.updatedAt) || null,
   filter: "date",
@@ -61,6 +64,7 @@ const relevance = (waiting: string): ListField => ({
   label: lists.state.relevance,
   field: null,
   title: false,
+  required: false,
   text: null,
   sortKey: (record) => byRankThenNewest(waitingRank(record.values[waiting]), lastActivity(record)),
   filter: null,
@@ -81,6 +85,7 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
       label: field.label,
       field,
       title: field.key === type.titleField,
+      required: isRequiredField(type, field),
       text: text && type.searchable.includes(field.key) ? (record, context) => text(record.values[field.key], field, record, context) : null,
       sortKey: sortable ? (record, context) => sortKey(record.values[field.key], field, record, context) : null,
       filter: kind.filter,

@@ -1,4 +1,4 @@
-import { type FixedValue, fixedValuesOf, type ListField } from "@nextrole/shared";
+import { copy, type FixedValue, fixedValuesOf, type ListField } from "@nextrole/shared";
 import { CommandItem } from "@/components/ui/command";
 import { PickerCheckBox, PickerCommand, PickerItemName, PickerList, pickerItem } from "../../components/picker/PickerMenu";
 import { dropFilter, type FilterEditorProps, type FilterUi, filterFor, putFilter } from "./filter-change";
@@ -37,9 +37,10 @@ function FixedFilter({ field, filter, touch, onChange }: FilterEditorProps<"fixe
 
 export const fixedFilter: FilterUi<"fixed"> = {
   condition: (filter, field) =>
-    valuesOf(field)
-      .filter((entry) => filter.values.includes(entry.value))
-      .map((entry) => entry.label)
-      .join(", "),
+    copy.lists.filter.picked(
+      valuesOf(field)
+        .filter((entry) => filter.values.includes(entry.value))
+        .map((entry) => entry.label),
+    ),
   Editor: FixedFilter,
 };

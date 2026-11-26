@@ -1,4 +1,4 @@
-import { copy, type FilterOf, type ListField, type ListState } from "@nextrole/shared";
+import { copy, type FilterOf, type ListField, type ListState, noneGroupKey } from "@nextrole/shared";
 import { useState } from "react";
 import { CommandItem } from "@/components/ui/command";
 import { inputName } from "../../components/native-input";
@@ -18,9 +18,7 @@ const conditions = [
   { value: "isNot", label: words.isNot },
 ] as const;
 
-const noneValue = "~none";
-
-const noneOf = (field: ListField) => (field.title || field.field?.required ? undefined : field.grouping?.noneLabel);
+const noneOf = (field: ListField) => (field.required ? undefined : field.grouping?.noneLabel);
 
 type Change = Partial<Pick<FilterOf<"options">, "ids" | "not" | "empty">>;
 
@@ -72,7 +70,7 @@ function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditor
       <PickerList label={field.label} touch={touch}>
         <PickerEmpty>{choices === 0 ? words.noOptions : undefined}</PickerEmpty>
         {none !== undefined && (
-          <CommandItem value={noneValue} keywords={[none]} aria-checked={filter?.empty === true} onSelect={() => change({ empty: filter?.empty ? undefined : true })} className={item}>
+          <CommandItem value={noneGroupKey} keywords={[none]} aria-checked={filter?.empty === true} onSelect={() => change({ empty: filter?.empty ? undefined : true })} className={item}>
             <PickerCheckBox checked={filter?.empty === true} />
             <PickerItemName name={none} />
           </CommandItem>
@@ -95,12 +93,9 @@ function OptionsFilter({ field, filter, context, touch, onChange }: FilterEditor
 
 export const optionsFilter: FilterUi<"options"> = {
   condition: (filter, field, context) => {
-    const named = (field.options?.(context) ?? []).filter((option) => filter.ids.includes(option.id)).map((option) => option.name);
-    const none = filter.empty ? noneOf(field) : undefined;
-    if (filter.not && none !== undefined && named.length === 0) return words.notEmpty;
-    const names = [...(none === undefined ? [] : [none]), ...named];
-    const shown = names.length > 0 ? names.join(", ") : words.chosen(filter.ids.length);
-    return filter.not ? words.not(shown) : shown;
+    const names = (field.options?.(context) ?? []).filter((option) => filter.ids.includes(option.id)).map((option) => option.name);
+    if (names.length === 0 && !filter.empty) return words.chosen(filter.ids.length);
+    return words.picked(names, { not: filter.not, empty: filter.empty });
   },
   Editor: OptionsFilter,
 };

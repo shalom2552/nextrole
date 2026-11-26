@@ -35,7 +35,7 @@ test("each filter is a chip that says what it keeps, in the order the filters we
   const texts = chips().map((chip) => within(chip).getAllByRole("button")[0]?.textContent);
 
   expect(texts[0]).toBe(`Headcount: ${copy.lists.filter.range("10", "200")}`);
-  expect(texts[1]).toBe("Stage: Seed, Series A");
+  expect(texts[1]).toBe("Stage: Seed or Series A");
   expect(texts[2]).toMatch(/^Remote: /);
 });
 
@@ -78,11 +78,12 @@ test.each<[string, ListFilter, string]>([
 });
 
 test.each<[string, Omit<FilterOf<"options">, "field" | "type">, string]>([
-  ["is not some options", { ids: [ids.seed], not: true }, words.not("Seed")],
-  ["is empty", { ids: [], empty: true }, copy.lists.state.noValue("Stage")],
-  ["is an option or empty", { ids: [ids.seed], empty: true }, `${copy.lists.state.noValue("Stage")}, Seed`],
-  ["is not empty", { ids: [], empty: true, not: true }, words.notEmpty],
-  ["is neither an option nor empty", { ids: [ids.seed], empty: true, not: true }, words.not(`${copy.lists.state.noValue("Stage")}, Seed`)],
+  ["is some options", { ids: [ids.seed, ids.seriesA] }, "Seed or Series A"],
+  ["is not some options", { ids: [ids.seed, ids.seriesA], not: true }, "not Seed or Series A"],
+  ["is empty", { ids: [], empty: true }, "empty"],
+  ["is an option or empty", { ids: [ids.seed], empty: true }, "Seed or empty"],
+  ["is not empty", { ids: [], empty: true, not: true }, "not empty"],
+  ["is neither an option nor empty", { ids: [ids.seed], empty: true, not: true }, "not Seed or empty"],
 ])("a list filter reads %s", async (_name, condition, text) => {
   renderChips([{ field: ids.stage, type: "options", ...condition }]);
   expect((await screen.findByRole("button", { name: /^Stage:/ })).textContent).toBe(`Stage: ${text}`);

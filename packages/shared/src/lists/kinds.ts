@@ -2,11 +2,11 @@ import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-
 import type { EntityRecord } from "../fields/entity-values.js";
 import { followUpAt } from "../fields/follow-up.js";
 import { yearlySalary } from "../fields/salary.js";
-import { isEmptyValue } from "../fields/values.js";
 import { fixedListOf, fixedValueOf, fixedValuesOf } from "../fixed-lists.js";
 import type { Option } from "../option-lists/definition.js";
 import type { OptionListRef } from "../option-lists/registry.js";
 import { type FilterType, localDay } from "./filters.js";
+import { idsOf } from "./read.js";
 import type { SortDirection } from "./state.js";
 import { lists } from "../copy/lists.js";
 
@@ -61,7 +61,7 @@ const instantKey = (value: unknown) => {
 
 const textKey = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 
-const ids = (value: unknown): string[] => (isEmptyValue(value) ? [] : Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string");
+const linkedIds = (record: EntityRecord, key: string) => idsOf(record.values[key]).filter((id) => record.related?.[id] !== undefined);
 
 const optionOf = (context: ListContext, list: OptionListRef, id: unknown) => context.options(list).find((option) => option.id === id);
 
@@ -73,7 +73,7 @@ const optionsOf = (field: FieldOfKind<"singleOption" | "multiOption">, context: 
 const byOption = (field: FieldOfKind<"singleOption" | "multiOption">): ListGrouping => ({
   dropValue: field.kind === "singleOption" ? (key) => key : null,
   groups: (context) => optionsOf(field, context).map((option) => ({ key: option.id, label: option.name, color: { list: field.list, color: option.color } })),
-  keysOf: (record) => ids(record.values[field.key]),
+  keysOf: (record) => idsOf(record.values[field.key]),
   noneLabel: noValueOf(field),
 });
 
@@ -105,10 +105,7 @@ export function linkedRecordsOf(records: readonly EntityRecord[]): ListContext["
     if (known) return known;
     const named = new Map<string, FilterChoice>();
     for (const record of records)
-      for (const id of ids(record.values[field])) {
-        const related = record.related?.[id];
-        if (related && !named.has(id)) named.set(id, { id, name: related.oneLine });
-      }
+      for (const id of linkedIds(record, field)) if (!named.has(id)) named.set(id, { id, name: record.related?.[id]?.oneLine ?? "" });
     const linked = [...named.values()].toSorted(byName);
     byField.set(field, linked);
     return linked;
@@ -116,11 +113,15 @@ export function linkedRecordsOf(records: readonly EntityRecord[]): ListContext["
 }
 
 const byRecord = (field: FieldOfKind<"relation">): ListGrouping => ({
-  groups: (_context, records, sorted) => {
-    const linked = linkedRecordsOf(records)(field.key).map((choice) => ({ key: choice.id, label: choice.name }));
+  groups: (context, records, sorted) => {
+    const shown = new Set(records.flatMap((record) => linkedIds(record, field.key)));
+    const linked = context
+      .linked(field.key)
+      .filter((choice) => shown.has(choice.id))
+      .map((choice) => ({ key: choice.id, label: choice.name }));
     return sorted === "desc" ? linked.toReversed() : linked;
   },
-  keysOf: (record) => ids(record.values[field.key]),
+  keysOf: (record) => linkedIds(record, field.key),
   noneLabel: noValueOf(field),
   dropValue: null,
 });
@@ -147,7 +148,7 @@ export const byMonth = (noneLabel: string, read: (record: EntityRecord) => unkno
 });
 
 const optionNames = (value: unknown, list: OptionListRef, context: ListContext) =>
-  ids(value)
+  idsOf(value)
     .map((id) => optionOf(context, list, id)?.name ?? "")
     .join("\n");
 
@@ -209,12 +210,13 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
   },
   relation: {
     text: (value, _field, record) =>
-      ids(value)
+      idsOf(value)
         .map((id) => record.related?.[id]?.oneLine ?? "")
         .join("\n"),
     sortKey: (value, _field, record) => textKey(typeof value === "string" ? record.related?.[value]?.oneLine : null),
     sortable: (field) => !field.several,
     filter: "options",
+    filterValue: (_value, field, record) => linkedIds(record, field.key),
     options: (field, context) => context.linked(field.key),
     grouping: byRecord,
     column: true,

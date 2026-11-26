@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { interactionType } from "../entities/interactions.js";
 import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
 import type { EntityRecord } from "../fields/entity-values.js";
@@ -315,6 +316,32 @@ describe("a relation filter", () => {
     ]);
     expect(resolveListState(held, fields, contextOf(records)).filters).toEqual(filters);
   });
+});
+
+test("a record holding only ids with no linked record reads as having none, in the No <Field> filter as in its band", () => {
+  const [dana, gone] = [801, 899].map(uuid) as [string, string];
+  const dangling: EntityRecord = { ...record("Dangling", { people: [gone] }), related: {} };
+  const rows = [{ ...record("Dana", { people: [dana] }), related: { [dana]: { id: dana, title: "Dana", oneLine: "Dana" } } }, dangling];
+  expect(matched(rows, { field: "people", type: "options", ids: [], empty: true })).toEqual(["Dangling"]);
+  expect(matched(rows, { field: "people", type: "options", ids: [], empty: true, not: true })).toEqual(["Dana"]);
+  const bands = applyListState(rows, state([], { group: "people" }), fields, contextOf(rows), today).groups;
+  expect(bands.map((band) => [band.key, band.rows.map((row) => row.values.name)])).toEqual([
+    [dana, ["Dana"]],
+    [null, ["Dangling"]],
+  ]);
+});
+
+test("Interactions filtered by an Organization keep only those linked to it, not those on its Applications", () => {
+  const [acme, backend] = [811, 812].map(uuid) as [string, string];
+  const interactions = listFieldsOf(resolveEntityType(interactionType, []));
+  const related = { [acme]: { id: acme, title: "Acme", oneLine: "Acme" }, [backend]: { id: backend, title: "Acme", oneLine: "Acme · Backend" } };
+  const rows: EntityRecord[] = [
+    { id: uuid(821), createdAt: "", updatedAt: "", values: { occurredAt: "2024-01-02T09:00:00.000Z", organizations: [acme], applications: [], contacts: [] }, related },
+    { id: uuid(822), createdAt: "", updatedAt: "", values: { occurredAt: "2024-01-01T09:00:00.000Z", organizations: [], applications: [backend], contacts: [] }, related },
+  ];
+  const filters: ListFilter[] = [{ field: "organizations", type: "options", ids: [acme] }];
+  const shown = applyListState(rows, { ...defaultListState(interactionType), filters }, interactions, contextOf(rows), today).records;
+  expect(shown.map((found) => found.id)).toEqual([uuid(821)]);
 });
 
 test("a list filter saved before Is Not and No <Field> reads unchanged", () => {
