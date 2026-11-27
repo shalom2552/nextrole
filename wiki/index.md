@@ -34,13 +34,13 @@ Read the pages whose "Read when" matches your task, and only those. On long page
 
 ## Open
 
-- Not checked on a real phone: date boxes, the date filter sheet under a keyboard, board Rename on iOS, the list toolkit on iOS Safari.
-- Not checked: the list toolkit with a real screen reader; `--faint` contrast in light (#71) and on dark hover overlays.
+- Not checked: on a real phone, date boxes, the date filter sheet under a keyboard, board Rename on iOS, the list toolkit on iOS Safari; the list toolkit with a real screen reader; `--faint` contrast in light (#71) and on dark hover overlays.
 - Android Chrome bugs parked by the user: pull-to-refresh lost after a dialog closes; a picker sheet's first swipe with the keyboard up.
 - Not built: filtering or grouping by a link with a Role (a Contact's Organizations, an Application's People); a custom field in a record header or phone row.
 - Offline, a record not viewed lately does not open (TanStack's default `gcTime` dropped it); `PageError` Retry only resets the error boundary, so a crash caused by cached data repeats.
 - Creating a record from a picker saves it at once, so cancelling the New page leaves it behind.
 - If #24 makes Interactions linkable, deletes that sweep Interactions must also strip relation values naming them.
 - The Roles list mixes Contact roles (Recruiter) with kinds of job: one list or two?
-- Dashboard: two Widgets with one title share control names; a phone has no Undo for a move, resize, layout pick or option change; light mode unchecked (#71).
+- Dashboard: two Widgets with one title share control names; a phone has no Undo for a move, resize, layout pick or option change; light mode unchecked (#71); the api accepts a second copy of a once-only kind.
+- For the user (#23): confirm D84 (a bell dismiss leaves Widget rows); Needs You's Types beside the new Widgets (two can be titled Follow-Ups Due); does a Quiet Thread count in "N need you"; the design's quick row buttons and header counts, not built.
 - For the user: notes on phone card rows, quotes in the log toast, day counts on Contact cards and the Quiet pill, date shortcuts per field.

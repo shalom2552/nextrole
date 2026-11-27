@@ -14,6 +14,7 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Waiting**: who acts next on an Application or Contact, derived (decisions D16, D81). _Avoid_: Ball in court.
 **Follow-Up**: a date, with optional time and note, on an Application or Contact. _Avoid_: Reminder, Snooze, Task.
 **Quiet**: Waiting on Them past Quiet After days, with no Follow-Up and no planned Interaction. _Avoid_: Ghosted (a `lost` Stage).
+**Thread**: the run of Interactions behind a record's Waiting. A Contact and an Application on one latest Interaction are one Thread, one row in a Widget. _Avoid_: Conversation.
 **Notification**: one line in the inbox saying a record needs the user, derived on each read (decisions D82). Only its read and dismissed state is stored. _Avoid_: Alert.
 **Digest**: the one Notification a day, from Digest Time, that counts the others. _Avoid_: Summary, Daily email.
 **Relevance**: the default sort of Applications and Contacts. _Avoid_: Priority.

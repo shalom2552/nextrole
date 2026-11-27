@@ -58,7 +58,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #98 Color switch for option lists
 - [x] #97 Filter and group by relation fields
 - [x] #68 Dashboard layout and Widget base
-- [ ] #23 Dashboard v1
+- [x] #23 Dashboard v1
 - [ ] #69 Sticky note Widget
 - [ ] #70 Saved view Widget
 - [ ] #71 Light theme and theme switch

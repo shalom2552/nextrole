@@ -26,4 +26,5 @@ _Cap: 60 lines._
 - **The New page drafts "now" from the browser's clock**, so a fast clock saves a planned Interaction (`useDraftStart`).
 - **A filter's choice list is not windowed** (`PickerList`): about 1,800 records take 3 s a pick on a phone. Fix: window it (`useListWindow`) under cmdk.
 - **A date box's kind lives in its draft text** (`-n`, `+n`, `kindOf`). Fix: a `{ kind, text }` draft (`DateFilter.tsx`).
+- **`/` works out Waiting three times**: the bell and `/api/waiting` each run `waitingLoader`, and stage counts run Applications' again; fixed statements, kept so the bell's count stayed. Fix: one read for all three (`apps/api/src/interactions/waiting-list.ts`).
 - **"N days" is worded in two places**: `count` in copy and `formatDays` in `day.ts`.

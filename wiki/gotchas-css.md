@@ -37,6 +37,8 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - A phone sheet is bottom-anchored, so a height change moves its top under the thumb: a picker page never shrinks while shown (`usePageHeights`).
 - For the same reason `Comparison` keeps the height of its tallest state, with an inert copy of the Between layout.
 - On the phone New page the tab bar stays hidden after a field blurs, or it jumps under the finger on Save.
+- Pipeline tiles get their columns from `tileGrid` and a `ResizeObserver`, not `auto-fit`: `auto-fit` leaves a framed empty cell or a lone tile.
+- `LinkedRecordRow` with `twoLines` puts the min height on the link too: the li's min height includes its border, so a one-line row came out 1px short.
 
 ## Browsers
 

@@ -127,3 +127,9 @@ What is in force and why. How it is built: the code and docs/agents/development.
 - Rejected: a row per Widget, because a move rewrites many rows and gains nothing for one user.
 - Rejected: a JSON setting, because settings are typed columns (D19); browser storage, because it neither follows the user between phone and desktop nor undoes.
 - Rejected: free placement (react-grid-layout), because it adds a dependency with fixed row heights, its own drag and weak keyboard support.
+
+## D84 Dashboard Widgets read the records through their own cut routes, not the bell's list
+- Why: a Widget lists what the records say, like the Waiting views, so dismissing a reminder in the bell does not hide its row. Ruled by the coordinator for #23 on 2026-11-27; the user has not confirmed it.
+- Each route answers a fixed, cut amount with totals: the full waiting list was 362 KB decoded at the L speed seed, the cut 9 KB (as of 2026-11-27).
+- Rejected: reading the bell's list as Needs You does, because a dismiss would hide a row the record still has.
+- Rejected: the web reading full lists and cutting them, because bytes on `/` then grow with the records (wiki `engineering` "Speed").
