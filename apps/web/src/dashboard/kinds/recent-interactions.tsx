@@ -29,7 +29,7 @@ export default defineWidgetKind({
     return (
       <Loaded query={bothLoaded(recent, media)} title={words.loadError} inline className="p-card" loading={<WidgetLoading />}>
         {({ interactions }) => (
-          <WidgetList items={interactions} show={show} empty={words.empty} more={null}>
+          <WidgetList items={interactions} show={show} empty={words.empty} adds={interactionType} more={null}>
             {(record) => <InteractionRow key={record.id} record={record} options={media.data} phone={phone} date={momentWords(String(record.values.occurredAt), today)} />}
           </WidgetList>
         )}

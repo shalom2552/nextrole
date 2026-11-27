@@ -5,6 +5,7 @@ import { App } from "../../App";
 import { stageCountsPath } from "../../applications/stage-counts-api";
 import { acme, applied, rejected, resetPage, setupApplications, titles, wishlist } from "../../entities/entity-pages-fixtures";
 import { testRecord } from "../../entities/fake-api";
+import { newLabel, newPath } from "../../entities/paths";
 import { testId } from "../../option-lists/fake-api";
 import { widgetKinds } from "../kinds";
 import pipeline from "./pipeline";
@@ -73,15 +74,43 @@ test("it shows a tile per Stage in the Stage list's order, empty Stages too, eac
   expect(screen.queryByRole("button", { name: copy.dashboard.settings(words.title) })).toBeNull();
 });
 
-test("a tile says how many need you, by the Waiting rule, only when some do", async () => {
+test("a tile says how many need you, by the Waiting rule, only when some do, and keeps that line empty otherwise so every tile is one height", async () => {
   open(all, messages);
 
-  const [appliedTile, wishlistTile, savedTile, , rejectedTile] = (await tiles()) as HTMLElement[];
-  expect(tileText(appliedTile as HTMLElement)[2]).toBe(words.needYou(2));
-  expect(tileText(wishlistTile as HTMLElement)).toHaveLength(2);
-  expect(tileText(savedTile as HTMLElement)).toHaveLength(2);
-  expect(tileText(rejectedTile as HTMLElement)).toHaveLength(2);
+  const shown = await tiles();
+  expect(shown.map((tile) => tileText(tile)[2])).toEqual([words.needYou(2), "", "", "", ""]);
+  for (const tile of shown) expect(tileText(tile)).toHaveLength(3);
   expect(words.needYou(1)).toBe("1 needs you");
+});
+
+test("a long Stage name wraps to two lines, then cuts, with the full name one step away", async () => {
+  open(all, messages);
+
+  const [appliedTile] = (await tiles()) as HTMLElement[];
+  const name = appliedTile?.querySelector("[data-slot=stage-tile-title]");
+  expect(name?.textContent).toBe("Applied");
+  expect(name?.getAttribute("title")).toBe("Applied");
+  expect(name?.className).toContain("line-clamp-2");
+  expect(name?.className).not.toContain("truncate");
+});
+
+test("the tiles split into rows one tile apart that fill the Widget, by its width", async () => {
+  const root = document.documentElement.style;
+  root.setProperty("--spacing-stage-tile", "8rem");
+  root.fontSize = "16px";
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
+  try {
+    open(all, messages);
+
+    const shown = await tiles();
+    const list = shown[0]?.closest("ul");
+    expect(list?.style.getPropertyValue("--tile-columns")).toBe("repeat(6,minmax(0,1fr))");
+    expect(shown.map((tile) => tile.closest("li")?.style.getPropertyValue("--tile-span"))).toEqual(["2", "2", "2", "3", "3"]);
+  } finally {
+    width.mockRestore();
+    root.removeProperty("--spacing-stage-tile");
+    root.fontSize = "";
+  }
 });
 
 test("each tile is named by its Stage, its count and how many need you, so color is not the only signal", async () => {
@@ -105,13 +134,19 @@ test("a tile opens the Applications list filtered to its Stage, with the same co
   expect(new URLSearchParams(window.location.search).get("filters")).toBe(JSON.stringify(filters));
 });
 
-test("with no Applications it says so in place of tiles", async () => {
+test("with no Applications it says so in place of tiles, with the button that opens a new Application", async () => {
   open([]);
 
   const box = await region();
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(within(box).getByText(words.empty.description)).toBeDefined();
-  expect(within(box).queryAllByRole("link")).toHaveLength(0);
+  const add = within(box).getByRole("link", { name: newLabel(applicationType) });
+  expect(within(box).getAllByRole("link")).toEqual([add]);
+  expect(add.getAttribute("href")).toBe(newPath(applicationType));
+  fireEvent.click(add);
+
+  await waitFor(() => expect(window.location.pathname).toBe(newPath(applicationType)));
+  expect(await screen.findByRole("heading", { level: 1, name: newLabel(applicationType) })).toBeDefined();
 });
 
 test("while loading it shows a row of tile shapes, then a failed load says so with Retry, which reads again", async () => {
@@ -152,7 +187,7 @@ test("a Follow-Up coming due adds to its tile with no reload", async () => {
   const later = application(15, applied.id, { followUp: { at: new Date(now.getTime() + 0.5 * hourMs).toISOString(), timed: true, note: null } });
   open([later]);
   const [appliedTile] = (await tiles()) as HTMLElement[];
-  expect(tileText(appliedTile as HTMLElement)).toHaveLength(2);
+  expect(tileText(appliedTile as HTMLElement)[2]).toBe("");
 
   await act(() => vi.advanceTimersByTimeAsync(0.5 * hourMs + 2000));
 

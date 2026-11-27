@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../../api/query-client";
 import { applicationLists } from "../../entities/entity-pages-fixtures";
 import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
+import { newLabel, newPath } from "../../entities/paths";
 import { recentInteractionsPath, useLogInteraction } from "../../interactions/api";
 import { answerEmpty } from "../../notifications/fake-api";
 import { testId, testPalette } from "../../option-lists/fake-api";
@@ -155,12 +156,28 @@ test("the gear offers Show 5, 10 and 20 Interactions and saves the pick", async 
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { show: 20 } } } }]));
 });
 
-test("with nothing logged, or only planned ones, it says how Interactions get here", async () => {
+test("with nothing logged, or only planned ones, it says how Interactions get here, with the button that opens a new Interaction", async () => {
   renderWidgets([interaction(10, ago(-1))], [widget(1)]);
   const box = await region();
 
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(within(box).getByText(words.empty.description)).toBeDefined();
+  const add = within(box).getByRole("link", { name: newLabel(interactionType) });
+  expect(within(box).getAllByRole("link")).toEqual([add]);
+  expect(add.getAttribute("href")).toBe(newPath(interactionType));
+});
+
+test("a row with no notes and no Medium keeps the row's height and has no empty second line", async () => {
+  renderWidgets([interaction(10, ago(1)), interaction(11, ago(2), { medium: linkedin.id })], [widget(1)]);
+  const box = await region();
+
+  await waitFor(() => expect(rows(box)).toHaveLength(2));
+  await within(box).findByText(linkedin.name);
+  const [bare, withMedium] = rows(box).map((link) => link.closest("li") as HTMLElement);
+  expect(bare?.querySelector("[data-slot=linked-row-title]")?.nextElementSibling).toBeNull();
+  expect(withMedium?.querySelector("[data-slot=linked-row-title]")?.nextElementSibling?.textContent).toBe(linkedin.name);
+  expect(bare?.className).toContain("min-h-linked-row-min");
+  expect(withMedium?.className).toContain("min-h-linked-row-min");
 });
 
 test("it shows loading rows, then a failed load with Retry that reads again", async () => {

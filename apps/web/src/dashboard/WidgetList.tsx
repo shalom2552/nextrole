@@ -1,5 +1,6 @@
-import { copy, entityTypeOf } from "@nextrole/shared";
+import { copy, type EntityType, entityTypeOf } from "@nextrole/shared";
 import type { ReactNode } from "react";
+import { useBelow } from "../hooks/use-below";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { WidgetEmpty } from "./WidgetEmpty";
 
@@ -8,12 +9,13 @@ interface WidgetListProps<Item> {
   show: number;
   total?: number;
   empty: { title: string; description: string };
+  adds?: EntityType;
   more?: ((shown: number, total: number) => string) | null;
   children: (item: Item) => ReactNode;
 }
 
-export function WidgetList<Item>({ items, show, total = items.length, empty, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
-  if (items.length === 0) return <WidgetEmpty title={empty.title} description={empty.description} />;
+export function WidgetList<Item>({ items, show, total = items.length, empty, adds, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
+  if (items.length === 0) return <WidgetEmpty title={empty.title} description={empty.description} adds={adds} />;
   const shown = items.slice(0, show);
   return (
     <>
@@ -32,6 +34,8 @@ export interface WidgetRecordRowProps {
 
 export function WidgetRecordRow({ record, title, detail, when }: WidgetRecordRowProps) {
   const type = entityTypeOf(record.type);
+  const phone = useBelow("md");
   if (!type) return null;
-  return <LinkedRecordRow type={type} id={record.id} title={title} subtitle={detail || undefined} twoLines avatar={false} trailing={<RowWhen>{when}</RowWhen>} inCard />;
+  const lines = phone ? { subtitle: when, note: detail || undefined } : { subtitle: detail || undefined, trailing: <RowWhen>{when}</RowWhen> };
+  return <LinkedRecordRow type={type} id={record.id} title={title} {...lines} twoLines avatar={false} inCard />;
 }

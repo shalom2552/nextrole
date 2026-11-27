@@ -37,9 +37,12 @@ beforeEach(() => {
   vi.useFakeTimers({ now, toFake: ["Date"] });
 });
 
+const desktopWidth = window.innerWidth;
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  window.innerWidth = desktopWidth;
 });
 
 const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: quiet.slug, span: 1, options });
@@ -139,6 +142,16 @@ test("an Application quiet since a Stage move counts days from the move and has 
   expect(row.getAttribute("href")).toBe(`/applications/${frontend.id}`);
   expect(within(row).getByText(words.since(8))).toBeDefined();
   expect(row.querySelectorAll("[title]")).toHaveLength(1);
+});
+
+test("on a phone the days since go on the second line, alone when there is no message", async () => {
+  window.innerWidth = 360;
+  renderWidgets({ applications: [frontend] }, [widget(1)], { [frontend.id]: daysAgo(8) });
+  const box = await region();
+
+  const row = await within(box).findByRole("link");
+  expect(row.querySelector("[data-slot=linked-row-title]")?.nextElementSibling?.textContent).toBe(words.since(8));
+  expect(row.children).toHaveLength(1);
 });
 
 test("a Quiet After change reads the list again", async () => {

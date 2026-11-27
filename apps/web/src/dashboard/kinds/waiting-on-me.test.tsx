@@ -33,9 +33,12 @@ beforeEach(() => {
   vi.useFakeTimers({ now, toFake: ["Date"] });
 });
 
+const desktopWidth = window.innerWidth;
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  window.innerWidth = desktopWidth;
 });
 
 const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: waitingOnMe.slug, span: 1, options });
@@ -113,6 +116,17 @@ test("a Contact and their Application waiting on one message are one row that op
   expect(rowTitles(box)[0]).toContain("Acme");
   expect(within(row).getByText(copy.records.interactions.name("message", "incoming", ["Maya Collins"]))).toBeDefined();
   expect(within(row).getByText(words.since(3))).toBeDefined();
+});
+
+test("on a phone the days since go on the second line before the owed message, so the name keeps the width", async () => {
+  window.innerWidth = 360;
+  renderWidgets({ contacts: [daniel], interactions: [message(21, daysAgo(4), { contacts: [daniel.id] })] }, [widget(1)]);
+  const box = await region();
+
+  const row = await within(box).findByRole("link", { name: /Daniel Ross/ });
+  const second = row.querySelector("[data-slot=linked-row-title]")?.nextElementSibling;
+  expect([...(second?.children ?? [])].map((part) => part.textContent)).toEqual([words.since(4), "·", copy.records.interactions.name("message", "incoming", ["Daniel Ross"])]);
+  expect(row.children).toHaveLength(1);
 });
 
 test("a reply from today says today", async () => {

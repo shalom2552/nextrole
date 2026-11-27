@@ -37,15 +37,20 @@ test("on Three Even the last Widget of a row widens to fill it, and the last row
   expect(drawnSpans([2, 1, 1], presetOf("threeEven"), 3)).toEqual([2, 1, 1]);
 });
 
-test("the default layout draws with no hole: three across then two full rows, two across with Quiet Threads widened, then one column", () => {
+test("the default layout draws with no hole: three across then Pipeline beside Recent Interactions, two across with Quiet Threads widened and Recent Interactions ending short, then one column", () => {
   const spans = defaultDashboard.widgets.map((widget) => widget.span);
   const preset = presetOf(defaultDashboard.preset);
 
-  expect(drawnSpans(spans, preset, 3)).toEqual([1, 1, 1, 3, 3]);
-  expect(drawnSpans(spans, preset, 2)).toEqual([1, 1, 2, 2, 2]);
+  expect(drawnSpans(spans, preset, 3)).toEqual([1, 1, 1, 2, 1]);
+  expect(rows(drawnSpans(spans, preset, 3), 3)).toEqual([
+    [1, 1, 1],
+    [2, 1],
+  ]);
+  expect(rows(drawnSpans(spans, preset, 2), 2)).toEqual([[1, 1], [2], [2], [1]]);
   expect(drawnSpans(spans, preset, 1)).toEqual([1, 1, 1, 1, 1]);
   for (const shown of [1, 2, 3] as ColumnsShown[]) {
-    for (const row of rows(drawnSpans(spans, preset, shown), shown)) expect(sum(row)).toBe(shown);
+    const drawnRows = rows(drawnSpans(spans, preset, shown), shown);
+    for (const row of drawnRows.slice(0, -1)) expect(sum(row)).toBe(shown);
   }
 });
 

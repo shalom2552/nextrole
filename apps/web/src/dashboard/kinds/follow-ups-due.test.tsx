@@ -32,9 +32,12 @@ beforeEach(() => {
   vi.useFakeTimers({ now, toFake: ["Date"] });
 });
 
+const desktopWidth = window.innerWidth;
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  window.innerWidth = desktopWidth;
 });
 
 const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: followUpsDue.slug, span: 1, options });
@@ -124,6 +127,32 @@ test("each row opens its record, and its second line is the Follow-Up's note whe
   const acmeRow = within(box).getByRole("link", { name: /Acme/ });
   expect(acmeRow.getAttribute("href")).toBe(`/applications/${testId(2)}`);
   expect(acmeRow.querySelectorAll("[title]")).toHaveLength(1);
+});
+
+const secondLine = (row: HTMLElement) => row.querySelector("[data-slot=linked-row-title]")?.nextElementSibling ?? null;
+
+test("a row with no note has no empty second line and keeps the height of a row with one", async () => {
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5), "Send her the updated resume.")), contact(2, "Daniel Ross", followUp(at(-1)))] }, [widget(1)]);
+  const box = await region();
+
+  const maya = await within(box).findByRole("link", { name: /Maya Collins/ });
+  const daniel = within(box).getByRole("link", { name: /Daniel Ross/ });
+  expect(secondLine(maya)?.textContent).toBe("Send her the updated resume.");
+  expect(secondLine(daniel)).toBeNull();
+  expect(daniel.closest("li")?.className).toBe(maya.closest("li")?.className);
+  expect(within(daniel).getByText(due.dueToday)).toBeDefined();
+});
+
+test("on a phone how overdue goes on the second line before the note, so the name keeps the width", async () => {
+  window.innerWidth = 360;
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5 * 24), "Send her the updated resume.")), contact(2, "Daniel Ross", followUp(at(-24)))] }, [widget(1)]);
+  const box = await region();
+
+  const maya = await within(box).findByRole("link", { name: /Maya Collins/ });
+  const daniel = within(box).getByRole("link", { name: /Daniel Ross/ });
+  expect([...(secondLine(maya)?.children ?? [])].map((part) => part.textContent)).toEqual([due.overdue(5), "·", "Send her the updated resume."]);
+  expect(secondLine(daniel)?.textContent).toBe(due.overdue(1));
+  for (const row of [maya, daniel]) expect(row.children).toHaveLength(1);
 });
 
 const showEach = [widget(1), widget(2, { show: 10 }), widget(3, { show: 20 })];

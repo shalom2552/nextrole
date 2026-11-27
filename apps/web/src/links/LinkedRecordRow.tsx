@@ -24,7 +24,7 @@ interface LinkedRecordRowProps {
 }
 
 export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, avatar = true, trailing, actions, inCard = false, twoLines = false, icon, ref, item }: LinkedRecordRowProps) {
-  const second = !!subtitle || !!note || twoLines;
+  const second = !!subtitle || !!note;
   return (
     <li
       {...item}
@@ -34,7 +34,7 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, a
       className={cn(
         "flex min-w-0 items-center transition-colors hover:bg-row-hover has-[>a:active]:bg-muted",
         inCard ? "border-b last:border-b-0" : "-mx-linked-row-x rounded-item",
-        inCard && !second ? "min-h-option-row" : "min-h-linked-row-min",
+        inCard && !second && !twoLines ? "min-h-option-row" : "min-h-linked-row-min",
       )}
     >
       <Link
@@ -42,6 +42,7 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, a
         className={cn(
           "flex min-w-0 flex-1 items-center gap-linked-row self-stretch py-linked-row-y",
           inCard ? "px-card" : "px-linked-row-x",
+          twoLines && "min-h-linked-row-min",
         )}
       >
         {avatar && <EntityAvatar type={type} title={title} icon={icon} />}
