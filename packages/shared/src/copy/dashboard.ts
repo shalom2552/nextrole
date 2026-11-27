@@ -1,6 +1,7 @@
 import { app } from "./app.js";
 import { common } from "./common.js";
 import { capitalized, count, quote } from "./format.js";
+import { lists } from "./lists.js";
 import { terms } from "./terms.js";
 
 const { dashboard: place, widget, followUp, interaction, quiet, notification, application, contact } = terms;
@@ -21,6 +22,8 @@ const waitingEmpty = {
 };
 
 const thread = { one: "Thread", many: "Threads" };
+
+const needYou = { one: "needs you", many: "need you" };
 
 const since = (days: number) => (days === 0 ? app.notifications.when.today : count(days, common.days));
 
@@ -65,6 +68,15 @@ export const dashboard = {
       since,
       empty: waitingEmpty.quiet,
       loadError: common.loadError(thread.many),
+    },
+    pipeline: {
+      title: terms.pipeline.title,
+      description: `${capitalized(application.sentence.many)} in each ${terms.stage.sentence.one}, with how many need you.`,
+      needYou: (n: number) => count(n, needYou),
+      tile: (stage: string, applications: number, needing: number) =>
+        [stage, count(applications, application.sentence), ...(needing > 0 ? [count(needing, needYou)] : [])].join(", "),
+      empty: { title: lists.empty.none(application.title.many), description: lists.empty.noneBody(application.title.many) },
+      loadError: common.loadError(application.title.many),
     },
   },
 

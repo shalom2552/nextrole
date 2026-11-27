@@ -179,6 +179,10 @@
     --text-key: var(--text-step-1);
     --text-key--line-height: 1rem;
     --text-key--font-weight: 500;
+    --text-tile-count: var(--text-step-6);
+    --text-tile-count--line-height: 1;
+    --text-tile-count--font-weight: 600;
+    --text-tile-count--letter-spacing: -0.02em;
     --text-rich-code: 0.9em;
 
     --spacing-edge: 1.5rem;
@@ -327,6 +331,8 @@
     --radius-tile: 0.625rem;
     --spacing-avatar: 1.75rem;
     --spacing-gallery-icon: 1.75rem;
+    --spacing-stage-tile: 8rem;
+    --shadow-tile-rule: var(--spacing-hairline) 0 0 var(--border), 0 var(--spacing-hairline) 0 var(--border), var(--spacing-hairline) var(--spacing-hairline) 0 var(--border);
     --spacing-preset-picture: 1.5rem;
     --spacing-preset-picture-gap: 0.125rem;
     --radius-preset-column: 0.125rem;

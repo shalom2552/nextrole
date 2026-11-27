@@ -1,4 +1,4 @@
-import type { WaitingList } from "@nextrole/shared";
+import { daysSince, type NoticeState, sharedThreads, type WaitingList } from "@nextrole/shared";
 import { Loaded } from "../components/LoadError";
 import { useToday } from "../hooks/use-today";
 import { useWaitingList } from "../interactions/api";
@@ -9,10 +9,26 @@ export interface WaitingRow extends WidgetRecordRowProps {
   key: string;
 }
 
+type Rows = (list: WaitingList, today: string) => readonly WaitingRow[];
+
+export const threadRows =
+  (state: Exclude<NoticeState, "followUpDue">, since: (days: number) => string): Rows =>
+  (list, today) =>
+    sharedThreads(list.subjects, state)
+      .map(({ thread, cause, record }) => ({
+        key: thread,
+        record,
+        title: list.subjects.find((subject) => subject.type === record.type && subject.id === record.id)?.name ?? "",
+        detail: list.messages[thread],
+        when: since(daysSince(cause.at, today)),
+        at: Date.parse(cause.at),
+      }))
+      .toSorted((a, b) => a.at - b.at || a.title.localeCompare(b.title));
+
 interface WaitingRowsProps {
   show: number;
   words: { loadError: string; empty: { title: string; description: string } };
-  rows: (list: WaitingList, today: string) => readonly WaitingRow[];
+  rows: Rows;
 }
 
 export function WaitingRows({ show, words, rows }: WaitingRowsProps) {

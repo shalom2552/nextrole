@@ -1,22 +1,12 @@
-import { copy, daysSince, sharedThreads, type WaitingList } from "@nextrole/shared";
+import { copy } from "@nextrole/shared";
 import { AlarmClockIcon } from "lucide-react";
 import { defineWidgetKind } from "../kind";
 import { showOption } from "../show";
-import { type WaitingRow, WaitingRows } from "../WaitingRows";
+import { threadRows, WaitingRows } from "../WaitingRows";
 
 const words = copy.dashboard.kinds.quiet;
 
-const rows = (list: WaitingList, today: string): WaitingRow[] =>
-  sharedThreads(list.subjects, "quiet")
-    .map(({ thread, cause, record }) => ({
-      key: thread,
-      record,
-      title: list.subjects.find((subject) => subject.type === record.type && subject.id === record.id)?.name ?? "",
-      detail: list.messages[thread],
-      when: words.since(daysSince(cause.at, today)),
-      at: Date.parse(cause.at),
-    }))
-    .toSorted((a, b) => a.at - b.at || a.title.localeCompare(b.title));
+const rows = threadRows("quiet", words.since);
 
 export default defineWidgetKind({
   slug: "quiet",

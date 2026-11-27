@@ -142,6 +142,10 @@ function measure() {
     const s = getComputedStyle(p);
     return (s.display.includes("flex") && s.flexDirection.startsWith("row")) || s.display.includes("grid");
   };
+  const rootOf = (joined, e) => {
+    while (joined.get(e) !== e) e = joined.get(e);
+    return e;
+  };
   const rows = new Map();
   for (const a of controls) {
     const ra = a.getBoundingClientRect();
@@ -153,17 +157,22 @@ function measure() {
       if (Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) < Math.min(ra.height, rb.height) * 0.5) continue;
       const p = nearestCommon(a, b);
       if (!p || !isRow(p)) continue;
-      if (!rows.has(p)) rows.set(p, new Set());
-      rows.get(p).add(a).add(b);
+      if (!rows.has(p)) rows.set(p, new Map());
+      const joined = rows.get(p);
+      for (const e of [a, b]) if (!joined.has(e)) joined.set(e, e);
+      joined.set(rootOf(joined, a), rootOf(joined, b));
     }
   }
-  for (const set of rows.values()) {
-    sameCenter(
-      [...set].map((e) => {
-        const r = e.getBoundingClientRect();
-        return { e, c: r.top + r.height / 2 };
-      }),
-    );
+  for (const joined of rows.values()) {
+    const visualRows = Map.groupBy(joined.keys(), (e) => rootOf(joined, e));
+    for (const row of visualRows.values()) {
+      sameCenter(
+        row.map((e) => {
+          const r = e.getBoundingClientRect();
+          return { e, c: r.top + r.height / 2 };
+        }),
+      );
+    }
   }
 
   for (const b of controls.filter((e) => e.matches("[data-size^=icon]"))) {
