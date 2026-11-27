@@ -511,7 +511,6 @@ async function main() {
   for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
 
   await call("PATCH", "/api/dashboard", { preset: "wideCenter" });
-  await call("PATCH", "/api/dashboard", { add: { kind: "needsYou", span: 2, options: { show: 10, kinds: "planned" } } });
 
   console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} notes, ${interactionCount} interactions, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views, a Dashboard layout.`);
 }

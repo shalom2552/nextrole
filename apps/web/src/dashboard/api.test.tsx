@@ -13,8 +13,8 @@ import { UndoProvider } from "../undo/undo";
 import { dashboardPath, useDashboard, useDashboardEdit, useResetDashboard } from "./api";
 import { defaultRead, type FakeDashboardApi, fakeDashboardApi } from "./fake-api";
 
-const first: Widget = { id: testId(1), kind: "needsYou", span: 1, options: {} };
-const second: Widget = { id: testId(2), kind: "needsYou", span: 2, options: { kinds: "quiet" } };
+const first: Widget = { id: testId(1), kind: "waitingOnMe", span: 1, options: {} };
+const second: Widget = { id: testId(2), kind: "quiet", span: 2, options: { show: 10 } };
 const saved: StoredDashboard = { preset: "threeEven", widgets: [first, second] };
 
 let api: FakeDashboardApi;
@@ -65,7 +65,7 @@ test("removing a Widget puts the answer in the cache and offers Undo on a toast 
 
   await waitFor(() => expect(result.current.dashboard.data?.widgets.map((widget) => widget.id)).toEqual([first.id]));
   expect(await screen.findByRole("button", { name: copy.app.undo.button })).toBeDefined();
-  expect(screen.getByText(copy.dashboard.changes.removed(copy.dashboard.kinds.needsYou.types.quiet))).toBeDefined();
+  expect(screen.getByText(copy.dashboard.changes.removed(copy.dashboard.kinds.quiet.title))).toBeDefined();
 });
 
 test("moving, resizing, adding, changing settings and setting a preset show no toast, since the grid shows each", async () => {
@@ -74,7 +74,7 @@ test("moving, resizing, adding, changing settings and setting a preset show no t
   const edits: DashboardEdit[] = [
     { move: { id: second.id, to: first.id } },
     { resize: { id: first.id, span: 3 } },
-    { add: { kind: "needsYou", span: 1, options: {} } },
+    { add: { kind: "followUpsDue", span: 1, options: {} } },
     { options: { id: first.id, options: { show: 5 } } },
     { preset: "wideCenter" },
   ];
@@ -101,7 +101,7 @@ test("a Widget keeps the width asked for, so a Large one on two columns is Large
   serve({ preset: "twoEven", widgets: [first] });
   const { result } = await renderDashboard();
 
-  await act(() => result.current.edit.mutateAsync({ add: { kind: "needsYou", span: 3, options: {} } }));
+  await act(() => result.current.edit.mutateAsync({ add: { kind: "followUpsDue", span: 3, options: {} } }));
   await act(() => result.current.edit.mutateAsync({ preset: "threeEven" }));
 
   await waitFor(() => expect(result.current.dashboard.data?.widgets.at(-1)?.span).toBe(3));

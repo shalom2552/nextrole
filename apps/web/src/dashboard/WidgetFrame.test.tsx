@@ -15,7 +15,7 @@ import { WidgetFrame } from "./WidgetFrame";
 const sample = defineWidgetKind({
   slug: "sampleBox",
   icon: BoxIcon,
-  words: { title: "Sample Box", description: "Rows in a box.", titleBy: { option: "shade", titles: { bold: "Bold Box" } } },
+  words: { title: "Sample Box", description: "Rows in a box." },
   span: 1,
   several: true,
   options: {
@@ -137,13 +137,6 @@ test("picking the default over an unreadable value saves it", async () => {
   fireEvent.click(option(menu, "Row Count", "Three Rows"));
 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { rows: 3 } } } }]));
-});
-
-test("a title that follows an option names the region, the heading and the gear", async () => {
-  renderFrame(sample, { shade: "bold" });
-
-  expect(await screen.findByRole("region", { name: "Bold Box" })).toBeDefined();
-  expect(await gear("Bold Box")).toBeDefined();
 });
 
 test("while editing, the body is inert and the controls sit in a bar under the header, after the gear", async () => {

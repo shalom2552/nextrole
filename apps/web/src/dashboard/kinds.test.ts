@@ -6,12 +6,12 @@ import { BoxIcon } from "lucide-react";
 import { expect, test } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import { defineWidgetKind, readOptions } from "./kind";
-import { shownTitle, shownWidgets, widgetKinds } from "./kinds";
+import { shownWidgets, widgetKinds } from "./kinds";
 
 const sample = defineWidgetKind({
   slug: "sampleBox",
   icon: BoxIcon,
-  words: { title: "Sample Box", description: "Rows in a box.", titleBy: { option: "shade", titles: { bold: "Bold Box" } } },
+  words: { title: "Sample Box", description: "Rows in a box." },
   span: 1,
   several: true,
   options: {
@@ -40,26 +40,6 @@ test("an option missing or unreadable reads as its default, and the stored optio
 
 test("a value that only looks like a choice is unreadable", () => {
   expect(readOptions(sample, { rows: "6" }).rows).toBe(3);
-});
-
-test("a title follows an option where the kind's words say so, else it is the kind's own", () => {
-  const titled = (kind: typeof sample, options: Record<string, unknown>) => shownTitle({ widget: widget(1, kind.slug, options), kind });
-
-  expect(titled(sample, { shade: "bold" })).toBe("Bold Box");
-  expect(titled(sample, {})).toBe("Sample Box");
-  expect(titled(sample, { shade: "loud" })).toBe("Sample Box");
-  expect(titled({ ...sample, words: { title: sample.words.title, description: sample.words.description } }, { shade: "bold" })).toBe("Sample Box");
-});
-
-test("a title that follows an option names only that option's choices, and the default reads as the kind's own title", () => {
-  for (const kind of widgetKinds) {
-    const by = kind.words.titleBy;
-    if (!by) continue;
-    const option = kind.options[by.option];
-    const values = option?.choices.map((choice) => String(choice.value));
-    expect(Object.keys(by.titles).every((value) => values?.includes(value)), kind.slug).toBe(true);
-    expect(Object.hasOwn(by.titles, String(option?.default)), kind.slug).toBe(false);
-  }
 });
 
 test("every kind file has a slug the api takes, once, and its words from the catalog", () => {

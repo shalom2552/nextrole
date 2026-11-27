@@ -9,9 +9,10 @@ import { testId } from "../option-lists/fake-api";
 const words = copy.dashboard;
 const edit = words.edit;
 const named = edit.named;
-const types = words.kinds.needsYou.types;
+const slugs = { reply: "waitingOnMe", quiet: "quiet", followUpDue: "followUpsDue" } as const;
+const types = { reply: words.kinds.waitingOnMe.title, quiet: words.kinds.quiet.title, followUpDue: words.kinds.followUpsDue.title };
 
-const widget = (n: number, kinds: keyof typeof types, span: Widget["span"] = 1): Widget => ({ id: testId(n), kind: "needsYou", span, options: { kinds } });
+const widget = (n: number, kind: keyof typeof slugs, span: Widget["span"] = 1): Widget => ({ id: testId(n), kind: slugs[kind], span, options: {} });
 const three: StoredDashboard = { preset: "threeEven", widgets: [widget(1, "reply"), widget(2, "quiet"), widget(3, "followUpDue")] };
 
 const desktopWidth = window.innerWidth;

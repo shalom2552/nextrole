@@ -4,22 +4,11 @@ import { capitalized, count, quote } from "./format.js";
 import { lists } from "./lists.js";
 import { terms } from "./terms.js";
 
-const { dashboard: place, widget, followUp, interaction, quiet, notification, application, contact, thread } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet, application, contact, thread } = terms;
 
-const needsYouTitles = {
-  followUpDue: `${followUp.title.many} Due`,
-  reply: "Replies Owed",
-  quiet: `${quiet.title} ${thread.title.many}`,
-  planned: `Planned ${interaction.title.many}`,
-};
+const followUpsDue = `${followUp.title.many} Due`;
 
-const needsYouTypes = { all: "All", ...needsYouTitles };
-
-const waitingEmpty = {
-  followUpDue: { title: `No ${needsYouTitles.followUpDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
-  reply: { title: `No ${needsYouTitles.reply}`, description: `${capitalized(thread.sentence.many)} waiting on your reply show here.` },
-  quiet: { title: `No ${needsYouTitles.quiet}`, description: `${capitalized(thread.sentence.many)} that go ${quiet.sentence} show here.` },
-};
+const quietThreads = `${quiet.title} ${thread.title.many}`;
 
 const needYou = { one: "needs you", many: "need you" };
 
@@ -31,24 +20,11 @@ const full = (max: number) => `The ${place.sentence} holds at most ${max} ${widg
 
 export const dashboard = {
   kinds: {
-    needsYou: {
-      title: "Needs You",
-      titleBy: { option: "kinds", titles: needsYouTitles },
-      description: `${capitalized(followUp.sentence.many)} due, replies owed, ${quiet.sentence} ${thread.sentence.many} and planned ${interaction.sentence.many}, newest first.`,
-      type: "Type",
-      types: needsYouTypes,
-      shown: (n: number) => count(n, notification.title),
-      empty: {
-        all: { title: app.notifications.empty.title, description: `${capitalized(followUp.sentence.many)}, replies and ${quiet.sentence} ${thread.sentence.many} show here.` },
-        ...waitingEmpty,
-        planned: { title: `No ${needsYouTypes.planned}`, description: `Planned ${interaction.sentence.many} show here before they start.` },
-      },
-    },
     followUpsDue: {
-      title: needsYouTitles.followUpDue,
+      title: followUpsDue,
       description: `${capitalized(application.sentence.many)} and ${contact.sentence.many} with a ${followUp.sentence.one} due, most overdue first.`,
       shown: (n: number) => count(n, followUp.title),
-      empty: waitingEmpty.followUpDue,
+      empty: { title: `No ${followUpsDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
       loadError: common.loadError(followUp.title.many),
     },
     waitingOnMe: {
@@ -56,15 +32,15 @@ export const dashboard = {
       description: `${capitalized(thread.sentence.many)} where they wrote last, oldest reply first.`,
       shown: (n: number) => count(n, thread.title),
       since,
-      empty: { title: `No ${thread.title.many} ${terms.waitingOnMe.title}`, description: waitingEmpty.reply.description },
+      empty: { title: `No ${thread.title.many} ${terms.waitingOnMe.title}`, description: `${capitalized(thread.sentence.many)} waiting on your reply show here.` },
       loadError: common.loadError(thread.title.many),
     },
     quiet: {
-      title: needsYouTitles.quiet,
+      title: quietThreads,
       description: `${capitalized(thread.sentence.many)} ${terms.waitingOnThem.sentence} past ${app.settings.quietDays.label}, longest ${quiet.sentence} first.`,
       shown: (n: number) => count(n, thread.title),
       since,
-      empty: waitingEmpty.quiet,
+      empty: { title: `No ${quietThreads}`, description: `${capitalized(thread.sentence.many)} that go ${quiet.sentence} show here.` },
       loadError: common.loadError(thread.title.many),
     },
     pipeline: {

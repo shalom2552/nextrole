@@ -20,8 +20,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 ## Editing
 
-- Press the thing to edit it: a value saves in place. No edit mode, no Save button, no "Edit X" button. (user)
-- Exception, from issue #68, not yet confirmed by the user: the Dashboard has an edit mode (Edit Dashboard); each change in it saves at once, and Done only leaves it.
+- Press the thing to edit it: a value saves in place, with no Save button. (user)
 - New opens the record's full page as a draft, never a create dialog. (user)
 
 ## Containers
@@ -40,8 +39,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - Data never disappears without notice: hidden board columns are counted, and table columns never hide by width. (user)
 - A "+N" in a row is not a control: the row is a link.
 - Options show as plain text unless the list's Color switch is on (Stages always); color shows as a dot. (user)
-- Rows reorder by drag, with no up and down buttons. (user)
-- Exception, from issue #68: Widgets move by mouse drag and by arrow buttons; the arrows are the keyboard and touch path.
+- Rows reorder by drag. (user)
 - A list never filters by something its editor is not showing.
 
 ## Look

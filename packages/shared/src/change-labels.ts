@@ -110,9 +110,9 @@ export const moveLabel = {
 export function dashboardEditLabel(before: StoredDashboard, edit: DashboardEdit): string {
   const { changes: said, presets, sizes, unknownKind } = copy.dashboard;
   if ("preset" in edit) return said.presetSet(presets[edit.preset]);
-  if ("add" in edit) return said.added(storedWidgetTitle(edit.add.kind, edit.add.options));
+  if ("add" in edit) return said.added(storedWidgetTitle(edit.add.kind));
   const found = widgetOf(before, edit)?.widget;
-  const name = found ? storedWidgetTitle(found.kind, found.options) : unknownKind;
+  const name = found ? storedWidgetTitle(found.kind) : unknownKind;
   if ("remove" in edit) return said.removed(name);
   if ("move" in edit) return said.moved(name);
   if ("resize" in edit) return said.resized(name, sizes[edit.resize.span]);

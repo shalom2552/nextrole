@@ -102,8 +102,6 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const dashboard = (await testApp.app.inject({ url: "/api/dashboard" })).json<Dashboard>();
   expect(dashboard.custom).toBe(true);
   expect(dashboard.preset).not.toBe(defaultDashboard.preset);
-  expect(dashboard.widgets.length).toBeGreaterThan(defaultDashboard.widgets.length);
-  expect(dashboard.widgets.some((widget) => widget.span > 1 && Object.keys(widget.options).length > 0)).toBe(true);
   for (const { kind } of defaultDashboard.widgets) expect(dashboard.widgets.some((widget) => widget.kind === kind), kind).toBe(true);
 
   const waiting = (await testApp.app.inject({ url: "/api/waiting" })).json<WaitingRows>().states;

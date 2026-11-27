@@ -240,9 +240,9 @@ The home page at `/` (#68, #23). Code: `packages/shared/src/dashboard/`, `apps/a
 - Widths: a stored span is what was asked (1 to 3). The drawn width is `drawnSpans` (`DashboardGrid.tsx`): clamped to the columns shown (`spanAt`), then a row's last Widget widens when the next does not fit, so rows have no holes. Columns shown follow the main panel's width (`useColumnsShown`, `--container-dashboard-*` in `index.css`): one on a phone.
 - Add a kind:
   1. A file `apps/web/src/dashboard/kinds/<slug>.tsx` whose default export is `defineWidgetKind({ slug, icon, words, span, several, options, Body })` (`kind.ts`). The glob in `kinds.ts` finds it, so the gallery lists it with no other edit. `span` is its width when added; `several: false` lets it be placed once, in the gallery only: the api runs no kind code, so a PATCH can add a second copy. The slug must pass `isWidgetKind`.
-  2. Its words in `copy.dashboard.kinds.<slug>` (`packages/shared/src/copy/dashboard.ts`): `title`, `description` (its gallery line), and `titleBy` when an option renames it (Needs You's Type). The kind's `words` must be that object (`kinds.test.ts`).
+  2. Its words in `copy.dashboard.kinds.<slug>` (`packages/shared/src/copy/dashboard.ts`): `title` and `description` (its gallery line). The kind's `words` must be that object (`kinds.test.ts`).
   3. Its test beside it as `kinds/<slug>.test.tsx`; the glob skips test files.
-  4. `Body` gets `options` already read with their defaults (`readOptions`). An empty state inside a Widget is `WidgetEmpty`, not `EmptyState`. Needs You reads the bell's list with `useBellNotifications`, which adds no refetch timer; `useNotifications` there would add reads on `/`.
+  4. `Body` gets `options` already read with their defaults (`readOptions`). An empty state inside a Widget is `WidgetEmpty`, not `EmptyState`.
 - Kinds that read records (#23); none reads the bell's list, so a dismissed reminder still shows a row (wiki `decisions` D84):
   - Follow-Ups Due, Waiting on Me, Quiet Threads: one state each of `GET /api/waiting`, drawn by `WaitingRows`.
   - Pipeline: one tile per Stage from `GET /api/entities/applications/stage-counts`; a tile opens the Applications list filtered to its Stage. Tile rows come from `tile-rows.ts`.

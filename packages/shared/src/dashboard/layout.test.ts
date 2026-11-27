@@ -3,8 +3,8 @@ import { defaultDashboard } from "./default.js";
 import { readDashboard, readWidget, shownSpan } from "./layout.js";
 import { dashboardPresets, presetOf } from "./presets.js";
 
-const a = { id: "0190a1b2-0000-7000-8000-00000000000a", kind: "needsYou", span: 1, options: { show: 10 } };
-const b = { id: "0190a1b2-0000-7000-8000-00000000000b", kind: "needsYou", span: 2, options: {} };
+const a = { id: "0190a1b2-0000-7000-8000-00000000000a", kind: "quiet", span: 1, options: { show: 10 } };
+const b = { id: "0190a1b2-0000-7000-8000-00000000000b", kind: "quiet", span: 2, options: {} };
 
 describe("reading a stored dashboard", () => {
   test("no row reads as the default layout, not custom", () => {

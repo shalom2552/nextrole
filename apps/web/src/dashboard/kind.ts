@@ -1,4 +1,4 @@
-import type { WidgetSpan, WidgetTitleWords } from "@nextrole/shared";
+import type { WidgetSpan } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -17,7 +17,8 @@ export interface WidgetOption<Value extends WidgetOptionValue = WidgetOptionValu
   default: NoInfer<Value>;
 }
 
-export interface WidgetWords extends WidgetTitleWords {
+export interface WidgetWords {
+  readonly title: string;
   readonly description: string;
 }
 

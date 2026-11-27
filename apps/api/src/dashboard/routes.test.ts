@@ -35,9 +35,9 @@ const [first, ...rest] = defaultDashboard.widgets as [Widget, ...Widget[]];
 
 const untouched: Dashboard = { ...defaultDashboard, custom: false };
 
-const needsYou = { kind: "needsYou", span: 1, options: {} };
+const quiet = { kind: "quiet", span: 1, options: {} };
 
-async function added(body = needsYou): Promise<Widget> {
+async function added(body = quiet): Promise<Widget> {
   const response = await edit({ add: body });
   expect(response.statusCode).toBe(200);
   return response.json().data.widgets.at(-1);
@@ -52,7 +52,7 @@ test("with no saved layout the Dashboard reads as the default", async () => {
 
 test("each edit is one change labeled from the layout before it", async () => {
   const before = await changeCount();
-  const second = await added({ kind: "needsYou", span: 2, options: { show: 10 } });
+  const second = await added({ kind: "quiet", span: 2, options: { show: 10 } });
   const steps = [
     { preset: "wideCenter" },
     { move: { id: second.id, to: first.id } },
@@ -76,11 +76,11 @@ test("each edit is one change labeled from the layout before it", async () => {
 test("an add answers the new Widget last, with the span asked for even past the preset's columns", async () => {
   await edit({ preset: "twoEven" });
 
-  const response = await edit({ add: { kind: "needsYou", span: 3, options: { show: 5 } } });
+  const response = await edit({ add: { kind: "quiet", span: 3, options: { show: 5 } } });
 
   const widgets: Widget[] = response.json().data.widgets;
   expect(widgets).toHaveLength(defaultDashboard.widgets.length + 1);
-  expect(widgets.at(-1)).toEqual({ id: expect.any(String), kind: "needsYou", span: 3, options: { show: 5 } });
+  expect(widgets.at(-1)).toEqual({ id: expect.any(String), kind: "quiet", span: 3, options: { show: 5 } });
   expect(defaultDashboard.widgets.map((widget) => widget.id)).not.toContain(widgets.at(-1)?.id);
 });
 
@@ -96,20 +96,15 @@ test("a resize keeps the span asked for, so a three-column preset shows it again
 test("a change's label names the Widget the way its header does", async () => {
   const { kinds, changes: said, sizes } = copy.dashboard;
   const label = async (body: object) => (await edit(body)).json().change.label;
-  const response = await edit({ add: { kind: "needsYou", span: 1, options: { kinds: "quiet" } } });
-  const quiet: Widget = response.json().data.widgets.at(-1);
+  const response = await edit({ add: quiet });
+  const placed: Widget = response.json().data.widgets.at(-1);
 
   expect([
     response.json().change.label,
-    await label({ options: { id: quiet.id, options: { show: 10 } } }),
-    await label({ resize: { id: quiet.id, span: 2 } }),
-    await label({ remove: quiet.id }),
-  ]).toEqual([
-    said.added(kinds.needsYou.types.quiet),
-    said.optionsChanged(kinds.needsYou.types.quiet),
-    said.resized(kinds.needsYou.types.quiet, sizes[2]),
-    said.removed(kinds.needsYou.types.quiet),
-  ]);
+    await label({ options: { id: placed.id, options: { show: 10 } } }),
+    await label({ resize: { id: placed.id, span: 2 } }),
+    await label({ remove: placed.id }),
+  ]).toEqual([said.added(kinds.quiet.title), said.optionsChanged(kinds.quiet.title), said.resized(kinds.quiet.title, sizes[2]), said.removed(kinds.quiet.title)]);
 });
 
 test("undoing the first edit brings the default back", async () => {
@@ -162,7 +157,7 @@ test("edits that change nothing write nothing, on the default and on a saved lay
   }
   expect(await changeCount()).toBe(before);
 
-  const second = await added({ kind: "needsYou", span: 1, options: { show: 10 } });
+  const second = await added({ kind: "quiet", span: 1, options: { show: 10 } });
   const saved = await read();
   const after = await changeCount();
   for (const step of [...noOps(second), { options: { id: second.id, options: { show: 10 } } }]) {
@@ -179,9 +174,9 @@ test("a bad edit is refused with the reason and writes nothing", async () => {
     [{}, errors.oneChange],
     [{ preset: "wideCenter", remove: first.id }, errors.oneChange],
     [{ shuffle: true }, errors.unknownChange("shuffle")],
-    [{ add: { kind: "Needs you", span: 1, options: {} } }, errors.kind],
-    [{ add: { kind: "needsYou", span: 4, options: {} } }, errors.span(3)],
-    [{ add: { kind: "needsYou", span: 1, options: [] } }, errors.options],
+    [{ add: { kind: "Quiet threads", span: 1, options: {} } }, errors.kind],
+    [{ add: { kind: "quiet", span: 4, options: {} } }, errors.span(3)],
+    [{ add: { kind: "quiet", span: 1, options: [] } }, errors.options],
     [{ remove: "nope" }, errors.id],
     [{ move: { id: first.id, to: 2 } }, errors.moveTo],
     [{ preset: "fourEven" }, errors.preset("fourEven")],
@@ -199,7 +194,7 @@ test("a bad edit is refused with the reason and writes nothing", async () => {
 test("a full Dashboard refuses another Widget", async () => {
   for (let n = defaultDashboard.widgets.length; n < dashboardWidgetLimit; n++) await added();
 
-  const response = await edit({ add: needsYou });
+  const response = await edit({ add: quiet });
 
   expect(response.statusCode).toBe(400);
   expect(response.json()).toEqual({ message: copy.dashboard.errors.full(dashboardWidgetLimit) });
@@ -219,7 +214,7 @@ test("an edit naming an unknown Widget is a 404", async () => {
 });
 
 test("a saved Widget the reader cannot read stays stored through edits", async () => {
-  const broken = { id: "0190a1b2-0068-7000-8000-00000000beef", kind: "needsYou", span: 7, options: {} };
+  const broken = { id: "0190a1b2-0068-7000-8000-00000000beef", kind: "quiet", span: 7, options: {} };
   await withoutJournal(testApp.database.db, (tx) => tx.insert(dashboard).values({ preset: "threeEven", widgets: [broken, first] }));
 
   expect((await read()).widgets).toEqual([first]);
@@ -256,7 +251,7 @@ test("reads and edits take the same statements for a few Widgets as for many", a
     const last = (await read()).widgets.at(-1) as Widget;
     return {
       read: await statements(() => inject("GET", "/api/dashboard")),
-      add: await statements(() => edit({ add: needsYou })),
+      add: await statements(() => edit({ add: quiet })),
       move: await statements(() => edit({ move: { id: last.id, to: first.id } })),
       resize: await statements(() => edit({ resize: { id: last.id, span: 2 } })),
       options: await statements(() => edit({ options: { id: last.id, options: { show: 20 } } })),

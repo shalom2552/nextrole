@@ -13,7 +13,7 @@ import { widgetKinds } from "./kinds";
 import { WidgetGallery } from "./WidgetGallery";
 
 const words = copy.dashboard;
-const needsYou = words.kinds.needsYou;
+const followUpsDue = words.kinds.followUpsDue;
 
 const single = defineWidgetKind({
   slug: "singleBox",
@@ -127,16 +127,16 @@ async function openDashboard(dashboard: StoredDashboard) {
 const cells = () => [...document.querySelectorAll<HTMLElement>("[data-slot=dashboard-widget]")];
 
 test("in edit mode Add Widget opens the gallery, and a pick lands the Widget at the end with focus on it", async () => {
-  const api = await openDashboard({ preset: "threeEven", widgets: [placed(1, "needsYou")] });
+  const api = await openDashboard({ preset: "threeEven", widgets: [placed(1, "quiet")] });
   fireEvent.click(await screen.findByRole("button", { name: words.edit.editDashboard }));
   fireEvent.click(await screen.findByRole("button", { name: words.edit.addWidget }));
 
   const dialog = await gallery();
-  expect(within(dialog).getByText(needsYou.description)).toBeDefined();
-  fireEvent.click(within(dialog).getByRole("button", { name: needsYou.title }));
+  expect(within(dialog).getByText(followUpsDue.description)).toBeDefined();
+  fireEvent.click(within(dialog).getByRole("button", { name: followUpsDue.title }));
 
   await waitFor(() => expect(cells()).toHaveLength(2));
-  expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { add: { kind: "needsYou", span: 1, options: {} } } }]);
+  expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { add: { kind: "followUpsDue", span: 1, options: {} } } }]);
   await waitFor(() => expect(screen.queryByRole("dialog", { name: words.edit.addWidget })).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(cells()[1]));
   expect(cells()[1]?.dataset.widgetId).not.toBe(testId(1));
@@ -147,7 +147,7 @@ test("an empty Dashboard adds its first Widget from its own button", async () =>
   expect(await screen.findByText(words.empty.title)).toBeDefined();
 
   fireEvent.click(await screen.findByRole("button", { name: words.edit.addWidget }));
-  fireEvent.click(await tile(needsYou.title));
+  fireEvent.click(await tile(followUpsDue.title));
 
   await waitFor(() => expect(cells()).toHaveLength(1));
   expect(api.dashboard.writes).toHaveLength(1);

@@ -9,14 +9,8 @@ const unreadKey = [...notificationsKey, "unread"];
 
 const listPath = (unread: boolean) => `/api/notifications?timeZone=${encodeURIComponent(browserTimeZone())}${unread ? "&unread=true" : ""}`;
 
-const readList = () => apiRequest<NotificationList>(listPath(false));
-
 export function useNotifications() {
   return useQueryRefetchedAtNext<NotificationList>(notificationsKey, listPath(false));
-}
-
-export function useBellNotifications() {
-  return useQuery({ queryKey: notificationsKey, queryFn: readList, refetchOnMount: false });
 }
 
 export function useUnreadNotifications() {

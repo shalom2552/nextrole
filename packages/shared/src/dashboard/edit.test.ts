@@ -9,8 +9,8 @@ const ids = {
   c: "0190a1b2-0000-7000-8000-00000000000c",
   made: "0190a1b2-0000-7000-8000-0000000000ff",
 };
-const widget = (id: string, span = 1, options: Record<string, unknown> = {}) => ({ id, kind: "needsYou", span, options });
-const broken = { id: "not-a-uuid", kind: "needsYou", span: 1, options: {} };
+const widget = (id: string, span = 1, options: Record<string, unknown> = {}) => ({ id, kind: "quiet", span, options });
+const broken = { id: "not-a-uuid", kind: "quiet", span: 1, options: {} };
 const layout: StoredDashboard = { preset: "threeEven", widgets: [widget(ids.a), broken, widget(ids.b, 2, { show: 5 }), widget(ids.c)] };
 const made = () => ids.made;
 
@@ -23,18 +23,18 @@ const order = (stored: StoredDashboard) => stored.widgets.map((entry) => (entry 
 
 describe("applying an edit", () => {
   test("add puts the Widget at the end with a new id, keeping unreadable ones", () => {
-    const next = apply({ add: { kind: "needsYou", span: 1, options: { show: 10 } } });
+    const next = apply({ add: { kind: "quiet", span: 1, options: { show: 10 } } });
     expect(next.widgets).toEqual([...layout.widgets, widget(ids.made, 1, { show: 10 })]);
     expect(layout.widgets).toHaveLength(4);
   });
 
   test("add keeps the span asked for, even past the preset's columns", () => {
-    expect(apply({ add: { kind: "needsYou", span: 3, options: {} } }, { ...layout, preset: "twoEven" }).widgets.at(-1)).toEqual(widget(ids.made, 3));
+    expect(apply({ add: { kind: "quiet", span: 3, options: {} } }, { ...layout, preset: "twoEven" }).widgets.at(-1)).toEqual(widget(ids.made, 3));
   });
 
   test("add is refused once the dashboard is full, unreadable Widgets counted", () => {
     const full = { preset: "threeEven", widgets: [...Array.from({ length: dashboardWidgetLimit - 1 }, () => broken), widget(ids.a)] };
-    const result = applyEdit(full, { add: { kind: "needsYou", span: 1, options: {} } }, made);
+    const result = applyEdit(full, { add: { kind: "quiet", span: 1, options: {} } }, made);
     expect(result).toEqual({ ok: false, refusal: "full", message: copy.dashboard.errors.full(dashboardWidgetLimit) });
   });
 
@@ -92,7 +92,7 @@ describe("parsing an edit", () => {
 
   test("each kind of edit reads as sent", () => {
     const edits: DashboardEdit[] = [
-      { add: { kind: "needsYou", span: 2, options: { show: 10 } } },
+      { add: { kind: "quiet", span: 2, options: { show: 10 } } },
       { remove: ids.a },
       { move: { id: ids.a, to: ids.b } },
       { resize: { id: ids.a, span: 3 } },
@@ -113,15 +113,15 @@ describe("parsing an edit", () => {
     ["two changes", { remove: ids.a, preset: "twoEven" }, errors.oneChange],
     ["an unknown change", { swap: ids.a }, errors.unknownChange("swap")],
     ["add without a kind", { add: { span: 1, options: {} } }, errors.kind],
-    ["add with a kind that is not a slug", { add: { kind: "needs you", span: 1, options: {} } }, errors.kind],
-    ["a span of 0", { add: { kind: "needsYou", span: 0, options: {} } }, errors.span(3)],
+    ["add with a kind that is not a slug", { add: { kind: "quiet threads", span: 1, options: {} } }, errors.kind],
+    ["a span of 0", { add: { kind: "quiet", span: 0, options: {} } }, errors.span(3)],
     ["a span of 1.5", { resize: { id: ids.a, span: 1.5 } }, errors.span(3)],
-    ["options that are a list", { add: { kind: "needsYou", span: 1, options: [] } }, errors.options],
+    ["options that are a list", { add: { kind: "quiet", span: 1, options: [] } }, errors.options],
     ["options missing", { options: { id: ids.a } }, errors.options],
     ["a remove that is not an id", { remove: "a" }, errors.id],
     ["a move with no id", { move: { to: ids.b } }, errors.id],
     ["a move with no target", { move: { id: ids.a } }, errors.moveTo],
-    ["an add that is not an object", { add: "needsYou" }, errors.add],
+    ["an add that is not an object", { add: "quiet" }, errors.add],
     ["an unknown preset", { preset: "huge" }, errors.preset("huge")],
   ])("%s is refused", (_, input, message) => {
     expect(parsed(input)).toEqual({ ok: false, message });
