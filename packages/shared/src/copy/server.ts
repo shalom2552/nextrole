@@ -2,6 +2,7 @@ import { common } from "./common.js";
 import { fields } from "./fields.js";
 import { article, capitalized, count, list as joined, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
+import { showChoices } from "../dashboard/show.js";
 
 const { builtIn, color, field, link, list, option, palette, record, recordType, value } = terms;
 
@@ -19,6 +20,7 @@ export const server = {
   unknownRecordTypeError: (value: string) => `Unknown ${recordType.sentence.one} ${quote(value)}.`,
   tooLongError: (label: string, max: number) => `${label} can be at most ${max.toLocaleString("en-US")} characters.`,
   richTextError: (label: string) => `${label} must be a rich text document.`,
+  noTimeZoneError: "Name the time zone.",
 
   records: {
     noTypeError: (slug: string) => `${quote(slug)} isn’t ${article(recordType.sentence.one)} ${recordType.sentence.one}.`,
@@ -50,13 +52,15 @@ export const server = {
   },
 
   notifications: {
-    noTimeZoneError: "Name the time zone.",
     filterError: "Unknown notifications filter.",
     itemsError: "Name the notifications to change.",
     noChangeError: "Say what to change.",
   },
 
-  views: { todayError: "Name today as a date (YYYY-MM-DD)." },
+  views: {
+    todayError: "Name today as a date (YYYY-MM-DD).",
+    showError: `Name show as ${joined(showChoices.map(String), "or")}.`,
+  },
 
   mentions: { toError: `Name the ${record.sentence.one} by its ID to list its mentions.` },
 

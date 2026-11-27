@@ -3,7 +3,7 @@ import { optionLists as copy } from "../copy/option-lists.js";
 import { terms } from "../copy/terms.js";
 import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import type { OptionListDefinition } from "./definition.js";
-import { optionLists } from "./registry.js";
+import { isBuiltInList, type OptionListRef, optionListDefinition, optionLists } from "./registry.js";
 
 export interface UserOptionList {
   id: string;
@@ -31,6 +31,9 @@ export function userListDefinition(list: UserOptionList): OptionListDefinition {
     colored: list.colored,
   };
 }
+
+export const listDefinitionOf = (ref: OptionListRef): OptionListDefinition =>
+  isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition({ id: ref, title: "", colored: false });
 
 export function parseListTitle(input: unknown): ParseResult<string> {
   const title = typeof input === "string" ? cleanText(input) : "";

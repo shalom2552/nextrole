@@ -1,15 +1,15 @@
 import { copy } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { SettingsIcon } from "lucide-react";
-import { useId } from "react";
+import { ChevronRightIcon, SettingsIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
-import { MenuRule, PickerCommand, PickerList, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
+import { PickerCommand, PickerList, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
-import { PickerTrigger } from "../components/picker/PickerTrigger";
-import { SubViewHeader, SubViews, subViewRow } from "../lists/SubViews";
+import { cn } from "@/lib/utils";
+import { SubViewHeader, SubViews } from "../lists/SubViews";
 import { useOptionsSave } from "./api";
-import { isPickOption, isQueryOption, type WidgetBodyProps, type WidgetOption, type WidgetPickOption, type WidgetQueryOption } from "./kind";
+import { isPickOption, isQueryOption, savingChanges, type WidgetBodyProps, type WidgetOption, type WidgetOptionValues, type WidgetPickOption, type WidgetQueryOption } from "./kind";
 import type { ShownWidget } from "./kinds";
 import { WidgetChoiceList } from "./WidgetChoiceList";
 
@@ -17,15 +17,20 @@ interface WidgetOptionsMenuProps {
   shown: ShownWidget;
   parts: WidgetBodyProps;
   open: boolean;
+  start?: string | undefined;
   onOpenChange: (open: boolean) => void;
 }
 
 const itemValue = (key: string, value: unknown) => `${key}:${String(value)}`;
 
-export function WidgetOptionsMenu({ shown: { widget, kind }, parts, open, onOpenChange }: WidgetOptionsMenuProps) {
-  const save = useOptionsSave(widget.id, copy.dashboard.editError);
-  const navigate = useNavigate();
+const queryValue = (key: string) => `query:${key}`;
+
+const listStart = "[cmdk-list]";
+
+export function WidgetOptionsMenu({ shown: { widget, kind }, parts, open, start, onOpenChange }: WidgetOptionsMenuProps) {
   const { title, options } = parts;
+  const save = savingChanges(widget.options, options, useOptionsSave(widget.id, copy.dashboard.editError));
+  const navigate = useNavigate();
   const name = copy.dashboard.settings(title);
   const all: readonly [string, WidgetOption][] = Object.entries(kind.options);
   const picks = all.flatMap(([key, option]) => (isPickOption(option) ? [[key, option] as const] : []));
@@ -33,7 +38,7 @@ export function WidgetOptionsMenu({ shown: { widget, kind }, parts, open, onOpen
   const { Menu } = kind;
 
   function change(key: string, value: unknown) {
-    if (widget.options[key] !== value) void save({ [key]: value });
+    void save({ [key]: value });
   }
 
   function leave(to: string) {
@@ -59,20 +64,14 @@ export function WidgetOptionsMenu({ shown: { widget, kind }, parts, open, onOpen
         ) : (
           <SubViews<string>
             touch={touch}
+            initial={queries.some(([key]) => key === start) ? start : undefined}
+            returnTo={listStart}
             list={(openView) => (
-              <>
-                <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-picker-x gap-y-buttons px-picker-item-x">
-                  {queries.map(([key, option]) => (
-                    <QueryRow key={key} option={option} value={options[key]} onOpen={() => openView(key)} {...subViewRow(key)} />
-                  ))}
-                </div>
-                {picks.length > 0 && (
-                  <>
-                    <MenuRule />
-                    <PickLists name={name} picks={picks} options={options} touch={touch} onPick={change} />
-                  </>
-                )}
-              </>
+              <PickLists name={name} picks={picks} options={options} touch={touch} onPick={change} first={queries[0] && queryValue(queries[0][0])}>
+                {queries.map(([key, option]) => (
+                  <QueryItem key={key} name={key} option={option} value={options[key]} touch={touch} onOpen={() => openView(key)} />
+                ))}
+              </PickLists>
             )}
           >
             {(key, back) => {
@@ -103,31 +102,24 @@ export function WidgetOptionsMenu({ shown: { widget, kind }, parts, open, onOpen
   );
 }
 
-interface QueryRowProps {
+interface QueryItemProps {
+  name: string;
   option: WidgetQueryOption<unknown>;
   value: unknown;
+  touch: boolean;
   onOpen: () => void;
 }
 
-function QueryRow({ option, value, onOpen, ...row }: QueryRowProps) {
+function QueryItem({ name, option, value, touch, onOpen }: QueryItemProps) {
   const query = option.useChoices();
   const chosen = query.data?.flatMap((group) => group.choices).find((choice) => choice.value === value);
-  const id = useId();
   return (
-    <>
-      <span id={`${id}-label`} className="text-field-label text-faint">
-        {option.label}
-      </span>
-      <PickerTrigger
-        {...row}
-        id={id}
-        aria-labelledby={`${id}-label ${id}`}
-        text={chosen?.label}
-        placeholder={option.title}
-        loading={query.data === undefined && !query.error}
-        onClick={onOpen}
-      />
-    </>
+    <CommandGroup heading={option.label} className={pickerGroup}>
+      <CommandItem value={queryValue(name)} keywords={[option.label]} onSelect={onOpen} className={pickerItem(touch)}>
+        <span className={cn("min-w-0 flex-1 truncate", !chosen && "text-faint")}>{chosen?.label ?? option.title}</span>
+        <ChevronRightIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
+      </CommandItem>
+    </CommandGroup>
   );
 }
 
@@ -137,33 +129,54 @@ interface PickListsProps {
   options: Readonly<Record<string, unknown>>;
   touch: boolean;
   onPick: (key: string, value: unknown) => void;
+  first?: string | undefined;
+  children?: ReactNode;
 }
 
-function PickLists({ name, picks, options, touch, onPick }: PickListsProps) {
-  const [first] = picks;
+function PickLists({ name, picks, options, touch, onPick, first, children }: PickListsProps) {
+  const [pick] = picks;
   return (
-    <PickerCommand defaultValue={first && itemValue(first[0], options[first[0]])}>
+    <PickerCommand defaultValue={first ?? (pick && itemValue(pick[0], options[pick[0]]))}>
       <PickerList label={name} touch={touch}>
+        {children}
         {picks.map(([key, option]) => (
-          <CommandGroup key={key} heading={option.label} className={pickerGroup}>
-            {option.choices.map((choice) => {
-              const checked = choice.value === options[key];
-              return (
-                <CommandItem
-                  key={itemValue(key, choice.value)}
-                  value={itemValue(key, choice.value)}
-                  data-checked={checked}
-                  aria-checked={checked}
-                  onSelect={() => onPick(key, choice.value)}
-                  className={pickerItem(touch)}
-                >
-                  <span className="min-w-0 truncate">{choice.label}</span>
-                </CommandItem>
-              );
-            })}
-          </CommandGroup>
+          <PickGroup key={key} name={key} option={option} options={options} touch={touch} onPick={onPick} />
         ))}
       </PickerList>
     </PickerCommand>
+  );
+}
+
+interface PickGroupProps {
+  name: string;
+  option: WidgetPickOption<unknown>;
+  options: WidgetOptionValues;
+  touch: boolean;
+  onPick: (key: string, value: unknown) => void;
+}
+
+const noWords = () => undefined;
+
+function PickGroup({ name, option, options, touch, onPick }: PickGroupProps) {
+  const useWords = option.useWords ?? noWords;
+  const wordOf = useWords(options);
+  return (
+    <CommandGroup heading={option.label} className={pickerGroup}>
+      {option.choices.map((choice) => {
+        const checked = choice.value === options[name];
+        return (
+          <CommandItem
+            key={itemValue(name, choice.value)}
+            value={itemValue(name, choice.value)}
+            data-checked={checked}
+            aria-checked={checked}
+            onSelect={() => onPick(name, choice.value)}
+            className={pickerItem(touch)}
+          >
+            <span className="min-w-0 truncate">{wordOf ? wordOf(choice.value) : choice.label}</span>
+          </CommandItem>
+        );
+      })}
+    </CommandGroup>
   );
 }

@@ -2,7 +2,7 @@ import { copy } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { InboxIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError } from "../api/client";
@@ -141,7 +141,7 @@ test("on a phone a picked-up card stops the board snapping, so a column shown be
   try {
     renderBoard();
     const frame = (await screen.findAllByRole("list"))[0]?.closest("[data-slot=kanban]") as HTMLElement;
-    const snaps = () => !frame.className.includes("snap-none");
+    const snaps = () => frame.className.split(" ").includes("snap-mandatory");
     const shown: [ScrollLogicalPosition | undefined, boolean][] = [];
     vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element, options?: boolean | ScrollIntoViewOptions) {
       if (this.matches("[data-slot=kanban-column]") && typeof options === "object") shown.push([options.inline, snaps()]);
@@ -560,7 +560,12 @@ test("on a board wider than the screen a wheel over a column's head scrolls the 
   expect(scroller.scrollLeft).toBe(80);
 });
 
-const cutWords = { more: (n: number) => `${n} more` };
+const cutWords = {
+  more: (n: number) => `${n} more`,
+  open: { to: "/tasks", search: { view: "mine" } },
+  turns: { previous: "Column Before", next: "Column After" },
+  footer: (turns: ReactNode) => <div data-slot="cut-footer">{turns}</div>,
+};
 
 test("a cut board draws every card with no column height to fit, counts each column from its count, and says how many more a column holds", async () => {
   restoreHeight();
@@ -577,8 +582,28 @@ test("a cut board draws every card with no column height to fit, counts each col
     ["Fix the gate", "5"],
   ]);
   const columns = document.querySelectorAll("[data-slot=kanban-column]");
-  expect(within(columns[0] as HTMLElement).getByText("3 more")).toBeDefined();
+  expect(within(columns[0] as HTMLElement).getByRole("link", { name: "3 more" }).getAttribute("href")).toBe("/tasks?view=mine");
   expect(within(columns[1] as HTMLElement).queryByText(/more$/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Column After" })).toBeNull();
+});
+
+test("a cut board that runs past its width offers previous and next column buttons in its footer, quiet at the ends, that turn it by a column", async () => {
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(1200);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(600);
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(280);
+  const scrollBy = vi.fn();
+  HTMLElement.prototype.scrollBy = scrollBy;
+  renderBoard({ cut: cutWords });
+
+  const next = await screen.findByRole("button", { name: "Column After" });
+  const previous = screen.getByRole("button", { name: "Column Before" });
+  expect(next.closest("[data-slot=cut-footer]")).not.toBeNull();
+  expect([previous.getAttribute("aria-disabled"), next.getAttribute("aria-disabled")]).toEqual(["true", null]);
+  fireEvent.click(previous);
+  expect(scrollBy).not.toHaveBeenCalled();
+  fireEvent.click(next);
+  expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: 280 }));
+  Reflect.deleteProperty(HTMLElement.prototype, "scrollBy");
 });
 
 test("a cut board leaves an up or down wheel to the page, whatever it is over", async () => {

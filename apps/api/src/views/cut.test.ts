@@ -247,11 +247,11 @@ test.each<[string, Record<string, string | undefined>, string]>([
   ["no today", { today: undefined }, copy.server.views.todayError],
   ["today that is no day", { today: "2026-02-30" }, copy.server.views.todayError],
   ["today in words", { today: "today" }, copy.server.views.todayError],
-  ["no time zone", { timeZone: undefined }, copy.server.notifications.noTimeZoneError],
+  ["no time zone", { timeZone: undefined }, copy.server.noTimeZoneError],
   ["an unknown time zone", { timeZone: "Mars/Base" }, copy.server.fields.timeZoneError("Mars/Base")],
-  ["no Show", { show: undefined }, copy.dashboard.kinds.savedView.errors.show],
-  ["a Show that is no choice", { show: "7" }, copy.dashboard.kinds.savedView.errors.show],
-  ["a Show that is no number", { show: "lots" }, copy.dashboard.kinds.savedView.errors.show],
+  ["no Show", { show: undefined }, copy.server.views.showError],
+  ["a Show that is no choice", { show: "7" }, copy.server.views.showError],
+  ["a Show that is no number", { show: "lots" }, copy.server.views.showError],
 ])("%s is a 400", async (_, query, message) => {
   const id = await saveView("contacts", {});
   const params = Object.fromEntries(Object.entries({ show: "5", today, timeZone: "UTC", ...query }).filter((entry): entry is [string, string] => entry[1] !== undefined));

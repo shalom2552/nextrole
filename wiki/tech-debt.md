@@ -28,3 +28,4 @@ _Cap: 60 lines._
 - **A date box's kind lives in its draft text** (`-n`, `+n`, `kindOf`). Fix: a `{ kind, text }` draft (`DateFilter.tsx`).
 - **`/` works out Waiting three times**: the bell and `/api/waiting` each run `waitingLoader`, and stage counts run Applications' again; fixed statements, kept so the bell's count stayed. Fix: one read for all three (`apps/api/src/interactions/waiting-list.ts`).
 - **"N days" is worded in two places**: `count` in copy and `formatDays` in `day.ts`.
+- **The cut route reads every record of the type before cutting** (about 0.8 s at 3,000 Applications, the list page's read), again on each record write while `/` is open. Fix: filter and cut in the database (#101); `apps/api/src/views/cut.ts`.

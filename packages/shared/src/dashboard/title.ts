@@ -2,7 +2,7 @@ import { dashboard } from "../copy/dashboard.js";
 import { shortened } from "../copy/format.js";
 import { own } from "../parse.js";
 import { richTextFirstLine } from "../rich-text/rich-text.js";
-import { cleanTitle, widgetNameOptions } from "./options.js";
+import { cleanTitle, widgetNameOptions, widgetViewId } from "./options.js";
 
 export interface WidgetName {
   text: string;
@@ -18,24 +18,31 @@ interface NamedWidget {
 
 type BaseTitle<Widget extends NamedWidget> = (widget: Widget) => string | undefined;
 
+export type ViewNames = ReadonlyMap<string, string>;
+
+const noViewNames: ViewNames = new Map();
+
 const copyTitle = (kind: string) => own<{ title: string }>(dashboard.kinds, kind)?.title;
 
 const kindTitle = (widget: NamedWidget) => copyTitle(widget.kind);
 
-function baseName(kind: string, fallback: string, options: Readonly<Record<string, unknown>>): WidgetName {
-  const keys = own(widgetNameOptions, kind);
-  const title = keys ? options[keys.title] : undefined;
+function baseName(widget: NamedWidget, fallback: string, views: ViewNames): WidgetName {
+  const keys = own(widgetNameOptions, widget.kind);
+  const title = keys?.title === undefined ? undefined : widget.options[keys.title];
   const cleaned = typeof title === "string" ? cleanTitle(title) : "";
   if (cleaned !== "") return { text: cleaned, own: true };
-  const line = keys ? shortened(richTextFirstLine(options[keys.firstLine]), firstLineLength) : "";
+  const id = widgetViewId(widget);
+  const view = id === null ? undefined : views.get(id);
+  if (view !== undefined) return { text: view, own: true };
+  const line = keys?.firstLine === undefined ? "" : shortened(richTextFirstLine(widget.options[keys.firstLine]), firstLineLength);
   if (line !== "") return { text: line, own: true };
   return { text: fallback, own: false };
 }
 
-export function widgetNames<Widget extends NamedWidget>(widgets: readonly Widget[], baseTitle: BaseTitle<Widget> = kindTitle): WidgetName[] {
+export function widgetNames<Widget extends NamedWidget>(widgets: readonly Widget[], views: ViewNames = noViewNames, baseTitle: BaseTitle<Widget> = kindTitle): WidgetName[] {
   const bases = widgets.map((widget) => {
     const title = baseTitle(widget);
-    return title === undefined ? null : baseName(widget.kind, title, widget.options);
+    return title === undefined ? null : baseName(widget, title, views);
   });
   const key = (text: string) => text.toLocaleLowerCase("en-US");
   const taken = new Set(bases.flatMap((base) => (base ? [key(base.text)] : [])));

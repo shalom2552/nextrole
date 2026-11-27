@@ -50,50 +50,74 @@ const labeledText: Partial<Record<FieldDefinition["kind"], (field: FieldDefiniti
 
 const fieldsOf = (type: ResolvedEntityType, keys: readonly string[]) => listedFields(keys.flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
 
+type Listed = ReturnType<typeof fieldsOf>[number];
+
+const hasCardValue = (field: FieldDefinition, value: unknown) => !isEmptyValue(value) && value !== false && !leftOffCards(field, value);
+
+function LabeledValue({ field, record, today }: { field: Listed; record: EntityRecord; today: string }) {
+  const { field: one, list: { Cell } } = field;
+  if (one.kind === "checkbox") return one.label;
+  const text = labeledText[one.kind];
+  if (text) return copy.lists.board.cardLabeled(one.label, text(one, record.values[one.key]) ?? "");
+  return <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} today={today} />;
+}
+
+function OwnValue({ field, record, today }: { field: Listed; record: EntityRecord; today: string }) {
+  const { field: one, list: { Cell } } = field;
+  if (leftOffCards(one, record.values[one.key])) return null;
+  return <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} today={today} />;
+}
+
 export function EntityKanban({ type, field, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own, ...menu }: EntityKanbanProps) {
   const ownKeys = own.filter((key) => cards.includes(key)).join("\n");
   const extraKeys = cards.filter((key) => !own.includes(key)).join("\n");
+  const cardKeys = cards.join("\n");
   const lines = useMemo(() => (type && ownKeys ? fieldsOf(type, ownKeys.split("\n")) : []), [type, ownKeys]);
   const extra = useMemo(() => (type && extraKeys ? fieldsOf(type, extraKeys.split("\n")) : []), [type, extraKeys]);
+  const every = useMemo(() => (type && cardKeys ? fieldsOf(type, cardKeys.split("\n")) : []), [type, cardKeys]);
+  const compact = menu.cut !== undefined;
   const look = type && entityLooks[type.slug as EntitySlug];
   const emptyText = look?.noValue;
   const ageKey = look?.cardAge;
   const today = useToday();
   const card = useCallback(
-    (record: EntityRecord) => (
-      <>
-        <div className="flex min-w-0 items-baseline gap-chips">
-          <div className="min-w-0 flex-1 truncate text-row-title">{type && entityTitle(type, record)}</div>
-          {ageKey && <CardAge at={record.values[ageKey]} today={today} />}
-        </div>
-        {lines.map(({ field: line, list: { Cell } }) => (
-          <div key={line.key} data-none={emptyText?.[line.key]} className="min-h-lh truncate text-caption text-muted-foreground">
-            {!leftOffCards(line, record.values[line.key]) && (
-              <Cell field={line} value={record.values[line.key]} plain related={record.related} values={record.values} today={today} />
-            )}
+    (record: EntityRecord) => {
+      const first = compact ? every.find(({ field: one }) => hasCardValue(one, record.values[one.key])) : undefined;
+      return (
+        <>
+          <div className="flex min-w-0 items-baseline gap-chips">
+            <div className="min-w-0 flex-1 truncate text-row-title">{type && entityTitle(type, record)}</div>
+            {ageKey && <CardAge at={record.values[ageKey]} today={today} />}
           </div>
-        ))}
-        {extra.length > 0 && (
-          <div data-slot="card-fields" className="min-h-lh truncate text-caption text-muted-foreground">
-            {extra
-              .filter(({ field: one }) => !isEmptyValue(record.values[one.key]) && record.values[one.key] !== false)
-              .map(({ field: one, list: { Cell } }, index) => (
-                <Fragment key={one.key}>
-                  {index > 0 && copy.lists.board.cardJoin}
-                  {one.kind === "checkbox" ? (
-                    one.label
-                  ) : one.kind in labeledText ? (
-                    copy.lists.board.cardLabeled(one.label, labeledText[one.kind]?.(one, record.values[one.key]) ?? "")
-                  ) : (
-                    <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} today={today} />
-                  )}
-                </Fragment>
+          {compact ? (
+            <div data-slot="card-fields" className="min-h-lh truncate text-caption text-muted-foreground">
+              {first && (own.includes(first.field.key) ? <OwnValue field={first} record={record} today={today} /> : <LabeledValue field={first} record={record} today={today} />)}
+            </div>
+          ) : (
+            <>
+              {lines.map((line) => (
+                <div key={line.field.key} data-none={emptyText?.[line.field.key]} className="min-h-lh truncate text-caption text-muted-foreground">
+                  <OwnValue field={line} record={record} today={today} />
+                </div>
               ))}
-          </div>
-        )}
-      </>
-    ),
-    [type, lines, extra, emptyText, ageKey, today],
+              {extra.length > 0 && (
+                <div data-slot="card-fields" className="min-h-lh truncate text-caption text-muted-foreground">
+                  {extra
+                    .filter(({ field: one }) => !isEmptyValue(record.values[one.key]) && record.values[one.key] !== false)
+                    .map((one, index) => (
+                      <Fragment key={one.field.key}>
+                        {index > 0 && copy.lists.board.cardJoin}
+                        <LabeledValue field={one} record={record} today={today} />
+                      </Fragment>
+                    ))}
+                </div>
+              )}
+            </>
+          )}
+        </>
+      );
+    },
+    [type, lines, extra, every, compact, own, emptyText, ageKey, today],
   );
 
   const dropValue = field?.grouping?.dropValue;
@@ -104,7 +128,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
     [field, dropValue, move, name],
   );
 
-  const board = { columns, rowId, rowLink, rowName: name, card, onMove, errorTitle, empty, allHidden, cardShape: `${ownKeys}|${extra.length > 0}` };
+  const board = { columns, rowId, rowLink, rowName: name, card, onMove, errorTitle, empty, allHidden, cardShape: compact ? "compact" : `${ownKeys}|${extra.length > 0}` };
   return menu.cut ? <Kanban {...board} cut={menu.cut} /> : <MenuKanban list={menu.list} onToggleHidden={menu.onToggleHidden} {...board} />;
 }
 

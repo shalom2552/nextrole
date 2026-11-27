@@ -1,17 +1,15 @@
 import {
   type EntityRecord,
   type EntityType,
-  isBuiltInList,
   type ListContext,
   type ListField,
   linkedRecordsOf,
+  listDefinitionOf,
   listFieldsOf,
   type Option,
   type OptionListRef,
-  optionListDefinition,
   optionListRefsOf,
   type ResolvedEntityType,
-  userListDefinition,
 } from "@nextrole/shared";
 import { useMemo } from "react";
 import { allLoaded, type LoadingQuery } from "../api/query-client";
@@ -38,8 +36,6 @@ export function useListOptions(refs: readonly OptionListRef[], lists: readonly (
 }
 
 const noRecords: readonly EntityRecord[] = [];
-
-export const listDefinitionOf = (ref: OptionListRef) => (isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition({ id: ref, title: "", colored: false }));
 
 export type ListShape = Pick<ListData, "type" | "fields">;
 

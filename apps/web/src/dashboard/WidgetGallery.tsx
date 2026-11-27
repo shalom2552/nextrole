@@ -83,7 +83,7 @@ function KindTile({ kind, taken, full, onAdd, onLeave }: KindTileProps) {
     if (unavailable) return;
     if (!asked || !stack) return onAdd(kind);
     const [key, option] = asked;
-    stack.push({ title: option.title, content: <AskStep name={key} option={option} onPick={(value) => onAdd(kind, { [key]: value })} onLeave={onLeave} /> });
+    stack.push({ title: option.title, step: true, content: <AskStep name={key} option={option} onPick={(value) => onAdd(kind, { [key]: value })} onLeave={onLeave} /> });
   }
 
   return (

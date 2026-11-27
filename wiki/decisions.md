@@ -133,3 +133,10 @@ What is in force and why. How it is built: the code and docs/agents/development.
 - Each route answers a fixed, cut amount with totals: the full waiting list was 362 KB decoded at the L speed seed, the cut 9 KB (as of 2026-11-27).
 - Rejected: reading the bell's list, because a dismiss would hide a row the record still has.
 - Rejected: the web reading full lists and cutting them, because bytes on `/` then grow with the records (wiki `engineering` "Speed").
+
+## D85 A Saved View Widget's rows are the list page's own function run by the api, which answers only the rows shown
+- Why: the Widget must match its list exactly, and bytes on `/` must not grow with the records (D84).
+- The api checks a kind's options with the shared readers (`widgetOptionReaders`) and runs the shared `applyListState` over the view's records in the browser's day and zone (`GET /api/views/:id/cut`); the web never recounts the cut.
+- A Saved View Widget narrower than `--container-widget-table` draws phone rows on any device. (user, 2026-11-27)
+- Rejected: the web reading the full list and cutting it, as in D84.
+- Rejected: a second, database-side copy of the list function now, because two copies drift; moving it to the database is #101.

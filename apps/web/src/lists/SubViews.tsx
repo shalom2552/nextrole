@@ -50,10 +50,11 @@ interface SubViewsProps<Id extends string> {
   children: (id: Id, back: () => void) => ReactNode;
   returnTo?: string;
   onBack?: (id: Id) => void;
+  initial?: Id | undefined;
 }
 
-export function SubViews<Id extends string>({ touch, list, children, returnTo, onBack }: SubViewsProps<Id>) {
-  const [open, setOpen] = useState<Id | null>(null);
+export function SubViews<Id extends string>({ touch, list, children, returnTo, onBack, initial }: SubViewsProps<Id>) {
+  const [open, setOpen] = useState<Id | null>(initial ?? null);
   const listRoot = useRef<HTMLDivElement>(null);
   const viewRoot = useRef<HTMLDivElement>(null);
   const left = useRef<Id | null>(null);

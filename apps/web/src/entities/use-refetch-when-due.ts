@@ -1,5 +1,5 @@
 import { clockSkewMs, type EntityRecord, soonestFollowUp } from "@nextrole/shared";
-import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, type UseQueryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { apiRequest } from "../api/client";
 
@@ -25,9 +25,11 @@ export function useRefetchAt(next: number | null, refetch: () => unknown) {
   }, [next]);
 }
 
-export function useQueryRefetchedAtNext<Data extends { next: string | null }>(queryKey: QueryKey, path: string) {
+type TimedReadOptions<Data> = Pick<UseQueryOptions<Data, Error, Data, QueryKey>, "enabled" | "placeholderData">;
+
+export function useQueryRefetchedAtNext<Data extends { next: string | null }>(queryKey: QueryKey, path: string, options: TimedReadOptions<Data> = {}) {
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey, queryFn: () => apiRequest<Data>(path) });
+  const query = useQuery({ ...options, queryKey, queryFn: () => apiRequest<Data>(path) });
   const next = query.data?.next;
   useRefetchAt(typeof next === "string" ? Date.parse(next) : null, () => queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false }));
   return query;

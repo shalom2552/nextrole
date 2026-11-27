@@ -3,11 +3,11 @@ import { groupKeyOf, type ListGroup } from "./groups.js";
 import type { ListState } from "./state.js";
 import type { SavedView } from "./views.js";
 
-export interface CutGroup extends ListGroup {
+interface CutGroup extends ListGroup {
   count: number;
 }
 
-export interface ListCut {
+interface ListCut {
   groups: readonly CutGroup[];
   matched: number;
   total: number;

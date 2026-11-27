@@ -28,11 +28,11 @@ export function useScrollEdges(row: RefObject<HTMLElement | null>, axis: ScrollA
 
 const lineStep = 16;
 
-export function useSidewaysWheel(row: RefObject<HTMLElement | null>, over?: RefObject<HTMLElement | null>, except?: string) {
+export function useSidewaysWheel(row: RefObject<HTMLElement | null>, over?: RefObject<HTMLElement | null>, except?: string, enabled = true) {
   useEffect(() => {
     const box = row.current;
     const target = over?.current ?? box;
-    if (!box || !target) return;
+    if (!enabled || !box || !target) return;
     function wheel(event: WheelEvent) {
       if (!box || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY) || box.scrollWidth <= box.clientWidth) return;
       if (except && event.target instanceof Element && event.target.closest(except)) return;

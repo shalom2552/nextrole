@@ -29,6 +29,8 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - In Details a date box is `flex: 1 1 0`, so a width does nothing: use `flex-basis`.
 - A sticky cell needs an opaque fill, so row hover is a `background-image` over `--row-fill`.
 - A sticky header's bottom line is an inset shadow: with collapsed borders a border stays where the row was.
+- A sticky cell's fill covered the collapsed row rule at a fractional y: `td[data-pinned]` clips its background to the padding box.
+- Chrome gives a textarea placeholder no ellipsis, so the Widget title fades its end at rest (`[data-widget-title]` mask).
 - A fixed bar inside a page pins to its container, so the phone New page portals its Save bar to `body`.
 - An inline-flex box with a clipped child sits a pixel low beside text: `align-top`.
 - A `truncate` span at a button's default line height clips descenders.

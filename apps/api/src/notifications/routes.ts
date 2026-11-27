@@ -1,14 +1,9 @@
-import { copy, isRecord, isTimeZone, type NotificationMarked } from "@nextrole/shared";
+import { copy, isRecord, type NotificationMarked } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { Refusal } from "../errors.js";
+import { timeZoneOf } from "../query.js";
 import type { NotificationChange, NotificationStore } from "./store.js";
-
-function zoneOf(value: unknown): string {
-  if (value === undefined) throw new Refusal(400, copy.server.notifications.noTimeZoneError);
-  if (!isTimeZone(value)) throw new Refusal(400, copy.server.fields.timeZoneError(String(value)));
-  return value;
-}
 
 function unreadOnly(value: unknown): boolean {
   if (value !== undefined && value !== "true") throw new Refusal(400, copy.server.notifications.filterError);
@@ -27,7 +22,7 @@ function itemsOf(items: unknown, all: unknown): NotificationChange["items"] {
 
 function changeOf(body: unknown): NotificationChange {
   const { timeZone, items, all, read, dismissed } = isRecord(body) ? body : {};
-  const zone = zoneOf(timeZone);
+  const zone = timeZoneOf(timeZone);
   const target = itemsOf(items, all);
   if (!isFlag(read) || !isFlag(dismissed) || (read === undefined && dismissed === undefined)) throw new Refusal(400, copy.server.notifications.noChangeError);
   return {
@@ -42,7 +37,7 @@ export function notificationRoutes(db: Db, store: NotificationStore) {
   return async (app: FastifyInstance) => {
     app.get("/api/notifications", (request) => {
       const { timeZone, unread } = isRecord(request.query) ? request.query : {};
-      return store.list(db, zoneOf(timeZone), unreadOnly(unread));
+      return store.list(db, timeZoneOf(timeZone), unreadOnly(unread));
     });
 
     app.post("/api/notifications/state", async (request): Promise<NotificationMarked> => {

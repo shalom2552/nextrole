@@ -3,28 +3,25 @@ import {
   type ChosenRecords,
   copy,
   cutListResult,
-  isBuiltInList,
   isCalendarDay,
-  isTimeZone,
   isUuid,
   type ListContext,
   type ListField,
   type ListState,
   linkedRecordsOf,
+  listDefinitionOf,
   listFieldsOf,
-  optionListDefinition,
   optionListRefsOf,
   type ResolvedEntityType,
   resolveListState,
   showChoices,
   soonestFollowUp,
-  userListDefinition,
   type ViewCut,
   viewGone,
   viewState,
   withChosen,
 } from "@nextrole/shared";
-import { asc, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { inBatches } from "../db/batches.js";
 import type { Db } from "../db/database.js";
@@ -32,8 +29,9 @@ import { type EntityRegistration, registrationOf } from "../entities/registratio
 import type { EntityStore } from "../entities/store.js";
 import { Refusal } from "../errors.js";
 import { apiOptionListParts, optionSource } from "../option-lists/parts.js";
+import { optionRows } from "../option-lists/store.js";
 import { optionOf } from "../option-lists/table.js";
-import { queryOf } from "../query.js";
+import { queryOf, timeZoneOf } from "../query.js";
 import type { ViewStore } from "./store.js";
 
 interface CutQuery {
@@ -48,7 +46,7 @@ interface CutAsked {
   timeZone: string;
 }
 
-export interface ViewCutParts {
+interface ViewCutParts {
   views: ViewStore;
   stores: readonly EntityStore[];
   registrations: readonly EntityRegistration[];
@@ -57,19 +55,17 @@ export interface ViewCutParts {
 
 function askedOf({ show, today, timeZone }: CutQuery): CutAsked {
   const shown = showChoices.find((choice) => String(choice) === show);
-  if (shown === undefined) throw new Refusal(400, copy.dashboard.kinds.savedView.errors.show);
+  if (shown === undefined) throw new Refusal(400, copy.server.views.showError);
   if (!isCalendarDay(today)) throw new Refusal(400, copy.server.views.todayError);
-  if (timeZone === undefined) throw new Refusal(400, copy.server.notifications.noTimeZoneError);
-  if (!isTimeZone(timeZone)) throw new Refusal(400, copy.server.fields.timeZoneError(timeZone));
-  return { show: shown, today, timeZone };
+  return { show: shown, today, timeZone: timeZoneOf(timeZone) };
 }
 
 async function optionsOf(db: Db, type: ResolvedEntityType): Promise<ListContext["options"]> {
   const lists = await Promise.all(
     optionListRefsOf(type).map(async (ref) => {
       const { table, scope } = optionSource(apiOptionListParts, ref);
-      const definition = isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition({ id: ref, title: "", colored: false });
-      const rows = (await db.select().from(table).where(scope).orderBy(asc(table.position), asc(table.name))) as Record<string, unknown>[];
+      const definition = listDefinitionOf(ref);
+      const rows = await optionRows(db, table, scope);
       return [ref, rows.map((row) => optionOf(definition, row))] as const;
     }),
   );

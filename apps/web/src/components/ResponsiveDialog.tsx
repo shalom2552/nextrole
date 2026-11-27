@@ -21,6 +21,7 @@ interface DialogViewContent {
   description?: string;
   heading?: ReactNode;
   content: ReactNode;
+  step?: true;
 }
 
 interface DialogStack {
@@ -105,6 +106,7 @@ interface ResponsiveDialogProps {
 interface StackedView extends DialogViewContent {
   id: number;
   opener: HTMLElement[];
+  held?: number | undefined;
 }
 
 type Leaving = "back" | "out";
@@ -189,7 +191,10 @@ export function ResponsiveDialog({
         const id = nextId.current;
         nextId.current += 1;
         const opener = pressedOpener();
-        turn(() => setPushed((current) => [...current, { ...view, id, opener }]));
+        const held = view.step ? contentNode.current?.getBoundingClientRect().height : undefined;
+        const add = () => setPushed((current) => [...current, { ...view, id, opener, held }]);
+        if (view.step) add();
+        else turn(add);
       },
     }),
     [turn],
@@ -313,7 +318,14 @@ export function ResponsiveDialog({
   );
 
   function dismiss(next: boolean) {
-    if (!next) request(pushed.length > 0 ? "back" : "out");
+    if (!next) request(pushed.length > 0 && !top.step ? "back" : "out");
+  }
+
+  function escapeKeyDown(event: KeyboardEvent) {
+    leaveEscapeToField(event);
+    if (event.defaultPrevented || !top.step) return;
+    event.preventDefault();
+    request("back");
   }
 
   return (
@@ -354,7 +366,7 @@ export function ResponsiveDialog({
         )
       ) : mobile ? (
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={onCloseAutoFocus}>
+          <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={escapeKeyDown} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={onCloseAutoFocus}>
             <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-left" : "h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left"}>
               {described(header)}
             </DrawerHeader>
@@ -367,7 +379,8 @@ export function ResponsiveDialog({
             ref={contentRef}
             aria-describedby={describedBy}
             className="flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog"
-            onEscapeKeyDown={leaveEscapeToField}
+            style={top.held === undefined ? undefined : { height: top.held }}
+            onEscapeKeyDown={escapeKeyDown}
             onInteractOutside={keepForToast}
             onOpenAutoFocus={autoFocus ? undefined : focusDialog}
             onCloseAutoFocus={onCloseAutoFocus}

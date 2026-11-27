@@ -1,7 +1,19 @@
-import { applyEdit, type Dashboard, type DashboardEdit, dashboardEditLabel, defaultDashboard, readDashboard, refusalStatus } from "@nextrole/shared";
+import {
+  applyEdit,
+  type Dashboard,
+  type DashboardEdit,
+  dashboardEditLabel,
+  dashboardEditViews,
+  defaultDashboard,
+  readDashboard,
+  refusalStatus,
+  type ViewNames,
+} from "@nextrole/shared";
+import { inArray } from "drizzle-orm";
 import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
+import { savedViews } from "../views/table.js";
 import { dashboard } from "./table.js";
 
 export interface Edited {
@@ -15,11 +27,17 @@ export interface DashboardStore {
   reset: (tx: JournalTx) => Promise<Dashboard>;
 }
 
+async function viewNames(tx: JournalTx, ids: readonly string[]): Promise<ViewNames> {
+  if (ids.length === 0) return new Map();
+  const rows = await tx.select({ id: savedViews.id, name: savedViews.name }).from(savedViews).where(inArray(savedViews.id, [...ids]));
+  return new Map(rows.map((row) => [row.id, row.name]));
+}
+
 export function createDashboardStore(): DashboardStore {
   async function edit(tx: JournalTx, change: DashboardEdit): Promise<Edited> {
     const [row] = await tx.select().from(dashboard).for("update");
     const stored = row ?? defaultDashboard;
-    const label = dashboardEditLabel(stored, change);
+    const label = dashboardEditLabel(stored, change, await viewNames(tx, dashboardEditViews(stored, change)));
     const result = applyEdit(stored, change);
     if (!result.ok) throw new Refusal(refusalStatus[result.refusal], result.message);
     if (result.value === stored) return { dashboard: readDashboard(row ?? null), label };

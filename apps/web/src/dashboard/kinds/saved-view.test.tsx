@@ -6,13 +6,16 @@ import {
   type EntityRecord,
   entityTypes,
   type ListState,
+  monthLabel,
+  noneGroupKey,
+  updatedKey,
   type SavedView,
   type StoredDashboard,
   type ViewCut,
   type Widget,
 } from "@nextrole/shared";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../../App";
 import { dragByKeys } from "../../components/kanban-fixtures";
 import { pipelinePath } from "../../applications/PipelinePage";
@@ -37,6 +40,12 @@ const byKind = testView(1, { name: "By Kind", state: grouped });
 const recruiters = testView(2, { name: "Recruiters" });
 const pipeline: SavedView = { ...testView(3, { name: "Pipeline", entityType: "applications" }), key: "pipeline" };
 
+const onBoard: ListState = { ...defaultListState(contactType), viewType: "kanban", group: "kind", hiddenColumns: [testId(42)] };
+const board = testView(4, { name: "Kinds Board", state: onBoard });
+const byMonth = testView(6, { name: "By Month", state: { ...defaultListState(contactType), group: updatedKey } });
+
+const allViews = () => [byKind, recruiters, pipeline, board, byMonth];
+
 function cutOf(view: SavedView, part: Partial<ViewCut> = {}): ViewCut {
   return { view, state: view.state, groups: [{ key: null, label: null, rows: [ada, ben], count: 2 }], matched: 2, total: 2, next: null, ...part };
 }
@@ -56,12 +65,24 @@ interface Served {
   cuts?: Record<string, ViewCut>;
   views?: SavedView[];
   records?: EntityRecord[];
-  later?: "hang";
+  later?: "hang" | "never";
 }
 
 let asked: string[] = [];
 
+function widgetWidth(width: number) {
+  document.documentElement.style.setProperty("--container-widget-table", "30rem");
+  document.documentElement.style.fontSize = "16px";
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.dataset.slot === "saved-view" ? width : 0;
+  });
+}
+
+beforeEach(() => widgetWidth(700));
+
 afterEach(() => {
+  document.documentElement.style.removeProperty("--container-widget-table");
+  document.documentElement.style.removeProperty("font-size");
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   localStorage.clear();
@@ -69,7 +90,7 @@ afterEach(() => {
   asked = [];
 });
 
-async function openDashboard(widgets: Widget[], { cuts = {}, views = [], records = [], later }: Served = {}) {
+async function openDashboard(widgets: Widget[], { cuts = {}, views = allViews(), records = [], later }: Served = {}) {
   const dashboard: StoredDashboard = { preset: "threeEven", widgets };
   const api = fakeEntitiesApi({
     records: { contacts: structuredClone(records) },
@@ -79,6 +100,7 @@ async function openDashboard(widgets: Widget[], { cuts = {}, views = [], records
       if (cut) {
         asked.push(url);
         if (later === "hang" && asked.length > 1) return new Promise<Response>(() => {});
+        if (later === "never") return new Promise<Response>(() => {});
         const found = cuts[cut[1] as string];
         return found ? Response.json(found) : Response.json({ message: copy.lists.views.gone }, { status: 404 });
       }
@@ -95,10 +117,22 @@ async function openDashboard(widgets: Widget[], { cuts = {}, views = [], records
 
 const region = (name: string) => screen.findByRole("region", { name });
 
-test("Saved View is a known kind from its file alone, placed as often as you like, two columns wide", () => {
+test("Saved View is a known kind from its file alone, placed as often as you like", async () => {
   expect(widgetKinds).toContain(savedView);
-  expect(savedView.several).toBe(true);
-  expect(savedView.span).toBe(2);
+  await openDashboard([placed(1, { view: recruiters.id }), placed(2, { view: recruiters.id }), placed(3, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) } });
+
+  expect(await region(kinds.nth(recruiters.name, 3))).toBeDefined();
+});
+
+test("the header is the view's name and the view's type from the first frame, before its rows arrive, and a board waits as columns", async () => {
+  await openDashboard([placed(1, { view: recruiters.id }), placed(2, { view: board.id })], { later: "never" });
+
+  const table = await region(recruiters.name);
+  const kanban = await region(board.name);
+  expect(asked).toHaveLength(2);
+  expect(within(table).getByRole("status").dataset.slot).not.toBe("kanban-loading");
+  expect(within(kanban).getByRole("status").dataset.slot).toBe("kanban-loading");
+  expect(screen.queryByRole("region", { name: words.title })).toBeNull();
 });
 
 test("it draws the view's rows as the list does: each a link to its record, band heads with their full counts, and how many of how many", async () => {
@@ -148,7 +182,19 @@ test("a deleted view says so and offers to choose another in the Widget's settin
   expect(await within(widget).findByText(words.gone.title)).toBeDefined();
   expect(within(widget).queryByRole("link", { name: words.open(words.title) })).toBeNull();
   fireEvent.click(within(widget).getByRole("button", { name: words.chooseAnother }));
-  expect(await screen.findByRole("dialog", { name: kinds.settings(words.title) })).toBeDefined();
+  const menu = await screen.findByRole("dialog", { name: kinds.settings(words.title) });
+  expect(await within(menu).findByRole("listbox", { name: words.choose })).toBeDefined();
+});
+
+test("a Widget with no view chosen opens the view choices from its own button", async () => {
+  const api = await openDashboard([placed(1, { view: null })]);
+
+  const widget = await region(words.title);
+  fireEvent.click(await within(widget).findByRole("button", { name: words.choose }));
+  const menu = await screen.findByRole("dialog", { name: kinds.settings(words.title) });
+  fireEvent.click(await within(await within(menu).findByRole("listbox", { name: words.choose })).findByRole("option", { name: recruiters.name }));
+
+  await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { view: recruiters.id } } } }]));
 });
 
 test("a view with no rows right now says so, and a type with no records offers to add one", async () => {
@@ -173,12 +219,26 @@ test("Show in the settings sends one options edit and reads that many rows", asy
   await waitFor(() => expect(asked.some((url) => url.includes("show=10&"))).toBe(true));
 });
 
+test("the settings list View first, highlighted when they open, and picking the Show a Widget already has writes nothing", async () => {
+  const api = await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) } });
+
+  fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
+  const menu = await screen.findByRole("dialog", { name: kinds.settings(recruiters.name) });
+  const options = await within(menu).findAllByRole("option");
+  expect(options[0]?.textContent).toBe(recruiters.name);
+  expect(options[0]?.getAttribute("aria-selected")).toBe("true");
+  fireEvent.click(within(menu).getByRole("option", { name: words.shown(5) }));
+  await act(async () => {});
+
+  expect(api.dashboard.writes).toEqual([]);
+});
+
 test("the view picker has a heading for every record type, its views under it, and a way to the list where a type has none", async () => {
   const api = await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) }, views: [recruiters, byKind, pipeline] });
 
   fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
   const menu = await screen.findByRole("dialog", { name: kinds.settings(recruiters.name) });
-  fireEvent.click(await within(menu).findByRole("button", { name: `${words.options.view} ${recruiters.name}` }));
+  fireEvent.click(await within(menu).findByRole("option", { name: recruiters.name }));
 
   const list = await within(menu).findByRole("listbox", { name: words.choose });
   const headings = [...list.querySelectorAll("[cmdk-group-heading]")].map((heading) => heading.textContent);
@@ -193,8 +253,6 @@ test("the view picker has a heading for every record type, its views under it, a
 
 const [recruiterKind, friendKind, mentorKind] = [testId(40), testId(41), testId(42)];
 const dan = contact(4, "Dan Moss");
-const onBoard: ListState = { ...defaultListState(contactType), viewType: "kanban", group: "kind", hiddenColumns: [mentorKind] };
-const board = testView(4, { name: "Kinds Board", state: onBoard });
 const boardCut = cutOf(board, {
   groups: [
     { key: recruiterKind, label: "Recruiter", rows: [ada, ben], count: 4 },
@@ -232,9 +290,10 @@ test("a board view draws as a small board: its columns in order with the server'
 });
 
 test("a board with every column hidden says so", async () => {
-  const hidden = { ...onBoard, hiddenColumns: [recruiterKind, friendKind, mentorKind, "~none"] };
+  const hidden = { ...onBoard, hiddenColumns: [recruiterKind, friendKind, mentorKind, noneGroupKey] };
   const view = testView(5, { name: "Hidden Board", state: hidden });
   await openDashboard([placed(1, { view: view.id })], {
+    views: [view],
     cuts: { [view.id]: { ...boardCut, view, state: hidden, groups: boardCut.groups.map((group) => ({ ...group, rows: [] })) } },
   });
 
@@ -254,4 +313,36 @@ test("a card moved on the board by keys is saved with one write and shows in its
   expect(recruiter).toEqual(["Recruiter 3", ["Ada Park"]]);
   expect(friend?.[0]).toBe("Friend 2");
   expect(friend?.[1]).toEqual(expect.arrayContaining(["Ben Ito", "Cleo Ruiz"]));
+});
+
+test("a board's cards are compact: the title and the first of the view's card fields that has a value; Show counts cards; and N more opens the view", async () => {
+  const carded = testView(7, { name: "Carded Board", state: { ...onBoard, hiddenColumns: [], cardFields: ["email", "phone"] } });
+  const withPhone = { ...ada, values: { ...ada.values, phone: "555 0101" } };
+  const withBoth = { ...ben, values: { ...ben.values, email: "ben@example.com", phone: "555 0102" } };
+  await openDashboard([placed(1, { view: carded.id, show: 5 })], {
+    views: [carded],
+    cuts: { [carded.id]: cutOf(carded, { state: carded.state, groups: [{ key: recruiterKind, label: "Recruiter", rows: [withPhone, withBoth], count: 4 }], matched: 4, total: 4 }) },
+  });
+
+  const widget = await region(carded.name);
+  await within(widget).findByText("555 0101");
+  const cards = within(widget).getAllByRole("link").filter((link) => link.dataset.slot === "kanban-card");
+  expect(cards.map((card) => [...card.children].map((line) => line.textContent))).toEqual([
+    ["Ada Park", "555 0101"],
+    ["Ben Ito", "ben@example.com"],
+  ]);
+  expect(within(widget).getByRole("link", { name: words.columnMore(2) }).getAttribute("href")).toBe(`${listPath(contactType)}?view=${carded.id}`);
+
+  fireEvent.click(screen.getByRole("button", { name: kinds.settings(carded.name) }));
+  expect(await screen.findByRole("option", { name: words.shownCards(10) })).toBeDefined();
+});
+
+test("a month band is worded in the browser from its key, as the list page words it", async () => {
+  await openDashboard([placed(1, { view: byMonth.id })], {
+    cuts: { [byMonth.id]: cutOf(byMonth, { groups: [{ key: "2026-03", label: "Server Words", rows: [ada], count: 1 }], matched: 1, total: 1 }) },
+  });
+
+  const widget = await region(byMonth.name);
+  await within(widget).findByRole("link", { name: ada.values.name as string });
+  expect([...widget.querySelectorAll("th[scope=rowgroup]")].map((band) => band.textContent)).toEqual([`${monthLabel("2026-03")}1`]);
 });

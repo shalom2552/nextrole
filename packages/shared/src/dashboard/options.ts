@@ -59,7 +59,19 @@ export const widgetOptionReaders: Readonly<Record<string, Readonly<Record<string
   savedView: { view: viewOf, show: showOf },
 };
 
-export const widgetNameOptions: Readonly<Record<string, { title: string; firstLine: string }>> = { stickyNote: { title: "title", firstLine: "text" } };
+interface NameOptions {
+  title?: string;
+  firstLine?: string;
+  view?: string;
+}
+
+export const widgetNameOptions: Readonly<Record<string, NameOptions>> = { stickyNote: { title: "title", firstLine: "text" }, savedView: { view: "view" } };
+
+export function widgetViewId(widget: { kind: string; options: Readonly<Record<string, unknown>> }): string | null {
+  const key = own(widgetNameOptions, widget.kind)?.view;
+  const id = key === undefined ? undefined : widget.options[key];
+  return isUuid(id) ? id : null;
+}
 
 export function parseWidgetOptions(kind: string, options: Record<string, unknown>): ParseResult<Record<string, unknown>> {
   const readers = own(widgetOptionReaders, kind);

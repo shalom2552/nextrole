@@ -122,6 +122,16 @@ test("picking the choice already saved sends nothing", async () => {
   expect(api.writes).toEqual([]);
 });
 
+test("picking the default of an option never saved sends nothing", async () => {
+  renderFrame(sample, {});
+  const menu = await openMenu(sample.words.title);
+
+  fireEvent.click(option(menu, "Row Count", "Three Rows"));
+  await act(async () => {});
+
+  expect(api.writes).toEqual([]);
+});
+
 test("an unreadable option shows its default in the body and the menu, and is never written back", async () => {
   renderFrame(sample, { rows: "lots", shade: 7 });
 

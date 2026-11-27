@@ -324,3 +324,44 @@ test("reads and edits take the same statements for a few Widgets as for many", a
 
   expect(many).toEqual(few);
 });
+
+const saveView = async (name: string): Promise<string> => (await inject("POST", "/api/views", { entityType: "contacts", name, state: {} })).json().data.id;
+
+test("a Saved View's change names it by its view, as its header does, and a deleted view by the kind", async () => {
+  const { kinds, changes: said } = copy.dashboard;
+  const named = (text: string) => said.named(kinds.savedView.title, text);
+  const id = await saveView("Recruiters 70");
+  const placed = await edit({ add: { kind: "savedView", span: 2, options: { view: id, show: 5 } } });
+  const widget: Widget = placed.json().data.widgets.at(-1);
+  const second = await edit({ add: { kind: "savedView", span: 2, options: { view: id, show: 5 } } });
+
+  expect(placed.json().change.label).toBe(said.added(named("Recruiters 70")));
+  expect(second.json().change.label).toBe(said.added(named(copy.dashboard.nth("Recruiters 70", 2))));
+  expect((await edit({ options: { id: widget.id, options: { show: 10 } } })).json().change.label).toBe(said.optionsChanged(named("Recruiters 70")));
+
+  expect((await inject("DELETE", `/api/views/${id}`, {})).statusCode).toBe(200);
+  expect((await edit({ remove: widget.id })).json().change.label).toBe(said.removed(kinds.savedView.title));
+});
+
+test("view names cost one statement, only on an edit that names a Widget while a Saved View is placed", async () => {
+  const counts = async () => {
+    const last = (await read()).widgets.at(-1) as Widget;
+    const spare = await added();
+    return {
+      read: await statements(() => inject("GET", "/api/dashboard")),
+      options: await statements(() => edit({ options: { id: last.id, options: { show: 20 } } })),
+      preset: await statements(() => edit({ preset: "wideCenter" })),
+      remove: await statements(() => edit({ remove: spare.id })),
+    };
+  };
+  await added();
+  const plain = await counts();
+  const id = await saveView("Counted 70");
+  await added({ kind: "savedView", span: 2, options: { view: id } });
+  const one = await counts();
+  for (let n = 0; n < 5; n++) await added({ kind: "savedView", span: 2, options: { view: await saveView(`Counted 70 ${n}`) } });
+  const many = await counts();
+
+  expect(one).toEqual({ ...plain, options: plain.options + 1, remove: plain.remove + 1 });
+  expect(many).toEqual(one);
+});

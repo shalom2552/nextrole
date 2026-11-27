@@ -23,14 +23,15 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { Link } from "@tanstack/react-router";
-import { PlusIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { type CSSProperties, memo, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { LoadingQuery } from "../api/query-client";
 import { useBelow } from "../hooks/use-below";
-import { GroupName, groupName, type TableGroup } from "./DataTable";
+import { motionIsReduced } from "../settings/motion";
+import { countOf, GroupName, groupName, type TableGroup } from "./DataTable";
 import { IconButton } from "./IconButton";
 import { useListWindow } from "./list-window";
 import { Loaded } from "./LoadError";
@@ -74,6 +75,9 @@ export interface KanbanProps<Row> {
 
 export interface KanbanCut {
   more: (n: number) => string;
+  open: { to: string; search?: Record<string, unknown> | undefined };
+  turns: { previous: string; next: string };
+  footer: (turns: ReactNode) => ReactNode;
 }
 
 type BoardProps<Row> = Omit<KanbanProps<Row>, "columns" | "errorTitle" | "empty" | "allHidden"> & { columns: readonly KanbanColumn<Row>[] };
@@ -165,20 +169,25 @@ export function Kanban<Row>({ columns, errorTitle, empty, allHidden, ...board }:
 
 const loadingColumns = ["first", "second", "third"];
 
-const loadingCards = ["first", "second", "third"];
+const loadingCards = 3;
 
-function BoardLoading() {
+interface BoardLoadingProps {
+  cards?: number;
+  fitted?: boolean;
+}
+
+export function BoardLoading({ cards = loadingCards, fitted = true }: BoardLoadingProps) {
   const board = useRef<HTMLDivElement>(null);
-  const fit = useFitHeight(board, useBelow("md"));
+  const fit = useFitHeight(board, useBelow("md") && fitted);
   return (
-    <div ref={board} role="status" aria-label={copy.common.loadingLabel} style={fit} className={cn(boardFrame, "overflow-hidden md:min-h-0 md:flex-1")}>
+    <div ref={board} role="status" aria-label={copy.common.loadingLabel} data-slot="kanban-loading" style={fit} className={cn(boardFrame, "overflow-hidden md:min-h-0 md:flex-1")}>
       {loadingColumns.map((column) => (
         <div key={column} aria-hidden className={columnFrame}>
           <div className="flex h-kanban-head shrink-0 items-center px-kanban-head-x">
             <Skeleton className="h-loading-line w-loading-short" />
           </div>
           <div className="flex flex-col gap-kanban-cards px-kanban-list-x pb-kanban-list-bottom">
-            {loadingCards.map((card) => (
+            {Array.from({ length: cards }, (_, at) => at).map((card) => (
               <div key={card} className={cardFrame}>
                 <Skeleton className="h-(--text-row-title--line-height) w-loading-value max-w-full" />
                 <Skeleton className="h-(--text-caption--line-height) w-loading-short" />
@@ -259,17 +268,17 @@ interface HeadDragged {
   color: string | undefined;
 }
 
-const unwheeled: RefObject<HTMLElement | null> = { current: null };
-
 function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMoveColumn, cardShape = "", cut }: BoardProps<Row>) {
   const board = useRef<HTMLDivElement>(null);
   const spacer = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(board);
-  useSidewaysWheel(cut ? unwheeled : board, undefined, kanbanColumnSelector);
+  useSidewaysWheel(board, undefined, kanbanColumnSelector, !cut);
   const phone = useBelow("md");
   const fit = useFitHeight(board, phone && !cut);
-  const centered = useRef(phone);
-  centered.current = phone;
+  const oneColumn = useUnderTwoColumns(board, cut !== undefined);
+  const snaps = phone || oneColumn;
+  const centered = useRef(snaps);
+  centered.current = snaps;
   const [dragged, setDragged] = useState<Dragged<Row> | null>(null);
   const [headDragged, setHeadDragged] = useState<HeadDragged | null>(null);
   const hasEmpty = all.some((column) => column.hidden === "empty");
@@ -353,8 +362,8 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
         style={fit}
         className={cn(
           boardFrame,
-          "scroll-fade scroll-px-edge overflow-x-auto overflow-y-hidden overscroll-x-contain [overflow-anchor:none] max-md:snap-x max-md:snap-mandatory md:min-h-0 md:flex-1",
-          dragged !== null && "max-md:snap-none",
+          "scroll-fade scroll-px-edge overflow-x-auto overflow-y-hidden overscroll-x-contain [overflow-anchor:none] md:min-h-0 md:flex-1",
+          snaps && dragged === null && "snap-x snap-mandatory",
         )}
       >
         {columns.map((column, index) => (
@@ -376,6 +385,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
         ))}
         <div ref={spacer} aria-hidden className="-ml-kanban-gap shrink-0" />
       </div>
+      {cut?.footer(more === "" ? null : <ColumnTurns board={board} more={more} words={cut.turns} />)}
       <DragOverlay dropAnimation={null}>
         {dragged && <div className={cn(cardFrame, "border-rule-strong")}>{card(dragged.row)}</div>}
         {headDragged && (
@@ -389,6 +399,49 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
 }
 
 const headOverlayId = "kanban-head-overlay";
+
+const columnStep = (box: HTMLElement) => {
+  const column = box.querySelector<HTMLElement>("[data-slot=kanban-column]");
+  return column ? column.offsetWidth + (Number.parseFloat(getComputedStyle(box).columnGap) || 0) : box.clientWidth;
+};
+
+function useUnderTwoColumns(board: RefObject<HTMLElement | null>, on: boolean): boolean {
+  const [under, setUnder] = useState(false);
+  useLayoutEffect(() => {
+    const box = board.current;
+    if (!on || !box) return;
+    const update = () => setUnder(box.clientWidth < 2 * columnStep(box));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [board, on]);
+  return on && under;
+}
+
+interface ColumnTurnsProps {
+  board: RefObject<HTMLElement | null>;
+  more: string;
+  words: KanbanCut["turns"];
+}
+
+const turnButton = "aria-disabled:cursor-default aria-disabled:opacity-disabled aria-disabled:hover:bg-transparent";
+
+function ColumnTurns({ board, more, words }: ColumnTurnsProps) {
+  const edges = more.split(" ");
+  const turn = (step: number, open: boolean) => {
+    const box = board.current;
+    if (open && box) box.scrollBy({ left: step * columnStep(box), behavior: motionIsReduced() ? "instant" : "smooth" });
+  };
+  const back = edges.includes("start");
+  const ahead = edges.includes("end");
+  return (
+    <div data-slot="column-turns" className="flex shrink-0 items-center gap-chips">
+      <IconButton label={words.previous} icon={ChevronLeftIcon} aria-disabled={!back || undefined} className={turnButton} onClick={() => turn(-1, back)} />
+      <IconButton label={words.next} icon={ChevronRightIcon} aria-disabled={!ahead || undefined} className={turnButton} data-edge="end" onClick={() => turn(1, ahead)} />
+    </div>
+  );
+}
 
 const overscan = 6;
 
@@ -408,7 +461,7 @@ interface ColumnProps<Row> extends Pick<BoardProps<Row>, "rowId" | "rowLink" | "
 
 function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, kept, keep, focusedRef, sizes, cut }: ColumnProps<Row>) {
   const { rows } = column;
-  const count = column.count ?? rows.length;
+  const count = countOf(column);
   const id = columnId(column.key);
   const movable = canMove && column.movable === true;
   const { setNodeRef, isOver, active } = useDroppable({ id, data: { key: column.key, label: column.label, accepts: column.droppable, movable } });
@@ -458,7 +511,7 @@ function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, ke
           </div>
         )}
       </div>
-      {cut ? <AllCards {...cards} more={cut.more} /> : <WindowedCards {...cards} kept={kept} sizes={sizes} />}
+      {cut ? <AllCards {...cards} more={cut.more} open={cut.open} /> : <WindowedCards {...cards} kept={kept} sizes={sizes} />}
     </div>
   );
 }
@@ -508,7 +561,7 @@ function WindowedCards<Row>({ rows, rowId, nameId, count, cardOf, kept, sizes }:
   );
 }
 
-function AllCards<Row>({ rows, rowId, nameId, count, cardOf, more }: CardsProps<Row> & KanbanCut) {
+function AllCards<Row>({ rows, rowId, nameId, count, cardOf, more, open }: CardsProps<Row> & Pick<KanbanCut, "more" | "open">) {
   return (
     <div className="flex flex-1 flex-col gap-kanban-cards px-kanban-list-x pb-kanban-list-bottom">
       <ul aria-labelledby={groupName(nameId)} className="flex flex-col gap-kanban-cards">
@@ -518,7 +571,11 @@ function AllCards<Row>({ rows, rowId, nameId, count, cardOf, more }: CardsProps<
           </li>
         ))}
       </ul>
-      {count > rows.length && <p className="px-kanban-card-x text-caption text-faint">{more(count - rows.length)}</p>}
+      {count > rows.length && (
+        <Link to={open.to} search={open.search} data-slot="column-more" className="self-start rounded-item px-kanban-card-x text-caption text-faint transition-colors hover:text-foreground">
+          {more(count - rows.length)}
+        </Link>
+      )}
     </div>
   );
 }

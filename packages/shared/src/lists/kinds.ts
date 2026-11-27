@@ -157,7 +157,7 @@ const byRecord = (field: FieldOfKind<"relation">): ListGrouping => ({
 
 const monthOf = (value: unknown, context: ListContext) => localDay(value, context.timeZone)?.slice(0, 7) ?? null;
 
-const monthLabel = (month: string) => {
+export const monthLabel = (month: string) => {
   const [year, index] = month.split("-").map(Number) as [number, number];
   return new Date(year, index - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 };

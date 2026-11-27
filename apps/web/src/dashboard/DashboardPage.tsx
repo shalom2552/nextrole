@@ -1,6 +1,6 @@
-import { copy, type Dashboard, presetOf } from "@nextrole/shared";
+import { copy, type Dashboard, presetOf, widgetViewId } from "@nextrole/shared";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Action, BarAction } from "../components/Actions";
@@ -10,7 +10,8 @@ import { Loaded } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { useDashboard, useDashboardEdit, useResetDashboard } from "./api";
 import { DashboardGrid, useColumnsShown } from "./DashboardGrid";
-import { LiveTitle, type LiveTitles, opensOnAdd, shownWidgets, widgetKinds } from "./kinds";
+import { useViewNames } from "../views/api";
+import { opensOnAdd, shownWidgets, widgetKinds } from "./kinds";
 import { PresetMenu } from "./PresetMenu";
 import { useEditThenFocus } from "./use-edit-then-focus";
 import { WidgetGallery } from "./WidgetGallery";
@@ -42,12 +43,14 @@ export function DashboardPage() {
 
   return (
     <Page title={copy.app.nav.dashboard} layout="collection" actions={actions}>
-      <Loaded query={query} title={words.loadError} loading={<Skeleton role="status" aria-label={copy.common.loadingLabel} className="m-edge h-loading-card" />}>
+      <Loaded query={query} title={words.loadError} loading={dashboardLoading}>
         {(dashboard) => <DashboardWidgets dashboard={dashboard} editing={editing} toggleId={toggleId} adding={adding} onAdding={setAdding} onLeave={() => setEditing(false)} />}
       </Loaded>
     </Page>
   );
 }
+
+const dashboardLoading = <Skeleton role="status" aria-label={copy.common.loadingLabel} className="m-edge h-loading-card" />;
 
 function useLayoutActions(dashboard: Dashboard | undefined, toggleId: string) {
   const columns = useColumnsShown();
@@ -101,18 +104,9 @@ interface DashboardWidgetsProps {
   onLeave: () => void;
 }
 
-function withTitle(titles: LiveTitles, id: string, title: string | undefined): LiveTitles {
-  if (titles.get(id) === title) return titles;
-  const next = new Map(titles);
-  if (title === undefined) next.delete(id);
-  else next.set(id, title);
-  return next;
-}
-
 function DashboardWidgets({ dashboard, editing, toggleId, adding, onAdding, onLeave }: DashboardWidgetsProps) {
-  const [titles, setTitles] = useState<LiveTitles>(() => new Map());
-  const tellTitle = useCallback((id: string, title: string | undefined) => setTitles((current) => withTitle(current, id, title)), []);
-  const widgets = useMemo(() => shownWidgets(dashboard.widgets, widgetKinds, titles), [dashboard.widgets, titles]);
+  const views = useViewNames(dashboard.widgets.some((widget) => widgetViewId(widget) !== null));
+  const widgets = useMemo(() => shownWidgets(dashboard.widgets, widgetKinds, views), [dashboard.widgets, views]);
   const ids = widgets.map(({ widget }) => widget.id);
   const send = useEditThenFocus(ids, toggleId);
   const gallery = (
@@ -128,7 +122,9 @@ function DashboardWidgets({ dashboard, editing, toggleId, adding, onAdding, onLe
   );
   return (
     <>
-      {widgets.length === 0 ? (
+      {views === undefined ? (
+        dashboardLoading
+      ) : widgets.length === 0 ? (
         <EmptyState icon={LayoutDashboardIcon} title={words.empty.title} description={words.empty.description}>
           {!editing && (
             <Button variant="outline" onClick={() => onAdding(true)}>
@@ -138,9 +134,7 @@ function DashboardWidgets({ dashboard, editing, toggleId, adding, onAdding, onLe
           )}
         </EmptyState>
       ) : (
-        <LiveTitle.Provider value={tellTitle}>
-          <DashboardGrid preset={presetOf(dashboard.preset)} widgets={widgets} editing={editing} onEdit={send} />
-        </LiveTitle.Provider>
+        <DashboardGrid preset={presetOf(dashboard.preset)} widgets={widgets} editing={editing} onEdit={send} />
       )}
       {gallery}
     </>

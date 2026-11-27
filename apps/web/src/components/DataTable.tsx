@@ -56,7 +56,7 @@ export interface RowDay<Row> {
 
 export type TableGroup<Row> = Omit<ListGroup<Row>, "color"> & { color?: string | undefined; count?: number };
 
-function countOf<Row>(group: TableGroup<Row>): number {
+export function countOf<Row>(group: Pick<TableGroup<Row>, "rows" | "count">): number {
   return group.count ?? group.rows.length;
 }
 

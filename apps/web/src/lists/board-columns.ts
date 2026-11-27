@@ -10,7 +10,7 @@ import {
   type ResolvedEntityType,
   toggleKey,
 } from "@nextrole/shared";
-import type { TableGroup } from "../components/DataTable";
+import { countOf, type TableGroup } from "../components/DataTable";
 import type { KanbanColumn } from "../components/Kanban";
 import { newLabel, newPath } from "../entities/paths";
 
@@ -59,7 +59,7 @@ export function boardColumns(groups: readonly TableGroup<EntityRecord>[], setup:
   let pickedShown = 0;
   const columns = groups.flatMap(({ label, ...column }): KanbanColumn<EntityRecord>[] => {
     const noValue = column.key === null;
-    const empty = (column.count ?? column.rows.length) === 0;
+    const empty = countOf(column) === 0;
     if ((noValue && field.required && empty) || !matches(column.key)) return [];
     const name = label ?? "";
     const droppable = !(noValue && field.required);
@@ -79,7 +79,7 @@ export function boardColumns(groups: readonly TableGroup<EntityRecord>[], setup:
   return { columns, order: groups.map((group) => groupKeyOf(group.key)), hidden, picked: pickedShown };
 }
 
-export interface CutMoves {
+interface CutMoves {
   moved: ReadonlyMap<string, EntityRecord>;
   keyOf: (record: EntityRecord) => string | null;
   order: (a: EntityRecord, b: EntityRecord) => number;
@@ -103,7 +103,7 @@ export function movedCut(groups: readonly TableGroup<EntityRecord>[], { moved, k
     const left = leaving.get(group.key) ?? 0;
     const come = arriving.get(group.key) ?? [];
     if (left === 0 && come.length === 0) return group;
-    const count = group.count ?? group.rows.length;
+    const count = countOf(group);
     const beyond = count > group.rows.length;
     let rows = group.rows.flatMap((row) => {
       const now = moved.get(row.id);

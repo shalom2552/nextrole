@@ -196,7 +196,7 @@ test("an unknown or missing time zone, a bad item list or no change to make is r
   const unknown = await request("GET", "/api/notifications?timeZone=Mars%2FBase");
   expect(unknown.statusCode).toBe(400);
   expect(unknown.json().message).toBe(copy.server.fields.timeZoneError("Mars/Base"));
-  expect((await request("GET", "/api/notifications")).json()).toEqual({ message: copy.server.notifications.noTimeZoneError });
+  expect((await request("GET", "/api/notifications")).json()).toEqual({ message: copy.server.noTimeZoneError });
   expect((await request("GET", `/api/notifications?timeZone=${zone}&unread=yes`)).json()).toEqual({ message: copy.server.notifications.filterError });
 
   const send = (body: object) => request("POST", "/api/notifications/state", body);

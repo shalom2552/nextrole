@@ -27,6 +27,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Columns revealed at drag start moved the origin column under the pointer: `useStillColumn` holds it still.
 - dnd-kit's KeyboardSensor scrolls an ancestor instead of moving, and stalls: `ColumnKeyboardSensor` hides the ancestors.
 - The on-screen keyboard already resizes the page (`interactive-widget`), so vaul's `repositionInputs` stays false.
+- React StrictMode remounts tiptap's editor in dev and moves its DOM, so focus given in a layout effect is lost: focus a tick later (`use-edit-then-focus.ts`).
 
 ## React
 
@@ -48,6 +49,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 
 - Queries are stale at once, so a hook mounting after the page's read fetches again unless `refetchOnMount` is off.
 - `isFetchedAfterMount` counts a `setQueryData`: to know the server was read, use `useReadSinceMount`.
+- `useUpdateEntity` writes the list and record caches, not a view's cut, so a card moved on a cut holds until a cut read after the save (`useCardMoves` `answeredAt`).
 - `useQueries` returns a new array every render, so `useMemo` cannot key on it.
 - Search pages by offset, so a hit can repeat across loads: `useRecordSearch` keeps one per id.
 - The default search parser reads params as JSON, so `?q=42` is a number: `searchParam`.

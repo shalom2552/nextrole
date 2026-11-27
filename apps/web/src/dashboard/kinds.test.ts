@@ -75,14 +75,14 @@ test("Widgets that show one name are told apart by a number from the second on, 
   ]);
 });
 
-test("a live title a Widget reports names it, through the same numbering, and the kind's title stands in until it does", () => {
-  const widgets = [widget(1, "sampleBox"), widget(2, "sampleBox"), widget(3, "sampleBox")];
-  const live = new Map([
-    [testId(1), "Active"],
-    [testId(2), "Active"],
-  ]);
+test("a Saved View is named by its view, through the same numbering, and the kind's title stands in for a view no one knows", () => {
+  const views = [testId(11), testId(12)];
+  const saved = (id: number, view: string | null) => widget(id, "savedView", { view, show: 5 });
+  const widgets = [saved(1, views[0] as string), saved(2, views[0] as string), saved(3, views[1] as string), saved(4, null)];
+  const names = new Map([[views[0] as string, "Active"]]);
+  const { title } = copy.dashboard.kinds.savedView;
 
-  expect(shownWidgets(widgets, [sample], live).map((shown) => shown.title)).toEqual(["Active", copy.dashboard.nth("Active", 2), sample.words.title]);
+  expect(shownWidgets(widgets, widgetKinds, names).map((shown) => shown.title)).toEqual(["Active", copy.dashboard.nth("Active", 2), title, copy.dashboard.nth(title, 2)]);
 });
 
 test("every kind file has a slug the api takes, once, and its words from the catalog", () => {

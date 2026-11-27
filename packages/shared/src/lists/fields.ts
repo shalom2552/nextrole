@@ -109,10 +109,12 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
   }));
 }
 
-export function optionListRefsOf(type: ResolvedEntityType): OptionListRef[] {
-  const refs = type.fields.flatMap((field) => (field.kind === "singleOption" || field.kind === "multiOption" ? [field.list] : []));
+export function optionListRefsIn(fields: readonly (ResolvedField | null)[]): OptionListRef[] {
+  const refs = fields.flatMap((field) => (field?.kind === "singleOption" || field?.kind === "multiOption" ? [field.list] : []));
   return [...new Set(refs)];
 }
+
+export const optionListRefsOf = (type: ResolvedEntityType): OptionListRef[] => optionListRefsIn(type.fields);
 
 export const groupHidesColumn = (fields: readonly ListField[], group: string | null): string | null => {
   const grouping = group === null ? undefined : fields.find((field) => field.key === group)?.grouping;

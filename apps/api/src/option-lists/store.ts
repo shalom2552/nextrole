@@ -10,7 +10,7 @@ import {
   type OptionListSave,
   type OptionUsers,
 } from "@nextrole/shared";
-import { and, asc, eq, getTableName, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, getTableName, inArray, type SQL, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
 import { holds, replaced, stripped } from "../custom-fields/values-sql.js";
@@ -60,6 +60,10 @@ export interface StoreContext {
 type Row = Record<string, unknown> & { id: string; name: string; position: number; color: string };
 type Values = Record<string, unknown>;
 
+export async function optionRows(db: JournalReader, table: OptionTable, where: SQL | undefined): Promise<Row[]> {
+  return (await db.select().from(table).where(where).orderBy(asc(table.position), asc(table.name))) as Row[];
+}
+
 export function createOptionListStore(
   { definition, table, scope }: OptionListRegistration,
   { palette, references, entities, linkTables }: StoreContext,
@@ -94,9 +98,7 @@ export function createOptionListStore(
     return Object.entries(next).every(([key, value]) => Object.is(row[key], value));
   }
 
-  async function rows(db: JournalReader): Promise<Row[]> {
-    return (await db.select().from(table).where(inList).orderBy(asc(table.position), asc(table.name))) as Row[];
-  }
+  const rows = (db: JournalReader) => optionRows(db, table, inList);
 
   async function paletteIds(tx: JournalTx): Promise<string[]> {
     await tx.select({ id: palette.id }).from(palette).orderBy(asc(palette.id)).for("key share");

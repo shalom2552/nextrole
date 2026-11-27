@@ -1263,14 +1263,8 @@ tbody [data-slot="table-row"][data-state="selected"] {
     background-color: var(--background);
     background-image: linear-gradient(var(--row-fill), var(--row-fill));
 }
-tbody tr:not(:first-child) > td[data-pinned]::before {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    top: calc(-1 * var(--spacing-hairline));
-    height: var(--spacing-hairline);
-    background: linear-gradient(var(--border), var(--border)), linear-gradient(var(--row-fill), var(--row-fill)), var(--background);
-    pointer-events: none;
+td[data-pinned] {
+    background-clip: padding-box;
 }
 [data-more~="start"] [data-pinned] {
     box-shadow: var(--shadow-pin-edge);

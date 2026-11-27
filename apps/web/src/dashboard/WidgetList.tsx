@@ -1,5 +1,6 @@
 import { copy, type EntityType, entityTypeOf } from "@nextrole/shared";
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { WidgetEmpty } from "./WidgetEmpty";
@@ -30,12 +31,31 @@ interface WidgetMoreProps {
   total: number;
   more?: (shown: number, total: number) => string;
   note?: string | undefined;
+  end?: ReactNode;
 }
 
-export function WidgetMore({ shown, total, more = copy.dashboard.more, note }: WidgetMoreProps) {
-  const said = [total > shown && more(shown, total), note].filter(Boolean);
-  if (said.length === 0) return null;
-  return <p className="border-t px-card py-linked-row-y text-caption text-faint">{said.join(" ")}</p>;
+const moreLine = "py-linked-row-y text-caption text-faint";
+
+export function WidgetMore({ shown, total, more = copy.dashboard.more, note, end }: WidgetMoreProps) {
+  const said = [total > shown && more(shown, total), note].filter(Boolean).join(" ");
+  if (end) {
+    return (
+      <div data-slot="widget-more" className="flex items-center gap-buttons border-t px-card">
+        <p className={cn("min-w-0 flex-1", moreLine)}>{said || "\u200b"}</p>
+        {end}
+      </div>
+    );
+  }
+  if (said === "") return null;
+  return <p className={cn("border-t px-card", moreLine)}>{said}</p>;
+}
+
+export function WidgetMoreSpace() {
+  return (
+    <p aria-hidden className={cn("border-t px-card", moreLine)}>
+      {"\u200b"}
+    </p>
+  );
 }
 
 export interface WidgetRecordRowProps {

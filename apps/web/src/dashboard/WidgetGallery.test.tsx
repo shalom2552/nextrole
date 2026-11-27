@@ -191,6 +191,25 @@ test("closing the gallery on a kind's question adds nothing", async () => {
   expect(onAdd).not.toHaveBeenCalled();
 });
 
+test("a kind's question keeps the gallery's height, its X closes the gallery, and Escape goes back to the kinds", async () => {
+  const { onAdd, onOpenChange } = renderGallery([], [single, asking]);
+  const first = await gallery();
+  vi.spyOn(first, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ width: 600, height: 590 }));
+
+  fireEvent.click(await tile(asking.words.title));
+  const step = await screen.findByRole("dialog", { name: item.title });
+  expect(step.style.height).toBe("590px");
+  fireEvent.keyDown(step, { key: "Escape" });
+  expect(await tile(single.words.title)).toBeDefined();
+  expect(onOpenChange).not.toHaveBeenCalled();
+
+  fireEvent.click(await tile(asking.words.title));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: item.title })).getByRole("button", { name: copy.common.close }));
+
+  await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  expect(onAdd).not.toHaveBeenCalled();
+});
+
 async function openDashboard(dashboard: StoredDashboard) {
   const api = fakeEntitiesApi({ records: {}, fallback: answerEmpty, dashboard });
   vi.stubGlobal("fetch", api.fetch);

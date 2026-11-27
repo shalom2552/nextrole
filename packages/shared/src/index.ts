@@ -28,7 +28,7 @@ export * from "./lists/fields.js";
 export * from "./lists/filters.js";
 export { groupKeyOf, type ListGroup, noneGroupKey } from "./lists/groups.js";
 export { toggleKey } from "./lists/keys.js";
-export { type ChosenRecords, type FilterChoice, type GroupColor, type ListContext, type ListGrouping, linkedRecordsOf, type SortKey, withChosen } from "./lists/kinds.js";
+export { type ChosenRecords, type FilterChoice, type GroupColor, type ListContext, type ListGrouping, linkedRecordsOf, monthLabel, type SortKey, withChosen } from "./lists/kinds.js";
 export * from "./lists/state.js";
 export * from "./lists/views.js";
 export * from "./registry.js";

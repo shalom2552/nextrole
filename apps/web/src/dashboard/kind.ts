@@ -23,6 +23,7 @@ export interface WidgetPickOption<Value> {
   label: string;
   choices: readonly WidgetChoice<Value>[];
   default: NoInfer<Value>;
+  useWords?(options: WidgetOptionValues): ((value: unknown) => string) | undefined;
 }
 
 export interface WidgetValueOption<Value> {
@@ -60,7 +61,7 @@ export interface WidgetBodyProps<Values extends WidgetOptionValues = WidgetOptio
   title: string;
   options: Values;
   save(values: Partial<Values>): Promise<void>;
-  openMenu(): void;
+  openMenu(option?: string): void;
 }
 
 export interface WidgetMenuProps<Values extends WidgetOptionValues = WidgetOptionValues> extends WidgetBodyProps<Values> {
@@ -77,6 +78,7 @@ export interface WidgetKind<Values extends WidgetOptionValues = WidgetOptionValu
   opensOnAdd?: true;
   options: { readonly [Key in keyof Values]: WidgetOption<Values[Key]> };
   useTint?(options: Values): string | undefined;
+  useIcon?(options: Values): LucideIcon | undefined;
   Heading?(props: WidgetBodyProps<Values>): ReactNode;
   Action?(props: WidgetBodyProps<Values>): ReactNode;
   Menu?(props: WidgetMenuProps<Values>): ReactNode;
@@ -92,4 +94,20 @@ export function readOptions(kind: WidgetKind, stored: Readonly<Record<string, un
       isPickOption(option) ? (option.choices.find((choice) => choice.value === stored[key])?.value ?? option.default) : option.read(stored[key]),
     ]),
   );
+}
+
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+function changedOptions(stored: Readonly<Record<string, unknown>>, read: WidgetOptionValues, values: Readonly<Record<string, unknown>>): Record<string, unknown> | null {
+  const changed = Object.entries(values).filter(([key, value]) => !sameValue(Object.hasOwn(stored, key) ? stored[key] : read[key], value));
+  return changed.length === 0 ? null : Object.fromEntries(changed);
+}
+
+type OptionsSave = (values: Readonly<Record<string, unknown>>) => Promise<void>;
+
+export function savingChanges(stored: Readonly<Record<string, unknown>>, read: WidgetOptionValues, save: OptionsSave): OptionsSave {
+  return (values) => {
+    const changed = changedOptions(stored, read, values);
+    return changed ? save(changed) : Promise.resolve();
+  };
 }
