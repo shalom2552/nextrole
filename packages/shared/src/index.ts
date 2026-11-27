@@ -11,6 +11,7 @@ export * from "./fields/convert.js";
 export * from "./fields/custom-fields.js";
 export * from "./fields/entity-values.js";
 export * from "./fields/follow-up.js";
+export * from "./follow-ups.js";
 export * from "./fields/salary.js";
 export * from "./fields/starter-fields.js";
 export * from "./fields/values.js";

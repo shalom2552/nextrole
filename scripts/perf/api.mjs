@@ -141,6 +141,20 @@ await measure("GET /api/search", "'labs', contacts, page 2", get("/api/search?q=
 const notificationPath = "/api/notifications?timeZone=UTC";
 await measure("GET /api/notifications", "", get(notificationPath));
 await measure("GET /api/waiting", "", get("/api/waiting"));
+const followUpPair = [{ type: "contacts", id: lists.contacts[0].id }, { type: "applications", id: lists.applications[0].id }];
+const followUpMany = [
+  ...lists.contacts.slice(0, bulkSize / 2).map((c) => ({ type: "contacts", id: c.id })),
+  ...lists.applications.slice(0, bulkSize / 2).map((a) => ({ type: "applications", id: a.id })),
+];
+const followUpOn = (i) => ({ at: new Date(Date.UTC(2030, 0, 2 + i, 9)).toISOString(), timed: true, note: `Perf ${i}` });
+const setFollowUps = (records, followUp) => request("PATCH", "/api/follow-ups", { records, followUp });
+const undoLatest = () => ok("POST", "/api/changes/undo-latest", {});
+await measure("PATCH /api/follow-ups", "set, a Contact and an Application", (i) => setFollowUps(followUpPair, followUpOn(i)), { after: undoLatest });
+await measure("PATCH /api/follow-ups", "clear, a Contact and an Application", () => setFollowUps(followUpPair, null), {
+  before: (i) => ok("PATCH", "/api/follow-ups", { records: followUpPair, followUp: followUpOn(i) }),
+  after: () => undoLatest().then(undoLatest),
+});
+await measure("PATCH /api/follow-ups", `set, ${followUpMany.length} Contacts and Applications`, (i) => setFollowUps(followUpMany, followUpOn(i)), { after: undoLatest });
 await measure("GET /api/entities/applications/stage-counts", "", get("/api/entities/applications/stage-counts"));
 const firstNotification = (await ok("GET", notificationPath)).notifications[0];
 await measure("POST /api/notifications/state", "mark one read", (i) =>

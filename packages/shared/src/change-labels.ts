@@ -4,11 +4,12 @@ import { readDashboard, type StoredDashboard, type Widget } from "./dashboard/la
 import { parseWidgetOptions, widgetViewId } from "./dashboard/options.js";
 import { type ViewNames, widgetLabelName, widgetNames } from "./dashboard/title.js";
 import { type CustomFieldDefinition, customFieldKindLabels, customFieldSettingLabels, type ListChoice } from "./fields/custom-fields.js";
+import { followUpField } from "./fields/follow-up.js";
 import type { Option, OptionListDefinition, OptionListSave } from "./option-lists/definition.js";
 import { isBuiltInList, optionLists } from "./option-lists/registry.js";
 import type { UserOptionList, UserOptionListPatch } from "./option-lists/user-lists.js";
 import { isRecord, own } from "./parse.js";
-import { entityTypeOf } from "./registry.js";
+import { type EntitySlug, entityTypeOf } from "./registry.js";
 
 export interface LabelName {
   text: string;
@@ -40,6 +41,7 @@ export const changeLabel = {
   unlinked: changes.unlinked,
   linkChanged: changes.linkChanged,
   fieldPatched,
+  followUpsSet,
   optionsSaved,
   listPatched,
   dashboardReset: copy.dashboard.changes.reset,
@@ -51,6 +53,15 @@ function listPatched(list: UserOptionList, patch: UserOptionListPatch): string {
     return changeLabel.set({ text: copy.terms.color.title.one, user: false }, list.title, patch.colored ? changes.settingValue.on : changes.settingValue.off);
   }
   return changeLabel.edited(copy.terms.list, list.title);
+}
+
+function followUpsSet(written: readonly EntitySlug[], cleared: boolean, onlyName?: string): string {
+  const what = { text: followUpField.label, user: false };
+  if (written.length === 1 && onlyName !== undefined) return changeLabel.changed(what, onlyName);
+  const [first] = written;
+  const shared = first !== undefined && written.every((slug) => slug === first) ? entityTypeOf(first) : undefined;
+  const things = shared?.labels ?? copy.terms.record;
+  return cleared ? changeLabel.changedCount(what, written.length, things, null) : changeLabel.editedCount(written.length, things);
 }
 
 function fieldPatched(current: CustomFieldDefinition<ListChoice>, next: CustomFieldDefinition<ListChoice>, userListTitle: (id: string) => string | undefined): string {

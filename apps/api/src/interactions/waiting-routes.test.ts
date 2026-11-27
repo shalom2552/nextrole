@@ -100,9 +100,21 @@ test("answers the Follow-Ups due, the threads waiting on me and the quiet ones, 
   await application("Wishlist Inc");
 
   expect((await waiting()).states).toEqual({
-    followUpDue: { rows: [{ record: { type: "contacts", id: due }, name: "Dana Due", at: iso(22), detail: "Ask about the offer" }], total: 1 },
-    waitingOnMe: { rows: [{ record: { type: "contacts", id: mia }, name: "Mia Owed", at: iso(21), detail: owed.values.title }], total: 1 },
-    quiet: { rows: [{ record: { type: "contacts", id: quinn }, name: "Quinn Quiet", at: iso(10), detail: quiet.values.title }], total: 1 },
+    followUpDue: {
+      rows: [
+        {
+          record: { type: "contacts", id: due },
+          records: [{ type: "contacts", id: due }],
+          name: "Dana Due",
+          at: iso(22),
+          detail: "Ask about the offer",
+          followUp: { at: iso(22), timed: true, note: "Ask about the offer" },
+        },
+      ],
+      total: 1,
+    },
+    waitingOnMe: { rows: [{ record: { type: "contacts", id: mia }, records: [{ type: "contacts", id: mia }], name: "Mia Owed", at: iso(21), detail: owed.values.title }], total: 1 },
+    quiet: { rows: [{ record: { type: "contacts", id: quinn }, records: [{ type: "contacts", id: quinn }], name: "Quinn Quiet", at: iso(10), detail: quiet.values.title }], total: 1 },
   });
 });
 
@@ -114,13 +126,24 @@ test("a closed Application is never listed, whatever its Follow-Up and messages 
   expect(await waiting()).toEqual({ states: { followUpDue: none, waitingOnMe: none, quiet: none }, next: null });
 });
 
-test("a Contact and their Application on one message are one row that opens the Application, and count once", async () => {
+test("a Contact and their Application on one message are one row that opens the Application, holds both, and counts once", async () => {
   const mia = await contact("Mia Schröder");
   const halcyon = await application("Halcyon");
   const message = await log("incoming", iso(21), { contacts: [mia], applications: [halcyon.id] });
 
   expect((await waiting()).states.waitingOnMe).toEqual({
-    rows: [{ record: { type: "applications", id: halcyon.id }, name: "Halcyon", at: iso(21), detail: message.values.title }],
+    rows: [
+      {
+        record: { type: "applications", id: halcyon.id },
+        records: [
+          { type: "applications", id: halcyon.id },
+          { type: "contacts", id: mia },
+        ],
+        name: "Halcyon",
+        at: iso(21),
+        detail: message.values.title,
+      },
+    ],
     total: 1,
   });
 });
@@ -132,8 +155,23 @@ test("when a Contact and their Application on one message are in different state
   await patch(halcyon.id, followUp(iso(22)));
 
   const { states } = await waiting();
-  expect(states.waitingOnMe).toEqual({ rows: [{ record: { type: "contacts", id: mia }, name: "Mia Schröder", at: iso(21), detail: message.values.title }], total: 1 });
-  expect(states.followUpDue).toEqual({ rows: [{ record: { type: "applications", id: halcyon.id }, name: "Halcyon", at: iso(22), detail: null }], total: 1 });
+  expect(states.waitingOnMe).toEqual({
+    rows: [{ record: { type: "contacts", id: mia }, records: [{ type: "contacts", id: mia }], name: "Mia Schröder", at: iso(21), detail: message.values.title }],
+    total: 1,
+  });
+  expect(states.followUpDue).toEqual({
+    rows: [
+      {
+        record: { type: "applications", id: halcyon.id },
+        records: [{ type: "applications", id: halcyon.id }],
+        name: "Halcyon",
+        at: iso(22),
+        detail: null,
+        followUp: { at: iso(22), timed: true, note: null },
+      },
+    ],
+    total: 1,
+  });
   expect(states.quiet).toEqual(none);
 });
 
@@ -144,8 +182,8 @@ test("a Quiet thread counts from its last touch: a Stage move has no second line
   const message = await log("outgoing", iso(12), { contacts: [quinn] });
 
   expect((await waiting()).states.quiet.rows).toEqual([
-    { record: { type: "applications", id: moved.id }, name: "Moved Co", at: iso(10), detail: null },
-    { record: { type: "contacts", id: quinn }, name: "Quinn Quiet", at: iso(12), detail: message.values.title },
+    { record: { type: "applications", id: moved.id }, records: [{ type: "applications", id: moved.id }], name: "Moved Co", at: iso(10), detail: null },
+    { record: { type: "contacts", id: quinn }, records: [{ type: "contacts", id: quinn }], name: "Quinn Quiet", at: iso(12), detail: message.values.title },
   ]);
 });
 

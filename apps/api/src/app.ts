@@ -25,6 +25,7 @@ import { dependentsOf, type EntityRegistration, recordLockOrder, registrationOf 
 import { createEntityStore } from "./entities/store.js";
 import { linksTo, sweepsOf } from "./entities/sweeps.js";
 import { createFieldStores } from "./field-stores.js";
+import { followUpRoutes } from "./interactions/follow-up-routes.js";
 import { clearFollowUpsOnLog } from "./interactions/follow-ups.js";
 import { recentInteractionRoutes, timelineRoutes } from "./interactions/routes.js";
 import { stageCounts, waitingLoader } from "./interactions/waiting-list.js";
@@ -121,6 +122,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(optionListRoutes(database.db, optionLists, userLists, journal));
   const clearFollowUps = clearFollowUpsOnLog(parts.entities, registrationOf(parts.entities, interactionType.slug), now);
   app.register(entityRoutes(database.db, entities, journal, { [interactionType.slug]: clearFollowUps }));
+  app.register(followUpRoutes(entities, parts.entities, journal));
   app.register(viewCutRoutes(database.db, { views, stores: entities, registrations: parts.entities, now }));
   app.register(stageHistoryRoutes(database.db, stageHistory, registrationOf(entities, applicationType.slug), journal));
   app.register(timelineRoutes(database.db, parts.entities, entities));

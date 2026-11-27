@@ -22,6 +22,7 @@ export function sharedThreads(subjects: readonly WaitingSubject[], state: Notice
       thread,
       cause: opened.cause,
       record: { type: opened.type, id: opened.id },
+      records: [opened, ...sorted.filter((member) => member !== opened)].map(({ type, id }) => ({ type, id })),
       name: opened.name,
       names: (contacts.length > 0 ? contacts : applications).map((member) => member.name),
     };

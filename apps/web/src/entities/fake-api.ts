@@ -75,6 +75,10 @@ import {
   waitingNotices,
   countByStage,
   type StageCounts,
+  followUpsPath,
+  followUpTypes,
+  type FollowUpWritten,
+  parseFollowUpsSet,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
@@ -294,6 +298,11 @@ export function fakeEntitiesApi({
     if (url === waitingPath) return Response.json(waitingRows(notificationFactsIn(api, new Date()).waiting));
     if (url === recentInteractionsPath) return recentInteractionsRoute(api);
     if (url === stageCountsPath) return stageCountsRoute(api);
+    if (url === followUpsPath && init?.method === "PATCH") {
+      const body = JSON.parse(String(init.body));
+      writes.push({ method: "PATCH", url, body });
+      return followUpsRoute(api, body, nextChangeId);
+    }
     const linked = [link, ...registeredLinks].find((candidate) => candidate.slug === url.match(/^\/api\/links\/([^/?]+)/)?.[1]);
     if (linked) {
       return linkRoute(api, stores.get(linked.slug) as LinkStore, linked, url, init, () => nextId++, nextChangeId);
@@ -505,6 +514,34 @@ function bulkSet(api: FakeEntitiesApi, type: EntityType, { ids, values: body }: 
     return updated;
   });
   return Response.json({ data: written.map((record) => withRelated(record, api, type)), change: written.length === 0 ? null : { id: changeId(), label: countedLabel(api, type, written, "edited") } });
+}
+
+function followUpsRoute(api: FakeEntitiesApi, body: unknown, changeId: () => string): Response {
+  const parsed = parseFollowUpsSet(body);
+  if (!parsed.ok) return Response.json({ message: parsed.message, errors: parsed.errors }, { status: 400 });
+  const { records, followUp } = parsed.value;
+  const written: FollowUpWritten[] = [];
+  let changed = false;
+  for (const slug of followUpTypes) {
+    const type = entityTypeOf(slug) as EntityType;
+    const ids = new Set(records.flatMap((record) => (record.type === slug ? [record.id] : [])));
+    if (ids.size === 0) continue;
+    api.records[slug] = (api.records[slug] ?? []).map((record) => {
+      if (!ids.has(record.id)) return record;
+      changed ||= JSON.stringify(record.values[followUpField.key] ?? null) !== JSON.stringify(followUp);
+      const updated = { ...record, values: { ...record.values, [followUpField.key]: followUp } };
+      written.push({ type: slug, record: withRelated(updated, api, type) });
+      return updated;
+    });
+  }
+  const [only] = written;
+  const onlyName = written.length === 1 && only ? oneLineIn(api, entityTypeOf(only.type) as EntityType, only.record) : undefined;
+  const label = changeLabel.followUpsSet(
+    written.map(({ type }) => type),
+    followUp === null,
+    onlyName,
+  );
+  return Response.json({ data: written, change: changed ? { id: changeId(), label } : null });
 }
 
 function countedLabel(api: FakeEntitiesApi, type: EntityType, records: readonly EntityRecord[], how: "edited" | "deleted"): string {

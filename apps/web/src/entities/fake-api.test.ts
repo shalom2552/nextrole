@@ -1,4 +1,4 @@
-import { applicationType, contactType, dayMs, emptyEntityValues, type EntityRecord, interactionType, organizationType } from "@nextrole/shared";
+import { applicationType, changeLabel, contactType, dayMs, emptyEntityValues, type EntityRecord, type FollowUpWritten, followUpsPath, interactionType, organizationType } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
@@ -112,6 +112,25 @@ test("a Follow-Up is answered as the api stores it, and one with a note but no d
   expect(set.body.data.values.followUp).toEqual({ at: "2026-11-26T14:30:00.000Z", timed: true, note: "Ask" });
   expect([refused.status, Object.keys(refused.body.errors)]).toEqual([400, ["followUp"]]);
   expect((await send(api, "GET", `/api/entities/contacts/${lena.id}`)).body.values.followUp).toEqual(set.body.data.values.followUp);
+});
+
+test("Follow-Ups set on a Contact and an Application at once are one change, and a bad set is refused as the api refuses it", async () => {
+  const api = world();
+  const followUp = { at: "2026-11-26T14:30:00.000Z", timed: true, note: "Ask" };
+  const records = [{ type: "applications", id: halcyon.id }, { type: "contacts", id: lena.id }];
+
+  const set = await send(api, "PATCH", followUpsPath, { records, followUp });
+  const again = await send(api, "PATCH", followUpsPath, { records, followUp });
+  const refused = await send(api, "PATCH", followUpsPath, { records: [{ type: "organizations", id: acme.id }], followUp: null });
+
+  expect(set.body.data.map(({ type, record }: FollowUpWritten) => [type, record.id, record.values.followUp])).toEqual([
+    ["contacts", lena.id, followUp],
+    ["applications", halcyon.id, followUp],
+  ]);
+  expect(set.body.change.label).toBe(changeLabel.followUpsSet(["contacts", "applications"], false));
+  expect(again.body.change).toBeNull();
+  expect(refused.status).toBe(400);
+  expect((await send(api, "GET", `/api/entities/applications/${halcyon.id}`)).body.values.followUp).toEqual(followUp);
 });
 
 test("Waiting is worked out by the shared rule, and a log clears the Follow-Ups of its records as the api does", async () => {
