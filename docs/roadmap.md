@@ -62,6 +62,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #69 Sticky note Widget
 - [ ] #70 Saved view Widget
 - [ ] #100 Quick buttons on Dashboard Widget rows
+- [ ] #101 Speed and scale across the app: measured audit, lists on the server, smoother screens
 - [ ] #71 Light theme and theme switch
 - [ ] #72 Profile in Settings and the sidebar profile button
 - [ ] #99 Reminders of their own
