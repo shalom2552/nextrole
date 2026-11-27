@@ -55,3 +55,16 @@ export function fakeDashboardApi(stored: StoredDashboard | null = null): FakeDas
   };
   return api;
 }
+
+const rowsToken = "--container-widget-rows";
+
+export function drawWidgetsWide(width = 600): () => void {
+  const root = document.documentElement.style;
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+  root.setProperty(rowsToken, "30rem");
+  root.fontSize = "16px";
+  return () => {
+    root.removeProperty(rowsToken);
+    root.removeProperty("font-size");
+  };
+}

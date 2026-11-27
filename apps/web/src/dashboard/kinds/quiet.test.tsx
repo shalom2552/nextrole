@@ -11,11 +11,13 @@ import { answerEmpty } from "../../notifications/fake-api";
 import { testId } from "../../option-lists/fake-api";
 import { useUpdateSettings } from "../../settings/api";
 import { UndoProvider } from "../../undo/undo";
+import { drawWidgetsWide } from "../fake-api";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import quiet from "./quiet";
 
 const words = copy.dashboard.kinds.quiet;
+let narrowAgain = () => {};
 const now = new Date(2026, 10, 27, 12);
 const daysAgo = (days: number) => new Date(now.getTime() - days * dayMs).toISOString();
 
@@ -34,12 +36,15 @@ const backend = application(10, acme);
 const frontend = application(11, globex);
 
 beforeEach(() => {
+  narrowAgain = drawWidgetsWide();
   vi.useFakeTimers({ now, toFake: ["Date"] });
 });
 
 const desktopWidth = window.innerWidth;
 
 afterEach(() => {
+  narrowAgain();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.innerWidth = desktopWidth;

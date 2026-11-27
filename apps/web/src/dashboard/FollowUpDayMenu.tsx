@@ -1,4 +1,4 @@
-import { copy, type FollowUp, localInstant } from "@nextrole/shared";
+import { copy, type FollowUp, formatDayDate, localInstant } from "@nextrole/shared";
 import { AlarmClockIcon, ChevronRightIcon } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -17,19 +17,18 @@ const words = copy.dashboard.days;
 
 const chooseView = "day";
 
-const weekdayWords = (day: string) => localInstant(day).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-
 interface FollowUpDayMenuProps {
   write: RowWrite;
   action: string;
   label: string;
   tooltip: string;
   error: string;
+  submit: string;
   kept: FollowUp | null;
   onPick: (followUp: FollowUp) => Promise<unknown>;
 }
 
-export function FollowUpDayMenu({ write, action, label, tooltip, error, kept, onPick }: FollowUpDayMenuProps) {
+export function FollowUpDayMenu({ write, action, label, tooltip, error, submit, kept, onPick }: FollowUpDayMenuProps) {
   const [open, setOpen] = useState(false);
   const picked = useRef<FollowUp | null>(null);
   const today = useToday();
@@ -66,7 +65,7 @@ export function FollowUpDayMenu({ write, action, label, tooltip, error, kept, on
                 {dayChoices(today).map((choice) => (
                   <CommandItem key={choice.day} value={choice.day} onSelect={() => pick(choice.day)} className={pickerItem(touch)}>
                     <span className="min-w-0 flex-1 truncate">{choice.label}</span>
-                    <span className="shrink-0 text-menu-note text-faint">{weekdayWords(choice.day)}</span>
+                    <span className="shrink-0 text-menu-note text-faint">{formatDayDate(localInstant(choice.day).toISOString())}</span>
                   </CommandItem>
                 ))}
                 <CommandItem value={chooseView} {...subViewRow(chooseView)} onSelect={() => openView(chooseView)} className={pickerItem(touch)}>
@@ -79,8 +78,8 @@ export function FollowUpDayMenu({ write, action, label, tooltip, error, kept, on
         >
           {(_, back) => (
             <>
-              <SubViewHeader title={words.chooseDay} onBack={back} />
-              <ChooseDay start={dayAfter(today, 1)} onPick={pick} />
+              <SubViewHeader title={touch ? label : words.chooseDay} onBack={back} />
+              <ChooseDay start={dayAfter(today, 1)} submit={submit} onPick={pick} />
             </>
           )}
         </SubViews>
@@ -89,14 +88,14 @@ export function FollowUpDayMenu({ write, action, label, tooltip, error, kept, on
   );
 }
 
-function ChooseDay({ start, onPick }: { start: string; onPick: (day: string) => void }) {
+function ChooseDay({ start, submit, onPick }: { start: string; submit: string; onPick: (day: string) => void }) {
   const [day, setDay] = useState(start);
-  function submit(event: FormEvent) {
+  function send(event: FormEvent) {
     event.preventDefault();
     if (day !== "") onPick(day);
   }
   return (
-    <form onSubmit={submit} className="flex flex-col gap-buttons px-picker-item-x py-picker-item-y">
+    <form onSubmit={send} className="flex flex-col gap-buttons px-picker-item-x py-picker-item-y">
       <DateBox>
         <Input
           type="date"
@@ -109,7 +108,7 @@ function ChooseDay({ start, onPick }: { start: string; onPick: (day: string) => 
         />
       </DateBox>
       <Button type="submit" aria-disabled={day === "" || undefined}>
-        {words.set}
+        {submit}
       </Button>
     </form>
   );

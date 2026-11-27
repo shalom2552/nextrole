@@ -11,7 +11,7 @@ function daysToMonday(today: string): number {
   return (monday - weekday + 7) % 7 || 7;
 }
 
-export interface DayChoice {
+interface DayChoice {
   label: string;
   day: string;
 }

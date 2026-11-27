@@ -25,7 +25,7 @@ export function useRefetchAt(next: number | null, refetch: () => unknown) {
   }, [next]);
 }
 
-type TimedReadOptions<Data> = Pick<UseQueryOptions<Data, Error, Data, QueryKey>, "enabled" | "placeholderData">;
+type TimedReadOptions<Data> = Pick<UseQueryOptions<Data, Error, Data, QueryKey>, "enabled" | "placeholderData" | "select">;
 
 export function useQueryRefetchedAtNext<Data extends { next: string | null }>(queryKey: QueryKey, path: string, options: TimedReadOptions<Data> = {}) {
   const queryClient = useQueryClient();

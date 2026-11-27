@@ -1,6 +1,6 @@
 import type { FollowUp } from "../fields/follow-up.js";
 import type { WaitingState } from "../fixed-lists.js";
-import { type WaitingCause, type WaitingFacts, waitingCause, waitingNext, waitingState } from "../waiting.js";
+import { type WaitingCause, type WaitingFacts, waitingCause, waitingNext, waitingState, waitingThread } from "../waiting.js";
 
 export type WaitingSubjectType = "contacts" | "applications";
 
@@ -19,6 +19,7 @@ export interface WaitingNotice {
   id: string;
   state: NoticeState;
   cause: WaitingCause;
+  thread: string | null;
   followUp: FollowUp | null;
 }
 
@@ -55,7 +56,7 @@ export function waitingNotices(inputs: readonly WaitingInput[]): WaitingNotices 
   for (const { type, id, facts, followUp, nextPlanned } of inputs) {
     const state = waitingState(facts);
     const cause = waitingCause(facts, state);
-    if (cause) notices.push({ type, id, state: state as NoticeState, cause, followUp });
+    if (cause) notices.push({ type, id, state: state as NoticeState, cause, thread: waitingThread(facts), followUp });
     const changes = waitingNext(facts, nextPlanned);
     if (changes !== null && (next === null || changes < next)) next = changes;
   }

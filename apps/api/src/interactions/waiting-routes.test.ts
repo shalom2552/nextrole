@@ -113,8 +113,8 @@ test("answers the Follow-Ups due, the threads waiting on me and the quiet ones, 
       ],
       total: 1,
     },
-    waitingOnMe: { rows: [{ record: { type: "contacts", id: mia }, records: [{ type: "contacts", id: mia }], name: "Mia Owed", at: iso(21), detail: owed.values.title }], total: 1 },
-    quiet: { rows: [{ record: { type: "contacts", id: quinn }, records: [{ type: "contacts", id: quinn }], name: "Quinn Quiet", at: iso(10), detail: quiet.values.title }], total: 1 },
+    waitingOnMe: { rows: [{ record: { type: "contacts", id: mia }, records: [{ type: "contacts", id: mia }], name: "Mia Owed", at: iso(21), detail: owed.values.title, followUp: null }], total: 1 },
+    quiet: { rows: [{ record: { type: "contacts", id: quinn }, records: [{ type: "contacts", id: quinn }], name: "Quinn Quiet", at: iso(10), detail: quiet.values.title, followUp: null }], total: 1 },
   });
 });
 
@@ -142,6 +142,7 @@ test("a Contact and their Application on one message are one row that opens the 
         name: "Halcyon",
         at: iso(21),
         detail: message.values.title,
+        followUp: null,
       },
     ],
     total: 1,
@@ -156,7 +157,7 @@ test("when a Contact and their Application on one message are in different state
 
   const { states } = await waiting();
   expect(states.waitingOnMe).toEqual({
-    rows: [{ record: { type: "contacts", id: mia }, records: [{ type: "contacts", id: mia }], name: "Mia Schröder", at: iso(21), detail: message.values.title }],
+    rows: [{ record: { type: "contacts", id: mia }, records: [{ type: "contacts", id: mia }], name: "Mia Schröder", at: iso(21), detail: message.values.title, followUp: null }],
     total: 1,
   });
   expect(states.followUpDue).toEqual({
@@ -175,6 +176,28 @@ test("when a Contact and their Application on one message are in different state
   expect(states.quiet).toEqual(none);
 });
 
+test("a Contact and their Application on one message with equal due Follow-Ups are one row holding both; a different note or message keeps them apart", async () => {
+  const [mia, lena, noa] = [await contact("Mia Schröder"), await contact("Lena Hartmann"), await contact("Noa Cohen")];
+  const [halcyon, meridian] = [await application("Halcyon"), await application("Meridian")];
+  await log("incoming", iso(20), { contacts: [mia], applications: [halcyon.id] });
+  await log("incoming", iso(20), { contacts: [lena], applications: [meridian.id] });
+  await log("incoming", iso(19), { contacts: [noa] });
+  const set = async (type: string, id: string, note: string) => {
+    const response = await request("PATCH", `/api/entities/${type}/${id}`, followUp(iso(22), note));
+    expect(response.statusCode, response.body).toBe(200);
+  };
+  await set("contacts", mia, "Chase");
+  await set("applications", halcyon.id, "Chase");
+  await set("contacts", lena, "Chase");
+  await set("applications", meridian.id, "Ask");
+  await set("contacts", noa, "Chase");
+
+  const { followUpDue } = (await waiting()).states;
+  expect(followUpDue.total).toBe(4);
+  expect(followUpDue.rows.map((row) => row.records.map(({ id }) => id))).toEqual([[halcyon.id, mia], [lena], [meridian.id], [noa]]);
+  expect(followUpDue.rows[0]).toMatchObject({ record: { type: "applications", id: halcyon.id }, name: "Halcyon", at: iso(22), detail: "Chase" });
+});
+
 test("a Quiet thread counts from its last touch: a Stage move has no second line, a message is the second line", async () => {
   const moved = await application("Moved Co");
   await moveTo(moved.id, "Applied", iso(10));
@@ -182,8 +205,8 @@ test("a Quiet thread counts from its last touch: a Stage move has no second line
   const message = await log("outgoing", iso(12), { contacts: [quinn] });
 
   expect((await waiting()).states.quiet.rows).toEqual([
-    { record: { type: "applications", id: moved.id }, records: [{ type: "applications", id: moved.id }], name: "Moved Co", at: iso(10), detail: null },
-    { record: { type: "contacts", id: quinn }, records: [{ type: "contacts", id: quinn }], name: "Quinn Quiet", at: iso(12), detail: message.values.title },
+    { record: { type: "applications", id: moved.id }, records: [{ type: "applications", id: moved.id }], name: "Moved Co", at: iso(10), detail: null, followUp: null },
+    { record: { type: "contacts", id: quinn }, records: [{ type: "contacts", id: quinn }], name: "Quinn Quiet", at: iso(12), detail: message.values.title, followUp: null },
   ]);
 });
 

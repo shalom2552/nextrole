@@ -140,3 +140,9 @@ What is in force and why. How it is built: the code and docs/agents/development.
 - A Saved View Widget narrower than `--container-widget-table` draws phone rows on any device. (user, 2026-11-27)
 - Rejected: the web reading the full list and cutting it, as in D84.
 - Rejected: a second, database-side copy of the list function now, because two copies drift; moving it to the database is #101.
+
+## D86 A Widget row acts on every member of its thread in one write and one undo step; due rows of one thread with equal Follow-Ups are one row
+- Why: a reminder set from a merged row came back as two Follow-Ups Due rows, cleared by two Dones (#100).
+- The merge runs on the server in `sharedThreads`, so the cut and totals count rows as drawn; the bell keeps one item per record.
+- Rejected: writing only the opened record, because the other member then shows as a row of its own.
+- Rejected: merging due rows on the web, because the cut and totals would count records, not rows.

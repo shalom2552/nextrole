@@ -11,6 +11,7 @@ import { waitingPath } from "../../interactions/api";
 import { answerEmpty, noWaiting } from "../../notifications/fake-api";
 import { testId } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
+import { drawWidgetsWide } from "../fake-api";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import followUpsDue from "./follow-ups-due";
@@ -31,13 +32,18 @@ const application = (n: number, values: EntityRecord["values"]) => testRecord(n,
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 
+let narrowAgain = () => {};
+
 beforeEach(() => {
   vi.useFakeTimers({ now, toFake: ["Date"] });
+  narrowAgain = drawWidgetsWide();
 });
 
 const desktopWidth = window.innerWidth;
 
 afterEach(() => {
+  narrowAgain();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.innerWidth = desktopWidth;
@@ -160,6 +166,16 @@ test("on a phone how overdue goes on the second line before the note, so the nam
   for (const row of [maya, daniel]) expect(row.children).toHaveLength(1);
 });
 
+test("a Widget too narrow for the day words at the end draws phone rows on a computer too", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(320);
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5 * 24), "Send her the updated resume."))] }, [widget(1)]);
+  const box = await region();
+
+  const maya = await within(box).findByRole("link", { name: /Maya Collins/ });
+  expect([...(secondLine(maya)?.children ?? [])].map((part) => part.textContent)).toEqual([due.overdue(5), "·", "Send her the updated resume."]);
+  expect(maya.closest("li")?.hasAttribute("data-when-first")).toBe(true);
+});
+
 const showEach = [widget(1), widget(2, { show: 10 }), widget(3, { show: 20 })];
 
 const shownBoxes = async () => (await screen.findAllByRole("region", { name: words.title })) as [HTMLElement, HTMLElement, HTMLElement];
@@ -271,9 +287,9 @@ test("each row has Done and Push after its link, so Tab reaches the link and the
   await within(box).findByText("Maya Collins");
 
   const row = rowOf(box, "Maya Collins");
-  expect([...row.querySelectorAll("a, button")]).toEqual([within(row).getByRole("link"), doneButton(box, "Maya Collins"), pushButton(box, "Maya Collins")]);
-  expect(doneButton(box, "Maya Collins").closest("a")).toBeNull();
-  expect(pushButton(box, "Maya Collins").closest("a")).toBeNull();
+  const stops = [within(row).getByRole("link"), doneButton(box, "Maya Collins"), pushButton(box, "Maya Collins")];
+  expect([...row.querySelectorAll("a, button, [tabindex]")]).toEqual(stops);
+  expect(stops.map((stop) => [stop.tabIndex, stop.closest("[inert]"), stop === stops[0] || stop.closest("a") === null])).toEqual(stops.map(() => [0, null, true]));
 });
 
 test("Done clears the row's Follow-Up in one write, the row leaves at once, the next row takes its place, and the count is the server's total less one", async () => {
@@ -317,17 +333,38 @@ test("focus on a leaving row's Done moves to Done on the next row, else the prev
   expect(document.activeElement).toBe(box.querySelector("[data-slot=widget-body]"));
 });
 
-test("in flight the row is busy and its Done is aria-disabled, a second press sends nothing, and the link still opens the record", async () => {
+test("Done takes the row out on press, before the write answers, the count drops at once, and a second press sends nothing", async () => {
   let sent = 0;
-  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5)))] }, [widget(1)], undefined, () => {
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5))), contact(2, "Daniel Ross", followUp(at(-4)))] }, [widget(1)], undefined, () => {
+    sent += 1;
+    return held();
+  });
+  const box = await region();
+  await within(box).findByText("Daniel Ross");
+  const done = doneButton(box, "Maya Collins");
+
+  fireEvent.click(done);
+  fireEvent.click(done);
+
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Daniel Ross"]));
+  fireEvent.click(done);
+  expect(sent).toBe(1);
+});
+
+test("a press on a row whose write is out sends nothing, and the row says it is busy", async () => {
+  let sent = 0;
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(localMidnight(-3), null, false))] }, [widget(1)], undefined, () => {
     sent += 1;
     return held();
   });
   const box = await region();
   await within(box).findByText("Maya Collins");
 
-  fireEvent.click(doneButton(box, "Maya Collins"));
-  fireEvent.click(doneButton(box, "Maya Collins"));
+  fireEvent.click(pushButton(box, "Maya Collins"));
+  const menu = await dayMenu("Maya Collins");
+  fireEvent.click(within(menu).getByRole("option", { name: copy.dashboard.days.chooseDay }));
+  fireEvent.change(within(menu).getByLabelText(copy.dashboard.days.day), { target: { value: "2026-11-26" } });
+  fireEvent.click(within(menu).getByRole("button", { name: copy.dashboard.days.push }));
 
   const row = rowOf(box, "Maya Collins");
   await waitFor(() => expect(row.getAttribute("aria-busy")).toBe("true"));
@@ -337,19 +374,87 @@ test("in flight the row is busy and its Done is aria-disabled, a second press se
   expect(within(row).getByRole("link").getAttribute("href")).toBe(`/contacts/${testId(1)}`);
 });
 
-test("a failed Done leaves the row as it was and says what failed", async () => {
-  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5)))] }, [widget(1)], undefined, () =>
-    Response.json({ message: copy.common.unexpectedError }, { status: 500 }),
-  );
-  const box = await region();
-  await within(box).findByText("Maya Collins");
+const three = () => [contact(1, "Maya Collins", followUp(at(-5))), contact(2, "Daniel Ross", followUp(at(-4), "Ask about the offer")), contact(3, "Noa Cohen", followUp(at(-3)))];
 
-  fireEvent.click(doneButton(box, "Maya Collins"));
+test("a failed Done puts the row back where it was, with focus back on its Done, and says what failed", async () => {
+  renderWidgets({ contacts: three() }, [widget(1)], undefined, () => Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
+  const box = await region();
+  await within(box).findByText("Noa Cohen");
+
+  doneButton(box, "Daniel Ross").focus();
+  fireEvent.click(doneButton(box, "Daniel Ross"));
 
   expect(await screen.findByText(failedBecause(words.done.error, copy.common.unexpectedError))).toBeDefined();
-  const row = rowOf(box, "Maya Collins");
-  expect(row.hasAttribute("aria-busy")).toBe(false);
-  expect(doneButton(box, "Maya Collins").hasAttribute("aria-disabled")).toBe(false);
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Maya Collins", "Daniel Ross", "Noa Cohen"]));
+  expect(document.activeElement).toBe(doneButton(box, "Daniel Ross"));
+  expect(rowOf(box, "Daniel Ross").hasAttribute("aria-busy")).toBe(false);
+  expect(doneButton(box, "Daniel Ross").hasAttribute("aria-disabled")).toBe(false);
+});
+
+function serveUndo() {
+  const before = api.records.contacts ?? [];
+  const sent = globalThis.fetch;
+  const undone: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (!url.startsWith("/api/changes/")) return sent(url, init);
+    undone.push(url);
+    api.records.contacts = before;
+    return Response.json({ undone: { id: testId(99), label: words.title } });
+  });
+  return undone;
+}
+
+test("after the toast's Undo, focus lands on the same button of the row that came back", async () => {
+  renderWidgets({ contacts: three() }, [widget(1)]);
+  const box = await region();
+  await within(box).findByText("Noa Cohen");
+  const undone = serveUndo();
+
+  doneButton(box, "Daniel Ross").focus();
+  fireEvent.click(doneButton(box, "Daniel Ross"));
+  await waitFor(() => expect(document.activeElement).toBe(doneButton(box, "Noa Cohen")));
+  const undo = await screen.findByRole("button", { name: copy.app.undo.button });
+  undo.focus();
+  fireEvent.click(undo);
+
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Maya Collins", "Daniel Ross", "Noa Cohen"]));
+  await waitFor(() => expect(document.activeElement).toBe(doneButton(box, "Daniel Ross")));
+  expect(undone).toHaveLength(1);
+});
+
+test("after Ctrl+Z, focus lands on the same button of the row that came back", async () => {
+  renderWidgets({ contacts: three() }, [widget(1)]);
+  const box = await region();
+  await within(box).findByText("Noa Cohen");
+  const undone = serveUndo();
+
+  pushButton(box, "Maya Collins").focus();
+  fireEvent.click(pushButton(box, "Maya Collins"));
+  fireEvent.click(within(await dayMenu("Maya Collins")).getByRole("option", { name: new RegExp(`^${copy.dashboard.days.tomorrow}`) }));
+  await waitFor(() => expect(document.activeElement).toBe(pushButton(box, "Daniel Ross")));
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Maya Collins", "Daniel Ross", "Noa Cohen"]));
+  await waitFor(() => expect(document.activeElement).toBe(pushButton(box, "Maya Collins")));
+  expect(undone).toEqual(["/api/changes/undo-latest"]);
+});
+
+test("a held Enter or Space never presses the button the focus moved to: a repeated key does nothing on a row button", async () => {
+  renderWidgets({ contacts: three() }, [widget(1)]);
+  const box = await region();
+  await within(box).findByText("Noa Cohen");
+
+  doneButton(box, "Maya Collins").focus();
+  expect(fireEvent.keyDown(doneButton(box, "Maya Collins"), { key: "Enter" })).toBe(true);
+  fireEvent.click(doneButton(box, "Maya Collins"));
+  await waitFor(() => expect(document.activeElement).toBe(doneButton(box, "Daniel Ross")));
+
+  for (const key of ["Enter", " "]) {
+    expect(fireEvent.keyDown(doneButton(box, "Daniel Ross"), { key, repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(pushButton(box, "Daniel Ross"), { key, repeat: true })).toBe(false);
+  }
+  expect(fireEvent.keyDown(doneButton(box, "Daniel Ross"), { key: "Tab", repeat: true })).toBe(true);
+  expect(api.writes).toHaveLength(1);
 });
 
 test("Done toasts with Undo only where the record page's clear would: a lost time or note", async () => {
@@ -375,10 +480,9 @@ test("Push opens a day menu, and a day pushes the Follow-Up there in one write, 
 
   fireEvent.click(pushButton(box, "Maya Collins"));
   const menu = await dayMenu("Maya Collins");
-  const options = within(menu).getAllByRole("option");
-  const starts = [copy.dashboard.days.tomorrow, copy.dashboard.days.inDays(3), copy.dashboard.days.chooseDay];
-  expect(options.map((option, i) => option.textContent?.startsWith(starts[i] as string))).toEqual([true, true, true]);
-  fireEvent.click(options[0] as HTMLElement);
+  const day = (name: string) => within(menu).getByRole("option", { name: new RegExp(`^${name}`) });
+  expect(within(menu).getAllByRole("option")).toEqual([day(copy.dashboard.days.tomorrow), day(copy.dashboard.days.inDays(3)), day(copy.dashboard.days.chooseDay)]);
+  fireEvent.click(day(copy.dashboard.days.tomorrow));
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Daniel Ross"]));
   expect(api.writes).toEqual([
@@ -402,7 +506,7 @@ test("Choose Day pushes the Follow-Up to the day entered", async () => {
   const day = within(menu).getByLabelText(copy.dashboard.days.day);
   expect((day as HTMLInputElement).value).toBe("2026-11-28");
   fireEvent.change(day, { target: { value: "2026-12-09" } });
-  fireEvent.click(within(menu).getByRole("button", { name: copy.dashboard.days.set }));
+  fireEvent.click(within(menu).getByRole("button", { name: copy.dashboard.days.push }));
 
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(api.writes.map((write) => (write.body as { followUp: unknown }).followUp)).toEqual([{ at: localMidnightOf("2026-12-09"), timed: false, note: null }]);
@@ -432,7 +536,7 @@ test("a Push to a day already come keeps the row", async () => {
   const menu = await dayMenu("Maya Collins");
   fireEvent.click(within(menu).getByRole("option", { name: copy.dashboard.days.chooseDay }));
   fireEvent.change(within(menu).getByLabelText(copy.dashboard.days.day), { target: { value: "2026-11-26" } });
-  fireEvent.click(within(menu).getByRole("button", { name: copy.dashboard.days.set }));
+  fireEvent.click(within(menu).getByRole("button", { name: copy.dashboard.days.push }));
 
   await waitFor(() => expect(api.writes).toHaveLength(1));
   await waitFor(() => expect(within(box).getByText(due.overdue(1))).toBeDefined());

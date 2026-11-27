@@ -40,6 +40,7 @@ export default defineWidgetKind({
               tooltip={words.push.tooltip}
               label={words.push.label(row.name)}
               error={words.push.error}
+              submit={copy.dashboard.days.push}
               kept={row.followUp}
               onPick={(followUp) => setFollowUp({ row, followUp })}
             />

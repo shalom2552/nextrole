@@ -11,12 +11,13 @@ import {
   interactionType,
   type NoticeState,
   type RecentInteractions,
-  type WaitingRecord,
+  type RecordRef,
+  recordKey,
   type WaitingRow,
   type WaitingRows,
   type Written,
 } from "@nextrole/shared";
-import { type QueryClient, useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { entitiesKey } from "../api/keys";
@@ -24,6 +25,7 @@ import { type Created, cacheRecord, typeOfSlug, useKeepFollowUps } from "../enti
 import { losesTimeOrNote } from "../entities/fields/kinds";
 import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
 import { useUndoableMutation } from "../undo/undo";
+import { leaveRow, settleRow, useLeftOut } from "./leaving-rows";
 
 const timelineKey = (slug: string, id: string) => [...entitiesKey, slug, id, "interactions"];
 
@@ -51,39 +53,61 @@ export const waitingPath = "/api/waiting";
 const waitingKey = [...entitiesKey, "waiting"];
 
 export function useWaitingRows() {
-  return useQueryRefetchedAtNext<WaitingRows>(waitingKey, waitingPath);
+  return useQueryRefetchedAtNext<WaitingRows>(waitingKey, waitingPath, { select: useLeftOut() });
 }
 
-const sameRecord = (a: WaitingRow["record"], b: WaitingRow["record"]) => a.type === b.type && a.id === b.id;
-
-export function dropWaitingRow(queryClient: QueryClient, state: NoticeState, row: WaitingRow) {
+function dropWaitingRow(queryClient: QueryClient, state: NoticeState, row: WaitingRow) {
   queryClient.setQueryData<WaitingRows>(waitingKey, (data) => {
     const cut = data?.states[state];
     if (!data || !cut) return data;
-    const rows = cut.rows.filter((one) => !sameRecord(one.record, row.record));
+    const rows = cut.rows.filter((one) => recordKey(one.record) !== recordKey(row.record));
     if (rows.length === cut.rows.length) return data;
     return { ...data, states: { ...data.states, [state]: { rows, total: cut.total - 1 } } };
   });
 }
 
-export interface WaitingFollowUp {
+interface RowLeaving {
+  state: NoticeState;
+  row: WaitingRow;
+}
+
+async function rowWrite<Answer>(queryClient: QueryClient, { state, row }: RowLeaving, leaves: boolean, write: () => Promise<Answer>): Promise<Answer> {
+  if (leaves) leaveRow(queryClient, state, row);
+  try {
+    return await write();
+  } catch (error) {
+    if (leaves) settleRow(queryClient, state, row);
+    void queryClient.invalidateQueries({ queryKey: waitingKey });
+    throw error;
+  }
+}
+
+function hasLeft(queryClient: QueryClient, { state, row }: RowLeaving) {
+  dropWaitingRow(queryClient, state, row);
+  settleRow(queryClient, state, row);
+}
+
+interface WaitingFollowUp {
   row: WaitingRow;
   followUp: FollowUp | null;
 }
 
 const leavesState = (state: NoticeState, followUp: FollowUp | null) => state !== "followUpDue" || followUp === null || Date.parse(followUp.at) > Date.now();
 
-const losesOnRow = ({ row, followUp }: WaitingFollowUp) => losesTimeOrNote("followUp" in row ? row.followUp : null, followUp);
+const losesOnRow = ({ row, followUp }: WaitingFollowUp) => losesTimeOrNote(row.followUp, followUp);
 
 export function useWaitingFollowUp(state: NoticeState) {
+  const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: ({ row, followUp }: WaitingFollowUp) =>
-      apiRequest<Written<FollowUpWritten[]>>(followUpsPath, { method: "PATCH", body: { records: row.records, [followUpField.key]: followUp } }),
+      rowWrite(queryClient, { state, row }, leavesState(state, followUp), () =>
+        apiRequest<Written<FollowUpWritten[]>>(followUpsPath, { method: "PATCH", body: { records: row.records, [followUpField.key]: followUp } }),
+      ),
     undoable: losesOnRow,
     toastLabel: (set) => (losesOnRow(set) ? undefined : null),
-    cache: (queryClient, written, { row, followUp }) => {
-      for (const { type, record } of written) cacheRecord(queryClient, typeOfSlug(type), record, { [followUpField.key]: followUp });
-      if (leavesState(state, followUp)) dropWaitingRow(queryClient, state, row);
+    cache: (client, written, { row, followUp }) => {
+      for (const { type, record } of written) cacheRecord(client, typeOfSlug(type), record, { [followUpField.key]: followUp });
+      if (leavesState(state, followUp)) hasLeft(client, { state, row });
     },
     refetch: [entitiesKey],
   });
@@ -97,7 +121,7 @@ const linkedTimelines = (record: EntityRecord) =>
     return Array.isArray(ids) ? ids.map((id) => timelineKey(target, String(id))) : [];
   });
 
-export function linkingAll(records: readonly WaitingRecord[]): EntityValues {
+export function linkingAll(records: readonly RecordRef<string>[]): EntityValues {
   return Object.fromEntries(
     links.flatMap(({ key, target }) => {
       const ids = records.filter((record) => record.type === target).map((record) => record.id);
@@ -106,21 +130,25 @@ export function linkingAll(records: readonly WaitingRecord[]): EntityValues {
   );
 }
 
-export interface InteractionLog {
+interface InteractionLog {
   values: EntityValues;
-  leaves?: { state: NoticeState; row: WaitingRow };
+  leaves?: RowLeaving;
 }
 
 export function useLogInteraction() {
+  const queryClient = useQueryClient();
   return useUndoableMutation({
-    mutationFn: ({ values }: InteractionLog) => apiRequest<Created>(`/api/entities/${interactionType.slug}`, { method: "POST", body: values }),
+    mutationFn: ({ values, leaves }: InteractionLog) => {
+      const post = () => apiRequest<Created>(`/api/entities/${interactionType.slug}`, { method: "POST", body: values });
+      return leaves ? rowWrite(queryClient, leaves, true, post) : post();
+    },
     undoable: true,
     toastLabel: (_, record) => interactionLogged(record),
     errorToast: copy.records.interactions.logError,
-    cache: (queryClient, record, { leaves }) => {
-      cacheRecord(queryClient, interactionType, record);
-      for (const key of linkedTimelines(record)) putRow(queryClient, key, record, newestFirst);
-      if (leaves) dropWaitingRow(queryClient, leaves.state, leaves.row);
+    cache: (client, record, { leaves }) => {
+      cacheRecord(client, interactionType, record);
+      for (const key of linkedTimelines(record)) putRow(client, key, record, newestFirst);
+      if (leaves) hasLeft(client, leaves);
     },
     refetch: [entitiesKey],
     offer: useKeepFollowUps(),

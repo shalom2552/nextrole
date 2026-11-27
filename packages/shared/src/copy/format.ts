@@ -35,3 +35,5 @@ export const formatTime = (at: string) => new Date(at).toLocaleTimeString(undefi
 export const formatWeekday = (at: string) => new Date(at).toLocaleDateString(undefined, { weekday: "long" });
 
 export const formatMonthDay = (at: string) => new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+export const formatDayDate = (at: string) => new Date(at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });

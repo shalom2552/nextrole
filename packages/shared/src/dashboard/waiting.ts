@@ -1,19 +1,16 @@
 import type { FollowUp } from "../fields/follow-up.js";
 import type { NoticeState, WaitingList, WaitingSubjectType } from "../notifications/facts.js";
 import { sharedThreads } from "../notifications/kinds/shared-thread.js";
+import type { RecordRef } from "../registry.js";
 import { showMax } from "./show.js";
 
-export interface WaitingRecord {
-  type: WaitingSubjectType;
-  id: string;
-}
-
 export interface WaitingRow {
-  record: WaitingRecord;
-  records: readonly WaitingRecord[];
+  record: RecordRef<WaitingSubjectType>;
+  records: readonly RecordRef<WaitingSubjectType>[];
   name: string;
   at: string;
   detail: string | null;
+  followUp: FollowUp | null;
 }
 
 export interface DueRow extends WaitingRow {
@@ -37,12 +34,12 @@ function cut<Row extends WaitingRow>(rows: readonly Row[]): WaitingCut<Row> {
 }
 
 const dueRows = ({ subjects }: WaitingList): DueRow[] =>
-  subjects.flatMap(({ type, id, name, state, cause, followUp }) =>
-    state === "followUpDue" && followUp ? [{ record: { type, id }, records: [{ type, id }], name, at: cause.at, detail: followUp.note, followUp }] : [],
+  sharedThreads(subjects, "followUpDue").flatMap(({ cause, record, records, name, followUp }) =>
+    followUp ? [{ record, records, name, at: cause.at, detail: followUp.note, followUp }] : [],
   );
 
 const threadRows = ({ subjects, messages }: WaitingList, state: Exclude<NoticeState, "followUpDue">): WaitingRow[] =>
-  sharedThreads(subjects, state).map(({ thread, cause, record, records, name }) => ({ record, records, name, at: cause.at, detail: messages[thread] ?? null }));
+  sharedThreads(subjects, state).map(({ thread, cause, record, records, name }) => ({ record, records, name, at: cause.at, detail: messages[thread] ?? null, followUp: null }));
 
 export function waitingRows(list: WaitingList): WaitingRows {
   return {

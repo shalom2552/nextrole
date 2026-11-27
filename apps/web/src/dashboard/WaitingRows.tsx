@@ -1,4 +1,4 @@
-import { daysSince, type NoticeState, type WaitingRows as WaitingAnswer } from "@nextrole/shared";
+import { daysSince, type NoticeState, recordKey, type WaitingRow, type WaitingRows as WaitingAnswer } from "@nextrole/shared";
 import type { ReactNode } from "react";
 import { Loaded } from "../components/LoadError";
 import { useToday } from "../hooks/use-today";
@@ -14,7 +14,7 @@ export const sinceWords =
   (at, today) =>
     since(daysSince(at, today));
 
-export type WaitingRowOf<State extends NoticeState> = WaitingAnswer["states"][State]["rows"][number];
+type WaitingRowOf<State extends NoticeState> = WaitingAnswer["states"][State]["rows"][number];
 
 interface WaitingRowsProps<State extends NoticeState> {
   state: State;
@@ -24,7 +24,7 @@ interface WaitingRowsProps<State extends NoticeState> {
   actions?: (row: WaitingRowOf<State>, write: RowWrite) => ReactNode;
 }
 
-const rowKey = ({ record }: { record: { type: string; id: string } }) => `${record.type}:${record.id}`;
+const rowKey = ({ record }: WaitingRow) => recordKey(record);
 
 export function WaitingRows<State extends NoticeState>({ state, show, words, when, actions }: WaitingRowsProps<State>) {
   const query = useWaitingRows();

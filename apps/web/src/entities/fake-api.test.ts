@@ -1,4 +1,4 @@
-import { applicationType, changeLabel, contactType, dayMs, emptyEntityValues, type EntityRecord, type FollowUpWritten, followUpsPath, interactionType, organizationType } from "@nextrole/shared";
+import { applicationType, contactType, copy, dayMs, emptyEntityValues, type EntityRecord, type FollowUpWritten, followUpsPath, interactionType, organizationType } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
@@ -122,14 +122,17 @@ test("Follow-Ups set on a Contact and an Application at once are one change, and
   const set = await send(api, "PATCH", followUpsPath, { records, followUp });
   const again = await send(api, "PATCH", followUpsPath, { records, followUp });
   const refused = await send(api, "PATCH", followUpsPath, { records: [{ type: "organizations", id: acme.id }], followUp: null });
+  const badFollowUp = await send(api, "PATCH", followUpsPath, { records, followUp: { at: "soon", timed: false, note: null } });
 
   expect(set.body.data.map(({ type, record }: FollowUpWritten) => [type, record.id, record.values.followUp])).toEqual([
     ["contacts", lena.id, followUp],
     ["applications", halcyon.id, followUp],
   ]);
-  expect(set.body.change.label).toBe(changeLabel.followUpsSet(["contacts", "applications"], false));
+  expect(set.body.change.label).toBe(copy.changes.followUpWith(["Acme", "Lena Hartmann"], 0, "set"));
   expect(again.body.change).toBeNull();
-  expect(refused.status).toBe(400);
+  expect([refused.status, refused.body]).toEqual([400, { message: copy.server.followUps.noFollowUpError(copy.terms.organization) }]);
+  expect([badFollowUp.status, Object.keys(badFollowUp.body)]).toEqual([400, ["message", "errors"]]);
+  expect(Object.keys(badFollowUp.body.errors)).toEqual(["followUp"]);
   expect((await send(api, "GET", `/api/entities/applications/${halcyon.id}`)).body.values.followUp).toEqual(followUp);
 });
 

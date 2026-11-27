@@ -1,8 +1,10 @@
-import { article, capitalized, count, quote } from "./format.js";
+import { article, capitalized, count, list, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const hows = { added: "added", deleted: "deleted", changed: "changed", edited: "edited", reordered: "reordered" } as const;
 const moves = { undo: "undo", redo: "redo" } as const;
+const followUpHows = { done: "done", set: "set" } as const;
+const others = { one: "other", many: "others" };
 
 export const changes = {
   added: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} added`,
@@ -24,6 +26,8 @@ export const changes = {
   linked: (from: string, to: string) => `${quote(from)} added to ${quote(to)}`,
   unlinked: (from: string, to: string) => `${quote(from)} removed from ${quote(to)}`,
   linkChanged: (what: Noun, from: string, to: string) => `${capitalized(what.sentence.one)} of ${quote(from)} at ${quote(to)} changed`,
+  followUpWith: (names: readonly string[], rest: number, how: keyof typeof followUpHows) =>
+    `${capitalized(terms.followUp.sentence.one)} with ${list([...names.map(quote), ...(rest > 0 ? [count(rest, others)] : [])], "and")} ${followUpHows[how]}`,
   typeFields: (type: Noun) => `${capitalized(type.sentence.one)} ${terms.field.sentence.many}`,
 
   settingValue: { on: "on", off: "off", none: "none" },

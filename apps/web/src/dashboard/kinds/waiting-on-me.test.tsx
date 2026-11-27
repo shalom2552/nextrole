@@ -10,11 +10,13 @@ import { waitingPath } from "../../interactions/api";
 import { answerEmpty } from "../../notifications/fake-api";
 import { testId } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
+import { drawWidgetsWide } from "../fake-api";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import waitingOnMe from "./waiting-on-me";
 
 const words = copy.dashboard.kinds.waitingOnMe;
+let narrowAgain = () => {};
 const now = new Date(2026, 10, 27, 12);
 const daysAgo = (days: number) => new Date(now.getTime() - days * dayMs).toISOString();
 
@@ -31,11 +33,14 @@ const backend = application(10);
 
 beforeEach(() => {
   vi.useFakeTimers({ now, toFake: ["Date"] });
+  narrowAgain = drawWidgetsWide();
 });
 
 const desktopWidth = window.innerWidth;
 
 afterEach(() => {
+  narrowAgain();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.innerWidth = desktopWidth;
@@ -179,7 +184,7 @@ test("Follow Up Later on a merged row sets a Follow-Up on the Contact and the Ap
 
   fireEvent.click(later);
   const menu = await screen.findByRole("dialog", { name: words.later.label(name) });
-  fireEvent.click(within(menu).getAllByRole("option")[1] as HTMLElement);
+  fireEvent.click(within(menu).getByRole("option", { name: new RegExp(`^${copy.dashboard.days.inDays(3)}`) }));
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Daniel Ross"]));
   expect(api.writes).toEqual([
@@ -211,7 +216,7 @@ test("Log Reply logs one sent message linked to every member of the row, the row
   const box = await region();
   await waitFor(() => expect(rowTitles(box)).toHaveLength(2));
   const name = rowTitles(box)[0] as string;
-  const row = within(box).getAllByRole("listitem")[0] as HTMLElement;
+  const row = within(box).getByText(name).closest("li") as HTMLElement;
   const reply = within(box).getByRole("button", { name: words.log.label(name) });
   expect([...row.querySelectorAll("a, button")]).toEqual([within(row).getByRole("link"), reply, within(box).getByRole("button", { name: words.later.label(name) })]);
 

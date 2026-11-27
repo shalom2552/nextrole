@@ -1,9 +1,10 @@
-import { copy, type EntityType, entityTypeOf } from "@nextrole/shared";
-import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { copy, type EntityType, entityTypeOf, type RecordRef } from "@nextrole/shared";
+import { createContext, Fragment, type ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
+import { useReaches } from "../hooks/use-main-reaches";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
-import { canMove, enter, handFocus, type ListRow, leave, noMoves, nextRows, type RowMoves, resize, stopMoving } from "./row-motion";
+import { canMove, type Handoff, type ListRow, moveRows, noMoves, nextRows, type RowMoves, resize } from "./row-motion";
 import { WidgetEmpty } from "./WidgetEmpty";
 import { type RowWrite, useRowWrite, WidgetRowActions } from "./WidgetRowActions";
 
@@ -24,6 +25,10 @@ interface Tracked<Item> {
   moves: RowMoves;
 }
 
+const NarrowRows = createContext(false);
+
+export const useNarrowRows = () => useContext(NarrowRows);
+
 export function WidgetList<Item>({ items, rowKey, show, total = items.length, empty, adds, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
   const shown = items.slice(0, show);
   const keys = shown.map(rowKey).join("\n");
@@ -32,7 +37,11 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const handled = useRef(tracked.moves);
+  const handoffs = useRef(new Map<string, Handoff>());
   const last = useRef<{ empty: boolean; height: number } | null>(null);
+  const phone = useBelow("md");
+  const wide = useReaches(box, "--container-widget-rows");
+  const narrow = phone || !wide;
 
   useLayoutEffect(() => {
     const frame = box.current;
@@ -43,9 +52,15 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
     if (swapped && canMove(frame)) resize(frame, before.height);
     if (handled.current !== tracked.moves) {
       handled.current = tracked.moves;
-      move(tracked.rows, tracked.moves, list.current, frame, swapped, (key) =>
-        setTracked((now) => ({ ...now, rows: now.rows.filter((row) => !(row.leaving && row.key === key)) })),
-      );
+      moveRows({
+        rows: tracked.rows,
+        moves: tracked.moves,
+        list: list.current,
+        frame,
+        swapped,
+        handoffs: handoffs.current,
+        gone: (key) => setTracked((now) => ({ ...now, rows: now.rows.filter((row) => !(row.leaving && row.key === key)) })),
+      });
     }
     last.current = { empty: isEmpty, height: frame.getBoundingClientRect().height };
   }, [tracked]);
@@ -56,55 +71,17 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
       {tracked.rows.length === 0 ? (
         <WidgetEmpty title={empty.title} description={empty.description} adds={adds} />
       ) : (
-        <>
+        <NarrowRows.Provider value={narrow}>
           <ul ref={list} className="flex flex-col">
             {tracked.rows.map((row) => (
               <Fragment key={row.key}>{children(row.leaving ? row.item : (current.get(row.key) ?? row.item))}</Fragment>
             ))}
           </ul>
           {more && <WidgetMore shown={shown.length} total={total} more={more} />}
-        </>
+        </NarrowRows.Provider>
       )}
     </div>
   );
-}
-
-function move<Item>(rows: readonly ListRow<Item>[], moves: RowMoves, list: HTMLUListElement | null, frame: HTMLElement, swapped: boolean, gone: (key: string) => void) {
-  const elements = list ? [...list.children].filter((child): child is HTMLElement => child instanceof HTMLElement) : [];
-  const matched = elements.length === rows.length;
-  const at = (key: string) => (matched ? elements[rows.findIndex((row) => row.key === key)] : undefined);
-  const moving = matched && canMove(frame);
-  const allLeaving = rows.every((row) => row.leaving);
-  for (const key of moves.leaving) {
-    const element = at(key);
-    if (!element) {
-      gone(key);
-      continue;
-    }
-    const index = rows.findIndex((row) => row.key === key);
-    const staying = (from: number, step: number) => {
-      for (let i = from; i >= 0 && i < rows.length; i += step) if (!rows[i]?.leaving) return elements[i];
-      return undefined;
-    };
-    handFocus(element, [staying(index + 1, 1), staying(index - 1, -1)], frame.closest<HTMLElement>("[data-slot=widget-body]"));
-    element.inert = true;
-    element.dataset.leaving = "";
-    if (!moving) {
-      gone(key);
-      continue;
-    }
-    stopMoving(element);
-    leave(element, !allLeaving).addEventListener("finish", () => gone(key));
-  }
-  if (!moving) return;
-  for (const key of moves.entering) {
-    const element = at(key);
-    if (!element) continue;
-    stopMoving(element);
-    element.inert = false;
-    delete element.dataset.leaving;
-    enter(element, { expand: !swapped, afterLeave: moves.leaving.length > 0 });
-  }
 }
 
 interface WidgetMoreProps {
@@ -140,7 +117,7 @@ export function WidgetMoreSpace() {
 }
 
 export interface WidgetRecordRowProps {
-  record: { type: string; id: string };
+  record: RecordRef<string>;
   title: string;
   detail?: string | null;
   when: string;
@@ -149,11 +126,11 @@ export interface WidgetRecordRowProps {
 
 export function WidgetRecordRow({ record, title, detail, when, actions }: WidgetRecordRowProps) {
   const type = entityTypeOf(record.type);
-  const phone = useBelow("md");
+  const narrow = useNarrowRows();
   const write = useRowWrite();
   if (!type) return null;
-  const lines = phone ? { subtitle: when, note: detail || undefined } : { subtitle: detail || undefined, trailing: <RowWhen>{when}</RowWhen> };
-  const whenFirst = { "data-when-first": phone || undefined };
+  const lines = narrow ? { subtitle: when, note: detail || undefined } : { subtitle: detail || undefined, trailing: <RowWhen>{when}</RowWhen> };
+  const whenFirst = { "data-when-first": narrow || undefined };
   return (
     <LinkedRecordRow
       type={type}

@@ -1,5 +1,5 @@
 import { copy } from "@nextrole/shared";
-import { AlarmClockIcon, SendIcon } from "lucide-react";
+import { HourglassIcon, SendIcon } from "lucide-react";
 import { defineWidgetKind } from "../kind";
 import { showOption } from "../show";
 import { ThreadRows } from "../ThreadRows";
@@ -11,7 +11,7 @@ const when = sinceWords(words.since);
 
 export default defineWidgetKind({
   slug: "quiet",
-  icon: AlarmClockIcon,
+  icon: HourglassIcon,
   words,
   span: 1,
   several: false,

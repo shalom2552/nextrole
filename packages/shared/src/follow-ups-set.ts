@@ -4,17 +4,12 @@ import type { EntityRecord } from "./fields/entity-values.js";
 import { type FollowUp, followUpField } from "./fields/follow-up.js";
 import { parseFieldValue } from "./fields/values.js";
 import { isUuid } from "./ids.js";
-import { type FieldsResult, failFields, isRecord } from "./parse.js";
-import { type EntitySlug, entityTypes } from "./registry.js";
+import { type FieldsResult, fail, failFields, isRecord, ok, type ParseResult } from "./parse.js";
+import { type EntitySlug, entityTypeOf, entityTypes, type RecordRef, recordKey } from "./registry.js";
 
 export const followUpsPath = "/api/follow-ups";
 
 export const followUpTypes: readonly EntitySlug[] = entityTypes.flatMap((type) => (type.fields.some((field) => field.key === followUpField.key) ? [type.slug] : []));
-
-export interface RecordRef {
-  type: EntitySlug;
-  id: string;
-}
 
 export interface FollowUpsSet {
   records: RecordRef[];
@@ -26,15 +21,35 @@ export interface FollowUpWritten {
   record: EntityRecord;
 }
 
-const isFollowUpRef = (value: unknown): value is RecordRef => isRecord(value) && followUpTypes.includes(value.type as EntitySlug) && isUuid(value.id);
+const words = copy.server.followUps;
 
-export function parseFollowUpsSet(body: unknown): FieldsResult<FollowUpsSet> {
-  const records = isRecord(body) ? body.records : undefined;
-  if (!isRecord(body) || !Array.isArray(records) || !records.every(isFollowUpRef)) return { ok: false, message: copy.lists.bulk.idsError, errors: {} };
-  const unique = new Map(records.map(({ type, id }) => [`${type}/${id.toLowerCase()}`, { type, id: id.toLowerCase() }]));
-  if (unique.size === 0 || unique.size > bulkLimit) return { ok: false, message: copy.lists.bulk.limitError(bulkLimit), errors: {} };
+function parseRef(value: unknown): ParseResult<RecordRef> {
+  if (!isRecord(value) || typeof value.type !== "string" || typeof value.id !== "string") return fail(words.refError);
+  const type = entityTypeOf(value.type);
+  if (!type) return fail(copy.server.records.noTypeError(value.type));
+  if (!followUpTypes.includes(type.slug)) return fail(words.noFollowUpError(type.labels));
+  if (!isUuid(value.id)) return fail(words.idError(value.id));
+  return ok({ type: type.slug, id: value.id.toLowerCase() });
+}
+
+function parseRefs(body: Record<string, unknown>): ParseResult<RecordRef[]> {
+  if (!Array.isArray(body.records)) return fail(words.recordsError);
+  const unique = new Map<string, RecordRef>();
+  for (const value of body.records) {
+    const ref = parseRef(value);
+    if (!ref.ok) return ref;
+    unique.set(recordKey(ref.value), ref.value);
+  }
+  if (unique.size === 0 || unique.size > bulkLimit) return fail(copy.lists.bulk.limitError(bulkLimit));
+  return ok([...unique.values()]);
+}
+
+export function parseFollowUpsSet(body: unknown): FieldsResult<FollowUpsSet> | ParseResult<never> {
+  if (!isRecord(body)) return fail(words.recordsError);
+  const records = parseRefs(body);
+  if (!records.ok) return records;
   if (!Object.hasOwn(body, followUpField.key)) return failFields({ [followUpField.key]: copy.fields.followUp.shape(followUpField.label) });
   const followUp = parseFieldValue(followUpField, body[followUpField.key]);
   if (!followUp.ok) return failFields({ [followUpField.key]: followUp.message });
-  return { ok: true, value: { records: [...unique.values()], followUp: followUp.value as FollowUp | null } };
+  return { ok: true, value: { records: records.value, followUp: followUp.value as FollowUp | null } };
 }

@@ -73,7 +73,7 @@ async function bell(): Promise<NotificationList> {
   return response.json();
 }
 
-const followUpName = copy.terms.followUp.title.one;
+const { followUpWith } = copy.changes;
 const none = { rows: [], total: 0 };
 
 test("a reminder on a merged thread sets the Follow-Up of every member in one change, and the row leaves the list and the bell at once", async () => {
@@ -88,7 +88,7 @@ test("a reminder on a merged thread sets the Follow-Up of every member in one ch
 
   expect(response.statusCode, response.body).toBe(200);
   const { data, change } = response.json();
-  expect(change.label).toBe(copy.changes.editedCount(2, copy.terms.record));
+  expect(change.label).toBe(followUpWith(["Halcyon", "Mia Schröder"], 0, "set"));
   expect((data as FollowUpWritten[]).map(({ type, record }) => [type, record.id, record.values.followUp])).toEqual([
     ["contacts", mia.id, due(iso(26), "Chase the offer")],
     ["applications", halcyon.id, due(iso(26), "Chase the offer")],
@@ -112,14 +112,41 @@ test("undo by the change id restores every member and brings the row back", asyn
   expect(await waiting()).toEqual(before);
 });
 
-test("marking a due Follow-Up done clears it, names the record, and leaves Follow-Ups Due", async () => {
+test("once a merged row's Follow-Up comes due it is one Follow-Ups Due row, and one Done clears every member in one change that undo takes back", async () => {
+  const mia = await contact("Mia Schröder");
+  const halcyon = await application("Halcyon");
+  await log("incoming", iso(21), { contacts: [mia.id], applications: [halcyon.id] });
+  const [thread] = (await waiting()).states.waitingOnMe.rows;
+  await setFollowUps(thread?.records ?? [], due(iso(24, 9), "Chase the offer"));
+
+  clock = new Date(iso(24, 10));
+  const before = await waiting();
+  const [row] = before.states.followUpDue.rows;
+  expect(before.states.followUpDue.total).toBe(1);
+  expect(row?.records).toEqual([
+    { type: "applications", id: halcyon.id },
+    { type: "contacts", id: mia.id },
+  ]);
+  expect((await bell()).notifications).toHaveLength(2);
+
+  const done = await setFollowUps(row?.records ?? [], null);
+  expect(done.json().change.label).toBe(followUpWith(["Halcyon", "Mia Schröder"], 0, "done"));
+  expect((await waiting()).states.followUpDue).toEqual(none);
+  expect((await get("contacts", mia.id)).json().values.followUp).toBeNull();
+  expect((await get("applications", halcyon.id)).json().values.followUp).toBeNull();
+
+  expect((await request("POST", `/api/changes/${done.json().change.id}/undo`, {})).statusCode).toBe(200);
+  expect(await waiting()).toEqual(before);
+});
+
+test("marking a due Follow-Up done clears it, says it is done with the record, and leaves Follow-Ups Due", async () => {
   const dana = await contact("Dana Due", { followUp: due(iso(22), "Ask about the offer") });
   const [row] = (await waiting()).states.followUpDue.rows;
 
   const response = await setFollowUps(row?.records ?? [], null);
 
   expect(response.statusCode, response.body).toBe(200);
-  expect(response.json().change.label).toBe(copy.changes.changed(followUpName, "Dana Due"));
+  expect(response.json().change.label).toBe(followUpWith(["Dana Due"], 0, "done"));
   expect((await get("contacts", dana.id)).json().values.followUp).toBeNull();
   expect((await waiting()).states.followUpDue).toEqual(none);
   expect((await bell()).notifications).toEqual([]);
@@ -137,16 +164,16 @@ test("pushing a due Follow-Up to a later day keeps its time and note", async () 
   expect((await waiting()).states.followUpDue).toEqual(none);
 });
 
-test("clearing several says how many were cleared, by their type when they share one", async () => {
-  const [abe, bea] = [await contact("Abe", { followUp: due(iso(20)) }), await contact("Bea", { followUp: due(iso(21)) })];
+test("a change names its records in the order sent, and past three names the first and counts the others", async () => {
+  const [abe, bea, cy, di] = [await contact("Abe", { followUp: due(iso(20)) }), await contact("Bea", { followUp: due(iso(21)) }), await contact("Cy"), await contact("Di")];
   const halcyon = await application("Halcyon", { followUp: due(iso(22)) });
+  const ref = (type: string, id: string) => ({ type, id });
 
-  const contactsOnly = await setFollowUps([abe, bea].map(({ id }) => ({ type: "contacts", id })), null);
-  expect(contactsOnly.json().change.label).toBe(copy.changes.changedCount(followUpName, 2, copy.terms.contact, null));
+  const three = await setFollowUps([ref("applications", halcyon.id), ref("contacts", bea.id), ref("contacts", abe.id)], null);
+  expect(three.json().change.label).toBe(followUpWith(["Halcyon", "Bea", "Abe"], 0, "done"));
 
-  await request("POST", "/api/changes/undo-latest", {});
-  const mixed = await setFollowUps([{ type: "contacts", id: abe.id }, { type: "applications", id: halcyon.id }], null);
-  expect(mixed.json().change.label).toBe(copy.changes.changedCount(followUpName, 2, copy.terms.record, null));
+  const five = await setFollowUps([ref("contacts", cy.id), ref("contacts", abe.id), ref("contacts", bea.id), ref("contacts", di.id), ref("applications", halcyon.id)], due(iso(26)));
+  expect(five.json().change.label).toBe(followUpWith(["Cy"], 4, "set"));
 });
 
 test("a Follow-Up already as sent writes no change", async () => {
@@ -166,32 +193,35 @@ test("a record deleted since is skipped, and a set where every record is gone wr
   const some = await setFollowUps([{ type: "applications", id: gone }, { type: "contacts", id: dana.id.toUpperCase() }, { type: "contacts", id: dana.id }], due(iso(26)));
   expect(some.statusCode, some.body).toBe(200);
   expect(some.json().data.map(({ type, record }: FollowUpWritten) => [type, record.id])).toEqual([["contacts", dana.id]]);
-  expect(some.json().change.label).toBe(copy.changes.changed(followUpName, "Dana Due"));
+  expect(some.json().change.label).toBe(followUpWith(["Dana Due"], 0, "set"));
 
   const all = await setFollowUps([{ type: "contacts", id: gone }], due(iso(26)));
   expect(all.statusCode, all.body).toBe(200);
   expect(all.json()).toEqual({ data: [], change: null });
 });
 
-test("refuses records that are not Contacts or Applications by ID, none, too many, and a Follow-Up that is missing or malformed", async () => {
+test("each refusal names what was wrong: no list, an entry with no type or ID, an unknown type, a type with no Follow-Up, a bad ID, none or too many, a Follow-Up missing or malformed", async () => {
   const dana = await contact("Dana Due");
   const ref = { type: "contacts", id: dana.id };
-  const ids = copy.lists.bulk.idsError;
+  const words = copy.server.followUps;
   const limit = copy.lists.bulk.limitError(bulkLimit);
-  const cases: [object, string][] = [
-    [{ followUp: null }, ids],
-    [{ records: ref, followUp: null }, ids],
-    [{ records: [{ type: "contacts", id: "nope" }], followUp: null }, ids],
-    [{ records: [{ type: "organizations", id: dana.id }], followUp: null }, ids],
-    [{ records: [{ type: "interactions", id: dana.id }], followUp: null }, ids],
-    [{ records: [{ id: dana.id }], followUp: null }, ids],
+  const cases: [unknown, string][] = [
+    [[ref], words.recordsError],
+    [{ followUp: null }, words.recordsError],
+    [{ records: ref, followUp: null }, words.recordsError],
+    [{ records: [{ id: dana.id }], followUp: null }, words.refError],
+    [{ records: ["nope"], followUp: null }, words.refError],
+    [{ records: [{ type: "boats", id: dana.id }], followUp: null }, copy.server.records.noTypeError("boats")],
+    [{ records: [{ type: "organizations", id: dana.id }], followUp: null }, words.noFollowUpError(copy.terms.organization)],
+    [{ records: [{ type: "interactions", id: dana.id }], followUp: null }, words.noFollowUpError(copy.terms.interaction)],
+    [{ records: [{ type: "contacts", id: "nope" }], followUp: null }, words.idError("nope")],
     [{ records: [], followUp: null }, limit],
     [{ records: Array.from({ length: bulkLimit + 1 }, () => ({ type: "contacts", id: randomUUID() })), followUp: null }, limit],
   ];
   for (const [payload, message] of cases) {
-    const response = await request("PATCH", followUpsPath, payload);
+    const response = await request("PATCH", followUpsPath, payload as object);
     expect(response.statusCode, JSON.stringify(payload).slice(0, 80)).toBe(400);
-    expect(response.json().message).toBe(message);
+    expect(response.json(), JSON.stringify(payload).slice(0, 80)).toEqual({ message });
   }
 
   for (const payload of [{ records: [ref] }, { records: [ref], followUp: { at: "soon", timed: false, note: null } }, { records: [ref], followUp: { at: null, timed: false, note: "x" } }]) {

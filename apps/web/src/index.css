@@ -306,6 +306,7 @@
     --container-dashboard-two: 36rem;
     --container-dashboard-three: 60rem;
     --container-widget-table: 30rem;
+    --container-widget-rows: 30rem;
     --spacing-record-main: 56rem;
     --spacing-record-panel: 20rem;
     --spacing-record-panel-x: 1.125rem;
@@ -718,7 +719,8 @@
     border-color: var(--rule-strong);
     box-shadow: var(--shadow-kanban-card);
 }
-:is(button, a)[data-variant][data-size][data-edit-control][aria-disabled="true"] {
+:is(button, a)[data-variant][data-size][data-edit-control][aria-disabled="true"],
+[data-slot="widget-body"][inert] :is(button, a)[data-variant][data-size] {
     --button-tint: transparent;
     color: var(--muted-foreground);
     opacity: var(--opacity-disabled);
@@ -1959,7 +1961,7 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
     --row-fill: var(--muted);
 }
 [data-slot="card-row"] > a:any-link {
-    transition-property: color, background-color, opacity;
+    transition-property: color, background-color;
     transition-duration: var(--duration-quick);
     transition-timing-function: var(--ease-out);
 }
@@ -1979,7 +1981,6 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
 }
 [data-slot="widget-row-actions"] {
     gap: var(--spacing-rows);
-    transition: opacity var(--duration-quick) var(--ease-out);
     @variant max-md {
         gap: calc(var(--spacing-button-hit) - var(--spacing-control-sm));
     }

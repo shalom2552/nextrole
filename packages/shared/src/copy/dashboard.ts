@@ -43,7 +43,7 @@ export const dashboard = {
         error: `Couldn’t mark the ${followUp.sentence.one} as done.`,
       },
       push: {
-        tooltip: "Push",
+        tooltip: "Push to a Later Day",
         label: (name: string) => `Push ${followUp.title.one} with ${name}`,
         error: `Couldn’t push the ${followUp.sentence.one}.`,
       },
@@ -141,6 +141,7 @@ export const dashboard = {
     chooseDay: "Choose Day",
     day: "Day",
     set: `Set ${followUp.title.one}`,
+    push: `Push ${followUp.title.one}`,
   },
 
   more: (shown: number, total: number) => `Showing ${shown} of ${total}.`,

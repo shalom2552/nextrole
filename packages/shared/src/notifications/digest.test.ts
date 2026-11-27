@@ -13,6 +13,7 @@ const due = (id: string): WaitingSubject => ({
   name: "Lena Hartmann",
   state: "followUpDue",
   cause: { at: "2026-10-20T09:00:00.000Z", interaction: null },
+  thread: null,
   followUp: null,
 });
 

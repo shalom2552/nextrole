@@ -1,4 +1,4 @@
-import type { NoticeState } from "@nextrole/shared";
+import { copy, type NoticeState } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { linkingAll, useLogInteraction, useWaitingFollowUp } from "../interactions/api";
 import { FollowUpDayMenu } from "./FollowUpDayMenu";
@@ -45,7 +45,8 @@ export function ThreadRows({ state, show, words, when, logIcon }: ThreadRowsProp
             tooltip={words.later.tooltip}
             label={words.later.label(row.name)}
             error={words.later.error}
-            kept={null}
+            submit={copy.dashboard.days.set}
+            kept={row.followUp}
             onPick={(followUp) => setFollowUp({ row, followUp })}
           />
         </>

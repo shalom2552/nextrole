@@ -44,7 +44,7 @@ interface RowActionButtonProps extends Omit<ComponentProps<typeof IconButton>, "
   onPress?: () => void;
 }
 
-export function RowActionButton({ write, action, label, tooltip, icon, onPress, onClick, ...props }: RowActionButtonProps) {
+export function RowActionButton({ write, action, label, tooltip, icon, onPress, onClick, onKeyDown, ...props }: RowActionButtonProps) {
   return (
     <IconButton
       {...props}
@@ -53,6 +53,10 @@ export function RowActionButton({ write, action, label, tooltip, icon, onPress, 
       icon={icon}
       data-row-action={action}
       aria-disabled={write.busy || undefined}
+      onKeyDown={(event) => {
+        if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+        onKeyDown?.(event);
+      }}
       onClick={(event) => {
         if (write.busy) return;
         onClick?.(event);

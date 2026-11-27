@@ -68,6 +68,7 @@ import {
   settingDefaults,
   type StoredDashboard,
   subjectName,
+  recordKey,
   type ThreadOutlook,
   type WaitingFacts,
   type WaitingInput,
@@ -374,14 +375,15 @@ function waitingInputIn(world: RecordsAndLists, slug: WaitingSubjectType, record
   return { type: slug, id: record.id, facts: waitingFactsIn(world, slug, record, now), followUp: readFollowUp(record.values[followUpField.key]), nextPlanned: threadOf(world, slug, record.id).nextPlanned };
 }
 
+function identityIn(world: RecordsAndLists, slug: string, record: EntityRecord) {
+  const type = entityTypeOf(slug) as EntityType;
+  return { title: titleIn(world, type, record), oneLine: oneLineIn(world, type, record) };
+}
+
 function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFacts {
   const inputs = waitingTypes.flatMap((slug) => (world.records[slug] ?? []).map((record) => waitingInputIn(world, slug, record, now)));
   const { notices, next } = waitingNotices(inputs);
-  const named = (slug: string, id: string) => {
-    const type = entityTypeOf(slug) as EntityType;
-    const record = (world.records[slug] ?? []).find((candidate) => candidate.id === id) as EntityRecord;
-    return { title: titleIn(world, type, record), oneLine: oneLineIn(world, type, record) };
-  };
+  const named = (slug: string, id: string) => identityIn(world, slug, (world.records[slug] ?? []).find((candidate) => candidate.id === id) as EntityRecord);
   const interactions = world.records[interactionType.slug] ?? [];
   return {
     waiting: {
@@ -518,7 +520,7 @@ function bulkSet(api: FakeEntitiesApi, type: EntityType, { ids, values: body }: 
 
 function followUpsRoute(api: FakeEntitiesApi, body: unknown, changeId: () => string): Response {
   const parsed = parseFollowUpsSet(body);
-  if (!parsed.ok) return Response.json({ message: parsed.message, errors: parsed.errors }, { status: 400 });
+  if (!parsed.ok) return Response.json("errors" in parsed ? { message: parsed.message, errors: parsed.errors } : { message: parsed.message }, { status: 400 });
   const { records, followUp } = parsed.value;
   const written: FollowUpWritten[] = [];
   let changed = false;
@@ -534,12 +536,10 @@ function followUpsRoute(api: FakeEntitiesApi, body: unknown, changeId: () => str
       return updated;
     });
   }
-  const [only] = written;
-  const onlyName = written.length === 1 && only ? oneLineIn(api, entityTypeOf(only.type) as EntityType, only.record) : undefined;
+  const names = new Map(written.map(({ type, record }) => [recordKey({ type, id: record.id }), subjectName(type as WaitingSubjectType, identityIn(api, type, record))]));
   const label = changeLabel.followUpsSet(
-    written.map(({ type }) => type),
+    records.flatMap((ref) => names.get(recordKey(ref)) ?? []),
     followUp === null,
-    onlyName,
   );
   return Response.json({ data: written, change: changed ? { id: changeId(), label } : null });
 }

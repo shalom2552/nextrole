@@ -6,15 +6,15 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 
 ## Radix, cmdk, drag, sheets, editor
 
-- A dialog opened from state sends focus to `body` on close: `useReturnFocus` reads the opener from the press.
+- On close a dialog opened from state focuses `body` (`useReturnFocus` reads the opener from the press), and a menu or dialog focuses its trigger even when gone (the bulk bar waits a tick).
 - Focus moved from a menu item's `onSelect` loses to the menu's trap: open the next thing from `onCloseAutoFocus` (`afterClose`).
-- A closing menu or dialog focuses its trigger even when it is gone, so the bulk bar waits a tick before focusing.
 - Build pickers on `PickerSurface`: it fixes Tab out of a portaled popover and cmdk lists that hear no arrows.
 - cmdk forces `tabIndex` -1 on its list, so `PickerList` sets it by hand: with no Search box the list is the Tab stop after the picker's controls.
 - `PickerSurface` keeps a popover below its trigger while there is room: Radix flips it over what it picks for.
 - Radix closes a popover on the `document` click, after the page's handlers ran: `useOutsidePressOnlyCloses` swallows that click.
 - Radix modals set `pointer-events: none` on `body`: a toast over a sheet needs `pointer-events-auto`.
 - Radix closes on Escape from a `document` capture listener, so `SubViews` goes back a view from a `window` one.
+- A `SubViews` sheet shows its list again while it closes (history unwinds through `useBackCloses`), so a quick second tap picks a list item: `FollowUpDayMenu` takes the first pick only.
 - Dashboard edit mode's Escape listens in `window` capture, before Radix, so it still sees an open menu and leaves it alone (`useEscapeLeaves`).
 - Sonner refocuses what had focus before the toaster when focus leaves it, so focus moved off a toast's Undo needs a second try (`focusPastToast`).
 - Radix Tabs switches on mousedown, which fights pressing the current tab for its menu: view tabs are hand-built.

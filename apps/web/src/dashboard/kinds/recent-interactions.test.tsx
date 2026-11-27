@@ -12,11 +12,13 @@ import { recentInteractionsPath, useLogInteraction } from "../../interactions/ap
 import { answerEmpty } from "../../notifications/fake-api";
 import { testId, testPalette } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
+import { drawWidgetsWide } from "../fake-api";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import recentInteractions from "./recent-interactions";
 
 const words = copy.dashboard.kinds.recentInteractions;
+let narrowAgain = () => {};
 const made = copy.records.interactions.name;
 const now = new Date(2026, 10, 27, 12);
 const ago = (days: number) => new Date(now.getTime() - days * dayMs).toISOString();
@@ -32,10 +34,13 @@ const desktopWidth = window.innerWidth;
 let api: ReturnType<typeof fakeEntitiesApi>;
 
 beforeEach(() => {
+  narrowAgain = drawWidgetsWide();
   vi.useFakeTimers({ now, toFake: ["Date"] });
 });
 
 afterEach(() => {
+  narrowAgain();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.innerWidth = desktopWidth;

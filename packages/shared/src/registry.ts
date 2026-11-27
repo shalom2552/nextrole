@@ -10,6 +10,13 @@ export type EntitySlug = EntitySlugOf<typeof entityTypes>;
 
 export type EntityParts<Part, Slug extends string = EntitySlug> = { readonly [S in Slug]: Part };
 
+export interface RecordRef<Slug extends string = EntitySlug> {
+  type: Slug;
+  id: string;
+}
+
+export const recordKey = ({ type, id }: RecordRef<string>) => `${type}:${id}`;
+
 export function entityTypeOf(slug: unknown): (typeof entityTypes)[number] | undefined {
   return entityTypes.find((type) => type.slug === slug);
 }

@@ -19,6 +19,7 @@ const sentNote = "0192f0a0-0000-7000-8000-000000000102";
 
 const subject = (subject: Partial<WaitingSubject> & Pick<WaitingSubject, "type" | "id" | "name" | "state">): WaitingSubject => ({
   cause: { at: "2026-11-20T09:00:00.000Z", interaction: null },
+  thread: null,
   followUp: null,
   ...subject,
 });
@@ -219,7 +220,7 @@ describe("waiting notices", () => {
       { type: "contacts", id: lena, facts: { now, quietDays: 7, followUp: null, ...thread("outgoing", "2026-11-20T09:00:00.000Z") }, followUp: null, nextPlanned: null },
       { type: "contacts", id: halcyon, facts: { now, quietDays: 7, followUp: null, last: null, planned: true }, followUp: null, nextPlanned: "2026-11-24T10:00:00.000Z" },
     ]);
-    expect(notices).toEqual([{ type: "contacts", id: mia, state: "waitingOnMe", cause: { at: "2026-11-21T09:00:00.000Z", interaction: message }, followUp: null }]);
+    expect(notices).toEqual([{ type: "contacts", id: mia, state: "waitingOnMe", cause: { at: "2026-11-21T09:00:00.000Z", interaction: message }, thread: message, followUp: null }]);
     expect(next).toBe("2026-11-24T09:59:00.000Z");
   });
 });

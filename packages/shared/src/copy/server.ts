@@ -62,6 +62,13 @@ export const server = {
     showError: `Name show as ${joined(showChoices.map(String), "or")}.`,
   },
 
+  followUps: {
+    recordsError: `Name the ${record.sentence.many} as a list.`,
+    refError: `Name each ${record.sentence.one} by its type and ID.`,
+    noFollowUpError: (type: Noun) => `${capitalized(type.sentence.many)} have no ${terms.followUp.sentence.one}.`,
+    idError: (id: string) => `${quote(id)} isn’t ${article(record.sentence.one)} ${record.sentence.one} ID.`,
+  },
+
   mentions: { toError: `Name the ${record.sentence.one} by its ID to list its mentions.` },
 
   optionLists: {

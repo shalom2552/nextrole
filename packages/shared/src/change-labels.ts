@@ -4,12 +4,11 @@ import { readDashboard, type StoredDashboard, type Widget } from "./dashboard/la
 import { parseWidgetOptions, widgetViewId } from "./dashboard/options.js";
 import { type ViewNames, widgetLabelName, widgetNames } from "./dashboard/title.js";
 import { type CustomFieldDefinition, customFieldKindLabels, customFieldSettingLabels, type ListChoice } from "./fields/custom-fields.js";
-import { followUpField } from "./fields/follow-up.js";
 import type { Option, OptionListDefinition, OptionListSave } from "./option-lists/definition.js";
 import { isBuiltInList, optionLists } from "./option-lists/registry.js";
 import type { UserOptionList, UserOptionListPatch } from "./option-lists/user-lists.js";
 import { isRecord, own } from "./parse.js";
-import { type EntitySlug, entityTypeOf } from "./registry.js";
+import { entityTypeOf } from "./registry.js";
 
 export interface LabelName {
   text: string;
@@ -55,13 +54,11 @@ function listPatched(list: UserOptionList, patch: UserOptionListPatch): string {
   return changeLabel.edited(copy.terms.list, list.title);
 }
 
-function followUpsSet(written: readonly EntitySlug[], cleared: boolean, onlyName?: string): string {
-  const what = { text: followUpField.label, user: false };
-  if (written.length === 1 && onlyName !== undefined) return changeLabel.changed(what, onlyName);
-  const [first] = written;
-  const shared = first !== undefined && written.every((slug) => slug === first) ? entityTypeOf(first) : undefined;
-  const things = shared?.labels ?? copy.terms.record;
-  return cleared ? changeLabel.changedCount(what, written.length, things, null) : changeLabel.editedCount(written.length, things);
+const namedUpTo = 3;
+
+function followUpsSet(names: readonly string[], cleared: boolean): string {
+  const shown = names.length > namedUpTo ? names.slice(0, 1) : names;
+  return changes.followUpWith(shown, names.length - shown.length, cleared ? "done" : "set");
 }
 
 function fieldPatched(current: CustomFieldDefinition<ListChoice>, next: CustomFieldDefinition<ListChoice>, userListTitle: (id: string) => string | undefined): string {

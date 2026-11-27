@@ -61,6 +61,8 @@ export function waitingState(facts: WaitingFacts): WaitingState | null {
   return !planned && now.getTime() > quietAt(touch.at, quietDays) ? "quiet" : "waitingOnThem";
 }
 
+export const waitingThread = (facts: WaitingFacts): string | null => touchOf(facts).touch?.interaction ?? null;
+
 export interface WaitingCause {
   at: string;
   interaction: string | null;
