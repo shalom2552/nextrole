@@ -139,6 +139,7 @@ await measure("GET /api/search", "picker, 'an', all types", get("/api/search?q=a
 await measure("GET /api/search", "'labs', contacts, page 2", get("/api/search?q=labs&types=organizations%2Ccontacts%2Capplications&limit=20&offset=20"));
 const notificationPath = "/api/notifications?timeZone=UTC";
 await measure("GET /api/notifications", "", get(notificationPath));
+await measure("GET /api/waiting", "", get("/api/waiting"));
 const firstNotification = (await ok("GET", notificationPath)).notifications[0];
 await measure("POST /api/notifications/state", "mark one read", (i) =>
   request("POST", "/api/notifications/state", { timeZone: "UTC", items: [{ key: firstNotification.key, cause: firstNotification.cause }], read: i % 2 === 0 }),

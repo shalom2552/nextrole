@@ -27,6 +27,8 @@ import { linksTo, sweepsOf } from "./entities/sweeps.js";
 import { createFieldStores } from "./field-stores.js";
 import { clearFollowUpsOnLog } from "./interactions/follow-ups.js";
 import { timelineRoutes } from "./interactions/routes.js";
+import { waitingList } from "./interactions/waiting-list.js";
+import { waitingRoutes } from "./interactions/waiting-routes.js";
 import { createSubtitles } from "./entities/subtitles.js";
 import { type LinkRegistration, linkRegistrations } from "./links/parts.js";
 import { linkRoutes } from "./links/routes.js";
@@ -122,7 +124,9 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   for (const store of links) app.register(linkRoutes(database.db, store, journal));
   app.register(mentionRoutes(database.db, createMentionStore(entities, relations, createSubtitles({ lists: apiOptionListParts }))));
   app.register(searchRoutes(database.db, createSearchStore(entityParts, { lists: apiOptionListParts })));
-  const facts = notificationFacts({ entities: parts.entities, stores: entities, settings: settings.read });
+  const waiting = waitingList({ entities: parts.entities, stores: entities });
+  app.register(waitingRoutes(database.db, waiting, settings.read, now));
+  const facts = notificationFacts({ entities: parts.entities, waiting, settings: settings.read });
   app.register(notificationRoutes(database.db, createNotificationStore(facts, now)));
 
   return app;

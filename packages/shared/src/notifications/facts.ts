@@ -38,12 +38,14 @@ export interface PlannedInteraction {
   updatedAt: string;
 }
 
+export interface WaitingList {
+  subjects: readonly WaitingSubject[];
+  messages: Readonly<Record<string, string>>;
+  next: string | null;
+}
+
 export interface NotificationFacts {
-  waiting: {
-    subjects: readonly WaitingSubject[];
-    messages: Readonly<Record<string, string>>;
-    next: string | null;
-  };
+  waiting: WaitingList;
   planned: readonly PlannedInteraction[];
 }
 
@@ -60,8 +62,6 @@ export function waitingNotices(inputs: readonly WaitingInput[]): WaitingNotices 
   return { notices, next };
 }
 
-export const messageIds = (notices: readonly WaitingNotice[]) => [
-  ...new Set(notices.flatMap(({ state, cause }) => (state === "waitingOnMe" && cause.interaction ? [cause.interaction] : []))),
-];
+export const messageIds = (notices: readonly WaitingNotice[]) => [...new Set(notices.flatMap(({ cause }) => (cause.interaction ? [cause.interaction] : [])))];
 
 export const subjectName = (type: WaitingSubjectType, record: { title: string; oneLine: string }) => (type === "contacts" ? record.title : record.oneLine);
