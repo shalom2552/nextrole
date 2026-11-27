@@ -1,5 +1,6 @@
 import { type RichTextDoc, richTextExtensions } from "@nextrole/shared";
 import type Mention from "@tiptap/extension-mention";
+import { Extension } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import { useEffect, useRef } from "react";
@@ -19,6 +20,7 @@ interface RichTextEditorProps {
   recordId?: string;
   invalid?: boolean;
   describedBy?: string;
+  mentions?: boolean;
 }
 
 function contentAttributes(label: string, invalid: boolean, describedBy: string | undefined): Record<string, string> {
@@ -32,9 +34,15 @@ function contentAttributes(label: string, invalid: boolean, describedBy: string 
   };
 }
 
-function webExtensions(recordId: () => string | undefined) {
+const saveKey = Extension.create({
+  name: "saveKey",
+  priority: 1000,
+  addKeyboardShortcuts: () => ({ "Mod-Enter": () => true }),
+});
+
+function webExtensions(recordId: () => string | undefined, mentions: boolean) {
   return richTextExtensions.map((extension) =>
-    extension.name === "mention"
+    mentions && extension.name === "mention"
       ? (extension as typeof Mention)
           .extend({
             addNodeView() {
@@ -46,14 +54,14 @@ function webExtensions(recordId: () => string | undefined) {
   );
 }
 
-export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy }: RichTextEditorProps) {
+export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, mentions = true }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const recordIdRef = useRef(recordId);
   recordIdRef.current = recordId;
 
   const editor = useEditor({
-    extensions: [...webExtensions(() => recordIdRef.current), Placeholder.configure({ placeholder })],
+    extensions: [...webExtensions(() => recordIdRef.current, mentions), saveKey, Placeholder.configure({ placeholder })],
     content: value,
     editorProps: { attributes: contentAttributes(label, invalid, describedBy) },
     onUpdate: ({ editor }) => onChangeRef.current(editor.isEmpty ? null : editor.getJSON()),

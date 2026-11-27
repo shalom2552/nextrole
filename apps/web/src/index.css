@@ -496,6 +496,8 @@
     --radius-rich-code: 0.25rem;
     --spacing-toolbar: 0.25rem;
     --spacing-toolbar-gap: 0.125rem;
+    --spacing-note-toolbar: calc(2rem + 2 * var(--spacing-toolbar) + var(--spacing-hairline));
+    --spacing-note: calc(4lh + var(--spacing-rich-text-y) + var(--spacing-note-toolbar));
 
     --duration-quick: 120ms;
     --duration-surface: 200ms;
@@ -609,6 +611,50 @@
 [data-slot="dashboard-widget"][data-editing] > [data-slot="card"] {
     border-style: dashed;
     border-color: var(--rule-strong);
+}
+[data-slot="dashboard-widget"] > [data-slot="card"] {
+    transition-property: border-color, box-shadow, background-color;
+    transition-duration: var(--duration-quick);
+    transition-timing-function: var(--ease-out);
+}
+[data-slot="card"][data-tint] {
+    --card-fill: color-mix(in oklab, var(--option-color) var(--card-tint), var(--card));
+    background-color: var(--card-fill);
+    border-color: color-mix(in oklab, var(--option-color) var(--card-tint-edge), var(--border));
+}
+[data-slot="card"][data-tint] [data-slot="card-icon"] {
+    color: color-mix(in oklab, var(--option-color) 70%, var(--foreground));
+}
+[data-slot="dashboard-widget"] > [data-slot="card"]:has([data-slot="sticky-note"]:focus-within) {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 var(--spacing-focus-ring) color-mix(in oklab, var(--ring) 50%, transparent);
+}
+[data-widget-title] {
+    height: var(--spacing-control);
+    margin-inline-start: calc(-1 * var(--spacing-input-x) - var(--spacing-hairline));
+    padding-inline: var(--spacing-input-x);
+    border-color: transparent;
+    background-color: transparent;
+    font-size: var(--text-card-title);
+    line-height: var(--text-card-title--line-height);
+    font-weight: var(--text-card-title--font-weight);
+}
+[data-widget-title]:hover {
+    background-color: var(--row-hover);
+}
+[data-widget-title]:focus-visible {
+    border-color: var(--ring);
+    background-color: var(--card-fill, var(--card));
+}
+[data-slot="sticky-note"] [data-slot="rich-text-frame"] {
+    border-width: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+[data-slot="sticky-note"] .rich-text {
+    min-height: var(--spacing-note);
+    padding-bottom: var(--spacing-note-toolbar);
+    cursor: text;
 }
 [data-slot="widget-overlay"] > [data-slot="card"] {
     min-width: 0;
@@ -1271,6 +1317,34 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 }
 [data-slot="inline-field"] [data-slot="rich-text-frame"]:not(:focus-within) [role="toolbar"] {
     display: none;
+}
+[data-slot="inline-field"] [data-slot="sticky-note"] [data-slot="rich-text-frame"] [role="toolbar"] {
+    display: flex;
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: calc(-1 * var(--spacing-note-toolbar));
+    border-top: var(--spacing-hairline) solid var(--border);
+    background-color: var(--card-fill, var(--card));
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--duration-quick) var(--ease-out), visibility var(--duration-quick);
+}
+[data-slot="inline-field"] [data-slot="sticky-note"] [data-slot="rich-text-frame"]:focus-within [role="toolbar"] {
+    opacity: 1;
+    visibility: visible;
+}
+@media (pointer: coarse) {
+    :root {
+        --spacing-note-toolbar: calc(var(--spacing-button-hit) + 2 * var(--spacing-toolbar) + var(--spacing-hairline));
+    }
+    [data-slot="sticky-note"] [role="toolbar"] button {
+        height: var(--spacing-button-hit);
+        min-width: var(--spacing-button-hit);
+    }
+    [data-widget-title] {
+        height: calc(var(--spacing-card-header) - 2 * var(--spacing-hairline));
+    }
 }
 
 [data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="contact-input"], [data-slot="date-input"], [data-slot="salary-input"]) {
@@ -2031,6 +2105,8 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --faint: #686c74;
+    --card-tint: 16%;
+    --card-tint-edge: 30%;
     --surface-2: #eef0f3;
     --destructive-tint: rgba(207, 52, 52, 0.08);
     --rule-strong: rgba(15, 20, 35, 0.28);
@@ -2076,6 +2152,8 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --muted: rgba(255, 255, 255, 0.075);
     --muted-foreground: #a1a5ad;
     --faint: #8c919a;
+    --card-tint: 14%;
+    --card-tint-edge: 28%;
     --accent: rgba(255, 255, 255, 0.075);
     --accent-foreground: #f2f3f5;
     --surface-2: #28292e;

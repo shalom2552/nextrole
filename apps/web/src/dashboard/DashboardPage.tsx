@@ -10,7 +10,7 @@ import { Loaded } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { useDashboard, useDashboardEdit, useResetDashboard } from "./api";
 import { DashboardGrid, useColumnsShown } from "./DashboardGrid";
-import { shownWidgets } from "./kinds";
+import { opensOnAdd, shownWidgets } from "./kinds";
 import { PresetMenu } from "./PresetMenu";
 import { useEditThenFocus } from "./use-edit-then-focus";
 import { WidgetGallery } from "./WidgetGallery";
@@ -43,7 +43,7 @@ export function DashboardPage() {
   return (
     <Page title={copy.app.nav.dashboard} layout="collection" actions={actions}>
       <Loaded query={query} title={words.loadError} loading={<Skeleton role="status" aria-label={copy.common.loadingLabel} className="m-edge h-loading-card" />}>
-        {(dashboard) => <DashboardWidgets dashboard={dashboard} editing={editing} toggleId={toggleId} adding={adding} onAdding={setAdding} />}
+        {(dashboard) => <DashboardWidgets dashboard={dashboard} editing={editing} toggleId={toggleId} adding={adding} onAdding={setAdding} onLeave={() => setEditing(false)} />}
       </Loaded>
     </Page>
   );
@@ -98,13 +98,21 @@ interface DashboardWidgetsProps {
   toggleId: string;
   adding: boolean;
   onAdding: (adding: boolean) => void;
+  onLeave: () => void;
 }
 
-function DashboardWidgets({ dashboard, editing, toggleId, adding, onAdding }: DashboardWidgetsProps) {
+function DashboardWidgets({ dashboard, editing, toggleId, adding, onAdding, onLeave }: DashboardWidgetsProps) {
   const widgets = shownWidgets(dashboard.widgets);
   const ids = widgets.map(({ widget }) => widget.id);
   const send = useEditThenFocus(ids, toggleId);
-  const gallery = <WidgetGallery open={adding} onOpenChange={onAdding} widgets={dashboard.widgets} onAdd={(draft) => send({ add: draft })} />;
+  const gallery = (
+    <WidgetGallery
+      open={adding} onOpenChange={onAdding} widgets={dashboard.widgets} onAdd={(draft) => {
+        if (opensOnAdd(draft.kind)) onLeave();
+        send({ add: draft });
+      }}
+    />
+  );
   return (
     <>
       {widgets.length === 0 ? (

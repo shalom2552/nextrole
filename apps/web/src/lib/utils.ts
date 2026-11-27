@@ -312,6 +312,8 @@ export const spacingTokens = [
   "rich-code",
   "toolbar",
   "toolbar-gap",
+  "note-toolbar",
+  "note",
   "checkbox-border",
   "checkbox-check",
   "switch-width",

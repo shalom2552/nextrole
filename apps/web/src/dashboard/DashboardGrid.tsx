@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils";
 import { canHover } from "@/lib/can-hover";
 import { useMainReaches } from "../hooks/use-main-reaches";
 import { DraggableWidgets, Grip, useWidgetDrag } from "./DraggableWidgets";
-import { type ShownWidget, shownTitle } from "./kinds";
+import { readOptions } from "./kind";
+import { type ShownWidget, useWidgetTitle } from "./kinds";
 import { type SendEdit, WidgetEditControls } from "./WidgetEditControls";
 import { WidgetFrame } from "./WidgetFrame";
 
@@ -56,7 +57,7 @@ export function DashboardGrid({ preset, widgets, editing, onEdit }: DashboardGri
   const overlay = (id: string) => {
     const shownWidget = widgets[ids.indexOf(id)];
     if (!shownWidget) return null;
-    return <WidgetFrame shown={shownWidget} editing grip={<Grip title={shownTitle(shownWidget)} />} body={false} />;
+    return <WidgetOverlay shown={shownWidget} />;
   };
   return (
     <DraggableWidgets ids={ids} onEdit={onEdit} overlay={overlay}>
@@ -74,17 +75,17 @@ export function DashboardGrid({ preset, widgets, editing, onEdit }: DashboardGri
             editing={editing}
             collapsed={editing && shown === 1}
             draggable={draggable}
-            controls={
+            controls={(title) => (
               <WidgetEditControls
                 widget={shownWidget.widget}
-                title={shownTitle(shownWidget)}
+                title={title}
                 span={spanAt(shownWidget.widget.span, preset, shown)}
                 columns={columnsAt(preset, shown).length}
                 earlier={widgets[index - 1]?.widget.id}
                 later={widgets[index + 1]?.widget.id}
                 onEdit={onEdit}
               />
-            }
+            )}
           />
         ))}
       </div>
@@ -99,12 +100,20 @@ interface WidgetCellProps {
   editing: boolean;
   collapsed: boolean;
   draggable: boolean;
-  controls: ReactNode;
+  controls: (title: string) => ReactNode;
+}
+
+const useShownTitle = (shown: ShownWidget) => useWidgetTitle(shown, readOptions(shown.kind, shown.widget.options));
+
+function WidgetOverlay({ shown }: { shown: ShownWidget }) {
+  const title = useShownTitle(shown);
+  return <WidgetFrame shown={shown} editing grip={<Grip title={title} />} body={false} />;
 }
 
 function WidgetCell({ shown, ids, spans, editing, collapsed, draggable, controls }: WidgetCellProps) {
   const { widget } = shown;
-  const drag = useWidgetDrag(widget.id, ids, shownTitle(shown), draggable);
+  const title = useShownTitle(shown);
+  const drag = useWidgetDrag(widget.id, ids, title, draggable);
   return (
     <div
       ref={drag.ref}
@@ -119,7 +128,7 @@ function WidgetCell({ shown, ids, spans, editing, collapsed, draggable, controls
         drag.dragging && "opacity-idle",
       )}
     >
-      <WidgetFrame shown={shown} editing={editing} grip={drag.grip} controls={editing && controls} body={!collapsed} />
+      <WidgetFrame shown={shown} editing={editing} grip={drag.grip} controls={editing && controls(title)} body={!collapsed} />
     </div>
   );
 }

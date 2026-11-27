@@ -13,7 +13,7 @@ export function useDashboard() {
   return useQuery({ queryKey: dashboardKey, queryFn: () => apiRequest<Dashboard>(dashboardPath) });
 }
 
-export function useDashboardEdit() {
+function useEdit(errorToast: string | undefined) {
   const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: async (edit: DashboardEdit) => {
@@ -29,9 +29,13 @@ export function useDashboardEdit() {
     undoable: (edit) => "remove" in edit,
     cache: putDashboard,
     refetch: [dashboardKey],
-    errorToast: copy.dashboard.editError,
+    errorToast,
   });
 }
+
+export const useDashboardEdit = () => useEdit(copy.dashboard.editError);
+
+export const useWidgetSave = () => useEdit(undefined);
 
 export function useResetDashboard() {
   return useUndoableMutation({

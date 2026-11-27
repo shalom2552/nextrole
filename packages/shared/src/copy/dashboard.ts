@@ -65,6 +65,10 @@ export const dashboard = {
       title: stickyNote,
       description: `A note in your own words, in a color from ${terms.palette.title}.`,
       options: { text: "Note", color: terms.color.title.one, title: "Title" },
+      placeholder: "Write anything.",
+      titleLabel: (title: string) => `${title} Title`,
+      defaultColor: "Default",
+      editColors: `Edit ${terms.palette.title}`,
       changed: {
         text: (name: string) => `${name} edited`,
         color: (name: string) => `${name} ${terms.color.sentence.one} changed`,
@@ -129,6 +133,8 @@ export const dashboard = {
   settings: (title: string) => `${title} Settings`,
 
   unknownKind: widget.title.one,
+
+  nth: (title: string, n: number) => `${title} ${n}`,
 
   changes: {
     named: (kind: string, title: string) => `${kind} ${quote(title)}`,

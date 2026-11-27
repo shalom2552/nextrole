@@ -3,12 +3,20 @@ import { useLayoutEffect, useRef } from "react";
 import { focusLost, focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { useSameItems } from "../hooks/use-same-items";
 import { useDashboardEdit } from "./api";
+import { opensOnAdd } from "./kinds";
 import type { EditControl } from "./WidgetEditControls";
 
-type Pending = { from: readonly string[] } & ({ moved: string; control: EditControl } | { removedAt: number } | { added: true });
+type Pending = { from: readonly string[] } & ({ moved: string; control: EditControl } | { removedAt: number } | { added: true; opens: boolean });
 
 const cellOf = (id: string) => document.querySelector<HTMLElement>(`[data-slot=dashboard-widget][data-widget-id="${id}"]`);
+const bodyText = "[data-slot=widget-body] :is([contenteditable=true], input, textarea)";
 const controlIn = (cell: HTMLElement | undefined | null, control: EditControl) => cell?.querySelector<HTMLElement>(`[data-edit-control=${control}]`);
+
+function focusPastDialog(target: HTMLElement, tries = 60) {
+  if (!document.querySelector("[role=dialog]")) target.focus({ preventScroll: true });
+  if (document.activeElement === target || tries === 0 || !target.isConnected) return;
+  requestAnimationFrame(() => focusPastDialog(target, tries - 1));
+}
 
 function reveal(cell: HTMLElement) {
   const tall = cell.getBoundingClientRect().height > window.innerHeight;
@@ -44,7 +52,7 @@ export function useEditThenFocus(ids: readonly string[], toggleId: string) {
     if ("added" in after) {
       const cell = cellOf(order.findLast((id) => !after.from.includes(id)) ?? "");
       if (!cell) return;
-      cell.focus({ preventScroll: true });
+      focusPastDialog((after.opens && cell.querySelector<HTMLElement>(bodyText)) || cell);
       reveal(cell);
       return;
     }
@@ -63,7 +71,7 @@ export function useEditThenFocus(ids: readonly string[], toggleId: string) {
   return (change: DashboardEdit, control?: EditControl) => {
     const after: Pending | null =
       "add" in change
-        ? { from: order, added: true }
+        ? { from: order, added: true, opens: opensOnAdd(change.add.kind) }
         : "remove" in change
           ? { from: order, removedAt: order.indexOf(change.remove) }
           : "move" in change && control

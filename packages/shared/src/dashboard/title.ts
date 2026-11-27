@@ -6,17 +6,17 @@ function kindTitle(kind: string): string {
   return Object.hasOwn(kinds, kind) ? kinds[kind as keyof typeof kinds].title : unknownKind;
 }
 
-function ownTitle(kind: string, options: Record<string, unknown>): string | null {
+export function ownWidgetTitle(kind: string, options: Record<string, unknown>): string | null {
   const key = Object.hasOwn(widgetTitleOptions, kind) ? widgetTitleOptions[kind] : undefined;
   const title = key === undefined ? undefined : options[key];
   return typeof title === "string" && title.trim() !== "" ? title.trim() : null;
 }
 
 export function storedWidgetTitle(kind: string, options: Record<string, unknown> = {}): string {
-  return ownTitle(kind, options) ?? kindTitle(kind);
+  return ownWidgetTitle(kind, options) ?? kindTitle(kind);
 }
 
 export function storedWidgetName(kind: string, options: Record<string, unknown> = {}): string {
-  const own = ownTitle(kind, options);
+  const own = ownWidgetTitle(kind, options);
   return own === null ? kindTitle(kind) : dashboard.changes.named(kindTitle(kind), own);
 }

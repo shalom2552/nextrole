@@ -6,7 +6,7 @@ import { BoxIcon } from "lucide-react";
 import { expect, test } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import { defineWidgetKind, readOptions } from "./kind";
-import { shownWidgets, widgetKinds } from "./kinds";
+import { shownTitle, shownWidgets, widgetKinds } from "./kinds";
 
 const sample = defineWidgetKind({
   slug: "sampleBox",
@@ -18,6 +18,16 @@ const sample = defineWidgetKind({
     rows: { label: "Row Count", choices: [{ value: 3, label: "Three Rows" }, { value: 6, label: "Six Rows" }], default: 3 },
     shade: { label: "Shade", choices: [{ value: "plain", label: "Plain Shade" }, { value: "bold", label: "Bold Shade" }], default: "plain" },
   },
+  Body: () => null,
+});
+
+const noted = defineWidgetKind({
+  slug: "notedBox",
+  icon: BoxIcon,
+  words: { title: "Noted Box", description: "A line it keeps." },
+  span: 1,
+  several: true,
+  options: { note: { read: (stored: unknown) => (typeof stored === "string" ? stored : null) } },
   Body: () => null,
 });
 
@@ -40,6 +50,25 @@ test("an option missing or unreadable reads as its default, and the stored optio
 
 test("a value that only looks like a choice is unreadable", () => {
   expect(readOptions(sample, { rows: "6" }).rows).toBe(3);
+});
+
+test("an option the body edits is read by its own reader, missing or not", () => {
+  expect(readOptions(noted, { note: "Call back" })).toEqual({ note: "Call back" });
+  expect(readOptions(noted, { note: 7 })).toEqual({ note: null });
+  expect(readOptions(noted, {})).toEqual({ note: null });
+});
+
+test("Widgets that share a title are told apart by a number, from the second on", () => {
+  const titled = (id: number, title?: string) => widget(id, "stickyNote", title === undefined ? {} : { title });
+  const widgets = [titled(1), titled(2, "Ideas"), titled(3), titled(4, "Ideas"), widget(5, "sampleBox")];
+
+  expect(shownWidgets(widgets, [...widgetKinds, sample]).map(shownTitle)).toEqual([
+    copy.dashboard.kinds.stickyNote.title,
+    "Ideas",
+    copy.dashboard.nth(copy.dashboard.kinds.stickyNote.title, 2),
+    copy.dashboard.nth("Ideas", 2),
+    sample.words.title,
+  ]);
 });
 
 test("every kind file has a slug the api takes, once, and its words from the catalog", () => {

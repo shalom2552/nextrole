@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { TitledCard } from "../components/TitledCard";
-import { readOptions } from "./kind";
-import { type ShownWidget, shownTitle } from "./kinds";
+import { useWidgetSave } from "./api";
+import { isPickOption, readOptions, type WidgetBodyProps, type WidgetOptionValues } from "./kind";
+import { type ShownWidget, useWidgetTitle } from "./kinds";
 import { WidgetOptionsMenu } from "./WidgetOptionsMenu";
 
 interface WidgetFrameProps {
@@ -12,15 +13,33 @@ interface WidgetFrameProps {
   body?: boolean;
 }
 
+const noTint = () => undefined;
+
 export function WidgetFrame({ shown, editing = false, controls, grip, body = true }: WidgetFrameProps) {
   const { widget, kind } = shown;
   const options = readOptions(kind, widget.options);
-  const title = shownTitle(shown);
-  const configurable = Object.keys(kind.options).length > 0;
-  const { Body } = kind;
+  const title = useWidgetTitle(shown, options);
+  const useTint = kind.useTint ?? noTint;
+  const tint = useTint(options);
+  const edit = useWidgetSave();
+  const save = async (values: Partial<WidgetOptionValues>) => {
+    await edit.mutateAsync({ options: { id: widget.id, options: values } });
+    return null;
+  };
+  const parts: WidgetBodyProps = { widgetId: widget.id, title, options, save };
+  const configurable = kind.Menu !== undefined || Object.values(kind.options).some(isPickOption);
+  const { Body, Heading } = kind;
 
   return (
-    <TitledCard title={title} icon={kind.icon} lead={grip} control={configurable && <WidgetOptionsMenu shown={shown} title={title} options={options} />} flush>
+    <TitledCard
+      title={title}
+      icon={kind.icon}
+      lead={grip}
+      heading={Heading && !editing ? <Heading {...parts} /> : undefined}
+      tint={tint}
+      control={configurable && <WidgetOptionsMenu shown={shown} parts={parts} />}
+      flush
+    >
       {(controls || body) && (
         <>
           {controls && (
@@ -29,8 +48,8 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
             </div>
           )}
           {body && (
-            <div inert={editing} data-slot="widget-body" className="min-w-0 overflow-hidden rounded-b-card">
-              <Body options={options} />
+            <div inert={editing} data-slot="widget-body" className="min-w-0 overflow-clip rounded-b-card">
+              <Body {...parts} />
             </div>
           )}
         </>
