@@ -1,6 +1,6 @@
 import { copy, type Dashboard, presetOf } from "@nextrole/shared";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Action, BarAction } from "../components/Actions";
@@ -102,12 +102,15 @@ interface DashboardWidgetsProps {
 }
 
 function DashboardWidgets({ dashboard, editing, toggleId, adding, onAdding, onLeave }: DashboardWidgetsProps) {
-  const widgets = shownWidgets(dashboard.widgets);
+  const widgets = useMemo(() => shownWidgets(dashboard.widgets), [dashboard.widgets]);
   const ids = widgets.map(({ widget }) => widget.id);
   const send = useEditThenFocus(ids, toggleId);
   const gallery = (
     <WidgetGallery
-      open={adding} onOpenChange={onAdding} widgets={dashboard.widgets} onAdd={(draft) => {
+      open={adding}
+      onOpenChange={onAdding}
+      widgets={dashboard.widgets}
+      onAdd={(draft) => {
         if (opensOnAdd(draft.kind)) onLeave();
         send({ add: draft });
       }}

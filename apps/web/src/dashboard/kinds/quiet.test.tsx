@@ -74,7 +74,7 @@ function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[
     <>
       <QuietAfter days={10} />
       {widgets.map((one) => (
-        <WidgetFrame key={one.id} shown={{ widget: one, kind: quiet }} />
+        <WidgetFrame key={one.id} shown={{ widget: one, kind: quiet, title: quiet.words.title }} />
       ))}
     </>
   );

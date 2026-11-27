@@ -1,35 +1,22 @@
-import { copy, isRecord, parseWidgetOptions, type RichTextDoc, stickyNoteLimits } from "@nextrole/shared";
+import { cleanTitle, copy, isRecord, parseWidgetOptions, type RichTextDoc, stickyNoteLimits, stickyNoteText } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { SlidersHorizontalIcon, StickyNoteIcon } from "lucide-react";
-import { useState } from "react";
-import { CommandGroup, CommandItem } from "@/components/ui/command";
-import { loadFailure } from "../../api/query-client";
+import { type KeyboardEvent, useId } from "react";
+import { cn } from "@/lib/utils";
 import { InlineField } from "../../components/InlineField";
-import { LineInput } from "../../components/LineInput";
+import { isComposing, LineInput } from "../../components/LineInput";
 import { inputName, nativeInput } from "../../components/native-input";
-import { PickerSearch } from "../../components/picker/PickerSearch";
-import {
-  matchesName,
-  PickerCommand,
-  PickerEmpty,
-  PickerError,
-  PickerFooterAction,
-  PickerItemName,
-  PickerList,
-  PickerLoading,
-  PickerRetry,
-  pickerGroup,
-  pickerItem,
-} from "../../components/picker/PickerMenu";
+import { MenuRule, PickerAction } from "../../components/picker/PickerMenu";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { sameJson } from "../../entities/fields/equals";
 import { usePalette } from "../../option-lists/api";
-import { ColorDot } from "../../option-lists/OptionBadge";
+import { noColor, PaletteSwatches } from "../../option-lists/PalettePicker";
 import { colorsSlug, fieldsSectionPath } from "../../option-lists/paths";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "../kind";
 
 const words = copy.dashboard.kinds.stickyNote;
-const picker = copy.optionLists.picker;
+
+const nearFull = stickyNoteLimits.text * 0.9;
 
 interface NoteOptions extends Record<string, unknown> {
   text: RichTextDoc | null;
@@ -44,33 +31,61 @@ const refusal = (options: Partial<NoteOptions>) => {
   return parsed.ok ? null : parsed.message;
 };
 
+function noteLength(text: RichTextDoc | null): number {
+  const parsed = stickyNoteText(text);
+  return parsed.ok && parsed.value ? parsed.value.text.length : 0;
+}
+
 function useNoteColor(color: string | null) {
   const palette = usePalette();
   return color === null ? undefined : palette.data?.find((entry) => entry.id === color);
 }
 
+function leaveOnEscape(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== "Escape" || isComposing(event)) return;
+  event.stopPropagation();
+  const cell = event.currentTarget.closest<HTMLElement>("[data-slot=dashboard-widget]");
+  if (cell) cell.focus({ preventScroll: true });
+  else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
 function NoteText({ widgetId, title, options: { text }, save }: WidgetBodyProps<NoteOptions>) {
+  const countId = useId();
   return (
     <InlineField
       value={text}
       equals={sameJson}
       check={(next) => refusal({ text: next })}
       copy={{ key: `dashboard/${widgetId}/text`, current: true }}
-      onSave={(next) => save({ text: next })}
+      keepsFocus
+      className="[&>[role=alert]]:px-card [&>[role=alert]]:pb-rich-text-y"
+      onSave={(next) => refusal({ text: next }) ?? save({ text: next }).then(() => null)}
     >
-      {(control) => (
-        <div data-slot="sticky-note">
-          <RichTextEditor
-            label={title}
-            value={control.value}
-            invalid={control.invalid}
-            describedBy={control.describedBy}
-            placeholder={words.placeholder}
-            mentions={false}
-            onChange={control.onChange}
-          />
-        </div>
-      )}
+      {(control) => {
+        const length = noteLength(control.value);
+        const over = length > stickyNoteLimits.text;
+        const counted = length >= nearFull;
+        return (
+          // biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape bubbling up from the note's text box.
+          <div data-slot="sticky-note" data-over={over || undefined} onKeyDown={leaveOnEscape}>
+            <RichTextEditor
+              label={title}
+              value={control.value}
+              invalid={control.invalid || over}
+              describedBy={[control.describedBy, counted ? countId : undefined].filter(Boolean).join(" ") || undefined}
+              placeholder={words.placeholder}
+              mentions={false}
+              capped
+              onChange={control.onChange}
+            />
+            {counted && (
+              <p id={countId} data-slot="note-count" className={cn("px-card pb-rich-text-y text-right text-caption tabular-nums", over ? "text-destructive" : "text-muted-foreground")}>
+                {words.count(length, stickyNoteLimits.text)}
+              </p>
+            )}
+          </div>
+        );
+      }}
     </InlineField>
   );
 }
@@ -79,10 +94,11 @@ function NoteTitle({ title, options, save }: WidgetBodyProps<NoteOptions>) {
   return (
     <InlineField
       value={options.title ?? ""}
-      equals={(a, b) => a.trim() === b.trim()}
+      equals={(a, b) => cleanTitle(a) === cleanTitle(b)}
       check={(next) => refusal({ title: next })}
+      keepsFocus
       className="flex-1"
-      onSave={(next) => save({ title: next })}
+      onSave={(next) => save({ title: next }).then(() => null)}
     >
       {(control) => (
         <LineInput
@@ -104,39 +120,23 @@ function NoteTitle({ title, options, save }: WidgetBodyProps<NoteOptions>) {
 }
 
 function NoteColor({ options: { color }, save, touch, close }: WidgetMenuProps<NoteOptions>) {
-  const palette = usePalette();
   const navigate = useNavigate();
-  const [search, setSearch] = useState("");
   const current = useNoteColor(color)?.id ?? null;
-  const failure = loadFailure(palette);
-  const item = pickerItem(touch);
 
-  function pick(next: string | null) {
+  function pick(next: string) {
     close();
-    if (next !== current) void save({ color: next });
+    const chosen = next === noColor ? null : next;
+    if (chosen !== current) void save({ color: chosen });
   }
 
   return (
-    <PickerCommand filter={matchesName} defaultValue={current ?? "default"}>
-      <PickerSearch value={search} onValueChange={setSearch} name={inputName("sticky-note", "color-search")} label={picker.searchLabel(words.options.color)} placeholder={picker.search} />
-      {failure && <PickerError error={failure} fallback={copy.optionLists.colors.loadError} />}
-      <PickerList label={words.options.color} touch={touch}>
-        <PickerEmpty />
-        {!palette.data && !failure && <PickerLoading label={copy.common.loading} />}
-        {failure && <PickerRetry touch={touch} onRetry={() => void palette.refetch()} />}
-        <CommandGroup heading={words.options.color} className={pickerGroup}>
-          <CommandItem value="default" keywords={[words.defaultColor]} data-checked={current === null} onSelect={() => pick(null)} className={item}>
-            <PickerItemName name={words.defaultColor} />
-          </CommandItem>
-          {palette.data?.map((entry) => (
-            <CommandItem key={entry.id} value={entry.id} keywords={[entry.name]} data-checked={entry.id === current} onSelect={() => pick(entry.id)} className={item}>
-              <ColorDot hex={entry.color} className="size-option-dot" />
-              <PickerItemName name={entry.name} />
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      </PickerList>
-      <PickerFooterAction
+    <div className="flex flex-col">
+      <p className="px-picker-item-x pt-picker-x pb-swatch-gap text-menu-note text-muted-foreground">{words.options.color}</p>
+      <div className="px-picker-item-x">
+        <PaletteSwatches value={current ?? noColor} onChange={pick} none={words.defaultColor} touch={touch} />
+      </div>
+      <MenuRule />
+      <PickerAction
         label={words.editColors}
         icon={SlidersHorizontalIcon}
         touch={touch}
@@ -145,7 +145,7 @@ function NoteColor({ options: { color }, save, touch, close }: WidgetMenuProps<N
           void navigate({ to: fieldsSectionPath(colorsSlug) });
         }}
       />
-    </PickerCommand>
+    </div>
   );
 }
 

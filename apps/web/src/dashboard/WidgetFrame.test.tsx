@@ -10,6 +10,7 @@ import { testId } from "../option-lists/fake-api";
 import { UndoProvider } from "../undo/undo";
 import { type FakeDashboardApi, fakeDashboardApi } from "./fake-api";
 import { defineWidgetKind, type WidgetKind } from "./kind";
+import { type ShownWidget, shownWidgets } from "./kinds";
 import { WidgetFrame } from "./WidgetFrame";
 
 const sample = defineWidgetKind({
@@ -48,7 +49,8 @@ function renderFrame(kind: WidgetKind, options: Record<string, unknown> = {}, pr
   const widget: Widget = { id: testId(1), kind: kind.slug, span: kind.span, options };
   api = fakeDashboardApi({ preset: "threeEven", widgets: [widget] });
   vi.stubGlobal("fetch", api.fetch);
-  const component = () => <WidgetFrame shown={{ widget, kind }} editing={props.editing} controls={props.controls} />;
+  const shown = shownWidgets([widget], [kind])[0] as ShownWidget;
+  const component = () => <WidgetFrame shown={shown} editing={props.editing} controls={props.controls} />;
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -171,7 +173,6 @@ const noted = defineWidgetKind({
   span: 1,
   several: true,
   options: { line: { read: (stored: unknown) => (typeof stored === "string" ? stored : "") } },
-  useTitle: ({ line }) => (line === "" ? undefined : `Box of ${line}`),
   useTint: ({ line }) => (line === "red" ? "#ef4444" : undefined),
   Body: function NotedBody({ widgetId, title, options: { line }, save }) {
     return (
@@ -188,31 +189,22 @@ const noted = defineWidgetKind({
 test("an option the body edits stays out of the gear, and the body saves it as one options edit", async () => {
   const widget = renderFrame(noted, { line: "first" });
 
-  expect(await screen.findByText(`${widget.id} Box of first holds first`)).toBeDefined();
-  expect(screen.queryByRole("button", { name: copy.dashboard.settings("Box of first") })).toBeNull();
+  expect(await screen.findByText(`${widget.id} ${noted.words.title} holds first`)).toBeDefined();
+  expect(screen.queryByRole("button", { name: copy.dashboard.settings(noted.words.title) })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Keep Line" }));
 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { line: "kept" } } } }]));
 });
 
-test("a kind's live title names the region, and without one the kind's title does", async () => {
-  renderFrame(noted, { line: "first" });
-  expect(await screen.findByRole("region", { name: "Box of first" })).toBeDefined();
-
-  cleanup();
-  renderFrame(noted);
-  expect(await screen.findByRole("region", { name: noted.words.title })).toBeDefined();
-});
-
 test("a kind's tint colors the card, and with none the card stays plain", async () => {
   renderFrame(noted, { line: "red" });
-  const card = (await screen.findByRole("region", { name: "Box of red" })) as HTMLElement;
+  const card = (await screen.findByRole("region", { name: noted.words.title })) as HTMLElement;
   expect(card.dataset.tint).toBe("");
   expect(card.style.getPropertyValue("--option-color")).toBe("#ef4444");
 
   cleanup();
   renderFrame(noted, { line: "blue" });
-  expect((await screen.findByRole("region", { name: "Box of blue" })).hasAttribute("data-tint")).toBe(false);
+  expect((await screen.findByRole("region", { name: noted.words.title })).hasAttribute("data-tint")).toBe(false);
 });
 
 const headed = defineWidgetKind({
@@ -235,23 +227,23 @@ const headed = defineWidgetKind({
 test("a kind's own heading takes the title's place, and the region keeps its name", async () => {
   renderFrame(headed, { line: "first" });
 
-  const region = await screen.findByRole("region", { name: "Box of first" });
-  expect(within(region).getByRole("textbox", { name: "Box of first Name" })).toBeDefined();
-  expect(within(region).getByRole("heading", { name: "Box of first" })).toBeDefined();
+  const region = await screen.findByRole("region", { name: noted.words.title });
+  expect(within(region).getByRole("textbox", { name: `${noted.words.title} Name` })).toBeDefined();
+  expect(within(region).getByRole("heading", { name: noted.words.title })).toBeDefined();
 });
 
 test("in edit mode a kind's own heading gives way to the plain title", async () => {
   renderFrame(headed, { line: "first" }, { editing: true });
 
-  const region = await screen.findByRole("region", { name: "Box of first" });
+  const region = await screen.findByRole("region", { name: noted.words.title });
   expect(within(region).queryByRole("textbox")).toBeNull();
 });
 
 test("a kind's own menu fills the gear and can close it", async () => {
   const widget = renderFrame(headed, { line: "first" });
-  const menu = await openMenu("Box of first");
+  const menu = await openMenu(noted.words.title);
 
-  fireEvent.click(within(menu).getByRole("button", { name: "Pick for Box of first" }));
+  fireEvent.click(within(menu).getByRole("button", { name: `Pick for ${noted.words.title}` }));
 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { line: "picked" } } } }]));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

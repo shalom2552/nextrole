@@ -32,7 +32,7 @@ export interface WidgetBodyProps<Values extends WidgetOptionValues = WidgetOptio
   widgetId: string;
   title: string;
   options: Values;
-  save(values: Partial<Values>): Promise<null>;
+  save(values: Partial<Values>): Promise<void>;
 }
 
 export interface WidgetMenuProps<Values extends WidgetOptionValues = WidgetOptionValues> extends WidgetBodyProps<Values> {
@@ -48,7 +48,6 @@ export interface WidgetKind<Values extends WidgetOptionValues = WidgetOptionValu
   several: boolean;
   opensOnAdd?: true;
   options: { readonly [Key in keyof Values]: WidgetOption<Values[Key]> };
-  useTitle?(options: Values): string | undefined;
   useTint?(options: Values): string | undefined;
   Heading?(props: WidgetBodyProps<Values>): ReactNode;
   Menu?(props: WidgetMenuProps<Values>): ReactNode;

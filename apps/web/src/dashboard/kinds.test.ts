@@ -6,7 +6,7 @@ import { BoxIcon } from "lucide-react";
 import { expect, test } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import { defineWidgetKind, readOptions } from "./kind";
-import { shownTitle, shownWidgets, widgetKinds } from "./kinds";
+import { shownWidgets, widgetKinds } from "./kinds";
 
 const sample = defineWidgetKind({
   slug: "sampleBox",
@@ -58,15 +58,19 @@ test("an option the body edits is read by its own reader, missing or not", () =>
   expect(readOptions(noted, {})).toEqual({ note: null });
 });
 
-test("Widgets that share a title are told apart by a number, from the second on", () => {
-  const titled = (id: number, title?: string) => widget(id, "stickyNote", title === undefined ? {} : { title });
-  const widgets = [titled(1), titled(2, "Ideas"), titled(3), titled(4, "Ideas"), widget(5, "sampleBox")];
+test("Widgets that show one name are told apart by a number from the second on, skipping a number another name holds", () => {
+  const { nth } = copy.dashboard;
+  const { title } = copy.dashboard.kinds.stickyNote;
+  const note = (id: number, options: Record<string, unknown> = {}) => widget(id, "stickyNote", options);
+  const widgets = [note(1), note(2, { title: "Ideas" }), note(3), note(4, { title: "ideas" }), note(5, { title: nth(title, 2) }), note(6), widget(7, "sampleBox")];
 
-  expect(shownWidgets(widgets, [...widgetKinds, sample]).map(shownTitle)).toEqual([
-    copy.dashboard.kinds.stickyNote.title,
+  expect(shownWidgets(widgets, [...widgetKinds, sample]).map((shown) => shown.title)).toEqual([
+    title,
     "Ideas",
-    copy.dashboard.nth(copy.dashboard.kinds.stickyNote.title, 2),
-    copy.dashboard.nth("Ideas", 2),
+    nth(title, 3),
+    nth("ideas", 2),
+    nth(title, 2),
+    nth(title, 4),
     sample.words.title,
   ]);
 });

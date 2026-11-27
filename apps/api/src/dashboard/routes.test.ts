@@ -99,12 +99,14 @@ test("a change's label names the Widget the way its header does", async () => {
   const response = await edit({ add: quiet });
   const placed: Widget = response.json().data.widgets.at(-1);
 
-  expect([
+  const labels = [
     response.json().change.label,
     await label({ options: { id: placed.id, options: { show: 10 } } }),
     await label({ resize: { id: placed.id, span: 2 } }),
     await label({ remove: placed.id }),
-  ]).toEqual([said.added(kinds.quiet.title), said.optionsChanged(kinds.quiet.title), said.resized(kinds.quiet.title, sizes[2]), said.removed(kinds.quiet.title)]);
+  ];
+  const second = copy.dashboard.nth(kinds.quiet.title, 2);
+  expect(labels).toEqual([said.added(second), said.optionsChanged(second), said.resized(second, sizes[2]), said.removed(second)]);
 });
 
 test("undoing the first edit brings the default back", async () => {
@@ -209,7 +211,7 @@ test("a Sticky Note's text is stored normalized, and an edit that reads the same
   expect(await changeCount()).toBe(before);
 
   const colored = await edit({ options: { id: note.id, options: { color: "0190a1b2-0069-7000-8000-0000000000c1" } } });
-  expect(colored.json().change.label).toBe(kinds.stickyNote.changed.color(kinds.stickyNote.title));
+  expect(colored.json().change.label).toBe(kinds.stickyNote.changed.color(copy.dashboard.changes.named(kinds.stickyNote.title, "Call Dana")));
 });
 
 test("a refused Sticky Note option is a 400 at the field and writes nothing", async () => {

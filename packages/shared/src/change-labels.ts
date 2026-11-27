@@ -1,12 +1,13 @@
 import { copy, type Noun, quote } from "./copy/index.js";
 import { type DashboardEdit, widgetOf } from "./dashboard/edit.js";
-import type { StoredDashboard } from "./dashboard/layout.js";
-import { storedWidgetName } from "./dashboard/title.js";
+import { readDashboard, type StoredDashboard, type Widget } from "./dashboard/layout.js";
+import { parseWidgetOptions } from "./dashboard/options.js";
+import { widgetLabelName, widgetNames } from "./dashboard/title.js";
 import { type CustomFieldDefinition, customFieldKindLabels, customFieldSettingLabels, type ListChoice } from "./fields/custom-fields.js";
 import type { Option, OptionListDefinition, OptionListSave } from "./option-lists/definition.js";
 import { isBuiltInList, optionLists } from "./option-lists/registry.js";
 import type { UserOptionList, UserOptionListPatch } from "./option-lists/user-lists.js";
-import { isRecord } from "./parse.js";
+import { isRecord, own } from "./parse.js";
 import { entityTypeOf } from "./registry.js";
 
 export interface LabelName {
@@ -111,18 +112,30 @@ type OptionChangeWords = Readonly<Record<string, { title: string; changed?: Read
 
 function optionsLabel(kind: string, keys: string[], name: string): string {
   const kinds: OptionChangeWords = copy.dashboard.kinds;
-  const changed = Object.hasOwn(kinds, kind) ? kinds[kind]?.changed : undefined;
+  const changed = own(kinds, kind)?.changed;
   const [key] = keys;
-  const said = keys.length === 1 && key !== undefined && changed && Object.hasOwn(changed, key) ? changed[key] : undefined;
+  const said = keys.length === 1 && key !== undefined && changed ? own(changed, key) : undefined;
   return said ? said(name) : copy.dashboard.changes.optionsChanged(name);
+}
+
+function nameIn(widgets: readonly Widget[], at: number): string {
+  const widget = widgets[at];
+  const name = widgetNames(widgets)[at];
+  return widget && name ? widgetLabelName(widget.kind, name) : copy.dashboard.unknownKind;
 }
 
 export function dashboardEditLabel(before: StoredDashboard, edit: DashboardEdit): string {
   const { changes: said, presets, sizes, unknownKind } = copy.dashboard;
   if ("preset" in edit) return said.presetSet(presets[edit.preset]);
-  if ("add" in edit) return said.added(storedWidgetName(edit.add.kind, edit.add.options));
+  const widgets = readDashboard(before).widgets;
+  if ("add" in edit) {
+    const { kind, span, options } = edit.add;
+    const parsed = parseWidgetOptions(kind, options);
+    const added = { id: "", kind, span, options: parsed.ok ? parsed.value : options };
+    return said.added(nameIn([...widgets, added], widgets.length));
+  }
   const found = widgetOf(before, edit)?.widget;
-  const name = found ? storedWidgetName(found.kind, found.options) : unknownKind;
+  const name = found ? nameIn(widgets, widgets.findIndex((widget) => widget.id === found.id)) : unknownKind;
   if ("remove" in edit) return said.removed(name);
   if ("move" in edit) return said.moved(name);
   if ("resize" in edit) return said.resized(name, sizes[edit.resize.span]);

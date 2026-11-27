@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { TitledCard } from "../components/TitledCard";
-import { useWidgetSave } from "./api";
-import { isPickOption, readOptions, type WidgetBodyProps, type WidgetOptionValues } from "./kind";
-import { type ShownWidget, useWidgetTitle } from "./kinds";
+import { useOptionsSave } from "./api";
+import { isPickOption, readOptions, type WidgetBodyProps } from "./kind";
+import type { ShownWidget } from "./kinds";
 import { WidgetOptionsMenu } from "./WidgetOptionsMenu";
 
 interface WidgetFrameProps {
@@ -16,16 +16,11 @@ interface WidgetFrameProps {
 const noTint = () => undefined;
 
 export function WidgetFrame({ shown, editing = false, controls, grip, body = true }: WidgetFrameProps) {
-  const { widget, kind } = shown;
+  const { widget, kind, title } = shown;
   const options = readOptions(kind, widget.options);
-  const title = useWidgetTitle(shown, options);
   const useTint = kind.useTint ?? noTint;
   const tint = useTint(options);
-  const edit = useWidgetSave();
-  const save = async (values: Partial<WidgetOptionValues>) => {
-    await edit.mutateAsync({ options: { id: widget.id, options: values } });
-    return null;
-  };
+  const save = useOptionsSave(widget.id);
   const parts: WidgetBodyProps = { widgetId: widget.id, title, options, save };
   const configurable = kind.Menu !== undefined || Object.values(kind.options).some(isPickOption);
   const { Body, Heading } = kind;

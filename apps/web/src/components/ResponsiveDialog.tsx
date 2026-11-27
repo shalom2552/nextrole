@@ -98,6 +98,7 @@ interface ResponsiveDialogProps {
   titleIcon?: ReactNode;
   onBack?: (() => void) | undefined;
   headEnd?: ReactNode;
+  afterClose?: () => void;
   children: ReactNode;
 }
 
@@ -122,6 +123,7 @@ export function ResponsiveDialog({
   titleIcon,
   onBack,
   headEnd,
+  afterClose,
   children,
 }: ResponsiveDialogProps) {
   const mobile = useBelow("md");
@@ -147,6 +149,10 @@ export function ResponsiveDialog({
     [focus.ref],
   );
   const turn = useHeldSheetHeight(open && mobile && !dock ? surface : null);
+  const onCloseAutoFocus = (event: Event) => {
+    focus.onCloseAutoFocus(event);
+    afterClose?.();
+  };
 
   const [docked, setDocked] = useState(open);
   if (open && !docked) setDocked(true);
@@ -348,7 +354,7 @@ export function ResponsiveDialog({
         )
       ) : mobile ? (
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
-          <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={focus.onCloseAutoFocus}>
+          <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={leaveEscapeToField} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={onCloseAutoFocus}>
             <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-left" : "h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left"}>
               {described(header)}
             </DrawerHeader>
@@ -364,7 +370,7 @@ export function ResponsiveDialog({
             onEscapeKeyDown={leaveEscapeToField}
             onInteractOutside={keepForToast}
             onOpenAutoFocus={autoFocus ? undefined : focusDialog}
-            onCloseAutoFocus={focus.onCloseAutoFocus}
+            onCloseAutoFocus={onCloseAutoFocus}
           >
             <DialogHeader className={top.description ? "shrink-0 gap-0 border-b pb-dialog-y pl-dialog-x pr-dialog-close" : "h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close"}>
               {described(header)}

@@ -35,7 +35,16 @@ function useEdit(errorToast: string | undefined) {
 
 export const useDashboardEdit = () => useEdit(copy.dashboard.editError);
 
-export const useWidgetSave = () => useEdit(undefined);
+export function useOptionsSave(id: string, errorToast?: string) {
+  const edit = useEdit(errorToast);
+  return (options: Readonly<Record<string, unknown>>): Promise<void> =>
+    edit.mutateAsync({ options: { id, options } }).then(
+      () => undefined,
+      (error: unknown) => {
+        if (errorToast === undefined) throw error;
+      },
+    );
+}
 
 export function useResetDashboard() {
   return useUndoableMutation({

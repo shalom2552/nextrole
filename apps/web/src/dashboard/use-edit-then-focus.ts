@@ -12,12 +12,6 @@ const cellOf = (id: string) => document.querySelector<HTMLElement>(`[data-slot=d
 const bodyText = "[data-slot=widget-body] :is([contenteditable=true], input, textarea)";
 const controlIn = (cell: HTMLElement | undefined | null, control: EditControl) => cell?.querySelector<HTMLElement>(`[data-edit-control=${control}]`);
 
-function focusPastDialog(target: HTMLElement, tries = 60) {
-  if (!document.querySelector("[role=dialog]")) target.focus({ preventScroll: true });
-  if (document.activeElement === target || tries === 0 || !target.isConnected) return;
-  requestAnimationFrame(() => focusPastDialog(target, tries - 1));
-}
-
 function reveal(cell: HTMLElement) {
   const tall = cell.getBoundingClientRect().height > window.innerHeight;
   cell.scrollIntoView({ block: tall ? "start" : "nearest" });
@@ -52,7 +46,9 @@ export function useEditThenFocus(ids: readonly string[], toggleId: string) {
     if ("added" in after) {
       const cell = cellOf(order.findLast((id) => !after.from.includes(id)) ?? "");
       if (!cell) return;
-      focusPastDialog((after.opens && cell.querySelector<HTMLElement>(bodyText)) || cell);
+      const text = after.opens ? cell.querySelector<HTMLElement>(bodyText) : null;
+      if (text) setTimeout(() => text.focus({ preventScroll: true }));
+      else cell.focus({ preventScroll: true });
       reveal(cell);
       return;
     }

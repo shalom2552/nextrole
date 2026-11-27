@@ -13,6 +13,10 @@ export function failFields(errors: Record<string, string>): { ok: false; message
   return { ok: false, message: Object.values(errors).join(" "), errors };
 }
 
+export function own<T>(record: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

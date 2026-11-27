@@ -22,6 +22,11 @@ describe("a Sticky Note's text", () => {
     expect(note({ text: null })).toEqual({ ok: true, value: { text: null } });
   });
 
+  test("drops empty lines at the end, which then do not count, and keeps the rest", () => {
+    expect(note({ text: doc(paragraph(), paragraph(text("Call Dana")), paragraph(), paragraph()) })).toEqual({ ok: true, value: { text: doc({ type: "paragraph" }, paragraph(text("Call Dana"))) } });
+    expect(note({ text: doc(paragraph(text("a".repeat(stickyNoteLimits.text))), paragraph(), paragraph()) }).ok).toBe(true);
+  });
+
   test("may hold exactly the plain text limit", () => {
     expect(note({ text: doc(paragraph(text("a".repeat(stickyNoteLimits.text)))) }).ok).toBe(true);
   });

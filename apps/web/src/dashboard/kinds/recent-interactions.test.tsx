@@ -66,7 +66,7 @@ function renderWidgets(interactions: EntityRecord[], widgets: Widget[], { answer
     <>
       {withLog && <LogMessage />}
       {widgets.map((one) => (
-        <WidgetFrame key={one.id} shown={{ widget: one, kind: recentInteractions }} />
+        <WidgetFrame key={one.id} shown={{ widget: one, kind: recentInteractions, title: recentInteractions.words.title }} />
       ))}
     </>
   );

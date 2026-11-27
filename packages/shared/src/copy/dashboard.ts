@@ -12,7 +12,7 @@ const quietThreads = `${quiet.title} ${thread.title.many}`;
 
 const stickyNote = "Sticky Note";
 
-const needYou ={ one: "needs you", many: "need you" };
+const needYou = { one: "needs you", many: "need you" };
 
 const since = (days: number) => (days === 0 ? app.notifications.when.today : count(days, common.days));
 
@@ -65,8 +65,9 @@ export const dashboard = {
       title: stickyNote,
       description: `A note in your own words, in a color from ${terms.palette.title}.`,
       options: { text: "Note", color: terms.color.title.one, title: "Title" },
-      placeholder: "Write anything.",
+      placeholder: "Questions for Friday’s call",
       titleLabel: (title: string) => `${title} Title`,
+      count: (n: number, max: number) => `${n.toLocaleString("en-US")} of ${max.toLocaleString("en-US")}`,
       defaultColor: "Default",
       editColors: `Edit ${terms.palette.title}`,
       changed: {
@@ -76,7 +77,7 @@ export const dashboard = {
       },
       errors: {
         tooBig: "Note has too much formatting to save.",
-        color: `Name the ${terms.color.sentence.one} by its ID.`,
+        color: `${terms.color.title.one} must come from ${terms.palette.sentence}.`,
         title: "Title must be text.",
       },
     },

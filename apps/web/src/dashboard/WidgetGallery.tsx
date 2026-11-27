@@ -1,5 +1,5 @@
 import { copy, dashboardWidgetLimit, type Widget, type WidgetDraft } from "@nextrole/shared";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
 import type { WidgetKind } from "./kind";
 import { widgetKinds } from "./kinds";
@@ -17,10 +17,17 @@ interface WidgetGalleryProps {
 export function WidgetGallery({ open, onOpenChange, widgets, onAdd, kinds = widgetKinds }: WidgetGalleryProps) {
   const full = widgets.length >= dashboardWidgetLimit;
   const placed = new Set(widgets.map((widget) => widget.kind));
+  const picked = useRef<WidgetDraft | null>(null);
 
   function add(kind: WidgetKind) {
+    picked.current = { kind: kind.slug, span: kind.span, options: {} };
     onOpenChange(false);
-    onAdd({ kind: kind.slug, span: kind.span, options: {} });
+  }
+
+  function afterClose() {
+    const draft = picked.current;
+    picked.current = null;
+    if (draft) onAdd(draft);
   }
 
   return (
@@ -29,6 +36,7 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, kinds = widg
       onOpenChange={onOpenChange}
       title={words.edit.addWidget}
       description={full ? words.gallery.full(dashboardWidgetLimit) : words.gallery.description}
+      afterClose={afterClose}
     >
       <DialogViewBody>
         <div className="grid gap-buttons md:grid-cols-2">

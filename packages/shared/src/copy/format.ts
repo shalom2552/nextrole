@@ -8,6 +8,13 @@ export const plural = (n: number, forms: Forms) => (plurals.select(n) === "one" 
 
 export const count = (n: number, forms: Forms) => `${n} ${plural(n, forms)}`;
 
+export function shortened(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max);
+  const space = head.lastIndexOf(" ");
+  return `${(space > max / 2 ? head.slice(0, space) : head).trimEnd()}…`;
+}
+
 export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const joiners = {

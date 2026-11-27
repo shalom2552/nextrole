@@ -33,6 +33,7 @@ interface InlineFieldProps<T> {
   boxed?: boolean;
   copy?: { key: string; current: boolean };
   revertRefused?: boolean;
+  keepsFocus?: boolean;
   className?: string;
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
@@ -53,6 +54,7 @@ export function InlineField<T>({
   boxed: boxedHere,
   copy,
   revertRefused = false,
+  keepsFocus = false,
   className,
   children,
 }: InlineFieldProps<T>) {
@@ -220,7 +222,7 @@ export function InlineField<T>({
       const refusal = check?.(latest.current.value) ?? null;
       if (refusal) return setError(refusal);
     }
-    if (event.target instanceof HTMLInputElement && event.target.type.startsWith("date")) return void commit();
+    if (keepsFocus || (event.target instanceof HTMLInputElement && event.target.type.startsWith("date"))) return void commit();
     event.target.blur();
   }
 

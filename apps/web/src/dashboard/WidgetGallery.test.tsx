@@ -2,6 +2,7 @@ import { copy, dashboardWidgetLimit, type StoredDashboard, type Widget } from "@
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BoxIcon, SquareIcon } from "lucide-react";
+import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { App } from "../App";
@@ -44,9 +45,25 @@ afterEach(() => {
 });
 
 function renderGallery(widgets: readonly Widget[], kinds: readonly WidgetKind[] = [single, many]) {
-  const onAdd = vi.fn();
+  const onAdd = vi.fn(() => {
+    if (screen.queryByRole("dialog")) throw new Error("added while the gallery was open");
+  });
   const onOpenChange = vi.fn();
-  const component = () => <WidgetGallery open onOpenChange={onOpenChange} widgets={widgets} onAdd={onAdd} kinds={kinds} />;
+  const component = function OpenGallery() {
+    const [open, setOpen] = useState(true);
+    return (
+      <WidgetGallery
+        open={open}
+        onOpenChange={(next) => {
+          onOpenChange(next);
+          setOpen(next);
+        }}
+        widgets={widgets}
+        onAdd={onAdd}
+        kinds={kinds}
+      />
+    );
+  };
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
     <TooltipProvider>
@@ -78,12 +95,12 @@ test("a kind added to the registry shows up with no other change", async () => {
   for (const kind of widgetKinds) expect(await tile(kind.words.title)).toBeDefined();
 });
 
-test("a pick sends one add at the kind's own width, then closes", async () => {
+test("a pick closes the gallery, then sends one add at the kind's own width", async () => {
   const { onAdd, onOpenChange } = renderGallery([]);
 
   fireEvent.click(await tile(many.words.title));
 
-  expect(onAdd).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
   expect(onAdd).toHaveBeenCalledWith({ kind: many.slug, span: many.span, options: {} });
   expect(onOpenChange).toHaveBeenCalledWith(false);
 });

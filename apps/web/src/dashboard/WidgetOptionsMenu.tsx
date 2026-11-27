@@ -5,8 +5,8 @@ import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
 import { PickerCommand, PickerList, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
-import { useDashboardEdit } from "./api";
-import { isPickOption, type WidgetBodyProps, type WidgetOptionValues } from "./kind";
+import { useOptionsSave } from "./api";
+import { isPickOption, type WidgetBodyProps } from "./kind";
 import type { ShownWidget } from "./kinds";
 
 interface WidgetOptionsMenuProps {
@@ -18,17 +18,12 @@ const itemValue = (key: string, value: unknown) => `${key}:${String(value)}`;
 
 export function WidgetOptionsMenu({ shown: { widget, kind }, parts }: WidgetOptionsMenuProps) {
   const [open, setOpen] = useState(false);
-  const edit = useDashboardEdit();
+  const save = useOptionsSave(widget.id, copy.dashboard.editError);
   const { title, options } = parts;
   const name = copy.dashboard.settings(title);
   const picks = Object.entries(kind.options).flatMap(([key, option]) => (isPickOption(option) ? [[key, option] as const] : []));
   const [first] = picks;
   const { Menu } = kind;
-  const save = (values: Partial<WidgetOptionValues>) =>
-    edit.mutateAsync({ options: { id: widget.id, options: values } }).then(
-      () => null,
-      () => null,
-    );
 
   return (
     <PickerSurface
@@ -57,7 +52,7 @@ export function WidgetOptionsMenu({ shown: { widget, kind }, parts }: WidgetOpti
                         data-checked={checked}
                         aria-checked={checked}
                         onSelect={() => {
-                          if (widget.options[key] !== choice.value) edit.mutate({ options: { id: widget.id, options: { [key]: choice.value } } });
+                          if (widget.options[key] !== choice.value) void save({ [key]: choice.value });
                         }}
                         className={pickerItem(touch)}
                       >

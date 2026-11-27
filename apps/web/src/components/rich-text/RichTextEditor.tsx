@@ -2,12 +2,13 @@ import { type RichTextDoc, richTextExtensions } from "@nextrole/shared";
 import type Mention from "@tiptap/extension-mention";
 import { Extension } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
-import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
-import { useEffect, useRef } from "react";
+import { type Editor, EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useScrollEdges } from "../scroll-edges";
 import { mentionSuggestion } from "./MentionList";
 import { MentionView } from "./MentionView";
-import { RichTextFrame, richTextEditorContent } from "./RichTextFrame";
+import { RichTextFrame, richTextEditorContent, richTextSize } from "./RichTextFrame";
 import { RichTextToolbar } from "./RichTextToolbar";
 import { showsValue } from "./shows-value";
 
@@ -21,14 +22,16 @@ interface RichTextEditorProps {
   invalid?: boolean;
   describedBy?: string;
   mentions?: boolean;
+  capped?: boolean;
 }
 
-function contentAttributes(label: string, invalid: boolean, describedBy: string | undefined): Record<string, string> {
+function contentAttributes(label: string, invalid: boolean, describedBy: string | undefined, focused: boolean): Record<string, string> {
   return {
     role: "textbox",
     "aria-multiline": "true",
     "aria-label": label,
     class: richTextEditorContent,
+    spellcheck: String(focused),
     ...(invalid && { "aria-invalid": "true" }),
     ...(describedBy && { "aria-describedby": describedBy }),
   };
@@ -54,16 +57,19 @@ function webExtensions(recordId: () => string | undefined, mentions: boolean) {
   );
 }
 
-export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, mentions = true }: RichTextEditorProps) {
+export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, mentions = true, capped = false }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const recordIdRef = useRef(recordId);
   recordIdRef.current = recordId;
+  const [focused, setFocused] = useState(false);
 
   const editor = useEditor({
     extensions: [...webExtensions(() => recordIdRef.current, mentions), saveKey, Placeholder.configure({ placeholder })],
     content: value,
-    editorProps: { attributes: contentAttributes(label, invalid, describedBy) },
+    editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused) },
+    onFocus: () => setFocused(true),
+    onBlur: () => setFocused(false),
     onUpdate: ({ editor }) => onChangeRef.current(editor.isEmpty ? null : editor.getJSON()),
   });
 
@@ -74,7 +80,13 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   return (
     <RichTextFrame className={cn("transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive", className)}>
       <RichTextToolbar editor={editor} />
-      <EditorContent editor={editor} />
+      {capped ? <CappedContent editor={editor} /> : <EditorContent editor={editor} />}
     </RichTextFrame>
   );
+}
+
+function CappedContent({ editor }: { editor: Editor }) {
+  const box = useRef<HTMLDivElement>(null);
+  const { more, measure } = useScrollEdges(box, "y");
+  return <EditorContent editor={editor} innerRef={box} data-capped="" data-more={more || undefined} onScroll={measure} className={cn("scroll-fade-y", richTextSize)} />;
 }
