@@ -69,7 +69,8 @@
         "apps/web/src/entities/use-record-identity.ts",
         "apps/web/src/entities/fake-api.ts",
         "apps/web/src/search/HitRow.tsx",
-        "apps/web/src/lists/EntityList.tsx"
+        "apps/web/src/lists/EntityList.tsx",
+        "apps/web/src/lists/entity-columns.tsx"
       ],
       "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
     }

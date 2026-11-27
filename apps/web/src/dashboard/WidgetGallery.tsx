@@ -1,8 +1,12 @@
 import { copy, dashboardWidgetLimit, type Widget, type WidgetDraft } from "@nextrole/shared";
-import { useId, useRef } from "react";
-import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
-import type { WidgetKind } from "./kind";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useId, useRef } from "react";
+import { canHover } from "@/lib/can-hover";
+import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
+import { useBelow } from "../hooks/use-below";
+import { askedOption, type WidgetKind, type WidgetQueryOption } from "./kind";
 import { widgetKinds } from "./kinds";
+import { WidgetChoiceList } from "./WidgetChoiceList";
 
 const words = copy.dashboard;
 
@@ -18,16 +22,26 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, kinds = widg
   const full = widgets.length >= dashboardWidgetLimit;
   const placed = new Set(widgets.map((widget) => widget.kind));
   const picked = useRef<WidgetDraft | null>(null);
+  const leaving = useRef<string | null>(null);
+  const navigate = useNavigate();
 
-  function add(kind: WidgetKind) {
-    picked.current = { kind: kind.slug, span: kind.span, options: {} };
+  function add(kind: WidgetKind, options: Readonly<Record<string, unknown>> = {}) {
+    picked.current = { kind: kind.slug, span: kind.span, options: { ...options } };
+    onOpenChange(false);
+  }
+
+  function leave(to: string) {
+    leaving.current = to;
     onOpenChange(false);
   }
 
   function afterClose() {
     const draft = picked.current;
+    const to = leaving.current;
     picked.current = null;
+    leaving.current = null;
     if (draft) onAdd(draft);
+    if (to !== null) void navigate({ to });
   }
 
   return (
@@ -41,7 +55,7 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, kinds = widg
       <DialogViewBody>
         <div className="grid gap-buttons md:grid-cols-2">
           {kinds.map((kind) => (
-            <KindTile key={kind.slug} kind={kind} taken={!kind.several && placed.has(kind.slug)} full={full} onAdd={add} />
+            <KindTile key={kind.slug} kind={kind} taken={!kind.several && placed.has(kind.slug)} full={full} onAdd={add} onLeave={leave} />
           ))}
         </div>
       </DialogViewBody>
@@ -53,14 +67,25 @@ interface KindTileProps {
   kind: WidgetKind;
   taken: boolean;
   full: boolean;
-  onAdd: (kind: WidgetKind) => void;
+  onAdd: (kind: WidgetKind, options?: Readonly<Record<string, unknown>>) => void;
+  onLeave: (to: string) => void;
 }
 
-function KindTile({ kind, taken, full, onAdd }: KindTileProps) {
+function KindTile({ kind, taken, full, onAdd, onLeave }: KindTileProps) {
   const reasonId = useId();
   const descriptionId = useId();
+  const stack = useDialogStack();
   const unavailable = taken || full;
   const { icon: Icon } = kind;
+  const asked = askedOption(kind);
+
+  function pick() {
+    if (unavailable) return;
+    if (!asked || !stack) return onAdd(kind);
+    const [key, option] = asked;
+    stack.push({ title: option.title, content: <AskStep name={key} option={option} onPick={(value) => onAdd(kind, { [key]: value })} onLeave={onLeave} /> });
+  }
+
   return (
     <button
       type="button"
@@ -69,7 +94,7 @@ function KindTile({ kind, taken, full, onAdd }: KindTileProps) {
       aria-disabled={unavailable || undefined}
       aria-describedby={taken ? `${reasonId} ${descriptionId}` : descriptionId}
       className="group flex min-w-0 flex-col gap-rows rounded-card border bg-background p-card text-left transition-colors hover:bg-row-hover aria-disabled:cursor-default aria-disabled:hover:bg-background"
-      onClick={() => !unavailable && onAdd(kind)}
+      onClick={pick}
     >
       <span className="flex w-full min-w-0 items-center gap-icon-label">
         <span aria-hidden className="grid size-gallery-icon shrink-0 place-items-center rounded-item bg-primary-tint text-primary-ink group-aria-disabled:opacity-disabled">
@@ -86,5 +111,25 @@ function KindTile({ kind, taken, full, onAdd }: KindTileProps) {
         {kind.words.description}
       </span>
     </button>
+  );
+}
+
+interface AskStepProps {
+  name: string;
+  option: WidgetQueryOption<unknown>;
+  onPick: (value: unknown) => void;
+  onLeave: (to: string) => void;
+}
+
+function AskStep({ name, option, onPick, onLeave }: AskStepProps) {
+  const touch = useBelow("md");
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!touch && canHover()) root.current?.querySelector<HTMLElement>("[data-picker-search]")?.focus();
+  }, [touch]);
+  return (
+    <div ref={root} data-slot="widget-ask" className="flex min-h-0 flex-1 flex-col px-dialog-x py-dialog-y">
+      <WidgetChoiceList name={name} option={option} value={undefined} touch={touch} onPick={onPick} onLeave={onLeave} />
+    </div>
   );
 }

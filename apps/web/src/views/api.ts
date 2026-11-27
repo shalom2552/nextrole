@@ -1,19 +1,57 @@
-import { copy } from "@nextrole/shared";
-import type { EntityType, SavedView, SavedViewDraft, SavedViewPatch, Written } from "@nextrole/shared";
-import { useQuery } from "@tanstack/react-query";
+import { copy, entityTypes } from "@nextrole/shared";
+import type { EntityType, SavedView, SavedViewDraft, SavedViewPatch, ViewCut, Written } from "@nextrole/shared";
+import { type QueryKey, type UseQueryResult, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { dropRow, putRow } from "../api/cache";
-import { apiRequest } from "../api/client";
+import { apiRequest, browserTimeZone } from "../api/client";
+import { entitiesKey } from "../api/keys";
+import { allLoaded, type LoadingQuery } from "../api/query-client";
+import { useRefetchAt } from "../entities/use-refetch-when-due";
+import { useToday } from "../hooks/use-today";
 import { useUndoableMutation } from "../undo/undo";
 
 const viewsKey = ["views"];
 
 const typeKey = (type: EntityType) => [...viewsKey, type.slug];
 
+const savedViewsOptions = (type: EntityType) => ({
+  queryKey: typeKey(type),
+  queryFn: () => apiRequest<SavedView[]>(`/api/views?entityType=${type.slug}`),
+});
+
 export function useSavedViews(type: EntityType) {
-  return useQuery({
-    queryKey: typeKey(type),
-    queryFn: () => apiRequest<SavedView[]>(`/api/views?entityType=${type.slug}`),
+  return useQuery(savedViewsOptions(type));
+}
+
+export interface TypeViews {
+  type: EntityType;
+  views: readonly SavedView[];
+}
+
+function byType(results: UseQueryResult<SavedView[]>[]): LoadingQuery<TypeViews[]> {
+  const all = allLoaded(results);
+  return { ...all, data: all.data?.map((views, at) => ({ type: entityTypes[at] as EntityType, views })) };
+}
+
+export function useEverySavedView(): LoadingQuery<TypeViews[]> {
+  return useQueries({ queries: entityTypes.map(savedViewsOptions), combine: byType });
+}
+
+const cutKey = (id: string, show: number, today: string, timeZone: string): QueryKey => [...entitiesKey, "views", id, "cut", show, today, timeZone];
+
+export function useViewCut(id: string | null, show: number) {
+  const queryClient = useQueryClient();
+  const today = useToday();
+  const timeZone = browserTimeZone();
+  const queryKey = cutKey(id ?? "", show, today, timeZone);
+  const query = useQuery({
+    queryKey,
+    enabled: id !== null,
+    queryFn: () => apiRequest<ViewCut>(`/api/views/${id}/cut?${new URLSearchParams({ show: String(show), today, timeZone })}`),
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === id ? previous : undefined),
   });
+  const next = query.data?.next;
+  useRefetchAt(typeof next === "string" ? Date.parse(next) : null, () => queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false }));
+  return query;
 }
 
 export function useCreateView(type: EntityType) {

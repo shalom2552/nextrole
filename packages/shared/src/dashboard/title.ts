@@ -11,23 +11,30 @@ export interface WidgetName {
 
 const firstLineLength = 32;
 
-type KindTitle = (kind: string) => string | undefined;
+interface NamedWidget {
+  kind: string;
+  options: Readonly<Record<string, unknown>>;
+}
 
-const copyTitle: KindTitle = (kind) => own<{ title: string }>(dashboard.kinds, kind)?.title;
+type BaseTitle<Widget extends NamedWidget> = (widget: Widget) => string | undefined;
 
-function baseName(kind: string, kindTitle: string, options: Readonly<Record<string, unknown>>): WidgetName {
+const copyTitle = (kind: string) => own<{ title: string }>(dashboard.kinds, kind)?.title;
+
+const kindTitle = (widget: NamedWidget) => copyTitle(widget.kind);
+
+function baseName(kind: string, fallback: string, options: Readonly<Record<string, unknown>>): WidgetName {
   const keys = own(widgetNameOptions, kind);
   const title = keys ? options[keys.title] : undefined;
   const cleaned = typeof title === "string" ? cleanTitle(title) : "";
   if (cleaned !== "") return { text: cleaned, own: true };
   const line = keys ? shortened(richTextFirstLine(options[keys.firstLine]), firstLineLength) : "";
   if (line !== "") return { text: line, own: true };
-  return { text: kindTitle, own: false };
+  return { text: fallback, own: false };
 }
 
-export function widgetNames(widgets: readonly { kind: string; options: Readonly<Record<string, unknown>> }[], kindTitle: KindTitle = copyTitle): WidgetName[] {
+export function widgetNames<Widget extends NamedWidget>(widgets: readonly Widget[], baseTitle: BaseTitle<Widget> = kindTitle): WidgetName[] {
   const bases = widgets.map((widget) => {
-    const title = kindTitle(widget.kind);
+    const title = baseTitle(widget);
     return title === undefined ? null : baseName(widget.kind, title, widget.options);
   });
   const key = (text: string) => text.toLocaleLowerCase("en-US");

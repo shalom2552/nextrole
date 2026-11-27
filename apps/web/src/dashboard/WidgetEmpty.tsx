@@ -1,10 +1,11 @@
 import type { EntityType } from "@nextrole/shared";
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { newLabel, newPath } from "../entities/paths";
 
-export function WidgetEmpty({ title, description, adds }: { title: string; description: string; adds?: EntityType }) {
+export function WidgetEmpty({ title, description, adds, children }: { title: string; description: string; adds?: EntityType; children?: ReactNode }) {
   return (
     <div data-slot="widget-empty" className="flex flex-col items-start gap-stacked-gap p-card">
       <div className="flex flex-col gap-rows">
@@ -19,6 +20,7 @@ export function WidgetEmpty({ title, description, adds }: { title: string; descr
           </Link>
         </Button>
       )}
+      {children}
     </div>
   );
 }

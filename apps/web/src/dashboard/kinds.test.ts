@@ -75,6 +75,16 @@ test("Widgets that show one name are told apart by a number from the second on, 
   ]);
 });
 
+test("a live title a Widget reports names it, through the same numbering, and the kind's title stands in until it does", () => {
+  const widgets = [widget(1, "sampleBox"), widget(2, "sampleBox"), widget(3, "sampleBox")];
+  const live = new Map([
+    [testId(1), "Active"],
+    [testId(2), "Active"],
+  ]);
+
+  expect(shownWidgets(widgets, [sample], live).map((shown) => shown.title)).toEqual(["Active", copy.dashboard.nth("Active", 2), sample.words.title]);
+});
+
 test("every kind file has a slug the api takes, once, and its words from the catalog", () => {
   const slugs = widgetKinds.map((kind) => kind.slug);
   const words: Readonly<Record<string, unknown>> = copy.dashboard.kinds;

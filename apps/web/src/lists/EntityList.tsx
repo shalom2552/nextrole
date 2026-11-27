@@ -11,21 +11,15 @@ import {
   type EntityType,
   type ListContext,
   type ListField,
-  localDay,
-  type OptionListRef,
-  type ResolvedEntityType,
 } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { EyeOffIcon, PlusIcon, SearchXIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { type DataTableColumn, DataTable, type RowDay, type TableGroup } from "../components/DataTable";
+import { DataTable } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
-import { type OptionSource, OptionSources } from "../entities/fields/cells";
-import { formatShortDay } from "../entities/fields/day";
-import { blankWhenEmpty, listedFields } from "../entities/fields/list-parts";
+import { OptionSources } from "../entities/fields/cells";
 import { entityLooks } from "../entities/look";
-import { leftOffCards } from "../fixed-lists/marks";
 import { useBelow } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
 import { newLabel, newPath, recordPath } from "../entities/paths";
@@ -46,45 +40,7 @@ import { boardColumns, showAllColumns, toggleHidden } from "./board-columns";
 import { editListAction } from "../option-lists/edit-list-action";
 import { EntityKanban } from "./EntityKanban";
 import { useCardMoves } from "./use-card-moves";
-
-const titleMinWidth = 200;
-
-function entityColumns(type: ResolvedEntityType, fields: readonly ListField[], shown: readonly string[], today: string): DataTableColumn<EntityRecord>[] {
-  const listed = listedFields(shown.flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
-  const sortable = new Set(fields.filter((field) => field.sortKey !== null).map((field) => field.key));
-  const look = entityLooks[type.slug as EntitySlug];
-  const facts: readonly string[] = look?.stackedFacts ?? type.recordPage.facts;
-  return listed.map(({ field, list: { Cell, minWidth } }) => ({
-    id: field.key,
-    header: field.label,
-    minWidth: Math.max(look?.columnWidths?.[field.key] ?? minWidth, field.key === type.titleField ? titleMinWidth : 0),
-    primary: field.key === type.titleField,
-    fact: facts.includes(field.key),
-    sortable: sortable.has(field.key),
-    none: blankWhenEmpty(field) ? "" : look?.noValue?.[field.key],
-    cell: (record, plain) =>
-      field.key === type.titleField ? (
-        recordIdentity(type, record).title
-      ) : plain && leftOffCards(field, record.values[field.key]) ? null : (
-        <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} values={record.values} today={today} />
-      ),
-  }));
-}
-
-function rowDays(fields: readonly ListField[], keys: readonly (string | null | undefined)[], context: ListContext, today: string): readonly RowDay<EntityRecord>[] {
-  return [...new Set(keys)].flatMap((key) => {
-    const field = fields.find((one) => one.key === key && one.filter === "date");
-    if (!field) return [];
-    return {
-      id: field.key,
-      label: field.label,
-      text: (record: EntityRecord) => {
-        const day = localDay(field.filterValue(record, context));
-        return day && formatShortDay(day, today);
-      },
-    };
-  });
-}
+import { entityColumns, optionSourceOf, rowDays, tableGroups } from "./entity-columns";
 
 const noFields: readonly ListField[] = [];
 
@@ -116,23 +72,11 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     [data, records, deferredState, today],
   );
   const colorOf = useOptionColors();
-  const groups = useMemo(
-    () => result?.groups.map(({ color, ...group }): TableGroup<EntityRecord> => ({ ...group, color: color && colorOf(color.list, color.color) })),
-    [result, colorOf],
-  );
+  const groups = useMemo(() => result && tableGroups(result.groups, colorOf), [result, colorOf]);
   const definitionOf = useListDefinitionOf();
   const listContext = data?.context;
   const listOptions = listContext?.options;
-  const optionSource = useMemo(
-    () =>
-      listOptions &&
-      ((list: OptionListRef): OptionSource => ({
-        definition: definitionOf(list),
-        options: { data: listOptions(list), error: null, isFetching: false },
-        hexOf: (color) => colorOf(list, color),
-      })),
-    [listOptions, definitionOf, colorOf],
-  );
+  const optionSource = useMemo(() => listOptions && optionSourceOf(listOptions, definitionOf, colorOf), [listOptions, definitionOf, colorOf]);
   const fields = data?.fields;
   const daySort = deferredState?.sort.field;
   const dayGroup = deferredState?.group;

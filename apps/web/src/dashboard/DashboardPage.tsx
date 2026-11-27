@@ -1,6 +1,6 @@
 import { copy, type Dashboard, presetOf } from "@nextrole/shared";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Action, BarAction } from "../components/Actions";
@@ -10,7 +10,7 @@ import { Loaded } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { useDashboard, useDashboardEdit, useResetDashboard } from "./api";
 import { DashboardGrid, useColumnsShown } from "./DashboardGrid";
-import { opensOnAdd, shownWidgets } from "./kinds";
+import { LiveTitle, type LiveTitles, opensOnAdd, shownWidgets, widgetKinds } from "./kinds";
 import { PresetMenu } from "./PresetMenu";
 import { useEditThenFocus } from "./use-edit-then-focus";
 import { WidgetGallery } from "./WidgetGallery";
@@ -101,8 +101,18 @@ interface DashboardWidgetsProps {
   onLeave: () => void;
 }
 
+function withTitle(titles: LiveTitles, id: string, title: string | undefined): LiveTitles {
+  if (titles.get(id) === title) return titles;
+  const next = new Map(titles);
+  if (title === undefined) next.delete(id);
+  else next.set(id, title);
+  return next;
+}
+
 function DashboardWidgets({ dashboard, editing, toggleId, adding, onAdding, onLeave }: DashboardWidgetsProps) {
-  const widgets = useMemo(() => shownWidgets(dashboard.widgets), [dashboard.widgets]);
+  const [titles, setTitles] = useState<LiveTitles>(() => new Map());
+  const tellTitle = useCallback((id: string, title: string | undefined) => setTitles((current) => withTitle(current, id, title)), []);
+  const widgets = useMemo(() => shownWidgets(dashboard.widgets, widgetKinds, titles), [dashboard.widgets, titles]);
   const ids = widgets.map(({ widget }) => widget.id);
   const send = useEditThenFocus(ids, toggleId);
   const gallery = (
@@ -128,7 +138,9 @@ function DashboardWidgets({ dashboard, editing, toggleId, adding, onAdding, onLe
           )}
         </EmptyState>
       ) : (
-        <DashboardGrid preset={presetOf(dashboard.preset)} widgets={widgets} editing={editing} onEdit={send} />
+        <LiveTitle.Provider value={tellTitle}>
+          <DashboardGrid preset={presetOf(dashboard.preset)} widgets={widgets} editing={editing} onEdit={send} />
+        </LiveTitle.Provider>
       )}
       {gallery}
     </>

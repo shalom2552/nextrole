@@ -303,6 +303,7 @@
     --container-record-panel-wider: 100rem;
     --container-dashboard-two: 36rem;
     --container-dashboard-three: 60rem;
+    --container-widget-table: 30rem;
     --spacing-record-main: 56rem;
     --spacing-record-panel: 20rem;
     --spacing-record-panel-x: 1.125rem;
@@ -618,6 +619,13 @@
     transition-property: border-color, box-shadow, background-color;
     transition-duration: var(--duration-quick);
     transition-timing-function: var(--ease-out);
+}
+[data-slot="saved-view"] {
+    --spacing-edge: var(--spacing-card);
+    --background: var(--card);
+}
+[data-slot="saved-view"] ul:last-of-type > [data-slot="stacked-row"]:last-child {
+    border-bottom-width: 0;
 }
 [data-slot="card"][data-tint] {
     --card-fill: color-mix(in oklab, var(--option-color) var(--card-tint), var(--card));

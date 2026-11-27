@@ -52,11 +52,12 @@ interface FocusKeptWindowOptions {
   sizes: Map<string, number>;
   sizeKey: (index: number) => string;
   firstGuess: (index: number) => number;
+  windowed?: boolean;
 }
 
-export function useFocusKeptWindow<Scroller extends Element | Window>({ keys, sizes, sizeKey, firstGuess }: FocusKeptWindowOptions) {
+export function useFocusKeptWindow<Scroller extends Element | Window>({ keys, sizes, sizeKey, firstGuess, windowed = true }: FocusKeptWindowOptions) {
   const [focused, setFocused] = useState<string | null>(null);
-  const options = useListWindow<Scroller>({ keys, kept: [focused], overscan: 10, sizes, sizeKey, firstGuess, refit: true });
+  const options = useListWindow<Scroller>({ keys, kept: [focused], overscan: windowed ? 10 : keys.length, sizes, sizeKey, firstGuess, refit: true });
   const onFocus = (event: FocusEvent<HTMLElement>) => {
     const index = (event.target as Element).closest("[data-index]")?.getAttribute("data-index");
     if (index) setFocused(keys[Number(index)] ?? null);

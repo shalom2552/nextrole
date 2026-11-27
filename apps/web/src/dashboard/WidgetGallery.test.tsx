@@ -9,7 +9,7 @@ import { App } from "../App";
 import { fakeEntitiesApi } from "../entities/fake-api";
 import { answerEmpty } from "../notifications/fake-api";
 import { testId } from "../option-lists/fake-api";
-import { defineWidgetKind, type WidgetKind } from "./kind";
+import { defineWidgetKind, type WidgetKind, type WidgetQueryOption } from "./kind";
 import { widgetKinds } from "./kinds";
 import { WidgetGallery } from "./WidgetGallery";
 
@@ -33,6 +33,31 @@ const many = defineWidgetKind({
   span: 3,
   several: true,
   options: {},
+  Body: () => null,
+});
+
+const shelves = [
+  { key: "top", heading: "Top Shelf", choices: [{ value: "jam", label: "Jam Jar" }] },
+  { key: "low", heading: "Low Shelf", choices: [], empty: { label: "Stock the Low Shelf", to: "/stock" } },
+];
+
+const item: WidgetQueryOption<string | null> = {
+  label: "Item",
+  title: "Choose an Item",
+  search: "Search Items",
+  loadError: "Couldn’t Load Items",
+  ask: true,
+  useChoices: () => ({ data: shelves, error: null, isFetching: false, refetch: async () => undefined }),
+  read: (stored: unknown) => (typeof stored === "string" ? stored : null),
+};
+
+const asking = defineWidgetKind({
+  slug: "askingBox",
+  icon: BoxIcon,
+  words: { title: "Asking Box", description: "Asks what to hold." },
+  span: 1,
+  several: true,
+  options: { item },
   Body: () => null,
 });
 
@@ -130,6 +155,39 @@ test("a full Dashboard says so and adds nothing", async () => {
   const free = await tile(many.words.title);
   expect(free.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(free);
+  expect(onAdd).not.toHaveBeenCalled();
+});
+
+test("a kind that asks pushes its question, adds the answer once the gallery has closed, and Back returns to the kinds", async () => {
+  const { onAdd } = renderGallery([], [single, asking]);
+
+  fireEvent.click(await tile(asking.words.title));
+  const dialog = await screen.findByRole("dialog", { name: item.title });
+  const list = within(dialog).getByRole("listbox", { name: item.title });
+  expect([...list.querySelectorAll("[cmdk-group-heading]")].map((heading) => heading.textContent)).toEqual(shelves.map((shelf) => shelf.heading));
+  expect(within(list).getByRole("option", { name: "Stock the Low Shelf" })).toBeDefined();
+  expect(onAdd).not.toHaveBeenCalled();
+
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.back }));
+  expect(await tile(single.words.title)).toBeDefined();
+
+  fireEvent.click(await tile(asking.words.title));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: item.title })).getByRole("option", { name: "Jam Jar" }));
+
+  await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
+  expect(onAdd).toHaveBeenCalledWith({ kind: asking.slug, span: asking.span, options: { item: "jam" } });
+});
+
+test("closing the gallery on a kind's question adds nothing", async () => {
+  const { onAdd, onOpenChange } = renderGallery([], [asking]);
+
+  fireEvent.click(await tile(asking.words.title));
+  const dialog = await screen.findByRole("dialog", { name: item.title });
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  fireEvent.keyDown(await gallery(), { key: "Escape" });
+
+  await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(onAdd).not.toHaveBeenCalled();
 });
 

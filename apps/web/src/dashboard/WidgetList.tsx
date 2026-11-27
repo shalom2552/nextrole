@@ -20,9 +20,14 @@ export function WidgetList<Item>({ items, show, total = items.length, empty, add
   return (
     <>
       <ul className="flex flex-col">{shown.map(children)}</ul>
-      {more && total > shown.length && <p className="border-t px-card py-linked-row-y text-caption text-faint">{more(shown.length, total)}</p>}
+      {more && <WidgetMore shown={shown.length} total={total} more={more} />}
     </>
   );
+}
+
+export function WidgetMore({ shown, total, more = copy.dashboard.more }: { shown: number; total: number; more?: (shown: number, total: number) => string }) {
+  if (total <= shown) return null;
+  return <p className="border-t px-card py-linked-row-y text-caption text-faint">{more(shown, total)}</p>;
 }
 
 export interface WidgetRecordRowProps {

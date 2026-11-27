@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { TitledCard } from "../components/TitledCard";
 import { useOptionsSave } from "./api";
-import { isPickOption, readOptions, type WidgetBodyProps } from "./kind";
+import { isPickOption, isQueryOption, readOptions, type WidgetBodyProps } from "./kind";
 import type { ShownWidget } from "./kinds";
 import { WidgetOptionsMenu } from "./WidgetOptionsMenu";
 
@@ -21,9 +21,11 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
   const useTint = kind.useTint ?? noTint;
   const tint = useTint(options);
   const save = useOptionsSave(widget.id);
-  const parts: WidgetBodyProps = { widgetId: widget.id, title, options, save };
-  const configurable = kind.Menu !== undefined || Object.values(kind.options).some(isPickOption);
-  const { Body, Heading } = kind;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const configurable = kind.Menu !== undefined || Object.values(kind.options).some((option) => isPickOption(option) || isQueryOption(option));
+  const parts: WidgetBodyProps = { widgetId: widget.id, title, options, save, openMenu: () => setMenuOpen(configurable) };
+  const { Body, Heading, Action } = kind;
+  const gear = configurable && <WidgetOptionsMenu shown={shown} parts={parts} open={menuOpen} onOpenChange={setMenuOpen} />;
 
   return (
     <TitledCard
@@ -32,7 +34,16 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
       lead={grip}
       heading={Heading && !editing ? <Heading {...parts} /> : undefined}
       tint={tint}
-      control={configurable && <WidgetOptionsMenu shown={shown} parts={parts} />}
+      control={
+        Action && !editing ? (
+          <div className="flex shrink-0 items-center gap-chips">
+            <Action {...parts} />
+            {gear}
+          </div>
+        ) : (
+          gear
+        )
+      }
       flush
     >
       {(controls || body) && (

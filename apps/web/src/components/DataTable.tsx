@@ -54,7 +54,11 @@ export interface RowDay<Row> {
   text: (row: Row) => string | null;
 }
 
-export type TableGroup<Row> = Omit<ListGroup<Row>, "color"> & { color?: string | undefined };
+export type TableGroup<Row> = Omit<ListGroup<Row>, "color"> & { color?: string | undefined; count?: number };
+
+function countOf<Row>(group: TableGroup<Row>): number {
+  return group.count ?? group.rows.length;
+}
 
 export interface TableSelection<Row> {
   has: (id: string) => boolean;
@@ -77,6 +81,8 @@ export interface DataTableProps<Row> {
   days?: readonly RowDay<Row>[] | undefined;
   selection?: TableSelection<Row> | undefined;
   bar?: ReactNode;
+  stacked?: boolean;
+  windowed?: boolean;
 }
 
 const oneLine = "h-line leading-(--spacing-line)";
@@ -115,7 +121,7 @@ type ListItem<Row> = { kind: "band"; group: number } | { kind: "row"; group: num
 const learnedSizes = new Map<string, number>();
 const firstGuess: Record<ItemKind, number> = { band: 34, row: 40 };
 
-function useTableWindow<Row, Scroller extends Element | Window>(groups: readonly TableGroup<Row>[], rowId: (row: Row) => string, shape: string) {
+function useTableWindow<Row, Scroller extends Element | Window>(groups: readonly TableGroup<Row>[], rowId: (row: Row) => string, shape: string, windowed: boolean) {
   const { items, firsts, keys } = useMemo(() => {
     const items: ListItem<Row>[] = [];
     const firsts: number[] = [];
@@ -136,6 +142,7 @@ function useTableWindow<Row, Scroller extends Element | Window>(groups: readonly
     sizes: learnedSizes,
     sizeKey: (index) => `${shape}:${kindAt(index)}`,
     firstGuess: (index) => firstGuess[kindAt(index)],
+    windowed,
   });
   return { items, firsts, options, onFocus };
 }
@@ -189,8 +196,23 @@ function windowOf<Row, Scroller extends Element | Window>(virtualizer: Virtualiz
 
 const isGap = (part: VirtualItem | Gap): part is Gap => "gap" in part;
 
-export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink, errorTitle, empty, sort, onSort, groupedBy, days, selection, bar }: DataTableProps<Row>) {
-  const stacked = useBelow("md");
+export function DataTable<Row extends RowData>({
+  groups,
+  columns,
+  rowId,
+  rowLink,
+  errorTitle,
+  empty,
+  sort,
+  onSort,
+  groupedBy,
+  days,
+  selection,
+  bar,
+  stacked: narrow = false,
+  windowed = true,
+}: DataTableProps<Row>) {
+  const stacked = useBelow("md") || narrow;
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const [more, setMore] = useState("");
   const [barRoom, setBarRoom] = useState(false);
@@ -240,7 +262,7 @@ export function DataTable<Row extends RowData>({ groups, columns, rowId, rowLink
           }
         >
           {() => {
-            const rowsProps = { groups: drawn, primary, columns, rowId, rowLink, groupedBy: drawn.some((group) => group.label !== null) ? groupedBy : null, selection, bar };
+            const rowsProps = { groups: drawn, primary, columns, rowId, rowLink, groupedBy: drawn.some((group) => group.label !== null) ? groupedBy : null, selection, bar, windowed };
             const none = drawn.length === 0;
             if (stacked) return none ? empty : <StackedRows {...rowsProps} days={days} />;
             return (
@@ -315,6 +337,7 @@ interface RowsProps<Row> {
   days?: readonly RowDay<Row>[] | undefined;
   selection: TableSelection<Row> | undefined;
   bar?: ReactNode;
+  windowed?: boolean;
 }
 
 type SelectBoxKind = "all" | "row" | "bar";
@@ -417,7 +440,7 @@ function nameIfCut({ currentTarget: box }: PointerEvent<HTMLElement>) {
   else box.removeAttribute("title");
 }
 
-function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, rowLink, sort, onSort, groupedBy, selection, bar, loading = false }: TableRowsProps<Row>) {
+function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, rowLink, sort, onSort, groupedBy, selection, bar, windowed = true, loading = false }: TableRowsProps<Row>) {
   const columns = useMemo(() => all.filter((column) => column.id !== groupedBy || column === primary), [all, groupedBy, primary]);
   const definitions = useMemo<ColumnDef<typeof features, Row>[]>(
     () =>
@@ -449,7 +472,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   const id = useId();
   const isTitle = (columnId: string) => columnId === primary?.id;
   const boxed = (columnId: string) => selection !== undefined && isTitle(columnId);
-  const { items, firsts, options, onFocus } = useTableWindow<Row, HTMLElement>(groups, rowId, "table");
+  const { items, firsts, options, onFocus } = useTableWindow<Row, HTMLElement>(groups, rowId, "table", windowed);
   const head = useRef<HTMLTableSectionElement>(null);
   const [headHeight, setHeadHeight] = useState(0);
   useLayoutEffect(() => {
@@ -554,7 +577,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                 <tr ref={virtualizer.measureElement} data-index={bandItem.index} data-kind="band" aria-rowindex={bandItem.index + 2} className={cn(index > 0 ? "border-y" : "border-b", band)}>
                   <th colSpan={columns.length} scope="rowgroup" aria-labelledby={groupName(`${id}${index}`)} className={cn("py-0 text-start", cellPadding)}>
                     <div className="sticky left-edge flex w-fit max-w-full min-w-0 items-center gap-group-gap">
-                      <GroupName id={`${id}${index}`} label={group.label} count={group.rows.length} color={group.color} />
+                      <GroupName id={`${id}${index}`} label={group.label} count={countOf(group)} color={group.color} />
                     </div>
                   </th>
                 </tr>
@@ -721,7 +744,7 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
   );
 }) as <Row>(props: StackedRowProps<Row>) => ReactNode;
 
-function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, groupedBy, days, selection, bar }: RowsProps<Row>) {
+function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, groupedBy, days, selection, bar, windowed = true }: RowsProps<Row>) {
   const parts = useMemo(() => {
     const others = columns.filter((column) => column !== primary);
     const flagged = others.filter((column) => column.fact);
@@ -734,7 +757,12 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
   const openRow = useOpenRow(rowLink);
   const picking = useRowPicking(selection);
   const id = useId();
-  const { items, firsts, options, onFocus } = useTableWindow<Row, Window>(groups, rowId, [parts.subtitle, parts.fact, parts.fact2, parts.day].map((part) => (part ? 1 : 0)).join(""));
+  const { items, firsts, options, onFocus } = useTableWindow<Row, Window>(
+    groups,
+    rowId,
+    [parts.subtitle, parts.fact, parts.fact2, parts.day].map((part) => (part ? 1 : 0)).join(""),
+    windowed,
+  );
   const top = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState(0);
   const place = useCallback(() => {
@@ -764,7 +792,7 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
               {before > 0 && spacer(before)}
               {bandItem && named ? (
                 <div ref={virtualizer.measureElement} data-index={bandItem.index} data-kind="band" className={cn("flex items-center gap-group-gap border-b px-edge", band)}>
-                  <GroupName id={`${id}${index}`} label={group.label ?? ""} count={group.rows.length} color={group.color} />
+                  <GroupName id={`${id}${index}`} label={group.label ?? ""} count={countOf(group)} color={group.color} />
                 </div>
               ) : (
                 bandGap > 0 && spacer(bandGap)
@@ -782,7 +810,7 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
                       id={key}
                       index={part.index}
                       position={item.position + 1}
-                      of={group.rows.length}
+                      of={countOf(group)}
                       measure={virtualizer.measureElement}
                       selected={selection?.has(key) ?? false}
                       parts={parts}

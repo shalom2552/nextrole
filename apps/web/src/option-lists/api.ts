@@ -62,11 +62,12 @@ export function useOptionList(definition: OptionListDefinition, { refetchOnMount
   });
 }
 
-export function useOptionLists(definitions: readonly OptionListDefinition[]) {
+export function useOptionLists(definitions: readonly OptionListDefinition[], { refetchOnMount = true }: OptionListRead = {}) {
   return useQueries({
     queries: definitions.map((definition) => ({
       queryKey: optionListKey(definition),
       queryFn: () => apiRequest<Option[]>(listPath(definition)),
+      refetchOnMount,
     })),
   });
 }

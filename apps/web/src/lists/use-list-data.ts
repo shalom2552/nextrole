@@ -29,7 +29,7 @@ export interface ListData {
 
 const noOptions: readonly Option[] = [];
 
-function useListOptions(refs: readonly OptionListRef[], lists: readonly (readonly Option[] | undefined)[]): ListContext["options"] {
+export function useListOptions(refs: readonly OptionListRef[], lists: readonly (readonly Option[] | undefined)[]): ListContext["options"] {
   const loaded = useSameItems(lists);
   return useMemo(() => {
     const byRef = new Map(refs.map((ref, index) => [ref, loaded[index] ?? noOptions]));
@@ -39,16 +39,15 @@ function useListOptions(refs: readonly OptionListRef[], lists: readonly (readonl
 
 const noRecords: readonly EntityRecord[] = [];
 
+export const listDefinitionOf = (ref: OptionListRef) => (isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition({ id: ref, title: "", colored: false }));
+
 export type ListShape = Pick<ListData, "type" | "fields">;
 
 export function useListData(builtIn: EntityType): LoadingQuery<ListData> & { shape: ListShape | undefined } {
   const { type, fields: definitions } = useResolvedType(builtIn);
   const records = useEntityList(builtIn);
   const refs = useMemo(() => optionListRefsOf(type), [type]);
-  const listDefinitions = useMemo(
-    () => refs.map((ref) => (isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition({ id: ref, title: "", colored: false }))),
-    [refs],
-  );
+  const listDefinitions = useMemo(() => refs.map(listDefinitionOf), [refs]);
   const lists = useOptionLists(listDefinitions);
   const options = useListOptions(
     refs,

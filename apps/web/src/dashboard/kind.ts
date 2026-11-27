@@ -1,12 +1,22 @@
 import type { WidgetSpan } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import type { LoadingQuery } from "../api/query-client";
 
 export type WidgetOptionValues = Readonly<Record<string, unknown>>;
 
 export interface WidgetChoice<Value> {
   value: Value;
   label: string;
+  icon?: LucideIcon;
+}
+
+export interface WidgetChoiceGroup<Value> {
+  key: string;
+  heading: string;
+  icon?: LucideIcon;
+  choices: readonly WidgetChoice<Value>[];
+  empty?: { label: string; to: string };
 }
 
 export interface WidgetPickOption<Value> {
@@ -19,9 +29,26 @@ export interface WidgetValueOption<Value> {
   read(stored: unknown): Value;
 }
 
-export type WidgetOption<Value = unknown> = WidgetPickOption<Value> | WidgetValueOption<Value>;
+export interface WidgetQueryOption<Value> extends WidgetValueOption<Value> {
+  label: string;
+  title: string;
+  search: string;
+  loadError: string;
+  ask?: true;
+  useChoices(): LoadingQuery<readonly WidgetChoiceGroup<Value>[]>;
+}
+
+export type WidgetOption<Value = unknown> = WidgetPickOption<Value> | WidgetQueryOption<Value> | WidgetValueOption<Value>;
 
 export const isPickOption = (option: WidgetOption): option is WidgetPickOption<unknown> => "choices" in option;
+
+export const isQueryOption = (option: WidgetOption): option is WidgetQueryOption<unknown> => "useChoices" in option;
+
+export function askedOption(kind: WidgetKind): [string, WidgetQueryOption<unknown>] | undefined {
+  const options: Readonly<Record<string, WidgetOption>> = kind.options;
+  for (const [key, option] of Object.entries(options)) if (isQueryOption(option) && option.ask) return [key, option];
+  return undefined;
+}
 
 export interface WidgetWords {
   readonly title: string;
@@ -33,6 +60,7 @@ export interface WidgetBodyProps<Values extends WidgetOptionValues = WidgetOptio
   title: string;
   options: Values;
   save(values: Partial<Values>): Promise<void>;
+  openMenu(): void;
 }
 
 export interface WidgetMenuProps<Values extends WidgetOptionValues = WidgetOptionValues> extends WidgetBodyProps<Values> {
@@ -50,6 +78,7 @@ export interface WidgetKind<Values extends WidgetOptionValues = WidgetOptionValu
   options: { readonly [Key in keyof Values]: WidgetOption<Values[Key]> };
   useTint?(options: Values): string | undefined;
   Heading?(props: WidgetBodyProps<Values>): ReactNode;
+  Action?(props: WidgetBodyProps<Values>): ReactNode;
   Menu?(props: WidgetMenuProps<Values>): ReactNode;
   Body(props: WidgetBodyProps<Values>): ReactNode;
 }
