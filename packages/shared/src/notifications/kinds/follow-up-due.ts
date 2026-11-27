@@ -10,6 +10,11 @@ export interface FollowUpDueFacts {
 
 const words = copy.app.notifications.followUpDue;
 
+export function dueWords(at: string, today: string): string {
+  const days = daysSince(at, today);
+  return days === 0 ? words.dueToday : words.overdue(days);
+}
+
 export const followUpDueKind = defineNotificationKind({
   slug: "followUpDue",
   setting: { key: "notifyFollowUpDue", ...copy.app.settings.reminders.followUpDue, default: true },
@@ -22,8 +27,7 @@ export const followUpDueKind = defineNotificationKind({
     next: waiting.next,
   }),
   words: ({ at, facts }: { at: string; facts: FollowUpDueFacts }, { today }) => {
-    const days = daysSince(at, today);
-    const due = days === 0 ? words.dueToday : words.overdue(days);
+    const due = dueWords(at, today);
     return {
       title: words.title(facts.name),
       detail: facts.note ? `${due}${copy.common.separator}${facts.note}` : due,

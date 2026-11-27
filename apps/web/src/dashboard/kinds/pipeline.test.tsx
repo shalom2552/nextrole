@@ -5,7 +5,6 @@ import { App } from "../../App";
 import { stageCountsPath } from "../../applications/stage-counts-api";
 import { acme, applied, rejected, resetPage, setupApplications, titles, wishlist } from "../../entities/entity-pages-fixtures";
 import { testRecord } from "../../entities/fake-api";
-import { answerEmpty, noStageCounts } from "../../notifications/fake-api";
 import { testId } from "../../option-lists/fake-api";
 import { widgetKinds } from "../kinds";
 import pipeline from "./pipeline";
@@ -158,8 +157,4 @@ test("a Follow-Up coming due adds to its tile with no reload", async () => {
   await act(() => vi.advanceTimersByTimeAsync(0.5 * hourMs + 2000));
 
   await waitFor(() => expect(tileText(screen.getAllByRole("link", { name: /^Applied/ })[0] as HTMLElement)[2]).toBe(words.needYou(1)));
-});
-
-test("the shell's fakes answer the counts as no Applications", async () => {
-  expect(await (await answerEmpty(stageCountsPath)).json()).toEqual(noStageCounts);
 });

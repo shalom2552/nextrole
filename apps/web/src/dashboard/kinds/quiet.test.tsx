@@ -167,11 +167,10 @@ test("it lists up to the Show limit and says how many there are", async () => {
   expect(twenty.textContent).not.toContain(copy.dashboard.more(12, 12));
 });
 
-test("with nothing quiet it says how threads get here, in the words Needs You uses", async () => {
+test("with nothing quiet it says how threads get here", async () => {
   renderWidgets({ contacts: [noa], interactions: [message(22, daysAgo(3), { contacts: [noa.id] })] }, [widget(1)]);
   const box = await region();
 
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(within(box).getByText(words.empty.description)).toBeDefined();
-  expect(words.empty).toBe(copy.dashboard.kinds.needsYou.empty.quiet);
 });

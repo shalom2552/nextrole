@@ -1,4 +1,4 @@
-import { applicationType, contactType, copy, emptyEntityValues, type EntityRecord, organizationType, type Widget } from "@nextrole/shared";
+import { applicationType, contactType, copy, emptyEntityValues, type EntityRecord, organizationType, showMax, type Widget } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -126,18 +126,46 @@ test("each row opens its record, and its second line is the Follow-Up's note whe
   expect(acmeRow.querySelectorAll("[title]")).toHaveLength(1);
 });
 
+const showEach = [widget(1), widget(2, { show: 10 }), widget(3, { show: 20 })];
+
+const shownBoxes = async () => (await screen.findAllByRole("region", { name: words.title })) as [HTMLElement, HTMLElement, HTMLElement];
+
 test("it lists up to the Show limit and says how many there are", async () => {
   const contacts = Array.from({ length: 12 }, (_, i) => contact(i + 1, `Contact ${i + 1}`, followUp(at(-(i + 1)))));
-  renderWidgets({ contacts }, [widget(1), widget(2, { show: 10 }), widget(3, { show: 20 })]);
-  const [five, ten, twenty] = (await screen.findAllByRole("region", { name: words.title })) as HTMLElement[];
+  renderWidgets({ contacts }, showEach);
+  const [five, ten, twenty] = await shownBoxes();
 
-  await waitFor(() => expect(within(five as HTMLElement).getAllByRole("listitem")).toHaveLength(5));
-  expect(rowTitles(five as HTMLElement)[0]).toBe("Contact 12");
-  expect(within(five as HTMLElement).getByText(copy.dashboard.more(5, 12))).toBeDefined();
-  expect(within(ten as HTMLElement).getAllByRole("listitem")).toHaveLength(10);
-  expect(within(ten as HTMLElement).getByText(copy.dashboard.more(10, 12))).toBeDefined();
-  expect(within(twenty as HTMLElement).getAllByRole("listitem")).toHaveLength(12);
-  expect(twenty?.textContent).not.toContain(copy.dashboard.more(12, 12));
+  await waitFor(() => expect(within(five).getAllByRole("listitem")).toHaveLength(5));
+  expect(rowTitles(five)[0]).toBe("Contact 12");
+  expect(within(five).getByText(copy.dashboard.more(5, 12))).toBeDefined();
+  expect(within(ten).getAllByRole("listitem")).toHaveLength(10);
+  expect(within(ten).getByText(copy.dashboard.more(10, 12))).toBeDefined();
+  expect(within(twenty).getAllByRole("listitem")).toHaveLength(12);
+  expect(twenty.textContent).not.toContain(copy.dashboard.more(12, 12));
+});
+
+test("Show 5, 10 and 20 each draw from the one cut answer, and the count line reads the server's total", async () => {
+  const rows = Array.from({ length: showMax }, (_, i) => ({ record: { type: "contacts", id: testId(i + 1) }, name: `Contact ${i + 1}`, at: at(-(showMax - i)), detail: null }));
+  const total = showMax + 17;
+  const reads = renderWidgets({}, showEach, () => Response.json({ ...noWaiting, states: { ...noWaiting.states, followUpDue: { rows, total } } }));
+  const [five, ten, twenty] = await shownBoxes();
+
+  await waitFor(() => expect(within(twenty).getAllByRole("listitem")).toHaveLength(showMax));
+  expect(rowTitles(five)).toEqual(rows.slice(0, 5).map((row) => row.name));
+  expect(rowTitles(ten)).toEqual(rows.slice(0, 10).map((row) => row.name));
+  expect(within(five).getByText(copy.dashboard.more(5, total))).toBeDefined();
+  expect(within(ten).getByText(copy.dashboard.more(10, total))).toBeDefined();
+  expect(within(twenty).getByText(copy.dashboard.more(showMax, total))).toBeDefined();
+  expect(reads()).toBe(1);
+});
+
+test("the fake api answers the Widgets' cut: the largest Show choice, with the total of all", async () => {
+  const contacts = Array.from({ length: showMax + 3 }, (_, i) => contact(i + 1, `Contact ${i + 1}`, followUp(at(-(i + 1)))));
+  renderWidgets({ contacts }, showEach);
+  const [, , twenty] = await shownBoxes();
+
+  await waitFor(() => expect(within(twenty).getAllByRole("listitem")).toHaveLength(showMax));
+  expect(within(twenty).getByText(copy.dashboard.more(showMax, showMax + 3))).toBeDefined();
 });
 
 test("picking a Show limit in the gear saves it as the Widget's option", async () => {
@@ -196,8 +224,4 @@ test("a Follow-Up shows once its time comes, with no reload", async () => {
 
   expect(await within(box).findByText("Noa Cohen")).toBeDefined();
   expect(within(box).getByText(due.dueToday)).toBeDefined();
-});
-
-test("the shell's fakes answer the waiting list as nothing waiting", async () => {
-  expect(await (await answerEmpty(waitingPath)).json()).toEqual(noWaiting);
 });

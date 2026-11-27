@@ -1,5 +1,7 @@
 import { clockSkewMs, type EntityRecord, followUpAt, followUpField } from "@nextrole/shared";
+import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
+import { apiRequest } from "../api/client";
 
 const longestTimer = 2_147_483_647;
 const settle = 1000;
@@ -32,4 +34,12 @@ export function useRefetchAt(next: number | null, refetch: () => unknown) {
       for (const timer of timers) clearTimeout(timer);
     };
   }, [next]);
+}
+
+export function useQueryRefetchedAtNext<Data extends { next: string | null }>(queryKey: QueryKey, path: string) {
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey, queryFn: () => apiRequest<Data>(path) });
+  const next = query.data?.next;
+  useRefetchAt(typeof next === "string" ? Date.parse(next) : null, () => queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false }));
+  return query;
 }

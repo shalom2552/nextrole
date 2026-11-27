@@ -1,7 +1,7 @@
 import { contactType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, type Option, type Widget } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../../api/query-client";
@@ -195,5 +195,19 @@ test("an Interaction logged on a record shows at the top at once", async () => {
 
   await waitFor(() => expect(rowTitles(box)[0]).toBe(made("call", "incoming", ["Amit Levi"])));
   expect(rows(box)).toHaveLength(2);
+  expect(reads()).toBe(2);
+});
+
+test("a planned Interaction shows once its time comes, with no reload", async () => {
+  vi.useRealTimers();
+  vi.useFakeTimers({ now, toFake: ["Date", "setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  const halfHour = 1_800_000;
+  const reads = renderWidgets([interaction(10, new Date(now.getTime() + halfHour).toISOString())], [widget(1)]);
+  const box = await region();
+  expect(await within(box).findByText(words.empty.title)).toBeDefined();
+
+  await act(() => vi.advanceTimersByTimeAsync(halfHour));
+
+  expect(await within(box).findByRole("link", { name: /Lena Hartmann/ })).toBeDefined();
   expect(reads()).toBe(2);
 });

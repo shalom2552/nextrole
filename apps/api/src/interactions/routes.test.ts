@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, interactionName, recentInteractionsMax } from "@nextrole/shared";
+import { clockSkewMs, copy, type EntityRecord, interactionName, type RecentInteractions, showMax } from "@nextrole/shared";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { contacts, interactions, organizations } from "../db/schema.js";
@@ -6,12 +6,13 @@ import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
+let clock: Date | undefined;
 
 const past = (day: number) => new Date(Date.UTC(2026, 0, day, 9)).toISOString();
 const planned = new Date(Date.UTC(2099, 0, 1, 9)).toISOString();
 
 beforeAll(async () => {
-  testApp = await createTestApp();
+  testApp = await createTestApp({ now: () => clock ?? new Date() });
 });
 
 afterAll(async () => {
@@ -19,6 +20,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  clock = undefined;
   await withoutJournal(testApp.database.db, async (tx) => {
     await tx.delete(interactions);
     await tx.delete(organizations);
@@ -102,11 +104,13 @@ test("a timeline of a record that does not exist is 404 with the type's message"
   expect((await request("GET", "/api/entities/interactions/0190a1b2-0000-7000-8000-000000000001/interactions")).statusCode).toBe(404);
 });
 
-async function recent(): Promise<EntityRecord[]> {
+async function recentAnswer(): Promise<RecentInteractions> {
   const response = await request("GET", "/api/interactions/recent");
   expect(response.statusCode, response.body).toBe(200);
   return response.json();
 }
+
+const recent = async () => (await recentAnswer()).interactions;
 
 test("recent Interactions are the ones that happened, across records, newest first and ties in id order, as full records", async () => {
   const [lena, amit] = [await contact("Lena Hartmann"), await contact("Amit Levi")];
@@ -129,15 +133,30 @@ test("recent Interactions are the ones that happened, across records, newest fir
 test("recent Interactions hold at most the shared maximum, the newest ones", async () => {
   const lena = await contact("Lena Hartmann");
   const made: EntityRecord[] = [];
-  for (let day = 1; day <= recentInteractionsMax + 2; day++) made.push(await interaction({ contacts: [lena], occurredAt: past(day) }));
+  for (let day = 1; day <= showMax + 2; day++) made.push(await interaction({ contacts: [lena], occurredAt: past(day) }));
 
-  expect(ids(await recent())).toEqual(ids(made.toReversed().slice(0, recentInteractionsMax)));
+  expect(ids(await recent())).toEqual(ids(made.toReversed().slice(0, showMax)));
 });
 
 test("with no Interactions, or only planned ones, recent Interactions are empty", async () => {
-  expect(await recent()).toEqual([]);
+  expect(await recentAnswer()).toEqual({ interactions: [], next: null });
   await interaction({ contacts: [await contact("Lena Hartmann")], occurredAt: planned });
   expect(await recent()).toEqual([]);
+});
+
+test("next is when the soonest planned Interaction counts as happened, and from then it is listed", async () => {
+  const lena = await contact("Lena Hartmann");
+  await interaction({ contacts: [lena], occurredAt: past(3) });
+  const soonest = await interaction({ contacts: [lena], occurredAt: "2098-06-01T09:00:00.000Z" });
+  await interaction({ contacts: [lena], occurredAt: planned });
+
+  const { next } = await recentAnswer();
+  expect(next).toBe(new Date(Date.parse("2098-06-01T09:00:00.000Z") - clockSkewMs).toISOString());
+
+  clock = new Date(next as string);
+  const after = await recentAnswer();
+  expect(ids(after.interactions)[0]).toBe(soonest.id);
+  expect(after.next).toBe(new Date(Date.parse(planned) - clockSkewMs).toISOString());
 });
 
 test("Last Contact is the latest past Interaction of a Contact or an Application, on the list and on one record", async () => {

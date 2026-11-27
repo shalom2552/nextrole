@@ -60,7 +60,11 @@ import {
   notificationList,
   sameNotification,
   readFollowUp,
-  recentInteractionsMax,
+  type RecentInteractions,
+  showMax,
+  stageOf,
+  happensAt,
+  waitingRows,
   settingDefaults,
   type StoredDashboard,
   subjectName,
@@ -287,7 +291,7 @@ export function fakeEntitiesApi({
     if (url.startsWith("/api/mentions?")) return Response.json([]);
     if (url.startsWith("/api/notifications")) return notificationsRoute(api, url, init);
     if (url === dashboardPath) return api.dashboard.fetch(url, init);
-    if (url === waitingPath) return Response.json(notificationFactsIn(api, new Date()).waiting);
+    if (url === waitingPath) return Response.json(waitingRows(notificationFactsIn(api, new Date()).waiting));
     if (url === recentInteractionsPath) return recentInteractionsRoute(api);
     if (url === stageCountsPath) return stageCountsRoute(api);
     const linked = [link, ...registeredLinks].find((candidate) => candidate.slug === url.match(/^\/api\/links\/([^/?]+)/)?.[1]);
@@ -357,13 +361,12 @@ export function fakeEntitiesApi({
 
 const waitingTypes: WaitingSubjectType[] = ["contacts", "applications"];
 
+function waitingInputIn(world: RecordsAndLists, slug: WaitingSubjectType, record: EntityRecord, now: Date): WaitingInput {
+  return { type: slug, id: record.id, facts: waitingFactsIn(world, slug, record, now), followUp: readFollowUp(record.values[followUpField.key]), nextPlanned: threadOf(world, slug, record.id).nextPlanned };
+}
+
 function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFacts {
-  const inputs: WaitingInput[] = waitingTypes.flatMap((slug) =>
-    (world.records[slug] ?? []).map((record) => {
-      const facts = waitingFactsIn(world, slug, record, now);
-      return { type: slug, id: record.id, facts, followUp: readFollowUp(record.values[followUpField.key]), nextPlanned: threadOf(world, slug, record.id).nextPlanned };
-    }),
-  );
+  const inputs = waitingTypes.flatMap((slug) => (world.records[slug] ?? []).map((record) => waitingInputIn(world, slug, record, now)));
   const { notices, next } = waitingNotices(inputs);
   const named = (slug: string, id: string) => {
     const type = entityTypeOf(slug) as EntityType;
@@ -459,21 +462,24 @@ function timelineRoute(world: RecordsAndLists, slug: string, id: string): Respon
 
 function stageCountsRoute(world: RecordsAndLists): Response {
   const now = new Date();
-  const applications = (world.records[applicationType.slug] ?? []).map((record) => ({ record, facts: waitingFactsIn(world, applicationType.slug, record, now) }));
-  const { next } = waitingNotices(
-    applications.map(({ record, facts }) => ({ type: "applications", id: record.id, facts, followUp: readFollowUp(record.values[followUpField.key]), nextPlanned: threadOf(world, applicationType.slug, record.id).nextPlanned })),
-  );
-  const counts = countByStage(applications.map(({ record, facts }) => ({ stage: record.values[applicationStageField.key], waiting: waitingState(facts) })));
+  const applications = (world.records[applicationType.slug] ?? []).map((record) => ({ record, input: waitingInputIn(world, "applications", record, now) }));
+  const { next } = waitingNotices(applications.map(({ input }) => input));
+  const counts = countByStage(applications.map(({ record, input }) => ({ stage: stageOf(record.values), waiting: waitingState(input.facts) })));
   return Response.json({ counts, next } satisfies StageCounts);
 }
 
 function recentInteractionsRoute(world: RecordsAndLists): Response {
   const now = new Date();
-  const found = (world.records.interactions ?? [])
+  const all = world.records.interactions ?? [];
+  const found = all
     .filter((record) => hasHappened(String(record.values.occurredAt), now))
     .toSorted(newestInteractionFirst)
-    .slice(0, recentInteractionsMax);
-  return Response.json(found.map((record) => withRelated(record, world, interactionType)));
+    .slice(0, showMax);
+  const soonest = all
+    .map((record) => String(record.values.occurredAt))
+    .filter((at) => !hasHappened(at, now))
+    .toSorted()[0];
+  return Response.json({ interactions: found.map((record) => withRelated(record, world, interactionType)), next: soonest ? happensAt(soonest) : null } satisfies RecentInteractions);
 }
 
 function noteStage(api: FakeEntitiesApi, type: EntityType, record: EntityRecord, values: EntityRecord["values"], nextNumber: () => number) {

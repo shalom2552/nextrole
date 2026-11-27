@@ -84,7 +84,7 @@ export const optionLists = {
     noMatchesTitle: common.noMatchesTitle,
     noMatchesDescription: (query: string) => `No ${terms.list.sentence.many} or ${terms.option.sentence.many} match ${quote(query)}.`,
     emptyTitle: `No ${terms.list.title.many}`,
-    emptyDescription: `${terms.list.title.many} you add show up here.`,
+    emptyDescription: `${terms.list.title.many} you add show here.`,
     newList: `New ${terms.list.title.one}`,
     colorOn: `${terms.color.title.one} On`,
   },
@@ -115,7 +115,7 @@ export const optionLists = {
     addLabel: (option: Noun) => `Add ${option.title.one}`,
     loadError: (option: Noun) => common.loadError(option.title.many),
     emptyTitle: (option: Noun) => `No ${option.title.many}`,
-    emptyDescription: (option: Noun) => `${option.title.many} you add show up here.`,
+    emptyDescription: (option: Noun) => `${option.title.many} you add show here.`,
   },
 
   deleteOption: {

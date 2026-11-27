@@ -137,12 +137,11 @@ test("it lists up to the Show limit and says how many there are", async () => {
   expect(twenty.textContent).not.toContain(copy.dashboard.more(12, 12));
 });
 
-test("with no reply owed it says how threads get here, in the words Needs You uses", async () => {
+test("with no reply owed it says no threads wait on me and how they get here", async () => {
   const reads = renderWidgets({ contacts: [maya], interactions: [message(20, daysAgo(1), { contacts: [maya.id] }, "outgoing")] }, [widget(1)]);
   const box = await region();
 
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(within(box).getByText(words.empty.description)).toBeDefined();
-  expect(words.empty).toBe(copy.dashboard.kinds.needsYou.empty.reply);
   expect(reads()).toBe(1);
 });

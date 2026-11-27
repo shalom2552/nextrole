@@ -1,4 +1,15 @@
-import { countByStage, type EntityRecord, type NotificationList, type Option, sharedThreads, type StageCounts, type WaitingList } from "@nextrole/shared";
+import {
+  countByStage,
+  type EntityRecord,
+  type NotificationList,
+  type Option,
+  type StageCounts,
+  showMax,
+  stageOf,
+  type WaitingCut,
+  type WaitingRows,
+  type WaitingState,
+} from "@nextrole/shared";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { contacts, interactions, notificationStates, organizations, settings } from "../db/schema.js";
@@ -70,15 +81,15 @@ const log = (direction: "outgoing" | "incoming", occurredAt: string, links: obje
 
 const followUp = (at: string, note: string | null = null) => ({ followUp: { at, timed: true, note } });
 
-async function waiting(): Promise<WaitingList> {
+async function waiting(): Promise<WaitingRows> {
   const response = await request("GET", "/api/waiting");
   expect(response.statusCode, response.body).toBe(200);
   return response.json();
 }
 
-const byName = (list: WaitingList) => list.subjects.toSorted((a, b) => a.name.localeCompare(b.name));
+const none = { rows: [], total: 0 };
 
-test("lists Follow-Up Due, Waiting on Me and Quiet subjects only, each with its name, cause and Follow-Up", async () => {
+test("answers the Follow-Ups due, the threads waiting on me and the quiet ones, each row with its record, name, time and second line", async () => {
   const due = await contact("Dana Due", followUp(iso(22), "Ask about the offer"));
   await contact("Lars Later", followUp(iso(28)));
   await contact("Nina Nothing");
@@ -88,11 +99,11 @@ test("lists Follow-Up Due, Waiting on Me and Quiet subjects only, each with its 
   const quiet = await log("outgoing", iso(10), { contacts: [quinn] });
   await application("Wishlist Inc");
 
-  expect(byName(await waiting())).toEqual([
-    { type: "contacts", id: due, name: "Dana Due", state: "followUpDue", cause: { at: iso(22), interaction: null }, followUp: { at: iso(22), timed: true, note: "Ask about the offer" } },
-    { type: "contacts", id: mia, name: "Mia Owed", state: "waitingOnMe", cause: { at: iso(21), interaction: owed.id }, followUp: null },
-    { type: "contacts", id: quinn, name: "Quinn Quiet", state: "quiet", cause: { at: iso(10), interaction: quiet.id }, followUp: null },
-  ]);
+  expect((await waiting()).states).toEqual({
+    followUpDue: { rows: [{ record: { type: "contacts", id: due }, name: "Dana Due", at: iso(22), detail: "Ask about the offer" }], total: 1 },
+    waitingOnMe: { rows: [{ record: { type: "contacts", id: mia }, name: "Mia Owed", at: iso(21), detail: owed.values.title }], total: 1 },
+    quiet: { rows: [{ record: { type: "contacts", id: quinn }, name: "Quinn Quiet", at: iso(10), detail: quiet.values.title }], total: 1 },
+  });
 });
 
 test("a closed Application is never listed, whatever its Follow-Up and messages say", async () => {
@@ -100,42 +111,67 @@ test("a closed Application is never listed, whatever its Follow-Up and messages 
   await log("incoming", iso(22), { applications: [rejected.id] });
   await moveTo(rejected.id, "Rejected", iso(21));
 
-  expect(await waiting()).toEqual({ subjects: [], messages: {}, next: null });
+  expect(await waiting()).toEqual({ states: { followUpDue: none, waitingOnMe: none, quiet: none }, next: null });
 });
 
-test("a Contact and their Application on one message are both listed with that message as cause, so the web shows one thread", async () => {
+test("a Contact and their Application on one message are one row that opens the Application, and count once", async () => {
   const mia = await contact("Mia Schröder");
   const halcyon = await application("Halcyon");
   const message = await log("incoming", iso(21), { contacts: [mia], applications: [halcyon.id] });
 
-  const list = await waiting();
-  expect(list.subjects).toHaveLength(2);
-  expect(list.subjects).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ type: "contacts", id: mia, state: "waitingOnMe", cause: { at: iso(21), interaction: message.id } }),
-      expect.objectContaining({ type: "applications", id: halcyon.id, state: "waitingOnMe", cause: { at: iso(21), interaction: message.id } }),
-    ]),
-  );
-  expect(list.messages).toEqual({ [message.id]: message.values.title });
-  expect(sharedThreads(list.subjects, "waitingOnMe")).toEqual([
-    { thread: message.id, cause: { at: iso(21), interaction: message.id }, record: { type: "applications", id: halcyon.id }, names: ["Mia Schröder"] },
-  ]);
+  expect((await waiting()).states.waitingOnMe).toEqual({
+    rows: [{ record: { type: "applications", id: halcyon.id }, name: "Halcyon", at: iso(21), detail: message.values.title }],
+    total: 1,
+  });
 });
 
-test("a Quiet thread counts from its last touch: a Stage move names no message, a message is named", async () => {
+test("when a Contact and their Application on one message are in different states, each shows in its own list", async () => {
+  const mia = await contact("Mia Schröder");
+  const halcyon = await application("Halcyon");
+  const message = await log("incoming", iso(21), { contacts: [mia], applications: [halcyon.id] });
+  await patch(halcyon.id, followUp(iso(22)));
+
+  const { states } = await waiting();
+  expect(states.waitingOnMe).toEqual({ rows: [{ record: { type: "contacts", id: mia }, name: "Mia Schröder", at: iso(21), detail: message.values.title }], total: 1 });
+  expect(states.followUpDue).toEqual({ rows: [{ record: { type: "applications", id: halcyon.id }, name: "Halcyon", at: iso(22), detail: null }], total: 1 });
+  expect(states.quiet).toEqual(none);
+});
+
+test("a Quiet thread counts from its last touch: a Stage move has no second line, a message is the second line", async () => {
   const moved = await application("Moved Co");
   await moveTo(moved.id, "Applied", iso(10));
   const quinn = await contact("Quinn Quiet");
   const message = await log("outgoing", iso(12), { contacts: [quinn] });
 
-  const list = await waiting();
-  expect(list.subjects).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ type: "applications", id: moved.id, state: "quiet", cause: { at: iso(10), interaction: null } }),
-      expect.objectContaining({ type: "contacts", id: quinn, state: "quiet", cause: { at: iso(12), interaction: message.id } }),
-    ]),
-  );
-  expect(list.messages).toEqual({ [message.id]: message.values.title });
+  expect((await waiting()).states.quiet.rows).toEqual([
+    { record: { type: "applications", id: moved.id }, name: "Moved Co", at: iso(10), detail: null },
+    { record: { type: "contacts", id: quinn }, name: "Quinn Quiet", at: iso(12), detail: message.values.title },
+  ]);
+});
+
+test("each list comes oldest first, ties by name: most overdue Follow-Up, oldest reply, longest quiet", async () => {
+  for (const [name, day] of [["Cleo", 21], ["Bea", 20], ["Abe", 21]] as const) await contact(`${name} Due`, followUp(iso(day)));
+  for (const [name, day] of [["Cleo", 21], ["Bea", 19], ["Abe", 21]] as const) await log("incoming", iso(day), { contacts: [await contact(`${name} Owed`)] });
+  for (const [name, day] of [["Cleo", 5], ["Bea", 3], ["Abe", 5]] as const) await log("outgoing", iso(day), { contacts: [await contact(`${name} Quiet`)] });
+
+  const names = (cut: WaitingCut) => cut.rows.map((row) => row.name);
+  const { states } = await waiting();
+  expect(names(states.followUpDue)).toEqual(["Bea Due", "Abe Due", "Cleo Due"]);
+  expect(names(states.waitingOnMe)).toEqual(["Bea Owed", "Abe Owed", "Cleo Owed"]);
+  expect(names(states.quiet)).toEqual(["Bea Quiet", "Abe Quiet", "Cleo Quiet"]);
+});
+
+test("each list holds at most the largest Show choice, the oldest ones, with the total of all", async () => {
+  const quinns = [];
+  for (let n = 0; n < showMax + 2; n++) {
+    const quinn = await contact(`Quinn ${String(n).padStart(2, "0")}`);
+    await log("outgoing", iso(1 + (n % 10), 1 + n), { contacts: [quinn] });
+    quinns.push({ id: quinn, at: iso(1 + (n % 10), 1 + n) });
+  }
+
+  const { quiet } = (await waiting()).states;
+  expect(quiet.total).toBe(showMax + 2);
+  expect(quiet.rows.map((row) => row.record.id)).toEqual(quinns.toSorted((a, b) => a.at.localeCompare(b.at)).slice(0, showMax).map((quinn) => quinn.id));
 });
 
 test("next is when the answer changes, as the bell's", async () => {
@@ -146,7 +182,7 @@ test("next is when the answer changes, as the bell's", async () => {
   expect(bell.next).toBe(iso(23, 15));
 
   clock = new Date(iso(23, 15));
-  expect((await waiting()).subjects).toMatchObject([{ state: "followUpDue" }]);
+  expect((await waiting()).states.followUpDue.total).toBe(1);
 });
 
 test("a dismissed reminder and a switched-off reminder kind are still listed", async () => {
@@ -156,7 +192,7 @@ test("a dismissed reminder and a switched-off reminder kind are still listed", a
   const quinn = await contact("Quinn Quiet");
   await log("outgoing", iso(10), { contacts: [quinn] });
   const before = await waiting();
-  expect(before.subjects).toHaveLength(3);
+  expect(Object.values(before.states).map((cut) => cut.total)).toEqual([1, 1, 1]);
 
   const bell: NotificationList = (await request("GET", "/api/notifications?timeZone=UTC")).json();
   const items = bell.notifications.map(({ key, cause }) => ({ key, cause }));
@@ -191,7 +227,9 @@ test("takes the same statements for a handful of records as for two hundred", as
   const few = await statements(read);
 
   for (let n = 1; n <= 60; n++) await add(n);
-  expect((await waiting()).subjects.length).toBeGreaterThan(50);
+  const { states } = await waiting();
+  expect(Object.values(states).reduce((total, cut) => total + cut.total, 0)).toBeGreaterThan(50);
+  expect(Object.values(states).some((cut) => cut.total > cut.rows.length)).toBe(true);
   expect(await statements(read)).toBe(few);
 });
 
@@ -224,12 +262,12 @@ test("stage counts hold every Application in its Stage, and how many there need 
 
   const { counts } = await stageCounts();
   expect(counts).toEqual({
-    [stage("Wishlist")]: { held: 1, needing: 0 },
-    [stage("Applied")]: { held: 3, needing: 2 },
-    [stage("Rejected")]: { held: 1, needing: 0 },
+    [stage("Wishlist")]: { applications: 1, needing: 0 },
+    [stage("Applied")]: { applications: 3, needing: 2 },
+    [stage("Rejected")]: { applications: 1, needing: 0 },
   });
   const list: EntityRecord[] = (await request("GET", "/api/entities/applications")).json();
-  expect(counts).toEqual(countByStage(list.map(({ values }) => ({ stage: values.stage, waiting: values.waiting }))));
+  expect(counts).toEqual(countByStage(list.map(({ values }) => ({ stage: stageOf(values), waiting: values.waiting as WaitingState }))));
 });
 
 test("stage counts with no Applications are empty, and next is when a Follow-Up comes due", async () => {
@@ -239,10 +277,10 @@ test("stage counts with no Applications are empty, and next is when a Follow-Up 
   await moveTo(later.id, "Applied", iso(20));
   await patch(later.id, followUp(iso(23, 15)));
   expect((await stageCounts()).next).toBe(iso(23, 15));
-  expect((await stageCounts()).counts[stage("Applied")]).toEqual({ held: 1, needing: 0 });
+  expect((await stageCounts()).counts[stage("Applied")]).toEqual({ applications: 1, needing: 0 });
 
   clock = new Date(iso(23, 15));
-  expect((await stageCounts()).counts[stage("Applied")]).toEqual({ held: 1, needing: 1 });
+  expect((await stageCounts()).counts[stage("Applied")]).toEqual({ applications: 1, needing: 1 });
 });
 
 test("stage counts take the same statements for a handful of Applications as for sixty", async () => {
@@ -257,6 +295,6 @@ test("stage counts take the same statements for a handful of Applications as for
     await moveTo(made.id, n % 2 ? "Applied" : "Interviewing", iso((n % 20) + 1));
     if (n % 3 === 0) await log("incoming", iso((n % 20) + 1, 14), { applications: [made.id] });
   }
-  expect(Object.values((await stageCounts()).counts).reduce((total, { held }) => total + held, 0)).toBe(61);
+  expect(Object.values((await stageCounts()).counts).reduce((total, { applications }) => total + applications, 0)).toBe(61);
   expect(await statements(read)).toBe(few);
 });

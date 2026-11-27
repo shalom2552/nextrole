@@ -1,7 +1,7 @@
 import { type EntityRecord, interactionName, interactionType, type Option, richTextFirstLine } from "@nextrole/shared";
 import type { ComponentProps, Ref } from "react";
 import { formatInstant } from "../entities/fields/day";
-import { LinkedRecordRow } from "../links/LinkedRecordRow";
+import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { interactionIcon } from "./look";
 
 function mediumListOf(): string {
@@ -34,7 +34,7 @@ export function InteractionRow({ record, leaveOut, options, phone, date = format
       note={medium}
       twoLines
       icon={interactionIcon(values.kind, values.direction)}
-      trailing={phone ? undefined : <span className="truncate text-caption text-muted-foreground">{date}</span>}
+      trailing={phone ? undefined : <RowWhen>{date}</RowWhen>}
       inCard
       ref={ref}
       item={item}

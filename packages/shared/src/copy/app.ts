@@ -2,7 +2,7 @@ import { common } from "./common.js";
 import { capitalized, count, list, quote } from "./format.js";
 import { terms } from "./terms.js";
 
-const { color, followUp, interaction, pipeline, quiet, stage } = terms;
+const { color, followUp, interaction, pipeline, quiet, stage, thread } = terms;
 
 const notifications = terms.notification.sentence;
 
@@ -121,7 +121,7 @@ export const app = {
     loadError: "Couldn’t Load Notifications",
     empty: {
       title: "No Notifications",
-      description: `${capitalized(followUp.sentence.many)} that come due, replies you owe, ${quiet.sentence} threads and planned ${interaction.sentence.many} show here.`,
+      description: `${capitalized(followUp.sentence.many)} that come due, replies you owe, ${quiet.sentence} ${thread.sentence.many} and planned ${interaction.sentence.many} show here.`,
     },
     emptyUnread: { title: "No Unread Notifications", description: "You’re all caught up." },
     reminderSettings: "Reminder Settings",
@@ -157,7 +157,7 @@ export const app = {
       title: (names: readonly string[]) => `${list(names, "and")} Went ${quiet.title}`,
       detail: (days: number) => `No reply in ${count(days, common.days)}`,
       kind: quiet.title,
-      dismissed: (names: readonly string[]) => `${capitalized(quiet.sentence)} thread with ${quote(list(names, "and"))} dismissed`,
+      dismissed: (names: readonly string[]) => `${capitalized(quiet.sentence)} ${thread.sentence.one} with ${quote(list(names, "and"))} dismissed`,
     },
     planned: {
       startsAt: (time: string) => `Starts at ${time}`,

@@ -8,6 +8,7 @@ import {
   readFollowUp,
   type RelatedRecord,
   type StageCounts,
+  stageOf,
   subjectName,
   type WaitingInput,
   type WaitingList,
@@ -32,7 +33,7 @@ export type LoadWaiting = (
   db: JournalReader,
   now: Date,
   quietDays: number,
-  alsoNamed?: readonly string[],
+  alsoNameInteractions?: readonly string[],
 ) => Promise<{ list: WaitingList; interactionNames: ReadonlyMap<string, string> }>;
 
 const subjectTypes = Object.keys(waitingThreads) as WaitingSubjectType[];
@@ -71,17 +72,17 @@ export function stageCounts(entities: readonly EntityRegistration[]): LoadStageC
   return async (db, now, quietDays) => {
     const read = await inputsOf(db, applications, now, quietDays);
     const { next } = waitingNotices(read.map(({ input }) => input));
-    return { counts: countByStage(read.map(({ input, values }) => ({ stage: values[applicationStageField.key], waiting: waitingState(input.facts) }))), next };
+    return { counts: countByStage(read.map(({ input, values }) => ({ stage: stageOf(values), waiting: waitingState(input.facts) }))), next };
   };
 }
 
-export function waitingList({ entities, stores }: WaitingSources): LoadWaiting {
+export function waitingLoader({ entities, stores }: WaitingSources): LoadWaiting {
   const storeOf = (slug: EntitySlug) => registrationOf(stores.map((store) => ({ type: store.type, store })), slug).store;
   const subjects = subjectReads(entities, subjectTypes);
   const named = async (db: JournalReader, slug: EntitySlug, ids: readonly string[]) =>
     ids.length === 0 ? new Map<string, RelatedRecord>() : await storeOf(slug).related(db, ids);
 
-  return async (db, now, quietDays, alsoNamed = []) => {
+  return async (db, now, quietDays, alsoNameInteractions = []) => {
     const inputs: WaitingInput[] = [];
     for (const subject of subjects) for (const { input } of await inputsOf(db, subject, now, quietDays)) inputs.push(input);
     const { notices, next } = waitingNotices(inputs);
@@ -91,7 +92,7 @@ export function waitingList({ entities, stores }: WaitingSources): LoadWaiting {
       for (const [id, record] of await named(db, slug, ids)) names.set(id, record);
     }
     const messageList = messageIds(notices);
-    const interactionIds = [...new Set([...messageList, ...alsoNamed])];
+    const interactionIds = [...new Set([...messageList, ...alsoNameInteractions])];
     const interactionNames = new Map([...(await named(db, interactionType.slug as EntitySlug, interactionIds))].map(([id, record]) => [id, record.title]));
     const messages = Object.fromEntries(
       messageList.flatMap((id) => {

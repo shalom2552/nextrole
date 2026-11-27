@@ -1,7 +1,9 @@
+import { applicationStageField } from "../entities/applications.js";
+import type { EntityValues } from "../fields/entity-values.js";
 import type { WaitingState } from "../fixed-lists.js";
 
 export interface StageCount {
-  held: number;
+  applications: number;
   needing: number;
 }
 
@@ -10,14 +12,19 @@ export interface StageCounts {
   next: string | null;
 }
 
-const needsYou: ReadonlySet<unknown> = new Set<WaitingState>(["waitingOnMe", "followUpDue"]);
+export const needingStates: ReadonlySet<WaitingState> = new Set<WaitingState>(["followUpDue", "waitingOnMe"]);
 
-export function countByStage(applications: Iterable<{ stage: unknown; waiting: unknown }>): Record<string, StageCount> {
+export function stageOf(values: EntityValues): string | null {
+  const stage = values[applicationStageField.key];
+  return typeof stage === "string" ? stage : null;
+}
+
+export function countByStage(records: Iterable<{ stage: string | null; waiting: WaitingState | null }>): Record<string, StageCount> {
   const counts: Record<string, StageCount> = {};
-  for (const { stage, waiting } of applications) {
-    if (typeof stage !== "string") continue;
-    const { held, needing } = counts[stage] ?? { held: 0, needing: 0 };
-    counts[stage] = { held: held + 1, needing: needing + (needsYou.has(waiting) ? 1 : 0) };
+  for (const { stage, waiting } of records) {
+    if (stage === null) continue;
+    const { applications, needing } = counts[stage] ?? { applications: 0, needing: 0 };
+    counts[stage] = { applications: applications + 1, needing: needing + (waiting !== null && needingStates.has(waiting) ? 1 : 0) };
   }
   return counts;
 }

@@ -4,12 +4,12 @@ import { capitalized, count, quote } from "./format.js";
 import { lists } from "./lists.js";
 import { terms } from "./terms.js";
 
-const { dashboard: place, widget, followUp, interaction, quiet, notification, application, contact } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet, notification, application, contact, thread } = terms;
 
 const needsYouTitles = {
   followUpDue: `${followUp.title.many} Due`,
   reply: "Replies Owed",
-  quiet: `${quiet.title} Threads`,
+  quiet: `${quiet.title} ${thread.title.many}`,
   planned: `Planned ${interaction.title.many}`,
 };
 
@@ -17,11 +17,9 @@ const needsYouTypes = { all: "All", ...needsYouTitles };
 
 const waitingEmpty = {
   followUpDue: { title: `No ${needsYouTitles.followUpDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
-  reply: { title: `No ${needsYouTitles.reply}`, description: "Threads waiting on your reply show here." },
-  quiet: { title: `No ${needsYouTitles.quiet}`, description: `Threads that go ${quiet.sentence} show here.` },
+  reply: { title: `No ${needsYouTitles.reply}`, description: `${capitalized(thread.sentence.many)} waiting on your reply show here.` },
+  quiet: { title: `No ${needsYouTitles.quiet}`, description: `${capitalized(thread.sentence.many)} that go ${quiet.sentence} show here.` },
 };
-
-const thread = { one: "Thread", many: "Threads" };
 
 const needYou = { one: "needs you", many: "need you" };
 
@@ -36,12 +34,12 @@ export const dashboard = {
     needsYou: {
       title: "Needs You",
       titleBy: { option: "kinds", titles: needsYouTitles },
-      description: `${capitalized(followUp.sentence.many)} due, replies owed, ${quiet.sentence} threads and planned ${interaction.sentence.many}, newest first.`,
+      description: `${capitalized(followUp.sentence.many)} due, replies owed, ${quiet.sentence} ${thread.sentence.many} and planned ${interaction.sentence.many}, newest first.`,
       type: "Type",
       types: needsYouTypes,
       shown: (n: number) => count(n, notification.title),
       empty: {
-        all: { title: app.notifications.empty.title, description: `${capitalized(followUp.sentence.many)}, replies and ${quiet.sentence} threads show here.` },
+        all: { title: app.notifications.empty.title, description: `${capitalized(followUp.sentence.many)}, replies and ${quiet.sentence} ${thread.sentence.many} show here.` },
         ...waitingEmpty,
         planned: { title: `No ${needsYouTypes.planned}`, description: `Planned ${interaction.sentence.many} show here before they start.` },
       },
@@ -55,19 +53,19 @@ export const dashboard = {
     },
     waitingOnMe: {
       title: terms.waitingOnMe.title,
-      description: "Threads where they wrote last, oldest reply first.",
-      shown: (n: number) => count(n, thread),
+      description: `${capitalized(thread.sentence.many)} where they wrote last, oldest reply first.`,
+      shown: (n: number) => count(n, thread.title),
       since,
-      empty: waitingEmpty.reply,
-      loadError: common.loadError(thread.many),
+      empty: { title: `No ${thread.title.many} ${terms.waitingOnMe.title}`, description: waitingEmpty.reply.description },
+      loadError: common.loadError(thread.title.many),
     },
     quiet: {
       title: needsYouTitles.quiet,
-      description: `Threads ${terms.waitingOnThem.sentence} past ${quiet.title} After, longest ${quiet.sentence} first.`,
-      shown: (n: number) => count(n, thread),
+      description: `${capitalized(thread.sentence.many)} ${terms.waitingOnThem.sentence} past ${app.settings.quietDays.label}, longest ${quiet.sentence} first.`,
+      shown: (n: number) => count(n, thread.title),
       since,
       empty: waitingEmpty.quiet,
-      loadError: common.loadError(thread.many),
+      loadError: common.loadError(thread.title.many),
     },
     pipeline: {
       title: terms.pipeline.title,
@@ -82,7 +80,7 @@ export const dashboard = {
       title: `Recent ${interaction.title.many}`,
       description: `The latest ${interaction.sentence.many} that happened, newest first.`,
       shown: (n: number) => count(n, interaction.title),
-      empty: { title: lists.empty.none(interaction.title.many), description: `${interaction.title.many} you log show here.` },
+      empty: { title: lists.empty.none(interaction.title.many), description: `${capitalized(interaction.sentence.many)} you log show here.` },
       loadError: common.loadError(interaction.title.many),
     },
   },

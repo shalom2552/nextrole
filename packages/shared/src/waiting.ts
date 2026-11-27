@@ -2,7 +2,7 @@ import type { FollowUp } from "./fields/follow-up.js";
 import type { InteractionDirection, WaitingState } from "./fixed-lists.js";
 import { isClosedStage, isOpenStage } from "./option-lists/registry.js";
 import type { EntitySlug } from "./registry.js";
-import { clockSkewMs, dayMs, hasHappened, quietAt } from "./clock.js";
+import { dayMs, hasHappened, happensAt, quietAt } from "./clock.js";
 import { currentEntry, type StageHistoryEntry, type StageOption } from "./stage-history.js";
 
 export interface ThreadInteraction {
@@ -91,7 +91,7 @@ export function waitingNext(facts: WaitingFacts, nextPlanned: string | null): st
     .filter((at) => at > now)
     .toSorted((a, b) => a - b);
   const changed = candidates.find((at) => reading(at) !== current);
-  const planned = nextPlanned === null ? undefined : Date.parse(nextPlanned) - clockSkewMs;
+  const planned = nextPlanned === null ? undefined : Date.parse(happensAt(nextPlanned));
   const found = [changed, planned].filter((at): at is number => at !== undefined && at > now);
   return found.length === 0 ? null : new Date(Math.min(...found)).toISOString();
 }

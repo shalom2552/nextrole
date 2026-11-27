@@ -28,8 +28,8 @@ export default defineWidgetKind({
     const today = useToday();
     return (
       <Loaded query={bothLoaded(recent, media)} title={words.loadError} inline className="p-card" loading={<WidgetLoading />}>
-        {(records) => (
-          <WidgetList items={records.slice(0, show)} show={show} empty={words.empty}>
+        {({ interactions }) => (
+          <WidgetList items={interactions} show={show} empty={words.empty} more={null}>
             {(record) => <InteractionRow key={record.id} record={record} options={media.data} phone={phone} date={momentWords(String(record.values.occurredAt), today)} />}
           </WidgetList>
         )}

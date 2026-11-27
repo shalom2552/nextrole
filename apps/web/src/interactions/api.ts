@@ -1,10 +1,10 @@
-import { copy, type EntityRecord, type EntityType, type EntityValues, interactionLogged, interactionType, type WaitingList } from "@nextrole/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { copy, type EntityRecord, type EntityType, type EntityValues, interactionLogged, interactionType, type RecentInteractions, type WaitingRows } from "@nextrole/shared";
+import { useQuery } from "@tanstack/react-query";
 import { putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { entitiesKey } from "../api/keys";
 import { type Created, cacheRecord, useKeepFollowUps } from "../entities/api";
-import { useRefetchAt } from "../entities/use-refetch-when-due";
+import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
 import { useUndoableMutation } from "../undo/undo";
 
 const timelineKey = (of: EntityType, id: string) => [...entitiesKey, of.slug, id, "interactions"];
@@ -22,20 +22,18 @@ export function useTimeline(of: EntityType, id: string) {
 
 export const recentInteractionsPath = "/api/interactions/recent";
 
+const recentKey = [...entitiesKey, interactionType.slug, "recent"];
+
 export function useRecentInteractions() {
-  return useQuery({ queryKey: [...entitiesKey, interactionType.slug, "recent"], queryFn: () => apiRequest<EntityRecord[]>(recentInteractionsPath) });
+  return useQueryRefetchedAtNext<RecentInteractions>(recentKey, recentInteractionsPath);
 }
 
 export const waitingPath = "/api/waiting";
 
 const waitingKey = [...entitiesKey, "waiting"];
 
-export function useWaitingList() {
-  const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: waitingKey, queryFn: () => apiRequest<WaitingList>(waitingPath) });
-  const next = query.data?.next;
-  useRefetchAt(typeof next === "string" ? Date.parse(next) : null, () => queryClient.invalidateQueries({ queryKey: waitingKey }, { cancelRefetch: false }));
-  return query;
+export function useWaitingRows() {
+  return useQueryRefetchedAtNext<WaitingRows>(waitingKey, waitingPath);
 }
 
 export function useLogInteraction(of: EntityType, id: string) {

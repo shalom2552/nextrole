@@ -34,7 +34,7 @@ export * from "./registry.js";
 export * from "./notifications/registry.js";
 export * from "./notifications/derive.js";
 export * from "./notifications/facts.js";
-export { sharedThreads } from "./notifications/kinds/shared-thread.js";
+export { dueWords } from "./notifications/kinds/follow-up-due.js";
 export * from "./settings/kinds.js";
 export * from "./settings/settings.js";
 export * from "./change-labels.js";

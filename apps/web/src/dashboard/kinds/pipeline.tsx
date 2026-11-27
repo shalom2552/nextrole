@@ -29,13 +29,13 @@ function StageTiles({ stages, counts }: { stages: readonly Option[]; counts: Sta
   return (
     <Tiles>
       {stages.map((stage) => {
-        const { held, needing } = counts[stage.id] ?? { held: 0, needing: 0 };
+        const { applications, needing } = counts[stage.id] ?? { applications: 0, needing: 0 };
         return (
           <li key={stage.id} data-slot="card-row" className="flex min-w-0 shadow-tile-rule transition-colors hover:bg-row-hover">
             <Link
               to={listPath(applicationType)}
               search={{ filters: stageFilter(stage) }}
-              aria-label={words.tile(stage.name, held, needing)}
+              aria-label={words.tile(stage.name, applications, needing)}
               className="flex min-w-0 flex-1 flex-col items-start gap-label p-card"
             >
               <span className="flex min-w-0 max-w-full items-center gap-option-dot-gap text-field-label text-muted-foreground">
@@ -44,7 +44,7 @@ function StageTiles({ stages, counts }: { stages: readonly Option[]; counts: Sta
                   {stage.name}
                 </span>
               </span>
-              <span className="text-tile-count">{held}</span>
+              <span className="text-tile-count">{applications}</span>
               {needing > 0 && <span className="text-caption text-muted-foreground">{words.needYou(needing)}</span>}
             </Link>
           </li>

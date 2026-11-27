@@ -31,7 +31,7 @@ export const lists = {
     noMatchesBody: (type: Noun, what: Hiding) => `No ${type.sentence.many} match the ${hiding[what]}.`,
     clear: (what: Hiding) => clearHiding[what],
     none: (plural: string) => `No ${plural}`,
-    noneBody: (plural: string) => `${plural} you add show up here.`,
+    noneBody: (plural: string) => `${plural} you add show here.`,
   },
 
   display: {

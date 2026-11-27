@@ -6,6 +6,7 @@ import {
   dayOf,
   type FollowUp,
   type InteractionDirection,
+  needingStates,
   resolveFilterDay,
   type SalaryPeriod,
   type WaitingState,
@@ -480,7 +481,7 @@ async function main() {
   ];
   for (const [type, id, followUp] of followUps) await call("PATCH", `/api/entities/${type}/${id}`, { followUp });
 
-  const needsMe = { field: waitingField.key, type: "fixed", values: ["followUpDue", "waitingOnMe"] satisfies WaitingState[] };
+  const needsMe = { field: waitingField.key, type: "fixed", values: [...needingStates] };
 
   const views: [entityType: string, name: string, state: Json][] = [
     ["organizations", "Top Interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, priorityNames[0])] }] }],

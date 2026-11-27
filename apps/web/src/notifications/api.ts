@@ -2,7 +2,7 @@ import { copy, type NotificationList, type NotificationMarked, type Notification
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, browserTimeZone } from "../api/client";
 import { notificationsKey } from "../api/keys";
-import { useRefetchAt } from "../entities/use-refetch-when-due";
+import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
 import { useUndoableMutation } from "../undo/undo";
 
 const unreadKey = [...notificationsKey, "unread"];
@@ -12,11 +12,7 @@ const listPath = (unread: boolean) => `/api/notifications?timeZone=${encodeURICo
 const readList = () => apiRequest<NotificationList>(listPath(false));
 
 export function useNotifications() {
-  const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: notificationsKey, queryFn: readList });
-  const next = query.data?.next;
-  useRefetchAt(typeof next === "string" ? Date.parse(next) : null, () => queryClient.invalidateQueries({ queryKey: notificationsKey }));
-  return query;
+  return useQueryRefetchedAtNext<NotificationList>(notificationsKey, listPath(false));
 }
 
 export function useBellNotifications() {

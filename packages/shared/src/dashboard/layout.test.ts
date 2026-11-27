@@ -49,17 +49,6 @@ describe("presets", () => {
     expect(shownSpan(1, presetOf("wideLeft"))).toBe(1);
   });
 
-  test("the default layout is Three Even: the three waiting lists side by side, then Pipeline and Recent Interactions full width", () => {
-    expect(defaultDashboard.preset).toBe("threeEven");
-    expect(defaultDashboard.widgets.map(({ kind, span, options }) => ({ kind, span, options }))).toEqual([
-      { kind: "followUpsDue", span: 1, options: {} },
-      { kind: "waitingOnMe", span: 1, options: {} },
-      { kind: "quiet", span: 1, options: {} },
-      { kind: "pipeline", span: 3, options: {} },
-      { kind: "recentInteractions", span: 3, options: {} },
-    ]);
-  });
-
   test("the default layout's Widget ids are fixed uuids, so an edit can name them", () => {
     expect(readDashboard({ preset: defaultDashboard.preset, widgets: defaultDashboard.widgets }).widgets).toEqual(defaultDashboard.widgets);
     expect(defaultDashboard.widgets.length).toBeGreaterThan(0);

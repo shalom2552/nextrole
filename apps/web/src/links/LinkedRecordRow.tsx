@@ -71,3 +71,7 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, a
     </li>
   );
 }
+
+export function RowWhen({ children }: { children: string }) {
+  return <span className="truncate text-caption text-muted-foreground">{children}</span>;
+}
