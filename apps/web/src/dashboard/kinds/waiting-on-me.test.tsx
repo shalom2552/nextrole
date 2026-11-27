@@ -198,3 +198,29 @@ test("Follow Up Later on a merged row sets a Follow-Up on the Contact and the Ap
   await waitFor(() => expect(reads()).toBeGreaterThan(1));
   expect(rowTitles(box)).toEqual(["Daniel Ross"]);
 });
+
+test("Log Reply logs one sent message linked to every member of the row, the row leaves, and the toast offers Undo", async () => {
+  renderWidgets(
+    {
+      contacts: [maya, daniel],
+      applications: [backend],
+      interactions: [message(20, daysAgo(3), { contacts: [maya.id], applications: [backend.id] }), message(21, daysAgo(1), { contacts: [daniel.id] })],
+    },
+    [widget(1)],
+  );
+  const box = await region();
+  await waitFor(() => expect(rowTitles(box)).toHaveLength(2));
+  const name = rowTitles(box)[0] as string;
+  const row = within(box).getAllByRole("listitem")[0] as HTMLElement;
+  const reply = within(box).getByRole("button", { name: words.log.label(name) });
+  expect([...row.querySelectorAll("a, button")]).toEqual([within(row).getByRole("link"), reply, within(box).getByRole("button", { name: words.later.label(name) })]);
+
+  fireEvent.click(reply);
+  fireEvent.click(reply);
+
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Daniel Ross"]));
+  expect(api.writes.filter((write) => write.method === "POST")).toEqual([
+    { method: "POST", url: `/api/entities/${interactionType.slug}`, body: { kind: "message", direction: "outgoing", contacts: [maya.id], applications: [backend.id] } },
+  ]);
+  expect(await screen.findByRole("button", { name: copy.app.undo.button })).toBeDefined();
+});

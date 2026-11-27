@@ -1,10 +1,9 @@
 import { copy } from "@nextrole/shared";
-import { AlarmClockIcon } from "lucide-react";
-import { useWaitingFollowUp } from "../../interactions/api";
-import { FollowUpDayMenu } from "../FollowUpDayMenu";
+import { AlarmClockIcon, SendIcon } from "lucide-react";
 import { defineWidgetKind } from "../kind";
 import { showOption } from "../show";
-import { sinceWords, WaitingRows } from "../WaitingRows";
+import { ThreadRows } from "../ThreadRows";
+import { sinceWords } from "../WaitingRows";
 
 const words = copy.dashboard.kinds.quiet;
 
@@ -17,26 +16,5 @@ export default defineWidgetKind({
   span: 1,
   several: false,
   options: { show: showOption(words.shown) },
-  Body: function Quiet({ options: { show } }) {
-    const { mutateAsync: setFollowUp } = useWaitingFollowUp("quiet");
-    return (
-      <WaitingRows
-        state="quiet"
-        show={show}
-        words={words}
-        when={when}
-        actions={(row, write) => (
-          <FollowUpDayMenu
-            write={write}
-            action="later"
-            tooltip={words.later.tooltip}
-            label={words.later.label(row.name)}
-            error={words.later.error}
-            kept={null}
-            onPick={(followUp) => setFollowUp({ row, followUp })}
-          />
-        )}
-      />
-    );
-  },
+  Body: ({ options: { show } }) => <ThreadRows state="quiet" show={show} words={words} when={when} logIcon={SendIcon} />,
 });

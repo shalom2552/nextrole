@@ -44,9 +44,9 @@ afterEach(() => {
 const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: recentInteractions.slug, span: 1, options });
 
 function LogMessage() {
-  const log = useLogInteraction(contactType, lena.id);
+  const log = useLogInteraction();
   return (
-    <button type="button" onClick={() => log.mutate({ kind: "call", direction: "incoming", contacts: [amit.id], occurredAt: new Date().toISOString() })}>
+    <button type="button" onClick={() => log.mutate({ values: { kind: "call", direction: "incoming", contacts: [amit.id], occurredAt: new Date().toISOString() } })}>
       {copy.records.interactions.logShown.call}
     </button>
   );

@@ -237,7 +237,7 @@ function FollowUpLine({ of, record, field }: { of: EntityType; record: EntityRec
 
 function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRecord; linkKey: string }) {
   const { id } = record;
-  const log = useLogInteraction(of, id);
+  const log = useLogInteraction();
   const hint = useId();
   const [direction, setDirection] = useState<InteractionDirection>("outgoing");
   const busy = useRef(new Set<InteractionKind>());
@@ -261,7 +261,7 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
     if (busy.current.has(kind)) return;
     busy.current.add(kind);
     setShownBusy(new Set(busy.current));
-    log.mutateAsync({ kind, direction: hasDirection(kind) ? direction : "outgoing", [linkKey]: [id] }).then(
+    log.mutateAsync({ values: { kind, direction: hasDirection(kind) ? direction : "outgoing", [linkKey]: [id] } }).then(
       () => {
         setDirection("outgoing");
         const pending = timers.current;

@@ -56,8 +56,10 @@ function QuietAfter({ days }: { days: number }) {
   );
 }
 
+let api: ReturnType<typeof fakeEntitiesApi>;
+
 function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[], stageMoves: Record<string, string> = {}) {
-  const api = fakeEntitiesApi({
+  api = fakeEntitiesApi({
     records: { contacts: [], organizations: [acme, globex], applications: [], interactions: [], ...records },
     fallback: answerEmpty,
     lists: { stages: [applied] },
@@ -186,4 +188,18 @@ test("with nothing quiet it says how threads get here", async () => {
 
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(within(box).getByText(words.empty.description)).toBeDefined();
+});
+
+test("Log Nudge logs one sent message to the row's Contact and the row leaves", async () => {
+  renderWidgets({ contacts: [maya, noa], interactions: [message(20, daysAgo(20), { contacts: [maya.id] }), message(21, daysAgo(30), { contacts: [noa.id] })] }, [widget(1)]);
+  const box = await screen.findByRole("region", { name: words.title });
+  await within(box).findByText("Maya Collins");
+
+  fireEvent.click(within(box).getByRole("button", { name: words.log.label("Maya Collins") }));
+
+  await waitFor(() => expect(within(box).queryByText("Maya Collins")).toBeNull());
+  expect(within(box).getByText("Noa Cohen")).toBeDefined();
+  expect(api.writes.filter((write) => write.method === "POST")).toEqual([
+    { method: "POST", url: `/api/entities/${interactionType.slug}`, body: { kind: "message", direction: "outgoing", contacts: [maya.id] } },
+  ]);
 });

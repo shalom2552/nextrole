@@ -55,6 +55,7 @@ export const dashboard = {
       since,
       empty: { title: `No ${thread.title.many} ${terms.waitingOnMe.title}`, description: `${capitalized(thread.sentence.many)} waiting on your reply show here.` },
       loadError: common.loadError(thread.title.many),
+      log: { tooltip: "Log Reply", label: (name: string) => `Log Reply to ${name}` },
       later,
     },
     quiet: {
@@ -64,6 +65,7 @@ export const dashboard = {
       since,
       empty: { title: `No ${quietThreads}`, description: `${capitalized(thread.sentence.many)} that go ${quiet.sentence} show here.` },
       loadError: common.loadError(thread.title.many),
+      log: { tooltip: "Log Nudge", label: (name: string) => `Log Nudge to ${name}` },
       later,
     },
     pipeline: {

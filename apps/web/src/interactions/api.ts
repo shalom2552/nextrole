@@ -11,6 +11,7 @@ import {
   interactionType,
   type NoticeState,
   type RecentInteractions,
+  type WaitingRecord,
   type WaitingRow,
   type WaitingRows,
   type Written,
@@ -24,7 +25,7 @@ import { losesTimeOrNote } from "../entities/fields/kinds";
 import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
 import { useUndoableMutation } from "../undo/undo";
 
-const timelineKey = (of: EntityType, id: string) => [...entitiesKey, of.slug, id, "interactions"];
+const timelineKey = (slug: string, id: string) => [...entitiesKey, slug, id, "interactions"];
 
 const at = (record: EntityRecord) => String(record.values.occurredAt ?? "");
 
@@ -32,7 +33,7 @@ export const newestFirst = (a: EntityRecord, b: EntityRecord) => at(b).localeCom
 
 export function useTimeline(of: EntityType, id: string) {
   return useQuery({
-    queryKey: timelineKey(of, id),
+    queryKey: timelineKey(of.slug, id),
     queryFn: () => apiRequest<EntityRecord[]>(`/api/entities/${of.slug}/${id}/interactions`),
   });
 }
@@ -88,15 +89,38 @@ export function useWaitingFollowUp(state: NoticeState) {
   });
 }
 
-export function useLogInteraction(of: EntityType, id: string) {
+const links = interactionType.fields.flatMap((field) => (field.kind === "relation" && field.several && field.target ? [{ key: field.key, target: field.target }] : []));
+
+const linkedTimelines = (record: EntityRecord) =>
+  links.flatMap(({ key, target }) => {
+    const ids = record.values[key];
+    return Array.isArray(ids) ? ids.map((id) => timelineKey(target, String(id))) : [];
+  });
+
+export function linkingAll(records: readonly WaitingRecord[]): EntityValues {
+  return Object.fromEntries(
+    links.flatMap(({ key, target }) => {
+      const ids = records.filter((record) => record.type === target).map((record) => record.id);
+      return ids.length > 0 ? [[key, ids]] : [];
+    }),
+  );
+}
+
+export interface InteractionLog {
+  values: EntityValues;
+  leaves?: { state: NoticeState; row: WaitingRow };
+}
+
+export function useLogInteraction() {
   return useUndoableMutation({
-    mutationFn: (values: EntityValues) => apiRequest<Created>(`/api/entities/${interactionType.slug}`, { method: "POST", body: values }),
+    mutationFn: ({ values }: InteractionLog) => apiRequest<Created>(`/api/entities/${interactionType.slug}`, { method: "POST", body: values }),
     undoable: true,
     toastLabel: (_, record) => interactionLogged(record),
     errorToast: copy.records.interactions.logError,
-    cache: (queryClient, record) => {
+    cache: (queryClient, record, { leaves }) => {
       cacheRecord(queryClient, interactionType, record);
-      putRow(queryClient, timelineKey(of, id), record, newestFirst);
+      for (const key of linkedTimelines(record)) putRow(queryClient, key, record, newestFirst);
+      if (leaves) dropWaitingRow(queryClient, leaves.state, leaves.row);
     },
     refetch: [entitiesKey],
     offer: useKeepFollowUps(),
