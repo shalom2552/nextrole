@@ -59,7 +59,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #97 Filter and group by relation fields
 - [x] #68 Dashboard layout and Widget base
 - [x] #23 Dashboard v1
-- [ ] #69 Sticky note Widget
+- [x] #69 Sticky note Widget
 - [ ] #70 Saved view Widget
 - [ ] #100 Quick buttons on Dashboard Widget rows
 - [ ] #71 Light theme and theme switch
