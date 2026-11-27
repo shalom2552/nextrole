@@ -4,8 +4,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
-import { dashboardPath } from "../dashboard/api";
-import { defaultRead } from "../dashboard/fake-api";
+import { answerEmpty } from "../notifications/fake-api";
 import { createAppRouter } from "../router";
 import { useShellLevel } from "./AppShell";
 
@@ -16,7 +15,7 @@ const inbox = (unread: number) => ({ notifications: [], total: unread, unread, n
 function serveInbox(unread: number) {
   vi.stubGlobal("fetch", async (url: string) => {
     if (url.startsWith("/api/notifications?")) return Response.json(inbox(unread));
-    return Response.json(url === dashboardPath ? defaultRead : []);
+    return answerEmpty(url);
   });
 }
 

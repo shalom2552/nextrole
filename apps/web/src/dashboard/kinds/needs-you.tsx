@@ -1,12 +1,12 @@
-import { copy, entityTypeOf, type Notification, type NotificationKindSlug, notificationKinds, notificationWhen, notificationWords } from "@nextrole/shared";
+import { copy, type Notification, type NotificationKindSlug, notificationKinds, notificationWhen, notificationWords } from "@nextrole/shared";
 import { ListTodoIcon } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Loaded } from "../../components/LoadError";
 import { useToday } from "../../hooks/use-today";
-import { LinkedRecordRow } from "../../links/LinkedRecordRow";
 import { useBellNotifications } from "../../notifications/api";
 import { defineWidgetKind } from "../kind";
-import { WidgetEmpty } from "../WidgetEmpty";
+import { showOption } from "../show";
+import { WidgetList, WidgetRecordRow } from "../WidgetList";
+import { WidgetLoading } from "../WidgetLoading";
 
 const words = copy.dashboard.kinds.needsYou;
 
@@ -18,41 +18,10 @@ const summaries = new Set<string>(notificationKinds.filter((kind) => kind.summar
 
 const shownKind = (kinds: Shown) => (notification: Notification) => !summaries.has(notification.kind) && (kinds === "all" || notification.kind === kinds);
 
-const loadingRows = ["first", "second", "third"];
-
-function Loading() {
-  return (
-    <div role="status" aria-label={copy.common.loadingLabel} className="flex flex-col">
-      {loadingRows.map((row) => (
-        <div key={row} className="flex min-h-linked-row-min flex-col justify-center border-b px-card py-linked-row-y last:border-b-0">
-          <div className="flex h-(--text-row-title--line-height) items-center">
-            <Skeleton className="h-inbox-skeleton-title w-loading-name max-w-full" />
-          </div>
-          <div className="flex h-(--text-caption--line-height) items-center">
-            <Skeleton className="h-inbox-skeleton-detail w-loading-short" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function NeedsYouRow({ notification, today }: { notification: Notification; today: string }) {
   const text = notificationWords(notification, { today });
-  const type = entityTypeOf(notification.record?.type);
-  if (!text || !type || !notification.record) return null;
-  return (
-    <LinkedRecordRow
-      type={type}
-      id={notification.record.id}
-      title={text.title}
-      subtitle={text.detail || undefined}
-      twoLines
-      avatar={false}
-      trailing={<span className="truncate text-caption text-muted-foreground">{notificationWhen(notification, { today })}</span>}
-      inCard
-    />
-  );
+  if (!text || !notification.record) return null;
+  return <WidgetRecordRow record={notification.record} title={text.title} detail={text.detail} when={notificationWhen(notification, { today })} />;
 }
 
 export default defineWidgetKind({
@@ -67,31 +36,18 @@ export default defineWidgetKind({
       choices: (Object.keys(types) as Shown[]).map((value) => ({ value, label: types[value] })),
       default: "all",
     },
-    show: { label: words.show, choices: [5, 10, 20].map((value) => ({ value, label: words.shown(value) })), default: 5 },
+    show: showOption(words.shown),
   },
   Body: function NeedsYou({ options: { kinds, show } }) {
     const query = useBellNotifications();
     const today = useToday();
     return (
-      <Loaded query={query} title={copy.app.notifications.loadError} inline className="p-card" loading={<Loading />}>
-        {(list) => {
-          const matching = list.notifications.filter(shownKind(kinds));
-          if (matching.length === 0) {
-            const empty = words.empty[kinds];
-            return <WidgetEmpty title={empty.title} description={empty.description} />;
-          }
-          const shown = matching.slice(0, show);
-          return (
-            <>
-              <ul className="flex flex-col">
-                {shown.map((notification) => (
-                  <NeedsYouRow key={notification.key} notification={notification} today={today} />
-                ))}
-              </ul>
-              {matching.length > shown.length && <p className="border-t px-card py-linked-row-y text-caption text-faint">{copy.app.notifications.more(shown.length, matching.length)}</p>}
-            </>
-          );
-        }}
+      <Loaded query={query} title={copy.app.notifications.loadError} inline className="p-card" loading={<WidgetLoading />}>
+        {(list) => (
+          <WidgetList items={list.notifications.filter(shownKind(kinds))} show={show} empty={words.empty[kinds]} more={copy.app.notifications.more}>
+            {(notification) => <NeedsYouRow key={notification.key} notification={notification} today={today} />}
+          </WidgetList>
+        )}
       </Loaded>
     );
   },

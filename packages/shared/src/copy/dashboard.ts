@@ -3,7 +3,7 @@ import { common } from "./common.js";
 import { capitalized, count, quote } from "./format.js";
 import { terms } from "./terms.js";
 
-const { dashboard: place, widget, followUp, interaction, quiet, notification } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet, notification, application, contact } = terms;
 
 const needsYouTitles = {
   followUpDue: `${followUp.title.many} Due`,
@@ -13,6 +13,12 @@ const needsYouTitles = {
 };
 
 const needsYouTypes = { all: "All", ...needsYouTitles };
+
+const waitingEmpty = {
+  followUpDue: { title: `No ${needsYouTitles.followUpDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
+  reply: { title: `No ${needsYouTitles.reply}`, description: "Threads waiting on your reply show here." },
+  quiet: { title: `No ${needsYouTitles.quiet}`, description: `Threads that go ${quiet.sentence} show here.` },
+};
 
 const gone = `This ${widget.sentence.one} doesn’t exist.`;
 
@@ -26,17 +32,25 @@ export const dashboard = {
       description: `${capitalized(followUp.sentence.many)} due, replies owed, ${quiet.sentence} threads and planned ${interaction.sentence.many}, newest first.`,
       type: "Type",
       types: needsYouTypes,
-      show: "Show",
       shown: (n: number) => count(n, notification.title),
       empty: {
         all: { title: app.notifications.empty.title, description: `${capitalized(followUp.sentence.many)}, replies and ${quiet.sentence} threads show here.` },
-        followUpDue: { title: `No ${needsYouTypes.followUpDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
-        reply: { title: `No ${needsYouTypes.reply}`, description: "Threads waiting on your reply show here." },
-        quiet: { title: `No ${needsYouTypes.quiet}`, description: `Threads that go ${quiet.sentence} show here.` },
+        ...waitingEmpty,
         planned: { title: `No ${needsYouTypes.planned}`, description: `Planned ${interaction.sentence.many} show here before they start.` },
       },
     },
+    followUpsDue: {
+      title: needsYouTitles.followUpDue,
+      description: `${capitalized(application.sentence.many)} and ${contact.sentence.many} with a ${followUp.sentence.one} due, most overdue first.`,
+      shown: (n: number) => count(n, followUp.title),
+      empty: waitingEmpty.followUpDue,
+      loadError: common.loadError(followUp.title.many),
+    },
   },
+
+  show: "Show",
+
+  more: (shown: number, total: number) => `Showing ${shown} of ${total}.`,
 
   empty: { title: `No ${widget.title.many}`, description: `${capitalized(widget.sentence.many)} you add show here.` },
 

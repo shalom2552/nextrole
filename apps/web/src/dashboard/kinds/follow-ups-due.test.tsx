@@ -1,0 +1,203 @@
+import { applicationType, contactType, copy, emptyEntityValues, type EntityRecord, organizationType, type Widget } from "@nextrole/shared";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { createQueryClient } from "../../api/query-client";
+import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
+import { waitingPath } from "../../interactions/api";
+import { answerEmpty, noWaiting } from "../../notifications/fake-api";
+import { testId } from "../../option-lists/fake-api";
+import { UndoProvider } from "../../undo/undo";
+import { widgetKinds } from "../kinds";
+import { WidgetFrame } from "../WidgetFrame";
+import followUpsDue from "./follow-ups-due";
+
+const words = copy.dashboard.kinds.followUpsDue;
+const due = copy.app.notifications.followUpDue;
+const hourMs = 3_600_000;
+const now = new Date(2026, 10, 27, 12);
+const at = (hours: number) => new Date(now.getTime() + hours * hourMs).toISOString();
+const localMidnight = (days: number) => new Date(2026, 10, 27 + days).toISOString();
+
+const followUp = (when: string, note: string | null = null, timed = true) => ({ followUp: { at: when, timed, note } });
+const contact = (n: number, name: string, values: EntityRecord["values"] = {}) => testRecord(n, { ...emptyEntityValues(contactType), name, ...values });
+const acme = testRecord(90, { ...emptyEntityValues(organizationType), name: "Acme" });
+const application = (n: number, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(applicationType), organization: acme.id, ...values });
+
+let api: ReturnType<typeof fakeEntitiesApi>;
+
+beforeEach(() => {
+  vi.useFakeTimers({ now, toFake: ["Date"] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: followUpsDue.slug, span: 1, options });
+
+function serve(answer?: (url: string) => Response | Promise<Response> | undefined) {
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => (url === waitingPath ? answer?.(url) : undefined) ?? api.fetch(url, init));
+  vi.stubGlobal("fetch", fetch);
+  return () => fetch.mock.calls.filter(([url]) => url === waitingPath).length;
+}
+
+function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[], answer?: (url: string) => Response | Promise<Response> | undefined) {
+  api = fakeEntitiesApi({
+    records: { contacts: [], organizations: [acme], applications: [], interactions: [], ...records },
+    fallback: answerEmpty,
+    dashboard: { preset: "threeEven", widgets },
+  });
+  const reads = serve(answer);
+  const component = () => (
+    <>
+      {widgets.map((one) => (
+        <WidgetFrame key={one.id} shown={{ widget: one, kind: followUpsDue }} />
+      ))}
+    </>
+  );
+  const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+  return reads;
+}
+
+const region = () => screen.findByRole("region", { name: words.title });
+const rowTitles = (box: HTMLElement) => within(box).queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title").map((title) => title.textContent);
+
+test("Follow-Ups Due is a known kind from its file alone, placed once", () => {
+  expect(widgetKinds).toContain(followUpsDue);
+  expect(followUpsDue.several).toBe(false);
+  expect(followUpsDue.span).toBe(1);
+});
+
+test("it lists the Follow-Ups due, most overdue first, each saying how overdue, and leaves out the ones ahead", async () => {
+  renderWidgets(
+    {
+      contacts: [
+        contact(1, "Daniel Ross", followUp(at(-2))),
+        contact(2, "Maya Collins", followUp(at(-3 * 24))),
+        contact(3, "Noa Cohen", followUp(at(2))),
+        contact(4, "Lior Ben-David", followUp(localMidnight(0), null, false)),
+        contact(5, "Amit Levi"),
+      ],
+      applications: [application(6, followUp(at(-24)))],
+    },
+    [widget(1)],
+  );
+  const box = await region();
+
+  await waitFor(() => expect(within(box).getAllByRole("listitem")).toHaveLength(4));
+  const titles = rowTitles(box);
+  expect(titles[0]).toBe("Maya Collins");
+  expect(titles[1]).toContain("Acme");
+  expect(titles.slice(2)).toEqual(["Lior Ben-David", "Daniel Ross"]);
+  const links = within(box).getAllByRole("link");
+  expect(within(links[0] as HTMLElement).getByText(due.overdue(3))).toBeDefined();
+  expect(within(links[1] as HTMLElement).getByText(due.overdue(1))).toBeDefined();
+  expect(within(links[2] as HTMLElement).getByText(due.dueToday)).toBeDefined();
+  expect(within(links[3] as HTMLElement).getByText(due.dueToday)).toBeDefined();
+  expect(box.textContent).not.toContain("Noa Cohen");
+  expect(box.textContent).not.toContain(copy.dashboard.more(4, 4));
+});
+
+test("each row opens its record, and its second line is the Follow-Up's note when it has one", async () => {
+  renderWidgets(
+    { contacts: [contact(1, "Maya Collins", followUp(at(-5), "Send her the updated resume."))], applications: [application(2, followUp(at(-1)))] },
+    [widget(1)],
+  );
+  const box = await region();
+
+  const maya = await within(box).findByRole("link", { name: /Maya Collins/ });
+  expect(maya.getAttribute("href")).toBe(`/contacts/${testId(1)}`);
+  expect(within(maya).getByText("Send her the updated resume.")).toBeDefined();
+  const acmeRow = within(box).getByRole("link", { name: /Acme/ });
+  expect(acmeRow.getAttribute("href")).toBe(`/applications/${testId(2)}`);
+  expect(acmeRow.querySelectorAll("[title]")).toHaveLength(1);
+});
+
+test("it lists up to the Show limit and says how many there are", async () => {
+  const contacts = Array.from({ length: 12 }, (_, i) => contact(i + 1, `Contact ${i + 1}`, followUp(at(-(i + 1)))));
+  renderWidgets({ contacts }, [widget(1), widget(2, { show: 10 }), widget(3, { show: 20 })]);
+  const [five, ten, twenty] = (await screen.findAllByRole("region", { name: words.title })) as HTMLElement[];
+
+  await waitFor(() => expect(within(five as HTMLElement).getAllByRole("listitem")).toHaveLength(5));
+  expect(rowTitles(five as HTMLElement)[0]).toBe("Contact 12");
+  expect(within(five as HTMLElement).getByText(copy.dashboard.more(5, 12))).toBeDefined();
+  expect(within(ten as HTMLElement).getAllByRole("listitem")).toHaveLength(10);
+  expect(within(ten as HTMLElement).getByText(copy.dashboard.more(10, 12))).toBeDefined();
+  expect(within(twenty as HTMLElement).getAllByRole("listitem")).toHaveLength(12);
+  expect(twenty?.textContent).not.toContain(copy.dashboard.more(12, 12));
+});
+
+test("picking a Show limit in the gear saves it as the Widget's option", async () => {
+  renderWidgets({}, [widget(1)]);
+
+  fireEvent.click(await screen.findByRole("button", { name: copy.dashboard.settings(words.title) }));
+  const menu = await screen.findByRole("dialog", { name: copy.dashboard.settings(words.title) });
+  fireEvent.click(within(within(menu).getByRole("group", { name: copy.dashboard.show })).getByRole("option", { name: words.shown(10) }));
+
+  await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { show: 10 } } } }]));
+});
+
+test("with nothing due it says how Follow-Ups get here", async () => {
+  renderWidgets({ contacts: [contact(1, "Noa Cohen", followUp(at(2)))] }, [widget(1)]);
+  const box = await region();
+
+  expect(await within(box).findByText(words.empty.title)).toBeDefined();
+  expect(within(box).getByText(words.empty.description)).toBeDefined();
+});
+
+test("it shows loading rows, then a failed load with Retry that reads again", async () => {
+  let fail: (answer: Response) => void = () => {};
+  const failed = new Promise<Response>((resolve) => {
+    fail = resolve;
+  });
+  let first = true;
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-1)))] }, [widget(1)], () => {
+    if (!first) return undefined;
+    first = false;
+    return failed;
+  });
+  const box = await region();
+
+  expect(within(box).getByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
+  fail(Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
+  const alert = await within(box).findByRole("alert");
+  fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
+  expect(await within(box).findByText("Maya Collins")).toBeDefined();
+});
+
+test("two waiting Widgets share one read of the waiting list", async () => {
+  const reads = renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-1)))] }, [widget(1), widget(2)]);
+
+  await waitFor(() => expect(screen.getAllByText("Maya Collins")).toHaveLength(2));
+  expect(reads()).toBe(1);
+});
+
+test("a Follow-Up shows once its time comes, with no reload", async () => {
+  vi.useRealTimers();
+  vi.useFakeTimers({ now, toFake: ["Date", "setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  renderWidgets({ contacts: [contact(1, "Noa Cohen", followUp(at(0.5)))] }, [widget(1)]);
+  const box = await region();
+  expect(await within(box).findByText(words.empty.title)).toBeDefined();
+
+  await act(() => vi.advanceTimersByTimeAsync(0.5 * hourMs + 2000));
+
+  expect(await within(box).findByText("Noa Cohen")).toBeDefined();
+  expect(within(box).getByText(due.dueToday)).toBeDefined();
+});
+
+test("the shell's fakes answer the waiting list as nothing waiting", async () => {
+  expect(await (await answerEmpty(waitingPath)).json()).toEqual(noWaiting);
+});

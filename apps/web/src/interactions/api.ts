@@ -1,9 +1,10 @@
-import { copy, type EntityRecord, type EntityType, type EntityValues, interactionLogged, interactionType } from "@nextrole/shared";
-import { useQuery } from "@tanstack/react-query";
+import { copy, type EntityRecord, type EntityType, type EntityValues, interactionLogged, interactionType, type WaitingList } from "@nextrole/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { entitiesKey } from "../api/keys";
 import { type Created, cacheRecord, useKeepFollowUps } from "../entities/api";
+import { useRefetchAt } from "../entities/use-refetch-when-due";
 import { useUndoableMutation } from "../undo/undo";
 
 const timelineKey = (of: EntityType, id: string) => [...entitiesKey, of.slug, id, "interactions"];
@@ -17,6 +18,18 @@ export function useTimeline(of: EntityType, id: string) {
     queryKey: timelineKey(of, id),
     queryFn: () => apiRequest<EntityRecord[]>(`/api/entities/${of.slug}/${id}/interactions`),
   });
+}
+
+export const waitingPath = "/api/waiting";
+
+const waitingKey = [...entitiesKey, "waiting"];
+
+export function useWaitingList() {
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: waitingKey, queryFn: () => apiRequest<WaitingList>(waitingPath) });
+  const next = query.data?.next;
+  useRefetchAt(typeof next === "string" ? Date.parse(next) : null, () => queryClient.invalidateQueries({ queryKey: waitingKey }, { cancelRefetch: false }));
+  return query;
 }
 
 export function useLogInteraction(of: EntityType, id: string) {

@@ -72,6 +72,7 @@ import {
 import { type Mock, vi } from "vitest";
 import { dashboardPath } from "../dashboard/api";
 import { type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
+import { waitingPath } from "../interactions/api";
 import { testId } from "../option-lists/fake-api";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -282,6 +283,7 @@ export function fakeEntitiesApi({
     if (url.startsWith("/api/mentions?")) return Response.json([]);
     if (url.startsWith("/api/notifications")) return notificationsRoute(api, url, init);
     if (url === dashboardPath) return api.dashboard.fetch(url, init);
+    if (url === waitingPath) return Response.json(notificationFactsIn(api, new Date()).waiting);
     const linked = [link, ...registeredLinks].find((candidate) => candidate.slug === url.match(/^\/api\/links\/([^/?]+)/)?.[1]);
     if (linked) {
       return linkRoute(api, stores.get(linked.slug) as LinkStore, linked, url, init, () => nextId++, nextChangeId);
