@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { copy, type CustomFieldDefinition, type Dashboard, dayMs, defaultDashboard, dormantDaysAfterQuiet, optionListColorSettings, settingDefinitions, starterFields, type UserOptionList } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, type Dashboard, dayMs, defaultDashboard, dormantDaysAfterQuiet, optionListColorSettings, settingDefinitions, showChoices, starterFields, type UserOptionList, type WaitingList } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -104,6 +104,19 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(dashboard.preset).not.toBe(defaultDashboard.preset);
   expect(dashboard.widgets.length).toBeGreaterThan(defaultDashboard.widgets.length);
   expect(dashboard.widgets.some((widget) => widget.span > 1 && Object.keys(widget.options).length > 0)).toBe(true);
+  for (const { kind } of defaultDashboard.widgets) expect(dashboard.widgets.some((widget) => widget.kind === kind), kind).toBe(true);
+
+  const waiting = (await testApp.app.inject({ url: "/api/waiting" })).json<WaitingList>();
+  const inState = (state: string) => waiting.subjects.filter((subject) => subject.state === state);
+  for (const state of ["followUpDue", "waitingOnMe", "quiet"]) expect(new Set(inState(state).map((subject) => subject.type)), state).toEqual(new Set(["applications", "contacts"]));
+  expect(inState("quiet").some((subject) => subject.cause.interaction === null)).toBe(true);
+  expect(inState("quiet").some((subject) => subject.cause.interaction !== null)).toBe(true);
+  expect(inState("followUpDue").some((subject) => subject.followUp?.note)).toBe(true);
+  const recent = (await testApp.app.inject({ url: "/api/interactions/recent" })).json<unknown[]>();
+  expect(recent.length).toBeGreaterThan(showChoices[0]);
+  const stages = (await testApp.app.inject({ url: "/api/option-lists/stages" })).json<{ id: string }[]>();
+  const heldStages = new Set((await testApp.app.inject({ url: "/api/entities/applications" })).json<{ values: { stage: string } }[]>().map(({ values }) => values.stage));
+  expect(stages.filter((stage) => !heldStages.has(stage.id))).toEqual([]);
 
   const zone = "UTC";
   const { notifications } = (await testApp.app.inject({ url: `/api/notifications?timeZone=${zone}` })).json<{ notifications: { kind: string; record: { type: string; id: string } | null }[] }>();

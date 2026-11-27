@@ -378,7 +378,8 @@ test("Reset Layout resets at once with an Undo toast, stays in edit mode, and pu
   await customize();
   fireEvent.click(within(await openMore()).getByRole("menuitem", { name: edit.resetLayout }));
 
-  await waitFor(() => expect(titles()).toEqual([words.kinds.needsYou.title]));
+  const { kinds } = words;
+  await waitFor(() => expect(titles()).toEqual([kinds.followUpsDue.title, kinds.waitingOnMe.title, kinds.quiet.title, kinds.pipeline.title, kinds.recentInteractions.title]));
   expect(writes()).toEqual([{ method: "DELETE", body: {} }]);
   expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
   expect(screen.getByRole("button", { name: edit.done })).toBeDefined();

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { copy, isWidgetKind, type Widget } from "@nextrole/shared";
+import { copy, defaultDashboard, isWidgetKind, type Widget } from "@nextrole/shared";
 import { BoxIcon } from "lucide-react";
 import { expect, test } from "vitest";
 import { testId } from "../option-lists/fake-api";
@@ -69,6 +69,13 @@ test("every kind file has a slug the api takes, once, and its words from the cat
   expect(slugs.every(isWidgetKind)).toBe(true);
   expect(new Set(slugs).size).toBe(slugs.length);
   expect(widgetKinds.every((kind) => kind.words === words[kind.slug])).toBe(true);
+});
+
+test("every kind the default layout names has a kind file", () => {
+  const slugs = new Set(widgetKinds.map((kind) => kind.slug));
+
+  expect(defaultDashboard.widgets.filter((widget) => !slugs.has(widget.kind))).toEqual([]);
+  expect(shownWidgets(defaultDashboard.widgets)).toHaveLength(defaultDashboard.widgets.length);
 });
 
 test("a test file beside the kinds is not taken as a kind", () => {

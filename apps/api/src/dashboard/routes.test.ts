@@ -31,7 +31,7 @@ const undo = (id: string) => inject("POST", `/api/changes/${id}/undo`);
 
 const changeCount = async () => (await testApp.database.db.select({ n: count() }).from(changes))[0]?.n;
 
-const [first] = defaultDashboard.widgets as [Widget];
+const [first, ...rest] = defaultDashboard.widgets as [Widget, ...Widget[]];
 
 const untouched: Dashboard = { ...defaultDashboard, custom: false };
 
@@ -70,7 +70,7 @@ test("each edit is one change labeled from the layout before it", async () => {
   }
 
   expect(await changeCount()).toBe((before ?? 0) + steps.length + 1);
-  expect(await read()).toEqual({ preset: "wideCenter", custom: true, widgets: [{ ...first, span: 3, options: { show: 20 } }] });
+  expect(await read()).toEqual({ preset: "wideCenter", custom: true, widgets: [{ ...first, span: 3, options: { show: 20 } }, ...rest] });
 });
 
 test("an add answers the new Widget last, with the span asked for even past the preset's columns", async () => {
@@ -79,9 +79,9 @@ test("an add answers the new Widget last, with the span asked for even past the 
   const response = await edit({ add: { kind: "needsYou", span: 3, options: { show: 5 } } });
 
   const widgets: Widget[] = response.json().data.widgets;
-  expect(widgets).toHaveLength(2);
-  expect(widgets[1]).toEqual({ id: expect.any(String), kind: "needsYou", span: 3, options: { show: 5 } });
-  expect(widgets[1]?.id).not.toBe(first.id);
+  expect(widgets).toHaveLength(defaultDashboard.widgets.length + 1);
+  expect(widgets.at(-1)).toEqual({ id: expect.any(String), kind: "needsYou", span: 3, options: { show: 5 } });
+  expect(defaultDashboard.widgets.map((widget) => widget.id)).not.toContain(widgets.at(-1)?.id);
 });
 
 test("a resize keeps the span asked for, so a three-column preset shows it again", async () => {
@@ -90,7 +90,7 @@ test("a resize keeps the span asked for, so a three-column preset shows it again
 
   await edit({ preset: "threeEven" });
 
-  expect((await read()).widgets).toEqual([{ ...first, span: 3 }]);
+  expect((await read()).widgets).toEqual([{ ...first, span: 3 }, ...rest]);
 });
 
 test("a change's label names the Widget the way its header does", async () => {
@@ -134,7 +134,7 @@ test("reset deletes the saved layout and Undo puts it back", async () => {
 
   expect((await undo(response.json().change.id)).statusCode).toBe(200);
   expect(await read()).toEqual(saved);
-  expect(saved.widgets.map((widget) => widget.id)).toEqual([first.id, second.id]);
+  expect(saved.widgets.map((widget) => widget.id)).toEqual([...defaultDashboard.widgets.map((widget) => widget.id), second.id]);
 });
 
 test("a reset with no saved layout writes nothing", async () => {

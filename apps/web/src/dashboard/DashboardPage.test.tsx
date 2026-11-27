@@ -67,7 +67,18 @@ test("with nothing saved it shows the default layout", async () => {
   serve(null);
   await openDashboard();
 
-  expect(await screen.findAllByRole("region", { name: needsYou.title })).toHaveLength(1);
+  const { kinds } = words;
+  const titles = [kinds.followUpsDue.title, kinds.waitingOnMe.title, kinds.quiet.title, kinds.pipeline.title, kinds.recentInteractions.title];
+  await screen.findByRole("region", { name: kinds.recentInteractions.title });
+  expect(cells().map((cell) => within(cell).getByRole("heading").textContent)).toEqual(titles);
+  expect(spans()).toEqual([
+    ["1", "1"],
+    ["1", "1"],
+    ["2", "1"],
+    ["2", "3"],
+    ["2", "3"],
+  ]);
+  expect(screen.queryByRole("region", { name: needsYou.title })).toBeNull();
 });
 
 test("Needs You reads the Notifications the bell already read, with no read of its own", async () => {

@@ -5,6 +5,7 @@ import { chromium, devices } from "playwright";
 
 const [size, out, only = ""] = process.argv.slice(2);
 const BASE = "http://nextrole-perf-web:5174";
+const COUNTER = "http://nextrole-perf-api:3999";
 const RUNS = Number(process.env.PERF_RUNS || 5);
 const desktop = only === "desktop";
 const profile = desktop
@@ -187,6 +188,7 @@ const readyLimit = Number(process.env.PERF_READY_MS || 180000);
 async function loadScreen(session, path) {
   const { page, net } = session;
   net.reset();
+  await fetch(`${COUNTER}/reset`);
   await page.goto(BASE + path, { waitUntil: "commit" });
   const origin = await (await page.waitForFunction(() => window.__perf?.readyAt > 0 && performance.timeOrigin, null, { timeout: readyLimit, polling: 100 })).jsonValue();
   await net.idle();
@@ -202,11 +204,12 @@ async function loadScreen(session, path) {
       apiTimeline: p.fetches.filter((f) => f.url.includes("/api/")).map((f) => `${Math.round(f.start)}-${Math.round(f.end ?? -1)} ${f.method} ${f.url.replace(location.origin, "")}`),
     };
   }, origin);
-  return { ...perf, ...net.summary() };
+  const { statements } = await (await fetch(COUNTER)).json();
+  return { ...perf, statements, ...net.summary() };
 }
 
 function summarize(samples) {
-  const keys = ["readyMs", "longTaskMs", "blockingMs", "requests", "overWire", "bytes", "notModified", "fromServiceWorker", "fromCache", "domNodes", "ms", "settledMs", "inpMs", "apiCalls"];
+  const keys = ["readyMs", "longTaskMs", "blockingMs", "requests", "overWire", "bytes", "statements", "notModified", "fromServiceWorker", "fromCache", "domNodes", "ms", "settledMs", "inpMs", "apiCalls"];
   const result = { n: samples.length };
   for (const key of keys) if (samples.some((s) => typeof s[key] === "number")) result[key] = round(median(samples.map((s) => s[key])));
   const times = samples.map((s) => s.readyMs ?? s.ms).filter((v) => typeof v === "number");
@@ -591,6 +594,11 @@ if (flowsWanted) {
     },
     act: () => tap(page.locator("[role=dialog] a[href='/settings/general']")),
     done: readyAt("/settings/general"),
+  });
+  await flow(session, "open the Dashboard from the Pipeline (Applications loaded before)", {
+    setup: () => goto(session, "/pipeline"),
+    act: () => tap(page.locator("a[href='/']").filter({ visible: true }).first()),
+    done: readyAt("/"),
   });
   await flow(session, "Fields & lists (Organizations > Applications tab)", {
     setup: () => goto(session, "/fields/organizations"),

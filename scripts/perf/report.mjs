@@ -26,11 +26,11 @@ if (apis.length) {
 
 for (const web of inputs.filter((i) => i.measure === "web")) {
   lines.push(`## Screens, ${web.size.toUpperCase()}, ${web.build} build, ${web.profile} (load ${web.loadAtStart} to ${web.loadAtEnd ?? "?"})`, "");
-  lines.push("| Screen | cold ms | cold req | cold bytes | warm ms | warm req | warm bytes | warm long tasks ms | api reads | DOM nodes |");
-  lines.push("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+  lines.push("| Screen | cold ms | cold req | cold bytes | warm ms | warm req | warm bytes | warm long tasks ms | api reads | warm sql | DOM nodes |");
+  lines.push("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
   for (const s of web.screens) {
     const c = s.cold ?? {};
-    lines.push(`| ${s.screen} | ${val(c.readyMs)} | ${val(c.overWire)} | ${kib(c.bytes)} | ${val(s.warm.readyMs)} | ${val(s.warm.overWire)} | ${kib(s.warm.bytes)} | ${val(s.warm.longTaskMs)} | ${val(s.warm.apiOnce?.length)} | ${val(s.warm.domNodes)} |`);
+    lines.push(`| ${s.screen} | ${val(c.readyMs)} | ${val(c.overWire)} | ${kib(c.bytes)} | ${val(s.warm.readyMs)} | ${val(s.warm.overWire)} | ${kib(s.warm.bytes)} | ${val(s.warm.longTaskMs)} | ${val(s.warm.apiOnce?.length)} | ${val(s.warm.statements)} | ${val(s.warm.domNodes)} |`);
   }
   lines.push("");
   if (web.flows.length) {
