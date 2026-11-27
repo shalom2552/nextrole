@@ -12,6 +12,7 @@ import {
   type WidgetSpan,
   widgetSpans,
 } from "./layout.js";
+import { parseWidgetOptions } from "./options.js";
 import { isPresetKey, type PresetKey } from "./presets.js";
 
 export interface WidgetDraft {
@@ -34,7 +35,7 @@ type EditValue<Key extends EditKey> = Extract<DashboardEdit, Record<Key, unknown
 
 export type WidgetEdit = Exclude<DashboardEdit, { add: WidgetDraft } | { preset: PresetKey }>;
 
-export const refusalStatus = { gone: 404, full: 400 } as const;
+export const refusalStatus = { gone: 404, full: 400, invalid: 400 } as const;
 
 export type EditResult = { ok: true; value: StoredDashboard } | { ok: false; refusal: keyof typeof refusalStatus; message: string };
 
@@ -113,6 +114,8 @@ export function widgetOf(stored: StoredDashboard, edit: WidgetEdit): { at: numbe
 
 const gone: EditResult = { ok: false, refusal: "gone", message: errors.gone };
 
+const invalid = (message: string): EditResult => ({ ok: false, refusal: "invalid", message });
+
 const same = (stored: StoredDashboard): EditResult => ({ ok: true, value: stored });
 
 export function applyEdit(stored: StoredDashboard, edit: DashboardEdit, newId: () => string = () => crypto.randomUUID()): EditResult {
@@ -121,8 +124,10 @@ export function applyEdit(stored: StoredDashboard, edit: DashboardEdit, newId: (
 
   if ("add" in edit) {
     if (widgets.length >= dashboardWidgetLimit) return { ok: false, refusal: "full", message: errors.full(dashboardWidgetLimit) };
-    const { kind, span, options } = edit.add;
-    return written({ widgets: [...widgets, { id: newId(), kind, span, options }] });
+    const { kind, span } = edit.add;
+    const options = parseWidgetOptions(kind, edit.add.options);
+    if (!options.ok) return invalid(options.message);
+    return written({ widgets: [...widgets, { id: newId(), kind, span, options: options.value }] });
   }
   if ("preset" in edit) return edit.preset === stored.preset ? same(stored) : written({ preset: edit.preset });
 
@@ -142,7 +147,9 @@ export function applyEdit(stored: StoredDashboard, edit: DashboardEdit, newId: (
     if (span === widget.span) return same(stored);
     return written({ widgets: widgets.with(at, { ...entry, span }) });
   }
-  const given = Object.entries(edit.options.options);
+  const options = parseWidgetOptions(widget.kind, edit.options.options);
+  if (!options.ok) return invalid(options.message);
+  const given = Object.entries(options.value);
   if (given.every(([key, value]) => Object.hasOwn(widget.options, key) && JSON.stringify(widget.options[key]) === JSON.stringify(value))) return same(stored);
-  return written({ widgets: widgets.with(at, { ...entry, options: { ...widget.options, ...edit.options.options } }) });
+  return written({ widgets: widgets.with(at, { ...entry, options: { ...widget.options, ...options.value } }) });
 }

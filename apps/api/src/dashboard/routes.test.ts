@@ -1,4 +1,4 @@
-import { type Dashboard, changeLabel, copy, dashboardEditLabel, dashboardWidgetLimit, defaultDashboard, type Widget } from "@nextrole/shared";
+import { type Dashboard, changeLabel, copy, dashboardEditLabel, dashboardWidgetLimit, defaultDashboard, stickyNoteLimits, type Widget } from "@nextrole/shared";
 import { count } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
@@ -189,6 +189,59 @@ test("a bad edit is refused with the reason and writes nothing", async () => {
   }
   expect(await changeCount()).toBe(before);
   expect(await read()).toEqual(untouched);
+});
+
+const noteDoc = (value: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: value }] }] });
+
+test("a Sticky Note's text is stored normalized, and an edit that reads the same writes nothing", async () => {
+  const { kinds } = copy.dashboard;
+  const note = await added({ kind: "stickyNote", span: 1, options: {} });
+  const sent = { type: "doc", content: [{ type: "paragraph", attrs: { stray: 1 }, content: [{ type: "text", text: "Call Dana" }] }] };
+
+  const response = await edit({ options: { id: note.id, options: { text: sent } } });
+
+  expect(response.statusCode).toBe(200);
+  expect(response.json().change.label).toBe(kinds.stickyNote.changed.text(kinds.stickyNote.title));
+  expect((await read()).widgets.at(-1)).toEqual({ ...note, options: { text: noteDoc("Call Dana") } });
+
+  const before = await changeCount();
+  expect((await edit({ options: { id: note.id, options: { text: sent } } })).json().change).toBeNull();
+  expect(await changeCount()).toBe(before);
+
+  const colored = await edit({ options: { id: note.id, options: { color: "0190a1b2-0069-7000-8000-0000000000c1" } } });
+  expect(colored.json().change.label).toBe(kinds.stickyNote.changed.color(kinds.stickyNote.title));
+});
+
+test("a refused Sticky Note option is a 400 at the field and writes nothing", async () => {
+  const words = copy.dashboard.kinds.stickyNote;
+  const note = await added({ kind: "stickyNote", span: 1, options: {} });
+  const saved = await read();
+  const before = await changeCount();
+  const bold = (n: number) => ({ type: "text", text: "ab", marks: n % 2 ? [{ type: "bold" }] : [{ type: "italic" }, { type: "strike" }] });
+  const refused: [options: object, message: string][] = [
+    [{ text: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] }] }] } }, copy.server.richTextError(words.options.text)],
+    [{ text: "Call Dana" }, copy.server.richTextError(words.options.text)],
+    [{ text: noteDoc("a".repeat(stickyNoteLimits.text + 1)) }, copy.server.tooLongError(words.options.text, stickyNoteLimits.text)],
+    [{ text: { type: "doc", content: [{ type: "paragraph", content: Array.from({ length: 800 }, (_, n) => bold(n)) }] } }, words.errors.tooBig],
+    [{ color: "red" }, words.errors.color],
+    [{ title: "a".repeat(stickyNoteLimits.title + 1) }, copy.server.tooLongError(words.options.title, stickyNoteLimits.title)],
+  ];
+
+  for (const [options, message] of refused) {
+    for (const body of [{ options: { id: note.id, options } }, { add: { kind: "stickyNote", span: 1, options } }]) {
+      const response = await edit(body);
+      expect(response.statusCode, message).toBe(400);
+      expect(response.json()).toEqual({ message });
+    }
+  }
+  expect(await changeCount()).toBe(before);
+  expect(await read()).toEqual(saved);
+});
+
+test("other kinds' options are stored as sent", async () => {
+  const placed = await added({ kind: "quiet", span: 1, options: { text: "Call Dana", color: "red" } });
+
+  expect(placed.options).toEqual({ text: "Call Dana", color: "red" });
 });
 
 test("a full Dashboard refuses another Widget", async () => {

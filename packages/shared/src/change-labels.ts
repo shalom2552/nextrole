@@ -1,7 +1,7 @@
 import { copy, type Noun, quote } from "./copy/index.js";
 import { type DashboardEdit, widgetOf } from "./dashboard/edit.js";
 import type { StoredDashboard } from "./dashboard/layout.js";
-import { storedWidgetTitle } from "./dashboard/title.js";
+import { storedWidgetName } from "./dashboard/title.js";
 import { type CustomFieldDefinition, customFieldKindLabels, customFieldSettingLabels, type ListChoice } from "./fields/custom-fields.js";
 import type { Option, OptionListDefinition, OptionListSave } from "./option-lists/definition.js";
 import { isBuiltInList, optionLists } from "./option-lists/registry.js";
@@ -107,14 +107,24 @@ export const moveLabel = {
   alreadyUndone: changes.undo.alreadyUndoneToast,
 };
 
+type OptionChangeWords = Readonly<Record<string, { title: string; changed?: Readonly<Record<string, (name: string) => string>> }>>;
+
+function optionsLabel(kind: string, keys: string[], name: string): string {
+  const kinds: OptionChangeWords = copy.dashboard.kinds;
+  const changed = Object.hasOwn(kinds, kind) ? kinds[kind]?.changed : undefined;
+  const [key] = keys;
+  const said = keys.length === 1 && key !== undefined && changed && Object.hasOwn(changed, key) ? changed[key] : undefined;
+  return said ? said(name) : copy.dashboard.changes.optionsChanged(name);
+}
+
 export function dashboardEditLabel(before: StoredDashboard, edit: DashboardEdit): string {
   const { changes: said, presets, sizes, unknownKind } = copy.dashboard;
   if ("preset" in edit) return said.presetSet(presets[edit.preset]);
-  if ("add" in edit) return said.added(storedWidgetTitle(edit.add.kind));
+  if ("add" in edit) return said.added(storedWidgetName(edit.add.kind, edit.add.options));
   const found = widgetOf(before, edit)?.widget;
-  const name = found ? storedWidgetTitle(found.kind) : unknownKind;
+  const name = found ? storedWidgetName(found.kind, found.options) : unknownKind;
   if ("remove" in edit) return said.removed(name);
   if ("move" in edit) return said.moved(name);
   if ("resize" in edit) return said.resized(name, sizes[edit.resize.span]);
-  return said.optionsChanged(name);
+  return found ? optionsLabel(found.kind, Object.keys(edit.options.options), name) : said.optionsChanged(name);
 }

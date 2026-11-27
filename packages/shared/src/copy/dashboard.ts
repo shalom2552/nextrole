@@ -10,7 +10,9 @@ const followUpsDue = `${followUp.title.many} Due`;
 
 const quietThreads = `${quiet.title} ${thread.title.many}`;
 
-const needYou = { one: "needs you", many: "need you" };
+const stickyNote = "Sticky Note";
+
+const needYou ={ one: "needs you", many: "need you" };
 
 const since = (days: number) => (days === 0 ? app.notifications.when.today : count(days, common.days));
 
@@ -58,6 +60,21 @@ export const dashboard = {
       shown: (n: number) => count(n, interaction.title),
       empty: { title: lists.empty.none(interaction.title.many), description: `${capitalized(interaction.sentence.many)} you log show here.` },
       loadError: common.loadError(interaction.title.many),
+    },
+    stickyNote: {
+      title: stickyNote,
+      description: `A note in your own words, in a color from ${terms.palette.title}.`,
+      options: { text: "Note", color: terms.color.title.one, title: "Title" },
+      changed: {
+        text: (name: string) => `${name} edited`,
+        color: (name: string) => `${name} ${terms.color.sentence.one} changed`,
+        title: (name: string) => `${name} renamed`,
+      },
+      errors: {
+        tooBig: "Note has too much formatting to save.",
+        color: `Name the ${terms.color.sentence.one} by its ID.`,
+        title: "Title must be text.",
+      },
     },
   },
 
@@ -114,6 +131,7 @@ export const dashboard = {
   unknownKind: widget.title.one,
 
   changes: {
+    named: (kind: string, title: string) => `${kind} ${quote(title)}`,
     added: (name: string) => `${name} added`,
     removed: (name: string) => `${name} removed`,
     moved: (name: string) => `${name} moved`,

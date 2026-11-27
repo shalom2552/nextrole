@@ -1,6 +1,7 @@
 export * from "./default.js";
 export * from "./edit.js";
 export * from "./layout.js";
+export * from "./options.js";
 export * from "./presets.js";
 export * from "./recent.js";
 export * from "./show.js";

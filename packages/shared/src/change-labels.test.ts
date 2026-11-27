@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { changeLabel, dashboardEditLabel, listName, moveLabel } from "./change-labels.js";
+import { storedWidgetTitle } from "./dashboard/title.js";
 import { copy, quote } from "./copy/index.js";
 import type { CustomFieldDefinition } from "./fields/custom-fields.js";
 
@@ -144,4 +145,26 @@ test("a dashboard edit names its Widget the way its header does, or the plain wo
   expect(dashboardEditLabel(before, { options: { id: known.id, options: { show: 10 } } })).toBe(said.optionsChanged(quiet.title));
   expect(dashboardEditLabel(before, { preset: "wideCenter" })).toBe(said.presetSet(dashboard.presets.wideCenter));
   expect(changeLabel.dashboardReset).toBe(said.reset);
+});
+
+test("a Sticky Note's change says which option changed, and names the note by its title when it has one", () => {
+  const plain = { id: "0190a1b2-0000-7000-8000-00000000000a", kind: "stickyNote", span: 1, options: {} };
+  const titled = { ...plain, id: "0190a1b2-0000-7000-8000-00000000000b", options: { title: "Pad" } };
+  const before = { preset: "threeEven", widgets: [plain, titled] };
+  const { stickyNote } = dashboard.kinds;
+  const said = dashboard.changes;
+  const named = said.named(stickyNote.title, "Pad");
+  const label = (id: string, options: Record<string, unknown>) => dashboardEditLabel(before, { options: { id, options } });
+
+  expect(dashboardEditLabel(before, { add: { kind: "stickyNote", span: 1, options: {} } })).toBe(said.added(stickyNote.title));
+  expect(dashboardEditLabel(before, { add: { kind: "stickyNote", span: 1, options: { title: "Pad" } } })).toBe(said.added(named));
+  expect(label(plain.id, { text: null })).toBe(stickyNote.changed.text(stickyNote.title));
+  expect(label(plain.id, { color: null })).toBe(stickyNote.changed.color(stickyNote.title));
+  expect(label(titled.id, { text: null })).toBe(stickyNote.changed.text(named));
+  expect(label(titled.id, { title: "Desk" })).toBe(stickyNote.changed.title(named));
+  expect(label(plain.id, { text: null, color: null })).toBe(said.optionsChanged(stickyNote.title));
+  expect(label(plain.id, { size: 2 })).toBe(said.optionsChanged(stickyNote.title));
+  expect(dashboardEditLabel(before, { remove: titled.id })).toBe(said.removed(named));
+  expect([storedWidgetTitle("stickyNote", titled.options), storedWidgetTitle("stickyNote", { title: "" }), storedWidgetTitle("quiet", { title: "Pad" })]).toEqual(["Pad", stickyNote.title, dashboard.kinds.quiet.title]);
+  expect(new Set(Object.values(stickyNote.changed).map((words) => words("x"))).size).toBe(3);
 });
