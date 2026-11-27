@@ -1,9 +1,11 @@
 import { applicationType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, type Widget } from "@nextrole/shared";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../../App";
+import { stageCountsPath } from "../../applications/stage-counts-api";
 import { acme, applied, rejected, resetPage, setupApplications, titles, wishlist } from "../../entities/entity-pages-fixtures";
 import { testRecord } from "../../entities/fake-api";
+import { answerEmpty, noStageCounts } from "../../notifications/fake-api";
 import { testId } from "../../option-lists/fake-api";
 import { widgetKinds } from "../kinds";
 import pipeline from "./pipeline";
@@ -13,6 +15,7 @@ const now = new Date(2026, 10, 27, 12);
 const ago = (days: number) => new Date(now.getTime() - days * dayMs).toISOString();
 const stagesInOrder = ["Applied", "Wishlist", "Saved", "Accepted", "Rejected"];
 const applicationsPath = "/api/entities/applications";
+const hourMs = dayMs / 24;
 
 const application = (n: number, stage: string, values: EntityRecord["values"] = {}) =>
   testRecord(n, { ...emptyEntityValues(applicationType), organization: acme.id, stage, ...values });
@@ -119,7 +122,7 @@ test("while loading it shows a row of tile shapes, then a failed load says so wi
     answer = resolve;
   });
   const reads = open(all, messages, (url) => {
-    if (url !== applicationsPath) return undefined;
+    if (url !== stageCountsPath) return undefined;
     if (first) {
       first = false;
       return held;
@@ -133,5 +136,30 @@ test("while loading it shows a row of tile shapes, then a failed load says so wi
   const alert = await within(box).findByRole("alert");
   fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
   expect(await tiles()).toHaveLength(stagesInOrder.length);
-  expect(reads(applicationsPath)).toBe(2);
+  expect(reads(stageCountsPath)).toBe(2);
+});
+
+test("it reads the counts per Stage, not every Application", async () => {
+  const reads = open(all, messages);
+
+  await tiles();
+  expect(reads(stageCountsPath)).toBe(1);
+  expect(reads(applicationsPath)).toBe(0);
+});
+
+test("a Follow-Up coming due adds to its tile with no reload", async () => {
+  vi.useRealTimers();
+  vi.useFakeTimers({ now, toFake: ["Date", "setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  const later = application(15, applied.id, { followUp: { at: new Date(now.getTime() + 0.5 * hourMs).toISOString(), timed: true, note: null } });
+  open([later]);
+  const [appliedTile] = (await tiles()) as HTMLElement[];
+  expect(tileText(appliedTile as HTMLElement)).toHaveLength(2);
+
+  await act(() => vi.advanceTimersByTimeAsync(0.5 * hourMs + 2000));
+
+  await waitFor(() => expect(tileText(screen.getAllByRole("link", { name: /^Applied/ })[0] as HTMLElement)[2]).toBe(words.needYou(1)));
+});
+
+test("the shell's fakes answer the counts as no Applications", async () => {
+  expect(await (await answerEmpty(stageCountsPath)).json()).toEqual(noStageCounts);
 });

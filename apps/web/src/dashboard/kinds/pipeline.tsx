@@ -1,13 +1,12 @@
-import { applicationStageField, applicationType, copy, type EntityRecord, type ListFilter, type Option, stagesList, type WaitingState, waitingField } from "@nextrole/shared";
+import { applicationStageField, applicationType, copy, type ListFilter, type Option, type StageCounts, stagesList } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { KanbanSquareIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { bothLoaded } from "../../api/query-client";
+import { useStageCounts } from "../../applications/stage-counts-api";
 import { Loaded } from "../../components/LoadError";
-import { useEntityList } from "../../entities/api";
 import { listPath } from "../../entities/paths";
-import { useRefetchWhenDue } from "../../entities/use-refetch-when-due";
 import { useOptionList } from "../../option-lists/api";
 import { useOptionHex } from "../../option-lists/colors";
 import { ColorDot } from "../../option-lists/OptionBadge";
@@ -15,8 +14,6 @@ import { defineWidgetKind } from "../kind";
 import { WidgetEmpty } from "../WidgetEmpty";
 
 const words = copy.dashboard.kinds.pipeline;
-
-const needsYou: ReadonlySet<unknown> = new Set<WaitingState>(["waitingOnMe", "followUpDue"]);
 
 const loadingTiles = ["first", "second", "third", "fourth"];
 
@@ -26,24 +23,13 @@ function Tiles({ children }: { children: ReactNode }) {
   return <ul className="grid grid-cols-[repeat(auto-fit,minmax(var(--spacing-stage-tile),1fr))] gap-hairline">{children}</ul>;
 }
 
-function countsByStage(applications: readonly EntityRecord[]) {
-  const counts = new Map<unknown, { held: number; needing: number }>();
-  for (const { values } of applications) {
-    const stage = values[applicationStageField.key];
-    const { held, needing } = counts.get(stage) ?? { held: 0, needing: 0 };
-    counts.set(stage, { held: held + 1, needing: needing + (needsYou.has(values[waitingField.key]) ? 1 : 0) });
-  }
-  return counts;
-}
-
-function StageTiles({ stages, applications }: { stages: readonly Option[]; applications: readonly EntityRecord[] }) {
+function StageTiles({ stages, counts }: { stages: readonly Option[]; counts: StageCounts["counts"] }) {
   const hexOf = useOptionHex(stagesList);
-  if (applications.length === 0) return <WidgetEmpty title={words.empty.title} description={words.empty.description} />;
-  const counts = countsByStage(applications);
+  if (Object.keys(counts).length === 0) return <WidgetEmpty title={words.empty.title} description={words.empty.description} />;
   return (
     <Tiles>
       {stages.map((stage) => {
-        const { held, needing } = counts.get(stage.id) ?? { held: 0, needing: 0 };
+        const { held, needing } = counts[stage.id] ?? { held: 0, needing: 0 };
         return (
           <li key={stage.id} data-slot="card-row" className="flex min-w-0 shadow-tile-rule transition-colors hover:bg-row-hover">
             <Link
@@ -88,12 +74,11 @@ function TilesLoading() {
 }
 
 function PipelineBody() {
-  const applications = useEntityList(applicationType);
+  const counts = useStageCounts();
   const stages = useOptionList(stagesList);
-  useRefetchWhenDue(applications.data, applications.refetch);
   return (
-    <Loaded query={bothLoaded(applications, stages)} title={words.loadError} inline className="p-card" loading={<TilesLoading />}>
-      {(records) => <StageTiles stages={stages.data ?? []} applications={records} />}
+    <Loaded query={bothLoaded(counts, stages)} title={words.loadError} inline className="p-card" loading={<TilesLoading />}>
+      {(data) => <StageTiles stages={stages.data ?? []} counts={data.counts} />}
     </Loaded>
   );
 }

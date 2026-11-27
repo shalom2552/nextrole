@@ -69,8 +69,11 @@ import {
   type WaitingInput,
   type WaitingSubjectType,
   waitingNotices,
+  countByStage,
+  type StageCounts,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
+import { stageCountsPath } from "../applications/stage-counts-api";
 import { dashboardPath } from "../dashboard/api";
 import { type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
 import { newestFirst as newestInteractionFirst, recentInteractionsPath, waitingPath } from "../interactions/api";
@@ -286,6 +289,7 @@ export function fakeEntitiesApi({
     if (url === dashboardPath) return api.dashboard.fetch(url, init);
     if (url === waitingPath) return Response.json(notificationFactsIn(api, new Date()).waiting);
     if (url === recentInteractionsPath) return recentInteractionsRoute(api);
+    if (url === stageCountsPath) return stageCountsRoute(api);
     const linked = [link, ...registeredLinks].find((candidate) => candidate.slug === url.match(/^\/api\/links\/([^/?]+)/)?.[1]);
     if (linked) {
       return linkRoute(api, stores.get(linked.slug) as LinkStore, linked, url, init, () => nextId++, nextChangeId);
@@ -451,6 +455,16 @@ function timelineRoute(world: RecordsAndLists, slug: string, id: string): Respon
     links.some((field) => field.kind === "relation" && Array.isArray(record.values[field.key]) && (record.values[field.key] as string[]).some((target) => targets.has(`${field.target}:${target}`)));
   const found = (world.records.interactions ?? []).filter(linked).toSorted(newestInteractionFirst);
   return Response.json(found.map((record) => withRelated(record, world, interactionType)));
+}
+
+function stageCountsRoute(world: RecordsAndLists): Response {
+  const now = new Date();
+  const applications = (world.records[applicationType.slug] ?? []).map((record) => ({ record, facts: waitingFactsIn(world, applicationType.slug, record, now) }));
+  const { next } = waitingNotices(
+    applications.map(({ record, facts }) => ({ type: "applications", id: record.id, facts, followUp: readFollowUp(record.values[followUpField.key]), nextPlanned: threadOf(world, applicationType.slug, record.id).nextPlanned })),
+  );
+  const counts = countByStage(applications.map(({ record, facts }) => ({ stage: record.values[applicationStageField.key], waiting: waitingState(facts) })));
+  return Response.json({ counts, next } satisfies StageCounts);
 }
 
 function recentInteractionsRoute(world: RecordsAndLists): Response {

@@ -1,4 +1,4 @@
-import { type EntityRecord, type NotificationList, type Option, sharedThreads, type WaitingList } from "@nextrole/shared";
+import { countByStage, type EntityRecord, type NotificationList, type Option, sharedThreads, type StageCounts, type WaitingList } from "@nextrole/shared";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { contacts, interactions, notificationStates, organizations, settings } from "../db/schema.js";
@@ -192,5 +192,71 @@ test("takes the same statements for a handful of records as for two hundred", as
 
   for (let n = 1; n <= 60; n++) await add(n);
   expect((await waiting()).subjects.length).toBeGreaterThan(50);
+  expect(await statements(read)).toBe(few);
+});
+
+const stageCountsPath = "/api/entities/applications/stage-counts";
+
+async function stageCounts(): Promise<StageCounts> {
+  const response = await request("GET", stageCountsPath);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json();
+}
+
+async function patch(id: string, values: object) {
+  const response = await request("PATCH", `/api/entities/applications/${id}`, values);
+  expect(response.statusCode, response.body).toBe(200);
+}
+
+test("stage counts hold every Application in its Stage, and how many there need you, as the Applications list says", async () => {
+  await application("Wishlist Inc");
+  const due = await application("Due Co");
+  await moveTo(due.id, "Applied", iso(5));
+  await patch(due.id, followUp(iso(22)));
+  const owed = await application("Owed Co");
+  await moveTo(owed.id, "Applied", iso(10));
+  await log("incoming", iso(21), { applications: [owed.id] });
+  const quiet = await application("Quiet Co");
+  await moveTo(quiet.id, "Applied", iso(10));
+  const rejected = await application("Rejected Ltd");
+  await patch(rejected.id, followUp(iso(20)));
+  await moveTo(rejected.id, "Rejected", iso(21));
+
+  const { counts } = await stageCounts();
+  expect(counts).toEqual({
+    [stage("Wishlist")]: { held: 1, needing: 0 },
+    [stage("Applied")]: { held: 3, needing: 2 },
+    [stage("Rejected")]: { held: 1, needing: 0 },
+  });
+  const list: EntityRecord[] = (await request("GET", "/api/entities/applications")).json();
+  expect(counts).toEqual(countByStage(list.map(({ values }) => ({ stage: values.stage, waiting: values.waiting }))));
+});
+
+test("stage counts with no Applications are empty, and next is when a Follow-Up comes due", async () => {
+  expect(await stageCounts()).toEqual({ counts: {}, next: null });
+
+  const later = await application("Later Co");
+  await moveTo(later.id, "Applied", iso(20));
+  await patch(later.id, followUp(iso(23, 15)));
+  expect((await stageCounts()).next).toBe(iso(23, 15));
+  expect((await stageCounts()).counts[stage("Applied")]).toEqual({ held: 1, needing: 0 });
+
+  clock = new Date(iso(23, 15));
+  expect((await stageCounts()).counts[stage("Applied")]).toEqual({ held: 1, needing: 1 });
+});
+
+test("stage counts take the same statements for a handful of Applications as for sixty", async () => {
+  const read = () => request("GET", stageCountsPath);
+  const first = await application("Halcyon");
+  await moveTo(first.id, "Applied", iso(10));
+  await log("incoming", iso(21), { applications: [first.id] });
+  const few = await statements(read);
+
+  for (let n = 1; n <= 60; n++) {
+    const made = await application(`Halcyon ${n}`);
+    await moveTo(made.id, n % 2 ? "Applied" : "Interviewing", iso((n % 20) + 1));
+    if (n % 3 === 0) await log("incoming", iso((n % 20) + 1, 14), { applications: [made.id] });
+  }
+  expect(Object.values((await stageCounts()).counts).reduce((total, { held }) => total + held, 0)).toBe(61);
   expect(await statements(read)).toBe(few);
 });
