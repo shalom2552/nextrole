@@ -60,16 +60,18 @@ function compareKeys(a: SortKey, b: SortKey): number {
   return typeof a === "number" && typeof b === "number" ? a - b : collator.compare(String(a), String(b));
 }
 
-function sorted(records: readonly EntityRecord[], sort: ListSort, fields: readonly ListField[], context: ListContext) {
+interface Keyed {
+  record: EntityRecord;
+  key: SortKey | null;
+  title: string;
+}
+
+function sortOrder(sort: ListSort, fields: readonly ListField[], context: ListContext) {
   const field = fields.find((candidate) => candidate.key === sort.field);
   const title = titleOf(fields)?.sortKey;
   const sign = sort.direction === "asc" ? 1 : -1;
-  const keyed = records.map((record) => ({
-    record,
-    key: field?.sortKey?.(record, context) ?? null,
-    title: String(title?.(record, context) ?? ""),
-  }));
-  keyed.sort((a, b) => {
+  const keyed = (record: EntityRecord): Keyed => ({ record, key: field?.sortKey?.(record, context) ?? null, title: String(title?.(record, context) ?? "") });
+  const compare = (a: Keyed, b: Keyed) => {
     if (a.key === null || b.key === null) {
       if (a.key !== b.key) return a.key === null ? 1 : -1;
     } else {
@@ -77,8 +79,18 @@ function sorted(records: readonly EntityRecord[], sort: ListSort, fields: readon
       if (order !== 0) return sign * order;
     }
     return collator.compare(a.title, b.title) || (a.record.id < b.record.id ? -1 : a.record.id > b.record.id ? 1 : 0);
-  });
-  return keyed.map(({ record }) => record);
+  };
+  return { keyed, compare };
+}
+
+function sorted(records: readonly EntityRecord[], sort: ListSort, fields: readonly ListField[], context: ListContext) {
+  const { keyed, compare } = sortOrder(sort, fields, context);
+  return records.map(keyed).sort(compare).map(({ record }) => record);
+}
+
+export function recordOrder(sort: ListSort, fields: readonly ListField[], context: ListContext): (a: EntityRecord, b: EntityRecord) => number {
+  const { keyed, compare } = sortOrder(sort, fields, context);
+  return (a, b) => compare(keyed(a), keyed(b));
 }
 
 function filtered(records: readonly EntityRecord[], filters: readonly ListFilter[], fields: readonly ListField[], context: ListContext, today: string) {

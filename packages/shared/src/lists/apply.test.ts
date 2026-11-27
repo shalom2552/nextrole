@@ -6,7 +6,7 @@ import { defineEntityType } from "../entity-types.js";
 import { type CustomFieldDefinition, resolveEntityType } from "../fields/custom-fields.js";
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { Option } from "../option-lists/definition.js";
-import { applyListState, resolveListState } from "./apply.js";
+import { applyListState, recordOrder, resolveListState } from "./apply.js";
 import { listFieldsOf } from "./fields.js";
 import type { ListContext } from "./kinds.js";
 import { defaultListState, type ListState, type SortDirection } from "./state.js";
@@ -123,6 +123,15 @@ test("ties break by title, then id, whatever the direction", () => {
   const records = [record("beta", { score: 1 }), record("Alpha", { score: 1 }), record("alpha", { score: 1 }), record("Zed", { score: 2 })];
   expect(names(records, { sort: { field: "score", direction: "asc" } })).toEqual(["Alpha", "alpha", "beta", "Zed"]);
   expect(names(records, { sort: { field: "score", direction: "desc" } })).toEqual(["Zed", "Alpha", "alpha", "beta"]);
+});
+
+test("the record order compares two records as the sort lists them", () => {
+  const records = [record("beta", { score: 1 }), record("Alpha", { score: 1 }), record("Empty"), record("Zed", { score: 2 })];
+  for (const direction of ["asc", "desc"] as const) {
+    const sort = { field: "score", direction };
+    const listed = names(records, { sort });
+    expect(records.toSorted(recordOrder(sort, fields, context)).map((found) => found.values.name)).toEqual(listed);
+  }
 });
 
 test("text sorts collate numbers and ignore case and accents", () => {

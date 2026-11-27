@@ -11,7 +11,7 @@ import {
 } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import type { TableGroup } from "../components/DataTable";
-import { boardColumns } from "./board-columns";
+import { boardColumns, movedCut } from "./board-columns";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [applied, interviewing, offer, kindA, kindB] = [uuid(1), uuid(2), uuid(3), uuid(4), uuid(5)];
@@ -117,4 +117,49 @@ test("cards left only in hidden columns still count as cards on the board", () =
   const board = onStages({ hiddenColumns: [applied, offer] });
   expect(board.columns.some((column) => column.rows.length > 0)).toBe(true);
   expect(board.columns.filter((column) => !column.hidden).every((column) => column.rows.length === 0)).toBe(true);
+});
+
+test("over a cut, a column is empty only when its count is, whatever cards were sent", () => {
+  const cut = stageGroups.map((group) => ({ ...group, rows: [], count: group.key === null ? 2 : group.key === offer ? 0 : 3 }));
+  const board = boardColumns(cut, { type: applications, field: stage, state: pipeline({ hideEmpty: true }), context, today });
+  expect(marks(board)).toEqual([
+    ["Applied", null],
+    ["Interviewing", null],
+    ["Offer", "empty"],
+    ["No Stage", null],
+  ]);
+});
+
+const named = (n: number, name: string, at: string): EntityRecord => ({ ...card(n), values: { ...card(n).values, stage: at, name } });
+const byName = (a: EntityRecord, b: EntityRecord) => String(a.values.name).localeCompare(String(b.values.name));
+const stageOf = (record: EntityRecord) => (record.values.stage as string | null) ?? null;
+const [ann, bea, cid, dee] = [named(1, "Ann", applied), named(2, "Bea", applied), named(3, "Cid", offer), named(4, "Dee", offer)];
+const shown = (groups: readonly TableGroup<EntityRecord>[]) => groups.map((group) => [group.label, group.rows.map((row) => row.values.name), group.count]);
+const moving = (record: EntityRecord, to: string) => new Map([[record.id, { ...record, values: { ...record.values, stage: to } }]]);
+
+test("a moved card leaves its column at once and lands where the sort puts it among the cards shown, both counts moved", () => {
+  const cut: TableGroup<EntityRecord>[] = [
+    { key: applied, label: "Applied", rows: [ann, bea], count: 2 },
+    { key: offer, label: "Offer", rows: [cid, dee], count: 2 },
+  ];
+  expect(shown(movedCut(cut, { moved: moving(bea, offer), keyOf: stageOf, order: byName, show: 5 }))).toEqual([
+    ["Applied", ["Ann"], 1],
+    ["Offer", ["Bea", "Cid", "Dee"], 3],
+  ]);
+  expect(movedCut(cut, { moved: new Map(), keyOf: stageOf, order: byName, show: 5 })).toBe(cut);
+});
+
+test("a card moved past the last card shown of a column holding more is counted but not drawn, and a full column drops its last card", () => {
+  const cut: TableGroup<EntityRecord>[] = [
+    { key: applied, label: "Applied", rows: [ann, dee], count: 2 },
+    { key: offer, label: "Offer", rows: [bea, cid], count: 6 },
+  ];
+  expect(shown(movedCut(cut, { moved: moving(dee, offer), keyOf: stageOf, order: byName, show: 2 }))).toEqual([
+    ["Applied", ["Ann"], 1],
+    ["Offer", ["Bea", "Cid"], 7],
+  ]);
+  expect(shown(movedCut(cut, { moved: moving(ann, offer), keyOf: stageOf, order: byName, show: 2 }))).toEqual([
+    ["Applied", ["Dee"], 1],
+    ["Offer", ["Ann", "Bea"], 7],
+  ]);
 });

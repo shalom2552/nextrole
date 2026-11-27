@@ -252,6 +252,8 @@
     --spacing-group-gap: 0.5rem;
     --spacing-group-dot: 0.5rem;
     --spacing-kanban-column: 18rem;
+    --spacing-widget-column: 16rem;
+    --spacing-widget-peek: 2.5rem;
     --spacing-kanban-head: 2.5rem;
     --spacing-kanban-head-x: 0.75rem;
     --spacing-kanban-gap: 0.625rem;
@@ -623,6 +625,8 @@
 [data-slot="saved-view"] {
     --spacing-edge: var(--spacing-card);
     --background: var(--card);
+    --spacing-kanban-column: min(var(--spacing-widget-column), calc(100cqw - 2 * var(--spacing-card) - var(--spacing-widget-peek)));
+    container-type: inline-size;
 }
 [data-slot="saved-view"] ul:last-of-type > [data-slot="stacked-row"]:last-child {
     border-bottom-width: 0;

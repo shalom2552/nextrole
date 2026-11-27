@@ -59,7 +59,8 @@ export function boardColumns(groups: readonly TableGroup<EntityRecord>[], setup:
   let pickedShown = 0;
   const columns = groups.flatMap(({ label, ...column }): KanbanColumn<EntityRecord>[] => {
     const noValue = column.key === null;
-    if ((noValue && field.required && column.rows.length === 0) || !matches(column.key)) return [];
+    const empty = (column.count ?? column.rows.length) === 0;
+    if ((noValue && field.required && empty) || !matches(column.key)) return [];
     const name = label ?? "";
     const droppable = !(noValue && field.required);
     const value = dropValue?.(column.key) ?? null;
@@ -70,10 +71,49 @@ export function boardColumns(groups: readonly TableGroup<EntityRecord>[], setup:
         to: newPath(type),
         search: value === null ? {} : { [field.key]: value },
       };
-    const mark = picked.has(groupKeyOf(column.key)) ? "picked" : state.hideEmpty && column.rows.length === 0 ? "empty" : null;
+    const mark = picked.has(groupKeyOf(column.key)) ? "picked" : state.hideEmpty && empty ? "empty" : null;
     if (mark) hidden += 1;
     if (mark === "picked") pickedShown += 1;
     return [{ ...column, label: name, droppable, ...(add && { add }), ...(mark && { hidden: mark }) }];
   });
   return { columns, order: groups.map((group) => groupKeyOf(group.key)), hidden, picked: pickedShown };
+}
+
+export interface CutMoves {
+  moved: ReadonlyMap<string, EntityRecord>;
+  keyOf: (record: EntityRecord) => string | null;
+  order: (a: EntityRecord, b: EntityRecord) => number;
+  show: number;
+}
+
+export function movedCut(groups: readonly TableGroup<EntityRecord>[], { moved, keyOf, order, show }: CutMoves): readonly TableGroup<EntityRecord>[] {
+  if (moved.size === 0) return groups;
+  const leaving = new Map<string | null, number>();
+  const arriving = new Map<string | null, EntityRecord[]>();
+  for (const group of groups) {
+    for (const row of group.rows) {
+      const now = moved.get(row.id);
+      const to = now && keyOf(now);
+      if (!now || to === undefined || to === group.key) continue;
+      leaving.set(group.key, (leaving.get(group.key) ?? 0) + 1);
+      arriving.set(to, [...(arriving.get(to) ?? []), now]);
+    }
+  }
+  return groups.map((group) => {
+    const left = leaving.get(group.key) ?? 0;
+    const come = arriving.get(group.key) ?? [];
+    if (left === 0 && come.length === 0) return group;
+    const count = group.count ?? group.rows.length;
+    const beyond = count > group.rows.length;
+    let rows = group.rows.flatMap((row) => {
+      const now = moved.get(row.id);
+      return now && keyOf(now) !== group.key ? [] : [now ?? row];
+    });
+    for (const card of come) {
+      const at = rows.findIndex((row) => order(card, row) < 0);
+      if (at >= 0) rows = rows.toSpliced(at, 0, card);
+      else if (!beyond) rows = [...rows, card];
+    }
+    return { ...group, rows: rows.slice(0, show), count: count - left + come.length };
+  });
 }

@@ -559,3 +559,42 @@ test("on a board wider than the screen a wheel over a column's head scrolls the 
   expect(fireEvent.wheel(columnHead("Doing"), { deltaY: 80 })).toBe(false);
   expect(scroller.scrollLeft).toBe(80);
 });
+
+const cutWords = { more: (n: number) => `${n} more` };
+
+test("a cut board draws every card with no column height to fit, counts each column from its count, and says how many more a column holds", async () => {
+  restoreHeight();
+  renderBoard({ cut: cutWords, columns: loaded([{ ...(board[0] as KanbanColumn<Task>), count: 5 }, { ...(board[1] as KanbanColumn<Task>), count: 1 }, board[2] as KanbanColumn<Task>]) });
+
+  const lists = await screen.findAllByRole("list");
+  expect(lists.map((list) => list.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.textContent))).toEqual([
+    ["Todo", "5"],
+    ["Doing", "1"],
+    ["Done", "0"],
+  ]);
+  expect(within(lists[0] as HTMLElement).getAllByRole("listitem").map((item) => [item.textContent, item.getAttribute("aria-setsize")])).toEqual([
+    ["Paint the fence", "5"],
+    ["Fix the gate", "5"],
+  ]);
+  const columns = document.querySelectorAll("[data-slot=kanban-column]");
+  expect(within(columns[0] as HTMLElement).getByText("3 more")).toBeDefined();
+  expect(within(columns[1] as HTMLElement).queryByText(/more$/)).toBeNull();
+});
+
+test("a cut board leaves an up or down wheel to the page, whatever it is over", async () => {
+  renderBoard({ cut: cutWords });
+  const scroller = (await screen.findAllByRole("list"))[0]?.closest("[data-slot=kanban]") as HTMLElement;
+  Object.defineProperties(scroller, { clientWidth: { value: 600 }, scrollWidth: { value: 1200 } });
+
+  expect(fireEvent.wheel(columnHead("Doing"), { deltaY: 80 })).toBe(true);
+  expect(scroller.scrollLeft).toBe(0);
+});
+
+test("a card on a cut board moves by Space, Right, Space as on any board", async () => {
+  restoreHeight();
+  const { onMove } = renderBoard({ cut: cutWords });
+
+  await drag("Paint the fence", ["Space", "ArrowRight", "Space"]);
+
+  expect(onMove.mock.calls).toEqual([[tasks[0], "doing"]]);
+});

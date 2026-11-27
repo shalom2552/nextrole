@@ -25,9 +25,17 @@ export function WidgetList<Item>({ items, show, total = items.length, empty, add
   );
 }
 
-export function WidgetMore({ shown, total, more = copy.dashboard.more }: { shown: number; total: number; more?: (shown: number, total: number) => string }) {
-  if (total <= shown) return null;
-  return <p className="border-t px-card py-linked-row-y text-caption text-faint">{more(shown, total)}</p>;
+interface WidgetMoreProps {
+  shown: number;
+  total: number;
+  more?: (shown: number, total: number) => string;
+  note?: string | undefined;
+}
+
+export function WidgetMore({ shown, total, more = copy.dashboard.more, note }: WidgetMoreProps) {
+  const said = [total > shown && more(shown, total), note].filter(Boolean);
+  if (said.length === 0) return null;
+  return <p className="border-t px-card py-linked-row-y text-caption text-faint">{said.join(" ")}</p>;
 }
 
 export interface WidgetRecordRowProps {

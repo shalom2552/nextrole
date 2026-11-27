@@ -12,7 +12,7 @@ import {
 } from "@nextrole/shared";
 import { Fragment, type ReactNode, useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
-import type { KanbanColumn } from "../components/Kanban";
+import { Kanban, type KanbanColumn, type KanbanCut } from "../components/Kanban";
 import { dateText, numberText } from "../entities/fields/cells";
 import { formatDays } from "../entities/fields/day";
 import { listedFields } from "../entities/fields/list-parts";
@@ -22,7 +22,12 @@ import { leftOffCards } from "../fixed-lists/marks";
 import { MenuKanban } from "./BoardColumnMenu";
 import type { CardMoves } from "./use-card-moves";
 
-export interface EntityKanbanProps {
+interface BoardMenu {
+  list: OptionListDefinition | undefined;
+  onToggleHidden: (key: string) => void;
+}
+
+export type EntityKanbanProps = {
   type: ResolvedEntityType | undefined;
   field: ListField | undefined;
   columns: LoadingQuery<readonly KanbanColumn<EntityRecord>[]>;
@@ -30,13 +35,11 @@ export interface EntityKanbanProps {
   name: (record: EntityRecord) => string;
   move: CardMoves["move"];
   errorTitle: string;
-  empty: ReactNode;
+  empty?: ReactNode;
   allHidden: ReactNode;
   cards: readonly string[];
   own: readonly string[];
-  list: OptionListDefinition | undefined;
-  onToggleHidden: (key: string) => void;
-}
+} & ({ cut: KanbanCut } | (BoardMenu & { cut?: undefined }));
 
 const rowId = (record: EntityRecord) => record.id;
 
@@ -47,7 +50,7 @@ const labeledText: Partial<Record<FieldDefinition["kind"], (field: FieldDefiniti
 
 const fieldsOf = (type: ResolvedEntityType, keys: readonly string[]) => listedFields(keys.flatMap((key) => type.fields.find((field) => field.key === key) ?? []));
 
-export function EntityKanban({ type, field, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own, list, onToggleHidden }: EntityKanbanProps) {
+export function EntityKanban({ type, field, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own, ...menu }: EntityKanbanProps) {
   const ownKeys = own.filter((key) => cards.includes(key)).join("\n");
   const extraKeys = cards.filter((key) => !own.includes(key)).join("\n");
   const lines = useMemo(() => (type && ownKeys ? fieldsOf(type, ownKeys.split("\n")) : []), [type, ownKeys]);
@@ -101,22 +104,8 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
     [field, dropValue, move, name],
   );
 
-  return (
-    <MenuKanban
-      list={list}
-      onToggleHidden={onToggleHidden}
-      columns={columns}
-      rowId={rowId}
-      rowLink={rowLink}
-      rowName={name}
-      card={card}
-      onMove={onMove}
-      errorTitle={errorTitle}
-      empty={empty}
-      allHidden={allHidden}
-      cardShape={`${ownKeys}|${extra.length > 0}`}
-    />
-  );
+  const board = { columns, rowId, rowLink, rowName: name, card, onMove, errorTitle, empty, allHidden, cardShape: `${ownKeys}|${extra.length > 0}` };
+  return menu.cut ? <Kanban {...board} cut={menu.cut} /> : <MenuKanban list={menu.list} onToggleHidden={menu.onToggleHidden} {...board} />;
 }
 
 function CardAge({ at, today }: { at: unknown; today: string }) {

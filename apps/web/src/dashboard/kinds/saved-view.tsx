@@ -1,15 +1,22 @@
 import {
+  cardSetup,
   copy,
   type EntityRecord,
+  type EntitySlug,
   type EntityType,
+  entityTitle,
   entityTypeOf,
   groupHidesColumn,
   type ListContext,
   type ListField,
+  type ListState,
   listFieldsOf,
   type OptionListDefinition,
   type OptionListRef,
+  type ResolvedEntityType,
+  recordOrder,
   type SavedView,
+  shownCardFields,
   type ViewCut,
   viewState,
   visibleFields,
@@ -26,13 +33,16 @@ import { DataTable } from "../../components/DataTable";
 import { IconButton } from "../../components/IconButton";
 import { Loaded } from "../../components/LoadError";
 import { OptionSources } from "../../entities/fields/cells";
-import { entityIcon } from "../../entities/look";
+import { entityIcon, entityLooks } from "../../entities/look";
 import { listPath, recordPath } from "../../entities/paths";
 import { useBelow } from "../../hooks/use-below";
 import { tokenWidth } from "../../hooks/use-main-reaches";
 import { useToday } from "../../hooks/use-today";
 import { useResolvedType } from "../../custom-fields/api";
+import { boardColumns, movedCut } from "../../lists/board-columns";
+import { EntityKanban } from "../../lists/EntityKanban";
 import { entityColumns, optionSourceOf, rowDays, tableGroups } from "../../lists/entity-columns";
+import { useCardMoves } from "../../lists/use-card-moves";
 import { listDefinitionOf, useListOptions } from "../../lists/use-list-data";
 import { useListDefinitionOf, useOptionLists } from "../../option-lists/api";
 import { useOptionColors } from "../../option-lists/colors";
@@ -176,7 +186,7 @@ function ViewRows({ widgetId, id, show, narrow, height, looks, openMenu }: ViewR
     <Loaded query={cut} title={words.loadError} inline className="p-card" loading={loading}>
       {(data) => {
         const type = entityTypeOf(data.view.entityType);
-        return type && <CutRows type={type} cut={data} narrow={narrow} looks={looks} loading={loading} />;
+        return type && <CutRows type={type} cut={data} answeredAt={cut.dataUpdatedAt} show={show} narrow={narrow} looks={looks} loading={loading} />;
       }}
     </Loaded>
   );
@@ -194,22 +204,43 @@ interface Looks {
 interface CutRowsProps {
   type: EntityType;
   cut: ViewCut;
+  answeredAt: number;
+  show: number;
   narrow: boolean;
   looks: Looks;
   loading: ReactNode;
+}
+
+interface CardsOf {
+  field: ListField;
+  cards: readonly string[];
+  own: readonly string[];
+}
+
+function cardsOf(type: EntityType, resolved: ResolvedEntityType, fields: readonly ListField[], state: ListState): CardsOf | null {
+  const field = state.viewType === "kanban" ? fields.find((one) => one.key === state.group) : undefined;
+  if (!field) return null;
+  const setup = cardSetup(resolved, fields, field.key, entityLooks[type.slug as EntitySlug]?.cardAge);
+  return { field, cards: shownCardFields(state.cardFields, setup), own: setup.own };
 }
 
 const optionRefs = (fields: readonly ListField[]) => [
   ...new Set(fields.flatMap(({ field }) => (field?.kind === "singleOption" || field?.kind === "multiOption" ? [field.list] : []))),
 ];
 
-function CutRows({ type, cut, narrow, looks: { definitionOf, colorOf }, loading }: CutRowsProps) {
+function CutRows({ type, cut, answeredAt, show, narrow, looks, loading }: CutRowsProps) {
+  const { definitionOf, colorOf } = looks;
   const { type: resolved, fields: definitions } = useResolvedType(type);
   const today = useToday();
   const { state } = cut;
   const fields = useMemo(() => listFieldsOf(resolved), [resolved]);
+  const board = useMemo(() => cardsOf(type, resolved, fields, state), [type, resolved, fields, state]);
   const shownFields = useMemo(() => visibleFields(state.columns, fields), [state.columns, fields]);
-  const refs = useMemo(() => optionRefs(shownFields), [shownFields]);
+  const listed = useMemo(
+    () => (board ? fields.filter((field) => field === board.field || board.cards.includes(field.key)) : shownFields),
+    [board, fields, shownFields],
+  );
+  const refs = useMemo(() => optionRefs(listed), [listed]);
   const lists = useOptionLists(useMemo(() => refs.map(listDefinitionOf), [refs]), { refetchOnMount: false });
   const options = useListOptions(
     refs,
@@ -233,6 +264,10 @@ function CutRows({ type, cut, narrow, looks: { definitionOf, colorOf }, loading 
           <WidgetEmpty title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(plural)} adds={type} />
         ) : cut.matched === 0 ? (
           <WidgetEmpty {...words.noMatches(type.labels.sentence.many, cut.view.name)} />
+        ) : board ? (
+          <OptionSources value={optionSource}>
+            <CutBoard type={type} resolved={resolved} fields={fields} board={board} cut={cut} answeredAt={answeredAt} show={show} context={context} looks={looks} />
+          </OptionSources>
         ) : (
           <OptionSources value={optionSource}>
             <DataTable
@@ -252,6 +287,59 @@ function CutRows({ type, cut, narrow, looks: { definitionOf, colorOf }, loading 
         )
       }
     </Loaded>
+  );
+}
+
+interface CutBoardProps {
+  type: EntityType;
+  resolved: ResolvedEntityType;
+  fields: readonly ListField[];
+  board: CardsOf;
+  cut: ViewCut;
+  answeredAt: number;
+  show: number;
+  context: ListContext;
+  looks: Looks;
+}
+
+const cutBoard = { more: words.columnMore };
+
+const settled = { error: null, isFetching: false, refetch: () => Promise.resolve() };
+
+function CutBoard({ type, resolved, fields, board: { field, cards, own }, cut, answeredAt, show, context, looks: { definitionOf, colorOf } }: CutBoardProps) {
+  const today = useToday();
+  const { state } = cut;
+  const sent = useMemo(() => cut.groups.flatMap((group) => group.rows), [cut.groups]);
+  const moves = useCardMoves(type, sent, answeredAt);
+  const moved = useMemo(() => new Map((moves.records ?? []).flatMap((record, at) => (record === sent[at] ? [] : [[record.id, record] as const]))), [moves.records, sent]);
+  const keyOf = useCallback((record: EntityRecord) => field.grouping?.keysOf(record, context)[0] ?? null, [field, context]);
+  const order = useMemo(() => recordOrder(state.sort, fields, context), [state.sort, fields, context]);
+  const groups = useMemo(() => movedCut(tableGroups(cut.groups, colorOf), { moved, keyOf, order, show }), [cut.groups, colorOf, moved, keyOf, order, show]);
+  const columns = useMemo(() => boardColumns(groups, { type: resolved, field, state, context, today }), [groups, resolved, field, state, context, today]);
+  const shown = columns.columns.reduce((sum, column) => sum + (column.hidden ? 0 : column.rows.length), 0);
+  const list = field.field?.kind === "singleOption" ? definitionOf(field.field.list) : undefined;
+  const rowLink = useCallback((record: EntityRecord) => recordPath(type, record.id), [type]);
+  const name = useCallback((record: EntityRecord) => entityTitle(resolved, record), [resolved]);
+  const allHidden = <WidgetEmpty title={copy.lists.board.allHidden(list ? list.title : field.label)} description={copy.lists.board.allHiddenBody} />;
+  return (
+    <>
+      <EntityKanban
+        type={resolved}
+        field={field}
+        columns={{ ...settled, data: columns.columns }}
+        rowLink={rowLink}
+        name={name}
+        move={moves.move}
+        errorTitle={words.loadError}
+        allHidden={allHidden}
+        cards={cards}
+        own={own}
+        cut={cutBoard}
+      />
+      {!columns.columns.every((column) => column.hidden) && (
+        <WidgetMore shown={shown} total={cut.matched} note={columns.hidden > 0 ? words.hiddenColumns(columns.hidden) : undefined} />
+      )}
+    </>
   );
 }
 

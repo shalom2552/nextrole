@@ -98,6 +98,8 @@ export const dashboard = {
       noView: { title: `No ${view.title.one} Chosen`, description: `Choose a saved ${view.sentence.one} to show its rows here.` },
       gone: { title: `${view.title.one} Not Found`, description: `This ${view.sentence.one} doesn’t exist. Choose another one to show here.` },
       noMatches: (types: string, name: string) => ({ title: common.noMatchesTitle, description: `No ${types} match ${quote(name)} right now.` }),
+      columnMore: (n: number) => `${n} more`,
+      hiddenColumns: (n: number) => `${capitalized(lists.board.hidden(n))}.`,
       loadError: common.loadError(view.title.one),
       choicesError: common.loadError(view.title.many),
       errors: {

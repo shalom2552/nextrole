@@ -207,7 +207,7 @@ function measure() {
   const ONE_LINE = [
     "[data-slot=list-toolbar]", "button", "a[data-variant]", "[role=tab]", "[data-slot=segmented-control]", "[data-slot=view-tabs]",
     "[data-slot=page-nav-link]", "[data-slot=table-head]", "[data-slot=table-cell]", "[data-slot=stacked-row]", "[data-slot=card-row]",
-    "[data-slot=option-row]", "[data-slot=kanban-column] h2", "[data-slot=kanban-card]", "[data-slot=card-header]",
+    "[data-slot=option-row]", "[data-slot=kanban-head]", "[data-slot=kanban-card]", "[data-slot=card-header]",
   ].join(", ");
   const MAY_WRAP = "[data-slot=record-properties], [data-slot$=-title]:not([data-slot=card-title]), [data-slot$=-description], [data-slot=command-item]";
   const lineOwner = (n) => {

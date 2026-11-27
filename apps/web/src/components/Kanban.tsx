@@ -69,6 +69,11 @@ export interface KanbanProps<Row> {
   empty?: ReactNode;
   allHidden?: ReactNode;
   cardShape?: string;
+  cut?: KanbanCut;
+}
+
+export interface KanbanCut {
+  more: (n: number) => string;
 }
 
 type BoardProps<Row> = Omit<KanbanProps<Row>, "columns" | "errorTitle" | "empty" | "allHidden"> & { columns: readonly KanbanColumn<Row>[] };
@@ -254,13 +259,15 @@ interface HeadDragged {
   color: string | undefined;
 }
 
-function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMoveColumn, cardShape = "" }: BoardProps<Row>) {
+const unwheeled: RefObject<HTMLElement | null> = { current: null };
+
+function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMoveColumn, cardShape = "", cut }: BoardProps<Row>) {
   const board = useRef<HTMLDivElement>(null);
   const spacer = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(board);
-  useSidewaysWheel(board, undefined, kanbanColumnSelector);
+  useSidewaysWheel(cut ? unwheeled : board, undefined, kanbanColumnSelector);
   const phone = useBelow("md");
-  const fit = useFitHeight(board, phone);
+  const fit = useFitHeight(board, phone && !cut);
   const centered = useRef(phone);
   centered.current = phone;
   const [dragged, setDragged] = useState<Dragged<Row> | null>(null);
@@ -364,6 +371,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
             keep={keep}
             focusedRef={focusedRef}
             sizes={sizes}
+            cut={cut}
           />
         ))}
         <div ref={spacer} aria-hidden className="-ml-kanban-gap shrink-0" />
@@ -388,7 +396,7 @@ const firstGuess = () => 80;
 
 const cardSize = (index: number) => (index === 0 ? "first" : "card");
 
-interface ColumnProps<Row> extends Pick<BoardProps<Row>, "rowId" | "rowLink" | "rowName" | "card"> {
+interface ColumnProps<Row> extends Pick<BoardProps<Row>, "rowId" | "rowLink" | "rowName" | "card" | "cut"> {
   column: KanbanColumn<Row>;
   index: number;
   canMove: boolean;
@@ -398,28 +406,23 @@ interface ColumnProps<Row> extends Pick<BoardProps<Row>, "rowId" | "rowLink" | "
   sizes: Map<string, number>;
 }
 
-function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, kept, keep, focusedRef, sizes }: ColumnProps<Row>) {
+function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, kept, keep, focusedRef, sizes, cut }: ColumnProps<Row>) {
   const { rows } = column;
+  const count = column.count ?? rows.length;
   const id = columnId(column.key);
   const movable = canMove && column.movable === true;
   const { setNodeRef, isOver, active } = useDroppable({ id, data: { key: column.key, label: column.label, accepts: column.droppable, movable } });
   const head = useDraggable({
     id: `head:${String(id)}`,
     disabled: !movable || column.editor !== undefined,
-    data: { kind: "column", key: column.key, column: id, columnLabel: column.label, count: rows.length, color: column.color, index },
+    data: { kind: "column", key: column.key, column: id, columnLabel: column.label, count, color: column.color, index },
   });
   const nameId = useId();
-  const scroller = useRef<HTMLDivElement>(null);
-  const keys = useMemo(() => rows.map(rowId), [rows, rowId]);
-  const options = useListWindow<HTMLDivElement>({ keys, kept, overscan, sizes, sizeKey: cardSize, firstGuess });
-  const virtualizer = useVirtualizer({ ...options, getScrollElement: () => scroller.current });
-  const measured = useRef(sizes);
-  useLayoutEffect(() => {
-    if (measured.current === sizes) return;
-    measured.current = sizes;
-    virtualizer.measure();
-    for (const item of scroller.current?.querySelectorAll("li[data-index]") ?? []) virtualizer.measureElement(item);
-  }, [sizes, virtualizer]);
+  const cardOf = (row: Row) => (
+    <KanbanCard row={row} id={rowId(row)} column={id} columnLabel={column.label} rowLink={rowLink} rowName={rowName} card={card} keep={keep} focusedRef={focusedRef} />
+  );
+  const cards = { rows, rowId, nameId, count, cardOf };
+  const Head = cut ? "h3" : "h2";
   const headOver = active !== null && isHead(active);
   const target = isOver && !headOver && active?.data.current?.column !== id;
   const from = active?.data.current?.index;
@@ -436,15 +439,15 @@ function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, ke
     >
       <div className="flex min-h-kanban-head shrink-0 items-center gap-group-gap px-kanban-head-x">
         {column.editor ?? (
-          <h2
+          <Head
             ref={head.setNodeRef}
             data-slot="kanban-head"
             aria-labelledby={groupName(nameId)}
             onMouseDown={(event) => head.listeners?.onMouseDown?.(event)}
             className={cn("flex min-w-0 flex-1 items-center gap-group-gap", movable && "cursor-grab")}
           >
-            <GroupName id={nameId} label={column.label} count={rows.length} color={column.color} />
-          </h2>
+            <GroupName id={nameId} label={column.label} count={count} color={column.color} />
+          </Head>
         )}
         {(column.add || column.menu) && (
           <div className="flex h-kanban-head shrink-0 items-center gap-group-gap self-start">
@@ -455,37 +458,67 @@ function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, ke
           </div>
         )}
       </div>
-      <div ref={scroller} {...kanbanColumnScrollerProps} className="min-h-0 flex-1 overflow-y-auto px-kanban-list-x pb-kanban-list-bottom [overflow-anchor:none]">
-        <ul aria-labelledby={groupName(nameId)} className="relative" style={{ height: virtualizer.getTotalSize() }}>
-          {virtualizer.getVirtualItems().map((item) => {
-            const row = rows[item.index];
-            if (row === undefined) return null;
-            return (
-              <li
-                key={item.key}
-                ref={virtualizer.measureElement}
-                data-index={item.index}
-                aria-posinset={item.index + 1}
-                aria-setsize={rows.length}
-                className={cn("absolute inset-x-0 top-0", item.index > 0 && "pt-kanban-cards")}
-                style={{ transform: `translateY(${item.start}px)` }}
-              >
-                <KanbanCard
-                  row={row}
-                  id={rowId(row)}
-                  column={id}
-                  columnLabel={column.label}
-                  rowLink={rowLink}
-                  rowName={rowName}
-                  card={card}
-                  keep={keep}
-                  focusedRef={focusedRef}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      {cut ? <AllCards {...cards} more={cut.more} /> : <WindowedCards {...cards} kept={kept} sizes={sizes} />}
+    </div>
+  );
+}
+
+interface CardsProps<Row> {
+  rows: readonly Row[];
+  rowId: (row: Row) => string;
+  nameId: string;
+  count: number;
+  cardOf: (row: Row) => ReactNode;
+}
+
+function WindowedCards<Row>({ rows, rowId, nameId, count, cardOf, kept, sizes }: CardsProps<Row> & Pick<ColumnProps<Row>, "kept" | "sizes">) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const keys = useMemo(() => rows.map(rowId), [rows, rowId]);
+  const options = useListWindow<HTMLDivElement>({ keys, kept, overscan, sizes, sizeKey: cardSize, firstGuess });
+  const virtualizer = useVirtualizer({ ...options, getScrollElement: () => scroller.current });
+  const measured = useRef(sizes);
+  useLayoutEffect(() => {
+    if (measured.current === sizes) return;
+    measured.current = sizes;
+    virtualizer.measure();
+    for (const item of scroller.current?.querySelectorAll("li[data-index]") ?? []) virtualizer.measureElement(item);
+  }, [sizes, virtualizer]);
+  return (
+    <div ref={scroller} {...kanbanColumnScrollerProps} className="min-h-0 flex-1 overflow-y-auto px-kanban-list-x pb-kanban-list-bottom [overflow-anchor:none]">
+      <ul aria-labelledby={groupName(nameId)} className="relative" style={{ height: virtualizer.getTotalSize() }}>
+        {virtualizer.getVirtualItems().map((item) => {
+          const row = rows[item.index];
+          if (row === undefined) return null;
+          return (
+            <li
+              key={item.key}
+              ref={virtualizer.measureElement}
+              data-index={item.index}
+              aria-posinset={item.index + 1}
+              aria-setsize={count}
+              className={cn("absolute inset-x-0 top-0", item.index > 0 && "pt-kanban-cards")}
+              style={{ transform: `translateY(${item.start}px)` }}
+            >
+              {cardOf(row)}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function AllCards<Row>({ rows, rowId, nameId, count, cardOf, more }: CardsProps<Row> & KanbanCut) {
+  return (
+    <div className="flex flex-1 flex-col gap-kanban-cards px-kanban-list-x pb-kanban-list-bottom">
+      <ul aria-labelledby={groupName(nameId)} className="flex flex-col gap-kanban-cards">
+        {rows.map((row, index) => (
+          <li key={rowId(row)} data-index={index} aria-posinset={index + 1} aria-setsize={count}>
+            {cardOf(row)}
+          </li>
+        ))}
+      </ul>
+      {count > rows.length && <p className="px-kanban-card-x text-caption text-faint">{more(count - rows.length)}</p>}
     </div>
   );
 }
