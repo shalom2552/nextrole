@@ -3,17 +3,19 @@ import { Columns3Icon } from "lucide-react";
 import { useState } from "react";
 import { CommandItem } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
-import { PickerCommand, PickerList, pickerItem } from "../components/picker/PickerMenu";
+import { PickerCommand, PickerList, pickerItem, pickerNote } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 
-const label = copy.dashboard.edit.layout;
+const words = copy.dashboard.edit;
+const label = words.layout;
 
 interface PresetMenuProps {
   preset: PresetKey;
+  shown: number;
   onPick: (preset: PresetKey) => void;
 }
 
-export function PresetMenu({ preset, onPick }: PresetMenuProps) {
+export function PresetMenu({ preset, shown, onPick }: PresetMenuProps) {
   const [open, setOpen] = useState(false);
   return (
     <PickerSurface
@@ -47,6 +49,7 @@ export function PresetMenu({ preset, onPick }: PresetMenuProps) {
               );
             })}
           </PickerList>
+          {shown === 2 && <p className={pickerNote}>{words.twoColumns}</p>}
         </PickerCommand>
       )}
     </PickerSurface>

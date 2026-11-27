@@ -115,6 +115,22 @@ test("a control sits in the bar as it is drawn, with no label or icon of its own
   expect(names(bar)).toEqual(["Own Control", copy.common.edit]);
 });
 
+test("below sm the primary action and every control stay in the bar, and only the other actions move to the more menu", async () => {
+  window.innerWidth = 600;
+  const bar = renderPage([
+    { label: "Add thing", icon: PlusIcon, onClick: () => {} },
+    { label: "Share", icon: ShareIcon, onClick: () => {} },
+    { key: "own", control: <button type="button">Own Control</button> },
+    { label: "Finish", icon: StarIcon, onClick: () => {}, primary: true },
+    { label: copy.common.delete, icon: Trash2Icon, onClick: () => {}, inMenu: true },
+  ]);
+
+  expect(names(bar)).toEqual(["Add thing", "Own Control", "Finish", copy.common.moreActions]);
+  fireEvent.pointerDown(within(bar).getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  const menu = await screen.findByRole("menu");
+  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Share", copy.common.delete]);
+});
+
 test("an action marked for the menu sits in the more menu at every width, even alone", async () => {
   const onClick = vi.fn();
   const bar = renderPage([

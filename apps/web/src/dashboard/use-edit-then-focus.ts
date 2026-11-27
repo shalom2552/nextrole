@@ -1,6 +1,6 @@
 import type { DashboardEdit } from "@nextrole/shared";
 import { useLayoutEffect, useRef } from "react";
-import { focusLost } from "@/lib/focus-lost";
+import { focusLost, focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { useSameItems } from "../hooks/use-same-items";
 import { useDashboardEdit } from "./api";
 import type { EditControl } from "./WidgetEditControls";
@@ -18,9 +18,26 @@ function reveal(cell: HTMLElement) {
 export function useEditThenFocus(ids: readonly string[], toggleId: string) {
   const edit = useDashboardEdit();
   const pending = useRef<Pending | null>(null);
+  const removed = useRef(new Map<string, boolean>());
   const order = useSameItems(ids);
 
   useLayoutEffect(() => {
+    let back: string | undefined;
+    for (const [id, gone] of removed.current) {
+      const shown = order.includes(id);
+      if (!gone && !shown) removed.current.set(id, true);
+      if (gone && shown) {
+        removed.current.delete(id);
+        back ??= id;
+      }
+    }
+    if (back !== undefined && focusLostOrOnToast()) {
+      const cell = cellOf(back);
+      if (cell) {
+        focusPastToast(controlIn(cell, "remove") ?? cell);
+        reveal(cell);
+      }
+    }
     const after = pending.current;
     if (!after || after.from === order) return;
     pending.current = null;
@@ -52,6 +69,7 @@ export function useEditThenFocus(ids: readonly string[], toggleId: string) {
           : "move" in change && control
             ? { from: order, moved: change.move.id, control }
             : null;
+    if ("remove" in change) removed.current.set(change.remove, false);
     pending.current = after;
     edit.mutateAsync(change).catch(() => {
       if (pending.current === after) pending.current = null;

@@ -9,9 +9,10 @@ interface WidgetFrameProps {
   editing?: boolean;
   controls?: ReactNode;
   grip?: ReactNode;
+  body?: boolean;
 }
 
-export function WidgetFrame({ shown, editing = false, controls, grip }: WidgetFrameProps) {
+export function WidgetFrame({ shown, editing = false, controls, grip, body = true }: WidgetFrameProps) {
   const { widget, kind } = shown;
   const options = readOptions(kind, widget.options);
   const title = shownTitle(shown);
@@ -20,14 +21,20 @@ export function WidgetFrame({ shown, editing = false, controls, grip }: WidgetFr
 
   return (
     <TitledCard title={title} icon={kind.icon} lead={grip} control={configurable && <WidgetOptionsMenu shown={shown} title={title} options={options} />} flush>
-      {controls && (
-        <div data-slot="widget-edit-bar" className="flex min-h-card-header flex-wrap items-center gap-buttons border-b px-card">
-          {controls}
-        </div>
+      {(controls || body) && (
+        <>
+          {controls && (
+            <div data-slot="widget-edit-bar" className="flex min-h-card-header flex-wrap items-center gap-buttons border-b px-card last:border-b-0">
+              {controls}
+            </div>
+          )}
+          {body && (
+            <div inert={editing} data-slot="widget-body" className="min-w-0 overflow-hidden rounded-b-card">
+              <Body options={options} />
+            </div>
+          )}
+        </>
       )}
-      <div inert={editing} data-slot="widget-body" className="min-w-0 overflow-hidden rounded-b-card">
-        <Body options={options} />
-      </div>
     </TitledCard>
   );
 }

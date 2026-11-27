@@ -39,7 +39,7 @@ export function DraggableWidgets({ ids, onEdit, overlay, children }: DraggableWi
       {children}
       <DragOverlay dropAnimation={null}>
         {dragged && (
-          <div inert aria-hidden data-slot="widget-overlay" className="grid h-full">
+          <div inert aria-hidden data-slot="widget-overlay" className="max-w-kanban-column">
             {overlay(dragged)}
           </div>
         )}
@@ -52,7 +52,7 @@ type GripProps = { title: string; ref?: Ref<HTMLButtonElement> } & Omit<Componen
 
 export function Grip({ title, ...props }: GripProps) {
   const sortable = copy.common.components.sortable;
-  return <IconButton label={sortable.move(title)} tooltip={sortable.moveTooltip} icon={GripVerticalIcon} tabIndex={-1} data-edge="start" data-edit-control="grip" className="cursor-grab" {...props} />;
+  return <IconButton label={sortable.move(title)} tooltip={sortable.moveTooltip} icon={GripVerticalIcon} tabIndex={-1} aria-hidden data-edge="start" data-edit-control="grip" className="cursor-grab" {...props} />;
 }
 
 export function useWidgetDrag(id: string, ids: readonly string[], title: string, enabled: boolean) {

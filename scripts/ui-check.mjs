@@ -38,7 +38,7 @@ async function railLinks(browser, path, prefix) {
 }
 
 async function targets(browser) {
-  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Customize Dashboard" }, { path: "/", label: "/ (Dashboard gallery)", press: "Customize Dashboard", open: "Add Widget" }, { path: "/", label: "/ (Dashboard layout menu)", press: "Customize Dashboard", open: "Dashboard Layout", desktop: true }];
+  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Edit Dashboard" }, { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", open: "Add Widget" }, { path: "/", label: "/ (Dashboard layout menu)", press: "Edit Dashboard", open: "Dashboard Layout", desktop: true }];
   const logged = await getJson("/api/entities/interactions");
   const linked = (logged.find((record) => record.values.contacts.length && record.values.applications.length) ?? logged[0])?.values;
   for (const type of TYPES) {

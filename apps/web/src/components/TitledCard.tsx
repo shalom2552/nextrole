@@ -10,7 +10,7 @@ interface TitledCardProps {
   control?: ReactNode;
   lead?: ReactNode;
   flush?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function TitledCard({ title, icon: Icon, count, control, lead, flush = false, children }: TitledCardProps) {
@@ -22,7 +22,7 @@ export function TitledCard({ title, icon: Icon, count, control, lead, flush = fa
   );
   return (
     <Card role="region" aria-labelledby={headingId} className={cn("rounded-card pt-0", flush && "gap-0 pb-0")}>
-      <CardHeader className="flex h-card-header items-center justify-between gap-buttons border-b [.border-b]:pb-0">
+      <CardHeader className={cn("flex h-card-header items-center justify-between gap-buttons [.border-b]:pb-0", children && "border-b")}>
         <div className="flex min-w-0 items-center gap-icon-label">
           {lead}
           {Icon && <Icon aria-hidden className="size-icon shrink-0 text-faint" />}
@@ -37,7 +37,7 @@ export function TitledCard({ title, icon: Icon, count, control, lead, flush = fa
         </div>
         {control}
       </CardHeader>
-      <CardContent className={cn(flush && "px-0")}>{children}</CardContent>
+      {children && <CardContent className={cn(flush && "px-0")}>{children}</CardContent>}
     </Card>
   );
 }

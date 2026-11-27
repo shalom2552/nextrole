@@ -1,12 +1,12 @@
 import { copy, entityTypeOf, type Notification, type NotificationKindSlug, notificationKinds, notificationWhen, notificationWords } from "@nextrole/shared";
 import { ListTodoIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState } from "../../components/EmptyState";
 import { Loaded } from "../../components/LoadError";
 import { useToday } from "../../hooks/use-today";
 import { LinkedRecordRow } from "../../links/LinkedRecordRow";
 import { useBellNotifications } from "../../notifications/api";
 import { defineWidgetKind } from "../kind";
+import { WidgetEmpty } from "../WidgetEmpty";
 
 const words = copy.dashboard.kinds.needsYou;
 
@@ -78,7 +78,7 @@ export default defineWidgetKind({
           const matching = list.notifications.filter(shownKind(kinds));
           if (matching.length === 0) {
             const empty = words.empty[kinds];
-            return <EmptyState icon={ListTodoIcon} title={empty.title} description={empty.description} />;
+            return <WidgetEmpty title={empty.title} description={empty.description} />;
           }
           const shown = matching.slice(0, show);
           return (

@@ -15,6 +15,8 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Radix closes a popover on the `document` click, after the page's handlers ran: `useOutsidePressOnlyCloses` swallows that click.
 - Radix modals set `pointer-events: none` on `body`: a toast over a sheet needs `pointer-events-auto`.
 - Radix closes on Escape from a `document` capture listener, so `SubViews` goes back a view from a `window` one.
+- Dashboard edit mode's Escape listens in `window` capture, before Radix, so it still sees an open menu and leaves it alone (`useEscapeLeaves`).
+- Sonner refocuses what had focus before the toaster when focus leaves it, so focus moved off a toast's Undo needs a second try (`focusPastToast`).
 - Radix Tabs switches on mousedown, which fights pressing the current tab for its menu: view tabs are hand-built.
 - `SegmentedControl` chooses on arrow keys, so `DateFilter` moves focus to its box only after a pointer pick, or the next arrow leaves the group.
 - cmdk's default filter also matches each row's value, a record id: rows match on their name (`matchesName`).

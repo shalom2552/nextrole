@@ -16,6 +16,20 @@ export function columnsAt(preset: DashboardPreset, shown: ColumnsShown): readonl
 
 export const spanAt = (span: WidgetSpan, preset: DashboardPreset, shown: ColumnsShown) => shownSpan(span, { ...preset, columns: columnsAt(preset, shown) });
 
+export function drawnSpans(spans: readonly WidgetSpan[], preset: DashboardPreset, shown: ColumnsShown): WidgetSpan[] {
+  const columns = columnsAt(preset, shown).length;
+  const drawn: number[] = spans.map((span) => spanAt(span, preset, shown));
+  let used = 0;
+  drawn.forEach((span, index) => {
+    if (used + span > columns) {
+      drawn[index - 1] = (drawn[index - 1] as number) + columns - used;
+      used = 0;
+    }
+    used += span;
+  });
+  return drawn as WidgetSpan[];
+}
+
 const template = (columns: readonly number[]) => columns.map((share) => `minmax(0,${share}fr)`).join(" ");
 
 export function useColumnsShown(): ColumnsShown {
@@ -31,48 +45,46 @@ interface DashboardGridProps {
   onEdit: SendEdit;
 }
 
-const editsNothing: SendEdit = () => {};
-
 export function DashboardGrid({ preset, widgets, editing, onEdit }: DashboardGridProps) {
   const shown = useColumnsShown();
   const draggable = editing && shown > 1 && canHover();
   const ids = widgets.map(({ widget }) => widget.id);
+  const asked = widgets.map(({ widget }) => widget.span);
+  const two = drawnSpans(asked, preset, 2);
+  const three = drawnSpans(asked, preset, 3);
   const columns = { "--dashboard-two": template(columnsAt(preset, 2)), "--dashboard-three": template(columnsAt(preset, 3)) } as CSSProperties;
-  const controls = (index: number, send: SendEdit) => {
-    const { widget } = widgets[index] as ShownWidget;
-    return (
-      <WidgetEditControls
-        widget={widget}
-        span={spanAt(widget.span, preset, shown)}
-        columns={columnsAt(preset, shown).length}
-        earlier={widgets[index - 1]?.widget.id}
-        later={widgets[index + 1]?.widget.id}
-        onEdit={send}
-      />
-    );
-  };
   const overlay = (id: string) => {
-    const index = ids.indexOf(id);
-    const shownWidget = widgets[index];
+    const shownWidget = widgets[ids.indexOf(id)];
     if (!shownWidget) return null;
-    return <WidgetFrame shown={shownWidget} editing grip={<Grip title={shownTitle(shownWidget)} />} controls={controls(index, editsNothing)} />;
+    return <WidgetFrame shown={shownWidget} editing grip={<Grip title={shownTitle(shownWidget)} />} body={false} />;
   };
   return (
     <DraggableWidgets ids={ids} onEdit={onEdit} overlay={overlay}>
       <div
         data-slot="dashboard-grid"
         style={columns}
-        className="grid grid-cols-1 gap-card p-edge @dashboard-two/main:grid-cols-(--dashboard-two) @dashboard-three/main:grid-cols-(--dashboard-three)"
+        className="grid grid-cols-1 items-start gap-card p-edge @dashboard-two/main:grid-cols-(--dashboard-two) @dashboard-three/main:grid-cols-(--dashboard-three)"
       >
         {widgets.map((shownWidget, index) => (
           <WidgetCell
             key={shownWidget.widget.id}
             shown={shownWidget}
             ids={ids}
-            preset={preset}
+            spans={{ two: two[index] as WidgetSpan, three: three[index] as WidgetSpan }}
             editing={editing}
+            collapsed={editing && shown === 1}
             draggable={draggable}
-            controls={controls(index, onEdit)}
+            controls={
+              <WidgetEditControls
+                widget={shownWidget.widget}
+                title={shownTitle(shownWidget)}
+                span={spanAt(shownWidget.widget.span, preset, shown)}
+                columns={columnsAt(preset, shown).length}
+                earlier={widgets[index - 1]?.widget.id}
+                later={widgets[index + 1]?.widget.id}
+                onEdit={onEdit}
+              />
+            }
           />
         ))}
       </div>
@@ -83,13 +95,14 @@ export function DashboardGrid({ preset, widgets, editing, onEdit }: DashboardGri
 interface WidgetCellProps {
   shown: ShownWidget;
   ids: readonly string[];
-  preset: DashboardPreset;
+  spans: { two: WidgetSpan; three: WidgetSpan };
   editing: boolean;
+  collapsed: boolean;
   draggable: boolean;
   controls: ReactNode;
 }
 
-function WidgetCell({ shown, ids, preset, editing, draggable, controls }: WidgetCellProps) {
+function WidgetCell({ shown, ids, spans, editing, collapsed, draggable, controls }: WidgetCellProps) {
   const { widget } = shown;
   const drag = useWidgetDrag(widget.id, ids, shownTitle(shown), draggable);
   return (
@@ -100,13 +113,13 @@ function WidgetCell({ shown, ids, preset, editing, draggable, controls }: Widget
       data-editing={editing || undefined}
       data-insert={drag.insert}
       tabIndex={-1}
-      style={{ "--widget-two": spanAt(widget.span, preset, 2), "--widget-three": spanAt(widget.span, preset, 3) } as CSSProperties}
+      style={{ "--widget-two": spans.two, "--widget-three": spans.three } as CSSProperties}
       className={cn(
         "relative grid min-w-0 scroll-mt-bar-clear @dashboard-two/main:col-span-(--widget-two) @dashboard-three/main:col-span-(--widget-three) max-md:scroll-mb-tab-bar-clear",
         drag.dragging && "opacity-idle",
       )}
     >
-      <WidgetFrame shown={shown} editing={editing} grip={drag.grip} controls={editing && controls} />
+      <WidgetFrame shown={shown} editing={editing} grip={drag.grip} controls={editing && controls} body={!collapsed} />
     </div>
   );
 }

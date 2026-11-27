@@ -23,6 +23,7 @@ export function DashboardPage() {
   const [adding, setAdding] = useState(false);
   const toggleId = useId();
   useBackCloses(editing ? 1 : 0, () => setEditing(false));
+  useEscapeLeaves(editing, () => setEditing(false));
   useFocusOnToggle(editing, toggleId);
 
   const layout = useLayoutActions(query.data, toggleId);
@@ -37,7 +38,7 @@ export function DashboardPage() {
             { id: toggleId, label: words.edit.done, icon: CheckIcon, primary: true, onClick: () => setEditing(false) },
             layout.reset,
           ]
-        : [{ id: toggleId, label: words.edit.customizeDashboard, icon: PencilIcon, onClick: () => setEditing(true) }];
+        : [{ id: toggleId, label: words.edit.editDashboard, icon: PencilIcon, onClick: () => setEditing(true) }];
 
   return (
     <Page title={copy.app.nav.dashboard} layout="collection" actions={actions}>
@@ -52,7 +53,7 @@ function useLayoutActions(dashboard: Dashboard | undefined, toggleId: string) {
   const columns = useColumnsShown();
   const edit = useDashboardEdit();
   const reset = useResetDashboard();
-  const preset: BarAction[] = dashboard && columns > 1 ? [{ key: "preset", control: <PresetMenu preset={dashboard.preset} onPick={(key) => edit.mutate({ preset: key })} /> }] : [];
+  const preset: BarAction[] = dashboard && columns > 1 ? [{ key: "preset", control: <PresetMenu preset={dashboard.preset} shown={columns} onPick={(key) => edit.mutate({ preset: key })} /> }] : [];
   const resetAction: Action = {
     label: words.edit.resetLayout,
     icon: RotateCcwIcon,
@@ -64,6 +65,22 @@ function useLayoutActions(dashboard: Dashboard | undefined, toggleId: string) {
     },
   };
   return { preset, reset: resetAction };
+}
+
+const openLayer = "[role=dialog], [role=alertdialog], [role=menu], [data-slot=widget-overlay]";
+
+function useEscapeLeaves(editing: boolean, leave: () => void) {
+  const latest = useRef(leave);
+  latest.current = leave;
+  useEffect(() => {
+    if (!editing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector(openLayer)) return;
+      latest.current();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [editing]);
 }
 
 function useFocusOnToggle(editing: boolean, toggleId: string) {

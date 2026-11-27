@@ -5,6 +5,7 @@ import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useBulkBarShown, useSheetOpen } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
+import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { ApiError, apiRequest, failureMessage } from "../api/client";
 import { documentTheme } from "../theme";
 
@@ -135,9 +136,7 @@ function useUndo() {
 }
 
 export function refocusIfLost(refocus: Element | null | undefined) {
-  const active = document.activeElement;
-  const lost = active === null || active === document.body || active.closest("[data-sonner-toaster]") !== null;
-  if (lost && refocus instanceof HTMLElement && refocus.isConnected) refocus.focus();
+  if (focusLostOrOnToast() && refocus instanceof HTMLElement && refocus.isConnected) focusPastToast(refocus);
 }
 
 function ToastButton({ label, onPress }: { label: string; onPress: () => void }) {

@@ -8,6 +8,7 @@ import { testId } from "../option-lists/fake-api";
 
 const words = copy.dashboard;
 const edit = words.edit;
+const named = edit.named;
 const types = words.kinds.needsYou.types;
 
 const widget = (n: number, kinds: keyof typeof types, span: Widget["span"] = 1): Widget => ({ id: testId(n), kind: "needsYou", span, options: { kinds } });
@@ -45,7 +46,7 @@ async function openDashboard(dashboard: StoredDashboard | null = three) {
 }
 
 async function customize() {
-  fireEvent.click(await screen.findByRole("button", { name: edit.customizeDashboard }));
+  fireEvent.click(await screen.findByRole("button", { name: edit.editDashboard }));
   return screen.findByRole("button", { name: edit.done });
 }
 
@@ -58,36 +59,52 @@ const writes = () => api.dashboard.writes;
 test("Customize turns edit mode on with Done in its place, and Done turns it off", async () => {
   await openDashboard();
   await screen.findByRole("region", { name: types.reply });
-  expect(screen.queryByRole("button", { name: edit.remove })).toBeNull();
+  expect(screen.queryByRole("button", { name: named.remove(types.reply) })).toBeNull();
 
   const done = await customize();
   expect(document.activeElement).toBe(done);
-  expect(screen.queryByRole("button", { name: edit.customizeDashboard })).toBeNull();
+  expect(screen.queryByRole("button", { name: edit.editDashboard })).toBeNull();
   expect(within(cellNamed(types.reply)).getAllByRole("button").map((one) => one.getAttribute("aria-label"))).toEqual([
     words.settings(types.reply),
-    edit.moveUp,
-    edit.moveDown,
-    edit.remove,
+    named.moveUp(types.reply),
+    named.moveDown(types.reply),
+    named.remove(types.reply),
   ]);
   expect(cells().every((cell) => cell.hasAttribute("data-editing"))).toBe(true);
 
   fireEvent.click(done);
-  const customizeButton = await screen.findByRole("button", { name: edit.customizeDashboard });
+  const customizeButton = await screen.findByRole("button", { name: edit.editDashboard });
   expect(document.activeElement).toBe(customizeButton);
-  expect(screen.queryByRole("button", { name: edit.remove })).toBeNull();
+  expect(screen.queryByRole("button", { name: named.remove(types.reply) })).toBeNull();
   expect(cells().some((cell) => cell.hasAttribute("data-editing"))).toBe(false);
   expect(writes()).toEqual([]);
 });
 
-test("in edit mode every Widget body is inert, and out of it none is", async () => {
+const bodies = () => [...document.querySelectorAll<HTMLElement>("[data-slot=widget-body]")];
+
+test("from two columns every Widget body is inert in edit mode, and out of it none is", async () => {
+  mainWidth(700);
   await openDashboard();
   await screen.findByRole("region", { name: types.reply });
-  const bodies = () => [...document.querySelectorAll<HTMLElement>("[data-slot=widget-body]")];
   expect(bodies().some((body) => body.hasAttribute("inert"))).toBe(false);
 
   await customize();
   expect(bodies()).toHaveLength(3);
   expect(bodies().every((body) => body.hasAttribute("inert"))).toBe(true);
+});
+
+test("on one column edit mode shows each Widget's header and controls only, and Done brings the bodies back", async () => {
+  await openDashboard();
+  await screen.findByRole("region", { name: types.reply });
+  expect(bodies()).toHaveLength(3);
+
+  const done = await customize();
+  expect(bodies()).toHaveLength(0);
+  expect(button(types.quiet, named.moveUp(types.quiet))).toBeDefined();
+
+  fireEvent.click(done);
+  await screen.findByRole("button", { name: edit.editDashboard });
+  expect(bodies()).toHaveLength(3);
 });
 
 test("on a phone Back leaves edit mode and stays on the Dashboard", async () => {
@@ -98,8 +115,8 @@ test("on a phone Back leaves edit mode and stays on the Dashboard", async () => 
 
   act(() => window.history.back());
 
-  expect(await screen.findByRole("button", { name: edit.customizeDashboard })).toBeDefined();
-  expect(screen.queryByRole("button", { name: edit.remove })).toBeNull();
+  expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
+  expect(screen.queryByRole("button", { name: named.remove(types.reply) })).toBeNull();
   expect(window.location.pathname).toBe("/");
 });
 
@@ -107,49 +124,49 @@ test("on one column the arrows go up and down and there is no width control", as
   await openDashboard();
   await customize();
 
-  expect(button(types.reply, edit.moveUp)).toBeDefined();
-  expect(button(types.reply, edit.moveDown)).toBeDefined();
-  expect(screen.queryByRole("radiogroup", { name: edit.width })).toBeNull();
+  expect(button(types.reply, named.moveUp(types.reply))).toBeDefined();
+  expect(button(types.reply, named.moveDown(types.reply))).toBeDefined();
+  expect(screen.queryByRole("radiogroup", { name: named.width(types.reply) })).toBeNull();
 });
 
 test("Move Later sends one move to the next Widget's place, then focus stays on Move Later of the moved Widget, scrolled into view", async () => {
   await openDashboard();
   await customize();
   const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
-  const later = button(types.reply, edit.moveDown);
+  const later = button(types.reply, named.moveDown(types.reply));
   later.focus();
 
   fireEvent.click(later);
 
   await waitFor(() => expect(titles()).toEqual([types.quiet, types.reply, types.followUpDue]));
   expect(writes()).toEqual([{ method: "PATCH", body: { move: { id: testId(1), to: testId(2) } } }]);
-  expect(document.activeElement).toBe(button(types.reply, edit.moveDown));
+  expect(document.activeElement).toBe(button(types.reply, named.moveDown(types.reply)));
   expect(scrolled.mock.contexts).toContain(cellNamed(types.reply));
 });
 
 test("Move Earlier sends one move to the previous Widget's place and keeps focus on Move Earlier", async () => {
   await openDashboard();
   await customize();
-  const earlier = button(types.followUpDue, edit.moveUp);
+  const earlier = button(types.followUpDue, named.moveUp(types.followUpDue));
   earlier.focus();
 
   fireEvent.click(earlier);
 
   await waitFor(() => expect(titles()).toEqual([types.reply, types.followUpDue, types.quiet]));
   expect(writes()).toEqual([{ method: "PATCH", body: { move: { id: testId(3), to: testId(2) } } }]);
-  expect(document.activeElement).toBe(button(types.followUpDue, edit.moveUp));
+  expect(document.activeElement).toBe(button(types.followUpDue, named.moveUp(types.followUpDue)));
 });
 
 test("the arrows at the ends are aria-disabled, keep focus and send nothing", async () => {
   await openDashboard();
   await customize();
-  const first = button(types.reply, edit.moveUp);
-  const last = button(types.followUpDue, edit.moveDown);
+  const first = button(types.reply, named.moveUp(types.reply));
+  const last = button(types.followUpDue, named.moveDown(types.followUpDue));
 
   expect(first.getAttribute("aria-disabled")).toBe("true");
   expect(last.getAttribute("aria-disabled")).toBe("true");
   expect(first.hasAttribute("disabled")).toBe(false);
-  expect(button(types.reply, edit.moveDown).hasAttribute("aria-disabled")).toBe(false);
+  expect(button(types.reply, named.moveDown(types.reply)).hasAttribute("aria-disabled")).toBe(false);
   for (const end of [first, last]) {
     end.focus();
     fireEvent.click(end);
@@ -162,13 +179,13 @@ test("the arrows at the ends are aria-disabled, keep focus and send nothing", as
 test("moving a Widget to an end leaves focus on the arrow, now aria-disabled", async () => {
   await openDashboard();
   await customize();
-  const later = button(types.quiet, edit.moveDown);
+  const later = button(types.quiet, named.moveDown(types.quiet));
   later.focus();
 
   fireEvent.click(later);
 
   await waitFor(() => expect(titles()).toEqual([types.reply, types.followUpDue, types.quiet]));
-  const now = button(types.quiet, edit.moveDown);
+  const now = button(types.quiet, named.moveDown(types.quiet));
   expect(document.activeElement).toBe(now);
   expect(now.getAttribute("aria-disabled")).toBe("true");
 });
@@ -178,9 +195,9 @@ test("from two columns the arrows go left and right, and Width offers only the s
   await openDashboard({ preset: "threeEven", widgets: [widget(1, "reply", 3), widget(2, "quiet")] });
   await customize();
 
-  expect(button(types.reply, edit.moveEarlier)).toBeDefined();
-  expect(button(types.reply, edit.moveLater)).toBeDefined();
-  const width = within(cellNamed(types.reply)).getByRole("radiogroup", { name: edit.width });
+  expect(button(types.reply, named.moveEarlier(types.reply))).toBeDefined();
+  expect(button(types.reply, named.moveLater(types.reply))).toBeDefined();
+  const width = within(cellNamed(types.reply)).getByRole("radiogroup", { name: named.width(types.reply) });
   expect(within(width).getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"))).toEqual([words.sizes[1], words.sizes[2]]);
   expect(within(width).getByRole("radio", { name: words.sizes[2] }).getAttribute("aria-checked")).toBe("true");
 });
@@ -189,7 +206,7 @@ test("a width pick sends one resize, and the Widget takes it", async () => {
   mainWidth(1200);
   await openDashboard();
   await customize();
-  const width = within(cellNamed(types.quiet)).getByRole("radiogroup", { name: edit.width });
+  const width = within(cellNamed(types.quiet)).getByRole("radiogroup", { name: named.width(types.quiet) });
   expect(within(width).getAllByRole("radio")).toHaveLength(3);
   expect(within(width).getByRole("radio", { name: words.sizes[1] }).getAttribute("aria-checked")).toBe("true");
 
@@ -199,18 +216,21 @@ test("a width pick sends one resize, and the Widget takes it", async () => {
   expect(writes()).toEqual([{ method: "PATCH", body: { resize: { id: testId(2), span: 3 } } }]);
 });
 
-const grip = (title: string) => within(cellNamed(title)).queryByRole("button", { name: copy.common.components.sortable.move(title) });
+const grip = (title: string) => cellNamed(title).querySelector<HTMLElement>("[data-edit-control=grip]");
 
-test("from two columns each Widget's header starts with a grip named for it, left out of the Tab order", async () => {
+test("from two columns each Widget's header starts with a grip, left out of the Tab order and hidden from screen readers", async () => {
   mainWidth(700);
   await openDashboard();
-  expect(screen.queryByRole("button", { name: copy.common.components.sortable.move(types.reply) })).toBeNull();
+  await screen.findByRole("region", { name: types.reply });
+  expect(grip(types.reply)).toBeNull();
   await customize();
 
   for (const title of [types.reply, types.quiet, types.followUpDue]) {
     const handle = grip(title);
-    expect(within(handle?.closest("[data-slot=card-header]") as HTMLElement).getAllByRole("button")[0]).toBe(handle);
+    expect(handle?.closest("[data-slot=card-header]")?.querySelector("button")).toBe(handle);
     expect(handle?.tabIndex).toBe(-1);
+    expect(handle?.getAttribute("aria-hidden")).toBe("true");
+    expect(within(cellNamed(title)).queryByRole("button", { name: copy.common.components.sortable.move(title) })).toBeNull();
   }
 });
 
@@ -219,7 +239,7 @@ test("on one column there is no grip, since the arrows move Widgets there", asyn
   await customize();
 
   expect(grip(types.reply)).toBeNull();
-  expect(button(types.reply, edit.moveDown)).toBeDefined();
+  expect(button(types.reply, named.moveDown(types.reply))).toBeDefined();
 });
 
 test("a touch screen gets no grip even with two columns, since drag is mouse only", async () => {
@@ -230,13 +250,13 @@ test("a touch screen gets no grip even with two columns, since drag is mouse onl
   await customize();
 
   expect(grip(types.reply)).toBeNull();
-  expect(button(types.reply, edit.moveLater)).toBeDefined();
+  expect(button(types.reply, named.moveLater(types.reply))).toBeDefined();
 });
 
 test("Remove sends one remove with an Undo toast, and focus moves to Remove on the Widget now in its place", async () => {
   await openDashboard();
   await customize();
-  const remove = button(types.quiet, edit.remove);
+  const remove = button(types.quiet, named.remove(types.quiet));
   remove.focus();
 
   fireEvent.click(remove);
@@ -244,13 +264,13 @@ test("Remove sends one remove with an Undo toast, and focus moves to Remove on t
   await waitFor(() => expect(titles()).toEqual([types.reply, types.followUpDue]));
   expect(writes()).toEqual([{ method: "PATCH", body: { remove: testId(2) } }]);
   expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
-  expect(document.activeElement).toBe(button(types.followUpDue, edit.remove));
+  expect(document.activeElement).toBe(button(types.followUpDue, named.remove(types.followUpDue)));
 });
 
 test("removing the last Widget there is moves focus to Done", async () => {
   await openDashboard({ preset: "threeEven", widgets: [widget(1, "reply")] });
   await customize();
-  const remove = button(types.reply, edit.remove);
+  const remove = button(types.reply, named.remove(types.reply));
   remove.focus();
 
   fireEvent.click(remove);
@@ -277,7 +297,7 @@ test("while the Dashboard loads or fails there is nothing to customize", async (
   render(<App />);
 
   await screen.findByRole("alert");
-  expect(screen.queryByRole("button", { name: edit.customizeDashboard })).toBeNull();
+  expect(screen.queryByRole("button", { name: edit.editDashboard })).toBeNull();
 });
 
 const barButtons = () =>
@@ -379,4 +399,91 @@ test("on the default layout Reset Layout is unavailable, says why, and sends not
 
   expect(writes()).toEqual([]);
   expect(screen.getByRole("menu")).toBeDefined();
+});
+
+test("each Widget's controls carry its title, so no two controls on the screen share a name", async () => {
+  mainWidth(1200);
+  await openDashboard();
+  await customize();
+
+  const names = cells().flatMap((cell) => [...within(cell).getAllByRole("button"), within(cell).getByRole("radiogroup")].map((one) => one.getAttribute("aria-label")));
+  expect(new Set(names).size).toBe(names.length);
+  expect(button(types.quiet, named.moveEarlier(types.quiet))).toBeDefined();
+  expect(button(types.quiet, named.moveLater(types.quiet))).toBeDefined();
+  expect(button(types.quiet, named.remove(types.quiet))).toBeDefined();
+  const width = within(cellNamed(types.quiet)).getByRole("radiogroup", { name: named.width(types.quiet) });
+  expect(within(width).getAllByRole("radio").map((radio) => radio.getAttribute("aria-label"))).toEqual([words.sizes[1], words.sizes[2], words.sizes[3]]);
+});
+
+test("a Widget that ends a row widens to fill it, while its Width still shows the width asked", async () => {
+  mainWidth(700);
+  await openDashboard({ preset: "wideCenter", widgets: [widget(1, "reply"), widget(2, "quiet", 2)] });
+  await screen.findByRole("region", { name: types.reply });
+
+  expect(cellNamed(types.reply).style.getPropertyValue("--widget-two")).toBe("2");
+  expect(cellNamed(types.reply).style.getPropertyValue("--widget-three")).toBe("1");
+  await customize();
+  const width = within(cellNamed(types.reply)).getByRole("radiogroup", { name: named.width(types.reply) });
+  expect(within(width).getByRole("radio", { name: words.sizes[1] }).getAttribute("aria-checked")).toBe("true");
+});
+
+test("after Undo of a remove, focus lands on Remove of the Widget that came back", async () => {
+  await openDashboard();
+  const before = api.dashboard.stored;
+  const answer = api.fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+    if (url !== "/api/changes/dashboard-change-1/undo") return answer(url, init);
+    api.dashboard.stored = before;
+    return Promise.resolve(Response.json({ undone: { id: "dashboard-change-1", label: words.changes.removed(types.quiet) } }));
+  });
+  await customize();
+  const remove = button(types.quiet, named.remove(types.quiet));
+  remove.focus();
+  fireEvent.click(remove);
+  await waitFor(() => expect(titles()).toEqual([types.reply, types.followUpDue]));
+
+  const undo = await screen.findByRole("button", { name: copy.common.undo });
+  undo.focus();
+  fireEvent.click(undo);
+
+  await waitFor(() => expect(titles()).toEqual([types.reply, types.quiet, types.followUpDue]));
+  await waitFor(() => expect(document.activeElement).toBe(button(types.quiet, named.remove(types.quiet))));
+});
+
+test("Escape closes an open menu first, then leaves edit mode with focus on Edit Dashboard", async () => {
+  mainWidth(1200);
+  await openDashboard();
+  await customize();
+  const pressEscape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+
+  await openMore();
+  pressEscape();
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  expect(screen.getByRole("button", { name: edit.done })).toBeDefined();
+
+  await openLayout();
+  pressEscape();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: edit.layout })).toBeNull());
+  expect(screen.getByRole("button", { name: edit.done })).toBeDefined();
+
+  pressEscape();
+  const toggle = await screen.findByRole("button", { name: edit.editDashboard });
+  expect(document.activeElement).toBe(toggle);
+  expect(screen.queryByRole("button", { name: named.remove(types.reply) })).toBeNull();
+});
+
+test("at two columns the layout menu says three-column layouts show as two even columns", async () => {
+  mainWidth(700);
+  await openDashboard();
+  await customize();
+
+  expect(within(await openLayout()).getByText(edit.twoColumns)).toBeDefined();
+});
+
+test("at three columns the layout menu leaves that line out", async () => {
+  mainWidth(1200);
+  await openDashboard();
+  await customize();
+
+  expect(within(await openLayout()).queryByText(edit.twoColumns)).toBeNull();
 });

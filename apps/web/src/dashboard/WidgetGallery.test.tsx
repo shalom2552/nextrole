@@ -128,7 +128,7 @@ const cells = () => [...document.querySelectorAll<HTMLElement>("[data-slot=dashb
 
 test("in edit mode Add Widget opens the gallery, and a pick lands the Widget at the end with focus on it", async () => {
   const api = await openDashboard({ preset: "threeEven", widgets: [placed(1, "needsYou")] });
-  fireEvent.click(await screen.findByRole("button", { name: words.edit.customizeDashboard }));
+  fireEvent.click(await screen.findByRole("button", { name: words.edit.editDashboard }));
   fireEvent.click(await screen.findByRole("button", { name: words.edit.addWidget }));
 
   const dialog = await gallery();

@@ -110,7 +110,7 @@ test("only unknown kinds leave the Dashboard empty", async () => {
   expect(await screen.findByText(words.empty.title)).toBeDefined();
 });
 
-test("the grid takes the preset's columns, and each Widget its width clamped to the columns shown", async () => {
+test("the grid takes the preset's columns, and each Widget its width clamped to the columns shown, a row's last widened to fill it", async () => {
   serve({ preset: "wideCenter", widgets: [widget(1, "needsYou", 1), widget(2, "needsYou", 2), widget(3, "needsYou", 3)] });
   await openDashboard();
   await screen.findAllByRole("region", { name: needsYou.title });
@@ -118,7 +118,7 @@ test("the grid takes the preset's columns, and each Widget its width clamped to 
   expect(grid()?.style.getPropertyValue("--dashboard-three")).toBe("minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)");
   expect(grid()?.style.getPropertyValue("--dashboard-two")).toBe("minmax(0,1fr) minmax(0,1fr)");
   expect(spans()).toEqual([
-    ["1", "1"],
+    ["2", "1"],
     ["2", "2"],
     ["2", "3"],
   ]);

@@ -64,8 +64,10 @@ export function ActionRow({ className, ...props }: ComponentProps<"div">) {
 export function Actions({ actions, className }: { actions: readonly BarAction[]; className?: string }) {
   const narrow = useBelow("sm");
   const limit = narrow ? visibleLimit.narrow : visibleLimit.wide;
-  const buttons = actions.filter((action) => isControl(action) || !action.inMenu);
-  const shown = buttons.slice(0, limit);
+  const buttons = actions.filter((action): action is Action => !isControl(action) && !action.inMenu);
+  const primary = buttons.filter((action) => action.primary);
+  const others = buttons.filter((action) => !action.primary).slice(0, Math.max(0, limit - primary.length));
+  const shown = actions.filter((action) => isControl(action) || primary.includes(action) || others.includes(action));
   const inMenu = actions.filter((action): action is Action => !isControl(action) && !shown.includes(action));
 
   return (
