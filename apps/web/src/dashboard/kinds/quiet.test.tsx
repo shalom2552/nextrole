@@ -1,0 +1,177 @@
+import { applicationType, contactType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, organizationType, type Widget } from "@nextrole/shared";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { createQueryClient } from "../../api/query-client";
+import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
+import { waitingPath } from "../../interactions/api";
+import { answerEmpty } from "../../notifications/fake-api";
+import { testId } from "../../option-lists/fake-api";
+import { useUpdateSettings } from "../../settings/api";
+import { UndoProvider } from "../../undo/undo";
+import { widgetKinds } from "../kinds";
+import { WidgetFrame } from "../WidgetFrame";
+import quiet from "./quiet";
+
+const words = copy.dashboard.kinds.quiet;
+const now = new Date(2026, 10, 27, 12);
+const daysAgo = (days: number) => new Date(now.getTime() - days * dayMs).toISOString();
+
+const applied = { id: testId(80), name: "Applied", position: 0, color: "gray", extras: { category: "active" } };
+const contact = (n: number, name: string) => testRecord(n, { ...emptyEntityValues(contactType), name });
+const acme = testRecord(90, { ...emptyEntityValues(organizationType), name: "Acme" });
+const globex = testRecord(91, { ...emptyEntityValues(organizationType), name: "Globex" });
+const application = (n: number, organization: EntityRecord) => testRecord(n, { ...emptyEntityValues(applicationType), organization: organization.id, stage: applied.id });
+const message = (n: number, occurredAt: string, links: { contacts?: string[]; applications?: string[] }, direction = "outgoing") =>
+  testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction, occurredAt, contacts: [], applications: [], ...links });
+
+const maya = contact(1, "Maya Collins");
+const lena = contact(2, "Lena Hartmann");
+const noa = contact(3, "Noa Cohen");
+const backend = application(10, acme);
+const frontend = application(11, globex);
+
+beforeEach(() => {
+  vi.useFakeTimers({ now, toFake: ["Date"] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: quiet.slug, span: 1, options });
+
+function QuietAfter({ days }: { days: number }) {
+  const update = useUpdateSettings();
+  return (
+    <button type="button" onClick={() => update.mutate({ quietDays: days })}>
+      {copy.app.settings.quietDays.label}
+    </button>
+  );
+}
+
+function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[], stageMoves: Record<string, string> = {}) {
+  const api = fakeEntitiesApi({
+    records: { contacts: [], organizations: [acme, globex], applications: [], interactions: [], ...records },
+    fallback: answerEmpty,
+    lists: { stages: [applied] },
+    stageHistory: Object.fromEntries(Object.entries(stageMoves).map(([id, enteredAt]) => [id, [{ id: `${id}-applied`, stageId: applied.id, enteredAt }]])),
+    dashboard: { preset: "threeEven", widgets },
+  });
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url !== "/api/settings" || init?.method !== "PATCH") return api.fetch(url, init);
+    api.settings = { ...api.settings, ...JSON.parse(String(init.body)) };
+    return Response.json({ data: api.settings, change: { id: testId(99), label: copy.app.settings.quietDays.label } });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const component = () => (
+    <>
+      <QuietAfter days={10} />
+      {widgets.map((one) => (
+        <WidgetFrame key={one.id} shown={{ widget: one, kind: quiet }} />
+      ))}
+    </>
+  );
+  const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </UndoProvider>
+    </QueryClientProvider>,
+  );
+  return () => fetch.mock.calls.filter(([url]) => url === waitingPath).length;
+}
+
+const region = () => screen.findByRole("region", { name: words.title });
+const rowTitles = (box: HTMLElement) => within(box).queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title").map((title) => title.textContent);
+
+test("Quiet Threads is a known kind from its file alone, placed once", () => {
+  expect(widgetKinds).toContain(quiet);
+  expect(quiet.several).toBe(false);
+  expect(quiet.span).toBe(1);
+});
+
+test("it lists the threads past Quiet After, longest quiet first, each with the days since the last touch and the last message", async () => {
+  renderWidgets(
+    {
+      contacts: [maya, lena, noa],
+      interactions: [message(20, daysAgo(9), { contacts: [maya.id] }), message(21, daysAgo(14), { contacts: [lena.id] }), message(22, daysAgo(3), { contacts: [noa.id] })],
+    },
+    [widget(1)],
+  );
+  const box = await region();
+
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Lena Hartmann", "Maya Collins"]));
+  const [first, second] = within(box).getAllByRole("link") as [HTMLElement, HTMLElement];
+  expect(first.getAttribute("href")).toBe(`/contacts/${lena.id}`);
+  expect(within(first).getByText(words.since(14))).toBeDefined();
+  expect(within(first).getByText(copy.records.interactions.name("message", "outgoing", ["Lena Hartmann"]))).toBeDefined();
+  expect(within(second).getByText(words.since(9))).toBeDefined();
+  expect(box.textContent).not.toContain("Noa Cohen");
+});
+
+test("a Contact and their Application quiet on one message are one row that opens the Application", async () => {
+  renderWidgets(
+    { contacts: [maya], applications: [backend], interactions: [message(20, daysAgo(12), { contacts: [maya.id], applications: [backend.id] })] },
+    [widget(1)],
+  );
+  const box = await region();
+
+  await waitFor(() => expect(within(box).getAllByRole("listitem")).toHaveLength(1));
+  const row = within(box).getByRole("link");
+  expect(row.getAttribute("href")).toBe(`/applications/${backend.id}`);
+  expect(rowTitles(box)[0]).toContain("Acme");
+  expect(within(row).getByText(copy.records.interactions.name("message", "outgoing", ["Maya Collins"]))).toBeDefined();
+  expect(within(row).getByText(words.since(12))).toBeDefined();
+});
+
+test("an Application quiet since a Stage move counts days from the move and has no message line", async () => {
+  renderWidgets({ applications: [frontend] }, [widget(1)], { [frontend.id]: daysAgo(8) });
+  const box = await region();
+
+  const row = await within(box).findByRole("link");
+  expect(row.getAttribute("href")).toBe(`/applications/${frontend.id}`);
+  expect(within(row).getByText(words.since(8))).toBeDefined();
+  expect(row.querySelectorAll("[title]")).toHaveLength(1);
+});
+
+test("a Quiet After change reads the list again", async () => {
+  const reads = renderWidgets({ contacts: [maya], interactions: [message(20, daysAgo(9), { contacts: [maya.id] })] }, [widget(1)]);
+  const box = await region();
+  expect(await within(box).findByText("Maya Collins")).toBeDefined();
+
+  fireEvent.click(screen.getByRole("button", { name: copy.app.settings.quietDays.label }));
+
+  expect(await within(box).findByText(words.empty.title)).toBeDefined();
+  expect(reads()).toBe(2);
+});
+
+test("it lists up to the Show limit and says how many there are", async () => {
+  const contacts = Array.from({ length: 12 }, (_, i) => contact(i + 30, `Contact ${i + 1}`));
+  const interactions = contacts.map((one, i) => message(i + 60, daysAgo(i + 8), { contacts: [one.id] }));
+  renderWidgets({ contacts, interactions }, [widget(1), widget(2, { show: 10 }), widget(3, { show: 20 })]);
+  const [five, ten, twenty] = (await screen.findAllByRole("region", { name: words.title })) as [HTMLElement, HTMLElement, HTMLElement];
+
+  await waitFor(() => expect(within(five).getAllByRole("listitem")).toHaveLength(5));
+  expect(rowTitles(five)[0]).toBe("Contact 12");
+  expect(within(five).getByText(copy.dashboard.more(5, 12))).toBeDefined();
+  expect(within(ten).getAllByRole("listitem")).toHaveLength(10);
+  expect(within(ten).getByText(copy.dashboard.more(10, 12))).toBeDefined();
+  expect(within(twenty).getAllByRole("listitem")).toHaveLength(12);
+  expect(twenty.textContent).not.toContain(copy.dashboard.more(12, 12));
+});
+
+test("with nothing quiet it says how threads get here, in the words Needs You uses", async () => {
+  renderWidgets({ contacts: [noa], interactions: [message(22, daysAgo(3), { contacts: [noa.id] })] }, [widget(1)]);
+  const box = await region();
+
+  expect(await within(box).findByText(words.empty.title)).toBeDefined();
+  expect(within(box).getByText(words.empty.description)).toBeDefined();
+  expect(words.empty).toBe(copy.dashboard.kinds.needsYou.empty.quiet);
+});

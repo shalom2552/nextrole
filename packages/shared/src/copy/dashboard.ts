@@ -20,6 +20,10 @@ const waitingEmpty = {
   quiet: { title: `No ${needsYouTitles.quiet}`, description: `Threads that go ${quiet.sentence} show here.` },
 };
 
+const thread = { one: "Thread", many: "Threads" };
+
+const since = (days: number) => (days === 0 ? app.notifications.when.today : count(days, common.days));
+
 const gone = `This ${widget.sentence.one} doesn’t exist.`;
 
 const full = (max: number) => `The ${place.sentence} holds at most ${max} ${widget.sentence.many}.`;
@@ -45,6 +49,22 @@ export const dashboard = {
       shown: (n: number) => count(n, followUp.title),
       empty: waitingEmpty.followUpDue,
       loadError: common.loadError(followUp.title.many),
+    },
+    waitingOnMe: {
+      title: terms.waitingOnMe.title,
+      description: "Threads where they wrote last, oldest reply first.",
+      shown: (n: number) => count(n, thread),
+      since,
+      empty: waitingEmpty.reply,
+      loadError: common.loadError(thread.many),
+    },
+    quiet: {
+      title: needsYouTitles.quiet,
+      description: `Threads ${terms.waitingOnThem.sentence} past ${quiet.title} After, longest ${quiet.sentence} first.`,
+      shown: (n: number) => count(n, thread),
+      since,
+      empty: waitingEmpty.quiet,
+      loadError: common.loadError(thread.many),
     },
   },
 
