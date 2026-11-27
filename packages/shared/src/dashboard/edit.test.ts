@@ -28,8 +28,8 @@ describe("applying an edit", () => {
     expect(layout.widgets).toHaveLength(4);
   });
 
-  test("add clamps its span to the preset's columns", () => {
-    expect(apply({ add: { kind: "needsYou", span: 3, options: {} } }, { ...layout, preset: "twoEven" }).widgets.at(-1)).toEqual(widget(ids.made, 2));
+  test("add keeps the span asked for, even past the preset's columns", () => {
+    expect(apply({ add: { kind: "needsYou", span: 3, options: {} } }, { ...layout, preset: "twoEven" }).widgets.at(-1)).toEqual(widget(ids.made, 3));
   });
 
   test("add is refused once the dashboard is full, unreadable Widgets counted", () => {
@@ -48,9 +48,10 @@ describe("applying an edit", () => {
     expect(order(apply({ move: { id: ids.b, to: ids.a } }))).toEqual([ids.b, ids.a, "not-a-uuid", ids.c]);
   });
 
-  test("resize sets the span, clamped to the preset's columns", () => {
+  test("resize sets the span asked for, even past the preset's columns", () => {
     expect(apply({ resize: { id: ids.a, span: 3 } }).widgets[0]).toEqual(widget(ids.a, 3));
-    expect(apply({ resize: { id: ids.a, span: 3 } }, { ...layout, preset: "wideLeft" }).widgets[0]).toEqual(widget(ids.a, 2));
+    expect(apply({ resize: { id: ids.a, span: 3 } }, { ...layout, preset: "wideLeft" }).widgets[0]).toEqual(widget(ids.a, 3));
+    expect(apply({ resize: { id: ids.b, span: 3 } }, { ...layout, preset: "twoEven" }).widgets[2]).toEqual(widget(ids.b, 3, { show: 5 }));
   });
 
   test("options merge into the Widget's own, keeping the others", () => {
@@ -74,15 +75,14 @@ describe("applying an edit", () => {
 });
 
 describe("an edit that changes nothing answers the same layout", () => {
-  test.each<[string, DashboardEdit, StoredDashboard?]>([
+  test.each<[string, DashboardEdit]>([
     ["a move onto itself", { move: { id: ids.a, to: ids.a } }],
     ["the same span", { resize: { id: ids.b, span: 2 } }],
-    ["a span that shows the same at these columns", { resize: { id: ids.b, span: 3 } }, { ...layout, preset: "twoEven" }],
     ["the same options", { options: { id: ids.b, options: { show: 5 } } }],
     ["no options", { options: { id: ids.b, options: {} } }],
     ["the same preset", { preset: "threeEven" }],
-  ])("%s", (_, edit, from = layout) => {
-    expect(apply(edit, from)).toBe(from);
+  ])("%s", (_, edit) => {
+    expect(apply(edit)).toBe(layout);
   });
 });
 

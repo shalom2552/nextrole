@@ -47,6 +47,7 @@ export const terms = {
   waitingOnMe: { title: "Waiting on Me", sentence: "waiting on me" },
   waitingOnThem: { title: "Waiting on Them", sentence: "waiting on them" },
   quiet: { title: "Quiet", sentence: "quiet" },
+  notification: { title: { one: "Notification", many: "Notifications" }, sentence: { one: "notification", many: "notifications" } },
 
   kind: { title: { one: "Kind", many: "Kinds" }, sentence: { one: "kind", many: "kinds" } },
   notes: { title: "Notes", sentence: "notes" },

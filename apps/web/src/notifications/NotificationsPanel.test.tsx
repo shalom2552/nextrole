@@ -447,21 +447,20 @@ test("a status by the bell says the unread count when a Notification arrives, no
   await waitFor(() => expect(said()).toBe(words.named(2)));
 });
 
-test("the digest opens nothing, shows no kind line on desktop where its detail may take two lines, and pressing it marks it read and keeps the inbox open", async () => {
+test("the digest opens the Dashboard, closes the inbox and marks it read, and shows no kind line on desktop where its detail may take two lines", async () => {
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] }, { notifyDigest: true, digestTime: "00:00" });
   const panel = await openInboxOnContacts(2);
-  const digest = await within(panel).findByRole("button", { name: named(words.digest.title) });
-  expect(within(panel).queryByRole("link", { name: named(words.digest.title) })).toBeNull();
+  const digest = await within(panel).findByRole("link", { name: named(words.digest.title) });
+  expect(digest.getAttribute("href")).toBe("/");
   expect(digest.querySelector('[data-slot="notification-kind"]')).toBeNull();
   expect(digest.querySelector('[data-slot="notification-detail"]')?.classList.contains("line-clamp-2")).toBe(true);
 
   fireEvent.click(digest);
 
+  expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard })).toBeDefined();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: words.title })).toBeNull());
   await waitFor(() => expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: "digest" }], read: true }));
   expect(await screen.findByRole("button", { name: words.named(1) })).toBeDefined();
-  expect(screen.getByRole("dialog", { name: words.title })).toBeDefined();
-  expect(screen.getByRole("heading", { level: 1, name: copy.terms.contact.title.many })).toBeDefined();
-  expect(within(panel).getByText(words.digest.title)).toBeDefined();
 });
 
 const actionOrder = (row: HTMLElement) => within(row).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
@@ -478,7 +477,7 @@ test("on desktop a row's actions stand in one column, Dismiss over its read togg
   for (const action of within(rowOf(panel, lena)).getAllByRole("button")) expect(action.getAttribute("aria-describedby")).toBe(title.id);
 });
 
-test("on a phone a row is laid out stacked with Dismiss over its read toggle, and a digest's wrapped detail is clamped to the row", async () => {
+test("on a phone a row is laid out stacked with Dismiss over its read toggle, and a digest's wrapped detail is clamped to the row and opens the Dashboard", async () => {
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] }, { notifyDigest: true, digestTime: "00:00" });
   window.innerWidth = 360;
   const sheet = await openInboxOnContacts(2);
@@ -490,6 +489,11 @@ test("on a phone a row is laid out stacked with Dismiss over its read toggle, an
   expect(rowOf(sheet, words.digest.title).querySelector('[data-slot="notification-detail"]')?.classList.contains("line-clamp-2")).toBe(true);
   expect(rowOf(sheet, words.digest.title).querySelector('[data-slot="notification-kind"]')?.textContent).toBe(words.digest.kind);
   expect(within(sheet).getByRole("link", { name: words.reminderSettings })).toBeDefined();
+
+  fireEvent.click(within(sheet).getByRole("link", { name: named(words.digest.title) }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard })).toBeDefined();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: words.title })).toBeNull());
 });
 
 test("the popover keeps the tallest height it reached while open", async () => {

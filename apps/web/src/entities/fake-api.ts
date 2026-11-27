@@ -70,7 +70,8 @@ import {
   waitingNotices,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
-import { dashboardPath, type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
+import { dashboardPath } from "../dashboard/api";
+import { type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
 import { testId } from "../option-lists/fake-api";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;

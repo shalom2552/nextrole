@@ -36,8 +36,8 @@ export function WidgetEditControls({ widget, span, columns, earlier, later, onEd
         />
       )}
       <div className="ms-auto flex shrink-0 items-center gap-buttons">
-        <MoveButton control="earlier" label={across ? words.moveEarlier : words.moveUp} icon={across ? ArrowLeftIcon : ArrowUpIcon} at={earlier === undefined} onPress={move("earlier", earlier)} />
-        <MoveButton control="later" label={across ? words.moveLater : words.moveDown} icon={across ? ArrowRightIcon : ArrowDownIcon} at={later === undefined} onPress={move("later", later)} />
+        <MoveButton control="earlier" label={across ? words.moveEarlier : words.moveUp} icon={across ? ArrowLeftIcon : ArrowUpIcon} atEnd={earlier === undefined} onPress={move("earlier", earlier)} />
+        <MoveButton control="later" label={across ? words.moveLater : words.moveDown} icon={across ? ArrowRightIcon : ArrowDownIcon} atEnd={later === undefined} onPress={move("later", later)} />
         <IconButton label={words.remove} icon={XIcon} data-edge="end" data-edit-control="remove" onClick={() => onEdit({ remove: widget.id }, "remove")} />
       </div>
     </>
@@ -48,10 +48,10 @@ interface MoveButtonProps {
   control: "earlier" | "later";
   label: string;
   icon: LucideIcon;
-  at: boolean;
+  atEnd: boolean;
   onPress: () => void;
 }
 
-function MoveButton({ control, label, icon, at, onPress }: MoveButtonProps) {
-  return <IconButton label={label} icon={icon} aria-disabled={at || undefined} data-edit-control={control} onClick={onPress} />;
+function MoveButton({ control, label, icon, atEnd, onPress }: MoveButtonProps) {
+  return <IconButton label={label} icon={icon} aria-disabled={atEnd || undefined} data-edit-control={control} onClick={onPress} />;
 }

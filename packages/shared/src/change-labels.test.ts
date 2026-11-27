@@ -128,20 +128,25 @@ test("undo and redo lead with what they did, then the change's own label; a refu
   expect(refused[0]).not.toBe(refused[1]);
 });
 
-test("a dashboard edit is named by its Widget's kind, or the plain word when the kind has no words", () => {
+test("a dashboard edit names its Widget the way its header does, or the plain word when the kind has no words", () => {
   const known = { id: "0190a1b2-0000-7000-8000-00000000000a", kind: "needsYou", span: 1, options: {} };
+  const quiet = { ...known, id: "0190a1b2-0000-7000-8000-00000000000c", options: { kinds: "quiet" } };
   const unknown = { ...known, id: "0190a1b2-0000-7000-8000-00000000000b", kind: "goneKind" };
-  const before = { preset: "threeEven", widgets: [known, unknown] };
-  const needsYou = dashboard.widgetName(dashboard.kinds.needsYou.title);
-  const plain = dashboard.widgetName(undefined);
-  expect(dashboardEditLabel(before, { add: { kind: "needsYou", span: 1, options: {} } })).toBe(dashboard.changes.added(needsYou));
-  expect(dashboardEditLabel(before, { add: { kind: "constructor", span: 1, options: {} } })).toBe(dashboard.changes.added(plain));
-  expect(dashboardEditLabel(before, { remove: known.id })).toBe(dashboard.changes.removed(needsYou));
-  expect(dashboardEditLabel(before, { remove: unknown.id })).toBe(dashboard.changes.removed(plain));
-  expect(dashboardEditLabel(before, { move: { id: known.id, to: unknown.id } })).toBe(dashboard.changes.moved(needsYou));
-  expect(dashboardEditLabel(before, { resize: { id: known.id, span: 3 } })).toBe(dashboard.changes.resized(needsYou, dashboard.sizes[3]));
-  expect(dashboardEditLabel({ ...before, preset: "twoEven" }, { resize: { id: known.id, span: 3 } })).toBe(dashboard.changes.resized(needsYou, dashboard.sizes[2]));
-  expect(dashboardEditLabel(before, { options: { id: known.id, options: { show: 10 } } })).toBe(dashboard.changes.optionsChanged(needsYou));
-  expect(dashboardEditLabel(before, { preset: "wideCenter" })).toBe(dashboard.changes.presetSet(dashboard.presets.wideCenter));
-  expect(changeLabel.dashboardReset).toBe(dashboard.changes.reset);
+  const before = { preset: "threeEven", widgets: [known, quiet, unknown, { ...known, id: "0190a1b2-0000-7000-8000-00000000000d", options: { kinds: "bogus" } }] };
+  const { needsYou } = dashboard.kinds;
+  const said = dashboard.changes;
+  expect(dashboardEditLabel(before, { add: { kind: "needsYou", span: 1, options: {} } })).toBe(said.added(needsYou.title));
+  expect(dashboardEditLabel(before, { add: { kind: "needsYou", span: 1, options: { kinds: "all" } } })).toBe(said.added(needsYou.title));
+  expect(dashboardEditLabel(before, { add: { kind: "needsYou", span: 1, options: { kinds: "reply" } } })).toBe(said.added(needsYou.types.reply));
+  expect(dashboardEditLabel(before, { add: { kind: "constructor", span: 1, options: {} } })).toBe(said.added(dashboard.unknownKind));
+  expect(dashboardEditLabel(before, { remove: quiet.id })).toBe(said.removed(needsYou.types.quiet));
+  expect(dashboardEditLabel(before, { remove: known.id })).toBe(said.removed(needsYou.title));
+  expect(dashboardEditLabel(before, { remove: unknown.id })).toBe(said.removed(dashboard.unknownKind));
+  expect(dashboardEditLabel(before, { remove: "0190a1b2-0000-7000-8000-00000000000d" })).toBe(said.removed(needsYou.title));
+  expect(dashboardEditLabel(before, { move: { id: quiet.id, to: unknown.id } })).toBe(said.moved(needsYou.types.quiet));
+  expect(dashboardEditLabel(before, { resize: { id: known.id, span: 3 } })).toBe(said.resized(needsYou.title, dashboard.sizes[3]));
+  expect(dashboardEditLabel({ ...before, preset: "twoEven" }, { resize: { id: known.id, span: 3 } })).toBe(said.resized(needsYou.title, dashboard.sizes[3]));
+  expect(dashboardEditLabel(before, { options: { id: quiet.id, options: { kinds: "all" } } })).toBe(said.optionsChanged(needsYou.types.quiet));
+  expect(dashboardEditLabel(before, { preset: "wideCenter" })).toBe(said.presetSet(dashboard.presets.wideCenter));
+  expect(changeLabel.dashboardReset).toBe(said.reset);
 });

@@ -73,15 +73,43 @@ test("each edit is one change labeled from the layout before it", async () => {
   expect(await read()).toEqual({ preset: "wideCenter", custom: true, widgets: [{ ...first, span: 3, options: { show: 20 } }] });
 });
 
-test("an add answers the new Widget last, with the span the preset can show", async () => {
+test("an add answers the new Widget last, with the span asked for even past the preset's columns", async () => {
   await edit({ preset: "twoEven" });
 
   const response = await edit({ add: { kind: "needsYou", span: 3, options: { show: 5 } } });
 
   const widgets: Widget[] = response.json().data.widgets;
   expect(widgets).toHaveLength(2);
-  expect(widgets[1]).toEqual({ id: expect.any(String), kind: "needsYou", span: 2, options: { show: 5 } });
+  expect(widgets[1]).toEqual({ id: expect.any(String), kind: "needsYou", span: 3, options: { show: 5 } });
   expect(widgets[1]?.id).not.toBe(first.id);
+});
+
+test("a resize keeps the span asked for, so a three-column preset shows it again", async () => {
+  await edit({ preset: "wideLeft" });
+  expect((await edit({ resize: { id: first.id, span: 3 } })).json().change).not.toBeNull();
+
+  await edit({ preset: "threeEven" });
+
+  expect((await read()).widgets).toEqual([{ ...first, span: 3 }]);
+});
+
+test("a change's label names the Widget the way its header does", async () => {
+  const { kinds, changes: said, sizes } = copy.dashboard;
+  const label = async (body: object) => (await edit(body)).json().change.label;
+  const response = await edit({ add: { kind: "needsYou", span: 1, options: { kinds: "quiet" } } });
+  const quiet: Widget = response.json().data.widgets.at(-1);
+
+  expect([
+    response.json().change.label,
+    await label({ options: { id: quiet.id, options: { show: 10 } } }),
+    await label({ resize: { id: quiet.id, span: 2 } }),
+    await label({ remove: quiet.id }),
+  ]).toEqual([
+    said.added(kinds.needsYou.types.quiet),
+    said.optionsChanged(kinds.needsYou.types.quiet),
+    said.resized(kinds.needsYou.types.quiet, sizes[2]),
+    said.removed(kinds.needsYou.types.quiet),
+  ]);
 });
 
 test("undoing the first edit brings the default back", async () => {

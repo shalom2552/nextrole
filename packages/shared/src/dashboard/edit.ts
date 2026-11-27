@@ -7,12 +7,12 @@ import {
   isWidgetSpan,
   readWidget,
   type StoredDashboard,
-  shownSpan,
   storedWidgets,
+  type Widget,
   type WidgetSpan,
   widgetSpans,
 } from "./layout.js";
-import { isPresetKey, type PresetKey, presetOf } from "./presets.js";
+import { isPresetKey, type PresetKey } from "./presets.js";
 
 export interface WidgetDraft {
   kind: string;
@@ -32,7 +32,11 @@ type KeysOf<T> = T extends unknown ? keyof T : never;
 type EditKey = KeysOf<DashboardEdit>;
 type EditValue<Key extends EditKey> = Extract<DashboardEdit, Record<Key, unknown>>[Key];
 
-export type EditResult = { ok: true; value: StoredDashboard } | { ok: false; refusal: "gone" | "full"; message: string };
+export type WidgetEdit = Exclude<DashboardEdit, { add: WidgetDraft } | { preset: PresetKey }>;
+
+export const refusalStatus = { gone: 404, full: 400 } as const;
+
+export type EditResult = { ok: true; value: StoredDashboard } | { ok: false; refusal: keyof typeof refusalStatus; message: string };
 
 const { errors } = words;
 
@@ -88,16 +92,23 @@ export function parseDashboardEdit(input: unknown): ParseResult<DashboardEdit> {
   return read.ok ? ok({ [key]: read.value } as DashboardEdit) : read;
 }
 
-export function editedWidgetId(edit: DashboardEdit): string | null {
+function editedWidgetId(edit: WidgetEdit): string {
   if ("remove" in edit) return edit.remove;
   if ("move" in edit) return edit.move.id;
   if ("resize" in edit) return edit.resize.id;
-  if ("options" in edit) return edit.options.id;
-  return null;
+  return edit.options.id;
 }
 
 export function widgetIndex(widgets: readonly unknown[], id: string): number {
   return widgets.findIndex((entry) => readWidget(entry)?.id === id);
+}
+
+export function widgetOf(stored: StoredDashboard, edit: WidgetEdit): { at: number; entry: Record<string, unknown>; widget: Widget } | null {
+  const widgets = storedWidgets(stored);
+  const at = widgetIndex(widgets, editedWidgetId(edit));
+  const entry = widgets[at];
+  const widget = readWidget(entry);
+  return widget ? { at, entry: entry as Record<string, unknown>, widget } : null;
 }
 
 const gone: EditResult = { ok: false, refusal: "gone", message: errors.gone };
@@ -106,21 +117,18 @@ const same = (stored: StoredDashboard): EditResult => ({ ok: true, value: stored
 
 export function applyEdit(stored: StoredDashboard, edit: DashboardEdit, newId: () => string = () => crypto.randomUUID()): EditResult {
   const widgets = storedWidgets(stored);
-  const preset = presetOf(stored.preset);
-  const clamp = (span: WidgetSpan) => shownSpan(span, preset);
   const written = (next: Partial<StoredDashboard>): EditResult => ({ ok: true, value: { ...stored, ...next } });
 
   if ("add" in edit) {
     if (widgets.length >= dashboardWidgetLimit) return { ok: false, refusal: "full", message: errors.full(dashboardWidgetLimit) };
     const { kind, span, options } = edit.add;
-    return written({ widgets: [...widgets, { id: newId(), kind, span: clamp(span), options }] });
+    return written({ widgets: [...widgets, { id: newId(), kind, span, options }] });
   }
   if ("preset" in edit) return edit.preset === stored.preset ? same(stored) : written({ preset: edit.preset });
 
-  const at = widgetIndex(widgets, editedWidgetId(edit) as string);
-  const entry = widgets[at] as Record<string, unknown>;
-  const widget = readWidget(entry);
-  if (!widget) return gone;
+  const found = widgetOf(stored, edit);
+  if (!found) return gone;
+  const { at, entry, widget } = found;
 
   if ("remove" in edit) return written({ widgets: widgets.toSpliced(at, 1) });
   if ("move" in edit) {
@@ -130,8 +138,8 @@ export function applyEdit(stored: StoredDashboard, edit: DashboardEdit, newId: (
     return written({ widgets: widgets.toSpliced(at, 1).toSpliced(to, 0, entry) });
   }
   if ("resize" in edit) {
-    const span = clamp(edit.resize.span);
-    if (span === clamp(widget.span)) return same(stored);
+    const { span } = edit.resize;
+    if (span === widget.span) return same(stored);
     return written({ widgets: widgets.with(at, { ...entry, span }) });
   }
   const given = Object.entries(edit.options.options);

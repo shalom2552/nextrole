@@ -94,7 +94,8 @@ test("a kind that fits once and is already placed is unavailable, with why", asy
   const taken = await tile(single.words.title);
   expect(taken.getAttribute("aria-disabled")).toBe("true");
   expect(within(taken).getByText(words.gallery.onDashboard)).toBeDefined();
-  expect(taken.getAttribute("aria-describedby")).toBeTruthy();
+  const described = (taken.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent);
+  expect(described).toEqual([words.gallery.onDashboard, single.words.description]);
   fireEvent.click(taken);
   expect(onAdd).not.toHaveBeenCalled();
 

@@ -1,4 +1,4 @@
-import { copy, type Widget } from "@nextrole/shared";
+import { copy } from "@nextrole/shared";
 import { SettingsIcon } from "lucide-react";
 import { useState } from "react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
@@ -6,18 +6,18 @@ import { IconButton } from "../components/IconButton";
 import { PickerCommand, PickerList, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { useDashboardEdit } from "./api";
-import type { WidgetKind, WidgetOptionValues } from "./kind";
+import type { WidgetOptionValues } from "./kind";
+import type { ShownWidget } from "./kinds";
 
 interface WidgetOptionsMenuProps {
-  widget: Widget;
-  kind: WidgetKind;
+  shown: ShownWidget;
   title: string;
   options: WidgetOptionValues;
 }
 
 const itemValue = (key: string, value: unknown) => `${key}:${String(value)}`;
 
-export function WidgetOptionsMenu({ widget, kind, title, options }: WidgetOptionsMenuProps) {
+export function WidgetOptionsMenu({ shown: { widget, kind }, title, options }: WidgetOptionsMenuProps) {
   const [open, setOpen] = useState(false);
   const edit = useDashboardEdit();
   const name = copy.dashboard.settings(title);

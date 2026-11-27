@@ -5,7 +5,7 @@ import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, 
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
-import { type Action, Actions } from "./Actions";
+import { Actions, type BarAction } from "./Actions";
 import { backOr, useLeftAt } from "./history-trail";
 import { IconButton } from "./IconButton";
 import { useBelow } from "../hooks/use-below";
@@ -29,7 +29,7 @@ type PageProps = PageLayout & {
   title: string;
   documentTitle?: readonly string[];
   parent?: PageParent;
-  actions?: readonly Action[];
+  actions?: readonly BarAction[];
   children: ReactNode;
 };
 

@@ -1,6 +1,7 @@
 import { copy, type EntityRecord, groupKeyOf, type Option, type OptionListDefinition, type SelectSetting } from "@nextrole/shared";
 import { ArrowLeftIcon, ArrowRightIcon, EyeOffIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { type FocusEvent, type KeyboardEvent, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { focusLost } from "@/lib/focus-lost";
 import { failedBecause } from "../api/client";
 import { type Action, type MenuEntry, MoreMenu } from "../components/Actions";
 import { InlineField } from "../components/InlineField";
@@ -28,8 +29,6 @@ interface FocusWish {
 const menuButton = (key: string) => document.querySelector<HTMLElement>(`[data-slot=kanban] [data-column-menu="${CSS.escape(key)}"]`);
 
 const lines = (joined: string) => (joined ? joined.split("\n") : []);
-
-const focusLost = () => document.activeElement === null || document.activeElement === document.body;
 
 function focusMenu(key: string | undefined) {
   const button = key === undefined ? null : menuButton(key);

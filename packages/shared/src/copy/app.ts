@@ -4,13 +4,13 @@ import { terms } from "./terms.js";
 
 const { color, followUp, interaction, pipeline, quiet, stage } = terms;
 
+const notifications = terms.notification.sentence;
+
 const appName = "NextRole";
 
 const quietAfter = `${quiet.title} After`;
 
 const digestTime = "Digest Time";
-
-const notifications = { one: "notification", many: "notifications" };
 
 export const app = {
   appName,

@@ -1,4 +1,4 @@
-import { copy, entityTypeOf, type Notification, notificationWhen, notificationWords } from "@nextrole/shared";
+import { copy, entityTypeOf, type Notification, type NotificationKindSlug, notificationKinds, notificationWhen, notificationWords } from "@nextrole/shared";
 import { ListTodoIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "../../components/EmptyState";
@@ -10,9 +10,13 @@ import { defineWidgetKind } from "../kind";
 
 const words = copy.dashboard.kinds.needsYou;
 
-type Shown = keyof typeof words.types;
+type Shown = "all" | Exclude<NotificationKindSlug, "digest">;
 
-const shownKind = (kinds: Shown) => (notification: Notification) => notification.kind !== "digest" && (kinds === "all" || notification.kind === kinds);
+const types: Readonly<Record<Shown, string>> = words.types;
+
+const summaries = new Set<string>(notificationKinds.filter((kind) => kind.summary).map((kind) => kind.slug));
+
+const shownKind = (kinds: Shown) => (notification: Notification) => !summaries.has(notification.kind) && (kinds === "all" || notification.kind === kinds);
 
 const loadingRows = ["first", "second", "third"];
 
@@ -60,12 +64,11 @@ export default defineWidgetKind({
   options: {
     kinds: {
       label: words.type,
-      choices: (Object.keys(words.types) as Shown[]).map((value) => ({ value, label: words.types[value] })),
+      choices: (Object.keys(types) as Shown[]).map((value) => ({ value, label: types[value] })),
       default: "all",
     },
     show: { label: words.show, choices: [5, 10, 20].map((value) => ({ value, label: words.shown(value) })), default: 5 },
   },
-  title: ({ kinds }) => (kinds === "all" ? words.title : words.types[kinds]),
   Body: function NeedsYou({ options: { kinds, show } }) {
     const query = useBellNotifications();
     const today = useToday();

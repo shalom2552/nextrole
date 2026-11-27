@@ -1,7 +1,7 @@
 import { copy, type DashboardEdit } from "@nextrole/shared";
 import { DndContext, type DragEndEvent, DragOverlay, type DragStartEvent, MouseSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import { GripVerticalIcon } from "lucide-react";
-import { type ComponentProps, type ReactNode, type Ref, useCallback, useMemo, useState } from "react";
+import { type ComponentProps, type ReactNode, type Ref, useCallback, useState } from "react";
 import { IconButton } from "../components/IconButton";
 import { mouseDrag, ownRow, sortableWords, useDragAnnouncements } from "../components/SortableRows";
 import type { SendEdit } from "./WidgetEditControls";
@@ -25,10 +25,7 @@ interface DraggableWidgetsProps {
 
 export function DraggableWidgets({ ids, onEdit, overlay, children }: DraggableWidgetsProps) {
   const sensors = useSensors(useSensor(MouseSensor, mouseDrag));
-  const order = ids.join(" ");
-  const words = useMemo(() => sortableWords(order.split(" ")), [order]);
-  const announcements = useDragAnnouncements(words, ownRow);
-  const accessibility = useMemo(() => ({ announcements }), [announcements]);
+  const announcements = useDragAnnouncements(sortableWords(ids), ownRow);
   const [dragged, setDragged] = useState<string | null>(null);
   const started = ({ active }: DragStartEvent) => setDragged(String(active.id));
   const ended = ({ active, over }: DragEndEvent) => {
@@ -38,7 +35,7 @@ export function DraggableWidgets({ ids, onEdit, overlay, children }: DraggableWi
   };
 
   return (
-    <DndContext sensors={sensors} collisionDetection={pointerWithin} accessibility={accessibility} onDragStart={started} onDragEnd={ended} onDragCancel={() => setDragged(null)}>
+    <DndContext sensors={sensors} collisionDetection={pointerWithin} accessibility={{ announcements }} onDragStart={started} onDragEnd={ended} onDragCancel={() => setDragged(null)}>
       {children}
       <DragOverlay dropAnimation={null}>
         {dragged && (
@@ -59,7 +56,7 @@ export function Grip({ title, ...props }: GripProps) {
 }
 
 export function useWidgetDrag(id: string, ids: readonly string[], title: string, enabled: boolean) {
-  const drag = useDraggable({ id, disabled: !enabled, data: { label: copy.dashboard.widgetName(title) } });
+  const drag = useDraggable({ id, disabled: !enabled, data: { label: title } });
   const drop = useDroppable({ id, disabled: !enabled });
   const { setNodeRef: dragNode } = drag;
   const { setNodeRef: dropNode } = drop;

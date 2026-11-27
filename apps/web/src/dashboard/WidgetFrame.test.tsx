@@ -15,14 +15,13 @@ import { WidgetFrame } from "./WidgetFrame";
 const sample = defineWidgetKind({
   slug: "sampleBox",
   icon: BoxIcon,
-  words: { title: "Sample Box", description: "Rows in a box." },
+  words: { title: "Sample Box", description: "Rows in a box.", titleBy: { option: "shade", titles: { bold: "Bold Box" } } },
   span: 1,
   several: true,
   options: {
     rows: { label: "Row Count", choices: [{ value: 3, label: "Three Rows" }, { value: 6, label: "Six Rows" }], default: 3 },
     shade: { label: "Shade", choices: [{ value: "plain", label: "Plain Shade" }, { value: "bold", label: "Bold Shade" }], default: "plain" },
   },
-  title: ({ shade }) => (shade === "bold" ? "Bold Box" : "Sample Box"),
   Body: ({ options }) => <p>{`Showing ${options.rows} ${options.shade}`}</p>,
 });
 
@@ -49,7 +48,7 @@ function renderFrame(kind: WidgetKind, options: Record<string, unknown> = {}, pr
   const widget: Widget = { id: testId(1), kind: kind.slug, span: kind.span, options };
   api = fakeDashboardApi({ preset: "threeEven", widgets: [widget] });
   vi.stubGlobal("fetch", api.fetch);
-  const component = () => <WidgetFrame widget={widget} kind={kind} editing={props.editing} controls={props.controls} />;
+  const component = () => <WidgetFrame shown={{ widget, kind }} editing={props.editing} controls={props.controls} />;
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={createQueryClient()}>

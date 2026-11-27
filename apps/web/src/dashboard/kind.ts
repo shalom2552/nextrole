@@ -1,4 +1,4 @@
-import type { WidgetSpan } from "@nextrole/shared";
+import type { WidgetSpan, WidgetTitleWords } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -17,9 +17,8 @@ export interface WidgetOption<Value extends WidgetOptionValue = WidgetOptionValu
   default: NoInfer<Value>;
 }
 
-export interface WidgetWords {
-  title: string;
-  description: string;
+export interface WidgetWords extends WidgetTitleWords {
+  readonly description: string;
 }
 
 export interface WidgetBodyProps<Values extends WidgetOptionValues = WidgetOptionValues> {
@@ -33,7 +32,6 @@ export interface WidgetKind<Values extends WidgetOptionValues = WidgetOptionValu
   span: WidgetSpan;
   several: boolean;
   options: { readonly [Key in keyof Values]: WidgetOption<Values[Key]> };
-  title?(options: Values): string;
   Body(props: WidgetBodyProps<Values>): ReactNode;
 }
 
@@ -44,5 +42,3 @@ export function readOptions(kind: WidgetKind, stored: Readonly<Record<string, un
     Object.entries(kind.options).map(([key, option]) => [key, option.choices.find((choice) => choice.value === stored[key])?.value ?? option.default]),
   );
 }
-
-export const widgetTitle = (kind: WidgetKind, options: WidgetOptionValues) => kind.title?.(options) ?? kind.words.title;

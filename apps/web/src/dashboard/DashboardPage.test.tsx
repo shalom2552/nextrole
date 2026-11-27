@@ -6,7 +6,7 @@ import { fakeEntitiesApi } from "../entities/fake-api";
 import { answerEmpty } from "../notifications/fake-api";
 import { testId } from "../option-lists/fake-api";
 import { columnsAt, spanAt } from "./DashboardGrid";
-import { dashboardPath } from "./fake-api";
+import { dashboardPath } from "./api";
 
 const words = copy.dashboard;
 const needsYou = words.kinds.needsYou;

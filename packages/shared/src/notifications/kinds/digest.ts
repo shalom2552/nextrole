@@ -36,5 +36,5 @@ export const digestKind = defineNotificationKind({
     kind: words.kind,
     dismissed: words.dismissed,
   }),
-  opens: () => null,
+  opens: () => ({ to: "/" }),
 });

@@ -2,7 +2,7 @@ import { copy, type Notification, type NotificationList, type Widget } from "@ne
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../../api/query-client";
 import { testId } from "../../option-lists/fake-api";
@@ -48,7 +48,12 @@ const listOf = (notifications: Notification[]): NotificationList => ({
 
 let dashboard: FakeDashboardApi;
 
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2026, 10, 27, 12), toFake: ["Date"] });
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -68,8 +73,8 @@ function renderWidgets(...widgets: Widget[]) {
   dashboard = fakeDashboardApi({ preset: "threeEven", widgets });
   const component = () => (
     <>
-      {widgets.map((shown) => (
-        <WidgetFrame key={shown.id} widget={shown} kind={needsYou} />
+      {widgets.map((one) => (
+        <WidgetFrame key={one.id} shown={{ widget: one, kind: needsYou }} />
       ))}
     </>
   );

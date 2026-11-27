@@ -19,7 +19,7 @@ import { useBelow } from "../hooks/use-below";
 import { useBackCloses } from "./history-layers";
 import { pageGutter } from "./page-gutter";
 
-interface ActionBase {
+interface ActionLook {
   id?: string;
   label: string;
   icon: LucideIcon;
@@ -32,8 +32,14 @@ interface ActionBase {
   afterClose?: () => void;
 }
 
-export type Action = ActionBase &
-  ({ onClick: () => void; to?: never; control?: never } | { to: string; onClick?: never; control?: never } | { control: ReactElement; onClick?: never; to?: never });
+export type Action = ActionLook & ({ onClick: () => void; to?: never } | { to: string; onClick?: never } | { afterClose: () => void; onClick?: never; to?: never });
+
+export interface ControlAction {
+  key: string;
+  control: ReactElement;
+}
+
+export type BarAction = Action | ControlAction;
 
 export interface MenuChoice {
   label: string;
@@ -47,24 +53,30 @@ export type MenuEntry = Action | MenuChoice;
 
 const isChoice = (entry: MenuEntry): entry is MenuChoice => "choices" in entry;
 
+const isControl = (action: BarAction): action is ControlAction => "control" in action;
+
 const visibleLimit = { narrow: 2, wide: 3 };
 
 export function ActionRow({ className, ...props }: ComponentProps<"div">) {
   return <div data-action-row="" className={cn("flex min-h-control items-center gap-buttons", className)} {...props} />;
 }
 
-export function Actions({ actions, className }: { actions: readonly Action[]; className?: string }) {
+export function Actions({ actions, className }: { actions: readonly BarAction[]; className?: string }) {
   const narrow = useBelow("sm");
   const limit = narrow ? visibleLimit.narrow : visibleLimit.wide;
-  const buttons = actions.filter((action) => !action.inMenu);
+  const buttons = actions.filter((action) => isControl(action) || !action.inMenu);
   const shown = buttons.slice(0, limit);
-  const inMenu = actions.filter((action) => !shown.includes(action) && action.control === undefined);
+  const inMenu = actions.filter((action): action is Action => !isControl(action) && !shown.includes(action));
 
   return (
     <ActionRow className={cn("shrink-0", className)}>
-      {shown.map((action) => (
-        <ActionButton key={action.label} action={action} labeled={!narrow && action.primary === true} />
-      ))}
+      {shown.map((action) =>
+        isControl(action) ? (
+          <Fragment key={action.key}>{action.control}</Fragment>
+        ) : (
+          <ActionButton key={action.label} action={action} labeled={!narrow && action.primary === true} />
+        ),
+      )}
       {inMenu.length > 0 && <MoreMenu actions={inMenu} />}
     </ActionRow>
   );
@@ -152,7 +164,6 @@ function MenuChoiceGroup({ choice }: { choice: MenuChoice }) {
 const linked = (action: Action, content: ReactNode) => (action.to !== undefined ? <Link to={action.to}>{content}</Link> : content);
 
 function ActionButton({ action, labeled }: { action: Action; labeled: boolean }) {
-  if (action.control) return action.control;
   const { id, label, icon: Icon, variant = "default", primary, disabled } = action;
   const content = (
     <>
@@ -167,7 +178,7 @@ function ActionButton({ action, labeled }: { action: Action; labeled: boolean })
       size={labeled ? "default" : "icon"}
       disabled={disabled}
       aria-label={labeled ? undefined : label}
-      onClick={action.onClick}
+      onClick={action.onClick ?? action.afterClose}
       asChild={action.to !== undefined}
     >
       {linked(action, content)}

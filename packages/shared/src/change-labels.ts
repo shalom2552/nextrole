@@ -1,7 +1,7 @@
 import { copy, type Noun, quote } from "./copy/index.js";
-import { type DashboardEdit, editedWidgetId, widgetIndex } from "./dashboard/edit.js";
-import { readWidget, shownSpan, type StoredDashboard, storedWidgets } from "./dashboard/layout.js";
-import { presetOf } from "./dashboard/presets.js";
+import { type DashboardEdit, widgetOf } from "./dashboard/edit.js";
+import type { StoredDashboard } from "./dashboard/layout.js";
+import { storedWidgetTitle } from "./dashboard/title.js";
 import { type CustomFieldDefinition, customFieldKindLabels, customFieldSettingLabels, type ListChoice } from "./fields/custom-fields.js";
 import type { Option, OptionListDefinition, OptionListSave } from "./option-lists/definition.js";
 import { isBuiltInList, optionLists } from "./option-lists/registry.js";
@@ -107,19 +107,14 @@ export const moveLabel = {
   alreadyUndone: changes.undo.alreadyUndoneToast,
 };
 
-function widgetTitle(kind: string | undefined): string | undefined {
-  const { kinds } = copy.dashboard;
-  return kind !== undefined && Object.hasOwn(kinds, kind) ? kinds[kind as keyof typeof kinds].title : undefined;
-}
-
 export function dashboardEditLabel(before: StoredDashboard, edit: DashboardEdit): string {
-  const { changes: said, presets, sizes, widgetName } = copy.dashboard;
+  const { changes: said, presets, sizes, unknownKind } = copy.dashboard;
   if ("preset" in edit) return said.presetSet(presets[edit.preset]);
-  if ("add" in edit) return said.added(widgetName(widgetTitle(edit.add.kind)));
-  const widgets = storedWidgets(before);
-  const name = widgetName(widgetTitle(readWidget(widgets[widgetIndex(widgets, editedWidgetId(edit) as string)])?.kind));
+  if ("add" in edit) return said.added(storedWidgetTitle(edit.add.kind, edit.add.options));
+  const found = widgetOf(before, edit)?.widget;
+  const name = found ? storedWidgetTitle(found.kind, found.options) : unknownKind;
   if ("remove" in edit) return said.removed(name);
   if ("move" in edit) return said.moved(name);
-  if ("resize" in edit) return said.resized(name, sizes[shownSpan(edit.resize.span, presetOf(before.preset))]);
+  if ("resize" in edit) return said.resized(name, sizes[edit.resize.span]);
   return said.optionsChanged(name);
 }

@@ -5,7 +5,7 @@ import { PencilIcon, PlusIcon, ShareIcon, StarIcon, Trash2Icon } from "lucide-re
 import { afterEach, expect, test, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { type Action, type MenuEntry, MoreMenu } from "./Actions";
+import { type Action, type BarAction, type MenuEntry, MoreMenu } from "./Actions";
 import { createQueryClient } from "../api/query-client";
 import { Page } from "./Page";
 
@@ -15,7 +15,7 @@ afterEach(() => {
   window.innerWidth = desktopWidth;
 });
 
-function renderPage(actions: Action[]) {
+function renderPage(actions: BarAction[]) {
   render(
     <QueryClientProvider client={createQueryClient()}>
       <TooltipProvider>
@@ -37,7 +37,7 @@ const names = (bar: HTMLElement) =>
     .getAllByRole("button")
     .map((button) => button.getAttribute("aria-label") ?? button.textContent);
 
-const five = (onClick = () => {}): Action[] => [
+const five = (onClick = () => {}): BarAction[] => [
   { label: "New thing", icon: PlusIcon, onClick, primary: true },
   { label: copy.common.edit, icon: PencilIcon, onClick },
   { label: "Share", icon: ShareIcon, onClick },
@@ -109,6 +109,12 @@ test("below sm, past two actions the rest go into the more menu", () => {
   expect(within(bar).getByRole("button", { name: "New thing" }).textContent).toBe("");
 });
 
+test("a control sits in the bar as it is drawn, with no label or icon of its own", () => {
+  const bar = renderPage([{ key: "own", control: <button type="button">Own Control</button> }, { label: copy.common.edit, icon: PencilIcon, onClick: () => {} }]);
+
+  expect(names(bar)).toEqual(["Own Control", copy.common.edit]);
+});
+
 test("an action marked for the menu sits in the more menu at every width, even alone", async () => {
   const onClick = vi.fn();
   const bar = renderPage([
@@ -173,7 +179,6 @@ test("an action with a step after the menu closes takes focus where that step pu
     {
       label: "Rename",
       icon: PencilIcon,
-      onClick: () => {},
       afterClose: () => screen.getByRole("textbox", { name: "Elsewhere" }).focus(),
     },
   ]);

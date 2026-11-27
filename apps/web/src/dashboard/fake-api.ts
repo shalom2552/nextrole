@@ -7,16 +7,16 @@ import {
   defaultDashboard,
   parseDashboardEdit,
   readDashboard,
+  refusalStatus,
   type StoredDashboard,
   type Written,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
+import { dashboardPath } from "./api";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-export const dashboardPath = "/api/dashboard";
-
-export const noDashboard: Dashboard = readDashboard(null);
+export const defaultRead: Dashboard = readDashboard(null);
 
 export interface FakeDashboardApi {
   fetch: Mock<Fetch>;
@@ -41,13 +41,13 @@ export function fakeDashboardApi(stored: StoredDashboard | null = null): FakeDas
       if (method === "DELETE") {
         const had = api.stored !== null;
         api.stored = null;
-        return written(noDashboard, had ? change(changeLabel.dashboardReset) : null);
+        return written(defaultRead, had ? change(changeLabel.dashboardReset) : null);
       }
       const parsed = parseDashboardEdit(body);
       if (!parsed.ok) return Response.json({ message: parsed.message }, { status: 400 });
       const before = api.stored ?? defaultDashboard;
       const result = applyEdit(before, parsed.value);
-      if (!result.ok) return Response.json({ message: result.message }, { status: result.refusal === "gone" ? 404 : 400 });
+      if (!result.ok) return Response.json({ message: result.message }, { status: refusalStatus[result.refusal] });
       if (result.value === before) return written(readDashboard(api.stored), null);
       api.stored = result.value;
       return written(readDashboard(api.stored), change(dashboardEditLabel(before, parsed.value)));

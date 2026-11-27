@@ -1,17 +1,20 @@
 import { app } from "./app.js";
 import { common } from "./common.js";
-import { capitalized, quote } from "./format.js";
+import { capitalized, count, quote } from "./format.js";
 import { terms } from "./terms.js";
 
-const { dashboard: place, widget, followUp, interaction, quiet } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet, notification } = terms;
 
-const needsYouTypes = {
-  all: "All",
+const needsYouTitles = {
   followUpDue: `${followUp.title.many} Due`,
   reply: "Replies Owed",
   quiet: `${quiet.title} Threads`,
   planned: `Planned ${interaction.title.many}`,
 };
+
+const needsYouTypes = { all: "All", ...needsYouTitles };
+
+const gone = `This ${widget.sentence.one} doesn’t exist.`;
 
 const full = (max: number) => `The ${place.sentence} holds at most ${max} ${widget.sentence.many}.`;
 
@@ -19,11 +22,12 @@ export const dashboard = {
   kinds: {
     needsYou: {
       title: "Needs You",
+      titleBy: { option: "kinds", titles: needsYouTitles },
       description: `${capitalized(followUp.sentence.many)} due, replies owed, ${quiet.sentence} threads and planned ${interaction.sentence.many}, newest first.`,
       type: "Type",
       types: needsYouTypes,
       show: "Show",
-      shown: (n: number) => `${n} Notifications`,
+      shown: (n: number) => count(n, notification.title),
       empty: {
         all: app.notifications.empty,
         followUpDue: { title: `No ${needsYouTypes.followUpDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
@@ -72,13 +76,13 @@ export const dashboard = {
 
   settings: (title: string) => `${title} Settings`,
 
-  widgetName: (title: string | undefined) => (title === undefined ? widget.title.one : `${title} ${widget.sentence.one}`),
+  unknownKind: widget.title.one,
 
   changes: {
     added: (name: string) => `${name} added`,
     removed: (name: string) => `${name} removed`,
     moved: (name: string) => `${name} moved`,
-    resized: (name: string, size: string) => `${name} is now ${size}`,
+    resized: (name: string, size: string) => `${name} width set to ${size}`,
     optionsChanged: (name: string) => `${name} settings changed`,
     presetSet: (preset: string) => `${place.title} layout set to ${preset}`,
     reset: `${place.title} layout reset`,
@@ -86,6 +90,7 @@ export const dashboard = {
 
   editError: `Couldn’t change the ${place.sentence} layout.`,
   resetError: `Couldn’t reset the ${place.sentence} layout.`,
+  editGone: gone,
 
   errors: {
     oneChange: `Name one ${place.sentence} change.`,
@@ -97,7 +102,7 @@ export const dashboard = {
     id: `Name the ${widget.sentence.one} by its ID.`,
     moveTo: `Name the ${widget.sentence.one} whose place it takes.`,
     preset: (name: string) => `Unknown layout ${quote(name)}.`,
-    gone: `This ${widget.sentence.one} doesn’t exist. ${common.reload}`,
+    gone: `${gone} ${common.reload}`,
     full,
   },
 } as const;
