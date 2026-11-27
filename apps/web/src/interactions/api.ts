@@ -70,6 +70,8 @@ export interface WaitingFollowUp {
   followUp: FollowUp | null;
 }
 
+const leavesState = (state: NoticeState, followUp: FollowUp | null) => state !== "followUpDue" || followUp === null || Date.parse(followUp.at) > Date.now();
+
 const losesOnRow = ({ row, followUp }: WaitingFollowUp) => losesTimeOrNote("followUp" in row ? row.followUp : null, followUp);
 
 export function useWaitingFollowUp(state: NoticeState) {
@@ -80,7 +82,7 @@ export function useWaitingFollowUp(state: NoticeState) {
     toastLabel: (set) => (losesOnRow(set) ? undefined : null),
     cache: (queryClient, written, { row, followUp }) => {
       for (const { type, record } of written) cacheRecord(queryClient, typeOfSlug(type), record, { [followUpField.key]: followUp });
-      dropWaitingRow(queryClient, state, row);
+      if (leavesState(state, followUp)) dropWaitingRow(queryClient, state, row);
     },
     refetch: [entitiesKey],
   });

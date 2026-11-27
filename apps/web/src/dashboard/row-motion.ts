@@ -57,11 +57,17 @@ export function leave(row: HTMLElement, collapse: boolean): Animation {
   if (!collapse) return faded;
   const { height, borderBottomWidth } = getComputedStyle(row);
   const shrunk = row.animate(
-    { height: [height, "0px"], minHeight: [height, "0px"], borderBottomWidth: [borderBottomWidth, "0px"] },
+    { height: [height, borderBottomWidth], minHeight: [height, borderBottomWidth], marginBottom: ["0px", `-${borderBottomWidth}`] },
     { duration: shrink, delay: fade, easing, fill: "both" },
   );
   clipWhile(row, shrunk);
   return shrunk;
+}
+
+function gainedRule(row: HTMLElement): string {
+  const above = row.previousElementSibling;
+  if (row.nextElementSibling || !(above instanceof HTMLElement) || "leaving" in above.dataset) return "0px";
+  return getComputedStyle(above).borderBottomWidth;
 }
 
 export function enter(row: HTMLElement, { expand, afterLeave }: { expand: boolean; afterLeave: boolean }) {
@@ -69,7 +75,10 @@ export function enter(row: HTMLElement, { expand, afterLeave }: { expand: boolea
   const start = afterLeave ? fade : 0;
   if (expand) {
     const { height } = getComputedStyle(row);
-    const grown = row.animate({ height: ["0px", height], minHeight: ["0px", height] }, { duration: collapse, delay: start, easing, fill: "backwards" });
+    const grown = row.animate(
+      { height: ["0px", height], minHeight: ["0px", height], marginTop: [`-${gainedRule(row)}`, "0px"] },
+      { duration: collapse, delay: start, easing, fill: "backwards" },
+    );
     clipWhile(row, grown);
   }
   row.animate({ opacity: [0, 1] }, { duration: fade, delay: start + (expand ? collapse : 0), easing, fill: "backwards" });

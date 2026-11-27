@@ -265,12 +265,12 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
   );
 }
 
-function clockOf(at: string): string {
+export function clockOf(at: string): string {
   const date = new Date(at);
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function placed(day: string, time: string | null): string {
+export function placed(day: string, time: string | null): string {
   const [hours, minutes] = (time ?? "00:00").split(":").map(Number) as [number, number];
   return localInstant(day, hours, minutes).toISOString();
 }

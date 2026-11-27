@@ -25,6 +25,7 @@ interface PickerSurfaceProps {
   align?: "start" | "end";
   className?: string;
   hold?: boolean;
+  afterClose?: () => void;
   footer?: (inSheet: boolean) => ReactNode;
   children: (inSheet: boolean) => ReactNode;
 }
@@ -61,7 +62,7 @@ export function SheetBody({ slot, footer, children }: SheetBodyProps) {
   );
 }
 
-export function PickerSurface({ open, onOpenChange, title, trigger, slot, align = "start", className, hold = false, footer, children }: PickerSurfaceProps) {
+export function PickerSurface({ open, onOpenChange, title, trigger, slot, align = "start", className, hold = false, afterClose, footer, children }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
@@ -72,7 +73,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
 
   if (sheet) {
     return (
-      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} trigger={trigger} slot={slot} footer={footer?.(true)}>
+      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} trigger={trigger} slot={slot} afterClose={afterClose} footer={footer?.(true)}>
         {children(true)}
       </PickerSheet>
     );
@@ -103,12 +104,15 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
           onOpenChange(false);
         }}
         onCloseAutoFocus={(event) => {
-          if (!tabbedOn.current) return;
-          tabbedOn.current = false;
-          const next = triggerRef.current && tabStops(document.body).find((stop) => follows(triggerRef.current as Node, stop));
-          if (!next) return;
-          event.preventDefault();
-          next.focus();
+          if (tabbedOn.current) {
+            tabbedOn.current = false;
+            const next = triggerRef.current && tabStops(document.body).find((stop) => follows(triggerRef.current as Node, stop));
+            if (next) {
+              event.preventDefault();
+              next.focus();
+            }
+          }
+          afterClose?.();
         }}
         collisionPadding={pageGutter()}
         style={belowRoom(open ? triggerRef.current : null)}
@@ -141,9 +145,9 @@ function PickerSheetPages({ show, end, children }: Pick<SheetPages, "show" | "en
   return <SheetPagesContext.Provider value={pages}>{children}</SheetPagesContext.Provider>;
 }
 
-type PickerSheetProps = Pick<PickerSurfaceProps, "open" | "onOpenChange" | "title" | "trigger" | "slot"> & { footer: ReactNode; children: ReactNode };
+type PickerSheetProps = Pick<PickerSurfaceProps, "open" | "onOpenChange" | "title" | "trigger" | "slot" | "afterClose"> & { footer: ReactNode; children: ReactNode };
 
-function PickerSheet({ open, onOpenChange, title, trigger, slot, footer, children }: PickerSheetProps) {
+function PickerSheet({ open, onOpenChange, title, trigger, slot, afterClose, footer, children }: PickerSheetProps) {
   const [page, show] = useState<SheetPage | null>(null);
   const [end, setEnd] = useState<HTMLElement | null>(null);
 
@@ -157,6 +161,7 @@ function PickerSheet({ open, onOpenChange, title, trigger, slot, footer, childre
         onBack={page?.back}
         headEnd={<div ref={setEnd} className="-me-button-x ml-auto flex shrink-0 items-center" />}
         autoFocus={false}
+        afterClose={afterClose}
       >
         <PickerSheetPages show={show} end={end}>
           <SheetBody slot={slot} footer={footer}>

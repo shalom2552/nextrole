@@ -1,4 +1,4 @@
-import { applicationType, contactType, copy, emptyEntityValues, type EntityRecord, followUpsPath, organizationType, showMax, type Widget } from "@nextrole/shared";
+import { applicationType, contactType, copy, emptyEntityValues, type EntityRecord, followUpsPath, localInstant, organizationType, showMax, type Widget } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -21,6 +21,8 @@ const hourMs = 3_600_000;
 const now = new Date(2026, 10, 27, 12);
 const at = (hours: number) => new Date(now.getTime() + hours * hourMs).toISOString();
 const localMidnight = (days: number) => new Date(2026, 10, 27 + days).toISOString();
+const localInstantAt = (day: string, hours: number, minutes: number) => localInstant(day, hours, minutes).toISOString();
+const localMidnightOf = (day: string) => localInstant(day).toISOString();
 
 const followUp = (when: string, note: string | null = null, timed = true) => ({ followUp: { at: when, timed, note } });
 const contact = (n: number, name: string, values: EntityRecord["values"] = {}) => testRecord(n, { ...emptyEntityValues(contactType), name, ...values });
@@ -259,17 +261,19 @@ test("a Follow-Up shows once its time comes, with no reload", async () => {
 });
 
 const doneButton = (box: HTMLElement, name: string) => within(box).getByRole("button", { name: words.done.label(name) });
+const pushButton = (box: HTMLElement, name: string) => within(box).getByRole("button", { name: words.push.label(name) });
 const rowOf = (box: HTMLElement, name: string) => within(box).getByRole("link", { name: new RegExp(name) }).closest("li") as HTMLElement;
 const held = () => new Promise<Response>(() => {});
 
-test("each row has a Done button after its link, so Tab reaches the link and then the button", async () => {
+test("each row has Done and Push after its link, so Tab reaches the link and then each button", async () => {
   renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5)))] }, [widget(1)]);
   const box = await region();
   await within(box).findByText("Maya Collins");
 
   const row = rowOf(box, "Maya Collins");
-  expect([...row.querySelectorAll("a, button")]).toEqual([within(row).getByRole("link"), doneButton(box, "Maya Collins")]);
+  expect([...row.querySelectorAll("a, button")]).toEqual([within(row).getByRole("link"), doneButton(box, "Maya Collins"), pushButton(box, "Maya Collins")]);
   expect(doneButton(box, "Maya Collins").closest("a")).toBeNull();
+  expect(pushButton(box, "Maya Collins").closest("a")).toBeNull();
 });
 
 test("Done clears the row's Follow-Up in one write, the row leaves at once, the next row takes its place, and the count is the server's total less one", async () => {
@@ -360,4 +364,77 @@ test("Done toasts with Undo only where the record page's clear would: a lost tim
   fireEvent.click(doneButton(box, "Maya Collins"));
   expect(await screen.findByRole("button", { name: copy.app.undo.button })).toBeDefined();
   expect(api.writes).toHaveLength(2);
+});
+
+const dayMenu = (name: string) => screen.findByRole("dialog", { name: words.push.label(name) });
+
+test("Push opens a day menu, and a day pushes the Follow-Up there in one write, keeping its time and note, with no toast", async () => {
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(localInstantAt("2026-11-26", 15, 45), "Send her the updated resume.")), contact(2, "Daniel Ross", followUp(at(-2)))] }, [widget(1)]);
+  const box = await region();
+  await within(box).findByText("Daniel Ross");
+
+  fireEvent.click(pushButton(box, "Maya Collins"));
+  const menu = await dayMenu("Maya Collins");
+  const options = within(menu).getAllByRole("option");
+  const starts = [copy.dashboard.days.tomorrow, copy.dashboard.days.inDays(3), copy.dashboard.days.chooseDay];
+  expect(options.map((option, i) => option.textContent?.startsWith(starts[i] as string))).toEqual([true, true, true]);
+  fireEvent.click(options[0] as HTMLElement);
+
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Daniel Ross"]));
+  expect(api.writes).toEqual([
+    {
+      method: "PATCH",
+      url: followUpsPath,
+      body: { records: [{ type: "contacts", id: testId(1) }], followUp: { at: localInstantAt("2026-11-28", 15, 45), timed: true, note: "Send her the updated resume." } },
+    },
+  ]);
+  expect(screen.queryByRole("button", { name: copy.app.undo.button })).toBeNull();
+});
+
+test("Choose Day pushes the Follow-Up to the day entered", async () => {
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(localMidnight(-1), null, false))] }, [widget(1)]);
+  const box = await region();
+  await within(box).findByText("Maya Collins");
+
+  fireEvent.click(pushButton(box, "Maya Collins"));
+  const menu = await dayMenu("Maya Collins");
+  fireEvent.click(within(menu).getByRole("option", { name: copy.dashboard.days.chooseDay }));
+  const day = within(menu).getByLabelText(copy.dashboard.days.day);
+  expect((day as HTMLInputElement).value).toBe("2026-11-28");
+  fireEvent.change(day, { target: { value: "2026-12-09" } });
+  fireEvent.click(within(menu).getByRole("button", { name: copy.dashboard.days.set }));
+
+  expect(await within(box).findByText(words.empty.title)).toBeDefined();
+  expect(api.writes.map((write) => (write.body as { followUp: unknown }).followUp)).toEqual([{ at: localMidnightOf("2026-12-09"), timed: false, note: null }]);
+});
+
+test("Escape closes the day menu with no write and gives focus back to Push", async () => {
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5)))] }, [widget(1)]);
+  const box = await region();
+  await within(box).findByText("Maya Collins");
+
+  pushButton(box, "Maya Collins").focus();
+  fireEvent.click(pushButton(box, "Maya Collins"));
+  const menu = await dayMenu("Maya Collins");
+  fireEvent.keyDown(menu, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(document.activeElement).toBe(pushButton(box, "Maya Collins"));
+  expect(api.writes).toEqual([]);
+});
+
+test("a Push to a day already come keeps the row", async () => {
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(localMidnight(-3), null, false))] }, [widget(1)]);
+  const box = await region();
+  await within(box).findByText("Maya Collins");
+
+  fireEvent.click(pushButton(box, "Maya Collins"));
+  const menu = await dayMenu("Maya Collins");
+  fireEvent.click(within(menu).getByRole("option", { name: copy.dashboard.days.chooseDay }));
+  fireEvent.change(within(menu).getByLabelText(copy.dashboard.days.day), { target: { value: "2026-11-26" } });
+  fireEvent.click(within(menu).getByRole("button", { name: copy.dashboard.days.set }));
+
+  await waitFor(() => expect(api.writes).toHaveLength(1));
+  await waitFor(() => expect(within(box).getByText(due.overdue(1))).toBeDefined());
+  expect(rowTitles(box)).toEqual(["Maya Collins"]);
 });

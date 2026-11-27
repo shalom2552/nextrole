@@ -3,6 +3,7 @@ import { BellRingIcon, CheckIcon } from "lucide-react";
 import { useWaitingFollowUp } from "../../interactions/api";
 import { defineWidgetKind } from "../kind";
 import { showOption } from "../show";
+import { FollowUpDayMenu } from "../FollowUpDayMenu";
 import { WaitingRows } from "../WaitingRows";
 import { RowActionButton } from "../WidgetRowActions";
 
@@ -24,14 +25,25 @@ export default defineWidgetKind({
         words={words}
         when={dueWords}
         actions={(row, write) => (
-          <RowActionButton
-            write={write}
-            action="done"
-            icon={CheckIcon}
-            tooltip={words.done.tooltip}
-            label={words.done.label(row.name)}
-            onPress={() => write.run(() => setFollowUp({ row, followUp: null }), words.done.error)}
-          />
+          <>
+            <RowActionButton
+              write={write}
+              action="done"
+              icon={CheckIcon}
+              tooltip={words.done.tooltip}
+              label={words.done.label(row.name)}
+              onPress={() => write.run(() => setFollowUp({ row, followUp: null }), words.done.error)}
+            />
+            <FollowUpDayMenu
+              write={write}
+              action="push"
+              tooltip={words.push.tooltip}
+              label={words.push.label(row.name)}
+              error={words.push.error}
+              kept={row.followUp}
+              onPick={(followUp) => setFollowUp({ row, followUp })}
+            />
+          </>
         )}
       />
     );

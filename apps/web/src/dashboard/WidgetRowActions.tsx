@@ -1,22 +1,24 @@
 import type { LucideIcon } from "lucide-react";
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { IconButton } from "../components/IconButton";
 import { showErrorToast } from "../undo/undo";
 
 export interface RowWrite {
   busy: boolean;
-  run(write: () => Promise<unknown>, failed: string): void;
+  run(write: () => Promise<unknown>, failed?: string): void;
 }
 
 export function useRowWrite(): RowWrite {
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
-  const run = useCallback((write: () => Promise<unknown>, failed: string) => {
+  const run = useCallback((write: () => Promise<unknown>, failed?: string) => {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
     void write()
-      .catch((error: unknown) => showErrorToast(error, failed))
+      .catch((error: unknown) => {
+        if (failed !== undefined) showErrorToast(error, failed);
+      })
       .finally(() => {
         pending.current = false;
         setBusy(false);
@@ -33,25 +35,28 @@ export function WidgetRowActions({ children }: { children: ReactNode }) {
   );
 }
 
-interface RowActionButtonProps {
+interface RowActionButtonProps extends Omit<ComponentProps<typeof IconButton>, "label" | "tooltip" | "icon"> {
   write: RowWrite;
   action: string;
   label: string;
   tooltip: string;
   icon: LucideIcon;
-  onPress: () => void;
+  onPress?: () => void;
 }
 
-export function RowActionButton({ write, action, label, tooltip, icon, onPress }: RowActionButtonProps) {
+export function RowActionButton({ write, action, label, tooltip, icon, onPress, onClick, ...props }: RowActionButtonProps) {
   return (
     <IconButton
+      {...props}
       label={label}
       tooltip={tooltip}
       icon={icon}
       data-row-action={action}
       aria-disabled={write.busy || undefined}
-      onClick={() => {
-        if (!write.busy) onPress();
+      onClick={(event) => {
+        if (write.busy) return;
+        onClick?.(event);
+        onPress?.();
       }}
     />
   );

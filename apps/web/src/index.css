@@ -1985,6 +1985,9 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
     }
     & > :last-child {
         margin-inline-end: calc(-1 * var(--button-reach));
+        @variant max-md {
+            margin-inline-end: calc((var(--spacing-button-hit) - var(--spacing-control-sm)) / 2 - var(--spacing-card));
+        }
     }
     & > button[data-variant][data-size][aria-disabled="true"] {
         --button-tint: transparent;

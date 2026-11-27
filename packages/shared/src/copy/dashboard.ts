@@ -17,6 +17,12 @@ const show = "Show";
 
 const needYou = { one: "needs you", many: "need you" };
 
+const later = {
+  tooltip: "Follow Up Later",
+  label: (name: string) => `Follow Up Later with ${name}`,
+  error: `Couldn’t set the ${followUp.sentence.one}.`,
+};
+
 const since = (days: number) => (days === 0 ? app.notifications.when.today : count(days, common.days));
 
 const gone = `This ${widget.sentence.one} doesn’t exist.`;
@@ -36,6 +42,11 @@ export const dashboard = {
         label: (name: string) => `Mark ${followUp.title.one} with ${name} as Done`,
         error: `Couldn’t mark the ${followUp.sentence.one} as done.`,
       },
+      push: {
+        tooltip: "Push",
+        label: (name: string) => `Push ${followUp.title.one} with ${name}`,
+        error: `Couldn’t push the ${followUp.sentence.one}.`,
+      },
     },
     waitingOnMe: {
       title: terms.waitingOnMe.title,
@@ -44,6 +55,7 @@ export const dashboard = {
       since,
       empty: { title: `No ${thread.title.many} ${terms.waitingOnMe.title}`, description: `${capitalized(thread.sentence.many)} waiting on your reply show here.` },
       loadError: common.loadError(thread.title.many),
+      later,
     },
     quiet: {
       title: quietThreads,
@@ -52,6 +64,7 @@ export const dashboard = {
       since,
       empty: { title: `No ${quietThreads}`, description: `${capitalized(thread.sentence.many)} that go ${quiet.sentence} show here.` },
       loadError: common.loadError(thread.title.many),
+      later,
     },
     pipeline: {
       title: terms.pipeline.title,
@@ -118,6 +131,15 @@ export const dashboard = {
   },
 
   show,
+
+  days: {
+    tomorrow: "Tomorrow",
+    inDays: (n: number) => `In ${n} Days`,
+    nextMonday: "Next Monday",
+    chooseDay: "Choose Day",
+    day: "Day",
+    set: `Set ${followUp.title.one}`,
+  },
 
   more: (shown: number, total: number) => `Showing ${shown} of ${total}.`,
 
