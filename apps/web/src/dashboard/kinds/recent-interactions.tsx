@@ -14,6 +14,8 @@ import { WidgetLoading } from "../WidgetLoading";
 
 const words = copy.dashboard.kinds.recentInteractions;
 
+const recordId = (record: { id: string }) => record.id;
+
 export default defineWidgetKind({
   slug: "recentInteractions",
   icon: entityIcon(interactionType),
@@ -29,7 +31,7 @@ export default defineWidgetKind({
     return (
       <Loaded query={bothLoaded(recent, media)} title={words.loadError} inline className="p-card" loading={<WidgetLoading />}>
         {({ interactions }) => (
-          <WidgetList items={interactions} show={show} empty={words.empty} adds={interactionType} more={null}>
+          <WidgetList items={interactions} rowKey={recordId} show={show} empty={words.empty} adds={interactionType} more={null}>
             {(record) => <InteractionRow key={record.id} record={record} options={media.data} phone={phone} date={momentWords(String(record.values.occurredAt), today)} />}
           </WidgetList>
         )}

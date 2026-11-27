@@ -31,6 +31,11 @@ export const dashboard = {
       shown: (n: number) => count(n, followUp.title),
       empty: { title: `No ${followUpsDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
       loadError: common.loadError(followUp.title.many),
+      done: {
+        tooltip: "Mark as Done",
+        label: (name: string) => `Mark ${followUp.title.one} with ${name} as Done`,
+        error: `Couldn’t mark the ${followUp.sentence.one} as done.`,
+      },
     },
     waitingOnMe: {
       title: terms.waitingOnMe.title,

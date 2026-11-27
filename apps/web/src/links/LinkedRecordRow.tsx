@@ -41,7 +41,7 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, a
         to={recordPath(type, id)}
         className={cn(
           "flex min-w-0 flex-1 items-center gap-linked-row self-stretch py-linked-row-y",
-          inCard ? "px-card" : "px-linked-row-x",
+          inCard ? (actions ? "ps-card pe-buttons" : "px-card") : "px-linked-row-x",
           twoLines && "min-h-linked-row-min",
         )}
       >
@@ -53,13 +53,13 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, a
           {second && (
             <span className="flex min-h-lh min-w-0 gap-chips text-caption text-muted-foreground">
               {subtitle && (
-                <span className="truncate" title={subtitle}>
+                <span data-slot="linked-row-subtitle" className="truncate" title={subtitle}>
                   {subtitle}
                 </span>
               )}
               {subtitle && note && <span aria-hidden>·</span>}
               {note && (
-                <span className={cn("shrink-0 truncate", subtitle && "max-w-linked-row-note")} title={note}>
+                <span data-slot="linked-row-note" className={cn("shrink-0 truncate", subtitle && "max-w-linked-row-note")} title={note}>
                   {note}
                 </span>
               )}
@@ -68,7 +68,7 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, a
         </span>
         {trailing && <span className="flex min-w-0 max-w-linked-row-note shrink-0 justify-end">{trailing}</span>}
       </Link>
-      {actions && <span className="flex shrink-0 pe-linked-row-x">{actions}</span>}
+      {actions && <span className={cn("flex shrink-0", inCard ? "pe-card" : "pe-linked-row-x")}>{actions}</span>}
     </li>
   );
 }

@@ -1959,12 +1959,38 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
     --row-fill: var(--muted);
 }
 [data-slot="card-row"] > a:any-link {
-    transition-property: color, background-color;
+    transition-property: color, background-color, opacity;
     transition-duration: var(--duration-quick);
     transition-timing-function: var(--ease-out);
 }
 :is([data-slot="card-row"] > a, [data-slot="add-row"]):active {
     background-color: var(--muted);
+}
+[data-slot="card-row"]:is([aria-busy="true"], [data-leaving]) > a,
+[data-slot="card-row"]:is([aria-busy="true"], [data-leaving]) [data-slot="widget-row-actions"] {
+    opacity: var(--opacity-disabled);
+}
+[data-when-first] [data-slot="linked-row-subtitle"] {
+    flex-shrink: 0;
+}
+[data-when-first] [data-slot="linked-row-note"] {
+    flex-shrink: 1;
+    max-width: none;
+}
+[data-slot="widget-row-actions"] {
+    gap: var(--spacing-rows);
+    transition: opacity var(--duration-quick) var(--ease-out);
+    @variant max-md {
+        gap: calc(var(--spacing-button-hit) - var(--spacing-control-sm));
+    }
+    & > :last-child {
+        margin-inline-end: calc(-1 * var(--button-reach));
+    }
+    & > button[data-variant][data-size][aria-disabled="true"] {
+        --button-tint: transparent;
+        color: var(--muted-foreground);
+        cursor: default;
+    }
 }
 @media (hover: none) {
     [cmdk-item][data-selected="true"]:not(:active) {

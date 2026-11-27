@@ -80,7 +80,7 @@ export function cacheRecord(queryClient: QueryClient, type: EntityType, record: 
 
 export type Created = Written<EntityRecord> & { clearedFollowUps?: readonly ClearedFollowUp[] };
 
-function typeOfSlug(slug: string): EntityType {
+export function typeOfSlug(slug: string): EntityType {
   const type = entityTypeOf(slug);
   if (!type) throw new Error(`no entity type ${slug}`);
   return type;

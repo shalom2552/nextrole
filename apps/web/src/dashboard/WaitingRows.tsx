@@ -1,9 +1,11 @@
-import { daysSince, type NoticeState } from "@nextrole/shared";
+import { daysSince, type NoticeState, type WaitingRows as WaitingAnswer } from "@nextrole/shared";
+import type { ReactNode } from "react";
 import { Loaded } from "../components/LoadError";
 import { useToday } from "../hooks/use-today";
 import { useWaitingRows } from "../interactions/api";
 import { WidgetList, WidgetRecordRow } from "./WidgetList";
 import { WidgetLoading } from "./WidgetLoading";
+import type { RowWrite } from "./WidgetRowActions";
 
 type When = (at: string, today: string) => string;
 
@@ -12,23 +14,40 @@ export const sinceWords =
   (at, today) =>
     since(daysSince(at, today));
 
-interface WaitingRowsProps {
-  state: NoticeState;
+export type WaitingRowOf<State extends NoticeState> = WaitingAnswer["states"][State]["rows"][number];
+
+interface WaitingRowsProps<State extends NoticeState> {
+  state: State;
   show: number;
   words: { loadError: string; empty: { title: string; description: string } };
   when: When;
+  actions?: (row: WaitingRowOf<State>, write: RowWrite) => ReactNode;
 }
 
-export function WaitingRows({ state, show, words, when }: WaitingRowsProps) {
+const rowKey = ({ record }: { record: { type: string; id: string } }) => `${record.type}:${record.id}`;
+
+export function WaitingRows<State extends NoticeState>({ state, show, words, when, actions }: WaitingRowsProps<State>) {
   const query = useWaitingRows();
   const today = useToday();
   return (
     <Loaded query={query} title={words.loadError} inline className="p-card" loading={<WidgetLoading />}>
-      {({ states }) => (
-        <WidgetList items={states[state].rows} total={states[state].total} show={show} empty={words.empty}>
-          {({ record, name, at, detail }) => <WidgetRecordRow key={`${record.type}:${record.id}`} record={record} title={name} detail={detail} when={when(at, today)} />}
-        </WidgetList>
-      )}
+      {({ states }) => {
+        const cut: WaitingAnswer["states"][State] = states[state];
+        return (
+          <WidgetList items={cut.rows} rowKey={rowKey} total={cut.total} show={show} empty={words.empty}>
+            {(row: WaitingRowOf<State>) => (
+              <WidgetRecordRow
+                key={rowKey(row)}
+                record={row.record}
+                title={row.name}
+                detail={row.detail}
+                when={when(row.at, today)}
+                actions={actions && ((write) => actions(row, write))}
+              />
+            )}
+          </WidgetList>
+        );
+      }}
     </Loaded>
   );
 }

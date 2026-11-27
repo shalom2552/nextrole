@@ -1,9 +1,26 @@
-import { copy, type EntityRecord, type EntityType, type EntityValues, interactionLogged, interactionType, type RecentInteractions, type WaitingRows } from "@nextrole/shared";
-import { useQuery } from "@tanstack/react-query";
+import {
+  copy,
+  type EntityRecord,
+  type EntityType,
+  type EntityValues,
+  type FollowUp,
+  type FollowUpWritten,
+  followUpField,
+  followUpsPath,
+  interactionLogged,
+  interactionType,
+  type NoticeState,
+  type RecentInteractions,
+  type WaitingRow,
+  type WaitingRows,
+  type Written,
+} from "@nextrole/shared";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { entitiesKey } from "../api/keys";
-import { type Created, cacheRecord, useKeepFollowUps } from "../entities/api";
+import { type Created, cacheRecord, typeOfSlug, useKeepFollowUps } from "../entities/api";
+import { losesTimeOrNote } from "../entities/fields/kinds";
 import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
 import { useUndoableMutation } from "../undo/undo";
 
@@ -34,6 +51,39 @@ const waitingKey = [...entitiesKey, "waiting"];
 
 export function useWaitingRows() {
   return useQueryRefetchedAtNext<WaitingRows>(waitingKey, waitingPath);
+}
+
+const sameRecord = (a: WaitingRow["record"], b: WaitingRow["record"]) => a.type === b.type && a.id === b.id;
+
+export function dropWaitingRow(queryClient: QueryClient, state: NoticeState, row: WaitingRow) {
+  queryClient.setQueryData<WaitingRows>(waitingKey, (data) => {
+    const cut = data?.states[state];
+    if (!data || !cut) return data;
+    const rows = cut.rows.filter((one) => !sameRecord(one.record, row.record));
+    if (rows.length === cut.rows.length) return data;
+    return { ...data, states: { ...data.states, [state]: { rows, total: cut.total - 1 } } };
+  });
+}
+
+export interface WaitingFollowUp {
+  row: WaitingRow;
+  followUp: FollowUp | null;
+}
+
+const losesOnRow = ({ row, followUp }: WaitingFollowUp) => losesTimeOrNote("followUp" in row ? row.followUp : null, followUp);
+
+export function useWaitingFollowUp(state: NoticeState) {
+  return useUndoableMutation({
+    mutationFn: ({ row, followUp }: WaitingFollowUp) =>
+      apiRequest<Written<FollowUpWritten[]>>(followUpsPath, { method: "PATCH", body: { records: row.records, [followUpField.key]: followUp } }),
+    undoable: losesOnRow,
+    toastLabel: (set) => (losesOnRow(set) ? undefined : null),
+    cache: (queryClient, written, { row, followUp }) => {
+      for (const { type, record } of written) cacheRecord(queryClient, typeOfSlug(type), record, { [followUpField.key]: followUp });
+      dropWaitingRow(queryClient, state, row);
+    },
+    refetch: [entitiesKey],
+  });
 }
 
 export function useLogInteraction(of: EntityType, id: string) {

@@ -1,9 +1,10 @@
-import { applicationType, contactType, copy, emptyEntityValues, type EntityRecord, organizationType, showMax, type Widget } from "@nextrole/shared";
+import { applicationType, contactType, copy, emptyEntityValues, type EntityRecord, followUpsPath, organizationType, showMax, type Widget } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { failedBecause } from "../../api/client";
 import { createQueryClient } from "../../api/query-client";
 import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
 import { waitingPath } from "../../interactions/api";
@@ -42,19 +43,21 @@ afterEach(() => {
 
 const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: followUpsDue.slug, span: 1, options });
 
-function serve(answer?: (url: string) => Response | Promise<Response> | undefined) {
-  const fetch = vi.fn(async (url: string, init?: RequestInit) => (url === waitingPath ? answer?.(url) : undefined) ?? api.fetch(url, init));
+type Answer = (url: string) => Response | Promise<Response> | undefined;
+
+function serve(answer?: Answer, write?: Answer) {
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => (url === waitingPath ? answer?.(url) : url === followUpsPath ? write?.(url) : undefined) ?? api.fetch(url, init));
   vi.stubGlobal("fetch", fetch);
   return () => fetch.mock.calls.filter(([url]) => url === waitingPath).length;
 }
 
-function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[], answer?: (url: string) => Response | Promise<Response> | undefined) {
+function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[], answer?: Answer, write?: Answer) {
   api = fakeEntitiesApi({
     records: { contacts: [], organizations: [acme], applications: [], interactions: [], ...records },
     fallback: answerEmpty,
     dashboard: { preset: "threeEven", widgets },
   });
-  const reads = serve(answer);
+  const reads = serve(answer, write);
   const component = () => (
     <>
       {widgets.map((one) => (
@@ -253,4 +256,108 @@ test("a Follow-Up shows once its time comes, with no reload", async () => {
 
   expect(await within(box).findByText("Noa Cohen")).toBeDefined();
   expect(within(box).getByText(due.dueToday)).toBeDefined();
+});
+
+const doneButton = (box: HTMLElement, name: string) => within(box).getByRole("button", { name: words.done.label(name) });
+const rowOf = (box: HTMLElement, name: string) => within(box).getByRole("link", { name: new RegExp(name) }).closest("li") as HTMLElement;
+const held = () => new Promise<Response>(() => {});
+
+test("each row has a Done button after its link, so Tab reaches the link and then the button", async () => {
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5)))] }, [widget(1)]);
+  const box = await region();
+  await within(box).findByText("Maya Collins");
+
+  const row = rowOf(box, "Maya Collins");
+  expect([...row.querySelectorAll("a, button")]).toEqual([within(row).getByRole("link"), doneButton(box, "Maya Collins")]);
+  expect(doneButton(box, "Maya Collins").closest("a")).toBeNull();
+});
+
+test("Done clears the row's Follow-Up in one write, the row leaves at once, the next row takes its place, and the count is the server's total less one", async () => {
+  const rows = Array.from({ length: 7 }, (_, i) => ({
+    record: { type: "contacts", id: testId(i + 1) },
+    records: [{ type: "contacts", id: testId(i + 1) }],
+    name: `Contact ${i + 1}`,
+    at: at(-(10 - i)),
+    detail: null,
+    followUp: { at: at(-(10 - i)), timed: false, note: null },
+  }));
+  let reads = 0;
+  renderWidgets({}, [widget(1)], () => {
+    reads += 1;
+    return reads === 1 ? Response.json({ ...noWaiting, states: { ...noWaiting.states, followUpDue: { rows, total: 40 } } }) : held();
+  });
+  const box = await region();
+  await within(box).findByText(copy.dashboard.more(5, 40));
+
+  fireEvent.click(doneButton(box, "Contact 1"));
+
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Contact 2", "Contact 3", "Contact 4", "Contact 5", "Contact 6"]));
+  expect(within(box).getByText(copy.dashboard.more(5, 39))).toBeDefined();
+  expect(api.writes).toEqual([{ method: "PATCH", url: followUpsPath, body: { records: [{ type: "contacts", id: testId(1) }], followUp: null } }]);
+});
+
+test("focus on a leaving row's Done moves to Done on the next row, else the previous, else the Widget body", async () => {
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5))), contact(2, "Daniel Ross", followUp(at(-4))), contact(3, "Noa Cohen", followUp(at(-3)))] }, [widget(1)]);
+  const box = await region();
+  await within(box).findByText("Noa Cohen");
+
+  doneButton(box, "Daniel Ross").focus();
+  fireEvent.click(doneButton(box, "Daniel Ross"));
+  await waitFor(() => expect(document.activeElement).toBe(doneButton(box, "Noa Cohen")));
+
+  fireEvent.click(doneButton(box, "Noa Cohen"));
+  await waitFor(() => expect(document.activeElement).toBe(doneButton(box, "Maya Collins")));
+
+  fireEvent.click(doneButton(box, "Maya Collins"));
+  expect(await within(box).findByText(words.empty.title)).toBeDefined();
+  expect(document.activeElement).toBe(box.querySelector("[data-slot=widget-body]"));
+});
+
+test("in flight the row is busy and its Done is aria-disabled, a second press sends nothing, and the link still opens the record", async () => {
+  let sent = 0;
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5)))] }, [widget(1)], undefined, () => {
+    sent += 1;
+    return held();
+  });
+  const box = await region();
+  await within(box).findByText("Maya Collins");
+
+  fireEvent.click(doneButton(box, "Maya Collins"));
+  fireEvent.click(doneButton(box, "Maya Collins"));
+
+  const row = rowOf(box, "Maya Collins");
+  await waitFor(() => expect(row.getAttribute("aria-busy")).toBe("true"));
+  expect(doneButton(box, "Maya Collins").getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(doneButton(box, "Maya Collins"));
+  expect(sent).toBe(1);
+  expect(within(row).getByRole("link").getAttribute("href")).toBe(`/contacts/${testId(1)}`);
+});
+
+test("a failed Done leaves the row as it was and says what failed", async () => {
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5)))] }, [widget(1)], undefined, () =>
+    Response.json({ message: copy.common.unexpectedError }, { status: 500 }),
+  );
+  const box = await region();
+  await within(box).findByText("Maya Collins");
+
+  fireEvent.click(doneButton(box, "Maya Collins"));
+
+  expect(await screen.findByText(failedBecause(words.done.error, copy.common.unexpectedError))).toBeDefined();
+  const row = rowOf(box, "Maya Collins");
+  expect(row.hasAttribute("aria-busy")).toBe(false);
+  expect(doneButton(box, "Maya Collins").hasAttribute("aria-disabled")).toBe(false);
+});
+
+test("Done toasts with Undo only where the record page's clear would: a lost time or note", async () => {
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5), "Send her the updated resume.")), contact(2, "Daniel Ross", followUp(localMidnight(0), null, false))] }, [widget(1)]);
+  const box = await region();
+  await within(box).findByText("Daniel Ross");
+
+  fireEvent.click(doneButton(box, "Daniel Ross"));
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Maya Collins"]));
+  expect(screen.queryByRole("button", { name: copy.app.undo.button })).toBeNull();
+
+  fireEvent.click(doneButton(box, "Maya Collins"));
+  expect(await screen.findByRole("button", { name: copy.app.undo.button })).toBeDefined();
+  expect(api.writes).toHaveLength(2);
 });
