@@ -1,4 +1,4 @@
-import { copy, type EntityRecord } from "@nextrole/shared";
+import { copy, type EntityRecord, interactionName, recentInteractionsMax } from "@nextrole/shared";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { contacts, interactions, organizations } from "../db/schema.js";
@@ -102,6 +102,44 @@ test("a timeline of a record that does not exist is 404 with the type's message"
   expect((await request("GET", "/api/entities/interactions/0190a1b2-0000-7000-8000-000000000001/interactions")).statusCode).toBe(404);
 });
 
+async function recent(): Promise<EntityRecord[]> {
+  const response = await request("GET", "/api/interactions/recent");
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json();
+}
+
+test("recent Interactions are the ones that happened, across records, newest first and ties in id order, as full records", async () => {
+  const [lena, amit] = [await contact("Lena Hartmann"), await contact("Amit Levi")];
+  const backend = await application(await organization("Acme"));
+  const older = await interaction({ contacts: [lena], occurredAt: past(1) });
+  const [tieA, tieB] = [await interaction({ kind: "call", contacts: [amit], occurredAt: past(5) }), await interaction({ applications: [backend], occurredAt: past(5) })];
+  await interaction({ kind: "meeting", contacts: [lena], occurredAt: planned });
+  const newest = await interaction({ contacts: [lena, amit], applications: [backend], occurredAt: past(9) });
+
+  const found = await recent();
+
+  expect(ids(found)).toEqual([newest.id, ...[tieA.id, tieB.id].toSorted(), older.id]);
+  expect(found[0]).toEqual((await request("GET", `/api/entities/interactions/${newest.id}`)).json());
+  expect(found[0]?.values.applications).toEqual([backend]);
+  const name = interactionName(found[0] as EntityRecord);
+  expect(name).toContain("Lena Hartmann");
+  expect(name).toContain("Amit Levi");
+});
+
+test("recent Interactions hold at most the shared maximum, the newest ones", async () => {
+  const lena = await contact("Lena Hartmann");
+  const made: EntityRecord[] = [];
+  for (let day = 1; day <= recentInteractionsMax + 2; day++) made.push(await interaction({ contacts: [lena], occurredAt: past(day) }));
+
+  expect(ids(await recent())).toEqual(ids(made.toReversed().slice(0, recentInteractionsMax)));
+});
+
+test("with no Interactions, or only planned ones, recent Interactions are empty", async () => {
+  expect(await recent()).toEqual([]);
+  await interaction({ contacts: [await contact("Lena Hartmann")], occurredAt: planned });
+  expect(await recent()).toEqual([]);
+});
+
 test("Last Contact is the latest past Interaction of a Contact or an Application, on the list and on one record", async () => {
   const lena = await contact("Lena Hartmann");
   const acme = await organization("Acme");
@@ -144,7 +182,7 @@ async function statements(run: () => Promise<{ statusCode: number }>): Promise<n
   }
 }
 
-test("timelines and lists with Last Contact take the same statements for one record as for several", async () => {
+test("timelines, recent Interactions and lists with Last Contact take the same statements for one record as for several", async () => {
   const acme = await organization("Acme");
   const backend = await application(acme);
   const lena = await contact("Lena Hartmann");
@@ -155,6 +193,7 @@ test("timelines and lists with Last Contact take the same statements for one rec
     contact: () => request("GET", `/api/entities/contacts/${lena}`),
     contactTimeline: () => request("GET", `/api/entities/contacts/${lena}/interactions`),
     organizationTimeline: () => request("GET", `/api/entities/organizations/${acme}/interactions`),
+    recent: () => request("GET", "/api/interactions/recent"),
   };
   const count = async () => {
     const counted: Record<string, number> = {};

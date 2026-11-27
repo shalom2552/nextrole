@@ -128,6 +128,7 @@ await measure("GET /api/entities/applications/:id/stage-history", "longest histo
 await measure("GET /api/entities/contacts/:id/interactions", "most Interactions", get(`/api/entities/contacts/${picks.timelineContact}/interactions`));
 await measure("GET /api/entities/organizations/:id/interactions", "most Interactions", get(`/api/entities/organizations/${picks.timelineOrg}/interactions`));
 await measure("GET /api/entities/applications/:id/interactions", "most Interactions", get(`/api/entities/applications/${picks.timelineApp}/interactions`));
+await measure("GET /api/interactions/recent", "", get("/api/interactions/recent"));
 await measure("GET /api/entities/:slug/:id", "contact with most Interactions (Last Contact)", get(`/api/entities/contacts/${picks.timelineContact}`));
 await measure("GET /api/links/contact-organizations", "organization with most applications", get(`/api/links/contact-organizations?organization=${picks.bigOrg}`));
 await measure("GET /api/links/contact-organizations", "contact", get(`/api/links/contact-organizations?contact=${contact.id}`));

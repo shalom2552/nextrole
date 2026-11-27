@@ -60,6 +60,7 @@ import {
   notificationList,
   sameNotification,
   readFollowUp,
+  recentInteractionsMax,
   settingDefaults,
   type StoredDashboard,
   subjectName,
@@ -72,7 +73,7 @@ import {
 import { type Mock, vi } from "vitest";
 import { dashboardPath } from "../dashboard/api";
 import { type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
-import { waitingPath } from "../interactions/api";
+import { newestFirst as newestInteractionFirst, recentInteractionsPath, waitingPath } from "../interactions/api";
 import { testId } from "../option-lists/fake-api";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -284,6 +285,7 @@ export function fakeEntitiesApi({
     if (url.startsWith("/api/notifications")) return notificationsRoute(api, url, init);
     if (url === dashboardPath) return api.dashboard.fetch(url, init);
     if (url === waitingPath) return Response.json(notificationFactsIn(api, new Date()).waiting);
+    if (url === recentInteractionsPath) return recentInteractionsRoute(api);
     const linked = [link, ...registeredLinks].find((candidate) => candidate.slug === url.match(/^\/api\/links\/([^/?]+)/)?.[1]);
     if (linked) {
       return linkRoute(api, stores.get(linked.slug) as LinkStore, linked, url, init, () => nextId++, nextChangeId);
@@ -447,8 +449,16 @@ function timelineRoute(world: RecordsAndLists, slug: string, id: string): Respon
   }
   const linked = (record: EntityRecord) =>
     links.some((field) => field.kind === "relation" && Array.isArray(record.values[field.key]) && (record.values[field.key] as string[]).some((target) => targets.has(`${field.target}:${target}`)));
-  const at = (record: EntityRecord) => String(record.values.occurredAt);
-  const found = (world.records.interactions ?? []).filter(linked).sort((a, b) => (at(a) === at(b) ? (a.id < b.id ? -1 : 1) : at(a) > at(b) ? -1 : 1));
+  const found = (world.records.interactions ?? []).filter(linked).toSorted(newestInteractionFirst);
+  return Response.json(found.map((record) => withRelated(record, world, interactionType)));
+}
+
+function recentInteractionsRoute(world: RecordsAndLists): Response {
+  const now = new Date();
+  const found = (world.records.interactions ?? [])
+    .filter((record) => hasHappened(String(record.values.occurredAt), now))
+    .toSorted(newestInteractionFirst)
+    .slice(0, recentInteractionsMax);
   return Response.json(found.map((record) => withRelated(record, world, interactionType)));
 }
 

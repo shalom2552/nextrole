@@ -8,10 +8,8 @@ import {
   hasDirection,
   type InteractionDirection,
   type InteractionKind,
-  interactionName,
   interactionType,
   type Option,
-  richTextFirstLine,
 } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRightIcon, ArrowRightLeftIcon, PlusIcon } from "lucide-react";
@@ -27,14 +25,13 @@ import { TitledCard } from "../components/TitledCard";
 import { recordKey } from "../entities/api";
 import { EntityInlineField, type SaveField, useSaveEntityField } from "../entities/EntityInlineField";
 import { followUpText } from "../entities/fields/cells";
-import { formatInstant } from "../entities/fields/day";
 import { newLabel, newPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { useToday } from "../hooks/use-today";
-import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { useListDefinition, useOptionList } from "../option-lists/api";
 import { useLogInteraction, useTimeline } from "./api";
+import { InteractionRow, mediumList } from "./InteractionRow";
 import { interactionIcon } from "./look";
 import { type RowPlace, samePlace, type TimelineItem, TimelineRows } from "./TimelineRows";
 
@@ -49,14 +46,6 @@ function linkKeyTo(of: EntityType): string {
   if (!field) throw new Error(`no interaction link to ${of.slug}`);
   return field.key;
 }
-
-function mediumListOf(): string {
-  const field = interactionType.fields.find((candidate) => candidate.key === "medium");
-  if (field?.kind !== "singleOption") throw new Error("no interaction medium list");
-  return field.list;
-}
-
-const mediumList = mediumListOf();
 
 const pad = "px-card py-card";
 
@@ -163,20 +152,12 @@ interface TimelineRowProps {
 }
 
 const TimelineRow = memo(function TimelineRow({ record, pageId, options, phone, place: { index, position, total, measure } }: TimelineRowProps) {
-  const { values } = record;
-  const medium = options?.find((option) => option.id === values.medium)?.name;
-  const date = formatInstant(String(values.occurredAt));
   return (
-    <LinkedRecordRow
-      type={interactionType}
-      id={record.id}
-      title={interactionName(record, pageId)}
-      subtitle={phone ? date : richTextFirstLine(values.notes) || undefined}
-      note={medium}
-      twoLines
-      icon={interactionIcon(values.kind, values.direction)}
-      trailing={phone ? undefined : <span className="truncate text-caption text-muted-foreground">{date}</span>}
-      inCard
+    <InteractionRow
+      record={record}
+      leaveOut={pageId}
+      options={options}
+      phone={phone}
       ref={measure}
       item={{ "data-index": index, "aria-setsize": total, "aria-posinset": position } as ComponentProps<"li">}
     />

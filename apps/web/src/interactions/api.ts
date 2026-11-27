@@ -20,6 +20,12 @@ export function useTimeline(of: EntityType, id: string) {
   });
 }
 
+export const recentInteractionsPath = "/api/interactions/recent";
+
+export function useRecentInteractions() {
+  return useQuery({ queryKey: [...entitiesKey, interactionType.slug, "recent"], queryFn: () => apiRequest<EntityRecord[]>(recentInteractionsPath) });
+}
+
 export const waitingPath = "/api/waiting";
 
 const waitingKey = [...entitiesKey, "waiting"];

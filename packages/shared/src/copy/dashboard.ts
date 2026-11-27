@@ -78,6 +78,13 @@ export const dashboard = {
       empty: { title: lists.empty.none(application.title.many), description: lists.empty.noneBody(application.title.many) },
       loadError: common.loadError(application.title.many),
     },
+    recentInteractions: {
+      title: `Recent ${interaction.title.many}`,
+      description: `The latest ${interaction.sentence.many} that happened, newest first.`,
+      shown: (n: number) => count(n, interaction.title),
+      empty: { title: lists.empty.none(interaction.title.many), description: `${interaction.title.many} you log show here.` },
+      loadError: common.loadError(interaction.title.many),
+    },
   },
 
   show: "Show",

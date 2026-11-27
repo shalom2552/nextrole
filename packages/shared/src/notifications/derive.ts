@@ -97,8 +97,9 @@ export function notificationOpens(notification: DerivedNotification): { to: stri
   return kindOf(notification.kind)?.opens(notification) ?? null;
 }
 
+export const momentWords = (at: string, today: string) => dayWords(at, today, { ...copy.app.notifications.when, today: formatTime(at) });
+
 export function notificationWhen(notification: DerivedNotification, { today }: WordsContext): string {
-  const { when } = copy.app.notifications;
-  const moment = !kindOf(notification.kind)?.dayOnly?.(notification);
-  return dayWords(notification.at, today, { ...when, today: moment ? formatTime(notification.at) : when.today });
+  const dayOnly = kindOf(notification.kind)?.dayOnly?.(notification);
+  return dayOnly ? dayWords(notification.at, today, copy.app.notifications.when) : momentWords(notification.at, today);
 }
