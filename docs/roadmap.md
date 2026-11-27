@@ -57,7 +57,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #75 Notifications inbox and reminder settings
 - [x] #98 Color switch for option lists
 - [x] #97 Filter and group by relation fields
-- [ ] #68 Dashboard layout and Widget base
+- [x] #68 Dashboard layout and Widget base
 - [ ] #23 Dashboard v1
 - [ ] #69 Sticky note Widget
 - [ ] #70 Saved view Widget

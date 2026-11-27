@@ -29,7 +29,10 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Block**: a timed slot with a focus ("Outreach 09:00-10:00"). _Avoid_: Time block, Slot.
 **Target**: a count a Block aims for. _Avoid_: Goal, Quota.
 **Task**: a to-do on a day or in a Block. _Avoid_: Todo.
+**Dashboard**: the home page at `/`, Widgets in a grid the user arranges in edit mode (Edit Dashboard). _Avoid_: Home, Overview.
 **Widget**: one Dashboard tile. _Avoid_: Card, Panel.
+**Layout preset**: one of the fixed column sets of the Dashboard, picked in the Dashboard Layout menu ("Wide Center"); `preset` in code.
+**Dashboard layout**: the layout preset plus the Widgets' order, widths and settings. "Layout" names only this, never a View type.
 **Archived**: hidden by default, never deleted, restorable. _Avoid_: Deleted, Closed.
 **Document**: a file in the Docs library, with versions. _Avoid_: Attachment, File.
 **CV**: a Document of kind CV. _Avoid_: Resume.

@@ -116,3 +116,14 @@ What is in force and why. How it is built: the code and docs/agents/development.
 - Ctrl+Z runs that toast's Undo only while the toast shows (`outsideJournal` in `undo.tsx`): otherwise it undid an unrelated record right after a dismiss. (user)
 - State is keyed by Notification and cause, so a dismissed one returns only when its cause changes. (user)
 - Rejected: stored Notification rows written by a timer, because they must be kept in step with every record change.
+
+## D83 The Dashboard is one row: a layout preset and an ordered list of Widgets as JSON
+- Why: the layout follows the user between phone and desktop and undoes like any change; the user approved this shape. (user)
+- No row means the default layout (`defaultDashboard`); Reset deletes the row.
+- Each edit is applied on the server (`applyEdit`) as one undo step (D15); one that changes nothing writes nothing.
+- A Widget's stored width is what was asked (1 to 3): clamping to the columns shown and filling a row happen only when drawing (`drawnSpans`), so a Large Widget is Large again on a wider screen.
+- An unreadable entry or a kind with no file stays stored and is left off the screen, as in D73.
+- The grid flows: order plus a width of Small, Medium or Large, with the columns set by the preset. (user)
+- Rejected: a row per Widget, because a move rewrites many rows and gains nothing for one user.
+- Rejected: a JSON setting, because settings are typed columns (D19); browser storage, because it neither follows the user between phone and desktop nor undoes.
+- Rejected: free placement (react-grid-layout), because it adds a dependency with fixed row heights, its own drag and weak keyboard support.

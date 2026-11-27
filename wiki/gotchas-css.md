@@ -8,6 +8,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 
 - Tailwind's `@theme` drops a variant's value for a name it does not own, so the phone `--text-sm` sits in a plain `:root` block.
 - The ghost button's color is unlayered and beats a class: an accent or radius on one needs `!`.
+- `[data-slot=card]`'s border is unlayered too, so a Tailwind border class on a card loses: the Widget edit border is a rule on `data-editing`.
 - A Radix trigger replaces a button's `data-slot`, so the button look keys on `data-variant` and `data-size`.
 - `Field` spreads props last, so a `data-slot` passed to it replaces its own: use another `data-*` hook.
 - vaul and Sonner inject styles after the app's, so overrides repeat their attributes and stay unlayered.

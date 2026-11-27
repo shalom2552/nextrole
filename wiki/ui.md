@@ -21,6 +21,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 ## Editing
 
 - Press the thing to edit it: a value saves in place. No edit mode, no Save button, no "Edit X" button. (user)
+- Exception, from issue #68, not yet confirmed by the user: the Dashboard has an edit mode (Edit Dashboard); each change in it saves at once, and Done only leaves it.
 - New opens the record's full page as a draft, never a create dialog. (user)
 
 ## Containers
@@ -40,6 +41,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - A "+N" in a row is not a control: the row is a link.
 - Options show as plain text unless the list's Color switch is on (Stages always); color shows as a dot. (user)
 - Rows reorder by drag, with no up and down buttons. (user)
+- Exception, from issue #68: Widgets move by mouse drag and by arrow buttons; the arrows are the keyboard and touch path.
 - A list never filters by something its editor is not showing.
 
 ## Look
@@ -60,12 +62,10 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - Text inputs take `nativeInput` and a scoped `inputName`, never per field, so autofill stays off. (user)
 - Every visual value is a token in `apps/web/src/index.css`; colors a user picks come from Colors. (user)
 - A new area that scrolls gets its own attribute in `page-scroller.ts`.
-- Pickers: `PickerSurface` and the `PickerMenu` parts. Swapped views with Back: `SubViews`.
-- A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`.
-- Today's local day: `useToday`; the clock by the minute: `useMinuteClock`.
-- Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`.
+- Pickers: `PickerSurface` and the `PickerMenu` parts. Swapped views with Back: `SubViews`. A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`.
+- Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
-- Built once, by its issue: generic link display (#28), Dashboard Widget base (#68), Calendar component (#29).
+- Dashboard Widgets: a kind file in `dashboard/kinds/`, framed by `WidgetFrame` (development.md "Dashboard"). Built once, by its issue: generic link display (#28), Calendar component (#29).
 
 ## Self-check
 
