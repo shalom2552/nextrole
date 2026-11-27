@@ -1,7 +1,9 @@
 import {
   asSaved,
   type BuiltInView,
+  builtInSaved,
   builtInViews,
+  builtInWith,
   defaultListState,
   type EntityType,
   isSameSetting,
@@ -56,8 +58,6 @@ function readParam<K extends keyof ListState>(key: K, value: unknown) {
   return readListSetting(key, key === "search" ? searchParam(value) : value);
 }
 
-const builtInSaved: readonly (keyof ListState)[] = ["filters", "sort", "hiddenColumns", "hideEmpty", "cardFields"];
-
 const builtInEditable: readonly (keyof ListState)[] = ["search", ...builtInSaved];
 
 const editableKeys = (builtIn: BuiltInView | null) => (builtIn ? builtInEditable : listStateKeys);
@@ -83,12 +83,6 @@ interface Read {
   base: ListState | null;
   live: ListState;
   gone: boolean;
-}
-
-function builtInWith(builtIn: BuiltInView, stored: ListState): ListState {
-  const next: Record<string, unknown> = { ...builtIn.state };
-  for (const key of builtInSaved) next[key] = stored[key];
-  return next as unknown as ListState;
 }
 
 function readBuiltIn(search: Search, views: readonly SavedView[] | undefined, builtIn: BuiltInView): Read {

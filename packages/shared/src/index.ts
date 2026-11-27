@@ -23,6 +23,7 @@ export * from "./lists/apply.js";
 export * from "./lists/built-in-views.js";
 export * from "./lists/cards.js";
 export * from "./lists/columns.js";
+export * from "./lists/cut.js";
 export * from "./lists/fields.js";
 export * from "./lists/filters.js";
 export { groupKeyOf, type ListGroup, noneGroupKey } from "./lists/groups.js";

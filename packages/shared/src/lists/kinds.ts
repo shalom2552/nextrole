@@ -20,6 +20,7 @@ export interface ListContext {
   options: (list: OptionListRef) => readonly Option[];
   linked: (field: string) => readonly FilterChoice[];
   pending?: (field: string) => ReadonlySet<string>;
+  timeZone?: string;
 }
 
 export interface ChosenRecords {
@@ -29,7 +30,7 @@ export interface ChosenRecords {
 
 export interface ListGrouping {
   groups: (context: ListContext, records: readonly EntityRecord[], sorted: SortDirection | null) => { key: string; label: string; color?: GroupColor }[];
-  keysOf: (record: EntityRecord) => readonly string[];
+  keysOf: (record: EntityRecord, context: ListContext) => readonly string[];
   noneLabel: string;
   dropValue: ((key: string | null) => unknown) | null;
   byTime?: true;
@@ -154,7 +155,7 @@ const byRecord = (field: FieldOfKind<"relation">): ListGrouping => ({
   dropValue: null,
 });
 
-const monthOf = (value: unknown) => localDay(value)?.slice(0, 7) ?? null;
+const monthOf = (value: unknown, context: ListContext) => localDay(value, context.timeZone)?.slice(0, 7) ?? null;
 
 const monthLabel = (month: string) => {
   const [year, index] = month.split("-").map(Number) as [number, number];
@@ -162,12 +163,12 @@ const monthLabel = (month: string) => {
 };
 
 export const byMonth = (noneLabel: string, read: (record: EntityRecord) => unknown): ListGrouping => ({
-  groups: (_context, records, sorted) =>
-    [...new Set(records.flatMap((record) => monthOf(read(record)) ?? []))]
+  groups: (context, records, sorted) =>
+    [...new Set(records.flatMap((record) => monthOf(read(record), context) ?? []))]
       .toSorted((a, b) => (a < b === (sorted === "asc") ? -1 : 1))
       .map((key) => ({ key, label: monthLabel(key) })),
-  keysOf: (record) => {
-    const month = monthOf(read(record));
+  keysOf: (record, context) => {
+    const month = monthOf(read(record), context);
     return month ? [month] : [];
   },
   noneLabel,

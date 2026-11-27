@@ -83,7 +83,7 @@ function sorted(records: readonly EntityRecord[], sort: ListSort, fields: readon
 
 function filtered(records: readonly EntityRecord[], filters: readonly ListFilter[], fields: readonly ListField[], context: ListContext, today: string) {
   if (filters.length === 0) return records;
-  const tests = filters.map((filter) => ({ matches: filterMatcher(filter, today), read: fields.find((field) => field.key === filter.field)?.filterValue }));
+  const tests = filters.map((filter) => ({ matches: filterMatcher(filter, today, context.timeZone), read: fields.find((field) => field.key === filter.field)?.filterValue }));
   return records.filter((record) => tests.every(({ matches, read }) => matches(read?.(record, context))));
 }
 

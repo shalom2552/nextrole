@@ -6,6 +6,7 @@ import { entityTypeOf } from "../registry.js";
 import { server } from "../copy/server.js";
 import { defaultListState, type ListState, listStateKeys, parseListState, readListSetting } from "./state.js";
 import { lists } from "../copy/lists.js";
+import { builtInViews, builtInWith } from "./built-in-views.js";
 
 export interface SavedView {
   id: string;
@@ -88,4 +89,9 @@ export function readStoredState(input: unknown, type: EntityType): ListState {
     if (read.ok) state[key] = read.value;
   }
   return state as unknown as ListState;
+}
+
+export function viewState(view: Pick<SavedView, "entityType" | "key" | "state">): ListState {
+  const builtIn = view.key === null ? undefined : builtInViews.find((one) => one.entityType === view.entityType && one.key === view.key);
+  return builtIn ? builtInWith(builtIn, view.state) : view.state;
 }

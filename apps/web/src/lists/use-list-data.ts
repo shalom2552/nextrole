@@ -9,6 +9,7 @@ import {
   type Option,
   type OptionListRef,
   optionListDefinition,
+  optionListRefsOf,
   type ResolvedEntityType,
   userListDefinition,
 } from "@nextrole/shared";
@@ -28,11 +29,6 @@ export interface ListData {
 
 const noOptions: readonly Option[] = [];
 
-function listRefsOf(type: ResolvedEntityType): OptionListRef[] {
-  const refs = type.fields.flatMap((field) => (field.kind === "singleOption" || field.kind === "multiOption" ? [field.list] : []));
-  return [...new Set(refs)];
-}
-
 function useListOptions(refs: readonly OptionListRef[], lists: readonly (readonly Option[] | undefined)[]): ListContext["options"] {
   const loaded = useSameItems(lists);
   return useMemo(() => {
@@ -48,7 +44,7 @@ export type ListShape = Pick<ListData, "type" | "fields">;
 export function useListData(builtIn: EntityType): LoadingQuery<ListData> & { shape: ListShape | undefined } {
   const { type, fields: definitions } = useResolvedType(builtIn);
   const records = useEntityList(builtIn);
-  const refs = useMemo(() => listRefsOf(type), [type]);
+  const refs = useMemo(() => optionListRefsOf(type), [type]);
   const listDefinitions = useMemo(
     () => refs.map((ref) => (isBuiltInList(ref) ? optionListDefinition(ref) : userListDefinition({ id: ref, title: "", colored: false }))),
     [refs],

@@ -45,6 +45,7 @@ import { settingsRoutes } from "./settings/routes.js";
 import { createSettingsStore } from "./settings/store.js";
 import { stageHistoryRoutes } from "./stage-history/routes.js";
 import { createStageHistoryStore } from "./stage-history/store.js";
+import { viewCutRoutes } from "./views/cut.js";
 import { viewRoutes } from "./views/routes.js";
 import { createViewStore, viewViolations } from "./views/store.js";
 
@@ -114,11 +115,13 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   const links = parts.links.map(({ link, table }) => createLinkStore(link, table, entities, { lists: apiOptionListParts }));
 
   app.register(customFieldRoutes(database.db, customFields, userLists, journal));
-  app.register(viewRoutes(database.db, createViewStore(), journal));
+  const views = createViewStore();
+  app.register(viewRoutes(database.db, views, journal));
   app.register(dashboardRoutes(database.db, createDashboardStore(), journal));
   app.register(optionListRoutes(database.db, optionLists, userLists, journal));
   const clearFollowUps = clearFollowUpsOnLog(parts.entities, registrationOf(parts.entities, interactionType.slug), now);
   app.register(entityRoutes(database.db, entities, journal, { [interactionType.slug]: clearFollowUps }));
+  app.register(viewCutRoutes(database.db, { views, stores: entities, registrations: parts.entities, now }));
   app.register(stageHistoryRoutes(database.db, stageHistory, registrationOf(entities, applicationType.slug), journal));
   app.register(timelineRoutes(database.db, parts.entities, entities));
   app.register(recentInteractionRoutes(database.db, parts.entities, entities, now));

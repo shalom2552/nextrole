@@ -56,6 +56,8 @@ export const server = {
     noChangeError: "Say what to change.",
   },
 
+  views: { todayError: "Name today as a date (YYYY-MM-DD)." },
+
   mentions: { toError: `Name the ${record.sentence.one} by its ID to list its mentions.` },
 
   optionLists: {

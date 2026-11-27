@@ -270,6 +270,21 @@ describe("a date", () => {
     expect(byMonth(rows, { group: "met" })).toEqual([...months, { key: null, label: copy.lists.state.noValue("met"), names: ["Never"] }]);
   });
 
+  test.each([
+    ["America/New_York", ["2026-01", "2025-12", "2025-12"]],
+    ["Asia/Tokyo", ["2026-01", "2026-01", "2026-01"]],
+  ])("groups a date and time by its month in the list's time zone (%s), not the zone the code runs in", (timeZone, months) => {
+    vi.stubEnv("TZ", "UTC");
+    const rows = [
+      record("Early", { met: "2025-12-31T20:00:00.000Z" }),
+      record("Edge", { met: "2026-01-01T03:00:00.000Z" }),
+      record("Late", { met: "2026-01-01T12:00:00.000Z" }),
+    ];
+    const groups = applyListState(rows, { ...state({}), group: "met" }, dated, { ...context, timeZone }, today).groups;
+    const monthOf = (name: string) => groups.find((group) => group.rows.some((row) => row.values.name === name))?.key;
+    expect(["Late", "Edge", "Early"].map(monthOf)).toEqual(months);
+  });
+
   test("groups the computed Applied and Last Contact by month; Applied's no-date group reads as on the record", () => {
     vi.stubEnv("TZ", "UTC");
     const applications = listFieldsOf(resolveEntityType(applicationType, []));

@@ -3,6 +3,7 @@ import { isRequiredField } from "../entity-types.js";
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
 import { waitingStates } from "../fixed-lists.js";
+import type { OptionListRef } from "../option-lists/registry.js";
 import type { FilterType } from "./filters.js";
 import { byMonth, type FilterChoice, type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
 import type { ListSort, SortDirection } from "./state.js";
@@ -106,6 +107,11 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
     ...(field.key === opens?.field && { opensOn: opens.direction }),
     ...(field.key === board && { boardDefault: true as const }),
   }));
+}
+
+export function optionListRefsOf(type: ResolvedEntityType): OptionListRef[] {
+  const refs = type.fields.flatMap((field) => (field.kind === "singleOption" || field.kind === "multiOption" ? [field.list] : []));
+  return [...new Set(refs)];
 }
 
 export const groupHidesColumn = (fields: readonly ListField[], group: string | null): string | null => {

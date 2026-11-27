@@ -20,7 +20,7 @@ export function groupRecords(records: readonly EntityRecord[], grouping: ListGro
   const none: EntityRecord[] = [];
   for (const record of records) {
     const into = new Set<EntityRecord[]>();
-    for (const key of grouping.keysOf(record)) {
+    for (const key of grouping.keysOf(record, context)) {
       const rows = rowsOf.get(key);
       if (rows) into.add(rows);
     }

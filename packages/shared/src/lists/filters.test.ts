@@ -6,7 +6,7 @@ import type { EntityRecord } from "../fields/entity-values.js";
 import type { Option } from "../option-lists/definition.js";
 import { applyListState, resolveListState } from "./apply.js";
 import { listFieldsOf } from "./fields.js";
-import { dayOf, type FilterOf, type ListFilter, readFilter, resolveFilterDay } from "./filters.js";
+import { dayOf, type FilterOf, type ListFilter, localDay, readFilter, resolveFilterDay } from "./filters.js";
 import { type ListContext, linkedRecordsOf, withChosen } from "./kinds.js";
 import { defaultListState, type ListState } from "./state.js";
 
@@ -190,6 +190,30 @@ test("today is the calendar day where the list is read, up to its last milliseco
   expect(dayOf(new Date("2024-03-09T14:59:59.999Z"))).toBe("2024-03-09");
   expect(dayOf(new Date("2024-03-09T15:00:00.000Z"))).toBe("2024-03-10");
   expect(dayOf(new Date("0999-12-31T12:00:00.000Z"))).toBe("0999-12-31");
+});
+
+test("given a time zone, today and an instant's day are read in that zone, whatever the zone the code runs in", () => {
+  vi.stubEnv("TZ", "Asia/Tokyo");
+  expect(dayOf(new Date("2024-03-10T04:59:59.999Z"), "America/New_York")).toBe("2024-03-09");
+  expect(dayOf(new Date("2024-03-10T05:00:00.000Z"), "America/New_York")).toBe("2024-03-10");
+  expect(dayOf(new Date("0999-12-31T12:00:00.000Z"), "UTC")).toBe("0999-12-31");
+  expect(localDay("2024-03-10T03:30:00.000Z", "America/New_York")).toBe("2024-03-09");
+  expect(localDay("2024-03-10T03:30:00.000Z", "Asia/Tokyo")).toBe("2024-03-10");
+  expect(localDay("2024-03-10", "Pacific/Honolulu")).toBe("2024-03-10");
+  expect(localDay("not a date", "UTC")).toBeNull();
+});
+
+test("a date filter reads an instant by its day in the list's time zone, not the zone the code runs in", () => {
+  const records = [record("Late call", { met: "2024-03-10T03:30:00.000Z" })];
+  const today: ListFilter = { field: "met", type: "date", op: "on", date: { days: 0 } };
+  const onIn = (day: string, timeZone: string) =>
+    applyListState(records, state([today]), fields, { ...contextOf(records), timeZone }, day).records.map((found) => found.values.name);
+  vi.stubEnv("TZ", "Asia/Tokyo");
+  expect(onIn("2024-03-09", "America/New_York")).toEqual(["Late call"]);
+  expect(onIn("2024-03-10", "America/New_York")).toEqual([]);
+  vi.stubEnv("TZ", "America/New_York");
+  expect(onIn("2024-03-10", "Asia/Tokyo")).toEqual(["Late call"]);
+  expect(onIn("2024-03-09", "Asia/Tokyo")).toEqual([]);
 });
 
 const around = [

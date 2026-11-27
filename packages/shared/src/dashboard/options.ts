@@ -2,6 +2,7 @@ import { dashboard } from "../copy/dashboard.js";
 import { isUuid } from "../ids.js";
 import { cleanText, fail, isRecord, ok, own, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText, type RichText } from "../rich-text/rich-text.js";
+import { showChoices } from "./show.js";
 
 type OptionReader = (value: unknown) => ParseResult<unknown>;
 
@@ -47,8 +48,15 @@ function noteTitle(value: unknown): ParseResult<unknown> {
   return ok(title === "" ? null : title);
 }
 
+const savedView = dashboard.kinds.savedView;
+
+const viewOf = (value: unknown): ParseResult<unknown> => (value === null || isUuid(value) ? ok(value) : fail(savedView.errors.view));
+
+const showOf = (value: unknown): ParseResult<unknown> => (showChoices.includes(value as never) ? ok(value) : fail(savedView.errors.show));
+
 export const widgetOptionReaders: Readonly<Record<string, Readonly<Record<string, OptionReader>>>> = {
   stickyNote: { text: noteText, color: noteColor, title: noteTitle },
+  savedView: { view: viewOf, show: showOf },
 };
 
 export const widgetNameOptions: Readonly<Record<string, { title: string; firstLine: string }>> = { stickyNote: { title: "title", firstLine: "text" } };

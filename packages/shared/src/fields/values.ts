@@ -64,6 +64,8 @@ function calendarDate(value: string): string | null {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? value : null;
 }
 
+export const isCalendarDay = (value: unknown): value is string => typeof value === "string" && calendarDate(value) !== null;
+
 function instant(value: string): string | null {
   const time = Date.parse(value);
   return dateTimePattern.test(value) && !Number.isNaN(time) ? new Date(time).toISOString() : null;

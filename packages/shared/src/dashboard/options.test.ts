@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { tooLong } from "../parse.js";
 import { parseWidgetOptions, stickyNoteLimits } from "./options.js";
+import { showChoices } from "./show.js";
 
 const words = copy.dashboard.kinds.stickyNote;
 const paragraph = (...content: object[]) => ({ type: "paragraph", content });
@@ -68,6 +69,25 @@ describe("a Sticky Note's title", () => {
   test("is refused when not text or too long", () => {
     expect(note({ title: 4 })).toEqual(refused(words.errors.title));
     expect(note({ title: "a".repeat(stickyNoteLimits.title + 1) })).toEqual(refused(tooLong(words.options.title, stickyNoteLimits.title)));
+  });
+});
+
+describe("a Saved View Widget's options", () => {
+  const viewWords = copy.dashboard.kinds.savedView;
+  const view = (options: Record<string, unknown>) => parseWidgetOptions("savedView", options);
+
+  test("name a view by its id, or none, and show one of the Show choices", () => {
+    expect(view({ view: color, show: 10 })).toEqual({ ok: true, value: { view: color, show: 10 } });
+    expect(view({ view: null })).toEqual({ ok: true, value: { view: null } });
+    for (const show of showChoices) expect(view({ show }).ok).toBe(true);
+  });
+
+  test.each([["pipeline"], [3], [{}]])("a view of %j is refused", (value) => {
+    expect(view({ view: value })).toEqual(refused(viewWords.errors.view));
+  });
+
+  test.each([[7], ["10"], [null]])("a Show of %j is refused", (value) => {
+    expect(view({ show: value })).toEqual(refused(viewWords.errors.show));
   });
 });
 

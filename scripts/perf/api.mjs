@@ -147,6 +147,16 @@ await measure("POST /api/notifications/state", "mark one read", (i) =>
   request("POST", "/api/notifications/state", { timeZone: "UTC", items: [{ key: firstNotification.key, cause: firstNotification.cause }], read: i % 2 === 0 }),
 );
 await measure("GET /api/views", "applications", get("/api/views?entityType=applications"));
+const savedViews = Object.fromEntries(await Promise.all(["applications", "contacts"].map(async (type) => [type, await ok("GET", `/api/views?entityType=${type}`)])));
+const cutOf = (type, find, show) => {
+  const view = savedViews[type].find(find);
+  return get(`/api/views/${view.id}/cut?show=${show}&today=${new Date().toISOString().slice(0, 10)}&timeZone=UTC`);
+};
+const named = (name) => (view) => view.name === name;
+await measure("GET /api/views/:id/cut", "applications Active, table, Show 20", cutOf("applications", named("Active"), 20));
+await measure("GET /api/views/:id/cut", "applications By stage, grouped table, Show 5", cutOf("applications", named("By stage"), 5));
+await measure("GET /api/views/:id/cut", "Pipeline, board, Show 5", cutOf("applications", (view) => view.key === "pipeline", 5));
+await measure("GET /api/views/:id/cut", "contacts Recruiters, table, Show 5", cutOf("contacts", named("Recruiters"), 5));
 await measure("GET /api/custom-fields", "all types", get("/api/custom-fields"));
 await measure("GET /api/custom-fields", "applications", get("/api/custom-fields?entityType=applications"));
 await measure("GET /api/option-lists", "user lists", get("/api/option-lists"));

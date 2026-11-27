@@ -1,16 +1,19 @@
 import { app } from "./app.js";
 import { common } from "./common.js";
-import { capitalized, count, quote } from "./format.js";
+import { showChoices } from "../dashboard/show.js";
+import { capitalized, count, list as joined, quote } from "./format.js";
 import { lists } from "./lists.js";
 import { terms } from "./terms.js";
 
-const { dashboard: place, widget, followUp, interaction, quiet, application, contact, thread } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet, application, contact, thread, view } = terms;
 
 const followUpsDue = `${followUp.title.many} Due`;
 
 const quietThreads = `${quiet.title} ${thread.title.many}`;
 
 const stickyNote = "Sticky Note";
+
+const show = "Show";
 
 const needYou = { one: "needs you", many: "need you" };
 
@@ -81,9 +84,18 @@ export const dashboard = {
         title: "Title must be text.",
       },
     },
+    savedView: {
+      title: `Saved ${view.title.one}`,
+      description: `The first rows of a saved ${view.sentence.one}, filtered and sorted as on its list.`,
+      options: { view: view.title.one, show },
+      errors: {
+        view: `${view.title.one} must be a saved ${view.sentence.one}’s ID.`,
+        show: `${show} must be ${joined(showChoices.map(String), "or")}.`,
+      },
+    },
   },
 
-  show: "Show",
+  show,
 
   more: (shown: number, total: number) => `Showing ${shown} of ${total}.`,
 

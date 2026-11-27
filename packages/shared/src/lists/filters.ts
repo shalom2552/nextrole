@@ -4,6 +4,7 @@ import { datePattern, parseFieldValue } from "../fields/values.js";
 import { isUuid } from "../ids.js";
 import { isRecord } from "../parse.js";
 import { holdsOnly, idsOf, isKey, isOneOf } from "./read.js";
+import { zonedDay } from "../zone.js";
 
 export const numberFilterOps = ["lt", "gt", "eq", "between"] as const;
 
@@ -34,7 +35,7 @@ export type FilterOf<T extends FilterType> = Extract<ListFilter, { type: T }>;
 
 interface FilterKind<T extends FilterType> {
   read: (input: Record<string, unknown>, field: string) => FilterOf<T> | null;
-  matcher: (filter: FilterOf<T>, today: string) => (value: unknown) => boolean;
+  matcher: (filter: FilterOf<T>, today: string, timeZone?: string) => (value: unknown) => boolean;
 }
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
@@ -72,7 +73,8 @@ const pad = (part: number, width = 2) => String(part).padStart(width, "0");
 
 const isoDay = (year: number, month: number, day: number) => `${pad(year, 4)}-${pad(month + 1)}-${pad(day)}`;
 
-export const dayOf = (date: Date) => isoDay(date.getFullYear(), date.getMonth(), date.getDate());
+export const dayOf = (date: Date, timeZone?: string) =>
+  timeZone === undefined ? isoDay(date.getFullYear(), date.getMonth(), date.getDate()) : zonedDay(date, timeZone);
 
 export function localInstant(day: string, hours = 0, minutes = 0, seconds = 0, ms = 0): Date {
   const [year, month, date] = day.split("-").map(Number) as [number, number, number];
@@ -90,11 +92,11 @@ export function resolveFilterDay(day: FilterDay, today: string): string {
   return isoDay(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
 }
 
-export function localDay(value: unknown): string | null {
+export function localDay(value: unknown, timeZone?: string): string | null {
   if (typeof value !== "string") return null;
   if (datePattern.test(value)) return value;
   const time = Date.parse(value);
-  return Number.isNaN(time) ? null : dayOf(new Date(time));
+  return Number.isNaN(time) ? null : dayOf(new Date(time), timeZone);
 }
 
 const dayNumber = (day: string) => {
@@ -159,10 +161,10 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
       const range = holdsOnly(input, ["field", "type", "op", "from", "to"]) ? readRange(input, readFilterDay) : null;
       return range && { field, type: "date", op, ...range };
     },
-    matcher: (filter, today) => {
+    matcher: (filter, today, timeZone) => {
       const test = dayTest(filter, today);
       return (value) => {
-        const day = localDay(value);
+        const day = localDay(value, timeZone);
         return day !== null && test(day);
       };
     },
@@ -210,6 +212,6 @@ export function readFilter(input: unknown): ListFilter | null {
   return kindOf(input.type as FilterType).read(input, input.field);
 }
 
-export function filterMatcher(filter: ListFilter, today: string): (value: unknown) => boolean {
-  return kindOf(filter.type).matcher(filter, today);
+export function filterMatcher(filter: ListFilter, today: string, timeZone?: string): (value: unknown) => boolean {
+  return kindOf(filter.type).matcher(filter, today, timeZone);
 }

@@ -1,4 +1,4 @@
-import { clockSkewMs, type EntityRecord, followUpAt, followUpField } from "@nextrole/shared";
+import { clockSkewMs, type EntityRecord, soonestFollowUp } from "@nextrole/shared";
 import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { apiRequest } from "../api/client";
@@ -6,19 +6,8 @@ import { apiRequest } from "../api/client";
 const longestTimer = 2_147_483_647;
 const settle = 1000;
 
-function nextDue(records: readonly EntityRecord[]): number | null {
-  const now = Date.now();
-  let next: number | null = null;
-  for (const record of records) {
-    const at = followUpAt(record.values[followUpField.key]);
-    const time = at === null ? Number.NaN : Date.parse(at);
-    if (time > now && (next === null || time < next)) next = time;
-  }
-  return next;
-}
-
 export function useRefetchWhenDue(records: readonly EntityRecord[] | undefined, refetch: () => unknown) {
-  const next = useMemo(() => (records ? nextDue(records) : null), [records]);
+  const next = useMemo(() => (records ? soonestFollowUp(records, Date.now()) : null), [records]);
   useRefetchAt(next, refetch);
 }
 
