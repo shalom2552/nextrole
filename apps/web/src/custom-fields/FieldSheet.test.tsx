@@ -209,7 +209,7 @@ test("on a phone the sheet hands focus back after the delete answered, and focus
 test("the wait for the sheet's focus hand-back ends after a second, and with the rows", async () => {
   const width = window.innerWidth;
   window.innerWidth = 412;
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
   try {
     await deleteWhileSheetCloses("Excitement");
     act(() => vi.advanceTimersByTime(1000));
