@@ -1,9 +1,8 @@
-import { applicationType, copy, type EntityRecord, type EntityReferences, type EntityType, emptyEntityValues, entityTypeOf, type Option, optionLists, organizationType } from "@nextrole/shared";
+import { applicationType, copy, type EntityRecord, type EntityReferences, type EntityType, emptyEntityValues, entityTypeOf, type Option, optionLists, organizationType, type CustomFieldDefinition } from "@nextrole/shared";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, vi } from "vitest";
 import { App } from "../App";
-import type { CustomFieldListing } from "../custom-fields/api";
 import { fakeCustomFieldsApi, testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
@@ -32,14 +31,14 @@ export let api: ReturnType<typeof fakeEntitiesApi>;
 export const organizationLists = () =>
   fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "organization-kinds": structuredClone(kinds), locations: structuredClone(places) });
 
-export function serve(options: Parameters<typeof fakeEntitiesApi>[0], customFields: CustomFieldListing[] = []) {
+export function serve(options: Parameters<typeof fakeEntitiesApi>[0], customFields: CustomFieldDefinition[] = []) {
   api = fakeEntitiesApi(options);
   const fields = fakeCustomFieldsApi(customFields, api.fetch);
   vi.stubGlobal("fetch", fields.fetch);
   return fields;
 }
 
-export function setup(organizations: EntityRecord[] = [acme, bootcamp], references: Record<string, Partial<EntityReferences>> = {}, customFields: CustomFieldListing[] = []) {
+export function setup(organizations: EntityRecord[] = [acme, bootcamp], references: Record<string, Partial<EntityReferences>> = {}, customFields: CustomFieldDefinition[] = []) {
   const lists = organizationLists();
   serve({ records: { organizations: structuredClone(organizations) }, fallback: fakeViewsApi([], lists.fetch).fetch, references }, [website, linkedinPage, ...customFields]);
 }

@@ -51,6 +51,9 @@ test("Organizations opens from Collections with every Organization and its main 
   expect(within(rows[1] as HTMLElement).getAllByRole("cell").map(shownText)).toEqual(["Acme", "Employer", "Tel Aviv", "acme.com"]);
   expect(within(rows[1] as HTMLElement).getByRole("link", { name: "acme.com" }).getAttribute("href")).toBe("https://acme.com");
   expect(within(rows[2] as HTMLElement).getByText("Bootcamp")).toBeDefined();
+  const urls = vi.mocked(globalThis.fetch).mock.calls.map(([url]) => String(url));
+  expect(urls).toContain("/api/custom-fields?entityType=organizations");
+  expect(urls.filter((url) => url.startsWith("/api/custom-fields/filled"))).toEqual([]);
 });
 
 test("an empty list says so", async () => {

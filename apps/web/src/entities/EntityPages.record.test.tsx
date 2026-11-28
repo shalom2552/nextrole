@@ -101,7 +101,7 @@ test("a typed value saves alone on Enter, the page bar follows the name, and no 
   expect(box(nameLabel).value).toBe("Acme Labs");
 });
 
-test("a save reads the custom fields again only when it wrote a custom value", async () => {
+test("a save, of a built-in or a custom value, reads neither the custom fields nor their filled counts again", async () => {
   await openAcme();
   const reads = { record: 0, fields: 0 };
   const served = globalThis.fetch;
@@ -116,12 +116,11 @@ test("a save reads the custom fields again only when it wrote a custom value", a
   typeInto(nameLabel, "Acme Labs");
   enter(nameLabel);
   await waitFor(() => expect(reads.record).toBe(1));
-  expect(reads.fields).toBe(0);
 
   typeInto("Website", "https://acme.io");
   enter("Website");
   await waitFor(() => expect(reads.record).toBe(2));
-  await waitFor(() => expect(reads.fields).toBe(1));
+  expect(reads.fields).toBe(0);
 });
 
 test("a value whose save went through stays shown as saved when the refetch after it fails", async () => {

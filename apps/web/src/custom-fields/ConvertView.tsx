@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DialogViewBody, useDialogView } from "../components/ResponsiveDialog";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
-import { type CustomFieldPatch, previewCustomField, useCustomFields, usePatchCustomField } from "./api";
+import { type CustomFieldPatch, previewCustomField, useCustomFields, useFilledCounts, usePatchCustomField } from "./api";
 import { CardRow } from "../components/CardRow";
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
@@ -32,6 +32,7 @@ function patchFor(kind: CustomFieldKind | null, list: ListChoice | null, target:
 export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
   const view = useDialogView();
   const fields = useCustomFields(type);
+  const filled = useFilledCounts(type).data?.[fieldId] ?? 0;
   const save = usePatchCustomField(type);
   const listId = useId();
   const [picked, setPicked] = useState<ListChoice | null>(null);
@@ -136,7 +137,7 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
           <LoadError title={copy.fields.convert.checkError} error={preview.error} onRetry={() => void preview.refetch()} inline />
         )}
         {preview.isSuccess && count === 0 && (
-          <p className="text-body">{kind === "list" && list && isNewList(list) && field.filled > 0 ? copy.fields.convert.becomeOptions : copy.fields.convert.nothingLost}</p>
+          <p className="text-body">{kind === "list" && list && isNewList(list) && filled > 0 ? copy.fields.convert.becomeOptions : copy.fields.convert.nothingLost}</p>
         )}
         {preview.isSuccess && count > 0 && (
           <>

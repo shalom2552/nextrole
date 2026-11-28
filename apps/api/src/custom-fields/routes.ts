@@ -91,7 +91,13 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
     app.get<{ Querystring: { entityType?: string } }>("/api/custom-fields", { schema: queryOf("entityType") }, async (request, reply) => {
       const { entityType } = request.query;
       if (entityType !== undefined && !entityTypeOf(entityType)) return reply.code(400).send({ message: copy.server.unknownRecordTypeError(entityType) });
-      return store.withFilled(db, await store.list(db, entityType as EntitySlug | undefined));
+      return store.list(db, entityType as EntitySlug | undefined);
+    });
+
+    app.get<{ Querystring: { entityType?: string } }>("/api/custom-fields/filled", { schema: queryOf("entityType") }, async (request, reply) => {
+      const type = entityTypeOf(request.query.entityType);
+      if (!type) return reply.code(400).send({ message: copy.server.pickRecordTypeError });
+      return store.filled(db, type.slug);
     });
 
     app.post("/api/custom-fields", async (request, reply) => {
@@ -105,7 +111,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
         const written = await journal.record(changeLabel.added(copy.terms.field, draft.label), async (tx) =>
           store.create(tx, type.slug, draft, (list) => listRef(tx, list, async () => [])),
         );
-        return { ...written, data: { ...written.data, filled: 0 } };
+        return written;
       });
     });
 
@@ -134,8 +140,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
           await store.convert(tx, current, next, timeZone, lost);
           return updated;
         });
-        const [data] = await store.withFilled(db, [written.data]);
-        return { ...written, data };
+        return written;
       });
     });
 
@@ -163,7 +168,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
         const written = await journal.record(changeLabel.changedWhole({ text: copy.changes.typeFields(type.labels), user: false }, "reordered"), (tx) =>
           store.reorder(tx, type.slug, ids as string[]),
         );
-        return { ...written, data: await store.withFilled(db, written.data) };
+        return written;
       });
     });
 

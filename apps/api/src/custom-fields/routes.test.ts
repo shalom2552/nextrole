@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
 import { customFieldDefinitions, locations, organizations, userLists } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
 
@@ -61,12 +61,13 @@ async function customOf(id: string) {
   return row as unknown as { custom: Record<string, unknown>; updatedAt: Date };
 }
 
-test("create puts a field last in its type and returns it with a zero filled count", async () => {
+test("create puts a field last in its type and returns its definition", async () => {
   const first = await create("organizations", "Headcount");
   const second = await create("organizations", "Stage", { kind: "number", min: 1 });
   const other = await create("contacts", "Nickname");
   expect([first.position, second.position, other.position]).toEqual([0, 1, 0]);
-  expect(second).toMatchObject({ entityType: "organizations", kind: "number", min: 1, max: null, showInTable: false, showOnCards: false, filled: 0 });
+  expect(second).toMatchObject({ entityType: "organizations", kind: "number", min: 1, max: null, showInTable: false, showOnCards: false });
+  expect(second).not.toHaveProperty("filled");
 });
 
 test("create is refused with errors by key", async () => {
@@ -82,24 +83,66 @@ test("a field made with a list that does not exist is refused at the list", asyn
   expect(response.json()).toEqual({ message: copy.server.fields.pickListError, errors: { list: copy.server.fields.pickListError } });
 });
 
-test("GET lists all fields or one type's, with filled counts", async () => {
+const filled = async (entityType: string) => {
+  const response = await inject("GET", `/api/custom-fields/filled?entityType=${entityType}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json() as Record<string, number>;
+};
+
+test("GET lists all fields or one type's, as definitions only", async () => {
   const size = await create("organizations", "Headcount");
   await create("contacts", "Nickname");
   await addOrganization("A", { [size.id]: "big" });
-  await addOrganization("B", { [size.id]: "" });
-  await addOrganization("C", {});
   const all = (await inject("GET", "/api/custom-fields")).json();
   expect(all).toHaveLength(2);
   const mine = (await inject("GET", "/api/custom-fields?entityType=organizations")).json();
-  expect(mine).toMatchObject([{ id: size.id, filled: 1 }]);
+  expect(mine).toMatchObject([{ id: size.id, label: "Headcount" }]);
+  expect(mine[0]).not.toHaveProperty("filled");
+});
+
+test("GET definitions takes the same statements and reads no record, however many records there are", async () => {
+  await create("organizations", "Headcount");
+  const read = () => inject("GET", "/api/custom-fields?entityType=organizations");
+  const few = await countStatements(read);
+  for (let n = 0; n < 30; n++) await addOrganization(`Org ${n}`, {});
+  expect(await countStatements(read)).toBe(few);
+  expect(few).toBe(1);
+});
+
+test("filled counts each field's records with a value, one type at a time", async () => {
+  const size = await create("organizations", "Headcount");
+  const nickname = await create("contacts", "Nickname");
+  await addOrganization("A", { [size.id]: "big" });
+  await addOrganization("B", { [size.id]: "" });
+  await addOrganization("C", {});
+  expect(await filled("organizations")).toEqual({ [size.id]: 1 });
+  expect(await filled("contacts")).toEqual({ [nickname.id]: 0 });
+  expect((await inject("GET", "/api/custom-fields/filled")).statusCode).toBe(400);
+  expect((await inject("GET", "/api/custom-fields/filled?entityType=nope")).statusCode).toBe(400);
 });
 
 test("a checkbox counts as filled only when checked", async () => {
   const remote = await create("organizations", "Remote", { kind: "checkbox" });
   await addOrganization("A", { [remote.id]: true });
   await addOrganization("B", { [remote.id]: false });
-  const [field] = (await inject("GET", "/api/custom-fields?entityType=organizations")).json();
-  expect(field).toMatchObject({ id: remote.id, filled: 1 });
+  expect(await filled("organizations")).toEqual({ [remote.id]: 1 });
+});
+
+test("list and relation values count only when they name an option or record that exists, in either shape", async () => {
+  const location = async (name: string): Promise<string> => (await inject("POST", "/api/option-lists/locations", { name })).json().data.id;
+  const haifa = await location("Haifa");
+  const acre = await location("Acre");
+  const city = await create("organizations", "City", { kind: "list", list: "locations" });
+  const cities = await create("organizations", "Cities", { kind: "list", list: "locations", several: true });
+  const parent = await create("organizations", "Parent", { kind: "relation", target: "organizations" });
+  const parents = await create("organizations", "Parents", { kind: "relation", target: "organizations", several: true });
+  const gone = "0190a1b2-0000-7000-8000-000000000001";
+  const owner = await addOrganization("Owner", {});
+  await addOrganization("Both live", { [city.id]: haifa, [cities.id]: [acre, haifa], [parent.id]: owner.id, [parents.id]: [owner.id] });
+  await addOrganization("Gone", { [city.id]: gone, [cities.id]: [gone], [parent.id]: gone, [parents.id]: [gone] });
+  await addOrganization("Mixed", { [city.id]: [gone, acre], [cities.id]: haifa, [parent.id]: [gone, owner.id], [parents.id]: owner.id });
+  await addOrganization("Empty", { [city.id]: [], [cities.id]: "not an id", [parent.id]: null, [parents.id]: [42, "Owner"] });
+  expect(await filled("organizations")).toEqual({ [city.id]: 2, [cities.id]: 2, [parent.id]: 2, [parents.id]: 2 });
 });
 
 test("patch changes label, settings, showInTable and showOnCards", async () => {
@@ -139,7 +182,8 @@ test("a kind change converts every value in one change without touching updatedA
 
   const patched = await patchAsPreviewed(size.id, { kind: "number", min: 0 });
   expect(patched.statusCode).toBe(200);
-  expect(patched.json().data).toMatchObject({ kind: "number", min: 0, max: null, filled: 1 });
+  expect(patched.json().data).toMatchObject({ kind: "number", min: 0, max: null });
+  expect(await filled("organizations")).toMatchObject({ [size.id]: 1 });
   expect(await customOf(one.id)).toMatchObject({ custom: { [size.id]: 12, [keep.id]: "x" }, updatedAt: one.updatedAt });
   expect(await customOf(two.id)).toMatchObject({ custom: {}, updatedAt: two.updatedAt });
 

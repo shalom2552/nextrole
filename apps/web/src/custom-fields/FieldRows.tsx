@@ -1,6 +1,6 @@
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
-import { copy, type EntityType, type FieldDefinition } from "@nextrole/shared";
+import { copy, type EntityType, type FieldDefinition, type CustomFieldDefinition } from "@nextrole/shared";
 import { ChevronRightIcon, Columns3Icon, GalleryVerticalEndIcon, LockIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { IconMark } from "../components/IconMark";
@@ -8,7 +8,7 @@ import { AddRow } from "../components/CardRow";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ruledRow, SortableRows, useSortableRow } from "../components/SortableRows";
-import { type CustomFieldListing, useCustomFields, useFieldsOnCards, useReorderCustomFields } from "./api";
+import { useCustomFields, useFieldsOnCards, useFilledCounts, useReorderCustomFields } from "./api";
 import { useListTitle } from "../option-lists/api";
 import { NewFieldSheet } from "./NewFieldSheet";
 import { builtInKindText, customKindText } from "./kind-labels";
@@ -17,7 +17,7 @@ import { listPart } from "../entities/fields/list-parts";
 import { ErrorText } from "../components/ErrorText";
 import { Loaded } from "../components/LoadError";
 
-export type OpenedField = FieldDefinition | CustomFieldListing;
+export type OpenedField = FieldDefinition | CustomFieldDefinition;
 
 
 const grid =
@@ -28,6 +28,7 @@ const kindText = "min-w-0 truncate text-help text-muted-foreground";
 
 export function FieldRows({ type, selected, onOpen }: { type: EntityType; selected?: string; onOpen: (field: OpenedField) => void }) {
   const list = useCustomFields(type);
+  const counts = useFilledCounts(type);
   const reorder = useReorderCustomFields(type);
   const onCards = useFieldsOnCards(type).byDefault;
   const [order, setOrder] = useState<string[] | null>(null);
@@ -78,7 +79,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
           {() => (
             <SortableRows ids={custom.map((field) => field.id)} onMove={move}>
               {custom.map((field) => (
-                <CustomRow key={field.id} field={field} onCards={onCards.has(field.id)} selected={field.id === selected} onOpen={onOpen} />
+                <CustomRow key={field.id} field={field} filled={counts.data?.[field.id]} onCards={onCards.has(field.id)} selected={field.id === selected} onOpen={onOpen} />
               ))}
             </SortableRows>
           )}
@@ -127,14 +128,14 @@ const markClass = "relative z-10 size-option-handle max-md:hidden";
 const shownInTable = <IconMark label={copy.fields.rows.shownInTable} icon={Columns3Icon} className={markClass} />;
 const shownOnCards = <IconMark label={copy.fields.rows.shownOnCards} icon={GalleryVerticalEndIcon} className={markClass} />;
 
-function CustomRow({ field, onCards, selected, onOpen }: { field: CustomFieldListing; onCards: boolean; selected: boolean; onOpen: (field: OpenedField) => void }) {
+function CustomRow({ field, filled, onCards, selected, onOpen }: { field: CustomFieldDefinition; filled: number | undefined; onCards: boolean; selected: boolean; onOpen: (field: OpenedField) => void }) {
   const { rowProps, isDragging, handle } = useSortableRow(field.id, field.label);
   const listTitle = useListTitle();
   return (
     <li {...rowProps} data-row aria-current={selected || undefined} className={cn(row, "bg-card", isDragging && "z-10 rounded-control shadow-md")}>
       <span className="relative z-10">{handle}</span>
       <OpenButton label={field.label} kind={customKindText(field, listTitle)} onClick={() => onOpen(field)}>
-        <span className="min-w-0 truncate text-help text-muted-foreground tabular-nums max-md:hidden">{copy.fields.sheet.filled(field.filled)}</span>
+        <span className="min-w-0 truncate text-help text-muted-foreground tabular-nums max-md:hidden">{filled !== undefined && copy.fields.sheet.filled(filled)}</span>
         {field.showInTable ? shownInTable : blank}
         {onCards ? shownOnCards : blank}
       </OpenButton>

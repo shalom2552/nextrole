@@ -64,7 +64,7 @@ test("a row shows its kind, filled count and a quiet column icon", async () => {
 
   const [salary, excitement, workMode] = screen.getAllByRole("listitem").slice(-3) as HTMLElement[];
   expect(within(salary as HTMLElement).getByText(copy.fields.types.text)).toBeDefined();
-  expect(within(salary as HTMLElement).getByText(copy.fields.sheet.filled(4))).toBeDefined();
+  expect(await within(salary as HTMLElement).findByText(copy.fields.sheet.filled(4))).toBeDefined();
   expect(within(salary as HTMLElement).queryByRole("img", { name: copy.fields.rows.shownInTable })).toBeNull();
   expect(within(excitement as HTMLElement).getByRole("img", { name: copy.fields.rows.shownInTable })).toBeDefined();
   expect(within(workMode as HTMLElement).getByText(copy.fields.kindWith(copy.fields.types.list, copy.terms.location.title.many))).toBeDefined();
@@ -133,6 +133,31 @@ test("dragging a custom row's handle reorders the type's custom fields", async (
   const sent = api.fetch.mock.calls.find(([url]) => url === "/api/custom-fields/order")?.[1];
   expect(JSON.parse(String(sent?.body)).ids).toEqual([testId(901), testId(900), testId(903)]);
   await waitFor(() => expect(names().slice(-3)).toEqual(["Excitement", "Salary range", "Work mode"]));
+});
+
+const countReads = () => api.fetch.mock.calls.filter(([url]) => url === "/api/custom-fields/filled?entityType=organizations").length;
+
+test("the filled counts come from their own read: a row has no count until it answers, then shows it", async () => {
+  let answer: (() => void) | undefined;
+  const fetch = api.fetch.getMockImplementation();
+  api.fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url.startsWith("/api/custom-fields/filled")) await new Promise<void>((resolve) => (answer = resolve));
+    return fetch?.(url, init) as Promise<Response>;
+  });
+  await renderRows();
+
+  const salary = screen.getAllByRole("listitem").at(-3) as HTMLElement;
+  expect(within(salary).queryByText(copy.fields.sheet.filled(4))).toBeNull();
+  await waitFor(() => expect(answer).toBeDefined());
+  answer?.();
+  expect(await within(salary).findByText(copy.fields.sheet.filled(4))).toBeDefined();
+});
+
+test("a reorder reads the filled counts again", async () => {
+  await renderRows();
+  await waitFor(() => expect(countReads()).toBe(1));
+  await dragSalaryDown();
+  await waitFor(() => expect(countReads()).toBe(2));
 });
 
 test("a reorder the api refuses snaps back to the saved order and says why", async () => {

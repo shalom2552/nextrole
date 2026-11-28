@@ -1,7 +1,8 @@
 import type { Option } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { inject } from "vitest";
+import pg from "pg";
+import { inject, vi } from "vitest";
 import { appParts, buildApp } from "./app.js";
 import { createDatabase, type Database } from "./db/database.js";
 import * as schema from "./db/schema.js";
@@ -81,4 +82,15 @@ export async function optionNamed({ app }: TestApp, slug: string, name: string):
   const added = await app.inject({ method: "POST", url: `/api/option-lists/${slug}`, payload: { name } });
   if (added.statusCode !== 200) throw new Error(added.body);
   return added.json().data.id;
+}
+
+export async function countStatements(run: () => Promise<{ statusCode: number }>): Promise<number> {
+  const spy = vi.spyOn(pg.Client.prototype, "query");
+  try {
+    const { statusCode } = await run();
+    if (statusCode !== 200) throw new Error(`answered ${statusCode}`);
+    return spy.mock.calls.length;
+  } finally {
+    spy.mockRestore();
+  }
 }

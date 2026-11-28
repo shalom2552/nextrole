@@ -18,21 +18,19 @@ import { useMemo } from "react";
 import { dropRow, putRow } from "../api/cache";
 import { apiRequest, browserTimeZone } from "../api/client";
 import { allLoaded, type LoadingQuery } from "../api/query-client";
-import { customFieldsKey, entitiesKey, userListsKey } from "../api/keys";
+import { customFieldsKey, entitiesKey, filledCountsKey, userListsKey } from "../api/keys";
 import { useUndoableMutation } from "../undo/undo";
 import { entityLooks } from "../entities/look";
 
-export type CustomFieldListing = CustomFieldDefinition & { filled: number };
-
 export type CustomFieldPatch = Partial<Pick<CustomFieldDefinition, "label" | CustomFieldSwitch>> & Record<string, unknown>;
 
-const noDefinitions: readonly CustomFieldListing[] = [];
+const noDefinitions: readonly CustomFieldDefinition[] = [];
 
 const typeKey = (type: EntityType) => [...customFieldsKey, type.slug];
 
 const customFieldsOptions = (type: EntityType) => ({
   queryKey: typeKey(type),
-  queryFn: () => apiRequest<CustomFieldListing[]>(`/api/custom-fields?entityType=${type.slug}`),
+  queryFn: () => apiRequest<CustomFieldDefinition[]>(`/api/custom-fields?entityType=${type.slug}`),
 });
 
 export async function previewCustomField(id: string, patch: CustomFieldPatch): Promise<CustomFieldLoss[]> {
@@ -47,12 +45,21 @@ export function useCustomFields(type: EntityType) {
   return useQuery(customFieldsOptions(type));
 }
 
-export function useAllCustomFields(types: readonly EntityType[]): LoadingQuery<CustomFieldListing[]> {
+const countsKey = (type: EntityType) => [...filledCountsKey, type.slug];
+
+export function useFilledCounts(type: EntityType) {
+  return useQuery({
+    queryKey: countsKey(type),
+    queryFn: () => apiRequest<Record<string, number>>(`/api/custom-fields/filled?entityType=${type.slug}`),
+  });
+}
+
+export function useAllCustomFields(types: readonly EntityType[]): LoadingQuery<CustomFieldDefinition[]> {
   const all = useQueries({ queries: types.map(customFieldsOptions), combine: allLoaded });
   return { ...all, data: all.data?.flat() };
 }
 
-export function useResolvedType(type: EntityType): { type: ResolvedEntityType; fields: LoadingQuery<CustomFieldListing[]> } {
+export function useResolvedType(type: EntityType): { type: ResolvedEntityType; fields: LoadingQuery<CustomFieldDefinition[]> } {
   const fields = useCustomFields(type);
   const definitions = fields.data ?? noDefinitions;
   const resolved = useMemo(() => resolveEntityType(type, definitions), [type, definitions]);
@@ -65,12 +72,12 @@ export function useFieldsOnCards(type: EntityType): FieldsOnCards {
   return useMemo(() => fieldsOnCards(resolved, age), [resolved, age]);
 }
 
-const typeWrites = (type: EntityType) => [typeKey(type), [...entitiesKey, type.slug], userListsKey];
+const typeWrites = (type: EntityType) => [typeKey(type), countsKey(type), [...entitiesKey, type.slug], userListsKey];
 
 export function useCreateCustomField(type: EntityType) {
   return useUndoableMutation({
     mutationFn: (draft: CustomFieldDraft<ListChoice>) =>
-      apiRequest<Written<CustomFieldListing>>("/api/custom-fields", { method: "POST", body: { entityType: type.slug, ...draft } }),
+      apiRequest<Written<CustomFieldDefinition>>("/api/custom-fields", { method: "POST", body: { entityType: type.slug, ...draft } }),
     cache: (queryClient, field) => putRow(queryClient, typeKey(type), field),
     refetch: typeWrites(type),
   });
@@ -83,7 +90,7 @@ const patchToast = ({ patch, lost }: PatchVariables) => (typeof patch.kind === "
 export function usePatchCustomField(type: EntityType) {
   return useUndoableMutation({
     mutationFn: ({ id, patch, lost }: PatchVariables) =>
-      apiRequest<Written<CustomFieldListing>>(`/api/custom-fields/${id}`, { method: "PATCH", body: { ...patch, lost, timeZone: browserTimeZone() } }),
+      apiRequest<Written<CustomFieldDefinition>>(`/api/custom-fields/${id}`, { method: "PATCH", body: { ...patch, lost, timeZone: browserTimeZone() } }),
     undoable: ({ patch, lost }) => typeof patch.kind === "string" || (lost?.length ?? 0) > 0,
     toastLabel: patchToast,
     cache: (queryClient, field) => putRow(queryClient, typeKey(type), field),
@@ -94,7 +101,7 @@ export function usePatchCustomField(type: EntityType) {
 export function useReorderCustomFields(type: EntityType) {
   return useUndoableMutation({
     mutationFn: (ids: string[]) =>
-      apiRequest<Written<CustomFieldListing[]>>("/api/custom-fields/order", { method: "PUT", body: { entityType: type.slug, ids } }),
+      apiRequest<Written<CustomFieldDefinition[]>>("/api/custom-fields/order", { method: "PUT", body: { entityType: type.slug, ids } }),
     cache: (queryClient, fields) => queryClient.setQueryData(typeKey(type), fields),
     refetch: typeWrites(type),
   });

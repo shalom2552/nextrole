@@ -1,4 +1,4 @@
-import { copy, type CustomFieldKind, customFieldKindLabels, type EntityType, type FieldDefinition, maxCustomFieldLabelLength, customFieldSettingLabels } from "@nextrole/shared";
+import { copy, type CustomFieldKind, customFieldKindLabels, type EntityType, type FieldDefinition, maxCustomFieldLabelLength, customFieldSettingLabels, type CustomFieldDefinition } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, LockIcon, Trash2Icon } from "lucide-react";
 import { useId, useState } from "react";
@@ -10,7 +10,7 @@ import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
-import { type CustomFieldListing, previewCustomField, useCustomFields, useDeleteCustomField, useFieldsOnCards, usePatchCustomField } from "./api";
+import { previewCustomField, useCustomFields, useDeleteCustomField, useFieldsOnCards, useFilledCounts, usePatchCustomField } from "./api";
 import { ChoiceField } from "./ChoiceField";
 import { ConvertView } from "./ConvertView";
 import { FieldGoneView } from "./FieldGoneView";
@@ -23,8 +23,9 @@ import { listPagePath } from "../option-lists/paths";
 
 const dropsValues = (setting: Record<string, unknown>) => "list" in setting || "target" in setting || setting.several === false || setting.time === false || "min" in setting || "max" in setting;
 
-function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: CustomFieldListing; onDelete: () => void }) {
+function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: CustomFieldDefinition; onDelete: () => void }) {
   const patch = usePatchCustomField(type);
+  const filled = useFilledCounts(type).data?.[field.id];
   const cardLine = useFieldsOnCards(type).canBeLine.has(field.id);
   const stack = useDialogStack();
   const nameId = useId();
@@ -56,7 +57,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
 
   return (
     <DialogViewBody
-      note={<span className="text-help text-muted-foreground tabular-nums">{copy.fields.sheet.filled(field.filled)}</span>}
+      note={<span className="text-help text-muted-foreground tabular-nums">{filled !== undefined && copy.fields.sheet.filled(filled)}</span>}
       footer={
         <Button variant="destructive" onClick={onDelete}>
           <Trash2Icon data-icon="inline-start" />
@@ -101,7 +102,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
 
 export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType; fieldId: string | null; onClose: () => void }) {
   const list = useCustomFields(type);
-  const [shown, setShown] = useState<CustomFieldListing | null>(null);
+  const [shown, setShown] = useState<CustomFieldDefinition | null>(null);
 
   const live = list.data?.find((field) => field.id === fieldId) ?? null;
   if (live && live !== shown) setShown(live);

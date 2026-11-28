@@ -11,10 +11,20 @@ const emptyJson = sql.join(
 
 export const hasValue = (fieldId: string): SQL => sql`custom ? ${key(fieldId)}`;
 
-export const isFilled = (fieldId: string, known?: SQL): SQL =>
-  known === undefined
-    ? sql`(custom ? ${key(fieldId)} AND custom -> ${key(fieldId)} NOT IN (${emptyJson}))`
-    : sql`(custom -> ${key(fieldId)} ?| ARRAY(${known}))`;
+export type KnownIds = { options: SQL } | { records: SQL; id: SQL };
+
+function holdsRecord(owner: SQL, fieldId: string, records: SQL, id: SQL): SQL {
+  const value = sql`${owner}.custom -> ${key(fieldId)}`;
+  const held = sql`jsonb_array_elements_text(CASE jsonb_typeof(${value}) WHEN 'array' THEN ${value} WHEN 'string' THEN jsonb_build_array(${value}) ELSE '[]'::jsonb END)`;
+  const ids = sql`SELECT id FROM (SELECT held, CASE WHEN pg_input_is_valid(held, 'uuid') THEN held::uuid END AS id FROM ${held} AS held) AS ids WHERE id::text = held`;
+  return sql`(${owner}.custom ? ${key(fieldId)} AND EXISTS (SELECT 1 FROM ${records} WHERE ${id} = ANY(ARRAY(${ids}))))`;
+}
+
+export const isFilled = (owner: SQL, fieldId: string, known?: KnownIds): SQL => {
+  if (known === undefined) return sql`(${owner}.custom ? ${key(fieldId)} AND ${owner}.custom -> ${key(fieldId)} NOT IN (${emptyJson}))`;
+  if ("options" in known) return sql`(${owner}.custom -> ${key(fieldId)} ?| ARRAY(${known.options}))`;
+  return holdsRecord(owner, fieldId, known.records, known.id);
+};
 
 export const storedValue = (fieldId: string): SQL => sql`custom -> ${key(fieldId)}`;
 

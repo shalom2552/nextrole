@@ -1,4 +1,4 @@
-import { copy, customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxCustomFieldLabelLength, maxListTitleLength, parseCustomFieldCreate, customFieldSettingLabels, switchesOff } from "@nextrole/shared";
+import { copy, customFieldKindLabels, type CustomFieldKind, type EntitySlug, type EntityType, isNewList, type ListChoice, maxCustomFieldLabelLength, maxListTitleLength, parseCustomFieldCreate, customFieldSettingLabels, switchesOff, type CustomFieldDefinition } from "@nextrole/shared";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ApiError, failureMessage } from "../api/client";
@@ -7,7 +7,7 @@ import { inputName, nativeInput } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
-import { type CustomFieldListing, useCreateCustomField } from "./api";
+import { useCreateCustomField } from "./api";
 import { ChoiceField } from "./ChoiceField";
 import { ListPicker } from "./ListPicker";
 import { SwitchRow } from "../components/SwitchRow";
@@ -18,7 +18,7 @@ interface NewFieldSheetProps {
   type: EntityType;
   open: boolean;
   onClose: () => void;
-  onCreated: (field: CustomFieldListing) => void;
+  onCreated: (field: CustomFieldDefinition) => void;
 }
 
 export function NewFieldSheet({ type, open, onClose, onCreated }: NewFieldSheetProps) {

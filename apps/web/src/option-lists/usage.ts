@@ -1,5 +1,4 @@
-import { type EntityType, listUsersOutsideFields } from "@nextrole/shared";
-import type { CustomFieldListing } from "../custom-fields/api";
+import { type EntityType, listUsersOutsideFields, type CustomFieldDefinition } from "@nextrole/shared";
 import { fieldPath } from "./paths";
 
 export interface ListUser {
@@ -8,7 +7,7 @@ export interface ListUser {
   to?: string;
 }
 
-export function listUsage(types: readonly EntityType[], custom: readonly CustomFieldListing[]): Map<string, ListUser[]> {
+export function listUsage(types: readonly EntityType[], custom: readonly CustomFieldDefinition[]): Map<string, ListUser[]> {
   const usage = new Map<string, ListUser[]>();
   const add = (slug: string, user: ListUser) => usage.set(slug, [...(usage.get(slug) ?? []), user]);
   for (const type of types) {

@@ -24,11 +24,12 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
 
   const ownOnCards: string[] = [];
   for (const type of ["organizations", "contacts", "applications"] as const) {
-    const fields = (await testApp.app.inject({ url: `/api/custom-fields?entityType=${type}` })).json<(CustomFieldDefinition & { filled: number })[]>();
+    const fields = (await testApp.app.inject({ url: `/api/custom-fields?entityType=${type}` })).json<CustomFieldDefinition[]>();
+    const filled = (await testApp.app.inject({ url: `/api/custom-fields/filled?entityType=${type}` })).json<Record<string, number>>();
     const starters = starterFields[type].map((field) => field.label);
     expect(fields.slice(0, starters.length).map((field) => field.label)).toEqual(starters);
     expect(new Set(fields.map((field) => field.label.toLowerCase())).size).toBe(fields.length);
-    for (const field of fields.slice(0, starters.length)) expect(field.filled, `${type} ${field.label}`).toBeGreaterThan(0);
+    for (const field of fields.slice(0, starters.length)) expect(filled[field.id], `${type} ${field.label}`).toBeGreaterThan(0);
     ownOnCards.push(...fields.slice(starters.length).filter((field) => field.showOnCards).map((field) => field.label));
   }
   expect(ownOnCards.length).toBeGreaterThan(0);

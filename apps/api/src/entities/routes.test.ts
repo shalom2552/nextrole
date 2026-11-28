@@ -362,8 +362,7 @@ test("an undo that puts back a deleted option in a single custom value reads it 
   expect((await request("POST", `/api/changes/${cleared.id}/undo`)).statusCode).toBe(200);
 
   expect((await get(acme.id)).json().values[city]).toBeNull();
-  const fields = (await request("GET", "/api/custom-fields?entityType=organizations")).json();
-  expect(fields).toMatchObject([{ id: city, filled: 0 }]);
+  expect((await request("GET", "/api/custom-fields/filled?entityType=organizations")).json()).toEqual({ [city]: 0 });
 });
 
 test("an undo that puts back a deleted option in a multi custom value leaves it out", async () => {
@@ -376,8 +375,7 @@ test("an undo that puts back a deleted option in a multi custom value leaves it 
   expect((await request("POST", `/api/changes/${edited.id}/undo`)).statusCode).toBe(200);
 
   expect((await get(acme.id)).json().values[cities]).toEqual([haifa]);
-  const fields = (await request("GET", "/api/custom-fields?entityType=organizations")).json();
-  expect(fields).toMatchObject([{ id: cities, filled: 1 }]);
+  expect((await request("GET", "/api/custom-fields/filled?entityType=organizations")).json()).toEqual({ [cities]: 1 });
 });
 
 test("deleting an option moves a value whose shape is not the field's to the replacement", async () => {

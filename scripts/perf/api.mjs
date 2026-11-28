@@ -217,6 +217,7 @@ await measure("GET /api/views/:id/cut", "Pipeline, board, Show 5", cutOf("applic
 await measure("GET /api/views/:id/cut", "contacts Recruiters, table, Show 5", cutOf("contacts", named("Recruiters"), 5));
 await measure("GET /api/custom-fields", "all types", get("/api/custom-fields"));
 await measure("GET /api/custom-fields", "applications", get("/api/custom-fields?entityType=applications"));
+for (const type of ["applications", "organizations", "contacts", "interactions"]) await measure("GET /api/custom-fields/filled", type, get(`/api/custom-fields/filled?entityType=${type}`));
 await measure("GET /api/option-lists", "user lists", get("/api/option-lists"));
 await measure("GET /api/option-lists/:slug", "stages", get("/api/option-lists/stages"));
 await measure("GET /api/option-lists/:slug", "roles", get("/api/option-lists/roles"));

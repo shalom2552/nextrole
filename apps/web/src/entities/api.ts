@@ -19,7 +19,7 @@ import { apiRequest } from "../api/client";
 import { useReadSinceMount } from "../api/query-client";
 import { dropDraftCopies } from "../components/draft-copy";
 import { focusMainColumnIfLost } from "../components/page-scroller";
-import { customFieldsKey, entitiesKey } from "../api/keys";
+import { entitiesKey, filledCountsKey } from "../api/keys";
 import { showToast, type ToastOffer, useUndoableMutation } from "../undo/undo";
 
 function typePath(type: EntityType): string {
@@ -58,7 +58,7 @@ export function useEntities(records: readonly { type: EntityType; id: string }[]
 
 export const useEntityReadSincePageOpened = (type: EntityType, id: string) => useReadSinceMount(recordKey(type, id));
 
-export const entityWrites = [entitiesKey, customFieldsKey];
+export const entityWrites = [entitiesKey, filledCountsKey];
 
 const updateWrites = (type: EntityType) => {
   const builtIn = new Set<string>(entityTypeOf(type.slug)?.fields.map((field) => field.key));

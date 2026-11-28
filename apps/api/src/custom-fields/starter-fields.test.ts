@@ -40,7 +40,7 @@ const labels = async (type: EntitySlug) => (await fields(type)).map((field) => f
 const declaredLabels = (type: EntitySlug) => starterFields[type].map((field) => field.label);
 
 async function asDeclared(field: CustomFieldDefinition) {
-  const { id: _id, entityType: _type, position: _position, filled: _filled, ...rest } = field as CustomFieldDefinition & { filled: number };
+  const { id: _id, entityType: _type, position: _position, ...rest } = field;
   if (rest.kind !== "list") return rest;
   const lists = await request<UserOptionList[]>("GET", "/api/option-lists");
   const title = lists.find((list) => list.id === rest.list)?.title;

@@ -1,9 +1,8 @@
-import { copy, customFieldKindLabels, entityTypeOf, type FieldDefinition, fixedListOf, optionLists } from "@nextrole/shared";
-import type { CustomFieldListing } from "./api";
+import { copy, customFieldKindLabels, entityTypeOf, type FieldDefinition, fixedListOf, optionLists, type CustomFieldDefinition } from "@nextrole/shared";
 
 export const listTitles: Record<string, string> = Object.fromEntries(optionLists.map((list) => [list.slug, list.title]));
 
-export function customKindText(field: CustomFieldListing, listTitle: (ref: string) => string): string {
+export function customKindText(field: CustomFieldDefinition, listTitle: (ref: string) => string): string {
   if (field.kind === "list") return copy.fields.kindWith(copy.fields.types.list, listTitle(field.list));
   if (field.kind === "relation") return copy.fields.kindWith(customFieldKindLabels.relation, entityTypeOf(field.target)?.labels.title.many ?? field.target);
   return customFieldKindLabels[field.kind];

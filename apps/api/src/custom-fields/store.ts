@@ -16,7 +16,7 @@ import {
   seedOptionNames,
   switchesOf,
 } from "@nextrole/shared";
-import { and, asc, eq, max, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, max, sql } from "drizzle-orm";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
 import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
@@ -24,9 +24,7 @@ import { type EntityRegistration, recordsTable, registrationOf, relatedRecords }
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { type ApiOptionListPart, optionSource } from "../option-lists/parts.js";
 import { customFieldDefinitions as table } from "./table.js";
-import { hasValue, isFilled, storedValue, withValue, without } from "./values-sql.js";
-
-type FilledField = CustomFieldDefinition & { filled: number };
+import { hasValue, isFilled, type KnownIds, storedValue, withValue, without } from "./values-sql.js";
 
 type Row = typeof table.$inferSelect;
 
@@ -54,7 +52,7 @@ export interface CustomFieldStore {
   list: (db: JournalReader, entityType?: EntitySlug) => Promise<CustomFieldDefinition[]>;
   get: (db: JournalReader, id: string) => Promise<CustomFieldDefinition | undefined>;
   lock: (tx: JournalTx, id: string) => Promise<CustomFieldDefinition | undefined>;
-  withFilled: (db: JournalReader, definitions: readonly CustomFieldDefinition[]) => Promise<FilledField[]>;
+  filled: (db: JournalReader, entityType: EntitySlug) => Promise<Record<string, number>>;
   create: <List extends ListChoice>(
     tx: JournalTx,
     entityType: EntitySlug,
@@ -148,14 +146,14 @@ export function createCustomFieldStore(
       .orderBy(asc(options.position), asc(options.name)) as Promise<ConvertOption[]>;
   }
 
-  function knownIds(field: CustomFieldDefinition): SQL | undefined {
+  function knownIds(field: CustomFieldDefinition): KnownIds | undefined {
     if (field.kind === "relation") {
       const { table: records } = registration(field.target);
-      return sql`SELECT ${records.id}::text FROM ${records}`;
+      return { records: sql`${records}`, id: sql`${records.id}` };
     }
     if (field.kind !== "list") return undefined;
     const { table: options, scope } = optionSource(lists, field.list);
-    return sql`SELECT ${options.id}::text FROM ${options} WHERE ${scope ?? sql`true`}`;
+    return { options: sql`SELECT ${options.id}::text FROM ${options} WHERE ${scope ?? sql`true`}` };
   }
 
   async function stored(db: JournalReader, current: CustomFieldDefinition) {
@@ -212,18 +210,19 @@ export function createCustomFieldStore(
       return row && toDefinition(row);
     },
 
-    async withFilled(db, definitions) {
-      const filled = new Map<string, number>();
-      for (const entityType of new Set(definitions.map((definition) => definition.entityType))) {
-        const fields = definitions.filter((definition) => definition.entityType === entityType);
-        const counts = fields.map(
-          (field, index) => sql`count(*) FILTER (WHERE ${isFilled(field.id, knownIds(field))})::int AS ${sql.identifier(`f${index}`)}`,
-        );
-        const result = await db.execute(sql`SELECT ${sql.join(counts, sql`, `)} FROM ${recordTable(entityType)}`);
-        const row = result.rows[0] as Record<string, number>;
-        for (const [index, field] of fields.entries()) filled.set(field.id, row[`f${index}`] ?? 0);
-      }
-      return definitions.map((definition) => ({ ...definition, filled: filled.get(definition.id) ?? 0 }));
+    async filled(db, entityType) {
+      const fields = await list(db, entityType);
+      if (fields.length === 0) return {};
+      const owner = sql`${sql.identifier("owner")}`;
+      const counts = fields.map(
+        (field, index) => sql`count(*) FILTER (WHERE ${isFilled(owner, field.id, knownIds(field))})::int AS ${sql.identifier(`f${index}`)}`,
+      );
+      const result = await db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL jit = off`);
+        return tx.execute(sql`SELECT ${sql.join(counts, sql`, `)} FROM ${recordTable(entityType)} AS ${owner}`);
+      });
+      const row = result.rows[0] as Record<string, number>;
+      return Object.fromEntries(fields.map((field, index) => [field.id, row[`f${index}`] ?? 0]));
     },
 
     async create(tx, entityType, draft, listRef) {

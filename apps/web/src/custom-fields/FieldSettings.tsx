@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { copy, customFieldSettingLabels } from "@nextrole/shared";
+import { copy, customFieldSettingLabels, type CustomFieldDefinition } from "@nextrole/shared";
 import { LineInput, numberBoxSize } from "../components/LineInput";
 import { InlineField } from "../components/InlineField";
 import { inputName, nativeInput } from "../components/native-input";
@@ -7,7 +7,6 @@ import { SettingRow } from "../components/SettingRow";
 import { useDialogStack } from "../components/ResponsiveDialog";
 import { listEditView } from "../option-lists/ListEditView";
 import { useListDefinition } from "../option-lists/api";
-import type { CustomFieldListing } from "./api";
 import { LinksToRow } from "./KindFields";
 import { ListPicker } from "./ListPicker";
 import { SwitchRow } from "../components/SwitchRow";
@@ -18,7 +17,7 @@ const notANumber = copy.fields.boundError;
 const parseBound = (text: string) => (text.trim() === "" ? null : Number(text));
 const boundError = (value: number | null) => (value !== null && Number.isNaN(value) ? notANumber : null);
 
-function BoundRow({ field, bound, onSetting }: { field: CustomFieldListing & { kind: "number" }; bound: "min" | "max"; onSetting: OnSetting }) {
+function BoundRow({ field, bound, onSetting }: { field: CustomFieldDefinition & { kind: "number" }; bound: "min" | "max"; onSetting: OnSetting }) {
   const id = useId();
   const descriptionId = `${id}-description`;
   const name = customFieldSettingLabels[bound];
@@ -51,7 +50,7 @@ function BoundRow({ field, bound, onSetting }: { field: CustomFieldListing & { k
 }
 
 interface FieldSettingsProps {
-  field: CustomFieldListing;
+  field: CustomFieldDefinition;
   onSetting: OnSetting;
 }
 
@@ -80,7 +79,7 @@ export function FieldSettings({ field, onSetting }: FieldSettingsProps) {
   }
 }
 
-function ListRows({ field, onSetting }: { field: CustomFieldListing & { kind: "list" }; onSetting: OnSetting }) {
+function ListRows({ field, onSetting }: { field: CustomFieldDefinition & { kind: "list" }; onSetting: OnSetting }) {
   const id = useId();
   const stack = useDialogStack();
   const listDefinition = useListDefinition(field.list);

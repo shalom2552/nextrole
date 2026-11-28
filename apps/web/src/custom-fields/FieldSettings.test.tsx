@@ -1,11 +1,10 @@
-import { copy } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
-import type { CustomFieldListing } from "./api";
 import { FieldSettings } from "./FieldSettings";
 import { testCustomField } from "./fake-api";
 
@@ -17,7 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const show = async (field: CustomFieldListing, onSetting = vi.fn(async (_setting?: unknown): Promise<string | null> => null), { inSheet = false } = {}) => {
+const show = async (field: CustomFieldDefinition, onSetting = vi.fn(async (_setting?: unknown): Promise<string | null> => null), { inSheet = false } = {}) => {
   const client = new QueryClient();
   const settings = <FieldSettings field={field} onSetting={onSetting} />;
   const component = () => (
