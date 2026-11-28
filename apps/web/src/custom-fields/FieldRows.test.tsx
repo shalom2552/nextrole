@@ -33,10 +33,10 @@ afterEach(() => {
   onOpen.mockClear();
 });
 
-async function renderRows() {
+async function renderRows(client = new QueryClient()) {
   const router = createRouter({ routeTree: createRootRoute({ component: () => <FieldRows type={organizations} onOpen={onOpen} /> }), history: createMemoryHistory() });
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <UndoProvider>
         <TooltipProvider>
           <RouterProvider router={router} />
@@ -153,11 +153,30 @@ test("the filled counts come from their own read: a row has no count until it an
   expect(await within(salary).findByText(copy.fields.sheet.filled(4))).toBeDefined();
 });
 
-test("a reorder reads the filled counts again", async () => {
+const definitionReads = () => api.fetch.mock.calls.filter(([url]) => url === "/api/custom-fields?entityType=organizations").length;
+
+test("a reorder reads the fields again but not their filled counts, which it cannot change", async () => {
   await renderRows();
   await waitFor(() => expect(countReads()).toBe(1));
   await dragSalaryDown();
-  await waitFor(() => expect(countReads()).toBe(2));
+  await waitFor(() => expect(definitionReads()).toBe(2));
+  expect(countReads()).toBe(1);
+});
+
+test("when the filled counts fail to load, the rows stay and the card says so under them, with Retry", async () => {
+  const fetch = api.fetch.getMockImplementation();
+  let fail = true;
+  api.fetch.mockImplementation(async (url: string, init?: RequestInit) =>
+    url.startsWith("/api/custom-fields/filled") && fail ? Response.json({ message: "Nope." }, { status: 400 }) : (fetch?.(url, init) as Promise<Response>),
+  );
+  await renderRows(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+
+  const alert = await screen.findByRole("alert");
+  expect(screen.getByRole("button", { name: "Salary range" })).toBeDefined();
+  fail = false;
+  fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
+  expect(await screen.findByText(copy.fields.sheet.filled(4))).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("a reorder the api refuses snaps back to the saved order and says why", async () => {

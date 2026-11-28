@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { bulkLimit, copy, type EntityRecord, type FollowUp, type FollowUpWritten, followUpsPath, type NotificationList, type WaitingRows } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
-import pg from "pg";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, interactions, notificationStates, organizations, settings } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
 let clock: Date;
@@ -250,17 +249,6 @@ test("takes Contacts before Applications whatever order they are sent in, so a w
   expect(response.json().data).toHaveLength(2);
 });
 
-async function statements(run: () => Promise<{ statusCode: number; body: string }>): Promise<number> {
-  const spy = vi.spyOn(pg.Client.prototype, "query");
-  try {
-    const response = await run();
-    expect(response.statusCode, response.body).toBe(200);
-    return spy.mock.calls.length;
-  } finally {
-    spy.mockRestore();
-  }
-}
-
 test("takes the same statements for a Contact and an Application as for sixty of each", async () => {
   const refs = async (n: number, from: number) => {
     const made = [];
@@ -273,10 +261,10 @@ test("takes the same statements for a Contact and an Application as for sixty of
   const few = await refs(1, 0);
   const many = await refs(60, 1);
 
-  const fewSet = await statements(() => setFollowUps(few, due(iso(26))));
-  const manySet = await statements(() => setFollowUps(many, due(iso(26))));
-  const fewClear = await statements(() => setFollowUps(few, null));
-  const manyClear = await statements(() => setFollowUps(many, null));
+  const fewSet = await countStatements(() => setFollowUps(few, due(iso(26))));
+  const manySet = await countStatements(() => setFollowUps(many, due(iso(26))));
+  const fewClear = await countStatements(() => setFollowUps(few, null));
+  const manyClear = await countStatements(() => setFollowUps(many, null));
 
   expect(manySet).toBe(fewSet);
   expect(manyClear).toBe(fewClear);

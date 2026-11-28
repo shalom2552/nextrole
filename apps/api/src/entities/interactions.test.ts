@@ -1,10 +1,9 @@
 import { copy, type EntityRecord } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
-import pg from "pg";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, customFieldDefinitions, interactions, mentions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
 let clock: Date;
@@ -355,28 +354,18 @@ test("the database refuses a Type or Direction outside its fixed list", async ()
   await expect(insert("call", "sideways")).rejects.toMatchObject({ cause: { constraint: "interactions_direction_known" } });
 });
 
-async function statements(run: () => Promise<unknown>): Promise<number> {
-  const spy = vi.spyOn(pg.Client.prototype, "query");
-  try {
-    await run();
-    return spy.mock.calls.length;
-  } finally {
-    spy.mockRestore();
-  }
-}
-
 test("listing Interactions and deleting a Contact take the same statements for one record as for several", async () => {
   const lena = await contact("Lena Hartmann");
   const acme = await organization("Acme");
   await interaction({ contacts: [lena], organizations: [acme] });
   const list = () => request("GET", "/api/entities/interactions");
   const deleteLena = () => request("DELETE", `/api/entities/contacts/${lena}`);
-  const one = { list: await statements(list), delete: await statements(deleteLena) };
+  const one = { list: await countStatements(list), delete: await countStatements(deleteLena) };
   expect(Math.min(one.list, one.delete)).toBeGreaterThan(0);
 
   expect((await request("POST", "/api/changes/undo-latest", {})).statusCode).toBe(200);
   for (const kind of ["call", "meeting", "message"]) await interaction({ kind, contacts: [lena] });
   await interaction({ contacts: [lena, await contact("Amit Levi")], organizations: [acme] });
 
-  expect({ list: await statements(list), delete: await statements(deleteLena) }).toEqual(one);
+  expect({ list: await countStatements(list), delete: await countStatements(deleteLena) }).toEqual(one);
 });

@@ -1,9 +1,8 @@
 import { clockSkewMs, copy, type EntityRecord, interactionName, type RecentInteractions, showMax } from "@nextrole/shared";
-import pg from "pg";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, interactions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
 let clock: Date | undefined;
@@ -191,16 +190,6 @@ test("a Contact write answers its Last Contact", async () => {
   expect(renamed.json().data.values.lastContact).toBe(past(4));
 });
 
-async function statements(run: () => Promise<{ statusCode: number }>): Promise<number> {
-  const spy = vi.spyOn(pg.Client.prototype, "query");
-  try {
-    expect((await run()).statusCode).toBe(200);
-    return spy.mock.calls.length;
-  } finally {
-    spy.mockRestore();
-  }
-}
-
 test("timelines, recent Interactions and lists with Last Contact take the same statements for one record as for several", async () => {
   const acme = await organization("Acme");
   const backend = await application(acme);
@@ -216,7 +205,7 @@ test("timelines, recent Interactions and lists with Last Contact take the same s
   };
   const count = async () => {
     const counted: Record<string, number> = {};
-    for (const [name, read] of Object.entries(reads)) counted[name] = await statements(read);
+    for (const [name, read] of Object.entries(reads)) counted[name] = await countStatements(read);
     return counted;
   };
   const one = await count();

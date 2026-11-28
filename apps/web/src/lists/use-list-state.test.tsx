@@ -1,7 +1,9 @@
 import { defaultListState, type ListFilter, organizationType } from "@nextrole/shared";
+import { createBrowserHistory } from "@tanstack/react-router";
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { ApiError } from "../api/client";
+import { createQueryClient } from "../api/query-client";
 import { fakeViewsApi, testView } from "../views/fake-api";
 import {
   applicationData,
@@ -415,7 +417,7 @@ test("typed search shows in the state at once, and reaches the URL once, after a
   expect(stateOf()?.search).toBe("acm");
   expect(router.state.location.search).toEqual({});
 
-  await act(async () => vi.advanceTimersByTime(299));
+  await act(async () => vi.advanceTimersByTime(199));
   expect(router.state.location.search).toEqual({});
   await act(async () => vi.advanceTimersByTime(1));
   vi.useRealTimers();
@@ -494,4 +496,47 @@ test("a list taken down during the pause writes the typed search first", async (
   act(() => list().typeSearch("beta"));
   cleanup();
   expect(router.history.location.search).toBe("?q=beta");
+});
+
+function renderInBrowser(url: string) {
+  window.history.replaceState(null, "", url);
+  const history = createBrowserHistory();
+  onTestFinished(() => {
+    history.destroy();
+    window.history.replaceState(null, "", "/");
+  });
+  return renderList(url, createQueryClient(), history);
+}
+
+test("Back during the pause keeps the typed search in the list's entry for Forward, and writes nothing to the page Back shows", async () => {
+  const { router, history } = renderInBrowser("/pipeline");
+  await screen.findByText("list");
+  await act(() => router.navigate({ to: "/organizations" }));
+
+  act(() => list().typeSearch("beta"));
+  await act(async () => history.back());
+  await waitFor(() => expect(router.state.location.pathname).toBe("/pipeline"));
+  await act(() => new Promise((done) => setTimeout(done, 300)));
+  expect(router.state.location.search).toEqual({});
+
+  await act(async () => history.forward());
+  await waitFor(() => expect(router.state.location.search).toEqual({ q: "beta" }));
+  expect(stateOf()?.search).toBe("beta");
+});
+
+test("Back during the pause to another entry of the same list leaves that entry's search alone", async () => {
+  const { router, history } = renderInBrowser("/organizations");
+  await screen.findByText("list");
+  const sort = { field: "location", direction: "desc" };
+  await act(() => router.navigate({ to: "/organizations", search: { sort } }));
+
+  act(() => list().typeSearch("beta"));
+  await act(async () => history.back());
+  await waitFor(() => expect(router.state.location.search).toEqual({}));
+  await act(() => new Promise((done) => setTimeout(done, 300)));
+  expect(router.state.location.search).toEqual({});
+  expect(stateOf()?.search).toBe("");
+
+  await act(async () => history.forward());
+  await waitFor(() => expect(router.state.location.search).toEqual({ q: "beta", sort }));
 });

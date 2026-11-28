@@ -9,6 +9,7 @@ import {
   type FieldsOnCards,
   fieldsOnCards,
   type ListChoice,
+  customFieldSwitches,
   type ResolvedEntityType,
   resolveEntityType,
   type Written,
@@ -72,7 +73,9 @@ export function useFieldsOnCards(type: EntityType): FieldsOnCards {
   return useMemo(() => fieldsOnCards(resolved, age), [resolved, age]);
 }
 
-const typeWrites = (type: EntityType) => [typeKey(type), countsKey(type), [...entitiesKey, type.slug], userListsKey];
+const fieldWrites = (type: EntityType) => [typeKey(type), [...entitiesKey, type.slug], userListsKey];
+const typeWrites = (type: EntityType) => [...fieldWrites(type), countsKey(type)];
+const keepsValues = (patch: CustomFieldPatch) => Object.keys(patch).every((key) => key === "label" || (customFieldSwitches as string[]).includes(key));
 
 export function useCreateCustomField(type: EntityType) {
   return useUndoableMutation({
@@ -94,7 +97,7 @@ export function usePatchCustomField(type: EntityType) {
     undoable: ({ patch, lost }) => typeof patch.kind === "string" || (lost?.length ?? 0) > 0,
     toastLabel: patchToast,
     cache: (queryClient, field) => putRow(queryClient, typeKey(type), field),
-    refetch: typeWrites(type),
+    refetch: ({ patch }) => (keepsValues(patch) ? fieldWrites(type) : typeWrites(type)),
   });
 }
 
@@ -103,7 +106,7 @@ export function useReorderCustomFields(type: EntityType) {
     mutationFn: (ids: string[]) =>
       apiRequest<Written<CustomFieldDefinition[]>>("/api/custom-fields/order", { method: "PUT", body: { entityType: type.slug, ids } }),
     cache: (queryClient, fields) => queryClient.setQueryData(typeKey(type), fields),
-    refetch: typeWrites(type),
+    refetch: fieldWrites(type),
   });
 }
 

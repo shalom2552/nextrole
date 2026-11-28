@@ -1,14 +1,11 @@
-import { type FieldOfKind, happenedBy, happensAt, interactionType, isUuid, type RecentInteractions, showMax } from "@nextrole/shared";
+import { type FieldOfKind, happenedBy, happensAt, interactionType, type RecentInteractions, showMax } from "@nextrole/shared";
 import { asc, desc, eq, gt, inArray, min, or, type SQL, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { dependentsOf, type EntityRegistration, registrationOf } from "../entities/registration.js";
-import { type EntityStore, noSuchRecord } from "../entities/store.js";
+import { recordRoute } from "../entities/record-route.js";
+import type { EntityStore } from "../entities/store.js";
 import { happened, interactionColumns } from "./happened.js";
-
-interface TimelineParams {
-  id: string;
-}
 
 export function timelineRoutes(db: Db, registrations: readonly EntityRegistration[], stores: readonly EntityStore[]) {
   const own = registrationOf(registrations, interactionType.slug);
@@ -33,13 +30,7 @@ export function timelineRoutes(db: Db, registrations: readonly EntityRegistratio
 
   return async (app: FastifyInstance) => {
     for (const { target } of links) {
-      const { table, type } = registrationOf(registrations, target);
-      app.get<{ Params: TimelineParams }>(`/api/entities/${target}/:id/interactions`, async (request, reply) => {
-        const { id } = request.params;
-        const [found] = isUuid(id) ? await db.select({ id: table.id }).from(table).where(eq(table.id, id)) : [];
-        if (!found) return reply.code(404).send({ message: noSuchRecord(type) });
-        return interactions.listWhere(db, linkedTo(target, id));
-      });
+      recordRoute(app, db, registrationOf(registrations, target), "interactions", (id) => interactions.listWhere(db, linkedTo(target, id)));
     }
   };
 }

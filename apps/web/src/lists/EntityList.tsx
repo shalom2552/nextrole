@@ -121,6 +121,12 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     const byId = new Map(data?.records.map((record) => [record.id, record]));
     return selection.ids.flatMap((id) => byId.get(id) ?? []);
   }, [data, selection.ids]);
+  const tableSelection = useMemo(() => type && { ...selection, name }, [type, selection, name]);
+  const shownCount = shown?.length ?? 0;
+  const bar = useMemo(
+    () => data && <BulkBar type={data.type} records={picked} total={shownCount} selection={selection} actions={bulkActionsOf(data.type)} />,
+    [data, picked, shownCount, selection],
+  );
 
   function sortBy(column: string) {
     change(({ sort: { field, direction } }) => ({ sort: { field: column, direction: field === column && direction === "asc" ? "desc" : "asc" } }));
@@ -216,7 +222,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
           />
         ) : (
           <DataTable
-            selection={type && { ...selection, name }}
+            selection={tableSelection}
             groups={groupsQuery}
             columns={columns}
             rowId={rowId}
@@ -227,7 +233,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
             groupedBy={hiddenColumn}
             days={days}
             empty={empty}
-            bar={data && <BulkBar type={data.type} records={picked} total={shown?.length ?? 0} selection={selection} actions={bulkActionsOf(data.type)} />}
+            bar={bar}
           />
         )}
       </div>

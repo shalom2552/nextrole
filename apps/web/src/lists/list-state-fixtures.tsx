@@ -11,7 +11,7 @@ import {
   type SavedView,
 } from "@nextrole/shared";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, type RouterHistory, RouterProvider } from "@tanstack/react-router";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { expect, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
@@ -53,11 +53,10 @@ export const json = (value: unknown) => encodeURIComponent(JSON.stringify(value)
 export const sortParam = (field: string, direction: string) => json({ field, direction });
 export const filtersParam = (filters: unknown[]) => json(filters);
 
-export function renderList(url: string, queryClient: QueryClient = createQueryClient()) {
+export function renderList(url: string, queryClient: QueryClient = createQueryClient(), history: RouterHistory = createMemoryHistory({ initialEntries: [url] })) {
   const root = createRootRoute();
   const route = createRoute({ getParentRoute: () => root, path: "/organizations", component: () => <List type={organizationType} /> });
   const pipelineRoute = createRoute({ getParentRoute: () => root, path: "/pipeline", component: () => <List type={applicationType} viewKey="pipeline" /> });
-  const history = createMemoryHistory({ initialEntries: [url] });
   const router = createRouter({ routeTree: root.addChildren([route, pipelineRoute]), history, scrollToTopSelectors: ["window"] });
   render(
     <QueryClientProvider client={queryClient}>

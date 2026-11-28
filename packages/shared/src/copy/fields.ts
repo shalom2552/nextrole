@@ -140,6 +140,7 @@ export const fields = {
 
   rows: {
     loadError: common.loadError(field.title.many),
+    countsLoadError: common.loadError("Filled Counts"),
     newLabel: `New ${field.title.one}`,
     shownInTable: "Shown in Table",
     shownOnCards: "Shown on Cards",

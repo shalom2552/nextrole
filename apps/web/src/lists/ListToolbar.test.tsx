@@ -44,6 +44,7 @@ function Harness({ onChange, initial, ...props }: Given & { onChange: (patch: Pa
       labels={organizationType.labels}
       loading={false}
       create={{ label: newOrganization, to: "/organizations/new" }}
+      searching={{ typeSearch: (search) => change({ search }), settleSearch: () => {} }}
       {...props}
     />
   );

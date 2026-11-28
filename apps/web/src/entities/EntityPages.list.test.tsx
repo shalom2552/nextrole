@@ -1,6 +1,6 @@
 import { copy, count as countOf, type EntityType, entityTypes, type Option, optionLists, titleFieldOf } from "@nextrole/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { App } from "../App";
 import { testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
@@ -79,6 +79,29 @@ test.each([
     expect(within(bar).queryAllByRole("link")).toEqual([]);
     expect(within(bar).queryAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([copy.app.notifications.named(0)]);
     expect(bar.contains(create)).toBe(false);
+  } finally {
+    window.innerWidth = before;
+  }
+});
+
+test("on a phone, each typed letter measures where the list starts once, for the rows it brings, not again for its own render", async () => {
+  const before = window.innerWidth;
+  window.innerWidth = 400;
+  try {
+    await openList();
+    const top = (await screen.findByRole("link", { name: "Acme" })).closest("ul")?.parentElement as HTMLElement;
+    const reads = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    onTestFinished(() => reads.mockRestore());
+    const topReads = () => reads.mock.contexts.filter((element) => element === top).length;
+
+    act(() => box(copy.lists.search.label).focus());
+    const focused = topReads();
+    for (const text of ["a", "ac", "acm"]) {
+      typeInto(copy.lists.search.label, text);
+      await act(async () => {});
+    }
+    expect(screen.queryByRole("link", { name: "Bootcamp" })).toBeNull();
+    expect(topReads() - focused).toBe(3);
   } finally {
     window.innerWidth = before;
   }

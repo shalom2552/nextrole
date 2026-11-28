@@ -181,6 +181,24 @@ test("a delete that fails says so, though the sheet has closed", async () => {
 const changeHeading = new RegExp(`^${copy.fields.sheet.changeTitle("").slice(0, -1)}`);
 const salary = { id: "r1", title: "Acme", value: "about 100k" };
 
+const reads = (path: string) => api.fetch.mock.calls.filter(([url]) => url === path).length;
+const countReads = () => reads("/api/custom-fields/filled?entityType=organizations");
+
+test("a rename reads the fields again but not their filled counts, and a type change reads the counts too", async () => {
+  const sheet = await openSheet("Salary range");
+  await within(sheet).findByText(copy.fields.sheet.filled(4));
+  const before = countReads();
+
+  const name = within(sheet).getByLabelText(copy.fields.settings.label);
+  fireEvent.change(name, { target: { value: "Pay" } });
+  fireEvent.blur(name);
+  await waitFor(() => expect(reads("/api/custom-fields?entityType=organizations")).toBe(2));
+  expect(countReads()).toBe(before);
+
+  await pickType(sheet, copy.fields.types.longText);
+  await waitFor(() => expect(countReads()).toBe(before + 1));
+});
+
 async function confirmButton(name: string) {
   const button = await screen.findByRole("button", { name });
   await waitFor(() => expect(button).toHaveProperty("disabled", false));
@@ -286,6 +304,25 @@ test("a change to Select defaults to a new list named after the field and says t
   expect(await screen.findByText(copy.fields.convert.becomeOptions)).toBeDefined();
   fireEvent.click(await confirmButton(copy.fields.convert.changeTypeLabel));
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ kind: "list", list: { new: "Salary range" }, several: false })]));
+});
+
+test("a change to Select while the filled counts fail says so with Retry, not that nothing will be lost", async () => {
+  const fetch = api.fetch.getMockImplementation();
+  let fail = true;
+  api.fetch.mockImplementation(async (url: string, init?: RequestInit) =>
+    url.startsWith("/api/custom-fields/filled") && fail ? Response.json({ message: "Nope." }, { status: 400 }) : (fetch?.(url, init) as Promise<Response>),
+  );
+  const sheet = await openSheet("Salary range");
+
+  await pickType(sheet, copy.fields.types.list);
+
+  const view = await screen.findByRole("heading", { name: changeHeading });
+  const body = view.closest("[role=dialog]") as HTMLElement;
+  const alert = await within(body).findByRole("alert");
+  expect(within(body).queryByText(copy.fields.convert.nothingLost)).toBeNull();
+  fail = false;
+  fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
+  expect(await within(body).findByText(copy.fields.convert.becomeOptions)).toBeDefined();
 });
 
 test("the new list's name is editable, and picking an existing list makes no new list", async () => {

@@ -15,7 +15,8 @@ import { builtInKindText, customKindText } from "./kind-labels";
 import { errorMessage } from "../api/client";
 import { listPart } from "../entities/fields/list-parts";
 import { ErrorText } from "../components/ErrorText";
-import { Loaded } from "../components/LoadError";
+import { Loaded, LoadError } from "../components/LoadError";
+import { loadFailure } from "../api/query-client";
 
 export type OpenedField = FieldDefinition | CustomFieldDefinition;
 
@@ -29,6 +30,7 @@ const kindText = "min-w-0 truncate text-help text-muted-foreground";
 export function FieldRows({ type, selected, onOpen }: { type: EntityType; selected?: string; onOpen: (field: OpenedField) => void }) {
   const list = useCustomFields(type);
   const counts = useFilledCounts(type);
+  const countsFailure = list.data === undefined ? null : loadFailure(counts);
   const reorder = useReorderCustomFields(type);
   const onCards = useFieldsOnCards(type).byDefault;
   const [order, setOrder] = useState<string[] | null>(null);
@@ -85,6 +87,9 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
           )}
         </Loaded>
       </div>
+      {countsFailure && (
+        <LoadError inline title={copy.fields.rows.countsLoadError} error={countsFailure} onRetry={() => void counts.refetch()} className="px-card pb-option-add-y" />
+      )}
       <AddRow label={copy.fields.rows.newLabel} onClick={() => setAdding(true)} />
       <NewFieldSheet
         type={type}

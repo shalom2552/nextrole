@@ -10,11 +10,10 @@ import {
   type WaitingRows,
   type WaitingState,
 } from "@nextrole/shared";
-import pg from "pg";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, interactions, notificationStates, organizations, settings } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
 let stages: Option[];
@@ -264,16 +263,6 @@ test("a dismissed reminder and a switched-off reminder kind are still listed", a
   expect(await waiting()).toEqual(before);
 });
 
-async function statements(run: () => Promise<{ statusCode: number }>): Promise<number> {
-  const spy = vi.spyOn(pg.Client.prototype, "query");
-  try {
-    expect((await run()).statusCode).toBe(200);
-    return spy.mock.calls.length;
-  } finally {
-    spy.mockRestore();
-  }
-}
-
 test("takes the same statements for a handful of records as for two hundred", async () => {
   const add = async (n: number) => {
     const mia = await contact(`Mia ${n}`, n % 2 ? followUp(iso(22)) : {});
@@ -285,13 +274,13 @@ test("takes the same statements for a handful of records as for two hundred", as
   const halcyon = await application("Halcyon");
   await moveTo(halcyon.id, "Applied", iso(10));
   await log("incoming", iso(21), { contacts: [await contact("Mia Owed")], applications: [halcyon.id] });
-  const few = await statements(read);
+  const few = await countStatements(read);
 
   for (let n = 1; n <= 60; n++) await add(n);
   const { states } = await waiting();
   expect(Object.values(states).reduce((total, cut) => total + cut.total, 0)).toBeGreaterThan(50);
   expect(Object.values(states).some((cut) => cut.total > cut.rows.length)).toBe(true);
-  expect(await statements(read)).toBe(few);
+  expect(await countStatements(read)).toBe(few);
 });
 
 const stageCountsPath = "/api/entities/applications/stage-counts";
@@ -349,7 +338,7 @@ test("stage counts take the same statements for a handful of Applications as for
   const first = await application("Halcyon");
   await moveTo(first.id, "Applied", iso(10));
   await log("incoming", iso(21), { applications: [first.id] });
-  const few = await statements(read);
+  const few = await countStatements(read);
 
   for (let n = 1; n <= 60; n++) {
     const made = await application(`Halcyon ${n}`);
@@ -357,5 +346,5 @@ test("stage counts take the same statements for a handful of Applications as for
     if (n % 3 === 0) await log("incoming", iso((n % 20) + 1, 14), { applications: [made.id] });
   }
   expect(Object.values((await stageCounts()).counts).reduce((total, { applications }) => total + applications, 0)).toBe(61);
-  expect(await statements(read)).toBe(few);
+  expect(await countStatements(read)).toBe(few);
 });

@@ -40,5 +40,6 @@ export function useSelection(shown: readonly string[] | undefined, view: string 
     return (id: string) => shownPicked.has(id);
   }, [ids]);
 
-  return { ids, has, toggle, all: ids.length === 0 ? false : ids.length >= Math.min(order.length, bulkLimit) || "some", setAll, clear };
+  const all = ids.length === 0 ? false : ids.length >= Math.min(order.length, bulkLimit) || "some";
+  return useMemo(() => ({ ids, has, toggle, all, setAll, clear }), [ids, has, toggle, all, setAll, clear]);
 }

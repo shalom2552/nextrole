@@ -1,10 +1,9 @@
 import { copy, dayMs, type EntityRecord, type Notification, type NotificationList, type NotificationMarked } from "@nextrole/shared";
-import pg from "pg";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { changes, contacts, interactions, notificationStates, organizations, settings } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
 let clock: Date;
@@ -270,16 +269,6 @@ test("read and dismiss write no change, so undo still takes back the last edit",
   expect(await listed()).toEqual([]);
 });
 
-async function statements(run: () => Promise<{ statusCode: number }>): Promise<number> {
-  const spy = vi.spyOn(pg.Client.prototype, "query");
-  try {
-    expect((await run()).statusCode).toBe(200);
-    return spy.mock.calls.length;
-  } finally {
-    spy.mockRestore();
-  }
-}
-
 test("reading and marking take the same statements for one record of each kind as for several", async () => {
   const add = async (n: number) => {
     const mia = await contact(`Mia ${n}`);
@@ -296,9 +285,9 @@ test("reading and marking take the same statements for one record of each kind a
   const count = async () => {
     const items = (await listed()).map(({ key, cause }) => ({ key, cause }));
     return {
-      read: await statements(() => request("GET", `/api/notifications?timeZone=${zone}`)),
-      mark: await statements(() => request("POST", "/api/notifications/state", { timeZone: zone, items, read: true })),
-      markAll: await statements(() => request("POST", "/api/notifications/state", { timeZone: zone, all: true, read: false })),
+      read: await countStatements(() => request("GET", `/api/notifications?timeZone=${zone}`)),
+      mark: await countStatements(() => request("POST", "/api/notifications/state", { timeZone: zone, items, read: true })),
+      markAll: await countStatements(() => request("POST", "/api/notifications/state", { timeZone: zone, all: true, read: false })),
     };
   };
   await add(1);

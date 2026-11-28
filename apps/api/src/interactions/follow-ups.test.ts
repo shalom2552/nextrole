@@ -1,10 +1,9 @@
 import type { ClearedFollowUp, EntityRecord, FollowUp } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
-import pg from "pg";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, interactions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
 let clock: Date;
@@ -194,23 +193,13 @@ test("a log linking a Contact that a delete holds is refused, not a server error
   expect(await followUpOf("applications", backend)).toEqual(later);
 });
 
-async function statements(run: () => Promise<unknown>): Promise<number> {
-  const spy = vi.spyOn(pg.Client.prototype, "query");
-  try {
-    await run();
-    return spy.mock.calls.length;
-  } finally {
-    spy.mockRestore();
-  }
-}
-
 test("a log takes the same statements for one record with a Follow-Up as for several", async () => {
   const single = { contacts: [await contact("Lena Hartmann", due)], applications: [await application(later)] };
-  const one = await statements(() => log(single));
+  const one = await countStatements(() => request("POST", "/api/entities/interactions", single));
   const several = {
     contacts: [await contact("Amit Levi", due), await contact("Noa Peretz", later), await contact("Dana Cohen", due)],
     applications: [await application(later), await application(due)],
   };
 
-  expect(await statements(() => log(several))).toBe(one);
+  expect(await countStatements(() => request("POST", "/api/entities/interactions", several))).toBe(one);
 });

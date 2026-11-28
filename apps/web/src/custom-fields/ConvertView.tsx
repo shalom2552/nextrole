@@ -15,6 +15,7 @@ import { ListPicker } from "./ListPicker";
 import { failureMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
 import { LoadError } from "../components/LoadError";
+import { loadFailure } from "../api/query-client";
 
 type ConvertViewProps = {
   type: EntityType;
@@ -32,7 +33,9 @@ function patchFor(kind: CustomFieldKind | null, list: ListChoice | null, target:
 export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
   const view = useDialogView();
   const fields = useCustomFields(type);
-  const filled = useFilledCounts(type).data?.[fieldId] ?? 0;
+  const counts = useFilledCounts(type);
+  const countsFailure = loadFailure(counts);
+  const filled = counts.data === undefined ? undefined : (counts.data[fieldId] ?? 0);
   const save = usePatchCustomField(type);
   const listId = useId();
   const [picked, setPicked] = useState<ListChoice | null>(null);
@@ -60,6 +63,8 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
   const lost = preview.data ?? [];
   const failed = copy.fields.convert.saveError(field.label);
   const count = lost.length;
+  const toNewList = kind === "list" && list !== null && isNewList(list);
+  const outcome = !toNewList ? copy.fields.convert.nothingLost : filled === undefined ? null : filled > 0 ? copy.fields.convert.becomeOptions : copy.fields.convert.nothingLost;
   const ready = preview.isSuccess && !save.isPending;
   const confirmLabel = fixed ? (count > 0 ? copy.fields.convert.changeAndClear : copy.fields.convert.saveLabel) : count > 0 ? copy.fields.convert.changeAndClear : copy.fields.convert.changeTypeLabel;
 
@@ -136,9 +141,14 @@ export function ConvertView({ type, fieldId, kind, fixed }: ConvertViewProps) {
         {preview.isError && !preview.isFetching && (
           <LoadError title={copy.fields.convert.checkError} error={preview.error} onRetry={() => void preview.refetch()} inline />
         )}
-        {preview.isSuccess && count === 0 && (
-          <p className="text-body">{kind === "list" && list && isNewList(list) && filled > 0 ? copy.fields.convert.becomeOptions : copy.fields.convert.nothingLost}</p>
-        )}
+        {preview.isSuccess && count === 0 &&
+          (outcome ? (
+            <p className="text-body">{outcome}</p>
+          ) : countsFailure ? (
+            <LoadError title={copy.fields.rows.countsLoadError} error={countsFailure} onRetry={() => void counts.refetch()} inline />
+          ) : (
+            <p className="text-body text-muted-foreground">{copy.fields.convert.checking}</p>
+          ))}
         {preview.isSuccess && count > 0 && (
           <>
             <p className="text-body">{copy.fields.convert.clearedTitle(count)}</p>

@@ -98,7 +98,6 @@ function useFits(table: RefObject<HTMLTableElement | null>, widths: number) {
     if (!box) return;
     const update = () => setFits(box.clientWidth >= widths * shrinkBeforeScroll);
     update();
-    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
     observer.observe(box);
     return () => observer.disconnect();

@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, devices } from "playwright";
+import { waitForApi } from "./wait.mjs";
 
 const [size, out, only = ""] = process.argv.slice(2);
 const BASE = "http://nextrole-perf-web:5174";
@@ -317,17 +318,7 @@ async function getJson(path) {
   return response.json();
 }
 
-async function apiFree() {
-  const started = Date.now();
-  while (Date.now() - started < 30 * 60_000) {
-    try {
-      if ((await fetch(`${API}/api/health`, { signal: AbortSignal.timeout(2000) })).ok) break;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  const waited = Date.now() - started;
-  if (waited > 5000) results.errors.push(`waited ${Math.round(waited / 1000)} s for the api to answer again`);
-}
+const apiFree = () => waitForApi(API, (text) => results.errors.push(text));
 
 async function pickFromApi() {
   const apps = await getJson("/api/entities/applications");
@@ -910,7 +901,7 @@ if (probesWanted) {
   await probe(session, "list: type in search (Applications)", {
     typing: true,
     setup: async () => {
-      await at("/applications");
+      await goto(session, "/applications");
       const box = page.getByRole("textbox", { name: "Search" });
       await box.click();
       await box.fill("");
@@ -1022,6 +1013,7 @@ if (probesWanted) {
     },
   });
   await probe(session, "dashboard: scroll", {
+    skip: desktop ? "nothing to scroll" : null,
     setup: async () => {
       await at("/");
       await top("main");

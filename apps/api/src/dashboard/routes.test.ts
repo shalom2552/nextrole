@@ -1,10 +1,9 @@
 import { type Dashboard, changeLabel, copy, dashboardEditLabel, dashboardWidgetLimit, defaultDashboard, stickyNoteLimits, type Widget } from "@nextrole/shared";
 import { count } from "drizzle-orm";
-import pg from "pg";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { changes } from "../journal/tables.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp, whileHeld } from "../test-app.js";
 import { dashboard } from "./table.js";
 
 let testApp: TestApp;
@@ -291,29 +290,19 @@ test("a first edit racing another first edit applies on top of it", async () => 
   expect(await read()).toEqual({ preset: "wideCenter", custom: true, widgets: [{ ...first, span: 2 }] });
 });
 
-async function statements(run: () => Promise<{ statusCode: number }>): Promise<number> {
-  const spy = vi.spyOn(pg.Client.prototype, "query");
-  try {
-    expect((await run()).statusCode).toBe(200);
-    return spy.mock.calls.length;
-  } finally {
-    spy.mockRestore();
-  }
-}
-
 test("reads and edits take the same statements for a few Widgets as for many", async () => {
   const counts = async () => {
     const last = (await read()).widgets.at(-1) as Widget;
     return {
-      read: await statements(() => inject("GET", "/api/dashboard")),
-      add: await statements(() => edit({ add: quiet })),
-      move: await statements(() => edit({ move: { id: last.id, to: first.id } })),
-      resize: await statements(() => edit({ resize: { id: last.id, span: 2 } })),
-      options: await statements(() => edit({ options: { id: last.id, options: { show: 20 } } })),
-      preset: await statements(() => edit({ preset: "wideCenter" })),
-      same: await statements(() => edit({ preset: "wideCenter" })),
-      remove: await statements(() => edit({ remove: last.id })),
-      reset: await statements(() => inject("DELETE", "/api/dashboard")),
+      read: await countStatements(() => inject("GET", "/api/dashboard")),
+      add: await countStatements(() => edit({ add: quiet })),
+      move: await countStatements(() => edit({ move: { id: last.id, to: first.id } })),
+      resize: await countStatements(() => edit({ resize: { id: last.id, span: 2 } })),
+      options: await countStatements(() => edit({ options: { id: last.id, options: { show: 20 } } })),
+      preset: await countStatements(() => edit({ preset: "wideCenter" })),
+      same: await countStatements(() => edit({ preset: "wideCenter" })),
+      remove: await countStatements(() => edit({ remove: last.id })),
+      reset: await countStatements(() => inject("DELETE", "/api/dashboard")),
     };
   };
   await added();
@@ -348,10 +337,10 @@ test("view names cost one statement, only on an edit that names a Widget while a
     const last = (await read()).widgets.at(-1) as Widget;
     const spare = await added();
     return {
-      read: await statements(() => inject("GET", "/api/dashboard")),
-      options: await statements(() => edit({ options: { id: last.id, options: { show: 20 } } })),
-      preset: await statements(() => edit({ preset: "wideCenter" })),
-      remove: await statements(() => edit({ remove: spare.id })),
+      read: await countStatements(() => inject("GET", "/api/dashboard")),
+      options: await countStatements(() => edit({ options: { id: last.id, options: { show: 20 } } })),
+      preset: await countStatements(() => edit({ preset: "wideCenter" })),
+      remove: await countStatements(() => edit({ remove: spare.id })),
     };
   };
   await added();

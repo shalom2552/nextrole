@@ -84,11 +84,11 @@ export async function optionNamed({ app }: TestApp, slug: string, name: string):
   return added.json().data.id;
 }
 
-export async function countStatements(run: () => Promise<{ statusCode: number }>): Promise<number> {
+export async function countStatements(run: () => Promise<{ statusCode: number; body?: string }>): Promise<number> {
   const spy = vi.spyOn(pg.Client.prototype, "query");
   try {
-    const { statusCode } = await run();
-    if (statusCode !== 200) throw new Error(`answered ${statusCode}`);
+    const { statusCode, body } = await run();
+    if (statusCode !== 200) throw new Error(`answered ${statusCode}: ${body}`);
     return spy.mock.calls.length;
   } finally {
     spy.mockRestore();

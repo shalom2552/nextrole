@@ -13,7 +13,7 @@ import {
   resolveListState,
   type SavedView,
 } from "@nextrole/shared";
-import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import { type RouterHistory, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import { type Identify, useChosenRecords } from "./use-chosen-records";
@@ -42,7 +42,7 @@ type Search = Record<string, unknown>;
 
 const viewParam = "view";
 
-const searchPause = 300;
+const searchPause = 200;
 
 interface Typed {
   text: string;
@@ -228,11 +228,19 @@ export function useListState(
   };
   useEffect(() => {
     const leave = () => writeNow.current();
-    const unblock = router.history.block({
+    const history: RouterHistory = router.history;
+    const unblock = history.block({
       enableBeforeUnload: false,
-      blockerFn: ({ action }: { action: string }) => {
+      blockerFn: ({ action, currentLocation, nextLocation }) => {
         if (action === "PUSH") leave();
-        return false;
+        if (action === "PUSH" || action === "REPLACE" || unsent.current === null) return false;
+        const delta = nextLocation.state.__TSR_index - currentLocation.state.__TSR_index;
+        const goOn = () => {
+          leave();
+          history.go(delta, { ignoreBlocker: true });
+        };
+        window.addEventListener("popstate", goOn, { once: true });
+        return true;
       },
     });
     return () => {

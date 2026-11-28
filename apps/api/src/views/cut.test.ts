@@ -17,11 +17,10 @@ import {
   type ViewCut,
   viewState,
 } from "@nextrole/shared";
-import pg from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { applications, contacts, customFieldDefinitions, organizations, savedViews } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, optionNamed, type TestApp } from "../test-app.js";
+import { countStatements, createTestApp, optionNamed, type TestApp } from "../test-app.js";
 import { installBuiltInViews } from "./built-in.js";
 
 let testApp: TestApp;
@@ -260,26 +259,16 @@ test.each<[string, Record<string, string | undefined>, string]>([
   expect(response.json().message).toBe(message);
 });
 
-async function statements(run: () => Promise<{ statusCode: number }>): Promise<number> {
-  const spy = vi.spyOn(pg.Client.prototype, "query");
-  try {
-    expect((await run()).statusCode).toBe(200);
-    return spy.mock.calls.length;
-  } finally {
-    spy.mockRestore();
-  }
-}
-
 test("takes the same statements for two records as for sixty", async () => {
   const recruiter = await optionNamed(testApp, "contact-kinds", "Recruiter");
   const id = await saveView("contacts", { search: "a", group: "kind", filters: [{ field: "followUp", type: "date", op: "after", date: { days: -30 } }] });
   const read = () => inject("GET", cutPath(id, { show: "20" }));
   for (let n = 0; n < 2; n++) await create("contacts", { name: `Ada ${n}`, kind: recruiter, ...followUp("2026-11-27T09:00:00.000Z") });
-  const few = await statements(read);
+  const few = await countStatements(read);
 
   for (let n = 2; n < 60; n++) await create("contacts", { name: `Ada ${n}`, ...(n % 2 && { kind: recruiter }), ...followUp("2026-11-27T09:00:00.000Z") });
   const cut = await cutOf(id, { show: "20" });
   expect(cut.matched).toBe(60);
   expect(cut.groups.flatMap((group) => group.rows)).toHaveLength(20);
-  expect(await statements(read)).toBe(few);
+  expect(await countStatements(read)).toBe(few);
 });

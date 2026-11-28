@@ -26,14 +26,14 @@ export interface ListToolbarProps extends ListControls {
   hidden?: number;
   board?: BoardDisplay | undefined;
   menu?: readonly MenuEntry[] | undefined;
-  searching?: Pick<ListStateHandle, "typeSearch" | "settleSearch">;
+  searching: Pick<ListStateHandle, "typeSearch" | "settleSearch">;
 }
 
 export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, hidden = 0, board, menu, searching, ...controls }: ListToolbarProps) {
   const phone = useBelow("md");
-  const { state, onChange } = controls;
+  const { state } = controls;
   const search = (
-    <SearchField ref={searchRef} value={state.search} onChange={searching ? searching.typeSearch : (search) => onChange({ search })} onSettle={searching?.settleSearch} />
+    <SearchField ref={searchRef} value={state.search} onChange={searching.typeSearch} onSettle={searching.settleSearch} />
   );
   const button = { ...controls, touch: phone, disabled: loading };
   const menus = (

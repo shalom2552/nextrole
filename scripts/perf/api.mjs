@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
 import { config, measuredName, reset, sizeArg, withClient } from "./db.mjs";
+import { waitForApi } from "./wait.mjs";
 
 const size = sizeArg(process.argv[2]);
 const out = process.argv[3];
@@ -22,16 +23,7 @@ async function registeredRoutes() {
   return routes;
 }
 
-async function apiFree() {
-  const started = Date.now();
-  while (Date.now() - started < 30 * 60_000) {
-    try {
-      if ((await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(2000) })).ok) break;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  if (Date.now() - started > 5000) console.log(`  waited ${Math.round((Date.now() - started) / 1000)} s for the api to answer again`);
-}
+const apiFree = () => waitForApi(base, (text) => console.log(`  ${text}`));
 
 async function request(method, path, body) {
   await fetch(`${counter}/reset`);
