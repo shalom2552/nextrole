@@ -27,7 +27,7 @@ On a fresh clone, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a
 - `browser`: Playwright's official image, on demand only (compose profile `tools`, never started by `up` or `./start`). See "Browser checks".
 - `backup`: `prodrigestivill/postgres-backup-local`, scheduled `pg_dump` of the whole database to `BACKUP_DIR` (default `./backups`, gitignored), with daily, weekly and monthly retention (`BACKUP_KEEP_DAYS`, `BACKUP_KEEP_WEEKS`, `BACKUP_KEEP_MONTHS`; defaults in `compose.yaml`). Runs as uid 1000 so dumps are owned by the host user. Restore steps: README, "Restore". Run a backup now: `docker compose exec backup /backup.sh`.
 
-Ports and hosts are set once, in `compose.yaml`.
+Ports and hosts are set once, in `compose.yaml`, except the speed harness's own (`scripts/perf/perf.sh`, "Speed checks").
 
 Source is bind-mounted; in dev mode edits in `apps/` hot reload in `web-dev` and `api-dev`. The built app changes only on the next `./start`.
 

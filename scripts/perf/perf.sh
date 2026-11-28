@@ -49,6 +49,12 @@ case "${1:-}" in
       case "$option" in
         prod) mode=prod ;;
         local) publish="-p 127.0.0.1:$local_port:5174" ;;
+        "") ;;
+        *)
+          echo "unknown option: $option" >&2
+          echo "usage: scripts/perf/perf.sh start s|l|xl [prod] [local]" >&2
+          exit 1
+          ;;
       esac
     done
     stop
