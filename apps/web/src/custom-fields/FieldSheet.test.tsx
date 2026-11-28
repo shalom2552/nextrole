@@ -166,6 +166,18 @@ test("deleting a field with values does not ask, since Undo brings back the fiel
   await waitFor(() => expect(api.fetch.mock.calls.some(([url]) => /\/api\/changes\/.+\/undo/.test(String(url)))).toBe(true));
 });
 
+test("after a delete focus goes to the row that took the deleted one's place, else the one before it", async () => {
+  const sheet = await openSheet("Excitement");
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.sheet.deleteButton }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Excitement" })).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Notes to self" })));
+
+  fireEvent.click(screen.getByRole("button", { name: "Notes to self" }));
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.fields.sheet.deleteButton }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Notes to self" })).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Salary range" })));
+});
+
 test("a delete that fails says so, though the sheet has closed", async () => {
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
     init?.method === "DELETE" ? Response.json({ message: copy.common.serverDownError }, { status: 503 }) : api.fetch(url, init),

@@ -2,7 +2,7 @@ import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { copy, type EntityType, type FieldDefinition, type CustomFieldDefinition } from "@nextrole/shared";
 import { ChevronRightIcon, Columns3Icon, GalleryVerticalEndIcon, LockIcon } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { IconMark } from "../components/IconMark";
 import { AddRow } from "../components/CardRow";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,9 +36,35 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
   const [order, setOrder] = useState<string[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const shown = useRef({ slug: type.slug, ids: [] as string[] });
 
   const saved = (list.data ?? []).toSorted((a, b) => a.position - b.position);
   const custom = order ? order.flatMap((id) => saved.filter((field) => field.id === id)) : saved;
+  const ids = custom.map((field) => field.id).join(" ");
+
+  useEffect(() => {
+    const was = shown.current;
+    const now = ids === "" ? [] : ids.split(" ");
+    shown.current = { slug: type.slug, ids: now };
+    const gone = was.slug === type.slug ? was.ids.findIndex((id) => !now.includes(id)) : -1;
+    if (gone < 0) return;
+    const lost = (element: EventTarget | null) => element === null || element === document.body || element === document.querySelector("main");
+    const place = () => {
+      const rows = root.current?.querySelectorAll<HTMLElement>("li > button") ?? [];
+      rows[Math.min(type.fields.length + gone, rows.length - 1)]?.focus({ preventScroll: true });
+    };
+    if (lost(document.activeElement)) {
+      place();
+      return;
+    }
+    if (!document.activeElement?.closest("[role=dialog]")) return;
+    const later = (event: FocusEvent) => {
+      if (lost(event.target)) place();
+    };
+    document.addEventListener("focusin", later, { once: true });
+    return () => document.removeEventListener("focusin", later);
+  }, [ids, type]);
 
   async function attempt(send: () => Promise<unknown>): Promise<string | null> {
     setError(null);
@@ -65,7 +91,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
 
   return (
     <>
-      <div className={grid}>
+      <div ref={root} className={grid}>
         <ul className="col-span-full grid grid-cols-subgrid">
           {type.fields.map((field) => (
             <li key={field.key} aria-current={field.key === selected || undefined} className={row}>
