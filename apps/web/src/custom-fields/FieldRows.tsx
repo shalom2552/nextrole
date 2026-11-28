@@ -26,6 +26,7 @@ const grid =
 const row = cn(ruledRow, "pr-card relative max-md:min-h-linked-row-min max-md:py-0 transition-colors hover:bg-row-hover has-[>button:active]:bg-muted aria-[current=true]:bg-muted");
 const open = "grid grid-cols-subgrid items-center text-left outline-none after:absolute after:inset-0";
 const kindText = "min-w-0 truncate text-help text-muted-foreground";
+const handBackWait = 1000;
 
 export function FieldRows({ type, selected, onOpen }: { type: EntityType; selected?: string; onOpen: (field: OpenedField) => void }) {
   const list = useCustomFields(type);
@@ -63,7 +64,11 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
       if (lost(event.target)) place();
     };
     document.addEventListener("focusin", later, { once: true });
-    return () => document.removeEventListener("focusin", later);
+    const timer = setTimeout(() => document.removeEventListener("focusin", later), handBackWait);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("focusin", later);
+    };
   }, [ids, type]);
 
   async function attempt(send: () => Promise<unknown>): Promise<string | null> {

@@ -1,7 +1,7 @@
 import { changeLabel, copy, customFieldKindLabels, entityTypes, type FieldDefinition, optionLists, quote } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -35,11 +35,11 @@ function Harness() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [builtIn, setBuiltIn] = useState<FieldDefinition | null>(null);
   return (
-    <>
+    <main tabIndex={-1}>
       <FieldRows type={organizations} onOpen={(field) => ("id" in field ? setOpenId(field.id) : setBuiltIn(field))} />
       <CustomFieldSheet type={organizations} fieldId={openId} onClose={() => setOpenId(null)} />
       <BuiltInFieldSheet field={builtIn} onClose={() => setBuiltIn(null)} />
-    </>
+    </main>
   );
 }
 
@@ -176,6 +176,59 @@ test("after a delete focus goes to the row that took the deleted one's place, el
   fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: copy.fields.sheet.deleteButton }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Notes to self" })).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Salary range" })));
+});
+
+async function finishClosing() {
+  await waitFor(() => expect(document.querySelector("[role=dialog][data-state=closed]")).not.toBeNull());
+  const sheet = document.querySelector("[role=dialog][data-state=closed]") as HTMLElement;
+  const end = Object.assign(new Event("animationend", { bubbles: true }), { animationName: getComputedStyle(sheet).animationName });
+  act(() => {
+    sheet.dispatchEvent(end);
+  });
+}
+
+async function deleteWhileSheetCloses(name: string) {
+  const sheet = await openSheet(name);
+  fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.sheet.deleteButton }));
+  await waitFor(() => expect(screen.queryByRole("button", { name, hidden: true })).toBeNull());
+  expect(sheet.contains(document.activeElement)).toBe(true);
+}
+
+test("on a phone the sheet hands focus back after the delete answered, and focus still goes to the row in the deleted one's place", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 412;
+  try {
+    await deleteWhileSheetCloses("Excitement");
+    await finishClosing();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Notes to self" })));
+  } finally {
+    window.innerWidth = width;
+  }
+});
+
+test("the wait for the sheet's focus hand-back ends after a second, and with the rows", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 412;
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    await deleteWhileSheetCloses("Excitement");
+    act(() => vi.advanceTimersByTime(1000));
+    await finishClosing();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(document.querySelector("main"));
+
+    cleanup();
+    const added = vi.spyOn(document, "addEventListener");
+    const removed = vi.spyOn(document, "removeEventListener");
+    await deleteWhileSheetCloses("Notes to self");
+    const wait = added.mock.calls.find(([type, , options]) => type === "focusin" && typeof options === "object" && options.once)?.[1];
+    expect(wait).toBeDefined();
+    cleanup();
+    expect(removed.mock.calls.some(([type, listener]) => type === "focusin" && listener === wait)).toBe(true);
+  } finally {
+    vi.useRealTimers();
+    window.innerWidth = width;
+  }
 });
 
 test("a delete that fails says so, though the sheet has closed", async () => {
