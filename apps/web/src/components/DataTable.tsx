@@ -480,7 +480,6 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
     if (!node) return;
     const update = () => setHeadHeight(node.offsetHeight);
     update();
-    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
     observer.observe(node, { box: "border-box" });
     return () => observer.disconnect();
