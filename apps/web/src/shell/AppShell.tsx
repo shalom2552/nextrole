@@ -29,6 +29,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useBelow } from "../hooks/use-below";
 import { isCurrent, type Nav, type NavItem, type NavSection, navLink } from "./nav";
 import { PhoneNav } from "./PhoneNav";
+import { useThemeToggle } from "./theme-toggle";
 
 interface AppShellProps {
   nav: Nav;
@@ -98,7 +99,9 @@ export function AppShell({ nav }: AppShellProps) {
               ))}
             </SidebarContent>
             <SidebarFooter className="px-sidebar-x">
-              <NavMenu items={nav.footer} />
+              <NavMenu items={nav.footer}>
+                <ThemeToggleItem />
+              </NavMenu>
             </SidebarFooter>
           </Sidebar>
         )}
@@ -172,7 +175,7 @@ function NavGroup({ section }: { section: NavSection }) {
 const navButton =
   "h-nav-item hover:bg-row-hover data-active:hover:bg-sidebar-accent gap-nav-gap rounded-item px-nav-item-x py-0 text-nav group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:px-nav-item-x!";
 
-function NavMenu({ items }: { items: readonly NavItem[] }) {
+function NavMenu({ items, children }: { items: readonly NavItem[]; children?: ReactNode }) {
   const { pathname } = useLocation();
   return (
     <SidebarMenu>
@@ -188,6 +191,21 @@ function NavMenu({ items }: { items: readonly NavItem[] }) {
           </SidebarMenuButton>
         </SidebarMenuItem>
       ))}
+      {children}
     </SidebarMenu>
+  );
+}
+
+function ThemeToggleItem() {
+  const { label, icon: Icon, toggle } = useThemeToggle();
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton tooltip={label} className={cn(navButton, "group-data-[collapsible=icon]:w-full!")} onClick={toggle}>
+        <Icon />
+        <span data-sidebar-fade className="group-data-[collapsible=icon]:text-clip group-data-[collapsible=icon]:opacity-0">
+          {label}
+        </span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
 }

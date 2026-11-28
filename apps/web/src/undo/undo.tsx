@@ -7,7 +7,6 @@ import { useBulkBarShown, useSheetOpen } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { ApiError, apiRequest, failureMessage } from "../api/client";
-import { useDocumentTheme } from "../theme";
 
 type UndoTarget = { kind: "change"; id: string } | { kind: "latest" };
 
@@ -316,7 +315,6 @@ export function UndoProvider({ children }: { children: ReactNode }) {
       {children}
       <UndoShortcut />
       <Toaster
-        theme={useDocumentTheme()}
         position={sheetOpen ? "top-center" : "bottom-center"}
         offset={offset}
         mobileOffset={{ ...offset, left: "0", right: "0" }}

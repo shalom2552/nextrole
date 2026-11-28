@@ -6,9 +6,13 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { useBackCloses } from "../components/history-layers";
 import { useReturnFocus } from "../components/return-focus";
 import { isCurrent, type Nav, type NavItem, navLink, phoneNav } from "./nav";
+import { useThemeToggle } from "./theme-toggle";
 
 const tabClasses =
   "group flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
+
+const tileClasses =
+  "flex w-full flex-col items-center gap-more-gap rounded-more-item border bg-background px-more-item-x py-more-item-y text-more-item outline-none aria-[current=page]:border-rule-strong aria-[current=page]:bg-muted [&_svg]:size-tab-icon";
 
 export function PhoneNav({ nav }: { nav: Nav }) {
   const { pathname } = useLocation();
@@ -46,6 +50,9 @@ export function PhoneNav({ nav }: { nav: Nav }) {
                 <MoreLink item={item} pathname={pathname} onClick={close} />
               </li>
             ))}
+            <li>
+              <ThemeTile />
+            </li>
           </ul>
         </DrawerContent>
       </Drawer>
@@ -70,10 +77,27 @@ function MoreLink({ item, pathname, onClick }: { item: NavItem; pathname: string
       {...navLink(item, pathname)}
       aria-current={isCurrent(item, pathname) ? "page" : undefined}
       onClick={onClick}
-      className="flex flex-col items-center gap-more-gap rounded-more-item border bg-background px-more-item-x py-more-item-y text-more-item outline-none aria-[current=page]:border-rule-strong aria-[current=page]:bg-muted [&_svg]:size-tab-icon"
+      className={tileClasses}
     >
-      <item.icon aria-hidden />
-      <span className="max-w-full truncate">{item.label}</span>
+      <TileLabel icon={item.icon} label={item.label} />
     </Link>
+  );
+}
+
+function ThemeTile() {
+  const { label, icon, toggle } = useThemeToggle();
+  return (
+    <button type="button" onClick={toggle} className={tileClasses}>
+      <TileLabel icon={icon} label={label} />
+    </button>
+  );
+}
+
+function TileLabel({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
+  return (
+    <>
+      <Icon aria-hidden />
+      <span className="max-w-full truncate">{label}</span>
+    </>
   );
 }
