@@ -23,7 +23,8 @@ export function stageHistories(history: ReturnType<typeof stageHistoryTable>): S
       if (found) found.push(entry);
       else entries.set(row.applicationId, [entry]);
     }
-    return { entries, stages: rows.map((row) => optionOf(stagesList, row.stage)) };
+    const named = new Map(rows.map((row) => [row.stage.id, row.stage]));
+    return { entries, stages: [...named.values()].map((stage) => optionOf(stagesList, stage)) };
   };
 }
 

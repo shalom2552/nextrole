@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { applicationStageHistory, applications, organizations, settings, stages as stageTable } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
+import { stageHistories } from "./applied.js";
 import { createTestApp, optionNamed, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
@@ -503,4 +504,20 @@ test("a list reads each Application's own Applied from its own history", async (
   const listed: EntityRecord[] = (await request("GET", "/api/entities/applications")).json();
   const appliedOf = (id: string) => listed.find((record) => record.id === id)?.values.applied;
   expect([never, straight, back, onward].map((record) => appliedOf(record.id))).toEqual([null, iso(0), iso(minutes(30)), iso(minutes(40))]);
+});
+
+test("the shared history read names each Stage once, however many entries hold it", async () => {
+  await graceMinutes(0);
+  const first = await application();
+  const second = await application();
+  for (const record of [first, second]) {
+    await moveTo(record.id, "Applied", minutes(10));
+    await moveTo(record.id, "Wishlist", minutes(20));
+    await moveTo(record.id, "Applied", minutes(30));
+  }
+
+  const { entries, stages: named } = await stageHistories(applicationStageHistory)(testApp.database.db, [first.id, second.id], clock);
+  expect(entries.get(first.id)).toHaveLength(4);
+  const ids = named.map((option) => option.id);
+  expect(ids.toSorted()).toEqual([stage("Wishlist"), stage("Applied")].toSorted());
 });
