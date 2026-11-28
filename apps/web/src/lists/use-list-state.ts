@@ -188,7 +188,7 @@ export function useListState(
   );
 
   const replace = useCallback(
-    (next: (previous: Search) => Search) => {
+    (next: (previous: Search) => Search, resetScroll = false) => {
       clearTimeout(pause.current);
       const text = unsent.current;
       unsent.current = null;
@@ -202,7 +202,7 @@ export function useListState(
         },
         replace: true,
         state: true,
-        resetScroll: false,
+        resetScroll,
       });
       const keeps = (current: Typed) => written !== undefined && readSearch(written, views, all, builtIn).live.search === current.text;
       setTyped((current) => (current && keeps(current) ? { text: current.text, sentFrom } : null));
@@ -271,7 +271,7 @@ export function useListState(
         if (id === null) delete next[viewParam];
         else next[viewParam] = id;
         return next;
-      }),
+      }, true),
     [replace],
   );
 

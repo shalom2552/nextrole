@@ -210,6 +210,15 @@ test("switching shows exactly the view and drops every override, in place of the
   expect(history.length).toBe(entries);
 });
 
+test("switching views scrolls back to the top, since the rows are another set", async () => {
+  loaded.current = listData;
+  await openView(near);
+  const scrollTo = vi.spyOn(window, "scrollTo");
+
+  await act(() => list().show(other.id));
+  expect(scrollTo).toHaveBeenCalled();
+});
+
 test("reset drops the overrides and keeps the view", async () => {
   loaded.current = listData;
   const { router } = await openView(near, `&q=beta&group=kind`);
