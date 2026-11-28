@@ -11,8 +11,8 @@ import { testView } from "../views/fake-api";
 import type { ViewsHandle } from "./use-views";
 import { useViewTabs } from "./ViewTabs";
 
-function ViewTabs({ views }: { views: ViewsHandle }) {
-  const { tabs, actions } = useViewTabs(views);
+function ViewTabs({ views, listFailed }: { views: ViewsHandle; listFailed?: boolean }) {
+  const { tabs, actions } = useViewTabs(views, undefined, listFailed);
   return (
     <TooltipProvider>
       {tabs}
@@ -375,6 +375,16 @@ test("views that failed to load say so with Retry, never reading as none", () =>
   expect(container.querySelector('[data-slot="skeleton"]')).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: copy.common.retry }));
   expect(views.refetch).toHaveBeenCalledOnce();
+});
+
+test.each([
+  { when: "the server is unreachable and the list below says so", status: 502, listFailed: true, shows: false },
+  { when: "the server is unreachable but the list below loaded", status: 502, listFailed: false, shows: true },
+  { when: "the server refused and the list below failed too", status: 500, listFailed: true, shows: true },
+])("when $when, the views bar shows its own failure: $shows", ({ status, listFailed, shows }) => {
+  const views = loaded(undefined, new ApiError("down", status));
+  render(<ViewTabs views={handle({ views })} listFailed={listFailed} />, { wrapper: WithQueries });
+  expect(screen.queryByRole("alert") !== null).toBe(shows);
 });
 
 function layOut() {

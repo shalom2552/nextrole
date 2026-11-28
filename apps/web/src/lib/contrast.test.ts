@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
-import { newColorHex, settingDefinitions, starterOptions } from "@nextrole/shared";
+import { newColorHex, settingDefinitions, starterOptions, type Swatch } from "@nextrole/shared";
 import { describe, expect, test } from "vitest";
 
 const stylesheet = readFileSync(`${import.meta.dirname}/../index.css`, "utf8");
@@ -123,6 +123,23 @@ const inkLimit = {
   dark: (l: number) => Math.max(l, Number(formula(".dark", "primary-ink").match(/max\(l, ([\d.]+)\)/)?.[1])),
 };
 
+const ringOf = {
+  light: (ink: number) => {
+    const [step, floor] = (formula(":root", "ring").match(/max\(calc\(l \+ \(1 - l\) \* ([\d.]+)\), ([\d.]+)\)/)?.slice(1) ?? []).map(Number) as [number, number];
+    return Math.max(ink + (1 - ink) * step, floor);
+  },
+  dark: (ink: number) => ink * Number(formula(".dark", "ring").match(/calc\(l \* ([\d.]+)\)/)?.[1]),
+};
+
+const accentLch = (theme: ThemeName, swatch: Swatch) =>
+  ((swatch.color[theme] ?? swatch.color.dark).match(/^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/)?.slice(1) ?? []).map(Number) as [number, number, number];
+
+test("with the Neutral accent in light, the focus ring is a soft gray, not a black frame", () => {
+  const neutral = settingDefinitions.accentColor.swatches.find((swatch) => swatch.value === settingDefinitions.accentColor.default);
+  if (!neutral) throw new Error("no default accent");
+  expect(ringOf.light(inkLimit.light(accentLch("light", neutral)[0]))).toBeGreaterThan(0.5);
+});
+
 const palette = [...starterOptions.palette.map((option) => option.hex), newColorHex, "#fde047", "#1f2937"];
 
 describe.each(Object.keys(themes) as ThemeName[])("%s theme", (theme) => {
@@ -173,6 +190,14 @@ describe.each(Object.keys(themes) as ThemeName[])("%s theme", (theme) => {
       expect(contrast(text, fill), `${swatch.value} button`).toBeGreaterThanOrEqual(4.5);
       const ink = fromOklch(inkLimit[theme](l), c, h);
       for (const surface of ["background", "card", "sidebar"]) expect(contrast(ink, solid(theme, surface)), `${swatch.value} ink on ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test("every accent's focus ring holds 3:1 on the card, the page and the sidebar", () => {
+    for (const swatch of settingDefinitions.accentColor.swatches) {
+      const [l, c, h] = accentLch(theme, swatch);
+      const ring = fromOklch(ringOf[theme](inkLimit[theme](l)), c, h);
+      for (const surface of ["card", "background", "sidebar"]) expect(contrast(ring, solid(theme, surface)), `${swatch.value} ring on ${surface}`).toBeGreaterThanOrEqual(3);
     }
   });
 

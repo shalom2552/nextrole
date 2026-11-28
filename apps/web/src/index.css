@@ -459,6 +459,8 @@
     --spacing-more-gap: 0.375rem;
     --spacing-more-item-x: 0.375rem;
     --spacing-more-item-y: 0.875rem;
+    --spacing-more-row-x: 0.5rem;
+    --spacing-more-row-gap: 0.625rem;
     --radius-more-item: 0.75rem;
     --radius-sheet: 1rem;
     --spacing-grabber: 2.25rem;
@@ -2228,7 +2230,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --primary-hover: oklch(from var(--primary) calc(l + 0.06 - 0.12 * clamp(0, (l - 0.5) * 1000, 1)) c h);
     --primary-ink: oklch(from var(--primary) min(l, 0.5) c h);
     --primary-tint: oklch(from var(--primary-ink) l c h / 0.11);
-    --ring: oklch(from var(--primary-ink) calc(l + (1 - l) * 0.2) c h);
+    --ring: oklch(from var(--primary-ink) max(calc(l + (1 - l) * 0.2), 0.56) c h);
     --focus-field: 0 0 0 calc(var(--spacing-focus-outline) - var(--spacing-hairline)) var(--ring);
 }
 

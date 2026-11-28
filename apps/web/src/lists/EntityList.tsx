@@ -16,6 +16,7 @@ import { Link } from "@tanstack/react-router";
 import { EyeOffIcon, PlusIcon, SearchXIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { loadFailure } from "../api/query-client";
 import { DataTable } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
 import { OptionSources } from "../entities/fields/cells";
@@ -58,7 +59,6 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const data = list.data;
   const views = useViews(builtIn, savedViews, list);
   const searchBox = useRef<HTMLTextAreaElement>(null);
-  const viewTabs = useViewTabs(views, searchBox);
   const { state, change } = list;
   const kanban = state.viewType === "kanban";
   const waiting = list.viewQuery.data === undefined && !list.viewQuery.error;
@@ -109,6 +109,9 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     () => (board && cards && boardTitle !== undefined ? { title: boardTitle, columns: board.columns, order: board.order, hidden: board.hidden, picked: board.picked, cards } : undefined),
     [board, cards, boardTitle],
   );
+  const groupsQuery = { ...query, data: waiting ? undefined : groups };
+  const columnsQuery = { ...query, data: waiting ? undefined : board?.columns };
+  const viewTabs = useViewTabs(views, searchBox, loadFailure(kanban ? columnsQuery : groupsQuery) !== null);
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
   const phone = useBelow("md");
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
@@ -154,7 +157,6 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const hiding = searched && filtered ? "both" : filtered ? "filters" : "search";
 
   const errorTitle = copy.common.loadError(labels.title.many);
-  const groupsQuery = { ...query, data: waiting ? undefined : groups };
   const toolbar = (
     <ListToolbar
       fields={fields ?? noFields}
@@ -208,7 +210,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
           <EntityKanban
             type={data?.type}
             field={boardField}
-            columns={{ ...query, data: waiting ? undefined : board?.columns }}
+            columns={columnsQuery}
             rowLink={rowLink}
             name={name}
             move={moves.move}

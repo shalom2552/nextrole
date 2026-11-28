@@ -4,6 +4,7 @@ import { type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { isTransient } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
@@ -26,11 +27,12 @@ function saveFailed(error: unknown, name: string | null) {
   showErrorToast(error, failed);
 }
 
-export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement | null>): ViewTabsParts {
+export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement | null>, listFailed = false): ViewTabsParts {
   const { views, current, fixed, dirty, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
   const loaded = views.data;
   const saved = useMemo(() => loaded?.filter((view) => view.key === null), [loaded]);
   const failure = loadFailure(views);
+  const saidBelow = listFailed && isTransient(failure);
   const selected = fixed || saved === undefined || saved.some((view) => view.id === current) ? current : null;
   const tabs: readonly { id: string | null; name: string }[] = [{ id: null, name: copy.lists.views.all }, ...(saved ?? [])];
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -244,7 +246,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
     tabs: fixed ? null : (
       <div className="flex min-w-0 items-center gap-buttons">
         {track}
-        {failure && <LoadError inline title={copy.lists.views.loadError} error={failure} onRetry={() => void views.refetch()} className="flex-1" />}
+        {failure && !saidBelow && <LoadError inline title={copy.lists.views.loadError} error={failure} onRetry={() => void views.refetch()} className="flex-1" />}
         <span id={changedId} hidden>
           {copy.lists.views.unsaved}
         </span>

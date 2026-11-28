@@ -50,10 +50,8 @@ export function PhoneNav({ nav }: { nav: Nav }) {
                 <MoreLink item={item} pathname={pathname} onClick={close} />
               </li>
             ))}
-            <li>
-              <ThemeTile />
-            </li>
           </ul>
+          <ThemeRow />
         </DrawerContent>
       </Drawer>
     </>
@@ -84,11 +82,16 @@ function MoreLink({ item, pathname, onClick }: { item: NavItem; pathname: string
   );
 }
 
-function ThemeTile() {
-  const { label, icon, toggle } = useThemeToggle();
+function ThemeRow() {
+  const { label, icon: Icon, toggle } = useThemeToggle();
   return (
-    <button type="button" onClick={toggle} className={tileClasses}>
-      <TileLabel icon={icon} label={label} />
+    <button
+      type="button"
+      onClick={toggle}
+      className="mt-more-y flex min-h-button-hit w-full items-center gap-more-row-gap rounded-more-item px-more-row-x text-left text-body text-muted-foreground [&_svg]:size-control-icon"
+    >
+      <Icon aria-hidden />
+      <span className="min-w-0 truncate">{label}</span>
     </button>
   );
 }

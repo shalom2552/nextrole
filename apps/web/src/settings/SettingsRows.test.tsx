@@ -1,5 +1,6 @@
 import { copy, defineSettings, parseSettingsPatch } from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 import { expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { layoutOf } from "./controls/controls";
@@ -157,6 +158,13 @@ test("four side-by-side choices drop under the label and description on a phone;
   expect(layoutOf(select(segmentedMax + 1))).toBe("wrap");
   expect(layoutOf(definitions.quietDays)).toBe("inline");
   expect(layoutOf(definitions.weekStartsMonday)).toBe("inline");
+});
+
+test("side-by-side choices with icons are too wide beside the label on a phone, so they drop under the label and description", () => {
+  const select = { kind: "select", label: "Pick", options: [{ value: "a", label: "A" }, { value: "b", label: "B" }, { value: "c", label: "C" }], default: "a" } as const;
+
+  expect(layoutOf(select, { a: SunIcon, b: MoonIcon, c: MonitorIcon })).toBe("under-on-phone");
+  expect(layoutOf(select)).toBe("wrap");
 });
 
 const outOfRange = parseSettingsPatch(definitions, { quietDays: 91 });

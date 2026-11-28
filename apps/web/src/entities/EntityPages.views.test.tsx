@@ -1,6 +1,6 @@
 import { copy, count as countOf, defaultListState, type EntityType, entityTypes, type Option, optionLists, type SavedView } from "@nextrole/shared";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
@@ -280,4 +280,15 @@ test("a failed save or delete says why once", async () => {
   await pause();
   expect(screen.getAllByText(/Refused DELETE\./, spoken)).toHaveLength(1);
   expect(selected()).toBe("Mine");
+});
+
+test.each(["/organizations", "/organizations?type=kanban"])("with the server unreachable, %s says so once, in the list, not again in the views bar", async (path) => {
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (url.startsWith("/api/settings") ? served(url, init) : Promise.resolve(new Response("", { status: 502 }))));
+  await openAddress(path);
+
+  const main = await screen.findByRole("main");
+  await within(main).findByRole("button", { name: copy.common.retry });
+  expect(within(main).getAllByRole("alert")).toHaveLength(1);
+  expect(within(main).getAllByRole("button", { name: copy.common.retry })).toHaveLength(1);
 });

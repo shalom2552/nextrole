@@ -113,14 +113,15 @@ test("from System with the device light, a press saves dark", async () => {
   await waitFor(() => expect(api.patches).toEqual([{ theme: "dark" }]));
 });
 
-test("the More sheet has the toggle after its entries, and a press saves the theme with the sheet still open", async () => {
+test("the More sheet has the toggle as a row under its places, and a press saves the theme with the sheet still open", async () => {
   const api = fakeApi("dark");
   await renderAt(390);
 
   const sheet = await moreSheet();
-  const last = within(sheet).getAllByRole("listitem").at(-1);
-  if (!last) throw new Error("no entries");
-  const toggle = within(last).getByRole("button", { name: text.light });
+  const places = within(sheet).getByRole("list");
+  expect(within(places).queryByRole("button", { name: text.light })).toBeNull();
+  const toggle = within(sheet).getByRole("button", { name: text.light });
+  expect(places.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.click(toggle);
 
   expect(await within(sheet).findByRole("button", { name: text.dark })).toBeTruthy();

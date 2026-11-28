@@ -68,7 +68,7 @@ function DefinedRow({ settingKey, definition, value, icons, check, onSave }: Def
       htmlFor={id}
       description={help}
       descriptionId={descriptionId}
-      layout={layoutOf(definition)}
+      layout={layoutOf(definition, icons)}
     >
       <InlineField id={id} value={value} saveOn={saveOnByKind[definition.kind]} check={check} onSave={onSave} boxed>
         {(control) => (
