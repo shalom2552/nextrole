@@ -4,7 +4,7 @@ import { copy, type EntityType, type FieldDefinition, type CustomFieldDefinition
 import { ChevronRightIcon, Columns3Icon, GalleryVerticalEndIcon, LockIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { IconMark } from "../components/IconMark";
-import { AddRow } from "../components/CardRow";
+import { CardFootRow } from "../components/CardRow";
 import { focusLost } from "../components/return-focus";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -121,7 +121,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
       {countsFailure && (
         <LoadError inline title={copy.fields.rows.countsLoadError} error={countsFailure} onRetry={() => void counts.refetch()} className="px-card pb-option-add-y" />
       )}
-      <AddRow label={copy.fields.rows.newLabel} onClick={() => setAdding(true)} />
+      <CardFootRow label={copy.fields.rows.newLabel} onClick={() => setAdding(true)} />
       <NewFieldSheet
         type={type}
         open={adding}

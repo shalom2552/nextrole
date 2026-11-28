@@ -25,11 +25,11 @@ export function CardRow({ lead, as: Row = "div", className, children, ...props }
   );
 }
 
-export function AddRow({ label, icon = <PlusIcon />, onClick, className }: { label: string; icon?: ReactNode; onClick: () => void; className?: string }) {
+export function CardFootRow({ label, icon = <PlusIcon />, onClick, className }: { label: string; icon?: ReactNode; onClick: () => void; className?: string }) {
   return (
     <button
       type="button"
-      data-slot="add-row"
+      data-slot="card-foot-row"
       className={cn(
         "flex min-h-option-row w-full items-center gap-option-columns rounded-b-card text-body text-muted-foreground outline-none transition-colors hover:bg-row-hover hover:text-foreground",
         cardRowLed,

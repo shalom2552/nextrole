@@ -2,7 +2,7 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronRightIcon, type LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
-import { AddRow, CardRowLead, cardRow, cardRowLed, cardRowText } from "./CardRow";
+import { CardFootRow, CardRowLead, cardRow, cardRowLed, cardRowText } from "./CardRow";
 
 export interface LinkRow {
   key: string;
@@ -36,7 +36,7 @@ export function LinkRows({ rows, icon, add, marked }: LinkRowsProps) {
           <LinkRowItem key={row.key} row={row} icon={icon} detailed={detailed} marked={row.key === marked} />
         ))}
       </ul>
-      {add && <AddRow label={add.label} onClick={add.onClick} className="border-t" />}
+      {add && <CardFootRow label={add.label} onClick={add.onClick} className="border-t" />}
     </>
   );
 }

@@ -1681,7 +1681,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 :is(button, a)[data-variant][data-size][data-add-chip]:not([data-slot="input-group"] *) {
     border-radius: var(--radius-chip);
 }
-:is([data-slot="card-row"] > :is(a, button), button[data-slot="add-row"], [data-slot="page-nav-link"], a[data-slot="segmented-choice"], [data-slot="kanban-card"]):focus-visible {
+:is([data-slot="card-row"] > :is(a, button), button[data-slot="card-foot-row"], [data-slot="page-nav-link"], a[data-slot="segmented-choice"], [data-slot="kanban-card"]):focus-visible {
     outline-offset: calc(-1 * var(--spacing-focus-outline));
 }
 
@@ -1973,7 +1973,7 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
     transition-duration: var(--duration-quick);
     transition-timing-function: var(--ease-out);
 }
-:is([data-slot="card-row"] > a, [data-slot="add-row"]):active {
+:is([data-slot="card-row"] > a, [data-slot="card-foot-row"]):active {
     background-color: var(--muted);
 }
 [data-slot="card-row"]:is([aria-busy="true"], [data-leaving]) > a,

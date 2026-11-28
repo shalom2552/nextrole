@@ -15,7 +15,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AddRow } from "../components/CardRow";
+import { CardFootRow } from "../components/CardRow";
 import { Loaded } from "../components/LoadError";
 import { RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
@@ -79,7 +79,7 @@ export function ApplicationsSection({ id }: { id: string }) {
                       />
                     ))}
                   </ul>
-                  {cut && <AddRow label={copy.records.applications.showAll(rows.length)} icon={<ChevronsDownIcon />} onClick={showAll} className="border-t" />}
+                  {cut && <CardFootRow label={copy.records.applications.showAll(rows.length)} icon={<ChevronsDownIcon />} onClick={showAll} className="border-t" />}
                 </>
               )}
             </Loaded>
