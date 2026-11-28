@@ -231,6 +231,35 @@ test("an Organization's page reads only its own Applications, in their order, an
   expect(reads()).not.toContain("/api/entities/applications");
 });
 
+const acmeApplications = (n: number) =>
+  Array.from({ length: n }, (_, at) => testRecord(100 + at, { ...emptyEntityValues(applicationType), organization: acme.id, role: dataRole.id, stage: wishlist.id }));
+
+test("an Organization with more than 10 Applications shows the first 10 and Show All with the count, which shows the rest in order and focuses the first new one", async () => {
+  const many = acmeApplications(12);
+  setupApplications(many);
+  await openAddress(`/organizations/${acme.id}`);
+
+  const section = await screen.findByRole("region", { name: copy.terms.application.title.many });
+  const hrefs = () => within(section).getAllByRole("link").map((link) => link.getAttribute("href"));
+  await waitFor(() => expect(hrefs()).toEqual(many.slice(0, 10).map((record) => `/applications/${record.id}`)));
+  expect(within(section).getByText("12")).toBeDefined();
+
+  fireEvent.click(within(section).getByRole("button", { name: copy.records.applications.showAll(12) }));
+
+  expect(hrefs()).toEqual(many.map((record) => `/applications/${record.id}`));
+  expect(within(section).queryByRole("button", { name: copy.records.applications.showAll(12) })).toBeNull();
+  expect(document.activeElement?.getAttribute("href")).toBe(`/applications/${many[10]?.id}`);
+});
+
+test("an Organization with 10 Applications shows them all and no Show All", async () => {
+  setupApplications(acmeApplications(10));
+  await openAddress(`/organizations/${acme.id}`);
+
+  const section = await screen.findByRole("region", { name: copy.terms.application.title.many });
+  await waitFor(() => expect(within(section).getAllByRole("link")).toHaveLength(10));
+  expect(within(section).queryByRole("button")).toBeNull();
+});
+
 test("an Organization with no Applications says so", async () => {
   setupApplications([backend]);
   await openAddress(`/organizations/${bootcamp.id}`);

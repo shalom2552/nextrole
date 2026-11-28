@@ -10,9 +10,12 @@ import {
   organizationType,
 } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
-import { PlusIcon } from "lucide-react";
+import { ChevronsDownIcon, PlusIcon } from "lucide-react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AddRow } from "../components/CardRow";
 import { Loaded } from "../components/LoadError";
 import { RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
@@ -24,6 +27,7 @@ import { newLabel, newPath } from "../entities/paths";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
 
 const roleFieldList = optionListDefinition(roleField.list);
+const firstShown = 10;
 
 const roleOf = (roles: readonly Option[], record: EntityRecord) => roles.find((role) => role.id === record.values[roleField.key])?.name ?? "";
 
@@ -45,6 +49,13 @@ export function ApplicationsSection({ id }: { id: string }) {
   const roles = useOptionList(roleFieldList);
   const rows = list.data;
   const { labels } = applicationType;
+  const [allFor, setAllFor] = useState<string | null>(null);
+  const cut = allFor !== id && (rows?.length ?? 0) > firstShown;
+  const listRef = useRef<HTMLUListElement>(null);
+  const showAll = () => {
+    flushSync(() => setAllFor(id));
+    listRef.current?.children[firstShown]?.querySelector("a")?.focus({ preventScroll: true });
+  };
   const loading = <Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />;
   return (
     <TitledCard title={labels.title.many} count={rows?.length || undefined} flush={(rows?.length ?? 0) > 0}>
@@ -53,20 +64,23 @@ export function ApplicationsSection({ id }: { id: string }) {
           rows && rows.length > 0 ? (
             <Loaded query={roles} title={copy.common.loadError(roleFieldList.labels.title.many)} inline loading={loading}>
               {(options) => (
-                <ul className="flex flex-col">
-                  {rows.map((record) => (
-                    <LinkedRecordRow
-                      key={record.id}
-                      type={applicationType}
-                      id={record.id}
-                      title={roleOf(options, record)}
-                      emptyTitle={entityLooks.applications.noValue?.[roleField.key]}
-                      avatar={false}
-                      trailing={<ApplicationStage values={record.values} />}
-                      inCard
-                    />
-                  ))}
-                </ul>
+                <>
+                  <ul ref={listRef} className="flex flex-col">
+                    {(cut ? rows.slice(0, firstShown) : rows).map((record) => (
+                      <LinkedRecordRow
+                        key={record.id}
+                        type={applicationType}
+                        id={record.id}
+                        title={roleOf(options, record)}
+                        emptyTitle={entityLooks.applications.noValue?.[roleField.key]}
+                        avatar={false}
+                        trailing={<ApplicationStage values={record.values} />}
+                        inCard
+                      />
+                    ))}
+                  </ul>
+                  {cut && <AddRow label={copy.records.applications.showAll(rows.length)} icon={<ChevronsDownIcon />} onClick={showAll} className="border-t" />}
+                </>
               )}
             </Loaded>
           ) : (

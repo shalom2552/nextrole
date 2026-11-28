@@ -25,7 +25,7 @@ export function CardRow({ lead, as: Row = "div", className, children, ...props }
   );
 }
 
-export function AddRow({ label, onClick, className }: { label: string; onClick: () => void; className?: string }) {
+export function AddRow({ label, icon = <PlusIcon />, onClick, className }: { label: string; icon?: ReactNode; onClick: () => void; className?: string }) {
   return (
     <button
       type="button"
@@ -37,9 +37,7 @@ export function AddRow({ label, onClick, className }: { label: string; onClick: 
       )}
       onClick={onClick}
     >
-      <CardRowLead>
-        <PlusIcon />
-      </CardRowLead>
+      <CardRowLead>{icon}</CardRowLead>
       {label}
     </button>
   );

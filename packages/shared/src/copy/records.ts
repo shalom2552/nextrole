@@ -75,6 +75,7 @@ export const records = {
 
   applications: {
     empty: `No ${application.sentence.many}`,
+    showAll: (n: number) => `Show All (${n})`,
   },
 
   interactions: {
