@@ -8,6 +8,7 @@ _Cap: 60 lines._
   - `checkbox.tsx` draws a minus for the mixed state; `field.tsx` lost its checkbox nudge.
   - `LineInput`, `RichTextFrame` and `ColorInput` copy Input, Textarea and Button classes: keep them equal.
   - `hooks/use-mobile.ts` is rewritten onto `useBelow`; `AppShell` offsets the sidebar icon width.
+  - `sonner.tsx` reads the theme from `useDocumentTheme`; a re-add brings back its `next-themes` import, which is uninstalled.
 - **`LineInput` instead of `<input>`**: Chrome Android shows key and card buttons on every `<input>` (user). Loses native checks.
 - **Undo refused by unique keys**: renaming A from "x" and adding a new "x" cannot be undone (409). Fix: deferrable constraints.
 - **A record delete can deadlock with an undo** (503, retry works). Fix: the delete locks rows naming it in `lockOrder` (`remove`).

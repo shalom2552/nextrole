@@ -33,7 +33,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - Chrome gives a textarea placeholder no ellipsis, so the Widget title fades its end at rest (`[data-widget-title]` mask).
 - A fixed bar inside a page pins to its container, so the phone New page portals its Save bar to `body`.
 - An inline-flex box with a clipped child sits a pixel low beside text: `align-top`.
-- A `truncate` span at a button's default line height clips descenders.
+- A `truncate` span at a button's default line height clips descenders: phone roles at the body step take a 1.25rem line (`tokens.test.ts` guards it).
 - Chrome breaks before an inline-block after text, even with a word joiner: `text-wrap: pretty` keeps a record name's last word with its link icon.
 - A wrapped `max-content` box stays as wide as its `max-width`: `fitToLines` narrows the toast title.
 - A phone sheet is bottom-anchored, so a height change moves its top under the thumb: a picker page never shrinks while shown (`usePageHeights`).
@@ -44,7 +44,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 
 ## Browsers
 
-- The `color-scheme` meta says dark, so date inputs take `color-scheme: light` in the light theme.
+- Native controls (the date box's calendar glyph, scrollbars) take their colors from the `color-scheme` meta, which `public/theme.js` and `applyTheme` set per theme: no per-input `color-scheme` rule.
 - Android Chrome draws date inputs as a menu with its own arrow, unseen in emulation: date boxes take `appearance: none`.
 - Chrome Autofill ignores `autocomplete="off"` when it guesses a field from its name: keep names scoped (`inputName`).
 - Chromium's datetime-local AM/PM field sits in a UA shadow root: measure it with CDP `DOM.getDocument({ pierce: true })`.

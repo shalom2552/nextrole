@@ -45,7 +45,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 ## Look
 
 - Page bar: only the primary button is filled with a label; others are bordered icon buttons; no floating button. (user)
-- The accent is white by default, not the design's purple. (user)
+- The default accent is Neutral: white in dark, near-black in light; not the design's purple. (user)
 - Controls animate color only. Floating surfaces fade and move a little, with no zoom. Nothing moves on press.
 - A few fixed choices are a segmented control; more go in a menu. (user)
 - One record layout for every type; Details lists every field, empty ones too. (user)
