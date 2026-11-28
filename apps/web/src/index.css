@@ -1695,6 +1695,14 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
         display: none;
     }
 }
+:root {
+    --removed-body-scroll-bar-size: 0px;
+}
+@property --held-height {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
 body:has([data-slot="record-form-bar"]) [data-tab-bar] {
     display: none;
 }

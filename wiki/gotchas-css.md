@@ -53,3 +53,4 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - With mandatory snapping Chrome re-snaps after a layout change, so the phone board stops snapping during a drag.
 - In forced colors only borders draw: the thumb's transparent border marks the chosen choice.
 - Chrome draws a border under 1px as 1px, so animating `border-width` to 0 jumps at the end: `row-motion.ts` animates height down to the border with a matching negative margin.
+- A custom property changed on `body` restyles every element. Radix's scroll lock sets `--removed-body-scroll-bar-size` there, so `:root` declares it at 0px (a `body` or layered default still restyles all); `--held-height` is registered `inherits: false`.
