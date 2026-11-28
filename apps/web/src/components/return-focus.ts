@@ -77,6 +77,10 @@ export function pressedOpener(): HTMLElement[] {
   return [...latest];
 }
 
+export function focusLost(element: EventTarget | null): boolean {
+  return element === null || element === document.body || element === document.querySelector("main");
+}
+
 export function focusFirst(candidates: readonly (Element | null | undefined)[]): boolean {
   for (const candidate of candidates) {
     if (!(candidate instanceof HTMLElement) || candidate === document.body || !candidate.isConnected || takesText(candidate)) continue;

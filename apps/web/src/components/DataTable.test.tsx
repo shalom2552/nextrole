@@ -52,8 +52,8 @@ function PeopleTable(props: Partial<DataTableProps<Person>>) {
     <DataTable
       groups={loaded(oneGroup)}
       columns={columns}
-      rowId={(person) => person.id}
-      rowLink={(person) => `/people/${person.id}`}
+      rowId={personId}
+      rowLink={personLink}
       errorTitle="Couldn't load people"
       empty={<EmptyState icon={UsersIcon} title="No people yet" description="People you add show up here." />}
       {...props}
@@ -71,10 +71,22 @@ function SelectableTable(props: Partial<DataTableProps<Person>>) {
 
 const personName = (person: Person) => person.name;
 
-function renderTable(props: Partial<DataTableProps<Person>> = {}, { selectable = false } = {}) {
+const hedy: Person = { id: "p9", name: "Hedy", city: "Vienna", role: "Inventor", team: "Lab" };
+let showHedy = () => {};
+
+function TableWithLateRow(props: Partial<DataTableProps<Person>>) {
+  const [late, setLate] = useState(false);
+  showHedy = () => setLate(true);
+  return <PeopleTable groups={loaded([{ key: null, label: null, rows: late ? [...people, hedy] : people }])} {...props} />;
+}
+
+function renderTable(
+  props: Partial<DataTableProps<Person>> = {},
+  { selectable = false, Table = selectable ? SelectableTable : PeopleTable }: { selectable?: boolean; Table?: typeof PeopleTable } = {},
+) {
   const root = createRootRoute({
     notFoundComponent: () => null,
-    component: () => (selectable ? <SelectableTable {...props} /> : <PeopleTable {...props} />),
+    component: () => <Table {...props} />,
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
   installTrail(router);
@@ -244,7 +256,44 @@ test.each([
   await act(async () => router.history.back());
 
   await waitFor(() => expect(document.activeElement?.getAttribute("href")).toBe("/people/p2"));
-  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  const onLink = focus.mock.contexts.indexOf(document.activeElement as HTMLElement);
+  expect(focus.mock.calls[onLink]).toEqual([{ preventScroll: true }]);
+});
+
+test.each([
+  ["within 2 s gets the focus", 1000, "/people/p9"],
+  ["after 2 s does not", 2000, null],
+])("Back to a list whose opened row shows %s", async (_, wait, focused) => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const router = renderTable({}, { Table: TableWithLateRow });
+    await screen.findByText("Admiral");
+    await act(() => router.navigate({ to: "/people/p9" }));
+    await act(async () => router.history.back());
+    await screen.findByText("Admiral");
+
+    act(() => vi.advanceTimersByTime(wait));
+    await act(async () => showHedy());
+
+    await screen.findByText("Hedy");
+    expect(document.activeElement?.getAttribute("href") ?? null).toBe(focused);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("Back leaves alone a focus the user gave before the opened row showed", async () => {
+  const router = renderTable({}, { Table: TableWithLateRow });
+  await screen.findByText("Admiral");
+  await act(() => router.navigate({ to: "/people/p9" }));
+  await act(async () => router.history.back());
+  const ada = await screen.findByRole("link", { name: "Ada" });
+
+  act(() => ada.focus());
+  await act(async () => showHedy());
+
+  await screen.findByText("Hedy");
+  expect(document.activeElement).toBe(ada);
 });
 
 test("Back from a record the list does not show leaves focus where it was", async () => {

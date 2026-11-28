@@ -31,6 +31,7 @@ import type { LoadingQuery } from "../api/query-client";
 import { useReturnedFrom } from "./history-trail";
 import { useFocusKeptWindow } from "./list-window";
 import { Loaded } from "./LoadError";
+import { focusLost } from "./return-focus";
 import { scrollEdges } from "./scroll-edges";
 
 export interface DataTableColumn<Row> {
@@ -287,9 +288,8 @@ function useFocusOpenedRow(root: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const box = root.current;
     if (!from || !box) return;
-    const lost = () => document.activeElement === null || document.activeElement === document.body || document.activeElement === document.querySelector("main");
     const place = () => {
-      if (!lost()) return true;
+      if (!focusLost(document.activeElement)) return true;
       const link = [...box.querySelectorAll<HTMLElement>("[data-kind=row] a[href]")].find((anchor) => anchor.getAttribute("href") === from);
       link?.focus({ preventScroll: true });
       return link !== undefined;

@@ -5,6 +5,7 @@ import { ChevronRightIcon, Columns3Icon, GalleryVerticalEndIcon, LockIcon } from
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { IconMark } from "../components/IconMark";
 import { AddRow } from "../components/CardRow";
+import { focusLost } from "../components/return-focus";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ruledRow, SortableRows, useSortableRow } from "../components/SortableRows";
@@ -50,18 +51,17 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
     shown.current = { slug: type.slug, ids: now };
     const gone = was.slug === type.slug ? was.ids.findIndex((id) => !now.includes(id)) : -1;
     if (gone < 0) return;
-    const lost = (element: EventTarget | null) => element === null || element === document.body || element === document.querySelector("main");
     const place = () => {
       const rows = root.current?.querySelectorAll<HTMLElement>("li > button") ?? [];
       rows[Math.min(type.fields.length + gone, rows.length - 1)]?.focus({ preventScroll: true });
     };
-    if (lost(document.activeElement)) {
+    if (focusLost(document.activeElement)) {
       place();
       return;
     }
     if (!document.activeElement?.closest("[role=dialog]")) return;
     const later = (event: FocusEvent) => {
-      if (lost(event.target)) place();
+      if (focusLost(event.target)) place();
     };
     document.addEventListener("focusin", later, { once: true });
     const timer = setTimeout(() => document.removeEventListener("focusin", later), handBackWait);
