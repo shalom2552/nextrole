@@ -289,8 +289,6 @@ export const spacingTokens = [
   "more-gap",
   "more-item-x",
   "more-item-y",
-  "more-row-x",
-  "more-row-gap",
   "grabber",
   "grabber-height",
   "grabber-top",

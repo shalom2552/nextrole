@@ -31,7 +31,6 @@ export const app = {
     skipToContent: "Skip to Content",
     hideSidebar: "Hide Sidebar",
     showSidebar: "Show Sidebar",
-    switchTheme: { dark: "Dark Theme", light: "Light Theme", error: "Couldn’t change the theme." },
   },
 
   notFound: {

@@ -6,13 +6,9 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { useBackCloses } from "../components/history-layers";
 import { useReturnFocus } from "../components/return-focus";
 import { isCurrent, type Nav, type NavItem, navLink, phoneNav } from "./nav";
-import { useThemeToggle } from "./theme-toggle";
 
 const tabClasses =
   "group flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
-
-const tileClasses =
-  "flex w-full flex-col items-center gap-more-gap rounded-more-item border bg-background px-more-item-x py-more-item-y text-more-item outline-none aria-[current=page]:border-rule-strong aria-[current=page]:bg-muted [&_svg]:size-tab-icon";
 
 export function PhoneNav({ nav }: { nav: Nav }) {
   const { pathname } = useLocation();
@@ -51,7 +47,6 @@ export function PhoneNav({ nav }: { nav: Nav }) {
               </li>
             ))}
           </ul>
-          <ThemeRow />
         </DrawerContent>
       </Drawer>
     </>
@@ -75,32 +70,10 @@ function MoreLink({ item, pathname, onClick }: { item: NavItem; pathname: string
       {...navLink(item, pathname)}
       aria-current={isCurrent(item, pathname) ? "page" : undefined}
       onClick={onClick}
-      className={tileClasses}
+      className="flex flex-col items-center gap-more-gap rounded-more-item border bg-background px-more-item-x py-more-item-y text-more-item outline-none aria-[current=page]:border-rule-strong aria-[current=page]:bg-muted [&_svg]:size-tab-icon"
     >
-      <TileLabel icon={item.icon} label={item.label} />
+      <item.icon aria-hidden />
+      <span className="max-w-full truncate">{item.label}</span>
     </Link>
-  );
-}
-
-function ThemeRow() {
-  const { label, icon: Icon, toggle } = useThemeToggle();
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      className="mt-more-y flex min-h-button-hit w-full items-center gap-more-row-gap rounded-more-item px-more-row-x text-left text-body text-muted-foreground [&_svg]:size-control-icon"
-    >
-      <Icon aria-hidden />
-      <span className="min-w-0 truncate">{label}</span>
-    </button>
-  );
-}
-
-function TileLabel({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
-  return (
-    <>
-      <Icon aria-hidden />
-      <span className="max-w-full truncate">{label}</span>
-    </>
   );
 }
