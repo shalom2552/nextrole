@@ -53,9 +53,8 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - `useQueries` returns a new array every render, so `useMemo` cannot key on it.
 - Search pages by offset, so a hit can repeat across loads: `useRecordSearch` keeps one per id.
 - The default search parser reads params as JSON, so `?q=42` is a number: `searchParam`.
-- History changes in one tick become one `pushState`, dropping a replace before a push: await each navigation.
+- History changes in one tick become one `pushState`, dropping a replace before a push: await each navigation, or write first from a history blocker (`typeSearch`).
 - A navigate drops history state unless `state: true`; on a phone that state marks an open sheet.
 - `DataTable` rebuilds cells when `columns`, `rowLink` or `rowId` change identity: keep them stable.
 - A windowed list with no bounded scroll height at first measure draws every row: `useFitHeight` bounds the phone board.
 - Chrome's scroll anchoring follows a row as the spacer above grows: `overflow-anchor: none` on scroll containers.
-- List search writes the address after a typing pause (`typeSearch`); a write left pending is made from a history blocker before a push, as a replace queued beside the push is dropped. A reload inside the pause loses those letters.
