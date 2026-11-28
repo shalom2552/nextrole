@@ -1,11 +1,16 @@
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
 import { copy } from "../../packages/shared/src/index.ts";
+import { copyWorld } from "./copies.mjs";
 import { config, recreate, seedName, sizeArg, withClient } from "./db.mjs";
 
 const size = sizeArg(process.argv[2]);
-const scale = size === "s" ? 1 : 10;
-const counts = { organizations: 100 * scale, contacts: 200 * scale, applications: 300 * scale };
+const plans = {
+  s: { organizations: 100, contacts: 200, applications: 300, interactions: 600, copies: 1 },
+  l: { organizations: 1000, contacts: 2000, applications: 3000, interactions: 6000, copies: 1 },
+  xl: { organizations: 5000, contacts: 5000, applications: 5000, interactions: 5000, copies: 10 },
+};
+const counts = plans[size];
 const name = seedName(size);
 const names = copy.starter.fields;
 
@@ -31,7 +36,7 @@ let clock = new Date("2026-04-01T09:00:00Z");
 const day = 86_400_000;
 
 await recreate(name);
-const database = createDatabase(config(name));
+const database = createDatabase({ ...config(name), options: "-c synchronous_commit=off" });
 const { starterFieldsRefused } = await database.migrate();
 if (starterFieldsRefused) throw new Error(`starter fields refused: ${starterFieldsRefused.message}`);
 const app = buildApp(database, { logger: false }, appParts, () => new Date(clock));
@@ -280,8 +285,7 @@ for (let i = 0; i < counts.applications; i++) {
 clock = new Date("2026-11-01T09:00:00Z");
 const mediums = await ids("mediums");
 const interactionKinds = ["message", "call", "meeting"];
-const interactionCount = counts.contacts * 3;
-for (let i = 0; i < interactionCount; i++) {
+for (let i = 0; i < counts.interactions; i++) {
   const links = chance(0.15)
     ? { contacts: some(people, 2, 3).map((person) => person.id), applications: [one(applications)], organizations: [skewed(orgs).id] }
     : chance(0.25)
@@ -319,22 +323,13 @@ const views = [
 for (const [entityType, viewName, viewState] of views) await written("POST", "/api/views", { entityType, name: viewName, state: viewState });
 
 await app.close();
+const apiSeconds = Math.round((Date.now() - started) / 1000);
+const copied = counts.copies > 1 ? await copyWorld(name, counts.copies) : null;
 await withClient(name, (client) => client.query("VACUUM ANALYZE"));
-const summary = await withClient(name, async (client) => {
-  const count = async (table) => Number((await client.query(`SELECT count(*) FROM ${table}`)).rows[0].count);
-  return {
-    organizations: await count("organizations"),
-    contacts: await count("contacts"),
-    applications: await count("applications"),
-    interactions: await count("interactions"),
-    stageHistory: await count("application_stage_history"),
-    contactOrganizationLinks: await count("contact_organization_links"),
-    contactApplicationLinks: await count("contact_application_links"),
-    mentions: await count("mentions"),
-    views: await count("saved_views"),
-    customFields: await count("custom_field_definitions"),
-    changes: await count("changes"),
-    changeRows: await count("change_rows"),
-  };
+const rows = await withClient(name, async (client) => {
+  const tables = (await client.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")).rows.map((row) => row.tablename);
+  const counted = {};
+  for (const table of tables) counted[table] = Number((await client.query(`SELECT count(*) FROM ${table}`)).rows[0].count);
+  return counted;
 });
-console.log(JSON.stringify({ database: name, apiCalls: calls, historyMoves, seconds: Math.round((Date.now() - started) / 1000), ...summary }));
+console.log(JSON.stringify({ database: name, apiCalls: calls, historyMoves, apiSeconds, seconds: Math.round((Date.now() - started) / 1000), ...(copied && { copied }), rows }));

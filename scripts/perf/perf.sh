@@ -67,13 +67,15 @@ case "${1:-}" in
     out=$(abs "$3")
     wait_idle
     # shellcheck disable=SC2046
-    flock "$lock" docker compose run --rm --no-deps $(out_mount "$out") -e PERF_MAX_LOAD deps npx tsx scripts/perf/api.mjs "$2" "$out"
+    flock "$lock" docker compose run --rm --no-deps $(out_mount "$out") -e PERF_MAX_LOAD -e PERF_READY_MS deps npx tsx scripts/perf/api.mjs "$2" "$out"
     ;;
   web)
     out=$(abs "$3")
+    picks=$(dirname "$lock")/picks.json
+    docker compose run --rm --no-deps deps node scripts/perf/picks.mjs "$2" >"$picks"
     wait_idle
     # shellcheck disable=SC2046
-    flock "$lock" docker compose run --rm --no-deps $(out_mount "$out") -e PERF_MAX_LOAD -e PERF_READY_MS -e PERF_RUNS -e PERF_COLD -e PERF_THROTTLE browser node scripts/perf/web.mjs "$2" "$out" "${4:-}"
+    flock "$lock" docker compose run --rm --no-deps $(out_mount "$out") $(out_mount "$picks") -e PERF_PICKS="$picks" -e PERF_MAX_LOAD -e PERF_READY_MS -e PERF_RUNS -e PERF_COLD -e PERF_THROTTLE -e PERF_PROFILE browser node scripts/perf/web.mjs "$2" "$out" "${4:-}"
     ;;
   bundle)
     out=$(abs "$2")

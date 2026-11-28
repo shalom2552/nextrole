@@ -9,6 +9,7 @@ const base = "http://nextrole-perf-api:3000";
 const counter = "http://nextrole-perf-api:3999";
 const runs = 5;
 const bulkSize = 500;
+const requestLimit = Number(process.env.PERF_READY_MS || 180000);
 
 async function registeredRoutes() {
   const app = buildApp(createDatabase(config(measuredName(size))), { logger: false }, appParts);
@@ -21,15 +22,35 @@ async function registeredRoutes() {
   return routes;
 }
 
+async function apiFree() {
+  const started = Date.now();
+  while (Date.now() - started < 30 * 60_000) {
+    try {
+      if ((await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(2000) })).ok) break;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  if (Date.now() - started > 5000) console.log(`  waited ${Math.round((Date.now() - started) / 1000)} s for the api to answer again`);
+}
+
 async function request(method, path, body) {
   await fetch(`${counter}/reset`);
   const started = performance.now();
-  const response = await fetch(`${base}${path}`, {
-    method,
-    headers: body === undefined ? {} : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const buffer = await response.arrayBuffer();
+  let response;
+  let buffer;
+  try {
+    response = await fetch(`${base}${path}`, {
+      method,
+      headers: body === undefined ? {} : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(requestLimit),
+    });
+    buffer = await response.arrayBuffer();
+  } catch (error) {
+    const ms = performance.now() - started;
+    await apiFree();
+    return { status: 0, ms, bytes: 0, statements: null, top: [], json: { error: error.cause?.message ?? error.message } };
+  }
   const ms = performance.now() - started;
   const { statements, top } = await (await fetch(counter)).json();
   const text = new TextDecoder().decode(buffer);
@@ -55,30 +76,48 @@ const results = [];
 const covered = new Set();
 async function measure(route, label, run, { warm = route.startsWith("GET"), before, after } = {}) {
   covered.add(route);
-  if (warm) await run(-1);
   const samples = [];
-  for (let i = 0; i < runs; i++) {
-    for (let waited = 0; Number(readFileSync("/proc/loadavg", "utf8").split(" ")[0]) >= Number(process.env.PERF_MAX_LOAD || 3) && waited < 60; waited++) await new Promise((r) => setTimeout(r, 5000));
-    if (before) await before(i);
-    const sample = await run(i);
-    if (sample.status >= 300) throw new Error(`${route} (${label}) -> ${sample.status} ${JSON.stringify(sample.json)}`);
-    samples.push(sample);
-    if (after) await after(i, sample);
+  let failed = null;
+  const refused = (sample) => `${sample.status} ${JSON.stringify(sample.json).slice(0, 200)}`;
+  try {
+    if (warm) {
+      const sample = await run(-1);
+      if (sample.status >= 300 || sample.status === 0) failed = { failed: `warm-up ${refused(sample)}`, failedAfterMs: Math.round(sample.ms) };
+    }
+    for (let i = 0; i < runs && !failed; i++) {
+      for (let waited = 0; Number(readFileSync("/proc/loadavg", "utf8").split(" ")[0]) >= Number(process.env.PERF_MAX_LOAD || 3) && waited < 60; waited++) await new Promise((r) => setTimeout(r, 5000));
+      if (before) await before(i);
+      const sample = await run(i);
+      if (sample.status >= 300 || sample.status === 0) {
+        failed = { failed: refused(sample), failedAfterMs: Math.round(sample.ms) };
+        break;
+      }
+      samples.push(sample);
+      if (after) await after(i, sample);
+    }
+  } catch (error) {
+    failed = { failed: error.message.split("\n")[0].slice(0, 200), failedAfterMs: null };
   }
   const ms = samples.map((s) => s.ms);
   const middle = samples.find((s) => s.ms === median(ms));
+  const round = (n) => (n === undefined ? null : Math.round(n * 10) / 10);
   const entry = {
     route,
     case: label,
-    ms: Math.round(median(ms) * 10) / 10,
-    min: Math.round(Math.min(...ms) * 10) / 10,
-    max: Math.round(Math.max(...ms) * 10) / 10,
-    bytes: median(samples.map((s) => s.bytes)),
-    statements: median(samples.map((s) => s.statements)),
-    top: middle.top.filter(([, n]) => n > 1),
+    ms: round(median(ms)),
+    min: samples.length ? round(Math.min(...ms)) : null,
+    max: samples.length ? round(Math.max(...ms)) : null,
+    bytes: median(samples.map((s) => s.bytes)) ?? null,
+    statements: median(samples.map((s) => s.statements)) ?? null,
+    top: middle?.top.filter(([, n]) => n > 1) ?? [],
+    ...(failed && { n: samples.length, ...failed }),
   };
   results.push(entry);
-  console.log(`${entry.ms.toFixed(1).padStart(8)} ms ${String(entry.bytes).padStart(9)} B ${String(entry.statements).padStart(5)} sql  ${route}  ${label}`);
+  console.log(
+    failed
+      ? `  FAILED after ${failed.failedAfterMs ?? "?"} ms  ${route}  ${label}: ${failed.failed}`
+      : `${entry.ms.toFixed(1).padStart(8)} ms ${String(entry.bytes).padStart(9)} B ${String(entry.statements).padStart(5)} sql  ${route}  ${label}`,
+  );
   return samples;
 }
 
@@ -102,11 +141,18 @@ const picks = await withClient(measuredName(size), async (client) => {
     timelineApp: (await one("SELECT target_id AS id FROM interactions_applications_links GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
   };
 });
-const expected = size === "s" ? 300 : 3000;
+const expected = { s: 300, l: 3000, xl: 50000 }[size];
 if (Math.abs(picks.applications - expected) > expected * 0.1) throw new Error(`perf_${size} has ${picks.applications} applications; is the instance started on ${size}?`);
 
 const types = ["organizations", "contacts", "applications", "interactions"];
-const lists = Object.fromEntries(await Promise.all(types.map(async (type) => [type, await ok("GET", `/api/entities/${type}`)])));
+async function listOf(type) {
+  const result = await request("GET", `/api/entities/${type}`);
+  if (result.status === 200) return result.json;
+  console.log(`GET /api/entities/${type} -> ${result.status}; picking ${type} from the database instead`);
+  const { rows } = await withClient(measuredName(size), (client) => client.query(`SELECT id${type === "applications" ? ", stage_id" : ""} FROM ${type} ORDER BY id`));
+  return rows.map((row) => ({ id: row.id, values: { stage: row.stage_id } }));
+}
+const lists = Object.fromEntries(await Promise.all(types.map(async (type) => [type, await listOf(type)])));
 const stages = await ok("GET", "/api/option-lists/stages");
 const stageId = (name) => stages.find((s) => s.name === name).id;
 const appFields = await ok("GET", "/api/custom-fields?entityType=applications");
@@ -156,16 +202,14 @@ await measure("PATCH /api/follow-ups", "clear, a Contact and an Application", ()
 });
 await measure("PATCH /api/follow-ups", `set, ${followUpMany.length} Contacts and Applications`, (i) => setFollowUps(followUpMany, followUpOn(i)), { after: undoLatest });
 await measure("GET /api/entities/applications/stage-counts", "", get("/api/entities/applications/stage-counts"));
-const firstNotification = (await ok("GET", notificationPath)).notifications[0];
-await measure("POST /api/notifications/state", "mark one read", (i) =>
-  request("POST", "/api/notifications/state", { timeZone: "UTC", items: [{ key: firstNotification.key, cause: firstNotification.cause }], read: i % 2 === 0 }),
-);
+let firstNotification;
+await measure("POST /api/notifications/state", "mark one read", async (i) => {
+  firstNotification ??= (await ok("GET", notificationPath)).notifications[0];
+  return request("POST", "/api/notifications/state", { timeZone: "UTC", items: [{ key: firstNotification.key, cause: firstNotification.cause }], read: i % 2 === 0 });
+});
 await measure("GET /api/views", "applications", get("/api/views?entityType=applications"));
 const savedViews = Object.fromEntries(await Promise.all(["applications", "contacts"].map(async (type) => [type, await ok("GET", `/api/views?entityType=${type}`)])));
-const cutOf = (type, find, show) => {
-  const view = savedViews[type].find(find);
-  return get(`/api/views/${view.id}/cut?show=${show}&today=${new Date().toISOString().slice(0, 10)}&timeZone=UTC`);
-};
+const cutOf = (type, find, show) => () => request("GET", `/api/views/${savedViews[type].find(find).id}/cut?show=${show}&today=${new Date().toISOString().slice(0, 10)}&timeZone=UTC`);
 const named = (name) => (view) => view.name === name;
 await measure("GET /api/views/:id/cut", "applications Active, table, Show 20", cutOf("applications", named("Active"), 20));
 await measure("GET /api/views/:id/cut", "applications By stage, grouped table, Show 5", cutOf("applications", named("By stage"), 5));

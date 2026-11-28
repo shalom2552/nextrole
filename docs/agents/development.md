@@ -422,21 +422,26 @@ When the user says the database holds data to keep, the baseline becomes the fir
 Rules: `wiki/engineering.md` "Speed". The harness is `scripts/perf/perf.sh`, run on the host from anywhere; it runs everything in containers. Output paths must be on the host.
 
 ```sh
-scripts/perf/perf.sh seed s|l                 # once per size, again after a schema change
-scripts/perf/perf.sh start s|l [prod]         # fresh copy of the seed, api and web on it
-scripts/perf/perf.sh api s|l out.json         # every api route, median of 5
-scripts/perf/perf.sh web s|l out.json [only]  # screens and flows on the phone profile
-scripts/perf/perf.sh bundle out.json          # production build: chunks raw and gzip, precache size
-scripts/perf/perf.sh report a.json b.json     # markdown tables
+scripts/perf/perf.sh seed s|l|xl                 # once per size, again after a schema change
+scripts/perf/perf.sh start s|l|xl [prod]         # fresh copy of the seed, api and web on it
+scripts/perf/perf.sh api s|l|xl out.json         # every api route, median of 5
+scripts/perf/perf.sh web s|l|xl out.json [only]  # screens and flows; probes when named
+scripts/perf/perf.sh bundle out.json             # production build: chunks raw and gzip, precache size
+scripts/perf/perf.sh report a.json b.json        # markdown tables
 scripts/perf/perf.sh stop
 ```
 
-- Data: S is about 300 Applications, 100 Organizations, 200 Contacts, 600 Interactions; L is about 3,000, 1,000, 2,000, 6,000. They live in the databases `perf_s` and `perf_l` (seeds `perf_s_seed`, `perf_l_seed`) on the dev Postgres server; the scripts refuse any other name, so the dev database is never touched. `seed` takes minutes at L.
+- Data: S is about 300 Applications, 100 Organizations, 200 Contacts, 600 Interactions; L is about 3,000, 1,000, 2,000, 6,000; XL is 50,000 of each of the four types. They live in the databases `perf_s`, `perf_l`, `perf_xl` (seeds `perf_<size>_seed`) on the dev Postgres server; the scripts refuse any other name, so the dev database is never touched. `seed` takes about 4 minutes at L and 8 at XL; the XL seed is about 1 GB.
+- XL: the seed writes 5,000 of each type through the api, then `copies.mjs` writes 9 copies of those records, their links, Stage history, mentions and journal entries in SQL with new ids. It fails unless each copied table then holds exactly 10 times the rows and text of the first. So no record is busier than in a 5,000 world (the Organization with most Applications has 69).
 - `start` copies the seed into `perf_<size>` and runs the containers `nextrole-perf-api` (statement counter loaded) and `nextrole-perf-web` (port 5174, own Vite cache). Dev web by default, a production build with `prod`. After an api edit, run `start` again. `web` writes data, so `start` again before the next `web` run.
 - `api` resets `perf_<size>` from the seed itself, then reports per route: `statements`, `bytes`, `ms`. `web` reports per screen and flow: ready time, requests, bytes, long tasks; per screen also the statements its api calls ran.
 - List flows in `web`: search, sort, group and filter by an option field (Contacts by Kind) and their relation twins (group Interactions by Contacts, filter Interactions by one Contact, group Applications by Organization). Compare a relation flow with its option twin at L.
-- Phone profile for `web`: 412x915, touch, CPU 6x slower, Slow 4G. Its `only` filter is `screens`, `flows`, `flows:<name part>`, `/<path part>` or `desktop` (1440x900, no throttling).
-- Switches (env vars on the command): `PERF_RUNS` samples per measure (default 5), `PERF_COLD=0` skips cold loads, `PERF_READY_MS` how long a screen may take to get ready before its sample fails (default 180000), `PERF_THROTTLE=0` keeps the phone layout but drops the throttling (for request counts), `PERF_MAX_LOAD` the 1-minute load average a measure waits to fall under before it starts (default 3 for `api`, 4 for each `web` sample); `PERF_MAX_LOAD=99` skips the wait.
+- Profiles for `web`, by `PERF_PROFILE`: `phone` (default) is 412x915, touch, CPU 6x slower, Slow 4G; `desktop` is 1440x900, mouse, no throttling. Flows that need the phone's More menu or phone rows run on `phone` only.
+- `only` is `screens`, `flows`, `flows:<name part>`, `probes`, `probes:<name part>` or `/<path part>`, comma separated. A run without it does screens and flows, as before probes existed.
+- Probes measure smoothness on Applications, the Pipeline, a Contact and an Organization record, and the Dashboard: scrolling a list, a board column and a page (on phone touch swipes of 600 px, 25 px a move every 16 ms plus the page's own delay, held before lifting so there is no fling; on desktop a wheel gesture at 1,500 px/s; `scrolled px` says how far it got), typing in the list search and in a field (150 ms per key), opening and closing the Display menu and a record's menu and Delete dialog, a filter and a sort, and on desktop dragging a card across two columns then Escape (the board has no touch drag). Per probe: frame gaps from `requestAnimationFrame` (median, p95, worst, share over 20 ms, so over one 16.7 ms frame, and over 50 ms), keydown to next paint per key, INP from Event Timing, the time a filter or sort takes until the list stops changing, and Long Animation Frame blocking with its worst script. One warm-up run, then `PERF_RUNS`, with a garbage collection before each; the report gives medians and the range across runs.
+- CPU throttling slows only the page's main thread, so frame gaps there grow with main thread work while scrolling the compositor does stays smooth. Compare probe numbers within one profile only.
+- Switches (env vars on the command): `PERF_PROFILE` above, `PERF_RUNS` samples per measure (default 5), `PERF_COLD=0` skips cold loads, `PERF_READY_MS` how long a screen, flow or probe may take to get ready, or an api request to answer, before its sample fails (default 180000), `PERF_THROTTLE=0` keeps the phone layout but drops the throttling (for request counts), `PERF_MAX_LOAD` the 1-minute load average a measure waits to fall under before it starts (default 3 for `api`, 4 for each `web` sample); `PERF_MAX_LOAD=99` skips the wait.
+- A sample that fails is reported with its time. A screen, flow or probe that times out or crashes skips its other runs, and the run waits until the api answers again (it keeps working on a request the client gave up). When the api does not hand `web` its record lists in 60 s, `web` picks its records from the database instead (`picks.mjs`).
 - Compare before and after a change with `report before.json after.json`. Read `statements`, `bytes` and request counts first.
 
 - Counts (statements, requests, bytes) are the same at any machine load. Timings are not: measure them on a quiet machine, and run before and after back to back.
