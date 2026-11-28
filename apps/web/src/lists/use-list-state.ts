@@ -13,8 +13,8 @@ import {
   resolveListState,
   type SavedView,
 } from "@nextrole/shared";
-import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useMemo } from "react";
+import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import { type Identify, useChosenRecords } from "./use-chosen-records";
 import type { ListData } from "./use-list-data";
@@ -25,6 +25,8 @@ export interface ListStateHandle {
   data: ListData | undefined;
   state: ListState;
   change: (change: ListChange) => void;
+  typeSearch: (text: string) => void;
+  settleSearch: () => void;
   current: string | null;
   fixed: boolean;
   viewQuery: LoadingQuery<SavedView | null>;
@@ -39,6 +41,13 @@ export interface ListStateHandle {
 type Search = Record<string, unknown>;
 
 const viewParam = "view";
+
+const searchPause = 300;
+
+interface Typed {
+  text: string;
+  sentFrom?: Search;
+}
 
 const params: { [K in keyof ListState]: string } = {
   search: "q",
@@ -125,9 +134,44 @@ export function useListState(
   const builtIn = useMemo(() => findBuiltIn(type, viewKey), [type, viewKey]);
   const views = savedViews.data;
 
-  const read = useMemo(() => readSearch(search, views, all, builtIn), [search, views, all, builtIn]);
-  const data = useChosenRecords(loaded, [...read.live.filters, ...(read.base?.filters ?? [])], identify);
+  const [typed, setTyped] = useState<Typed | null>(null);
+  const unsent = useRef<string | null>(null);
+  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latestSearch = useRef(search);
+  useLayoutEffect(() => {
+    latestSearch.current = search;
+    if (typed?.sentFrom !== undefined && typed.sentFrom !== search) setTyped(null);
+  }, [search, typed]);
+  const inUrl = useMemo(() => readSearch(search, views, all, builtIn), [search, views, all, builtIn]);
+  const data = useChosenRecords(loaded, [...inUrl.live.filters, ...(inUrl.base?.filters ?? [])], identify);
   const resolve = useCallback((state: ListState) => (data ? resolveListState(state, data.fields, data.context) : state), [data]);
+
+  const patched = useCallback(
+    (previous: Search, change: ListChange): Search => {
+      const { base, live, gone } = readSearch(previous, views, all, builtIn);
+      const patch = typeof change === "function" ? change(resolve(live)) : change;
+      const next = gone ? withoutSettings(previous) : { ...previous };
+      if (gone || builtIn) delete next[viewParam];
+      const cleaned = base && resolve(base);
+      const editable = editableKeys(builtIn);
+      for (const key of listStateKeys) {
+        const param = params[key];
+        if (!editable.includes(key)) delete next[param];
+        else if (Object.hasOwn(patch, key)) {
+          if (base && cleaned && (isSameSetting(patch[key], base[key]) || isSameSetting(patch[key], cleaned[key]))) delete next[param];
+          else next[param] = patch[key];
+        } else if (Object.hasOwn(next, param) && !readParam(key, next[param]).ok) delete next[param];
+      }
+      return next;
+    },
+    [views, all, resolve, builtIn],
+  );
+
+  const shown = useMemo(
+    () => (typed !== null && (typed.sentFrom === undefined || typed.sentFrom === search) ? patched(search, { search: typed.text }) : search),
+    [typed, search, patched],
+  );
+  const read = useMemo(() => (shown === search ? inUrl : readSearch(shown, views, all, builtIn)), [shown, search, inUrl, views, all, builtIn]);
   const state = useMemo(() => resolve(read.live), [resolve, read]);
   const saving = useMemo(() => (builtIn ? { ...read.live, search: builtIn.state.search } : read.live), [builtIn, read]);
   const dirty = useMemo(
@@ -144,38 +188,73 @@ export function useListState(
   );
 
   const replace = useCallback(
-    (next: (previous: Search) => Search) =>
-      navigate({
+    (next: (previous: Search) => Search) => {
+      clearTimeout(pause.current);
+      const text = unsent.current;
+      unsent.current = null;
+      const sentFrom = latestSearch.current;
+      let written: Search | undefined;
+      const done = navigate({
         to: ".",
-        search: next,
+        search: (previous: Search) => {
+          written = next(text === null ? previous : patched(previous, { search: text }));
+          return written;
+        },
         replace: true,
         state: true,
         resetScroll: false,
-      }),
-    [navigate],
+      });
+      const keeps = (current: Typed) => written !== undefined && readSearch(written, views, all, builtIn).live.search === current.text;
+      setTyped((current) => (current && keeps(current) ? { text: current.text, sentFrom } : null));
+      return done;
+    },
+    [navigate, patched, views, all, builtIn],
   );
 
-  const change = useCallback(
-    (change: ListChange) =>
-      replace((previous) => {
-        const { base, live, gone } = readSearch(previous, views, all, builtIn);
-        const patch = typeof change === "function" ? change(resolve(live)) : change;
-        const next = gone ? withoutSettings(previous) : { ...previous };
-        if (gone || builtIn) delete next[viewParam];
-        const cleaned = base && resolve(base);
-        const editable = editableKeys(builtIn);
-        for (const key of listStateKeys) {
-          const param = params[key];
-          if (!editable.includes(key)) delete next[param];
-          else if (Object.hasOwn(patch, key)) {
-            if (base && cleaned && (isSameSetting(patch[key], base[key]) || isSameSetting(patch[key], cleaned[key]))) delete next[param];
-            else next[param] = patch[key];
-          } else if (Object.hasOwn(next, param) && !readParam(key, next[param]).ok) delete next[param];
-        }
-        return next;
-      }),
-    [replace, views, all, resolve, builtIn],
-  );
+  const router = useRouter();
+  const pathname = router.state.location.pathname;
+  const writeNow = useRef(() => {});
+  writeNow.current = () => {
+    clearTimeout(pause.current);
+    const text = unsent.current;
+    unsent.current = null;
+    const { history, options } = router;
+    const at = history.location;
+    if (text === null || at.pathname !== pathname) return;
+    const next = patched(options.parseSearch(at.search), { search: text });
+    history.replace(`${at.pathname}${options.stringifySearch(next)}${at.hash}`, at.state, { ignoreBlocker: true });
+    history.flush();
+    setTyped(null);
+  };
+  useEffect(() => {
+    const leave = () => writeNow.current();
+    const unblock = router.history.block({
+      enableBeforeUnload: false,
+      blockerFn: ({ action }: { action: string }) => {
+        if (action === "PUSH") leave();
+        return false;
+      },
+    });
+    return () => {
+      unblock();
+      leave();
+    };
+  }, [router]);
+
+  const change = useCallback((change: ListChange) => replace((previous) => patched(previous, change)), [replace, patched]);
+
+  const settleSearch = useCallback(() => {
+    if (unsent.current !== null) void replace((previous) => previous);
+  }, [replace]);
+  const settleLater = useRef(settleSearch);
+  settleLater.current = settleSearch;
+
+  const typeSearch = useCallback((text: string) => {
+    unsent.current = text;
+    setTyped({ text });
+    clearTimeout(pause.current);
+    pause.current = setTimeout(() => settleLater.current(), searchPause);
+  }, []);
 
   const show = useCallback(
     (id: string | null) =>
@@ -223,5 +302,5 @@ export function useListState(
   );
 
   const current = builtIn ? (read.view?.id ?? null) : typeof search[viewParam] === "string" ? (search[viewParam] as string) : null;
-  return { data, state, change, current, fixed: builtIn !== null, viewQuery, dirty, saving, show, reset, settleAfter, forget };
+  return { data, state, change, typeSearch, settleSearch, current, fixed: builtIn !== null, viewQuery, dirty, saving, show, reset, settleAfter, forget };
 }

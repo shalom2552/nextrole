@@ -164,6 +164,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
       hidden={waiting ? 0 : (board?.hidden ?? 0)}
       board={boardDisplay}
       menu={pageMenu}
+      searching={list}
       create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
     />
   );

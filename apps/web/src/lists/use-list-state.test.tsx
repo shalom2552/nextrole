@@ -1,5 +1,5 @@
 import { defaultListState, type ListFilter, organizationType } from "@nextrole/shared";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { fakeViewsApi, testView } from "../views/fake-api";
@@ -397,4 +397,101 @@ test("on a list page, a built-in view in the URL reads as All", async () => {
 
   expect(list().viewQuery).toMatchObject({ data: null, error: null });
   expect(stateOf()).toEqual(defaultListState(organizationType));
+});
+
+function typingClock() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+}
+
+afterEach(() => vi.useRealTimers());
+
+test("typed search shows in the state at once, and reaches the URL once, after a pause", async () => {
+  const { router, history } = renderList("/organizations");
+  await screen.findByText("list");
+  typingClock();
+  const replaces = vi.spyOn(history, "replace");
+
+  for (const text of ["a", "ac", "acm"]) act(() => list().typeSearch(text));
+  expect(stateOf()?.search).toBe("acm");
+  expect(router.state.location.search).toEqual({});
+
+  await act(async () => vi.advanceTimersByTime(299));
+  expect(router.state.location.search).toEqual({});
+  await act(async () => vi.advanceTimersByTime(1));
+  vi.useRealTimers();
+  await waitFor(() => expect(router.state.location.search).toEqual({ q: "acm" }));
+  expect(replaces).toHaveBeenCalledTimes(1);
+  expect(stateOf()?.search).toBe("acm");
+});
+
+test("settling writes a typed search at once, and the pause then writes nothing more", async () => {
+  const { router, history } = renderList("/organizations");
+  await screen.findByText("list");
+  typingClock();
+  const replaces = vi.spyOn(history, "replace");
+
+  act(() => list().typeSearch("beta"));
+  await act(async () => list().settleSearch());
+  await act(async () => vi.advanceTimersByTime(1000));
+  vi.useRealTimers();
+  await waitFor(() => expect(router.state.location.search).toEqual({ q: "beta" }));
+  expect(replaces).toHaveBeenCalledTimes(1);
+});
+
+test("a change made during the pause carries the typed search with it", async () => {
+  const { router } = renderList("/organizations");
+  await screen.findByText("list");
+  typingClock();
+
+  act(() => list().typeSearch("beta"));
+  await act(() => list().change({ sort: { field: "location", direction: "desc" } }));
+  expect(router.state.location.search).toEqual({ q: "beta", sort: { field: "location", direction: "desc" } });
+  expect(stateOf()).toMatchObject({ search: "beta", sort: { field: "location", direction: "desc" } });
+});
+
+test("a typed search over a view is an unsaved change before it reaches the URL", async () => {
+  loaded.current = listData;
+  const { router } = await openView(near, "");
+  typingClock();
+
+  act(() => list().typeSearch("zzz"));
+  expect(list().dirty).toBe(true);
+  expect(router.state.location.search).toEqual({ view: near.id });
+});
+
+test("switching views during the pause drops the typed search", async () => {
+  loaded.current = listData;
+  const { router } = await openView(near, "");
+  typingClock();
+
+  act(() => list().typeSearch("zzz"));
+  await act(() => list().show(other.id));
+  await act(async () => vi.advanceTimersByTime(1000));
+  vi.useRealTimers();
+  await waitFor(() => expect(router.state.location.search).toEqual({ view: other.id }));
+  expect(stateOf()).toEqual(other.state);
+});
+
+test("leaving during the pause keeps the typed search in the list's entry, and writes nothing to the next page", async () => {
+  const { router, history } = renderList("/organizations");
+  await screen.findByText("list");
+
+  act(() => list().typeSearch("beta"));
+  await act(() => router.navigate({ to: "/pipeline" }));
+  await act(() => new Promise((done) => setTimeout(done, 400)));
+  expect(router.state.location.pathname).toBe("/pipeline");
+  expect(router.state.location.search).toEqual({});
+
+  act(() => history.back());
+  expect(history.location.href).toBe("/organizations?q=beta");
+});
+
+test("a list taken down during the pause writes the typed search first", async () => {
+  const { router } = renderList("/organizations");
+  await screen.findByText("list");
+  typingClock();
+
+  act(() => list().typeSearch("beta"));
+  cleanup();
+  expect(router.history.location.search).toBe("?q=beta");
 });

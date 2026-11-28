@@ -10,6 +10,7 @@ import { DisplayButton } from "./DisplayButton";
 import { FilterChips } from "./FilterChips";
 import { FilterButton } from "./FilterButton";
 import type { ListControls } from "./list-controls";
+import type { ListStateHandle } from "./use-list-state";
 import { SearchField } from "./SearchField";
 import type { ViewTabsParts } from "./ViewTabs";
 import { ViewTypeSwitch } from "./ViewTypeSwitch";
@@ -25,12 +26,15 @@ export interface ListToolbarProps extends ListControls {
   hidden?: number;
   board?: BoardDisplay | undefined;
   menu?: readonly MenuEntry[] | undefined;
+  searching?: Pick<ListStateHandle, "typeSearch" | "settleSearch">;
 }
 
-export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, hidden = 0, board, menu, ...controls }: ListToolbarProps) {
+export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, hidden = 0, board, menu, searching, ...controls }: ListToolbarProps) {
   const phone = useBelow("md");
   const { state, onChange } = controls;
-  const search = <SearchField ref={searchRef} value={state.search} onChange={(search) => onChange({ search })} />;
+  const search = (
+    <SearchField ref={searchRef} value={state.search} onChange={searching ? searching.typeSearch : (search) => onChange({ search })} onSettle={searching?.settleSearch} />
+  );
   const button = { ...controls, touch: phone, disabled: loading };
   const menus = (
     <>

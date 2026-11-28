@@ -58,3 +58,4 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - `DataTable` rebuilds cells when `columns`, `rowLink` or `rowId` change identity: keep them stable.
 - A windowed list with no bounded scroll height at first measure draws every row: `useFitHeight` bounds the phone board.
 - Chrome's scroll anchoring follows a row as the spacer above grows: `overflow-anchor: none` on scroll containers.
+- List search writes the address after a typing pause (`typeSearch`); a write left pending is made from a history blocker before a push, as a replace queued beside the push is dropped. A reload inside the pause loses those letters.

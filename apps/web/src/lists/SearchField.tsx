@@ -9,12 +9,13 @@ import { inputName, nativeInput } from "../components/native-input";
 interface SearchFieldProps {
   value: string;
   onChange: (value: string) => void;
+  onSettle?: () => void;
   ref?: Ref<HTMLTextAreaElement>;
 }
 
 const keepsSlash = 'input, textarea, select, [contenteditable="true"], [role="dialog"]';
 
-export function SearchField({ value, onChange, ref }: SearchFieldProps) {
+export function SearchField({ value, onChange, onSettle, ref }: SearchFieldProps) {
   const touch = useBelow("md");
   const box = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(ref, () => box.current as HTMLTextAreaElement);
@@ -53,17 +54,20 @@ export function SearchField({ value, onChange, ref }: SearchFieldProps) {
     const typing = !touch || document.activeElement === box.current;
     if (typing) setTyped("");
     send("");
+    onSettle?.();
     if (typing) box.current?.focus();
   }
 
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && touch && !isComposing(event)) {
-      box.current?.blur();
+    if (event.key === "Enter" && !isComposing(event)) {
+      onSettle?.();
+      if (touch) box.current?.blur();
       return;
     }
     if (event.key !== "Escape" || text === "") return;
     event.preventDefault();
     change("");
+    onSettle?.();
   }
 
   return (

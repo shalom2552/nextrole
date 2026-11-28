@@ -121,3 +121,26 @@ test("on a phone / does nothing and no key hint shows", () => {
   expect(document.activeElement).not.toBe(box);
   expect(document.querySelector("kbd")).toBeNull();
 });
+
+test("Enter, Escape and Clear each settle the search; typing or leaving the box does not", () => {
+  const onSettle = vi.fn();
+  render(
+    <TooltipProvider>
+      <SearchField value="" onChange={vi.fn()} onSettle={onSettle} />
+    </TooltipProvider>,
+  );
+  const box = screen.getByRole("textbox", { name: copy.lists.search.label });
+  box.focus();
+  fireEvent.change(box, { target: { value: "acme" } });
+  expect(onSettle).not.toHaveBeenCalled();
+
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(onSettle).toHaveBeenCalledTimes(1);
+  fireEvent.keyDown(box, { key: "Escape" });
+  expect(onSettle).toHaveBeenCalledTimes(2);
+  fireEvent.change(box, { target: { value: "orbit" } });
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.search.clear }));
+  expect(onSettle).toHaveBeenCalledTimes(3);
+  box.blur();
+  expect(onSettle).toHaveBeenCalledTimes(3);
+});
