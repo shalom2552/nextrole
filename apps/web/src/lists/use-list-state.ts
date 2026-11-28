@@ -305,7 +305,7 @@ export function useListState(
         const next = withoutSettings(previous);
         delete next[viewParam];
         return next;
-      }),
+      }, latestSearch.current[viewParam] === id),
     [replace],
   );
 

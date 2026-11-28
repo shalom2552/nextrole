@@ -216,7 +216,21 @@ test("switching views scrolls back to the top, since the rows are another set", 
   const scrollTo = vi.spyOn(window, "scrollTo");
 
   await act(() => list().show(other.id));
-  expect(scrollTo).toHaveBeenCalled();
+  expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+});
+
+test("deleting the current view shows All from the top, and deleting another view leaves the scroll", async () => {
+  loaded.current = listData;
+  const { router } = await openView(near, "&q=beta");
+  const scrollTo = vi.spyOn(window, "scrollTo");
+
+  await act(() => list().forget(other.id));
+  expect(router.state.location.search).toEqual({ view: near.id, q: "beta" });
+  expect(scrollTo).not.toHaveBeenCalled();
+
+  await act(() => list().forget(near.id));
+  expect(router.state.location.search).toEqual({});
+  expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
 });
 
 test("reset drops the overrides and keeps the view", async () => {
