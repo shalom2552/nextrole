@@ -11,6 +11,12 @@ const args = process.argv.slice(2);
 const pathFilters = args.filter((a) => a.startsWith("/"));
 const widthArg = args.find((a) => /^\d+(,\d+)*$/.test(a));
 const widths = widthArg ? widthArg.split(",").map(Number) : ALL_WIDTHS;
+const themeArg = process.env.UI_CHECK_THEME || "both";
+if (!["light", "dark", "both"].includes(themeArg)) {
+  console.error(`UI_CHECK_THEME is light, dark or both, not "${themeArg}"`);
+  process.exit(2);
+}
+const themes = themeArg === "both" ? ["dark", "light"] : [themeArg];
 
 async function getJson(path) {
   const res = await fetch(`${BASE}${path}`);
@@ -302,6 +308,132 @@ function measure() {
   return issues;
 }
 
+function measureContrast() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const parsed = new Map();
+  const rgba = (color) => {
+    if (!parsed.has(color)) {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = "#000";
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      parsed.set(color, { r, g, b, a: a / 255 });
+    }
+    return parsed.get(color);
+  };
+  const over = (top, under) => {
+    const a = top.a + under.a * (1 - top.a);
+    if (a === 0) return { r: 0, g: 0, b: 0, a: 0 };
+    const mix = (k) => (top[k] * top.a + under[k] * under.a * (1 - top.a)) / a;
+    return { r: mix("r"), g: mix("g"), b: mix("b"), a };
+  };
+  const key = (c) => `${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)}`;
+  const tokens = new Map();
+  const root = getComputedStyle(document.documentElement);
+  const names = new Set();
+  const collect = (rules) => {
+    for (const rule of rules) {
+      if (rule.style) for (const prop of rule.style) if (prop.startsWith("--")) names.add(prop);
+      if (rule.cssRules) collect(rule.cssRules);
+    }
+  };
+  for (const sheet of document.styleSheets) {
+    try {
+      collect(sheet.cssRules);
+    } catch {}
+  }
+  for (const name of [...names].sort((a, b) => a.length - b.length || a.localeCompare(b))) {
+    const value = root.getPropertyValue(name).trim();
+    if (!value || !CSS.supports("color", value)) continue;
+    const c = rgba(value);
+    if (c.a === 1 && !tokens.has(key(c))) tokens.set(key(c), name);
+  }
+  const solidGradient = (image) => {
+    const m = /^linear-gradient\((.*)\)$/.exec(image);
+    if (!m) return null;
+    const stops = m[1].split(/,(?![^(]*\))/).map((s) => s.trim());
+    return stops.every((s) => s === stops[0]) ? stops[0] : undefined;
+  };
+  const faded = new Map();
+  const fades = (e) => {
+    if (!e) return false;
+    if (!faded.has(e)) faded.set(e, Number(getComputedStyle(e).opacity) < 1 || fades(e.parentElement));
+    return faded.get(e);
+  };
+  const blank = { color: { r: 255, g: 255, b: 255, a: 1 }, base: { r: 255, g: 255, b: 255, a: 1 } };
+  const layers = new Map();
+  const behind = (e) => {
+    if (!e) return blank;
+    if (layers.has(e)) return layers.get(e);
+    const s = getComputedStyle(e);
+    const image = s.backgroundImage === "none" ? "transparent" : solidGradient(s.backgroundImage);
+    let result = null;
+    if (image) {
+      const fill = rgba(s.backgroundColor);
+      const under = fill.a === 1 ? { color: fill, base: fill } : behind(e.parentElement);
+      if (under) {
+        result = fill.a === 1 || fill.a === 0 ? under : { color: over(fill, under.color), base: under.base };
+        const tint = rgba(image);
+        if (tint.a > 0) result = { color: over(tint, result.color), base: tint.a === 1 ? tint : result.base };
+      }
+    }
+    layers.set(e, result);
+    return result;
+  };
+  const luminance = (c) => {
+    const lin = (v) => {
+      const x = v / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const SKIP = "[hidden], [inert], [aria-hidden=true], .sr-only, :disabled, [aria-disabled=true], [data-disabled]";
+  const owners = new Map();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() ? 1 : 2) });
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const e = n.parentElement;
+    if (!owners.has(e)) owners.set(e, n.textContent);
+    else owners.set(e, owners.get(e) + n.textContent);
+  }
+  for (const e of document.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=hidden]), textarea")) if (e.value.trim()) owners.set(e, e.value);
+  const groups = new Map();
+  for (const [e, text] of owners) {
+    if (["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(e.tagName) || e.closest(SKIP)) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1 || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const s = getComputedStyle(e);
+    const bg = behind(e);
+    if (!bg || fades(e)) continue;
+    const ink = rgba(s.color);
+    if (ink.a === 0) continue;
+    const fg = over(ink, bg.color);
+    const value = ratio(fg, bg.color);
+    const size = Number.parseFloat(s.fontSize);
+    const large = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700);
+    if (value >= (large ? 3 : 4.5)) continue;
+    const shown = Math.floor(value * 10) / 10;
+    const inkName = tokens.get(key(ink)) ?? [...e.classList].find((n) => n.startsWith("text-") && !/^text-(xs|sm|base|lg|\dxl|left|right|center)$/.test(n)) ?? `rgb(${key(ink)})`;
+    const ground = tokens.get(key(bg.color)) ?? `rgb(${key(bg.color)}) over ${tokens.get(key(bg.base)) ?? `rgb(${key(bg.base)})`}`;
+    const pair = `${inkName}${ink.a < 1 ? ` at ${Math.round(ink.a * 100)}%` : ""} on ${ground}`;
+    const id = `${pair} ${shown}`;
+    const words = text.trim().replace(/\s+/g, " ").slice(0, 30);
+    if (groups.has(id)) groups.get(id).more++;
+    else groups.set(id, { words, shown, pair, more: 0 });
+  }
+  return [...groups.values()].map((g) => ({
+    rule: "contrast",
+    what: `"${g.words}"${g.more ? ` and ${g.more} more` : ""} ${g.shown}:1, ${g.pair}`,
+  }));
+}
+
 function measureMenu() {
   const panel = [...document.querySelectorAll("[role=dialog][data-state=open]")].at(-1);
   if (!panel) return null;
@@ -346,7 +478,7 @@ function measureMenu() {
   };
 }
 
-async function walkMenu(page, { menu, select }) {
+async function walkMenu(page, { menu, select }, contrast) {
   const issues = [];
   const add = (rule, what) => issues.push({ rule, what });
   const check = async (where, typing = true) => {
@@ -371,6 +503,7 @@ async function walkMenu(page, { menu, select }) {
   await page.getByRole("button", { name: new RegExp(`^${menu}`) }).filter({ visible: true }).first().click();
   await page.locator("[role=dialog]").first().waitFor();
   await check("main page");
+  if (contrast) issues.push(...(await page.evaluate(measureContrast)));
   const rows = await page.locator("[role=dialog] [data-sub-view-row]:visible, [role=dialog] [cmdk-item]:visible").count();
   for (let at = 0; at < rows; at++) {
     const row = page.locator("[role=dialog] [data-sub-view-row]:visible, [role=dialog] [cmdk-item]:visible").nth(at);
@@ -402,16 +535,21 @@ const failed = [];
 const pages = await targets(browser);
 const found = [];
 const blocked = new Set();
-for (const [width, height] of widths.flatMap((width) => [[width, TALL], [width, SHORT]])) {
+for (const [theme, width, height] of themes.flatMap((theme) => widths.flatMap((width) => [[theme, width, TALL], [theme, width, SHORT]]))) {
   const phone = width < MD;
   const shown = pages.filter((target) => (height === TALL || target.menu) && !(phone && target.desktop));
   if (shown.length === 0) continue;
   const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
-  await context.route("**/api/**", (route) => {
+  await context.addInitScript((choice) => localStorage.setItem("theme", choice), theme);
+  await context.route((url) => url.pathname.startsWith("/api/"), async (route) => {
     const req = route.request();
-    if (req.method() === "GET") return route.continue();
-    blocked.add(`${req.method()} ${new URL(req.url()).pathname}`);
-    return route.abort();
+    if (req.method() !== "GET") {
+      blocked.add(`${req.method()} ${new URL(req.url()).pathname}`);
+      return route.abort();
+    }
+    if (new URL(req.url()).pathname !== "/api/settings") return route.continue();
+    const response = await route.fetch();
+    return route.fulfill({ response, json: { ...(await response.json()), theme } });
   });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
@@ -422,6 +560,8 @@ for (const [width, height] of widths.flatMap((width) => [[width, TALL], [width, 
       try {
         await page.goto(BASE + target.path);
         await settle(page);
+        const applied = await page.evaluate(() => (document.documentElement.classList.contains("dark") ? "dark" : "light"));
+        if (applied !== theme) throw new Error(`page shows ${applied}, not ${theme}`);
         if (target.press) {
           await page.getByRole("button", { name: target.press, exact: true }).filter({ visible: true }).first().click();
           await settle(page);
@@ -432,11 +572,11 @@ for (const [width, height] of widths.flatMap((width) => [[width, TALL], [width, 
           await settle(page);
           if (target.hover && !phone) await page.locator(`[role=dialog] ${target.hover}`).first().hover().catch(() => {});
         }
-        const issues = target.menu ? await walkMenu(page, target) : await page.evaluate(measure);
-        for (const issue of issues) found.push({ label, width: size, ...issue });
+        const issues = target.menu ? await walkMenu(page, target, height === TALL) : [...(await page.evaluate(measure)), ...(await page.evaluate(measureContrast))];
+        for (const issue of issues) found.push({ label, width: size, theme, ...issue });
         break;
       } catch (error) {
-        if (attempt === 2) failed.push(`${label} @${size}: ${error.message.split("\n")[0]}`);
+        if (attempt === 2) failed.push(`${label} @${size} ${theme}: ${error.message.split("\n")[0]}`);
       }
     }
   }
@@ -444,11 +584,13 @@ for (const [width, height] of widths.flatMap((width) => [[width, TALL], [width, 
 }
 await browser.close();
 
-for (const i of found) console.log(`${i.label} @${i.width} ${i.rule}: ${i.what}`);
+for (const i of found) console.log(`${i.label} @${i.width} ${i.theme} ${i.rule}: ${i.what}`);
 for (const f of failed) console.log(`could not check ${f}`);
 if (blocked.size) console.log(`blocked writes (the app tried to save while being checked): ${[...blocked].join(", ")}`);
-const counts = {};
-for (const i of found) counts[i.rule] = (counts[i.rule] ?? 0) + 1;
-console.log(`\n${found.length} issues on ${pages.length} pages x ${widths.length} widths in ${Math.round((Date.now() - started) / 1000)}s`);
-for (const [rule, n] of Object.entries(counts)) console.log(`  ${rule}: ${n}`);
+console.log(`\n${found.length} issues on ${pages.length} pages x ${widths.length} widths x ${themes.length} themes in ${Math.round((Date.now() - started) / 1000)}s`);
+for (const theme of themes) {
+  const counts = {};
+  for (const i of found) if (i.theme === theme) counts[i.rule] = (counts[i.rule] ?? 0) + 1;
+  console.log(`  ${theme}: ${Object.entries(counts).map(([rule, n]) => `${rule} ${n}`).join(", ") || "none"}`);
+}
 process.exit(found.length || failed.length ? 1 : 0);
