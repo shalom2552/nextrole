@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { App } from "../App";
 import { createQueryClient } from "../api/query-client";
 import { Page } from "../components/Page";
+import { stageCountsPath } from "../applications/stage-counts-api";
 import { fakeEntitiesApi, testRecord } from "../entities/fake-api";
 import { useListChoices } from "./api";
 import { UndoProvider } from "../undo/undo";
@@ -134,10 +135,22 @@ test("each Stage shows how many Applications sit in it, on a phone too, and no r
   expect(within(rows[0] as HTMLElement).queryAllByText("Wishlist").filter((element) => element.tagName !== "TEXTAREA")).toEqual([]);
 });
 
+test("the counts come from the Stage counts, each Application in its current Stage, and the Applications list is never read", async () => {
+  const fetch = fakeEntitiesApi({ records: { applications: [...structuredClone(applications), testRecord(4, { ...emptyEntityValues(applicationType), stage: testId(62) })] }, fallback: api.fetch }).fetch;
+  vi.stubGlobal("fetch", fetch);
+  const section = await openStages();
+
+  const rows = [...section.querySelectorAll<HTMLElement>("[data-slot=option-row]")];
+  await waitFor(() => expect(rows.map((row) => row.querySelector("[data-slot=option-count]")?.textContent)).toEqual([count(1, copy.terms.application.sentence), count(2, copy.terms.application.sentence), count(1, copy.terms.application.sentence)]));
+  const reads = fetch.mock.calls.map(([url]) => url);
+  expect(reads).toContain(stageCountsPath);
+  expect(reads).not.toContain("/api/entities/applications");
+});
+
 test("when the counts fail to load, the card says so under its rows, with Retry", async () => {
   const entities = fakeEntitiesApi({ records: { applications: structuredClone(applications) }, fallback: api.fetch }).fetch;
   vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
-    input.endsWith("/api/entities/applications") ? Promise.resolve(Response.json({ error: "Nope" }, { status: 400 })) : entities(input, init),
+    input === stageCountsPath ? Promise.resolve(Response.json({ error: "Nope" }, { status: 400 })) : entities(input, init),
   );
   const section = await openStages();
 

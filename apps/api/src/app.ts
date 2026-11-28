@@ -18,6 +18,7 @@ import { dashboardRoutes } from "./dashboard/routes.js";
 import { createDashboardStore } from "./dashboard/store.js";
 import { lockOrder } from "./db/lock-order.js";
 import { createReferences } from "./db/references.js";
+import { dependentRoutes } from "./entities/dependent-routes.js";
 import { entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
 import { createRelations } from "./entities/relations.js";
@@ -126,6 +127,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(viewCutRoutes(database.db, { views, stores: entities, registrations: parts.entities, now }));
   app.register(stageHistoryRoutes(database.db, stageHistory, registrationOf(entities, applicationType.slug), journal));
   app.register(timelineRoutes(database.db, parts.entities, entities));
+  app.register(dependentRoutes(database.db, parts.entities, entities));
   app.register(recentInteractionRoutes(database.db, parts.entities, entities, now));
   for (const store of links) app.register(linkRoutes(database.db, store, journal));
   app.register(mentionRoutes(database.db, createMentionStore(entities, relations, createSubtitles({ lists: apiOptionListParts }))));

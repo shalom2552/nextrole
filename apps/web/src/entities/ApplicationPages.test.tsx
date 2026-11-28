@@ -10,11 +10,13 @@ import {
   backendRole,
   bands,
   bootcamp,
+  box,
   dataRole,
   elsewhere,
   escapeRegExp,
   hold,
   json,
+  nameLabel,
   newApplicationLabel,
   openAddress,
   openMoreMenu,
@@ -24,6 +26,7 @@ import {
   resetPage,
   salary,
   setupApplications,
+  typeInto,
   wishlist,
 } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
@@ -205,6 +208,27 @@ test("a Role not in the list is created from the picker and picked", async () =>
   await waitFor(() => expect(screen.getByRole("combobox", { name: copy.terms.role.title.one }).textContent).toBe("Platform Engineer"));
   const created = api.lists.roles?.find((option) => option.name === "Platform Engineer");
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}`, body: { role: created?.id } }]));
+});
+
+test("an Organization's page reads only its own Applications, in their order, and reads them again after a write", async () => {
+  const second = testRecord(7, { ...emptyEntityValues(applicationType), organization: acme.id, role: dataRole.id, stage: wishlist.id });
+  setupApplications([backend, elsewhere, second]);
+  await openAddress(`/organizations/${acme.id}`);
+
+  const section = await screen.findByRole("region", { name: copy.terms.application.title.many });
+  await waitFor(() => expect(within(section).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([`/applications/${backend.id}`, `/applications/${second.id}`]));
+  const own = `/api/entities/organizations/${acme.id}/applications`;
+  const reads = () => api.fetch.mock.calls.map(([url]) => url);
+  expect(reads()).not.toContain("/api/entities/applications");
+  const before = reads().filter((url) => url === own).length;
+
+  api.records.applications = api.records.applications?.filter((record) => record.id !== second.id) ?? [];
+  typeInto(nameLabel, "Acme Corp");
+  fireEvent.keyDown(box(nameLabel), { key: "Enter" });
+
+  await waitFor(() => expect(within(section).getAllByRole("link")).toHaveLength(1));
+  expect(reads().filter((url) => url === own).length).toBeGreaterThan(before);
+  expect(reads()).not.toContain("/api/entities/applications");
 });
 
 test("an Organization with no Applications says so", async () => {

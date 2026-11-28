@@ -1,7 +1,8 @@
 import { type EntityType, linkableTypeOf } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { type NodeViewProps, NodeViewWrapper } from "@tiptap/react";
-import { useEntityList } from "../../entities/api";
+import { isGone } from "../../api/query-client";
+import { useEntity } from "../../entities/api";
 import { recordPath } from "../../entities/paths";
 import { useRecordIdentity } from "../../entities/use-record-identity";
 
@@ -13,10 +14,9 @@ export function MentionView({ node, editor }: NodeViewProps) {
 }
 
 function LiveMention({ type, id, label, editable }: { type: EntityType; id: string; label: string; editable: boolean }) {
-  const { data } = useEntityList(type);
+  const { data: record, error } = useEntity(type, id);
   const identify = useRecordIdentity();
-  const record = data?.find((candidate) => candidate.id === id);
-  if (data && !record) {
+  if (isGone(error)) {
     return (
       <NodeViewWrapper as="span" className="text-muted-foreground">
         @{label}

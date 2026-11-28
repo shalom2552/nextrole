@@ -1,5 +1,5 @@
 import { appliedAt, type StageHistoryEntry, type StageOption, stagesList } from "@nextrole/shared";
-import { eq, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { inBatches } from "../db/batches.js";
 import type { ComputedReader, SharedRead } from "../entities/registration.js";
 import { stages } from "../option-lists/parts.js";
@@ -14,17 +14,21 @@ export interface StageHistories {
 export function stageHistories(history: ReturnType<typeof stageHistoryTable>): SharedRead<StageHistories> {
   return async (db, ids) => {
     const rows = await inBatches(ids, 1, (batch) =>
-      db.select({ entry: history, stage: stages }).from(history).innerJoin(stages, eq(stages.id, history.stageId)).where(inArray(history.applicationId, batch)),
+      db
+        .select({ id: history.id, applicationId: history.applicationId, stageId: history.stageId, enteredAt: history.enteredAt })
+        .from(history)
+        .where(inArray(history.applicationId, batch)),
     );
     const entries = new Map<string, StageHistoryEntry[]>();
-    for (const { entry: row } of rows) {
+    for (const row of rows) {
       const entry = { id: row.id, stageId: row.stageId, enteredAt: row.enteredAt.toISOString() };
       const found = entries.get(row.applicationId);
       if (found) found.push(entry);
       else entries.set(row.applicationId, [entry]);
     }
-    const named = new Map(rows.map((row) => [row.stage.id, row.stage]));
-    return { entries, stages: [...named.values()].map((stage) => optionOf(stagesList, stage)) };
+    const held = [...new Set(rows.map((row) => row.stageId))];
+    const named = held.length === 0 ? [] : await db.select().from(stages).where(inArray(stages.id, held));
+    return { entries, stages: named.map((stage) => optionOf(stagesList, stage)) };
   };
 }
 

@@ -50,6 +50,13 @@ export function useEntity(type: EntityType, id: string) {
   });
 }
 
+export function useDependents(type: EntityType, id: string, dependent: EntityType) {
+  return useQuery({
+    queryKey: [...recordKey(type, id), dependent.slug],
+    queryFn: () => apiRequest<EntityRecord[]>(`${recordApiPath(type, id)}/${dependent.slug}`),
+  });
+}
+
 export function useEntities(records: readonly { type: EntityType; id: string }[]) {
   return useQueries({
     queries: records.map(({ type, id }) => ({ queryKey: recordKey(type, id), queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)) })),

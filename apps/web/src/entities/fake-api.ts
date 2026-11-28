@@ -312,6 +312,9 @@ export function fakeEntitiesApi({
     if (history) return stageHistoryRoute(api, history[1] as string, history[2], init, () => nextId++, nextChangeId);
     const timeline = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/interactions$/);
     if (timeline && timelineLinks.some((field) => linksTo(field, timeline[1] as string))) return timelineRoute(api, timeline[1] as string, timeline[2] as string);
+    const owned = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/([^/]+)$/);
+    const dependents = owned && dependentsOf(owned[1] as string).find(({ dependent }) => dependent.slug === owned[3]);
+    if (owned && dependents) return dependentsRoute(api, owned[1] as string, owned[2] as string, dependents);
     const bulk = init?.method === "POST" && url.match(/^\/api\/entities\/([^/]+)\/(delete|references)$/);
     if (bulk) return bulkRoute(api, bulk[1] as string, bulk[2] as "delete" | "references", JSON.parse(String(init?.body)), references, nextChangeId);
     const match = url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?(\/references|\/duplicate)?$/);
@@ -469,6 +472,13 @@ function timelineRoute(world: RecordsAndLists, slug: string, id: string): Respon
     links.some((field) => field.kind === "relation" && Array.isArray(record.values[field.key]) && (record.values[field.key] as string[]).some((target) => targets.has(`${field.target}:${target}`)));
   const found = (world.records.interactions ?? []).filter(linked).toSorted(newestInteractionFirst);
   return Response.json(found.map((record) => withRelated(record, world, interactionType)));
+}
+
+function dependentsRoute(world: RecordsAndLists, slug: string, id: string, { dependent, field }: ReturnType<typeof dependentsOf>[number]): Response {
+  const type = entityTypeOf(slug) as EntityType;
+  if (!(world.records[slug] ?? []).some((record) => record.id === id)) return Response.json({ message: copy.server.records.noRecordError(type.labels) }, { status: 404 });
+  const found = (world.records[dependent.slug] ?? []).filter((record) => record.values[field.key] === id);
+  return Response.json(found.map((record) => withRelated(record, world, dependent)));
 }
 
 function stageCountsRoute(world: RecordsAndLists): Response {

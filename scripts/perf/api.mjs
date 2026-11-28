@@ -169,6 +169,7 @@ await measure("GET /api/entities/:slug/:id", "organization with most application
 await measure("GET /api/entities/:slug/:id", "contact", get(`/api/entities/contacts/${contact.id}`));
 await measure("GET /api/entities/:slug/:id", "application", get(`/api/entities/applications/${picks.longApp}`));
 await measure("GET /api/entities/:slug/:id/references", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/references`));
+await measure("GET /api/entities/organizations/:id/applications", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/applications`));
 await measure("GET /api/entities/:slug/:id/references", "contact", get(`/api/entities/contacts/${picks.busyContact}/references`));
 await measure("GET /api/entities/applications/:id/stage-history", "longest history", get(`/api/entities/applications/${picks.longApp}/stage-history`));
 await measure("GET /api/entities/contacts/:id/interactions", "most Interactions", get(`/api/entities/contacts/${picks.timelineContact}/interactions`));

@@ -7,6 +7,7 @@ import {
   copy,
   type Option,
   optionListDefinition,
+  organizationType,
 } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
@@ -15,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Loaded } from "../components/LoadError";
 import { RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
-import { useEntityList } from "../entities/api";
+import { useDependents } from "../entities/api";
 import { OptionCell } from "../entities/fields/cells";
 import { entityLooks } from "../entities/look";
 import { useOptionList } from "../option-lists/api";
@@ -40,9 +41,9 @@ export function NewApplicationButton({ id }: { id: string }) {
 }
 
 export function ApplicationsSection({ id }: { id: string }) {
-  const list = useEntityList(applicationType);
+  const list = useDependents(organizationType, id, applicationType);
   const roles = useOptionList(roleFieldList);
-  const rows = list.data?.filter((record) => record.values.organization === id);
+  const rows = list.data;
   const { labels } = applicationType;
   const loading = <Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />;
   return (

@@ -1,6 +1,6 @@
 import { applicationType, contactType, copy, organizationType, emptyEntityValues, optionLists, type RichTextDoc } from "@nextrole/shared";
 import type { Editor } from "@tiptap/core";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
@@ -103,7 +103,7 @@ function renderMention(records: ReturnType<typeof testRecord>[], id: string) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   const api = fakeEntitiesApi({ records: { organizations: records, contacts: [] }, fallback: lists.fetch });
   vi.stubGlobal("fetch", api.fetch);
-  const client = new QueryClient();
+  const client = createQueryClient();
   const root = createRootRoute({ component: () => <RichTextEditor label="Notes" value={mentionDoc(id)} onChange={() => {}} /> });
   const record = createRoute({ getParentRoute: () => root, path: "/organizations/$id" });
   const router = createRouter({ routeTree: root.addChildren([record]), history: createMemoryHistory() });
@@ -115,6 +115,8 @@ function renderMention(records: ReturnType<typeof testRecord>[], id: string) {
   return { api, client, router };
 }
 
+const readsOf = (api: ReturnType<typeof fakeEntitiesApi>) => api.fetch.mock.calls.map(([url]) => url);
+
 test("a mention shows the record's live name and opens the record", async () => {
   const acme = testRecord(1, { name: "Acme" });
   const { api, client, router } = renderMention([acme], acme.id);
@@ -125,6 +127,17 @@ test("a mention shows the record's live name and opens the record", async () => 
   expect(await screen.findByRole("link", { name: "@Acme Corp" })).toBeTruthy();
   fireEvent.click(screen.getByRole("link", { name: "@Acme Corp" }));
   await waitFor(() => expect(router.state.location.pathname).toBe(`/organizations/${acme.id}`));
+  expect(readsOf(api)).toContain(`/api/entities/organizations/${acme.id}`);
+  expect(readsOf(api)).not.toContain("/api/entities/organizations");
+});
+
+test("a mention reads only its own record, not its type's whole list, and shows the stored name until it answers", async () => {
+  const acme = testRecord(1, { name: "Acme" });
+  const { api } = renderMention([acme], acme.id);
+
+  expect((await screen.findByRole("link", { name: "@Old name" })).getAttribute("href")).toBe(`/organizations/${acme.id}`);
+  await screen.findByRole("link", { name: "@Acme" });
+  expect(readsOf(api).filter((url) => url.startsWith("/api/entities/"))).toEqual([`/api/entities/organizations/${acme.id}`]);
 });
 
 test("a mention in notes being edited is no Tab stop, so Tab leaves the editor", async () => {
@@ -135,10 +148,11 @@ test("a mention in notes being edited is no Tab stop, so Tab leaves the editor",
 });
 
 test("a mention of a deleted record is greyed and not a link", async () => {
-  renderMention([testRecord(2, { name: "Other" })], testId(1));
+  const { api } = renderMention([testRecord(2, { name: "Other" })], testId(1));
 
   await waitFor(() => expect(screen.getByText("@Old name").className).toContain("text-muted-foreground"));
   expect(screen.queryByRole("link")).toBeNull();
+  expect(readsOf(api)).not.toContain("/api/entities/organizations");
 });
 
 test("a mention whose record comes back becomes a link again", async () => {

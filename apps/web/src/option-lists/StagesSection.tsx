@@ -1,10 +1,9 @@
 import { applicationType, copy, count as countOf, stagesList } from "@nextrole/shared";
-import { useMemo } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadFailure } from "../api/query-client";
+import { useStageCounts } from "../applications/stage-counts-api";
 import { LoadError } from "../components/LoadError";
 import { PageSection } from "../components/Page";
-import { useEntityList } from "../entities/api";
 import { listDescription } from "./api";
 import { entityIcon } from "../entities/look";
 import { OptionListEditor } from "./OptionListEditor";
@@ -13,17 +12,9 @@ import type { OptionReadout } from "./OptionListRows";
 const { labels } = applicationType;
 
 export function StagesSection() {
-  const applications = useEntityList(applicationType);
-  const failure = loadFailure(applications);
-  const counts = useMemo(() => {
-    if (!applications.data) return undefined;
-    const byStage = new Map<string, number>();
-    for (const record of applications.data) {
-      const stage = record.values.stage;
-      if (typeof stage === "string") byStage.set(stage, (byStage.get(stage) ?? 0) + 1);
-    }
-    return byStage;
-  }, [applications.data]);
+  const stageCounts = useStageCounts();
+  const failure = loadFailure(stageCounts);
+  const counts = stageCounts.data?.counts;
 
   const readout: OptionReadout = {
     header: labels.title.many,
@@ -31,7 +22,7 @@ export function StagesSection() {
     cell: (id) => {
       if (failure) return null;
       if (!counts) return <Skeleton aria-busy="true" className="h-loading-line w-loading-line" />;
-      const count = counts.get(id) ?? 0;
+      const count = counts[id]?.applications ?? 0;
       return (
         <>
           <span aria-hidden>{count}</span>
@@ -47,7 +38,7 @@ export function StagesSection() {
     <PageSection id="stages" title={copy.optionLists.stages.title} description={listDescription(stagesList)}>
       <OptionListEditor definition={stagesList} readout={readout}>
         {failure && (
-          <LoadError inline title={copy.common.loadError(labels.title.many)} error={failure} onRetry={() => void applications.refetch()} className="px-card pb-option-add-y" />
+          <LoadError inline title={copy.common.loadError(labels.title.many)} error={failure} onRetry={() => void stageCounts.refetch()} className="px-card pb-option-add-y" />
         )}
       </OptionListEditor>
     </PageSection>
