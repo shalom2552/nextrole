@@ -423,13 +423,15 @@ Rules: `wiki/engineering.md` "Speed". The harness is `scripts/perf/perf.sh`, run
 
 ```sh
 scripts/perf/perf.sh seed s|l|xl                 # once per size, again after a schema change
-scripts/perf/perf.sh start s|l|xl [prod]         # fresh copy of the seed, api and web on it
+scripts/perf/perf.sh start s|l|xl [prod] [local] # fresh copy of the seed, api and web on it
 scripts/perf/perf.sh api s|l|xl out.json         # every api route, median of 5
 scripts/perf/perf.sh web s|l|xl out.json [only]  # screens and flows; probes when named
 scripts/perf/perf.sh bundle out.json             # production build: chunks raw and gzip, precache size
 scripts/perf/perf.sh report a.json b.json        # markdown tables
 scripts/perf/perf.sh stop
 ```
+
+`local` also opens the perf web app to this computer only, at `http://127.0.0.1:5175` (bound to 127.0.0.1, not the network), for a look in your own browser: `scripts/perf/perf.sh start l local`. `stop` closes it. Not 5174: that host port may belong to another app.
 
 - Data: S is about 300 Applications, 100 Organizations, 200 Contacts, 600 Interactions; L is about 3,000, 1,000, 2,000, 6,000; XL is 50,000 of each of the four types. They live in the databases `perf_s`, `perf_l`, `perf_xl` (seeds `perf_<size>_seed`) on the dev Postgres server; the scripts refuse any other name, so the dev database is never touched. `seed` takes about 4 minutes at L and 8 at XL; the XL seed is about 1 GB.
 - XL: the seed writes 5,000 of each type through the api, then `copies.mjs` writes 9 copies of those records, their links, Stage history, mentions and journal entries in SQL with new ids. It fails unless each copied table then holds exactly 10 times the rows and text of the first. So no record is busier than in a 5,000 world (the Organization with most Applications has 69).

@@ -4,6 +4,7 @@ cd "$(dirname "$0")/../.."
 
 api=nextrole-perf-api
 web=nextrole-perf-web
+local_port=5175
 lock=/tmp/nextrole-perf/measure.lock
 mkdir -p "$(dirname "$lock")"
 
@@ -42,13 +43,20 @@ case "${1:-}" in
     ;;
   start)
     size=$2
-    mode=${3:-dev}
+    mode=dev
+    publish=""
+    for option in "${3:-}" "${4:-}"; do
+      case "$option" in
+        prod) mode=prod ;;
+        local) publish="-p 127.0.0.1:$local_port:5174" ;;
+      esac
+    done
     stop
     docker compose run --rm --no-deps deps node scripts/perf/db.mjs reset "$size"
     docker compose run -d --rm --no-deps --name "$api" -e PGDATABASE="perf_$size" api \
       node --import /app/scripts/perf/sql-count.mjs --import tsx apps/api/src/server.ts >/dev/null
     wait_for "$api" http://127.0.0.1:3000/api/health
-    common="-d --rm --no-deps --name $web -u root -e PORT=5174 -e API_PROXY_TARGET=http://$api:3000 -e ALLOWED_HOSTS=$web -v /app/apps/web/dev-dist -v /app/apps/web/node_modules/.vite -w /app/apps/web"
+    common="-d --rm --no-deps --name $web -u root -e PORT=5174 -e API_PROXY_TARGET=http://$api:3000 -e ALLOWED_HOSTS=$web -v /app/apps/web/dev-dist -v /app/apps/web/node_modules/.vite -w /app/apps/web $publish"
     as_node="chown node:node dev-dist node_modules/.vite && exec su node -s /bin/sh -c"
     if [ "$mode" = prod ]; then
       # shellcheck disable=SC2086
@@ -59,6 +67,10 @@ case "${1:-}" in
     fi
     wait_for "$web" http://127.0.0.1:5174/
     echo "perf instance up: $mode on perf_$size, http://$web:5174 from the browser service"
+    if [ -n "$publish" ]; then
+      echo "Open http://127.0.0.1:$local_port in your browser"
+      echo "Stop it with: scripts/perf/perf.sh stop"
+    fi
     ;;
   stop)
     stop
