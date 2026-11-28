@@ -2,6 +2,7 @@ import { settingDefinitions } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { pgTable, uniqueIndex } from "drizzle-orm/pg-core";
 import { apiEntityParts } from "../entities/parts.js";
+import { profileLink } from "../profile/table.js";
 import { settingColumns } from "../settings/columns.js";
 import { baseColumns } from "./columns.js";
 
@@ -14,6 +15,7 @@ export { contactKinds, hiringRoles, locations, mediums, organizationKinds, roles
 export { mentions } from "../mentions/table.js";
 export { notificationStates } from "../notifications/table.js";
 export { palette } from "../option-lists/palette.js";
+export { profile } from "../profile/table.js";
 export { userListOptions, userLists } from "../option-lists/user-tables.js";
 export { savedViews } from "../views/table.js";
 
@@ -36,3 +38,7 @@ export const interactionsContactsLinks = apiEntityParts.interactions.relationLin
 export const interactionsApplicationsLinks = apiEntityParts.interactions.relationLink("applications");
 
 export const interactionsOrganizationsLinks = apiEntityParts.interactions.relationLink("organizations");
+
+export const profileTargetRolesLinks = profileLink("targetRoles");
+
+export const profileTargetLocationsLinks = profileLink("targetLocations");

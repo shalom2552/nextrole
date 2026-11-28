@@ -227,6 +227,8 @@
     --spacing-brand: 1.375rem;
     --spacing-brand-icon: 0.8125rem;
     --spacing-brand-x: calc(var(--spacing-nav-item-x) - (var(--spacing-brand) - var(--spacing-control-icon)) / 2);
+    --spacing-profile: 2.75rem;
+    --spacing-profile-x: calc(var(--spacing-nav-item-x) - (var(--spacing-avatar) - var(--spacing-control-icon)) / 2);
     --spacing-sidebar-toggle: calc((var(--spacing-sidebar-icon) - var(--spacing-control)) / 2);
     --spacing-inset: 0.5rem;
     --radius-inset: 0.75rem;

@@ -1,10 +1,11 @@
-import { copy } from "@nextrole/shared";
+import { copy, emptyProfile } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
 import { answerEmpty } from "../notifications/fake-api";
+import { profilePath } from "../profile/api";
 import { createAppRouter } from "../router";
 import { useShellLevel } from "./AppShell";
 
@@ -12,9 +13,10 @@ const startWidth = window.innerWidth;
 
 const inbox = (unread: number) => ({ notifications: [], total: unread, unread, next: null });
 
-function serveInbox(unread: number) {
+function serveInbox(unread: number, profile = emptyProfile) {
   vi.stubGlobal("fetch", async (url: string) => {
     if (url.startsWith("/api/notifications?")) return Response.json(inbox(unread));
+    if (url === profilePath) return Response.json(profile);
     return answerEmpty(url);
   });
 }
@@ -166,4 +168,26 @@ test("every page shows the bell in its page bar, named and marked with the unrea
   await renderAppAt(390, "/settings", copy.app.nav.settings);
   const quiet = await bellIn(copy.app.notifications.named(0));
   expect(quiet.querySelector('[data-slot="notifications-cue"]')).toBeNull();
+});
+
+const footer = () => within(document.querySelector('[data-slot="sidebar-footer"]') as HTMLElement);
+
+test("the sidebar footer shows the Profile's initials, name and headline and opens Settings, Profile", async () => {
+  serveInbox(0, { ...emptyProfile, fullName: "Sam Okafor", headline: "Senior Backend Engineer" });
+  await renderAppAt(1440);
+
+  const button = await footer().findByRole("link", { name: "Sam Okafor", description: "Senior Backend Engineer" });
+  expect(button.getAttribute("href")).toBe("/settings/profile");
+  expect(button.textContent).toContain("SO");
+
+  fireEvent.click(button);
+  expect(await screen.findByRole("heading", { level: 2, name: copy.app.settings.profile.title })).toBeDefined();
+});
+
+test("with no name saved the footer button reads Profile, with no headline", async () => {
+  await renderAppAt(1440);
+
+  const button = await footer().findByRole("link", { name: copy.app.settings.profile.title });
+  expect(button.getAttribute("href")).toBe("/settings/profile");
+  expect(button.getAttribute("aria-describedby")).toBeNull();
 });

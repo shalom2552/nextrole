@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { copy, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
+import { copy, emptyProfile, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
 import { App } from "../App";
 import { dashboardPath } from "../dashboard/api";
 import { defaultRead } from "../dashboard/fake-api";
-import { settingsLayout } from "./layout";
+import { profilePath } from "../profile/api";
+import { settingsLayout, settingsSections } from "./layout";
 
 interface Change {
   id: string;
@@ -40,6 +41,7 @@ function fakeApi() {
     requests.push(`${method} ${url}`);
     if (method === "GET" && url === "/api/settings") return Response.json(state);
     if (method === "GET" && url === dashboardPath) return Response.json(defaultRead);
+    if (method === "GET" && url === profilePath) return Response.json(emptyProfile);
     if (method === "PATCH" && url === "/api/settings") {
       const change = { id: `c${journal.length + 1}`, label: "Changed Accent color", before: String(state.accentColor) };
       patches.push(JSON.parse(String(init?.body)));
@@ -72,7 +74,7 @@ afterEach(() => {
 });
 
 async function openSettings() {
-  window.history.replaceState(null, "", `/settings/${settingsLayout[0].id}`);
+  window.history.replaceState(null, "", `/settings/${settingsSections.general.id}`);
   render(<App />);
   await screen.findByRole("combobox", { name: copy.app.settings.accentColor.label });
 }
@@ -85,14 +87,14 @@ async function save(color: string) {
 
 const accent = () => screen.getByRole("combobox", { name: copy.app.settings.accentColor.label }).textContent;
 
-test("Settings opens from the sidebar on its first section, one section per view", async () => {
+test("Settings opens from the sidebar on General, one section per view", async () => {
   render(<App />);
 
   fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.settings }));
 
   expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.settings })).toBeDefined();
-  expect(await screen.findByRole("heading", { level: 2, name: settingsLayout[0].title })).toBeDefined();
-  expect(window.location.pathname).toBe(`/settings/${settingsLayout[0].id}`);
+  expect(await screen.findByRole("heading", { level: 2, name: settingsSections.general.title })).toBeDefined();
+  expect(window.location.pathname).toBe(`/settings/${settingsSections.general.id}`);
   expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
 });
 
@@ -103,7 +105,7 @@ test("each section holds its settings in groups, a titled group a region named b
   for (const section of settingsLayout) {
     fireEvent.click(within(await screen.findByRole("navigation", { name: copy.app.settings.sectionsLabel })).getByRole("link", { name: section.title }));
     const region = await screen.findByRole("region", { name: section.title });
-    for (const group of section.groups) {
+    for (const group of section.groups ?? []) {
       const holder = group.title ? await within(region).findByRole("region", { name: group.title }) : region;
       for (const key of group.keys) {
         expect(await within(holder).findAllByLabelText(settingDefinitions[key].label)).toHaveLength(1);
@@ -146,13 +148,13 @@ test("Ctrl+Z and Ctrl+Shift+Z with nothing to undo or redo say so", async () => 
   expect(await screen.findByText(copy.changes.undo.nothingToRedoError)).toBeDefined();
 });
 
-test("on a phone the bare address opens the first section, and the section tabs", async () => {
+test("on a phone the bare address opens General, and the section tabs", async () => {
   vi.stubGlobal("innerWidth", 400);
   window.history.replaceState(null, "", "/settings");
   render(<App />);
 
-  expect(await screen.findByRole("region", { name: settingsLayout[0].title })).toBeDefined();
-  expect(window.location.pathname).toBe(`/settings/${settingsLayout[0].id}`);
+  expect(await screen.findByRole("region", { name: settingsSections.general.title })).toBeDefined();
+  expect(window.location.pathname).toBe(`/settings/${settingsSections.general.id}`);
   expect(screen.getByRole("heading", { level: 1, name: copy.app.nav.settings })).toBeDefined();
   expect(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).toBeDefined();
 });
@@ -168,7 +170,7 @@ test.each([
   fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.settings }));
   const sectionLink = async (title: string) =>
     within(await screen.findByRole("navigation", { name: copy.app.settings.sectionsLabel, hidden: true })).getByRole("link", { name: title, hidden: true });
-  await waitFor(async () => expect((await sectionLink(settingsLayout[0].title)).getAttribute("aria-current")).toBe("page"));
+  await waitFor(async () => expect((await sectionLink(settingsSections.general.title)).getAttribute("aria-current")).toBe("page"));
 
   const switches = settingsLayout.map((section) => section.title).toReversed();
   for (const title of [...switches, ...switches]) {
@@ -261,7 +263,7 @@ test("Reminders comes after General and holds a switch per Notification kind, th
   const region = await openReminders();
 
   const sections = within(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).getAllByRole("link");
-  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.general, copy.app.settings.reminders.title]);
+  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.reminders.title]);
   const switches = await within(region).findAllByRole("switch");
   expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
   expect(within(region).getByLabelText(copy.app.settings.reminders.digestTime.label)).toBeDefined();

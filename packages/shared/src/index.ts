@@ -49,6 +49,8 @@ export * from "./option-lists/registry.js";
 export * from "./option-lists/starter-options.js";
 export * from "./rich-text/rich-text.js";
 export * from "./option-lists/user-lists.js";
+export * from "./profile/currency.js";
+export * from "./profile/profile.js";
 export * from "./stage-history.js";
 export * from "./waiting.js";
 export * from "./clock.js";

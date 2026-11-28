@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { copy, type CustomFieldDefinition, type Dashboard, dayMs, defaultDashboard, dormantDaysAfterQuiet, optionListColorSettings, type RecentInteractions, settingDefinitions, showChoices, starterFields, type UserOptionList, type WaitingRows } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, type Dashboard, dayMs, defaultDashboard, dormantDaysAfterQuiet, isEmptyValue, optionListColorSettings, type Profile, type RecentInteractions, settingDefinitions, showChoices, starterFields, type UserOptionList, type WaitingRows } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -99,6 +99,9 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
     expect(filter?.values, `${type} ${name}`).toBeDefined();
     expect(records[type].some((record) => filter?.values?.includes(record.values.waiting ?? "")), `${type} ${name}`).toBe(true);
   }
+
+  const profile = (await testApp.app.inject({ url: "/api/profile" })).json<Profile>();
+  for (const [key, value] of Object.entries(profile)) expect(isEmptyValue(value), key).toBe(false);
 
   const dashboard = (await testApp.app.inject({ url: "/api/dashboard" })).json<Dashboard>();
   expect(dashboard.custom).toBe(true);

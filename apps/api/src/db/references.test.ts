@@ -155,9 +155,27 @@ test("columns pointing at other tables are left alone", async () => {
   expect(await usages.count(db, modes, [other.id])).toBe(0);
 });
 
-test("a list is clearable only when every column pointing at it may be empty", async () => {
-  expect(usages.clearable(modes)).toBe(false);
+test("a list is clearable only when every column pointing at it may be empty or sits in a link row its record owns", async () => {
+  expect(usages.clearable(modes)).toBe(true);
   expect(usages.clearable(otherList)).toBe(true);
+  expect(createReferences([...tables, jobSteps]).clearable(modes)).toBe(false);
+});
+
+test("clearing deletes the link rows that held the option and keeps the rest", async () => {
+  const [job] = await db.insert(jobs).values({ title: "A" }).returning();
+  const [person] = await db.insert(people).values({ name: "P" }).returning();
+  if (!job || !person) throw new Error("no row");
+  await db.insert(jobModes).values([
+    { jobId: job.id, modeId: remote },
+    { jobId: job.id, modeId: hybrid },
+  ]);
+  await db.insert(personModes).values({ personId: person.id, modeId: remote });
+
+  await usages.clear(db, modes, remote);
+
+  expect(await db.select({ modeId: jobModes.modeId }).from(jobModes)).toEqual([{ modeId: hybrid }]);
+  expect(await db.select().from(personModes)).toEqual([]);
+  expect(await db.select({ id: jobs.id }).from(jobs)).toEqual([{ id: job.id }]);
 });
 
 test("clearing empties the columns that pointed at the option", async () => {

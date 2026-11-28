@@ -1,5 +1,6 @@
 import { copy, type EntityParts, type EntitySlug, type EntityType } from "@nextrole/shared";
 import { BriefcaseBusiness, Building2, type LucideIcon, MessageSquare, Users } from "lucide-react";
+import { Avatar } from "../components/Avatar";
 
 interface EntityLook {
   icon: LucideIcon;
@@ -28,27 +29,5 @@ export const entityIcon = (type: EntityType): LucideIcon => entityLooks[type.slu
 export const showsInitials = (type: EntityType): boolean => entityLooks[type.slug as EntitySlug]?.avatar === "initials";
 
 export function EntityAvatar({ type, title, icon }: { type: EntityType; title: string; icon?: LucideIcon }) {
-  const disc = "flex size-avatar shrink-0 items-center justify-center rounded-full";
-  if (showsInitials(type)) {
-    return (
-      <span aria-hidden className={`${disc} bg-primary-tint text-chip text-primary-ink`}>
-        {initials(title)}
-      </span>
-    );
-  }
-  const Icon = icon ?? entityIcon(type);
-  return (
-    <span aria-hidden className={`${disc} border bg-surface-2 text-muted-foreground`}>
-      <Icon className="size-icon" />
-    </span>
-  );
-}
-
-export function initials(title: string): string {
-  return title
-    .split(/\s+/)
-    .filter((word) => word !== "")
-    .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase())
-    .join("");
+  return <Avatar name={showsInitials(type) ? title : null} icon={icon ?? entityIcon(type)} />;
 }

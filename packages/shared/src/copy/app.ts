@@ -2,7 +2,7 @@ import { common } from "./common.js";
 import { capitalized, count, list, quote } from "./format.js";
 import { terms } from "./terms.js";
 
-const { color, followUp, interaction, pipeline, quiet, stage, thread } = terms;
+const { color, followUp, interaction, location, pipeline, profile, quiet, role, stage, thread } = terms;
 
 const notifications = terms.notification.sentence;
 
@@ -57,6 +57,29 @@ export const app = {
     general: "General",
     appearance: "Appearance",
     pipeline: pipeline.title,
+    profile: {
+      title: profile.title,
+      fullName: "Full Name",
+      headline: "Headline",
+      location: location.title.one,
+      email: "Email",
+      phone: "Phone",
+      pitch: "Elevator Pitch",
+      linkedin: "LinkedIn",
+      github: "GitHub",
+      website: "Website",
+      targetRoles: `Target ${role.title.many}`,
+      targetLocations: `Target ${location.title.many}`,
+      salaryMinimum: "Minimum Salary",
+      salaryTarget: "Target Salary",
+      currency: "Currency",
+      noticePeriod: "Notice Period",
+      availableFrom: "Available From",
+      workAuthorization: "Work Authorization",
+      currencyError: "Currency must be a currency code, like EUR.",
+      mustBeObject: `The ${profile.sentence} must be a set of named values.`,
+      unknown: (key: string) => `Unknown ${profile.sentence} field ${quote(key)}.`,
+    },
     mustBeObject: "Settings must be a set of named values.",
     unknown: (key: string) => `Unknown setting ${quote(key)}.`,
     wholeNumber: (label: string, min: number, max: number) => `${label} must be a whole number from ${min} to ${max}.`,

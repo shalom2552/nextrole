@@ -40,6 +40,8 @@ import { notificationFacts } from "./notifications/facts.js";
 import { notificationRoutes } from "./notifications/routes.js";
 import { createNotificationStore } from "./notifications/store.js";
 import { createMentionStore } from "./mentions/store.js";
+import { profileRoutes } from "./profile/routes.js";
+import { createProfileStore } from "./profile/store.js";
 import { searchRoutes } from "./search/routes.js";
 import { secure } from "./security.js";
 import { createSearchStore } from "./search/store.js";
@@ -120,6 +122,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   const views = createViewStore();
   app.register(viewRoutes(database.db, views, journal));
   app.register(dashboardRoutes(database.db, createDashboardStore(), journal));
+  app.register(profileRoutes(database.db, createProfileStore(), journal));
   app.register(optionListRoutes(database.db, optionLists, userLists, journal));
   const clearFollowUps = clearFollowUpsOnLog(parts.entities, registrationOf(parts.entities, interactionType.slug), now);
   app.register(entityRoutes(database.db, entities, journal, { [interactionType.slug]: clearFollowUps }));

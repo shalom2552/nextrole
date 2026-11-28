@@ -240,6 +240,44 @@ CREATE TABLE "palette" (
 	CONSTRAINT "palette_hex" CHECK ("palette"."hex" ~ '^#[0-9a-f]{6}$')
 );
 --> statement-breakpoint
+CREATE TABLE "profile" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"full_name" text,
+	"headline" text,
+	"location_id" uuid,
+	"email" text,
+	"phone" text,
+	"pitch" text,
+	"linkedin" text,
+	"github" text,
+	"website" text,
+	"salary_minimum" double precision,
+	"salary_target" double precision,
+	"notice_period" text,
+	"available_from" date,
+	"work_authorization" text,
+	"currency" text,
+	CONSTRAINT "profile_currency_code" CHECK ("profile"."currency" ~ '^[A-Z]{3}$')
+);
+--> statement-breakpoint
+CREATE TABLE "profile_target_locations_links" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"record_id" uuid NOT NULL,
+	"option_id" uuid NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "profile_target_roles_links" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"record_id" uuid NOT NULL,
+	"option_id" uuid NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "roles" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -341,6 +379,11 @@ ALTER TABLE "mediums" ADD CONSTRAINT "mediums_color_id_palette_id_fk" FOREIGN KE
 ALTER TABLE "organization_kinds" ADD CONSTRAINT "organization_kinds_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "organizations" ADD CONSTRAINT "organizations_kind_id_organization_kinds_id_fk" FOREIGN KEY ("kind_id") REFERENCES "public"."organization_kinds"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "organizations" ADD CONSTRAINT "organizations_location_id_locations_id_fk" FOREIGN KEY ("location_id") REFERENCES "public"."locations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "profile" ADD CONSTRAINT "profile_location_id_locations_id_fk" FOREIGN KEY ("location_id") REFERENCES "public"."locations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "profile_target_locations_links" ADD CONSTRAINT "profile_target_locations_links_record_id_profile_id_fk" FOREIGN KEY ("record_id") REFERENCES "public"."profile"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "profile_target_locations_links" ADD CONSTRAINT "profile_target_locations_links_option_id_locations_id_fk" FOREIGN KEY ("option_id") REFERENCES "public"."locations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "profile_target_roles_links" ADD CONSTRAINT "profile_target_roles_links_record_id_profile_id_fk" FOREIGN KEY ("record_id") REFERENCES "public"."profile"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "profile_target_roles_links" ADD CONSTRAINT "profile_target_roles_links_option_id_roles_id_fk" FOREIGN KEY ("option_id") REFERENCES "public"."roles"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "roles" ADD CONSTRAINT "roles_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "stages" ADD CONSTRAINT "stages_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_list_options" ADD CONSTRAINT "user_list_options_list_id_user_lists_id_fk" FOREIGN KEY ("list_id") REFERENCES "public"."user_lists"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -386,6 +429,12 @@ CREATE INDEX "organization_kinds_color_id" ON "organization_kinds" USING btree (
 CREATE INDEX "organizations_kind_id" ON "organizations" USING btree ("kind_id");--> statement-breakpoint
 CREATE INDEX "organizations_location_id" ON "organizations" USING btree ("location_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "palette_name_unique" ON "palette" USING btree (lower("name"));--> statement-breakpoint
+CREATE UNIQUE INDEX "profile_single_row" ON "profile" USING btree ((true));--> statement-breakpoint
+CREATE INDEX "profile_location_id" ON "profile" USING btree ("location_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "profile_target_locations_links_unique" ON "profile_target_locations_links" USING btree ("record_id","option_id");--> statement-breakpoint
+CREATE INDEX "profile_target_locations_links_option_id" ON "profile_target_locations_links" USING btree ("option_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "profile_target_roles_links_unique" ON "profile_target_roles_links" USING btree ("record_id","option_id");--> statement-breakpoint
+CREATE INDEX "profile_target_roles_links_option_id" ON "profile_target_roles_links" USING btree ("option_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "roles_name_unique" ON "roles" USING btree (lower("name"));--> statement-breakpoint
 CREATE INDEX "roles_color_id" ON "roles" USING btree ("color_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "saved_views_name_unique" ON "saved_views" USING btree ("entity_type",lower("name")) WHERE "saved_views"."key" is null;--> statement-breakpoint

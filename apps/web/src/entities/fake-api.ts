@@ -80,11 +80,13 @@ import {
   followUpTypes,
   type FollowUpWritten,
   parseFollowUpsSet,
+  emptyProfile,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
 import { dashboardPath } from "../dashboard/api";
 import { type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
+import { profilePath } from "../profile/api";
 import { newestFirst as newestInteractionFirst, recentInteractionsPath, waitingPath } from "../interactions/api";
 import { testId } from "../option-lists/fake-api";
 
@@ -296,6 +298,7 @@ export function fakeEntitiesApi({
     if (url.startsWith("/api/mentions?")) return Response.json([]);
     if (url.startsWith("/api/notifications")) return notificationsRoute(api, url, init);
     if (url === dashboardPath) return api.dashboard.fetch(url, init);
+    if (url === profilePath) return Response.json(emptyProfile);
     if (url === waitingPath) return Response.json(waitingRows(notificationFactsIn(api, new Date()).waiting));
     if (url === recentInteractionsPath) return recentInteractionsRoute(api);
     if (url === stageCountsPath) return stageCountsRoute(api);

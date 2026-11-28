@@ -1,6 +1,6 @@
 import { type EntityType, type FieldDefinition, type FieldOfKind, isRequiredField, isStoredField, type OptionListParts, titleFieldOf } from "@nextrole/shared";
 import { type SQL, sql } from "drizzle-orm";
-import { getTableConfig, jsonb, type PgColumn, type PgTable, pgTable, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { getTableConfig, jsonb, type PgColumn, type PgColumnBuilderBase, type PgTable, pgTable, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, foreignKeyIndexes, snakeCase } from "../db/columns.js";
 import { type ApiOptionListPart, builtInOptions } from "../option-lists/parts.js";
 import { hasColumn, kindPart } from "./kinds.js";
@@ -15,35 +15,42 @@ function entityTableName(type: EntityType): string {
 
 export type EntityTablesOf = (slug: string) => EntityTables;
 
-const noRecords: EntityTablesOf = (slug) => {
+export const noRecords: EntityTablesOf = (slug) => {
   throw new Error(`no entity tables for ${slug}`);
 };
 
 const foreignKeyKinds: ReadonlySet<FieldDefinition["kind"]> = new Set(["singleOption", "relation"]);
 
+interface FieldColumnsContext {
+  lists: OptionLists;
+  records: EntityTablesOf;
+  required: (field: FieldDefinition) => boolean;
+}
+
+export function fieldColumns(fields: readonly FieldDefinition[], { lists, records, required }: FieldColumnsContext): Record<string, PgColumnBuilderBase> {
+  return Object.assign({}, ...fields.map((field) => kindPart(field).columns(field, { required: required(field), lists, records })));
+}
+
+export function fieldConstraints(name: string, fields: readonly FieldDefinition[], table: Record<string, PgColumn>) {
+  const foreignKeys = fields.filter((field) => foreignKeyKinds.has(field.kind) && hasColumn(field)).map((field) => table[field.key] as PgColumn);
+  return [...foreignKeyIndexes(name, foreignKeys), ...fields.flatMap((field) => kindPart(field).checks?.(field, name, table) ?? [])];
+}
+
 function entityTable(type: EntityType, lists: OptionLists, records: EntityTablesOf): EntityTable {
   const name = entityTableName(type);
   const stored = type.fields.filter(isStoredField);
-  const columns = stored.map((field) => kindPart(field).columns(field, { required: isRequiredField(type, field), lists, records }));
-  const foreignKeys = stored.filter((field) => foreignKeyKinds.has(field.kind) && hasColumn(field)).map((field) => field.key);
-  return pgTable(name, Object.assign(baseColumns(), { custom: jsonb("custom").notNull().default({}) }, ...columns), (table) => {
-    const byKey = table as Record<string, PgColumn>;
-    return [
-      ...foreignKeyIndexes(
-        name,
-        foreignKeys.map((key) => byKey[key] as PgColumn),
-      ),
-      ...stored.flatMap((field) => kindPart(field).checks?.(field, name, byKey) ?? []),
-    ];
-  }) as unknown as EntityTable;
+  const columns = fieldColumns(stored, { lists, records, required: (field) => isRequiredField(type, field) });
+  return pgTable(name, { ...baseColumns(), custom: jsonb("custom").notNull().default({}), ...columns }, (table) =>
+    fieldConstraints(name, stored, table as Record<string, PgColumn>),
+  ) as unknown as EntityTable;
 }
 
-function qualified(column: PgColumn): SQL {
+export function qualified(column: PgColumn): SQL {
   return sql`${sql.identifier(getTableConfig(column.table).name)}.${sql.identifier(column.name)}`;
 }
 
-function optionLinkTable(type: EntityType, field: FieldOfKind<"multiOption">, records: EntityTable, lists: OptionLists) {
-  const name = `${entityTableName(type)}_${snakeCase(field.key)}_links`;
+export function optionLinkTable(owner: string, field: FieldOfKind<"multiOption">, records: { id: PgColumn }, lists: OptionLists) {
+  const name = `${owner}_${snakeCase(field.key)}_links`;
   return pgTable(
     name,
     {
@@ -93,7 +100,7 @@ export interface EntityTables {
 export function entityTables(type: EntityType, lists: OptionLists, records: EntityTablesOf = noRecords): EntityTables {
   const table = entityTable(type, lists, records);
   const optionLinks = new Map(
-    type.fields.flatMap((field) => (field.kind === "multiOption" ? [[field.key, optionLinkTable(type, field, table, lists)] as const] : [])),
+    type.fields.flatMap((field) => (field.kind === "multiOption" ? [[field.key, optionLinkTable(entityTableName(type), field, table, lists)] as const] : [])),
   );
   const relationLinks = new Map(
     type.fields.flatMap((field) =>

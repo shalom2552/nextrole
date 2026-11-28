@@ -1,5 +1,7 @@
 import { copy, notificationToggleKeys, reminderTimeKeys, type SettingKey } from "@nextrole/shared";
-import { BellIcon, type LucideIcon, SettingsIcon } from "lucide-react";
+import { BellIcon, type LucideIcon, SettingsIcon, UserIcon } from "lucide-react";
+import type { ComponentType } from "react";
+import { ProfileSection } from "../profile/ProfileSection";
 import { themeIcons } from "../theme";
 import type { OptionIcons } from "./controls/types";
 
@@ -9,17 +11,20 @@ export interface SettingsGroupLayout {
   keys: readonly [SettingKey, ...SettingKey[]];
 }
 
-export interface SettingsSectionLayout<Id extends string = string> {
+interface SectionBase<Id extends string> {
   id: Id;
   title: string;
   description?: string;
   icon: LucideIcon;
-  groups: readonly [SettingsGroupLayout, ...SettingsGroupLayout[]];
 }
+
+export type SettingsSectionLayout<Id extends string = string> = SectionBase<Id> &
+  ({ groups: readonly [SettingsGroupLayout, ...SettingsGroupLayout[]]; Body?: never } | { Body: ComponentType; groups?: never });
 
 const section = <const Id extends string>(layout: SettingsSectionLayout<Id>) => layout;
 
 export const settingsLayout = [
+  section({ id: "profile", title: copy.app.settings.profile.title, icon: UserIcon, Body: ProfileSection }),
   section({
     id: "general",
     title: copy.app.settings.general,

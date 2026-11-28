@@ -67,6 +67,7 @@ export const terms = {
   color: { title: { one: "Color", many: "Colors" }, sentence: { one: "color", many: "colors" } },
 
   dashboard: { title: "Dashboard", sentence: "Dashboard" },
+  profile: { title: "Profile", sentence: "profile" },
   widget: { title: { one: "Widget", many: "Widgets" }, sentence: { one: "widget", many: "widgets" } },
 
   view: { title: { one: "View", many: "Views" }, sentence: { one: "view", many: "views" } },

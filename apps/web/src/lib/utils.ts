@@ -85,6 +85,8 @@ export const spacingTokens = [
   "brand",
   "brand-icon",
   "brand-x",
+  "profile",
+  "profile-x",
   "inset",
   "column",
   "collection",

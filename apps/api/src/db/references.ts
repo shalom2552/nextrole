@@ -16,6 +16,7 @@ interface Reference {
   table: string;
   column: string;
   nullable: boolean;
+  removable: boolean;
   uniqueWith: string[][];
   owner?: Owner;
 }
@@ -48,21 +49,32 @@ function uniqueKeys(table: PgTable): string[][] {
   ];
 }
 
+function cascadingKeys(table: PgTable): Set<string> {
+  return new Set(
+    getTableConfig(table)
+      .foreignKeys.filter((foreignKey) => foreignKey.onDelete === "cascade")
+      .flatMap((foreignKey) => foreignKey.reference().columns.filter((column) => column.notNull).map((column) => column.name)),
+  );
+}
+
 function referencesTo(tables: readonly PgTable[], target: PgTable, ignore: ReadonlySet<PgColumn>, owned: ReadonlySet<PgColumn>): Reference[] {
   const found = tables.flatMap((table) => {
     const config = getTableConfig(table);
     const keys = uniqueKeys(table);
     const owner = ownerOf(table, owned);
+    const cascading = cascadingKeys(table);
     return config.foreignKeys
       .map((foreignKey) => foreignKey.reference())
       .filter((reference) => reference.foreignTable === target && reference.columns.length === 1 && !ignore.has(reference.columns[0] as PgColumn))
       .map((reference) => {
         const column = (reference.columns[0] as PgColumn).name;
+        const uniqueWith = keys.filter((key) => key.includes(column)).map((key) => key.filter((name) => name !== column));
         return {
           table: config.name,
           column,
           nullable: !(reference.columns[0] as PgColumn).notNull,
-          uniqueWith: keys.filter((key) => key.includes(column)).map((key) => key.filter((name) => name !== column)),
+          removable: uniqueWith.some((others) => others.length > 0 && others.every((name) => cascading.has(name))),
+          uniqueWith,
           ...(owner && { owner }),
         };
       });
@@ -113,13 +125,14 @@ export function createReferences(tables: readonly PgTable[], ignore: readonly Pg
   };
 
   return {
-    clearable: (target) => references(target).every((reference) => reference.nullable),
+    clearable: (target) => references(target).every((reference) => reference.nullable || reference.removable),
 
     async clear(db, target, id) {
       for (const reference of references(target)) {
         const table = sql.identifier(reference.table);
         const column = sql.identifier(reference.column);
-        await db.execute(sql`UPDATE ${table} SET ${column} = NULL WHERE ${inIdOrder(table, sql`${column} = ${id}`)}`);
+        if (reference.nullable) await db.execute(sql`UPDATE ${table} SET ${column} = NULL WHERE ${inIdOrder(table, sql`${column} = ${id}`)}`);
+        else await db.execute(sql`DELETE FROM ${table} WHERE ${inIdOrder(table, sql`${column} = ${id}`, "update")}`);
       }
     },
 

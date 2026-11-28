@@ -512,7 +512,27 @@ async function main() {
 
   await call("PATCH", "/api/dashboard", { preset: "wideCenter" });
 
-  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} notes, ${interactionCount} interactions, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views, a Dashboard layout.`);
+  await call("PATCH", "/api/profile", {
+    fullName: "Sam Okafor",
+    headline: "Senior Backend Engineer",
+    location: pick(locations, "Berlin"),
+    email: "sam.okafor@example.com",
+    phone: "+49 151 2345 6789",
+    pitch: "Backend engineer, seven years in Go and Postgres. Payments, logistics and developer platforms. Looking for a senior or staff role on a product-minded infrastructure team.",
+    linkedin: "linkedin.com/in/samokafor",
+    github: "github.com/samokafor",
+    website: "samokafor.dev",
+    targetRoles: [pick(roles, "Engineer"), pick(roles, "Team Lead")],
+    targetLocations: [pick(locations, "Berlin"), pick(locations, "Remote")],
+    salaryMinimum: 85000,
+    salaryTarget: 105000,
+    currency: "EUR",
+    noticePeriod: "One month",
+    availableFrom: daysFromNow(45),
+    workAuthorization: "EU citizen",
+  });
+
+  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} notes, ${interactionCount} interactions, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views, a Dashboard layout, a Profile.`);
 }
 
 main().catch((error) => {

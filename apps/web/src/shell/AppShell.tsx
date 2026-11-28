@@ -9,6 +9,7 @@ import { mainColumnSelector, pageScrollerProps } from "@/components/page-scrolle
 import { PageBarEnd } from "../components/Page";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { NotificationsBell } from "../notifications/NotificationsBell";
+import { ProfileButton } from "../profile/ProfileButton";
 import {
   Sidebar,
   SidebarContent,
@@ -99,6 +100,7 @@ export function AppShell({ nav }: AppShellProps) {
             </SidebarContent>
             <SidebarFooter className="px-sidebar-x">
               <NavMenu items={nav.footer} />
+              <ProfileButton />
             </SidebarFooter>
           </Sidebar>
         )}
