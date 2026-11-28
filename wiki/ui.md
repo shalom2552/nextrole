@@ -26,7 +26,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 ## Containers
 
 - Fit the container to the content: in place, then a menu or popover, then a sheet, then a page.
-- Every dialog but a confirmation is a `ResponsiveDialog`; views push; never an overlay on an overlay. (user)
+- Every dialog but a confirmation is a `ResponsiveDialog`; views push; an overlay on an overlay is not recommended. (user)
 - No dead ends: a picker can add to its set or leads where you can, and every view has a way back. (user)
 - On a phone Back closes the top sheet, view, picker or menu first (`useBackCloses`).
 - The phone keyboard opens only when typing is the task.
