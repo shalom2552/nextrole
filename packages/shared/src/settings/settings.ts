@@ -24,13 +24,12 @@ const generalSettings = defineSettings({
   theme: {
     kind: "select",
     label: copy.app.settings.theme.label,
-    description: copy.app.settings.theme.description,
     options: [
       { value: "dark", label: copy.app.settings.theme.dark },
       { value: "light", label: copy.app.settings.theme.light },
       { value: "system", label: copy.app.settings.theme.system },
     ],
-    default: "dark",
+    default: "system",
   },
   accentColor: {
     kind: "swatch",

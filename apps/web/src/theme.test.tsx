@@ -106,14 +106,15 @@ test("index.html loads the boot script in the head, before the app, as a blockin
   expect(indexHtml.documentElement.classList.contains("dark")).toBe(true);
 });
 
-test("the boot script falls back to dark when storage is blocked", () => {
-  fakeSystemTheme(false);
-  document.documentElement.classList.remove("dark");
+test.each([true, false])("with storage blocked and the system dark %s, the boot script shows the setting's default", (systemDark) => {
+  const expected = resolveTheme(settingDefinitions.theme.default, systemDark);
+  fakeSystemTheme(systemDark);
+  document.documentElement.classList.toggle("dark", expected !== "dark");
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
     throw new DOMException("blocked", "SecurityError");
   });
   runBootScript();
-  expect(shown()).toBe("dark");
+  expect(shown()).toBe(expected);
 });
 
 test("the status bar color follows the theme, the same from the boot script as from the app", () => {

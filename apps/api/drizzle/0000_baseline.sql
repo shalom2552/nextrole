@@ -264,7 +264,7 @@ CREATE TABLE "settings" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"theme" text DEFAULT 'dark' NOT NULL,
+	"theme" text DEFAULT 'system' NOT NULL,
 	"accent_color" text DEFAULT 'white' NOT NULL,
 	"reduce_motion" text DEFAULT 'system' NOT NULL,
 	"stage_grace_minutes" integer DEFAULT 5 NOT NULL,

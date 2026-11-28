@@ -79,3 +79,17 @@ test("a row action hidden at rest is hidden by the one rule that also takes away
   expect(unseen).toMatch(/opacity: 0;/);
   expect(unseen).toMatch(/pointer-events: none;/);
 });
+
+test("a type role at the phone body size has a line taller than its letters, so a clipped label keeps its descenders", () => {
+  const stylesheet = readFileSync(join(src, "index.css"), "utf8");
+  const phone = [...stylesheet.matchAll(/@variant max-md \{([^}]*)\}/g)].map((block) => block[1] ?? "").find((block) => block.includes("--text-step-phone-body")) ?? "";
+  const roles = [...phone.matchAll(/--(text-[\w-]+): var\(--text-step-phone-body\);/g)].map((role) => role[1] ?? "");
+  expect(roles.length).toBeGreaterThan(0);
+  const lineOf = (role: string) => phone.match(new RegExp(`--${role}--line-height: ([^;]+);`))?.[1] ?? stylesheet.match(new RegExp(`--${role}--line-height: ([^;]+);`))?.[1] ?? "";
+  const tooTight = roles.filter((role) => {
+    const line = lineOf(role);
+    const rem = line.match(/^([\d.]+)rem$/)?.[1];
+    return rem === undefined ? !(Number(line) >= 1.2) : Number(rem) < 1.25;
+  });
+  expect(tooTight).toEqual([]);
+});

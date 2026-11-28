@@ -7,7 +7,7 @@ import { IntegerControl } from "./IntegerControl";
 import { SelectControl, segmentedMax } from "./SelectControl";
 import { SwatchControl } from "./SwatchControl";
 import { TimeControl } from "./TimeControl";
-import type { ControlProps, OptionIcons } from "./types";
+import type { ControlProps } from "./types";
 
 export const controlByKind: { [K in SettingKind]: (props: ControlProps<SettingOfKind<K>>) => ReactElement } = {
   integer: IntegerControl,
@@ -27,8 +27,8 @@ export const saveOnByKind: { [K in SettingKind]: InlineSaveOn } = {
 
 const fitsBesideLabelOnPhone = 3;
 
-export function layoutOf(definition: SettingDefinition, icons?: OptionIcons): SettingRowLayout {
+export function layoutOf(definition: SettingDefinition): SettingRowLayout {
   if (definition.kind !== "select") return "inline";
   const segmented = definition.options.length <= segmentedMax;
-  return segmented && (icons !== undefined || definition.options.length > fitsBesideLabelOnPhone) ? "under-on-phone" : "wrap";
+  return segmented && definition.options.length > fitsBesideLabelOnPhone ? "under-on-phone" : "wrap";
 }

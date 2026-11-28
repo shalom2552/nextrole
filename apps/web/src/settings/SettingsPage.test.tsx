@@ -190,17 +190,28 @@ test("Reduce Motion shows no description whatever is chosen", async () => {
   }
 });
 
-test("Theme comes first under Appearance with Dark, Light and System, each with its icon, Dark chosen by default, and saves on choosing", async () => {
+test("Appearance holds Accent Color, Theme and Reduce Motion in that order, Theme with no description", async () => {
   await openSettings();
 
   const region = screen.getByRole("region", { name: copy.app.settings.appearance });
-  const group = within(region).getAllByRole("radiogroup")[0] as HTMLElement;
-  expect(group.getAttribute("aria-label")).toBe(copy.app.settings.theme.label);
+  const titles = [...region.querySelectorAll("[data-setting-row] [data-slot=field-label]")].map((label) => label.textContent);
+  expect(titles).toEqual([copy.app.settings.accentColor.label, copy.app.settings.theme.label, copy.app.settings.reduceMotion.label]);
+  expect(within(region).getByRole("radiogroup", { name: copy.app.settings.theme.label }).getAttribute("aria-describedby")).toBeNull();
+});
+
+test.each([
+  { width: 1440, icons: true },
+  { width: 390, icons: false },
+])("Theme offers Dark, Light and System, with icons at $width: $icons, the default chosen, and saves on choosing", async ({ width, icons }) => {
+  vi.stubGlobal("innerWidth", width);
+  await openSettings();
+
+  const group = screen.getByRole("radiogroup", { name: copy.app.settings.theme.label });
   const words = copy.app.settings.theme;
   const choices = within(group).getAllByRole("radio");
   expect(choices.map((choice) => choice.textContent)).toEqual([words.dark, words.light, words.system]);
-  for (const choice of choices) expect(choice.querySelector("svg")).not.toBeNull();
-  expect(within(group).getByRole("radio", { name: words.dark }).getAttribute("aria-checked")).toBe("true");
+  for (const choice of choices) expect(choice.querySelector("svg") !== null).toBe(icons);
+  expect(within(group).getByRole("radio", { name: words[settingDefinitions.theme.default] }).getAttribute("aria-checked")).toBe("true");
 
   fireEvent.click(within(group).getByRole("radio", { name: words.light }));
   await waitFor(() => expect(api.patches).toContainEqual({ theme: "light" }));

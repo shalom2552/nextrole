@@ -80,7 +80,6 @@ export const app = {
     },
     theme: {
       label: "Theme",
-      description: "System follows your device’s setting.",
       dark: "Dark",
       light: "Light",
       system: "System",
