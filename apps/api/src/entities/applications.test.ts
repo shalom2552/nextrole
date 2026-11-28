@@ -137,15 +137,15 @@ test("a Role is an option of the Roles list: text is refused, and renaming the o
   expect(response.json().change.label).toContain("“Acme · Technical writer”");
 });
 
-test("moving an Application to another Organization renames it in its label", async () => {
+test("moving an Application to another Organization says its Organization changed, not that it was renamed", async () => {
   const acme = await organization("Acme");
   const beta = await organization("Beta");
-  const record = await create({ organization: acme });
+  const record = await create({ organization: acme, role: await role("Designer") });
 
   const response = await request("PATCH", `/api/entities/applications/${record.id}`, { organization: beta });
 
   expect(response.statusCode, response.body).toBe(200);
-  expect(response.json().change.label).toBe(copy.changes.renamed("Acme", "Beta"));
+  expect(response.json().change.label).toBe(copy.changes.nowIs(copy.terms.organization.title.one, "Acme · Designer", "Beta"));
   expect(response.json().data.related).toEqual({ [beta]: { id: beta, title: "Beta", oneLine: "Beta" } });
 });
 

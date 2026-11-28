@@ -8,6 +8,7 @@ import {
   isEmptyValue,
   isRecord,
   isUuid,
+  namedByText,
   parseBulkIds,
   parseEntityValues,
   type ResolvedEntityType,
@@ -68,7 +69,8 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
     if (!field) return label("edited", store, after);
     const [was, now] = [entityTitle(type, before), entityTitle(type, after)];
-    return was === now || titleFieldOf(type)?.computed ? changeLabel.changed(fieldName(field), await store.oneLine(db, after)) : changeLabel.renamed(was, now);
+    if (was === now || titleFieldOf(type)?.computed) return changeLabel.changed(fieldName(field), await store.oneLine(db, after));
+    return namedByText(type) ? changeLabel.renamed(was, now) : changeLabel.nowIs(fieldName(field), await store.oneLine(db, before), now);
   }
 
   async function valueName(db: JournalReader, field: ResolvedField, value: unknown): Promise<string | null | undefined> {
