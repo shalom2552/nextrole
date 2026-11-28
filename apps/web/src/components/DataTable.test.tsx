@@ -625,3 +625,31 @@ test("Select all picks rows that are not drawn; the focused row stays drawn whil
   expect(screen.queryByText("Person 450")).toBeNull();
   expect(document.activeElement).toBe(box("Select Person 0"));
 });
+
+test("scrolling the table draws new rows without reading the head's height again", async () => {
+  renderCrowd();
+  await screen.findByRole("checkbox", { name: "Select Person 0" });
+  const reads = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get");
+  const headReads = () => reads.mock.contexts.filter((element) => (element as HTMLElement).tagName === "THEAD").length;
+
+  for (const step of [1, 2, 3]) scrollRows(step * 300 * 40);
+  expect(screen.getByText("Person 900")).toBeDefined();
+  expect(headReads()).toBe(0);
+});
+
+test("below md scrolling the list draws new rows without measuring where the list starts again", async () => {
+  window.innerWidth = 400;
+  renderCrowd();
+  await screen.findAllByRole("listitem");
+  const reads = vi.spyOn(Element.prototype, "getBoundingClientRect");
+  const listTopReads = () => reads.mock.contexts.filter((element) => (element as Element).querySelector?.(":scope > ul") !== null).length;
+
+  for (const step of [1, 2, 3]) {
+    act(() => {
+      Object.defineProperty(window, "scrollY", { value: step * 300 * 72, configurable: true });
+      fireEvent.scroll(window);
+    });
+  }
+  expect(listTopReads()).toBe(0);
+  expect(screen.queryByText("Person 0")).toBeNull();
+});

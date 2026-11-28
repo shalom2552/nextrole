@@ -461,7 +461,8 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   const blank = useMemo(() => new Set(columns.filter((column) => column.none === "").map((column) => column.id)), [columns]);
   const data = useMemo(() => [...new Set(groups.flatMap((group) => group.rows))], [groups]);
   const table = useTable({ features, columns: definitions, data, getRowId: rowId });
-  const tableRows = new Map(table.getRowModel().rows.map((row) => [row.id, row]));
+  const rowModel = table.getRowModel();
+  const tableRows = useMemo(() => new Map(rowModel.rows.map((row) => [row.id, row])), [rowModel]);
   const openRow = useOpenRow(rowLink);
   const picking = useRowPicking(selection);
   const tableRef = useRef<HTMLTableElement>(null);
@@ -476,9 +477,15 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   const head = useRef<HTMLTableSectionElement>(null);
   const [headHeight, setHeadHeight] = useState(0);
   useLayoutEffect(() => {
-    const height = head.current?.offsetHeight ?? 0;
-    if (height !== headHeight) setHeadHeight(height);
-  });
+    const node = head.current;
+    if (!node) return;
+    const update = () => setHeadHeight(node.offsetHeight);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(node, { box: "border-box" });
+    return () => observer.disconnect();
+  }, []);
   const virtualizer = useVirtualizer({ ...options, getScrollElement: () => tableRef.current?.parentElement ?? null, scrollMargin: headHeight });
   const shown = windowOf(virtualizer, items, firsts);
   const spacer = (height: number, key: string) => (
@@ -769,7 +776,8 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
     const at = (top.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
     setOffset((before) => (before === at ? before : at));
   }, []);
-  useLayoutEffect(place);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new render from above can move the list's top; a render from scrolling changes none of these props.
+  useLayoutEffect(place, [place, groups, primary, columns, rowId, rowLink, groupedBy, days, selection, bar, windowed]);
   useEffect(() => {
     const observer = new ResizeObserver(place);
     observer.observe(document.body);
