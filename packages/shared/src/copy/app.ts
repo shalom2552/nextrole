@@ -77,6 +77,13 @@ export const app = {
       green: "Green",
       teal: "Teal",
     },
+    theme: {
+      label: "Theme",
+      description: "System follows your device’s setting.",
+      dark: "Dark",
+      light: "Light",
+      system: "System",
+    },
     reduceMotion: {
       label: "Reduce Motion",
       system: "System",

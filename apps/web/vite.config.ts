@@ -48,6 +48,7 @@ function pwa() {
     },
     pwaAssets: {
       image: "public/icon.svg",
+      injectThemeColor: false,
       preset: {
         ...minimal2023Preset,
         maskable: { ...minimal2023Preset.maskable, ...fullBleed },

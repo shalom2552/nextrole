@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 interface SegmentedControlProps<V extends string> extends Pick<ComponentProps<"div">, "onPointerDown" | "onKeyDown"> {
   id?: string;
   label: string;
-  options: readonly { value: V; label: string; icon?: LucideIcon; short?: string }[];
+  options: readonly { value: V; label: string; icon?: LucideIcon; leading?: LucideIcon; short?: string }[];
   value: V;
   onChange: (value: V) => void;
   disabled?: boolean;
@@ -80,6 +80,7 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
     >
       {options.map((option, index) => {
         const Icon = option.icon;
+        const Leading = option.leading;
         const thumbMark = index === chosen && (
           <span
             ref={thumb}
@@ -93,6 +94,7 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
           return (
             <RadioGroup.Item key={option.value} {...choice}>
               {thumbMark}
+              {Leading && <Leading aria-hidden className="mr-button-gap size-icon shrink-0" />}
               <span className="truncate">{option.label}</span>
             </RadioGroup.Item>
           );

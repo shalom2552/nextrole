@@ -21,6 +21,17 @@ export function parseSettingsPatch<D extends SettingDefinitions>(definitions: D,
 const reminders = copy.app.settings.reminders;
 
 const generalSettings = defineSettings({
+  theme: {
+    kind: "select",
+    label: copy.app.settings.theme.label,
+    description: copy.app.settings.theme.description,
+    options: [
+      { value: "dark", label: copy.app.settings.theme.dark },
+      { value: "light", label: copy.app.settings.theme.light },
+      { value: "system", label: copy.app.settings.theme.system },
+    ],
+    default: "dark",
+  },
   accentColor: {
     kind: "swatch",
     label: copy.app.settings.accentColor.label,

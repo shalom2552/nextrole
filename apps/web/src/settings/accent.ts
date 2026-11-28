@@ -1,22 +1,23 @@
 import { settingDefinitions, type Swatch, type SwatchSetting } from "@nextrole/shared";
 import { useEffect } from "react";
 import { storedValue, storeValue } from "@/lib/stored";
-import { documentTheme } from "../theme";
+import { type Theme, themes } from "../theme";
 import { useSettings } from "./api";
 
 const accent: SwatchSetting = settingDefinitions.accentColor;
 const storageKey = "accentColor";
 
-export function swatchColor(swatch: Swatch) {
-  return swatch.color[documentTheme()] ?? swatch.color.dark;
+export function swatchColor(swatch: Swatch, theme: Theme) {
+  return swatch.color[theme] ?? swatch.color.dark;
 }
 
 function applyAccent(key: string) {
   const swatch = accent.swatches.find((candidate) => candidate.value === key);
-  const color = swatch && swatchColor(swatch);
   const style = document.documentElement.style;
-  if (color) style.setProperty("--primary", color);
-  else style.removeProperty("--primary");
+  for (const theme of themes) {
+    if (swatch) style.setProperty(`--primary-${theme}`, swatchColor(swatch, theme));
+    else style.removeProperty(`--primary-${theme}`);
+  }
 }
 
 export function applyCachedAccent() {

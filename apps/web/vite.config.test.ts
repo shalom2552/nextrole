@@ -87,6 +87,15 @@ test("every manifest icon is served as a PNG of its declared size", async () => 
   }
 });
 
+test("the page has one status bar color, the one the theme sets, and the theme boot script is served", async () => {
+  const html = await (await fetch(`${baseUrl}/`)).text();
+  const themeColors = html.match(/<meta[^>]*name="theme-color"[^>]*>/g) ?? [];
+
+  expect(themeColors).toHaveLength(1);
+  expect(themeColors[0]).toContain("data-light=");
+  expect((await fetch(`${baseUrl}/theme.js`)).ok).toBe(true);
+});
+
 test("the api proxy passes the browser's Host through, so the api can match a write's Origin to it", async () => {
   const api = createHttpServer((request, response) => response.end(request.headers.host));
   await new Promise<void>((resolve) => api.listen(0, "127.0.0.1", resolve));

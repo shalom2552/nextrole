@@ -2170,7 +2170,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
+    --primary: var(--primary-light, oklch(0.205 0 0));
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.97 0 0);
@@ -2230,7 +2230,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --card-foreground: #f2f3f5;
     --popover: #1f2024;
     --popover-foreground: #f2f3f5;
-    --primary: oklch(0.922 0 0);
+    --primary: var(--primary-dark, oklch(0.922 0 0));
     --secondary: #28292e;
     --secondary-foreground: #f2f3f5;
     --muted: rgba(255, 255, 255, 0.075);
@@ -2382,6 +2382,14 @@ html[data-motion="reduce"] {
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
+  }
+}
+
+html[data-theme-switching] {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
   }
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: libraries set durations inline. */

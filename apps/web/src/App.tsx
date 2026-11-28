@@ -5,6 +5,7 @@ import { createQueryClient } from "./api/query-client";
 import { createAppRouter } from "./router";
 import { AccentSync } from "./settings/accent";
 import { MotionSync } from "./settings/motion";
+import { ThemeSync } from "./settings/theme";
 import { UndoProvider } from "./undo/undo";
 
 export function App() {
@@ -12,6 +13,7 @@ export function App() {
   const [router] = useState(() => createAppRouter());
   return (
     <QueryClientProvider client={queryClient}>
+      <ThemeSync />
       <AccentSync />
       <MotionSync />
       <UndoProvider>

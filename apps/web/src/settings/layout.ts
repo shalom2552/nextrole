@@ -23,7 +23,7 @@ export const settingsLayout = [
     title: copy.app.settings.general,
     icon: SettingsIcon,
     groups: [
-      { title: copy.app.settings.appearance, keys: ["accentColor", "reduceMotion"] },
+      { title: copy.app.settings.appearance, keys: ["theme", "accentColor", "reduceMotion"] },
       { title: copy.app.settings.pipeline, keys: ["stageGraceMinutes", "quietDays"] },
     ],
   }),

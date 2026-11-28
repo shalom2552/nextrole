@@ -5,12 +5,14 @@ import { PickerCommand, PickerList, pickerItem } from "../../components/picker/P
 import { PickerSurface, usePickerSheet } from "../../components/picker/PickerSurface";
 import { PickerTrigger } from "../../components/picker/PickerTrigger";
 import { ColorDot } from "../../option-lists/OptionBadge";
+import { useDocumentTheme } from "../../theme";
 import { swatchColor } from "../accent";
 import type { ControlProps } from "./types";
 
 export function SwatchControl({ id, definition, value, invalid, describedBy, onChange }: ControlProps<SwatchSetting>) {
   const [open, setOpen] = useState(false);
   const { touch } = usePickerSheet();
+  const theme = useDocumentTheme();
   const current = definition.swatches.find((swatch) => swatch.value === value);
 
   return (
@@ -30,7 +32,7 @@ export function SwatchControl({ id, definition, value, invalid, describedBy, onC
           aria-describedby={describedBy}
           text={current?.label}
           placeholder={definition.label}
-          leading={current && <ColorDot hex={swatchColor(current)} className="size-dot" />}
+          leading={current && <ColorDot hex={swatchColor(current, theme)} className="size-dot" />}
           className="w-auto"
         />
       }
@@ -49,7 +51,7 @@ export function SwatchControl({ id, definition, value, invalid, describedBy, onC
                 }}
                 className={pickerItem(touch)}
               >
-                <ColorDot hex={swatchColor(swatch)} className="size-dot" />
+                <ColorDot hex={swatchColor(swatch, theme)} className="size-dot" />
                 <span className="min-w-0 truncate">{swatch.label}</span>
               </CommandItem>
             ))}

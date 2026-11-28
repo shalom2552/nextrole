@@ -56,10 +56,10 @@ test("a boolean setting accepts only true or false", () => {
 });
 
 test("an unknown setting is rejected", () => {
-  expect(parseSettingsPatch(definitions, { theme: "dark" })).toEqual({
+  expect(parseSettingsPatch(definitions, { fontSize: "large" })).toEqual({
     ok: false,
-    message: copy.app.settings.unknown("theme"),
-    errors: { theme: copy.app.settings.unknown("theme") },
+    message: copy.app.settings.unknown("fontSize"),
+    errors: { fontSize: copy.app.settings.unknown("fontSize") },
   });
 });
 

@@ -185,9 +185,25 @@ test("Reduce Motion shows no description whatever is chosen", async () => {
 
   const group = await screen.findByRole("radiogroup", { name: copy.app.settings.reduceMotion.label });
   for (const label of [copy.app.settings.reduceMotion.on, copy.app.settings.reduceMotion.off, copy.app.settings.reduceMotion.system]) {
-    fireEvent.click(await screen.findByRole("radio", { name: label }));
+    fireEvent.click(within(group).getByRole("radio", { name: label }));
     expect(group.getAttribute("aria-describedby")).toBeNull();
   }
+});
+
+test("Theme comes first under Appearance with Dark, Light and System, each with its icon, Dark chosen by default, and saves on choosing", async () => {
+  await openSettings();
+
+  const region = screen.getByRole("region", { name: copy.app.settings.appearance });
+  const group = within(region).getAllByRole("radiogroup")[0] as HTMLElement;
+  expect(group.getAttribute("aria-label")).toBe(copy.app.settings.theme.label);
+  const words = copy.app.settings.theme;
+  const choices = within(group).getAllByRole("radio");
+  expect(choices.map((choice) => choice.textContent)).toEqual([words.dark, words.light, words.system]);
+  for (const choice of choices) expect(choice.querySelector("svg")).not.toBeNull();
+  expect(within(group).getByRole("radio", { name: words.dark }).getAttribute("aria-checked")).toBe("true");
+
+  fireEvent.click(within(group).getByRole("radio", { name: words.light }));
+  await waitFor(() => expect(api.patches).toContainEqual({ theme: "light" }));
 });
 
 test("merging quick Stage changes saves in minutes, with its help once", async () => {
