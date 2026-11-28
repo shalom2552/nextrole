@@ -42,7 +42,7 @@ afterEach(() => {
 const onRetry = vi.fn();
 
 function loaded<T>(data: T) {
-  return { data, error: null, isFetching: false, refetch: onRetry };
+  return { data, error: null, failureReason: null, isFetching: false, refetch: onRetry };
 }
 
 const oneGroup: TableGroup<Person>[] = [{ key: null, label: null, rows: people }];
@@ -151,7 +151,7 @@ test("a cut value shows in full on hover; one that fits gets no tooltip", async 
 });
 
 test("loading on a desktop keeps the column headers over placeholder rows, with no rows and no empty message", async () => {
-  renderTable({ groups: { data: undefined, error: null, isFetching: true, refetch: onRetry } });
+  renderTable({ groups: { data: undefined, error: null, failureReason: null, isFetching: true, refetch: onRetry } });
 
   expect(await screen.findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
   expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Name", "City", "Role", "Team"]);
@@ -318,7 +318,7 @@ test("coming to the list forward after a record focuses no row", async () => {
 });
 
 test("an error names what failed, keeps the server text as detail and retries", async () => {
-  renderTable({ groups: { data: undefined, error: new ApiError("The server is down.", 503), isFetching: false, refetch: onRetry } });
+  renderTable({ groups: { data: undefined, error: new ApiError("The server is down.", 503), failureReason: null, isFetching: false, refetch: onRetry } });
 
   expect(await screen.findByText("Couldn't load people")).toBeDefined();
   expect(screen.getByText("The server is down.")).toBeDefined();
@@ -564,7 +564,7 @@ function ChangingTable({ initial }: { initial: Shown }) {
   const [shown, setShown] = useState(initial);
   show = (change) => setShown((current) => ({ ...current, ...change }));
   const sourceOf = useMemo(
-    () => (): OptionSource => ({ definition: organizationKindsList, options: { data: shown.teams, error: null, isFetching: false }, hexOf: () => undefined }),
+    () => (): OptionSource => ({ definition: organizationKindsList, options: { data: shown.teams, error: null, failureReason: null, isFetching: false }, hexOf: () => undefined }),
     [shown.teams],
   );
   return (

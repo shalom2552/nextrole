@@ -2,8 +2,8 @@ import { copy } from "@nextrole/shared";
 import { onlineManager, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
-import { ApiError } from "../api/client";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ApiError, apiRequest } from "../api/client";
 import { createQueryClient } from "../api/query-client";
 import { createAppRouter } from "../router";
 import { Page } from "./Page";
@@ -15,6 +15,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   window.innerWidth = desktopWidth;
   onlineManager.setOnline(true);
 });
@@ -187,4 +188,26 @@ test("the bar says quietly when data on screen failed to refresh, and goes once 
   act(() => onlineManager.setOnline(true));
   await act(() => client.refetchQueries());
   await waitFor(() => expect(status.textContent).toBe(""));
+});
+
+test("the bar says a refresh failed after the first try with no answer, while the retries still wait", async () => {
+  const client = createQueryClient();
+  let up = true;
+  const fetch = vi.fn(async () => (up ? Response.json("Loaded thing") : new Response("", { status: 502 })));
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <QueryClientProvider client={client}>
+      <Thing queryFn={() => apiRequest<string>("/api/thing")} />
+    </QueryClientProvider>,
+  );
+  await screen.findByText("Loaded thing");
+  const status = screen.getByRole("status");
+
+  up = false;
+  act(() => void client.refetchQueries());
+
+  await waitFor(() => expect(status.textContent).not.toBe(""));
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(screen.getByText("Loaded thing")).toBeDefined();
+  await act(() => client.cancelQueries());
 });

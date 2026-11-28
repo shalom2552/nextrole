@@ -24,7 +24,7 @@ const tasks: Task[] = [
 const onRetry = vi.fn();
 
 function loaded<T>(data: T) {
-  return { data, error: null, isFetching: false, refetch: onRetry };
+  return { data, error: null, failureReason: null, isFetching: false, refetch: onRetry };
 }
 
 const board: KanbanColumn<Task>[] = [
@@ -318,14 +318,14 @@ test("cards not drawn yet take the size of a measured card that is not the first
 });
 
 test("loading shows a placeholder and no columns", async () => {
-  renderBoard({ columns: { data: undefined, error: null, isFetching: true, refetch: onRetry } });
+  renderBoard({ columns: { data: undefined, error: null, failureReason: null, isFetching: true, refetch: onRetry } });
 
   expect(await screen.findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
   expect(screen.queryByRole("list")).toBeNull();
 });
 
 test("a failed load names what failed and retries", async () => {
-  renderBoard({ columns: { data: undefined, error: new ApiError("The server is down.", 503), isFetching: false, refetch: onRetry } });
+  renderBoard({ columns: { data: undefined, error: new ApiError("The server is down.", 503), failureReason: null, isFetching: false, refetch: onRetry } });
 
   expect(await screen.findByText("Couldn't load tasks")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: copy.common.retry }));

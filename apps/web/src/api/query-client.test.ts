@@ -3,10 +3,11 @@ import { onlineManager, QueryClientProvider, QueryObserver } from "@tanstack/rea
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { ApiError } from "./client";
-import { createQueryClient, shouldRetry, useReadSinceMount } from "./query-client";
+import { ApiError, apiRequest } from "./client";
+import { createQueryClient, loadFailure, shouldRetry, useReadSinceMount } from "./query-client";
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   onlineManager.setOnline(true);
 });
@@ -22,6 +23,33 @@ test("a refusal is never retried; a transient failure is, twice", () => {
   expect(shouldRetry(1, busy)).toBe(true);
   expect(shouldRetry(2, busy)).toBe(false);
   expect(shouldRetry(0, new ApiError("Couldn't reach the server.", 0))).toBe(true);
+});
+
+test("with nothing loaded, a server that gives no answer shows as a failure from the first try, while the retries still wait", async () => {
+  const fetch = vi.fn(async () => new Response("", { status: 502 }));
+  vi.stubGlobal("fetch", fetch);
+  const client = createQueryClient();
+  const observer = new QueryObserver(client, { queryKey: ["down"], queryFn: () => apiRequest<string[]>("/api/down") });
+  const first = new Promise<ReturnType<typeof observer.getCurrentResult>>((resolve) =>
+    observer.subscribe((result) => result.failureCount > 0 && resolve(result)),
+  );
+  expect(loadFailure(observer.getCurrentResult())).toBeNull();
+
+  const failed = await first;
+
+  expect(failed.isFetching).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(loadFailure(failed)).toMatchObject({ status: 502 });
+  await client.cancelQueries();
+  client.clear();
+});
+
+test("a failed try hides nothing already on screen, and a record found gone stays a failure", () => {
+  const down = new ApiError(copy.common.serverDownError, 502);
+  const gone = new ApiError(copy.common.notFoundError, 404);
+
+  expect(loadFailure({ data: ["rows"], error: null, failureReason: down, isFetching: true })).toBeNull();
+  expect(loadFailure({ data: ["rows"], error: gone, failureReason: null, isFetching: true })).toBe(gone);
 });
 
 test("offline, nothing is retried", () => {

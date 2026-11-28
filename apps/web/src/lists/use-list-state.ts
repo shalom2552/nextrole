@@ -180,11 +180,13 @@ export function useListState(
   );
 
   const named = builtIn !== null || Object.hasOwn(search, viewParam);
-  const { error, isFetching, refetch } = savedViews;
+  const { error, failureReason, isFetching, refetch } = savedViews;
   const viewQuery = useMemo(
     (): LoadingQuery<SavedView | null> =>
-      named ? { data: read.base === null ? undefined : read.view, error, isFetching, refetch } : { data: null, error: null, isFetching: false, refetch },
-    [named, read, error, isFetching, refetch],
+      named
+        ? { data: read.base === null ? undefined : read.view, error, failureReason, isFetching, refetch }
+        : { data: null, error: null, failureReason: null, isFetching: false, refetch },
+    [named, read, error, failureReason, isFetching, refetch],
   );
 
   const replace = useCallback(

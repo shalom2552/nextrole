@@ -305,7 +305,7 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
           ) : (
             <OptionSources value={optionSource}>
               <DataTable
-                groups={{ data: groups, error: null, isFetching: false, refetch: loaded.refetch }}
+                groups={{ data: groups, error: null, failureReason: null, isFetching: false, refetch: loaded.refetch }}
                 columns={columns}
                 rowId={rowId}
                 rowLink={rowLink}
@@ -338,7 +338,7 @@ interface CutBoardProps {
   rowLink: (record: EntityRecord) => string;
 }
 
-const settled = { error: null, isFetching: false, refetch: () => Promise.resolve() };
+const settled = { error: null, failureReason: null, isFetching: false, refetch: () => Promise.resolve() };
 
 const turns = { previous: words.previousColumn, next: words.nextColumn };
 

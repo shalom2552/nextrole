@@ -187,11 +187,11 @@ export function useDeleteList() {
 
 interface ListDefinitions {
   definitions: OptionListDefinition[];
-  userLists: Pick<ReturnType<typeof useUserLists>, "data" | "isSuccess" | "error" | "isFetching" | "refetch">;
+  userLists: Pick<ReturnType<typeof useUserLists>, "data" | "isSuccess" | "error" | "failureReason" | "isFetching" | "refetch">;
 }
 
 export function useListDefinitions(): ListDefinitions {
-  const { data, isSuccess, error, isFetching, refetch } = useUserLists();
+  const { data, isSuccess, error, failureReason, isFetching, refetch } = useUserLists();
   const settings = useSettings().data;
   return useMemo(
     () => ({
@@ -199,9 +199,9 @@ export function useListDefinitions(): ListDefinitions {
         ...optionLists.filter((list) => !list.ownSection).map((list) => builtInDefinition(list.slug, settings)),
         ...(data ?? []).map(userListDefinition),
       ].toSorted((a, b) => a.title.localeCompare(b.title)),
-      userLists: { data, isSuccess, error, isFetching, refetch },
+      userLists: { data, isSuccess, error, failureReason, isFetching, refetch },
     }),
-    [data, settings, isSuccess, error, isFetching, refetch],
+    [data, settings, isSuccess, error, failureReason, isFetching, refetch],
   );
 }
 

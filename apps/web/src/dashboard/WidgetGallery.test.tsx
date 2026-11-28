@@ -47,7 +47,7 @@ const item: WidgetQueryOption<string | null> = {
   search: "Search Items",
   loadError: "Couldn’t Load Items",
   ask: true,
-  useChoices: () => ({ data: shelves, error: null, isFetching: false, refetch: async () => undefined }),
+  useChoices: () => ({ data: shelves, error: null, failureReason: null, isFetching: false, refetch: async () => undefined }),
   read: (stored: unknown) => (typeof stored === "string" ? stored : null),
 };
 

@@ -36,6 +36,7 @@ const made = testView(3, { id: "v3", name: madeName });
 const loaded = (data: readonly SavedView[] | undefined, error: Error | null = null): LoadingQuery<readonly SavedView[]> => ({
   data,
   error,
+  failureReason: null,
   isFetching: false,
   refetch: vi.fn(async () => undefined),
 });

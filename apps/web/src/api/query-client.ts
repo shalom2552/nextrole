@@ -41,14 +41,15 @@ export function createQueryClient(): QueryClient {
   return client;
 }
 
-export type LoadingQuery<T = unknown> = Pick<UseQueryResult<T>, "data" | "error" | "isFetching"> & { refetch: () => Promise<unknown> };
+export type LoadingQuery<T = unknown> = Pick<UseQueryResult<T>, "data" | "error" | "failureReason" | "isFetching"> & { refetch: () => Promise<unknown> };
 
 export const isGone = (error: unknown): boolean => error instanceof ApiError && error.status === 404;
 
 export function loadFailure(query: Omit<LoadingQuery, "refetch">): Error | null {
   if (isGone(query.error)) return query.error;
-  if (query.isFetching) return null;
-  return query.data === undefined ? query.error : null;
+  if (query.data !== undefined) return null;
+  if (query.isFetching) return isTransient(query.failureReason) ? query.failureReason : null;
+  return query.error;
 }
 
 export function bothLoaded<A, B>(main: LoadingQuery<A>, also: LoadingQuery<B>): LoadingQuery<A> {
@@ -59,6 +60,7 @@ export function allLoaded<T>(queries: readonly LoadingQuery<T>[]): LoadingQuery<
   return {
     data: queries.every((query) => query.data !== undefined) ? queries.map((query) => query.data as T) : undefined,
     error: queries.find((query) => query.error)?.error ?? null,
+    failureReason: queries.find((query) => query.data === undefined && query.failureReason)?.failureReason ?? null,
     isFetching: queries.some((query) => query.isFetching),
     refetch: () => Promise.all(queries.map((query) => query.refetch())),
   };
@@ -68,7 +70,7 @@ export function useRefreshFailed(): boolean {
   const cache = useQueryClient().getQueryCache();
   return useSyncExternalStore(
     (notify) => cache.subscribe(notify),
-    () => cache.findAll({ type: "active" }).some(({ state }) => state.status === "error" && state.data !== undefined && !isGone(state.error)),
+    () => cache.findAll({ type: "active" }).some(({ state }) => state.data !== undefined && !isGone(state.error) && (state.status === "error" || (state.fetchFailureCount > 0 && isTransient(state.fetchFailureReason)))),
   );
 }
 

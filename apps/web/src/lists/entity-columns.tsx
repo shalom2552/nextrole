@@ -63,7 +63,7 @@ type ColorOf = (list: OptionListRef, color: string) => string | undefined;
 export function optionSourceOf(listOptions: ListContext["options"], definitionOf: DefinitionOf, colorOf: ColorOf) {
   return (list: OptionListRef): OptionSource => ({
     definition: definitionOf(list),
-    options: { data: listOptions(list), error: null, isFetching: false },
+    options: { data: listOptions(list), error: null, failureReason: null, isFetching: false },
     hexOf: (color) => colorOf(list, color),
   });
 }
