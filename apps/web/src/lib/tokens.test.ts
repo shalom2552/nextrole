@@ -36,6 +36,35 @@ test("app code styles with tokens, never a literal or arbitrary size, type step,
   expect(found).toEqual([]);
 });
 
+const colorLiteral = /#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\((?!from\b)/gi;
+const colorClass =
+  /(?<![\w-])(?:[\w-]+:)*[a-z]+-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+)(?![\w-])|(?<![\w-])(?:[\w-]+:)*dark:[\w[!][^\s"'`]*/g;
+
+const ownColors: Record<string, readonly string[]> = {
+  "option-lists/fake-api.ts": ["#6b7280", "#ef4444", "#3b82f6"],
+};
+
+test("app code takes every color from a token, never a literal, a palette class or a dark: variant", () => {
+  const found = sources(src).flatMap((path) => {
+    const file = relative(src, path);
+    const text = readFileSync(path, "utf8");
+    const colors = [...(text.match(colorLiteral) ?? []), ...(text.match(colorClass) ?? [])];
+    return colors.filter((name) => !ownColors[file]?.includes(name)).map((name) => `${file}: ${name}`);
+  });
+  expect(found).toEqual([]);
+});
+
+test("the stylesheet holds its colors in the light and dark token blocks, apart from the black of masks and empty rings", () => {
+  const stylesheet = readFileSync(join(src, "index.css"), "utf8");
+  const blocks = [":root", ".dark"].map((selector) => {
+    const start = stylesheet.search(new RegExp(`\\n${selector.replace(".", "\\.")} \\{\\n\\s*--background:`));
+    return [start, stylesheet.indexOf("\n}\n", start)] as const;
+  });
+  const outside = blocks.reduceRight((text, [start, end]) => text.slice(0, start) + text.slice(end), stylesheet);
+  expect(blocks.every(([start]) => start > 0)).toBe(true);
+  expect((outside.match(colorLiteral) ?? []).filter((found) => !["#000", "#0000"].includes(found))).toEqual([]);
+});
+
 test("a row action hidden at rest is hidden by the one rule that also takes away its pointer, so a tap on its spot does nothing", () => {
   const hiddenOtherwise = sources(src).filter((path) => /\brow-(?:idle|rest):opacity-0\b/.test(readFileSync(path, "utf8")));
   expect(hiddenOtherwise.map((path) => relative(src, path))).toEqual([]);

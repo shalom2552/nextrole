@@ -12,7 +12,7 @@ export function ColorDot({ hex, className }: { hex: string | undefined; classNam
       aria-hidden
       data-slot="color-dot"
       style={colorStyle(hex)}
-      className={cn("inline-block size-dot shrink-0 rounded-chip bg-(--option-color)", className)}
+      className={cn("inline-block size-dot shrink-0 rounded-chip bg-(--option-color) inset-ring inset-ring-dot-ring", className)}
     />
   );
 }

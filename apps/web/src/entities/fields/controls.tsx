@@ -97,7 +97,7 @@ export function RichTextControl({ field, value, invalid, describedBy, placeholde
       value={(value as RichTextDoc | null) ?? null}
       placeholder={placeholder}
       recordId={recordId}
-      className={inPlace ? undefined : "dark:bg-input/30"}
+      className={inPlace ? undefined : "bg-field-fill"}
       onChange={onChange}
     />
   );
@@ -437,12 +437,12 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
   return (
     <div
       data-slot="contact-input"
-      className="flex min-w-0 items-center gap-inline max-md:gap-0 max-md:rounded-input max-md:border max-md:border-input max-md:transition-colors max-md:focus-within:border-ring max-md:focus-within:ring-3 max-md:focus-within:ring-ring/50 max-md:has-[[aria-invalid=true]]:border-destructive max-md:has-[[aria-invalid=true]]:ring-3 max-md:has-[[aria-invalid=true]]:ring-destructive/20 max-md:dark:bg-input/30"
+      className="flex min-w-0 items-center gap-inline max-md:gap-0 max-md:rounded-input max-md:border max-md:border-input max-md:transition-colors max-md:focus-within:border-ring max-md:focus-within:ring-3 max-md:focus-within:ring-ring/50 max-md:has-[[aria-invalid=true]]:border-destructive max-md:has-[[aria-invalid=true]]:ring-3 max-md:has-[[aria-invalid=true]]:ring-destructive/20 max-md:bg-field-fill"
     >
       <LineInput
         {...inputProps}
         className={cn(
-          "min-w-0 flex-1 max-md:border-0 max-md:bg-transparent max-md:ring-0 max-md:focus-visible:ring-0 max-md:aria-invalid:ring-0 max-md:dark:bg-transparent",
+          "min-w-0 flex-1 max-md:border-0 max-md:bg-transparent max-md:ring-0 max-md:focus-visible:ring-0 max-md:aria-invalid:ring-0",
           short && linkText,
         )}
       />

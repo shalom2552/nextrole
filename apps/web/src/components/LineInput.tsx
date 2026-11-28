@@ -59,7 +59,7 @@ export function LineInput({ className, onKeyDown, onChange, onBlur, onPointerEnt
       wrap="off"
       aria-multiline="false"
       className={cn(
-        "block w-full min-w-0 resize-none overflow-x-auto overflow-y-hidden rounded-lg [scrollbar-width:none] border border-input bg-transparent px-2.5 py-0 text-base text-ellipsis whitespace-nowrap transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        "block w-full min-w-0 resize-none overflow-x-auto overflow-y-hidden rounded-lg [scrollbar-width:none] border border-input bg-field-fill px-2.5 py-0 text-base text-ellipsis whitespace-nowrap transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-field-disabled disabled:opacity-50 aria-invalid:border-field-invalid aria-invalid:ring-3 aria-invalid:ring-field-invalid-ring md:text-sm",
         className,
       )}
       onKeyDown={keyDown}

@@ -267,7 +267,7 @@
     --spacing-kanban-card-y: 0.625rem;
     --spacing-kanban-card-gap: 0.375rem;
     --spacing-kanban-insert: 0.125rem;
-    --shadow-kanban-card: 0 1px 2px rgba(0, 0, 0, 0.12);
+    --shadow-kanban-card: var(--kanban-card-shadow);
     --spacing-list-toolbar-y: 0.75rem;
     --spacing-list-toolbar-rows: 0.625rem;
     --spacing-list-search: 15rem;
@@ -485,8 +485,6 @@
     --spacing-switch-height: 1.125rem;
     --spacing-switch-knob: 0.875rem;
     --spacing-switch-inset: 0.125rem;
-    --color-switch-knob: #fff;
-    --shadow-switch-knob: 0 1px 2px rgba(0, 0, 0, 0.3);
     --spacing-icon: 0.875rem;
     --spacing-inline: 0.25rem;
     --spacing-rich-text-y: 0.5rem;
@@ -607,7 +605,7 @@
     --card-spacing: var(--spacing-card);
 }
 [data-slot="card"] {
-    box-shadow: none;
+    box-shadow: var(--card-shadow);
     border: 1px solid var(--border);
 }
 [data-slot="dashboard-widget"] > [data-slot="card"] {
@@ -1007,13 +1005,6 @@
     }
 }
 
-.dark :is(input[type="date"], input[type="datetime-local"], input[type="time"]) {
-    color-scheme: dark;
-}
-:root:not(.dark) :is(input[type="date"], input[type="datetime-local"], input[type="time"]) {
-    color-scheme: light;
-}
-
 :is(input[type="date"], input[type="datetime-local"])[data-empty]:not(:focus) {
     color: var(--faint);
 }
@@ -1352,8 +1343,8 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     width: var(--spacing-switch-knob);
     height: var(--spacing-switch-knob);
     margin-left: var(--spacing-switch-inset);
-    background-color: var(--color-switch-knob);
-    box-shadow: var(--shadow-switch-knob);
+    background-color: var(--switch-knob);
+    box-shadow: var(--switch-knob-shadow);
     translate: 0;
     transition-timing-function: ease;
 }
@@ -2142,7 +2133,13 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --color-surface-2: var(--surface-2);
     --color-rule-strong: var(--rule-strong);
     --color-option-tint: color-mix(in oklch, var(--option-color) 18%, transparent);
-    --color-option-ink: color-mix(in oklch, var(--option-color) 55%, var(--foreground));
+    --color-option-ink: oklch(from color-mix(in oklch, var(--option-color) 55%, var(--foreground)) clamp(var(--option-ink-min), l, var(--option-ink-max)) c h);
+    --color-field-fill: var(--field-fill);
+    --color-field-disabled: var(--field-disabled);
+    --color-field-invalid: var(--field-invalid);
+    --color-field-invalid-ring: var(--field-invalid-ring);
+    --color-dot-ring: var(--dot-ring);
+    --shadow-segment-thumb: var(--segment-thumb-shadow);
     --color-muted: var(--muted);
     --color-secondary-foreground: var(--secondary-foreground);
     --color-secondary: var(--secondary);
@@ -2164,30 +2161,30 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
+    --background: #f5f6f8;
+    --foreground: #1b1c1f;
+    --card: #ffffff;
+    --card-foreground: #1b1c1f;
+    --popover: #ffffff;
+    --popover-foreground: #1b1c1f;
     --primary: var(--primary-light, oklch(0.205 0 0));
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.48 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --success: oklch(0.6 0.15 150);
-    --warning: oklch(0.7 0.16 70);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
+    --secondary: #eef0f3;
+    --secondary-foreground: #1b1c1f;
+    --muted: rgba(15, 20, 35, 0.07);
+    --muted-foreground: #5d6169;
+    --accent: rgba(15, 20, 35, 0.07);
+    --accent-foreground: #1b1c1f;
+    --destructive: #c53030;
+    --success: #2f9461;
+    --warning: oklch(0.64 0.15 65);
+    --border: rgba(15, 20, 35, 0.13);
+    --input: rgba(15, 20, 35, 0.13);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --faint: #686c74;
+    --faint: #646870;
     --card-tint: 16%;
     --card-tint-edge: 30%;
     --card-icon-tint: 70%;
@@ -2195,22 +2192,34 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --destructive-tint: rgba(207, 52, 52, 0.08);
     --rule-strong: rgba(15, 20, 35, 0.28);
     --control-edge: rgba(15, 20, 35, 0.5);
-    --row-hover: color-mix(in oklab, var(--muted) 50%, transparent);
+    --row-hover: rgba(15, 20, 35, 0.035);
     --segment-thumb: #ffffff;
+    --segment-thumb-shadow: 0 1px 2px rgba(15, 20, 35, 0.1), 0 0 0 1px rgba(15, 20, 35, 0.06);
     --panel-tint: rgba(15, 20, 35, 0.035);
+    --card-shadow: 0 1px 2px rgba(15, 20, 35, 0.06);
+    --kanban-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    --field-fill: #f5f6f8;
+    --field-disabled: rgba(15, 20, 35, 0.065);
+    --field-invalid: var(--destructive);
+    --field-invalid-ring: rgba(197, 48, 48, 0.2);
+    --switch-knob: #ffffff;
+    --switch-knob-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --dot-ring: rgba(15, 20, 35, 0.16);
+    --option-ink-min: 0;
+    --option-ink-max: 0.5;
     --overlay-border: rgba(15, 15, 25, 0.09);
     --overlay-shadow: 0 16px 40px rgba(20, 20, 40, 0.16), 0 0 0 1px var(--overlay-border);
     --scrim: rgba(20, 20, 30, 0.28);
     --destructive-fill: var(--destructive);
     --on-destructive: #ffffff;
     --radius: 0.4375rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar: #e9ebef;
+    --sidebar-foreground: #5d6169;
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: rgba(15, 20, 35, 0.075);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-accent-foreground: #1b1c1f;
+    --sidebar-border: rgba(15, 20, 35, 0.13);
     --sidebar-ring: var(--ring);
 }
 
@@ -2264,7 +2273,19 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --sidebar-ring: var(--ring);
     --row-hover: rgba(255, 255, 255, 0.055);
     --segment-thumb: #34353b;
+    --segment-thumb-shadow: none;
     --panel-tint: rgba(255, 255, 255, 0.04);
+    --card-shadow: none;
+    --kanban-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    --field-fill: rgba(255, 255, 255, 0.027);
+    --field-disabled: rgba(255, 255, 255, 0.072);
+    --field-invalid: rgba(255, 107, 107, 0.5);
+    --field-invalid-ring: rgba(255, 107, 107, 0.4);
+    --switch-knob: #ffffff;
+    --switch-knob-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --dot-ring: transparent;
+    --option-ink-min: 0.72;
+    --option-ink-max: 1;
     --overlay-border: rgba(255, 255, 255, 0.16);
     --overlay-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--overlay-border);
     --scrim: rgba(0, 0, 0, 0.55);

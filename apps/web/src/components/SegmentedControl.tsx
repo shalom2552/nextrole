@@ -86,7 +86,7 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
             ref={thumb}
             aria-hidden
             data-slot="segmented-thumb"
-            className="absolute inset-0 -z-1 rounded-item border border-transparent bg-segment-thumb transition-[left,right]"
+            className="absolute inset-0 -z-1 rounded-item border border-transparent bg-segment-thumb shadow-segment-thumb transition-[left,right]"
           />
         );
         const choice = { value: option.value, "data-slot": "segmented-choice", className: cn(segmentedChoice, "data-[state=checked]:text-foreground disabled:opacity-disabled") };
