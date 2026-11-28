@@ -1,4 +1,4 @@
-import { type AnyRouter, useLocation, useRouter } from "@tanstack/react-router";
+import { type AnyRouter, type RouterHistory, useLocation, useRouter } from "@tanstack/react-router";
 import { layersAt } from "./history-layers";
 
 interface Visit {
@@ -6,7 +6,14 @@ interface Visit {
   search: Record<string, unknown>;
 }
 
+interface Return {
+  index: number;
+  pathname: string;
+  from: string;
+}
+
 const trails = new WeakMap<AnyRouter, Map<number, Visit>>();
+const returns = new WeakMap<AnyRouter, Return>();
 
 export function installTrail(router: AnyRouter) {
   if (trails.has(router)) return;
@@ -15,6 +22,21 @@ export function installTrail(router: AnyRouter) {
   router.subscribe("onResolved", ({ toLocation }) => {
     trail.set(toLocation.state.__TSR_index, { pathname: toLocation.pathname, search: toLocation.search });
   });
+  const history: RouterHistory = router.history;
+  let at = history.location;
+  history.subscribe(({ location }) => {
+    const step = location.state.__TSR_index - at.state.__TSR_index;
+    if (step < 0) returns.set(router, { index: location.state.__TSR_index, pathname: location.pathname, from: at.pathname });
+    else if (step > 0) returns.delete(router);
+    at = location;
+  });
+}
+
+export function useReturnedFrom(): string | undefined {
+  const router = useRouter();
+  const index = useLocation({ select: (location) => location.state.__TSR_index });
+  const back = returns.get(router);
+  return back?.index === index && back.pathname === router.history.location.pathname ? back.from : undefined;
 }
 
 export interface LeftAt {

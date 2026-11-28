@@ -9,6 +9,7 @@ import { OptionCell, type OptionSource, OptionSources } from "../entities/fields
 import { useSelection } from "../lists/bulk/use-selection";
 import { EmptyState } from "./EmptyState";
 import { type DataTableColumn, DataTable, type DataTableProps, type TableGroup } from "./DataTable";
+import { installTrail } from "./history-trail";
 
 interface Person {
   id: string;
@@ -76,6 +77,7 @@ function renderTable(props: Partial<DataTableProps<Person>> = {}, { selectable =
     component: () => (selectable ? <SelectableTable {...props} /> : <PeopleTable {...props} />),
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
+  installTrail(router);
   const { container } = render(<RouterProvider router={router} />);
   return Object.assign(router, { container });
 }
@@ -227,6 +229,43 @@ test("below md a click anywhere on a row opens it", async () => {
   fireEvent.click(await screen.findByText("Admiral"));
 
   await waitFor(() => expect(router.state.location.pathname).toBe("/people/p2"));
+});
+
+test.each([
+  ["the table", desktopWidth],
+  ["the phone list", 500],
+])("Back to %s focuses the link of the record that was opened, without scrolling", async (_, width) => {
+  window.innerWidth = width;
+  const router = renderTable();
+  fireEvent.click(await screen.findByText("Admiral"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/people/p2"));
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+
+  await act(async () => router.history.back());
+
+  await waitFor(() => expect(document.activeElement?.getAttribute("href")).toBe("/people/p2"));
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+});
+
+test("Back from a record the list does not show leaves focus where it was", async () => {
+  const router = renderTable();
+  await screen.findByText("Admiral");
+  await act(() => router.navigate({ to: "/people/p9" }));
+
+  await act(async () => router.history.back());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+  expect(document.activeElement).toBe(document.body);
+});
+
+test("coming to the list forward after a record focuses no row", async () => {
+  const router = renderTable();
+  await screen.findByText("Admiral");
+  await act(() => router.navigate({ to: "/people/p2" }));
+  await act(() => router.navigate({ to: "/" }));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+  expect(document.activeElement).toBe(document.body);
 });
 
 test("an error names what failed, keeps the server text as detail and retries", async () => {

@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { ColorDot } from "../option-lists/OptionBadge";
 import type { LoadingQuery } from "../api/query-client";
+import { useReturnedFrom } from "./history-trail";
 import { useFocusKeptWindow } from "./list-window";
 import { Loaded } from "./LoadError";
 import { scrollEdges } from "./scroll-edges";
@@ -234,9 +235,11 @@ export function DataTable<Row extends RowData>({
   const scrolled = (event: UIEvent<HTMLElement>) => {
     if ((event.target as HTMLElement).dataset.slot === "table-container") measure();
   };
+  const root = useRef<HTMLDivElement>(null);
+  useFocusOpenedRow(root);
 
   return (
-    <div className="flex flex-col md:min-h-0 md:flex-1">
+    <div ref={root} className="flex flex-col md:min-h-0 md:flex-1">
       <div
         ref={frame}
         data-slot="table-frame"
@@ -275,6 +278,34 @@ export function DataTable<Row extends RowData>({
       </div>
     </div>
   );
+}
+
+const openedRowWait = 2000;
+
+function useFocusOpenedRow(root: RefObject<HTMLElement | null>) {
+  const from = useReturnedFrom();
+  useEffect(() => {
+    const box = root.current;
+    if (!from || !box) return;
+    const lost = () => document.activeElement === null || document.activeElement === document.body || document.activeElement === document.querySelector("main");
+    const place = () => {
+      if (!lost()) return true;
+      const link = [...box.querySelectorAll<HTMLElement>("[data-kind=row] a[href]")].find((anchor) => anchor.getAttribute("href") === from);
+      link?.focus({ preventScroll: true });
+      return link !== undefined;
+    };
+    if (place()) return;
+    const observer = new MutationObserver(() => {
+      if (place()) stop();
+    });
+    const timer = setTimeout(() => stop(), openedRowWait);
+    function stop() {
+      observer.disconnect();
+      clearTimeout(timer);
+    }
+    observer.observe(box, { childList: true, subtree: true });
+    return stop;
+  }, [from, root]);
 }
 
 function useOpenRow<Row>(rowLink: (row: Row) => string) {
