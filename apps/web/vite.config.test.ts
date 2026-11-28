@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -17,6 +18,8 @@ interface Manifest {
   short_name: string;
   start_url: string;
   display: string;
+  theme_color: string;
+  background_color: string;
   icons: ManifestIcon[];
 }
 
@@ -94,6 +97,26 @@ test("the page has one status bar color, the one the theme sets, and the theme b
   expect(themeColors).toHaveLength(1);
   expect(themeColors[0]).toContain("data-light=");
   expect((await fetch(`${baseUrl}/theme.js`)).ok).toBe(true);
+});
+
+const stylesheet = readFileSync(new URL("./src/index.css", import.meta.url), "utf8");
+const pageColor = (selector: string) => stylesheet.match(new RegExp(`\\n${selector} \\{\\n\\s*--background: (#[0-9a-f]{6});`))?.[1];
+
+test("the status bar takes each theme's page color, and the installed app the dark one, the default", async () => {
+  const dark = pageColor("\\.dark");
+  const light = pageColor(":root");
+  expect(dark).toMatch(/^#/);
+  expect(light).toMatch(/^#/);
+
+  const html = await (await fetch(`${baseUrl}/`)).text();
+  const bar = html.match(/<meta[^>]*name="theme-color"[^>]*>/)?.[0];
+  expect(bar).toContain(`content="${dark}"`);
+  expect(bar).toContain(`data-dark="${dark}"`);
+  expect(bar).toContain(`data-light="${light}"`);
+
+  const { manifest } = await fetchManifest();
+  expect(manifest.theme_color).toBe(dark);
+  expect(manifest.background_color).toBe(dark);
 });
 
 test("the api proxy passes the browser's Host through, so the api can match a write's Origin to it", async () => {

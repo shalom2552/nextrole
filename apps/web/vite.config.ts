@@ -6,7 +6,8 @@ import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 
 const appName = "NextRole";
-const appBackground = "#0a0a0a";
+const appBackground = "#18191c";
+const iconBackground = "#0a0a0a";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -35,7 +36,7 @@ function devServer() {
 }
 
 function pwa() {
-  const fullBleed = { padding: 0, resizeOptions: { background: appBackground } };
+  const fullBleed = { padding: 0, resizeOptions: { background: iconBackground } };
   return VitePWA({
     registerType: "autoUpdate",
     manifest: {

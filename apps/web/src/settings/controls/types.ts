@@ -1,4 +1,7 @@
 import type { SettingDefinition, SettingValue } from "@nextrole/shared";
+import type { LucideIcon } from "lucide-react";
+
+export type OptionIcons = Readonly<Record<string, LucideIcon>>;
 
 export interface ControlProps<D extends SettingDefinition> {
   id: string;
@@ -8,5 +11,6 @@ export interface ControlProps<D extends SettingDefinition> {
   invalid: boolean;
   describedBy?: string;
   compact?: boolean;
+  icons?: OptionIcons;
   onChange: (value: SettingValue<D>) => void;
 }

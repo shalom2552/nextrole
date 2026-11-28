@@ -1,5 +1,7 @@
 import { copy, notificationToggleKeys, reminderTimeKeys, type SettingKey } from "@nextrole/shared";
 import { BellIcon, type LucideIcon, SettingsIcon } from "lucide-react";
+import { themeIcons } from "../theme";
+import type { OptionIcons } from "./controls/types";
 
 export interface SettingsGroupLayout {
   title?: string;
@@ -34,6 +36,8 @@ export const settingsLayout = [
     groups: [{ keys: notificationToggleKeys }, { keys: reminderTimeKeys }],
   }),
 ] as const;
+
+export const settingIcons: Partial<Record<SettingKey, OptionIcons>> = { theme: themeIcons };
 
 export type SettingsSectionId = (typeof settingsLayout)[number]["id"];
 

@@ -548,8 +548,10 @@ for (const [theme, width, height] of themes.flatMap((theme) => widths.flatMap((w
       return route.abort();
     }
     if (new URL(req.url()).pathname !== "/api/settings") return route.continue();
-    const response = await route.fetch();
-    return route.fulfill({ response, json: { ...(await response.json()), theme } });
+    const response = await route.fetch().catch(() => null);
+    if (!response) return route.abort();
+    const settings = response.ok ? await response.json().catch(() => null) : null;
+    return route.fulfill(settings ? { response, json: { ...settings, theme } } : { response });
   });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);

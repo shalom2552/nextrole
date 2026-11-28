@@ -1,14 +1,20 @@
+import type { Settings } from "@nextrole/shared";
+import { type LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
 export type Theme = "dark" | "light";
 
+export type ThemeChoice = Settings["theme"];
+
 export const themes: readonly Theme[] = ["dark", "light"];
+
+export const themeIcons: Readonly<Record<ThemeChoice, LucideIcon>> = { dark: MoonIcon, light: SunIcon, system: MonitorIcon };
 
 export const systemDarkQuery = "(prefers-color-scheme: dark)";
 
-export function resolveTheme(choice: string | null, systemDark: boolean): Theme {
+export function resolveTheme(choice: ThemeChoice, systemDark: boolean): Theme {
   if (choice === "system") return systemDark ? "dark" : "light";
-  return choice === "light" ? "light" : "dark";
+  return choice;
 }
 
 export function documentTheme(): Theme {

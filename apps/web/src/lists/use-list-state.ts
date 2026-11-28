@@ -15,7 +15,7 @@ import {
 } from "@nextrole/shared";
 import { type RouterHistory, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { LoadingQuery } from "../api/query-client";
+import { type LoadingQuery, settledQuery } from "../api/query-client";
 import { type Identify, useChosenRecords } from "./use-chosen-records";
 import type { ListData } from "./use-list-data";
 
@@ -185,7 +185,7 @@ export function useListState(
     (): LoadingQuery<SavedView | null> =>
       named
         ? { data: read.base === null ? undefined : read.view, error, failureReason, isFetching, refetch }
-        : { data: null, error: null, failureReason: null, isFetching: false, refetch },
+        : settledQuery(null, refetch),
     [named, read, error, failureReason, isFetching, refetch],
   );
 

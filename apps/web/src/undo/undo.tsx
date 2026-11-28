@@ -1,5 +1,5 @@
 import { type ChangeSummary, copy, moveLabel, type Written } from "@nextrole/shared";
-import { type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
+import { type MutationKey, type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -209,6 +209,7 @@ export interface ToastOffer {
 type Refetch = readonly QueryKey[] | "all";
 
 interface UndoableMutationOptions<Data, Variables> {
+  mutationKey?: MutationKey;
   mutationFn: (variables: Variables) => Promise<Written<Data>>;
   cache: (queryClient: QueryClient, data: Data, variables: Variables) => void;
   refetch: Refetch | ((variables: Variables) => Refetch);
@@ -220,6 +221,7 @@ interface UndoableMutationOptions<Data, Variables> {
 }
 
 export function useUndoableMutation<Data, Variables>({
+  mutationKey,
   mutationFn,
   cache,
   refetch,
@@ -232,6 +234,7 @@ export function useUndoableMutation<Data, Variables>({
   const undo = useUndo();
   const queryClient = useQueryClient();
   const mutation = useMutation({
+    mutationKey,
     mutationFn,
     onSuccess: async (answer, variables) => {
       const { data, change } = answer;

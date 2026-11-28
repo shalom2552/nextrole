@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Page, PageSection } from "../components/Page";
 import { RowGroup } from "../components/RowGroup";
 import { useSettings, useUpdateSettings } from "./api";
-import { type SettingsSectionLayout, settingsLayout } from "./layout";
+import { type SettingsSectionLayout, settingIcons, settingsLayout } from "./layout";
 import { SettingsRows } from "./SettingsRows";
 import { Loaded } from "../components/LoadError";
 
@@ -29,7 +29,7 @@ export function SettingsPage({ section }: { section: SettingsSectionLayout }) {
           {(values) =>
             section.groups.map((group, index) => (
               <RowGroup key={group.title ?? index} title={group.title} description={group.description}>
-                <SettingsRows definitions={settingDefinitions} keys={group.keys} values={values} onSave={(patch) => update.mutateAsync(patch)} />
+                <SettingsRows definitions={settingDefinitions} keys={group.keys} values={values} icons={settingIcons} onSave={(patch) => update.mutateAsync(patch)} />
               </RowGroup>
             ))
           }

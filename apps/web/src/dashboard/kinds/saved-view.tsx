@@ -30,7 +30,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { allLoaded, isGone, type LoadingQuery } from "../../api/query-client";
+import { allLoaded, isGone, type LoadingQuery, settledQuery } from "../../api/query-client";
 import { pipelinePath } from "../../applications/PipelinePage";
 import { DataTable } from "../../components/DataTable";
 import { IconButton } from "../../components/IconButton";
@@ -305,7 +305,7 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
           ) : (
             <OptionSources value={optionSource}>
               <DataTable
-                groups={{ data: groups, error: null, failureReason: null, isFetching: false, refetch: loaded.refetch }}
+                groups={settledQuery(groups, loaded.refetch)}
                 columns={columns}
                 rowId={rowId}
                 rowLink={rowLink}
@@ -338,8 +338,6 @@ interface CutBoardProps {
   rowLink: (record: EntityRecord) => string;
 }
 
-const settled = { error: null, failureReason: null, isFetching: false, refetch: () => Promise.resolve() };
-
 const turns = { previous: words.previousColumn, next: words.nextColumn };
 
 function CutBoard({ type, resolved, fields, board: { field, cards, own }, cut, answeredAt, show, context, looks: { definitionOf, colorOf }, rowLink }: CutBoardProps) {
@@ -366,7 +364,7 @@ function CutBoard({ type, resolved, fields, board: { field, cards, own }, cut, a
     <EntityKanban
       type={resolved}
       field={field}
-      columns={{ ...settled, data: columns.columns }}
+      columns={settledQuery(columns.columns)}
       rowLink={rowLink}
       name={name}
       move={moves.move}

@@ -43,6 +43,14 @@ export function createQueryClient(): QueryClient {
 
 export type LoadingQuery<T = unknown> = Pick<UseQueryResult<T>, "data" | "error" | "failureReason" | "isFetching"> & { refetch: () => Promise<unknown> };
 
+export const settledQuery = <T>(data: T, refetch: () => Promise<unknown> = () => Promise.resolve()): LoadingQuery<T> => ({
+  data,
+  error: null,
+  failureReason: null,
+  isFetching: false,
+  refetch,
+});
+
 export const isGone = (error: unknown): boolean => error instanceof ApiError && error.status === 404;
 
 export function loadFailure(query: Omit<LoadingQuery, "refetch">): Error | null {

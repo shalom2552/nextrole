@@ -2,6 +2,7 @@ import { type SelectSetting, settingDefinitions } from "@nextrole/shared";
 import { useEffect } from "react";
 import { storedValue, storeValue } from "@/lib/stored";
 import { useSettings } from "./api";
+import { followSystem } from "./follow-system";
 
 const motion: SelectSetting = settingDefinitions.reduceMotion;
 const storageKey = "reduceMotion";
@@ -21,15 +22,6 @@ function setMotion(choice: string, systemReduces: boolean) {
   else delete root.dataset.motion;
 }
 
-function applyMotion(choice: string) {
-  const media = window.matchMedia(query);
-  const apply = () => setMotion(choice, media.matches);
-  apply();
-  if (choice !== "system") return undefined;
-  media.addEventListener("change", apply);
-  return () => media.removeEventListener("change", apply);
-}
-
 export function applyCachedMotion() {
   setMotion(storedValue(storageKey) ?? motion.default, window.matchMedia(query).matches);
 }
@@ -39,7 +31,7 @@ export function MotionSync() {
   useEffect(() => {
     if (!choice) return undefined;
     storeValue(storageKey, choice);
-    return applyMotion(choice);
+    return followSystem(query, choice, (systemReduces) => setMotion(choice, systemReduces));
   }, [choice]);
   return null;
 }

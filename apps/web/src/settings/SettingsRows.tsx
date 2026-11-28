@@ -10,16 +10,17 @@ import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { SettingRow } from "../components/SettingRow";
 import { controlByKind, layoutOf, saveOnByKind } from "./controls/controls";
-import type { ControlProps } from "./controls/types";
+import type { ControlProps, OptionIcons } from "./controls/types";
 
 interface SettingsRowsProps<D extends SettingDefinitions> {
   definitions: D;
   keys: readonly (keyof D & string)[];
   values: SettingsOf<D>;
+  icons?: Partial<Record<keyof D & string, OptionIcons>>;
   onSave: (patch: SettingsPatchOf<D>) => Promise<unknown>;
 }
 
-export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, values, onSave }: SettingsRowsProps<D>) {
+export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, values, icons, onSave }: SettingsRowsProps<D>) {
   const parse = (key: string, value: unknown) => parseSettingsPatch(definitions, { [key]: value });
   function refusal(key: string, value: unknown) {
     const patch = parse(key, value);
@@ -39,6 +40,7 @@ export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, 
       settingKey={key}
       definition={definitions[key] as SettingDefinition}
       value={values[key]}
+      icons={icons?.[key]}
       check={(value) => refusal(key, value)}
       onSave={(value) => save(key, value)}
     />
@@ -49,11 +51,12 @@ interface DefinedRowProps {
   settingKey: string;
   definition: SettingDefinition;
   value: unknown;
+  icons?: OptionIcons;
   check: (value: unknown) => string | null;
   onSave: (value: unknown) => Promise<string | null>;
 }
 
-function DefinedRow({ settingKey, definition, value, check, onSave }: DefinedRowProps) {
+function DefinedRow({ settingKey, definition, value, icons, check, onSave }: DefinedRowProps) {
   const id = `setting-${settingKey}`;
   const help = definition.description;
   const descriptionId = help ? `${id}-description` : undefined;
@@ -73,6 +76,7 @@ function DefinedRow({ settingKey, definition, value, check, onSave }: DefinedRow
             id={control.id}
             name={inputName("setting", settingKey)}
             definition={definition}
+            icons={icons}
             value={control.value as never}
             invalid={control.invalid}
             describedBy={[descriptionId, control.describedBy].filter(Boolean).join(" ") || undefined}

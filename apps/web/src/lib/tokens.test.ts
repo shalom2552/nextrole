@@ -36,7 +36,7 @@ test("app code styles with tokens, never a literal or arbitrary size, type step,
   expect(found).toEqual([]);
 });
 
-const colorLiteral = /#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\((?!from\b)/gi;
+const colorLiteral = /#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\((?!from\b)/gi;
 const colorClass =
   /(?<![\w-])(?:[\w-]+:)*[a-z]+-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+)(?![\w-])|(?<![\w-])(?:[\w-]+:)*dark:[\w[!][^\s"'`]*/g;
 
@@ -54,6 +54,8 @@ test("app code takes every color from a token, never a literal, a palette class 
   expect(found).toEqual([]);
 });
 
+const blackOf: Record<string, string> = { "mask-image": "#000", "--tw-ring-shadow": "#0000" };
+
 test("the stylesheet holds its colors in the light and dark token blocks, apart from the black of masks and empty rings", () => {
   const stylesheet = readFileSync(join(src, "index.css"), "utf8");
   const blocks = [":root", ".dark"].map((selector) => {
@@ -62,7 +64,12 @@ test("the stylesheet holds its colors in the light and dark token blocks, apart 
   });
   const outside = blocks.reduceRight((text, [start, end]) => text.slice(0, start) + text.slice(end), stylesheet);
   expect(blocks.every(([start]) => start > 0)).toBe(true);
-  expect((outside.match(colorLiteral) ?? []).filter((found) => !["#000", "#0000"].includes(found))).toEqual([]);
+  const declarations = outside.replace(/\/\*[\s\S]*?\*\//g, "").split(/[;{}]/);
+  const stray = declarations.flatMap((declaration) => {
+    const property = declaration.split(":")[0]?.trim() ?? "";
+    return (declaration.match(colorLiteral) ?? []).filter((found) => found !== blackOf[property]).map((found) => `${property}: ${found}`);
+  });
+  expect(stray).toEqual([]);
 });
 
 test("a row action hidden at rest is hidden by the one rule that also takes away its pointer, so a tap on its spot does nothing", () => {

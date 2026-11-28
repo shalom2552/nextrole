@@ -1,5 +1,4 @@
-import { type SelectSetting, settingDefinitions } from "@nextrole/shared";
-import { type LucideIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
+import type { SelectSetting } from "@nextrole/shared";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { SegmentedControl } from "../../components/SegmentedControl";
@@ -7,11 +6,8 @@ import type { ControlProps } from "./types";
 
 export const segmentedMax = 4;
 
-const optionIcons = new Map<SelectSetting, Readonly<Record<string, LucideIcon>>>([[settingDefinitions.theme, { dark: MoonIcon, light: SunIcon, system: MonitorIcon }]]);
-
-export function SelectControl({ id, definition, value, invalid, describedBy, compact, onChange }: ControlProps<SelectSetting>) {
+export function SelectControl({ id, definition, value, invalid, describedBy, compact, icons, onChange }: ControlProps<SelectSetting>) {
   if (!compact && definition.options.length <= segmentedMax) {
-    const icons = optionIcons.get(definition);
     return (
       <SegmentedControl
         id={id}

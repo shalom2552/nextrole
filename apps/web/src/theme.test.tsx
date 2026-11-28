@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
+import { settingDefinitions } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ThemeSync } from "./settings/theme";
-import { applyTheme, resolveTheme, useDocumentTheme } from "./theme";
+import { applyTheme, resolveTheme, type Theme, type ThemeChoice, useDocumentTheme } from "./theme";
 
 const indexHtml = new DOMParser().parseFromString(readFileSync(`${import.meta.dirname}/../index.html`, "utf8"), "text/html");
 const bootScript = readFileSync(`${import.meta.dirname}/../public/theme.js`, "utf8");
@@ -66,26 +67,36 @@ function renderSync() {
   );
 }
 
-const table: [string | null, boolean, "dark" | "light"][] = [
+const table: [ThemeChoice, boolean, Theme][] = [
   ["dark", false, "dark"],
   ["dark", true, "dark"],
   ["light", true, "light"],
   ["light", false, "light"],
   ["system", true, "dark"],
   ["system", false, "light"],
-  [null, false, "dark"],
-  ["unknown", false, "dark"],
 ];
+
+function boot(stored: string | null, systemDark: boolean, expected: Theme) {
+  fakeSystemTheme(systemDark);
+  if (stored !== null) localStorage.setItem("theme", stored);
+  document.documentElement.classList.toggle("dark", expected !== "dark");
+  runBootScript();
+}
 
 test.each(table)("choice %s with the system dark %s shows %s, in the app and in the boot script", (choice, systemDark, expected) => {
   expect(resolveTheme(choice, systemDark)).toBe(expected);
 
-  fakeSystemTheme(systemDark);
-  if (choice !== null) localStorage.setItem("theme", choice);
-  document.documentElement.classList.toggle("dark", expected !== "dark");
-  runBootScript();
+  boot(choice, systemDark, expected);
   expect(shown()).toBe(expected);
   expect(meta("color-scheme")?.content).toBe(expected);
+});
+
+const unset = [null, "unknown"].flatMap((stored) => [true, false].map((systemDark) => [stored, systemDark] as const));
+
+test.each(unset)("with %s stored and the system dark %s, the boot script shows the setting's default", (stored, systemDark) => {
+  const expected = resolveTheme(settingDefinitions.theme.default, systemDark);
+  boot(stored, systemDark, expected);
+  expect(shown()).toBe(expected);
 });
 
 test("index.html loads the boot script in the head, before the app, as a blocking classic script", () => {
@@ -159,6 +170,19 @@ test("before the setting loads, the cached choice holds", () => {
   fakeSystemTheme(true);
   renderSync();
   expect(shown()).toBe("light");
+});
+
+test.each([null, "unknown"])("before the setting loads, with %s cached, the app shows the setting's default", (stored) => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise(() => {})),
+  );
+  if (stored !== null) localStorage.setItem("theme", stored);
+  fakeSystemTheme(false);
+  const expected = resolveTheme(settingDefinitions.theme.default, false);
+  document.documentElement.classList.toggle("dark", expected !== "dark");
+  renderSync();
+  expect(shown()).toBe(expected);
 });
 
 test("System follows the device as it changes, and stops listening when left", async () => {

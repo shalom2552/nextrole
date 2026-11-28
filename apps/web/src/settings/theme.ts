@@ -1,27 +1,26 @@
-import { type SelectSetting, settingDefinitions } from "@nextrole/shared";
+import { settingDefinitions } from "@nextrole/shared";
 import { useEffect } from "react";
 import { storedValue, storeValue } from "@/lib/stored";
-import { applyTheme, resolveTheme, systemDarkQuery } from "../theme";
+import { applyTheme, resolveTheme, systemDarkQuery, type ThemeChoice } from "../theme";
 import { useSettings } from "./api";
+import { followSystem } from "./follow-system";
 
-const theme: SelectSetting = settingDefinitions.theme;
+const theme = settingDefinitions.theme;
 const storageKey = "theme";
 
-function followChoice(choice: string) {
-  const media = window.matchMedia(systemDarkQuery);
-  const apply = () => applyTheme(resolveTheme(choice, media.matches) === "dark");
-  apply();
-  if (choice !== "system") return undefined;
-  media.addEventListener("change", apply);
-  return () => media.removeEventListener("change", apply);
+const isChoice = (value: string | null): value is ThemeChoice => theme.options.some((option) => option.value === value);
+
+function cachedChoice(): ThemeChoice {
+  const stored = storedValue(storageKey);
+  return isChoice(stored) ? stored : theme.default;
 }
 
 export function ThemeSync() {
   const saved = useSettings().data?.theme;
-  const choice = saved ?? storedValue(storageKey) ?? theme.default;
+  const choice = saved ?? cachedChoice();
   useEffect(() => {
     if (saved) storeValue(storageKey, saved);
-    return followChoice(choice);
+    return followSystem(systemDarkQuery, choice, (systemDark) => applyTheme(resolveTheme(choice, systemDark) === "dark"));
   }, [choice, saved]);
   return null;
 }

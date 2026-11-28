@@ -64,7 +64,7 @@ function parseColor(value: string, what: string): Color {
 }
 
 function raw(theme: ThemeName, token: string): string {
-  const value = themes[theme].get(token);
+  const value = themes[theme].get(token) ?? themes.light.get(token);
   if (value === undefined) throw new Error(`--${token} is missing from the ${theme} block`);
   const reference = value.match(/^var\(--([\w-]+)\)$/)?.[1];
   return reference ? raw(theme, reference) : value;

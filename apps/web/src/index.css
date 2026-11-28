@@ -2258,31 +2258,20 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --rule-strong: rgba(255, 255, 255, 0.2);
     --control-edge: rgba(255, 255, 255, 0.4);
     --input: rgba(255, 255, 255, 0.09);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
     --sidebar: #121315;
     --sidebar-foreground: #a1a5ad;
-    --sidebar-primary: var(--primary);
-    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: rgba(255, 255, 255, 0.075);
     --sidebar-accent-foreground: #f2f3f5;
     --sidebar-border: rgba(255, 255, 255, 0.09);
-    --sidebar-ring: var(--ring);
     --row-hover: rgba(255, 255, 255, 0.055);
     --segment-thumb: #34353b;
     --segment-thumb-shadow: none;
     --panel-tint: rgba(255, 255, 255, 0.04);
     --card-shadow: none;
-    --kanban-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
     --field-fill: rgba(255, 255, 255, 0.027);
     --field-disabled: rgba(255, 255, 255, 0.072);
     --field-invalid: rgba(255, 107, 107, 0.5);
     --field-invalid-ring: rgba(255, 107, 107, 0.4);
-    --switch-knob: #ffffff;
-    --switch-knob-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
     --dot-ring: transparent;
     --option-ink-min: 0.72;
     --option-ink-max: 1;
@@ -2290,7 +2279,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --overlay-shadow: 0 20px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--overlay-border);
     --scrim: rgba(0, 0, 0, 0.55);
     --destructive-fill: #d63838;
-    --on-destructive: #ffffff;
 }
 
 .dark {
@@ -2405,7 +2393,9 @@ html[data-motion="reduce"] {
     scroll-behavior: auto !important;
   }
 }
+/* biome-ignore-end lint/complexity/noImportantStyles: libraries set durations inline. */
 
+/* biome-ignore-start lint/complexity/noImportantStyles: a theme flip must land in one frame, past every transition, inline ones too. */
 html[data-theme-switching] {
   *,
   ::before,
@@ -2413,4 +2403,4 @@ html[data-theme-switching] {
     transition: none !important;
   }
 }
-/* biome-ignore-end lint/complexity/noImportantStyles: libraries set durations inline. */
+/* biome-ignore-end lint/complexity/noImportantStyles: a theme flip must land in one frame, past every transition, inline ones too. */
