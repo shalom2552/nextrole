@@ -3,3 +3,5 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export function isUuid(value: unknown): value is string {
   return typeof value === "string" && uuidPattern.test(value);
 }
+
+export const uuidOrNull = (value: unknown): string | null => (isUuid(value) ? value : null);

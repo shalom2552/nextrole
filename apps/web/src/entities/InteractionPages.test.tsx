@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
-import { api, backend, json, loadedRows, openAddress, openMoreMenu, resetPage, serve, setupApplications, titles } from "./entity-pages-fixtures";
+import { api, backend, json, loadedRows, openAddress, openMoreMenu, panelBeside, resetPage, resetPanelBeside, serve, setupApplications, titles } from "./entity-pages-fixtures";
 import { formatInstant } from "./fields/day";
 import { testRecord } from "./fake-api";
 
@@ -117,23 +117,16 @@ test("the record page shows its made name as text, and changing the Type saves i
   expect(await screen.findByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Lena Hartmann"]) })).toBeDefined();
 });
 
+test("the record page has no Mentioned In and asks for no mentions, since nothing can mention an Interaction", async () => {
+  await openAddress(`/interactions/${call.id}`);
+  await screen.findByRole("heading", { level: 1, name: made("call", "outgoing", ["Lena Hartmann"]) });
+  expect(screen.queryByText(copy.records.mentions.title)).toBeNull();
+  expect(api.fetch).not.toHaveBeenCalledWith(expect.stringMatching(/^\/api\/mentions/), expect.anything());
+});
+
 const switchNames = [copy.records.interactions.kind, copy.records.interactions.direction];
 
-function panelBeside() {
-  document.documentElement.style.setProperty("--container-record-panel-beside", "48rem");
-  document.documentElement.style.fontSize = "16px";
-  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
-    configurable: true,
-    get(this: HTMLElement) {
-      return this.tagName === "MAIN" ? 1200 : 0;
-    },
-  });
-}
-
-afterEach(() => {
-  document.documentElement.removeAttribute("style");
-  Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
-});
+afterEach(resetPanelBeside);
 
 function expectOnlyTheDateInHeader() {
   const header = document.querySelector("[data-slot=record-header]") as HTMLElement;

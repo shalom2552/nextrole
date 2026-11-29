@@ -1,5 +1,5 @@
 import { copy, type EntityParts, type EntitySlug, type EntityType } from "@nextrole/shared";
-import { BriefcaseBusiness, Building2, type LucideIcon, MessageSquare, Users } from "lucide-react";
+import { BriefcaseBusiness, Building2, type LucideIcon, MessageSquare, StickyNote, Users } from "lucide-react";
 import { Avatar } from "../components/Avatar";
 
 interface EntityLook {
@@ -23,6 +23,7 @@ export const entityLooks: EntityParts<EntityLook> = {
     cardAge: "lastContact",
   },
   interactions: { icon: MessageSquare, avatar: "icon", stackedFacts: ["medium"], columnWidths: { title: 280 } },
+  notes: { icon: StickyNote, avatar: "icon" },
 };
 
 export const entityIcon = (type: EntityType): LucideIcon => entityLooks[type.slug as EntitySlug].icon;

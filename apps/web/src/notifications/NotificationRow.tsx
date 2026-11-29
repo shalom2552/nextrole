@@ -15,11 +15,12 @@ interface NotificationRowProps {
   onOpen: (notification: Notification) => void;
   onToggleRead: (notification: Notification) => void;
   onDismiss: (notification: Notification) => void;
+  onDone: (notification: Notification) => void;
 }
 
 const press = "grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-option-columns self-stretch py-inbox-row-y px-picker-item-x text-left outline-none";
 
-export function NotificationRow({ notification, today, touch, onOpen, onToggleRead, onDismiss }: NotificationRowProps) {
+export function NotificationRow({ notification, today, touch, onOpen, onToggleRead, onDismiss, onDone }: NotificationRowProps) {
   const titleId = useId();
   const text = notificationWords(notification, { today });
   if (!text) return null;
@@ -27,6 +28,7 @@ export function NotificationRow({ notification, today, touch, onOpen, onToggleRe
   const Icon = notificationIcon(notification);
   const unread = !notification.read;
   const passedPlanned = notification.kind === "planned" && notification.facts.passed;
+  const doable = notification.kind === "reminderDue";
   const wraps = notification.kind === "digest";
   const size = touch ? "icon" : "icon-sm";
   const hit = touch ? "size-button-hit" : undefined;
@@ -65,7 +67,14 @@ export function NotificationRow({ notification, today, touch, onOpen, onToggleRe
     </>
   );
   return (
-    <li data-slot="notification-row" data-key={notification.key} data-row data-stacked={touch || undefined} className="relative flex min-w-0 items-center border-b px-(--bleed) transition-colors last:border-b-0">
+    <li
+      data-slot="notification-row"
+      data-key={notification.key}
+      data-row
+      data-stacked={touch || undefined}
+      data-doable={doable || undefined}
+      className="relative flex min-w-0 items-center border-b px-(--bleed) transition-colors last:border-b-0"
+    >
       {opens ? (
         <Link to={opens.to} onClick={() => onOpen(notification)} className={cn(press, touch && "content-center")}>
           {body}
@@ -75,15 +84,28 @@ export function NotificationRow({ notification, today, touch, onOpen, onToggleRe
           {body}
         </button>
       )}
-      <span data-slot="notification-controls" className={cn("flex shrink-0 flex-col", !touch && "row-idle:unseen")}>
-        <IconButton
-          label={passedPlanned ? words.itHappened : words.dismiss}
-          icon={passedPlanned ? CheckIcon : XIcon}
-          size={size}
-          className={hit}
-          aria-describedby={titleId}
-          onClick={() => onDismiss(notification)}
-        />
+      <span data-slot="notification-controls" className={cn("flex shrink-0 flex-col items-end", !touch && "row-idle:unseen")}>
+        <span className="flex">
+          {doable && (
+            <IconButton
+              label={copy.records.notes.markDone.label(text.title)}
+              tooltip={copy.records.notes.markDone.tooltip}
+              icon={CheckIcon}
+              size={size}
+              className={hit}
+              data-row-action="done"
+              onClick={() => onDone(notification)}
+            />
+          )}
+          <IconButton
+            label={passedPlanned ? words.itHappened : words.dismiss}
+            icon={passedPlanned ? CheckIcon : XIcon}
+            size={size}
+            className={hit}
+            aria-describedby={titleId}
+            onClick={() => onDismiss(notification)}
+          />
+        </span>
         <IconButton label={unread ? words.markRead : words.markUnread} icon={unread ? MailOpenIcon : MailIcon} size={size} className={hit} aria-describedby={titleId} onClick={() => onToggleRead(notification)} />
       </span>
     </li>

@@ -521,7 +521,7 @@ test("a setting that clears nothing saves without the view or an Undo toast", as
   expect(screen.queryByRole("button", { name: copy.common.undo })).toBeNull();
 });
 
-test("a Relation field shows what it links to, and changing it previews the links it clears", async () => {
+test("a Records field shows what it links to, and changing it previews the links it clears", async () => {
   api.definitions = [...api.definitions, testCustomField(3, { entityType: "organizations", label: "Referrer", kind: "relation", target: "contacts", several: false })];
   api.losses = (patch) => (patch.target === "organizations" ? [{ id: "r1", title: "Acme", value: "Ada" }] : []);
   const sheet = await openSheet("Referrer");
@@ -539,7 +539,7 @@ test("a Relation field shows what it links to, and changing it previews the link
   expect(await screen.findByText(changeLabel.set({ text: copy.fields.settings.target, user: false }, "Referrer", copy.terms.organization.title.many))).toBeDefined();
 });
 
-test("picking Relation as the type asks what it links to before saving", async () => {
+test("picking Records as the type asks what it links to before saving", async () => {
   const sheet = await openSheet("Salary range");
 
   await pickType(sheet, copy.fields.types.relation);

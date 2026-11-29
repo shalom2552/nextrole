@@ -10,6 +10,8 @@ type Pending = { from: readonly string[] } & ({ moved: string; control: EditCont
 
 const cellOf = (id: string) => document.querySelector<HTMLElement>(`[data-slot=dashboard-widget][data-widget-id="${id}"]`);
 const bodyText = "[data-slot=widget-body] :is([contenteditable=true], input, textarea)";
+
+export const widgetText = (id: string) => cellOf(id)?.querySelector<HTMLElement>(bodyText) ?? null;
 const controlIn = (cell: HTMLElement | undefined | null, control: EditControl) => cell?.querySelector<HTMLElement>(`[data-edit-control=${control}]`);
 
 function reveal(cell: HTMLElement) {
@@ -21,6 +23,7 @@ export function useEditThenFocus(ids: readonly string[], toggleId: string) {
   const edit = useDashboardEdit();
   const pending = useRef<Pending | null>(null);
   const removed = useRef(new Map<string, boolean>());
+  const handed = useRef<Element | null>(null);
   const order = useSameItems(ids);
 
   useLayoutEffect(() => {
@@ -33,7 +36,7 @@ export function useEditThenFocus(ids: readonly string[], toggleId: string) {
         back ??= id;
       }
     }
-    if (back !== undefined && focusLostOrOnToast()) {
+    if (back !== undefined && (focusLostOrOnToast() || document.activeElement === handed.current)) {
       const cell = cellOf(back);
       if (cell) {
         focusPastToast(controlIn(cell, "remove") ?? cell);
@@ -61,7 +64,9 @@ export function useEditThenFocus(ids: readonly string[], toggleId: string) {
     }
     if (!focusLost()) return;
     const cells = [...document.querySelectorAll<HTMLElement>("[data-slot=dashboard-widget]")];
-    (controlIn(cells[Math.min(after.removedAt, cells.length - 1)], "remove") ?? document.getElementById(toggleId))?.focus();
+    const to = controlIn(cells[Math.min(after.removedAt, cells.length - 1)], "remove") ?? document.getElementById(toggleId);
+    to?.focus();
+    handed.current = to;
   }, [order, toggleId]);
 
   return (change: DashboardEdit, control?: EditControl) => {

@@ -14,6 +14,7 @@ import {
   type ResolvedEntityType,
   type ResolvedField,
   titleFieldOf,
+  withImplied,
 } from "@nextrole/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -65,7 +66,10 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return changeLabel[how](store.type.labels, await store.oneLine(reader, record));
   }
 
-  async function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Named, keys: string[]) {
+  async function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Named, values: EntityValues) {
+    const keys = Object.keys(values);
+    const said = type.editLabel?.(values, await store.oneLine(db, after));
+    if (said) return said;
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
     if (!field) return label("edited", store, after);
     const [was, now] = [entityTitle(type, before), entityTitle(type, after)];
@@ -122,7 +126,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       if (namesGoneField(type, request.body)) throw new FieldGone();
       const parsed = parseEntityValues(type, request.body, "create");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      return create(store, parsed.value);
+      return create(store, withImplied(type, parsed.value));
     });
 
     app.patch<{ Params: TypeParams }>("/api/entities/:slug", async (request, reply) => {
@@ -138,7 +142,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const values = parsed.value;
       return journal.record(
         (tx, written: EntityRecord[]) => setLabel(tx, type, store, values, written),
-        (tx) => store.updateMany(tx, ids.value, values),
+        (tx) => store.updateMany(tx, ids.value, withImplied(type, values)),
       );
     });
 
@@ -181,8 +185,9 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const parsed = parseEntityValues(type, request.body, "update");
       if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
       const values = parsed.value;
-      const next = await store.describe(db, { ...record.values, ...values }, type);
-      return journal.record(await editLabel(type, store, record, next, Object.keys(values)), (tx) => store.update(tx, record.id, values));
+      const written = withImplied(type, values);
+      const next = await store.describe(db, { ...record.values, ...written }, type);
+      return journal.record(await editLabel(type, store, record, next, values), (tx) => store.update(tx, record.id, written));
     });
 
     app.delete<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {

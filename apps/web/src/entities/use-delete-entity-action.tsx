@@ -10,9 +10,12 @@ import { useDeleteConfirm } from "./use-delete-confirm";
 
 export function useDeleteEntityAction(type: EntityType, record: EntityRecord, oneLine: string): { action: Action; confirm: ReactNode } {
   const router = useRouter();
-  const remove = useDeleteEntity(type, oneLine, () => {
-    const from = cameFrom(router, linkedPaths(type, record));
-    return from ? backOr(router, true, { to: from, ignoreBlocker: true }) : returnTo(router, listPath(type), { replace: true, ignoreBlocker: true });
+  const remove = useDeleteEntity(type, {
+    errorToast: copy.records.delete.error(oneLine),
+    onDeleted: () => {
+      const from = cameFrom(router, linkedPaths(type, record));
+      return from ? backOr(router, true, { to: from, ignoreBlocker: true }) : returnTo(router, listPath(type), { replace: true, ignoreBlocker: true });
+    },
   });
   const { start, checking, dialog } = useDeleteConfirm({
     references: () => fetchEntityReferences(type, record.id),

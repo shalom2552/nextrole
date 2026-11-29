@@ -6,7 +6,8 @@ import { useReaches } from "../hooks/use-main-reaches";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { canMove, type Handoff, type ListRow, moveRows, noMoves, nextRows, type RowMoves, resize } from "./row-motion";
 import { WidgetEmpty } from "./WidgetEmpty";
-import { type RowWrite, useRowWrite, WidgetRowActions } from "./WidgetRowActions";
+import { type RowWrite, useRowWrite } from "../components/RowActions";
+import type { WhenTone } from "../components/when-tone";
 
 interface WidgetListProps<Item> {
   items: readonly Item[];
@@ -15,6 +16,7 @@ interface WidgetListProps<Item> {
   total?: number;
   empty: { title: string; description: string };
   adds?: EntityType;
+  addSearch?: Readonly<Record<string, string>>;
   more?: ((shown: number, total: number) => string) | null;
   children: (item: Item) => ReactNode;
 }
@@ -29,13 +31,15 @@ const NarrowRows = createContext(false);
 
 export const useNarrowRows = () => useContext(NarrowRows);
 
-export function WidgetList<Item>({ items, rowKey, show, total = items.length, empty, adds, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
+export function WidgetList<Item>({ items, rowKey, show, total = items.length, empty, adds, addSearch, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
   const shown = items.slice(0, show);
   const keys = shown.map(rowKey).join("\n");
   const [tracked, setTracked] = useState<Tracked<Item>>(() => ({ keys, rows: shown.map((item) => ({ key: rowKey(item), item, leaving: false })), moves: noMoves }));
-  if (tracked.keys !== keys) setTracked({ keys, ...nextRows(tracked.rows, shown, rowKey) });
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  if (tracked.keys !== keys) {
+    setTracked({ keys, ...nextRows(tracked.rows, shown, rowKey) });
+  }
   const handled = useRef(tracked.moves);
   const handoffs = useRef(new Map<string, Handoff>());
   const last = useRef<{ empty: boolean; height: number } | null>(null);
@@ -69,7 +73,7 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
   return (
     <div ref={box} data-slot="widget-list">
       {tracked.rows.length === 0 ? (
-        <WidgetEmpty title={empty.title} description={empty.description} adds={adds} />
+        <WidgetEmpty title={empty.title} description={empty.description} adds={adds} addSearch={addSearch} />
       ) : (
         <NarrowRows.Provider value={narrow}>
           <ul ref={list} className="flex flex-col">
@@ -121,15 +125,16 @@ export interface WidgetRecordRowProps {
   title: string;
   detail?: string | null;
   when: string;
+  tone?: WhenTone | undefined;
   actions?: ((write: RowWrite) => ReactNode) | undefined;
 }
 
-export function WidgetRecordRow({ record, title, detail, when, actions }: WidgetRecordRowProps) {
+export function WidgetRecordRow({ record, title, detail, when, tone, actions }: WidgetRecordRowProps) {
   const type = entityTypeOf(record.type);
   const narrow = useNarrowRows();
   const write = useRowWrite();
   if (!type) return null;
-  const lines = narrow ? { subtitle: when, note: detail || undefined } : { subtitle: detail || undefined, trailing: <RowWhen>{when}</RowWhen> };
+  const lines = narrow ? { subtitle: when, subtitleTone: tone, note: detail || undefined } : { subtitle: detail || undefined, trailing: <RowWhen tone={tone}>{when}</RowWhen> };
   const whenFirst = { "data-when-first": narrow || undefined };
   return (
     <LinkedRecordRow
@@ -143,5 +148,13 @@ export function WidgetRecordRow({ record, title, detail, when, actions }: Widget
       item={{ "aria-busy": write.busy || undefined, ...whenFirst }}
       actions={actions && <WidgetRowActions>{actions(write)}</WidgetRowActions>}
     />
+  );
+}
+
+function WidgetRowActions({ children }: { children: ReactNode }) {
+  return (
+    <span data-slot="widget-row-actions" className="flex shrink-0 items-center">
+      {children}
+    </span>
   );
 }

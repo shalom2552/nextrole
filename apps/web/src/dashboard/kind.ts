@@ -39,15 +39,31 @@ export interface WidgetQueryOption<Value> extends WidgetValueOption<Value> {
   useChoices(): LoadingQuery<readonly WidgetChoiceGroup<Value>[]>;
 }
 
-export type WidgetOption<Value = unknown> = WidgetPickOption<Value> | WidgetQueryOption<Value> | WidgetValueOption<Value>;
+interface WidgetPickerProps<Value> {
+  value: Value | undefined;
+  touch: boolean;
+  onPick(value: Value, made?: boolean): void;
+}
+
+export interface WidgetPickerOption<Value> extends WidgetValueOption<Value> {
+  title: string;
+  ask?: true;
+  Picker(props: WidgetPickerProps<Value>): ReactNode;
+}
+
+export type WidgetOption<Value = unknown> = WidgetPickOption<Value> | WidgetQueryOption<Value> | WidgetPickerOption<Value> | WidgetValueOption<Value>;
 
 export const isPickOption = (option: WidgetOption): option is WidgetPickOption<unknown> => "choices" in option;
 
 export const isQueryOption = (option: WidgetOption): option is WidgetQueryOption<unknown> => "useChoices" in option;
 
-export function askedOption(kind: WidgetKind): [string, WidgetQueryOption<unknown>] | undefined {
+export const isPickerOption = (option: WidgetOption): option is WidgetPickerOption<unknown> => "Picker" in option;
+
+export type AskedOption = [string, WidgetQueryOption<unknown> | WidgetPickerOption<unknown>];
+
+export function askedOption(kind: WidgetKind): AskedOption | undefined {
   const options: Readonly<Record<string, WidgetOption>> = kind.options;
-  for (const [key, option] of Object.entries(options)) if (isQueryOption(option) && option.ask) return [key, option];
+  for (const [key, option] of Object.entries(options)) if ((isQueryOption(option) || isPickerOption(option)) && option.ask) return [key, option];
   return undefined;
 }
 

@@ -4,6 +4,7 @@ import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { type ReactNode, useMemo, useState } from "react";
 import { ApiError } from "../api/client";
+import type { Action } from "../components/Actions";
 import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
 import { bothLoaded, isGone, loadFailure } from "../api/query-client";
@@ -26,12 +27,16 @@ interface EntityDetailPageProps {
   type: EntityType;
   icon: LucideIcon;
   action?: Related;
+  factsAfter?: Related;
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
+  useMenu?: (record: EntityRecord) => readonly Action[];
 }
 
-export function EntityDetailPage({ type: builtIn, icon, action, cards, related, controls }: EntityDetailPageProps) {
+const noMenu = (): readonly Action[] => [];
+
+export function EntityDetailPage({ type: builtIn, icon, action, factsAfter, cards, related, controls, useMenu }: EntityDetailPageProps) {
   const { type, fields } = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
   const query = useEntity(type, id);
@@ -53,7 +58,22 @@ export function EntityDetailPage({ type: builtIn, icon, action, cards, related, 
   if (!record || !identify) return <EntityRecordSkeleton type={type} icon={icon} menu action={action !== undefined} cards={cards !== undefined} />;
 
   const identity = identify(type, record);
-  return <RecordPage key={record.id} type={type} icon={icon} record={record} identity={identity} current={current} action={action} cards={cards} related={related} controls={controls} />;
+  return (
+    <RecordPage
+      key={record.id}
+      type={type}
+      icon={icon}
+      record={record}
+      identity={identity}
+      current={current}
+      action={action}
+      factsAfter={factsAfter}
+      cards={cards}
+      related={related}
+      controls={controls}
+      useMenu={useMenu ?? noMenu}
+    />
+  );
 }
 
 function missingTitle(type: EntityType, error: Error) {
@@ -80,12 +100,15 @@ interface RecordPageProps {
   identity: RecordIdentity;
   current: boolean;
   action?: Related;
+  factsAfter?: Related;
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
+  useMenu: (record: EntityRecord) => readonly Action[];
 }
 
-function RecordPage({ type, icon, record, identity: { title, oneLine }, current, action, cards, related, controls }: RecordPageProps) {
+function RecordPage({ type, icon, record, identity: { title, oneLine }, current, action, factsAfter, cards, related, controls, useMenu }: RecordPageProps) {
+  const own = useMenu(record);
   const remove = useDeleteEntityAction(type, record, oneLine);
   const duplicate = useDuplicateEntityAction(type, record, oneLine);
   const { save, errors } = useLinkRuleRefusals(type, record, useSaveEntityField(type, record.id));
@@ -97,9 +120,10 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       title={title}
       documentTitle={[oneLine, type.labels.title.many]}
       values={record.values}
-      menu={[...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
+      menu={[...own, ...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
       fieldsPath={fieldsPagePath(type.slug)}
       headerAction={action?.(record)}
+      factsAfter={factsAfter?.(record)}
       onSave={save}
       errors={errors}
       recordId={record.id}
@@ -109,7 +133,7 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       related={
         <>
           {related?.(record)}
-          <MentionedInSection id={record.id} />
+          {type.capabilities.linkable && <MentionedInSection id={record.id} />}
         </>
       }
     >

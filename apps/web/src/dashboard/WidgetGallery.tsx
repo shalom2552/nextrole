@@ -4,7 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import { canHover } from "@/lib/can-hover";
 import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { useBelow } from "../hooks/use-below";
-import { askedOption, type WidgetKind, type WidgetQueryOption } from "./kind";
+import { type AskedOption, askedOption, isPickerOption, type WidgetKind } from "./kind";
 import { widgetKinds } from "./kinds";
 import { WidgetChoiceList } from "./WidgetChoiceList";
 
@@ -50,6 +50,7 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, kinds = widg
       onOpenChange={onOpenChange}
       title={words.edit.addWidget}
       description={full ? words.gallery.full(dashboardWidgetLimit) : words.gallery.description}
+      wide
       afterClose={afterClose}
     >
       <DialogViewBody>
@@ -116,7 +117,7 @@ function KindTile({ kind, taken, full, onAdd, onLeave }: KindTileProps) {
 
 interface AskStepProps {
   name: string;
-  option: WidgetQueryOption<unknown>;
+  option: AskedOption[1];
   onPick: (value: unknown) => void;
   onLeave: (to: string) => void;
 }
@@ -129,7 +130,11 @@ function AskStep({ name, option, onPick, onLeave }: AskStepProps) {
   }, [touch]);
   return (
     <div ref={root} data-slot="widget-ask" className="flex min-h-0 flex-1 flex-col px-dialog-x py-dialog-y">
-      <WidgetChoiceList name={name} option={option} value={undefined} touch={touch} onPick={onPick} onLeave={onLeave} />
+      {isPickerOption(option) ? (
+        <option.Picker value={undefined} touch={touch} onPick={onPick} />
+      ) : (
+        <WidgetChoiceList name={name} option={option} value={undefined} touch={touch} onPick={onPick} onLeave={onLeave} />
+      )}
     </div>
   );
 }

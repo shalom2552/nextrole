@@ -131,12 +131,14 @@ const picks = await withClient(measuredName(size), async (client) => {
     timelineContact: (await one("SELECT target_id AS id FROM interactions_contacts_links GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
     timelineOrg: (await one("SELECT target_id AS id FROM interactions_organizations_links GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
     timelineApp: (await one("SELECT target_id AS id FROM interactions_applications_links GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
+    mentioningNote: (await one("SELECT from_id AS id FROM mentions WHERE from_type = 'notes' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
+    openNote: (await one("SELECT id FROM notes WHERE reminder_at IS NOT NULL AND repeat = 'never' AND state = 'open' ORDER BY id LIMIT 1")).id,
   };
 });
 const expected = { s: 300, l: 3000, xl: 50000 }[size];
 if (Math.abs(picks.applications - expected) > expected * 0.1) throw new Error(`perf_${size} has ${picks.applications} applications; is the instance started on ${size}?`);
 
-const types = ["organizations", "contacts", "applications", "interactions"];
+const types = ["organizations", "contacts", "applications", "interactions", "notes"];
 async function listOf(type) {
   const result = await request("GET", `/api/entities/${type}`);
   if (result.status === 200) return result.json;
@@ -160,6 +162,11 @@ for (const type of types) await measure("GET /api/entities/:slug", type, get(`/a
 await measure("GET /api/entities/:slug/:id", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}`));
 await measure("GET /api/entities/:slug/:id", "contact", get(`/api/entities/contacts/${contact.id}`));
 await measure("GET /api/entities/:slug/:id", "application", get(`/api/entities/applications/${picks.longApp}`));
+await measure("GET /api/entities/:slug/:id", "note with most mentions", get(`/api/entities/notes/${picks.mentioningNote}`));
+await measure("GET /api/notes/choices", "picker, no search", get("/api/notes/choices?limit=20"));
+await measure("GET /api/notes/choices", "picker, 'offer'", get("/api/notes/choices?search=offer&limit=20"));
+await measure("GET /api/notes/choices", "picker, no match (reads every body)", get("/api/notes/choices?search=zzqx&limit=20"));
+await measure("GET /api/reminders", "", get("/api/reminders"));
 await measure("GET /api/entities/:slug/:id/references", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/references`));
 await measure("GET /api/entities/organizations/:id/applications", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/applications`));
 await measure("GET /api/entities/:slug/:id/references", "contact", get(`/api/entities/contacts/${picks.busyContact}/references`));
@@ -210,7 +217,7 @@ await measure("GET /api/views/:id/cut", "Pipeline, board, Show 5", cutOf("applic
 await measure("GET /api/views/:id/cut", "contacts Recruiters, table, Show 5", cutOf("contacts", named("Recruiters"), 5));
 await measure("GET /api/custom-fields", "all types", get("/api/custom-fields"));
 await measure("GET /api/custom-fields", "applications", get("/api/custom-fields?entityType=applications"));
-for (const type of ["applications", "organizations", "contacts", "interactions"]) await measure("GET /api/custom-fields/filled", type, get(`/api/custom-fields/filled?entityType=${type}`));
+for (const type of ["applications", "organizations", "contacts", "interactions", "notes"]) await measure("GET /api/custom-fields/filled", type, get(`/api/custom-fields/filled?entityType=${type}`));
 await measure("GET /api/option-lists", "user lists", get("/api/option-lists"));
 await measure("GET /api/option-lists/:slug", "stages", get("/api/option-lists/stages"));
 await measure("GET /api/option-lists/:slug", "roles", get("/api/option-lists/roles"));
@@ -239,6 +246,7 @@ await measure("POST /api/entities/:slug", "interaction, one contact", async (i) 
 await measure("PATCH /api/entities/:slug/:id", "save an interaction's notes", (i) =>
   request("PATCH", `/api/entities/interactions/${madeInteractions[0]}`, { notes: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `Perf note ${i}` }] }] } }),
 );
+await measure("PATCH /api/entities/:slug/:id", "mark a Reminder done", () => request("PATCH", `/api/entities/notes/${picks.openNote}`, { state: "done" }), { after: undoLatest });
 await measure("DELETE /api/entities/:slug/:id", "interaction", (i) => request("DELETE", `/api/entities/interactions/${madeInteractions[i]}`, {}));
 const orphaned = [];
 await measure("DELETE /api/entities/:slug/:id", "contact with orphaned Interactions", (i) => request("DELETE", `/api/entities/contacts/${orphaned[i]}`, {}), {

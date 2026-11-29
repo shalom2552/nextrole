@@ -13,7 +13,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 ## Feedback
 
-- Undo in a toast only where a change destroys something; Ctrl+Z undoes any change. (user)
+- Undo in a toast where a change destroys something or makes the row leave the screen; Ctrl+Z undoes any change. (user)
 - Act at once and offer Undo. Confirm only before a loss Undo cannot restore or the user cannot see coming. (user)
 - Errors show at the field; the client checks only what the server cannot. (user)
 - Toasts sit at the bottom center of the window, not of the main panel. (user)
@@ -48,6 +48,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - The default accent is Neutral: white in dark, near-black in light; not the design's purple. (user)
 - Controls animate color only. Floating surfaces fade and move a little, with no zoom. Nothing moves on press.
 - A few fixed choices are a segmented control; more go in a menu. (user)
+- On a phone a big button or switch alone in its row fills it, not one side. (user) Side-by-side buttons share it equally; a flex row opts in with `data-fill-row`.
 - One record layout for every type; Details lists every field, empty ones too. (user)
 - Settings and Fields & Lists share one look: section header, then cards of ruled rows. (user)
 - Their card holds still and only its content scrolls; on a phone the page scrolls. Lost once in a rework. (user)
@@ -62,6 +63,7 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - A new area that scrolls gets its own attribute in `page-scroller.ts`.
 - Pickers: `PickerSurface` and the `PickerMenu` parts; a searchable fixed set of choices: `ChoiceField`. A box with a unit after it: `WithUnit`. Swapped views with Back: `SubViews`. A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`.
 - Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`.
+- A list screen's search row and New: `ToolbarShell`. A heading that folds: `FoldButton`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
 - Dashboard Widgets: a kind file in `dashboard/kinds/`, framed by `WidgetFrame` (development.md "Dashboard"). Built once, by its issue: generic link display (#28), Calendar component (#29).
 

@@ -40,7 +40,7 @@ test("nothing, or a date left empty with nothing else, is no follow-up", () => {
 test("a note or a time with no date is refused, each in its own words", () => {
   expect(parse({ at: null, timed: false, note: "Ask about the take-home" })).toEqual({ ok: false, message: copy.fields.followUp.noteNeedsDate(label) });
   expect(parse({ note: "Ask" })).toEqual({ ok: false, message: copy.fields.followUp.noteNeedsDate(label) });
-  expect(parse({ at: null, timed: true })).toEqual({ ok: false, message: copy.fields.followUp.timeNeedsDate(label) });
+  expect(parse({ at: null, timed: true })).toEqual({ ok: false, message: copy.fields.dayTime.timeNeedsDate(label) });
 });
 
 test.each([
@@ -54,7 +54,7 @@ test.each([
 test("its date must be a date and time, its time flag on or off, and its note short text", () => {
   expect(parse({ at: "2026-11-26", timed: false })).toEqual({ ok: false, message: copy.fields.value.dateTime(label) });
   expect(parse({ at: "soon", timed: false })).toEqual({ ok: false, message: copy.fields.value.dateTime(label) });
-  expect(parse({ at: "2026-11-26T05:00:00.000Z", timed: "yes" })).toEqual({ ok: false, message: copy.fields.followUp.timedOnOff(label) });
+  expect(parse({ at: "2026-11-26T05:00:00.000Z", timed: "yes" })).toEqual({ ok: false, message: copy.fields.dayTime.timedOnOff(label) });
   expect(parse({ at: "2026-11-26T05:00:00.000Z", note: 3 })).toEqual({ ok: false, message: copy.fields.value.mustBeText(noteLabel) });
   expect(parse({ at: "2026-11-26T05:00:00.000Z", note: "x".repeat(fieldTextLimits.text + 1) })).toEqual({
     ok: false,

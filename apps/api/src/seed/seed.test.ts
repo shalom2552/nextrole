@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { copy, type CustomFieldDefinition, type Dashboard, dayMs, defaultDashboard, dormantDaysAfterQuiet, isEmptyValue, optionListColorSettings, type Profile, type RecentInteractions, settingDefinitions, showChoices, starterFields, type UserOptionList, type WaitingRows } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, type Dashboard, dayMs, defaultDashboard, dormantDaysAfterQuiet, isEmptyValue, optionListColorSettings, type Profile, type RecentInteractions, type RemindersCut, remindersPath, settingDefinitions, showChoices, starterFields, type UserOptionList, type WaitingRows } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -107,6 +107,14 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(dashboard.custom).toBe(true);
   expect(dashboard.preset).not.toBe(defaultDashboard.preset);
   for (const { kind } of defaultDashboard.widgets) expect(dashboard.widgets.some((widget) => widget.kind === kind), kind).toBe(true);
+  const sticky = dashboard.widgets.find((widget) => widget.kind === "stickyNote");
+  const pinned = (await testApp.app.inject({ url: `/api/entities/notes/${sticky?.options.note}` })).json<{ values: { body: unknown } }>();
+  expect(JSON.stringify(pinned.values.body)).toContain('"mention"');
+  expect(dashboard.widgets.some((widget) => widget.kind === "reminders")).toBe(true);
+  const shown = (await testApp.app.inject({ url: remindersPath })).json<RemindersCut>().reminders;
+  expect(shown.some((reminder) => Date.parse(reminder.at) <= Date.now())).toBe(true);
+  expect(shown.some((reminder) => Date.parse(reminder.at) > Date.now())).toBe(true);
+  expect(shown.some((reminder) => reminder.repeat !== "never")).toBe(true);
 
   const waiting = (await testApp.app.inject({ url: "/api/waiting" })).json<WaitingRows>().states;
   for (const [state, { rows }] of Object.entries(waiting)) expect(new Set(rows.map((row) => row.record.type)), state).toEqual(new Set(["applications", "contacts"]));
@@ -122,7 +130,22 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const zone = "UTC";
   const { notifications } = (await testApp.app.inject({ url: `/api/notifications?timeZone=${zone}` })).json<{ notifications: { kind: string; record: { type: string; id: string } | null }[] }>();
   const kinds = new Set(notifications.map((notification) => notification.kind));
-  for (const kind of ["followUpDue", "reply", "quiet", "planned"]) expect(kinds.has(kind), kind).toBe(true);
+  for (const kind of ["followUpDue", "reminderDue", "reply", "quiet", "planned"]) expect(kinds.has(kind), kind).toBe(true);
+  type Reminded = { values: { body: unknown; reminder: { at: string; timed: boolean } | null; repeat: string; weekdays: number[]; state: string; pinned: boolean; color: string | null } };
+  const ownNotes = (await testApp.app.inject({ url: "/api/entities/notes" })).json<Reminded[]>().map((record) => record.values);
+  const dated = ownNotes.flatMap((values) => (values.reminder ? [{ ...values, at: Date.parse(values.reminder.at), timed: values.reminder.timed }] : []));
+  const open = dated.filter((values) => values.state === "open");
+  expect(ownNotes.some((values) => values.reminder === null && JSON.stringify(values.body).includes('"mention"'))).toBe(true);
+  expect(open.some((values) => values.timed && values.at <= Date.now())).toBe(true);
+  expect(open.some((values) => !values.timed && new Date(values.at).toISOString().slice(0, 10) === today)).toBe(true);
+  expect(open.some((values) => values.at < Date.now() - 2 * dayMs)).toBe(true);
+  expect(open.some((values) => values.at > Date.now() + 5 * dayMs && values.repeat === "never")).toBe(true);
+  expect(open.some((values) => values.repeat === "weekly" && values.at <= Date.now())).toBe(true);
+  expect(open.some((values) => values.repeat === "weekly" && values.weekdays.length > 1)).toBe(true);
+  expect(open.some((values) => values.repeat === "monthly" && values.at > Date.now())).toBe(true);
+  expect(dated.some((values) => values.state === "done")).toBe(true);
+  expect(ownNotes.filter((values) => values.pinned)).toHaveLength(2);
+  expect(ownNotes.filter((values) => values.color !== null).length).toBeGreaterThan(1);
   const planned = notifications.find((notification) => notification.kind === "planned");
   const interaction = (await testApp.app.inject({ url: `/api/entities/interactions/${planned?.record?.id}` })).json<{ values: { contacts: string[]; applications: string[] } }>();
   expect(interaction.values.contacts.length).toBeGreaterThan(0);

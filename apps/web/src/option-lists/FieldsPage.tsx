@@ -1,4 +1,4 @@
-import { copy, type EntityType, entityTypes, paletteList } from "@nextrole/shared";
+import { copy, type EntityType, entityTypes, managedFields, paletteList } from "@nextrole/shared";
 import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { KanbanSquare, ListIcon, LockIcon, type LucideIcon, PaletteIcon, SlidersHorizontalIcon } from "lucide-react";
 import type { ReactElement } from "react";
@@ -34,7 +34,7 @@ function TypeSection({ type }: { type: EntityType }) {
   const navigate = useNavigate();
   const { field: opened } = useParams({ strict: false }) as { field?: string };
   const openedHere = useLocation({ select: (location) => location.state.fieldSheet === true });
-  const builtIn = type.fields.find((field) => field.key === opened) ?? null;
+  const builtIn = managedFields(type).find((field) => field.key === opened) ?? null;
   const customId = opened !== undefined && !builtIn ? opened : null;
   const marked = useHeldWhileDocked(opened);
 

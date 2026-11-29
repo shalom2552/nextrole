@@ -30,7 +30,6 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - A sticky cell needs an opaque fill, so row hover is a `background-image` over `--row-fill`.
 - A sticky header's bottom line is an inset shadow: with collapsed borders a border stays where the row was.
 - A sticky cell's fill covered the collapsed row rule at a fractional y: `td[data-pinned]` clips its background to the padding box.
-- Chrome gives a textarea placeholder no ellipsis, so the Widget title fades its end at rest (`[data-widget-title]` mask).
 - A fixed bar inside a page pins to its container, so the phone New page portals its Save bar to `body`.
 - An inline-flex box with a clipped child sits a pixel low beside text: `align-top`.
 - A `truncate` span at a button's default line height clips descenders: phone roles at the body step take a 1.25rem line (`tokens.test.ts` guards it).
@@ -52,6 +51,8 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - An empty date input fires no change for a partly typed day, so the filter's date box is read again on blur.
 - `SegmentedControl`'s `getBoundingClientRect()` call looks like a no-op but stops the thumb jumping.
 - With mandatory snapping Chrome re-snaps after a layout change, so the phone board stops snapping during a drag.
+- Chrome drops focus to `body` when a focused element's row is moved in the DOM; jsdom keeps it, so a test of a moved row blurs as Chrome does (`blurIfMoved`, `kinds/reminders.test.tsx`). React then refocuses it after its commit.
+- `[data-tint]` clamps lightness with `oklab(from …)`: Chrome read `oklch(from …)` at chroma near 0.02 as hue `none` and drew it red (as of 2026-11-29).
 - In forced colors only borders draw: the thumb's transparent border marks the chosen choice.
 - Chrome draws a border under 1px as 1px, so animating `border-width` to 0 jumps at the end: `row-motion.ts` animates height down to the border with a matching negative margin.
 - `--removed-body-scroll-bar-size` is 0px on `:root` (`index.css`): Radix's scroll lock sets it on `body`, restyling every element; `--held-height` is `inherits: false` likewise.

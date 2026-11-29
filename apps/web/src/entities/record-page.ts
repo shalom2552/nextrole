@@ -14,8 +14,8 @@ export function recordPageFields(type: EntityType): RecordPageFields {
     if (!field) throw new Error(`${type.slug} has no field ${key}.`);
     return field;
   };
-  const { facts, switches = [], notes } = type.recordPage;
-  const placed = new Set<string>([type.titleField, ...facts, ...switches, ...(notes ? [notes] : [])]);
+  const { facts, switches = [], hidden = [], notes } = type.recordPage;
+  const placed = new Set<string>([type.titleField, ...facts, ...switches, ...hidden, ...(notes ? [notes] : [])]);
   return {
     name: byKey(type.titleField),
     facts: facts.map(byKey),

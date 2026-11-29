@@ -3,7 +3,7 @@
 _Cap: 150 lines. List them: `grep -n '^## D' decisions.md`._
 
 What is in force and why. How it is built: the code and docs/agents/development.md.
-Notifications and the Dashboard (D82 to D86) are on [decisions-dashboard](decisions-dashboard.md). Numbers run across both pages: a new one is the highest of both plus one.
+Notifications and the Dashboard (D82 to D86, D89) are on [decisions-dashboard](decisions-dashboard.md). Numbers run across both pages: a new one is the highest of both plus one.
 
 ## D1 Application is the hub; there is no Role entity
 - Why: referrals often have no opening yet; a Role option on the Application covers the rest. (user)
@@ -118,3 +118,14 @@ Notifications and the Dashboard (D82 to D86) are on [decisions-dashboard](decisi
 - It saves each value in place like the rest of Settings; #72's "cards with Save (D25)" line is out of date. (user)
 - Rejected: fields on the settings row, because every records read, which reads settings, would carry the pitch, and Roles and Locations could not be links.
 - Rejected: one JSON value, because the database stops checking types (D19).
+
+## D88 Notes are a record type with a Notes page; a Reminder is a Note with a date
+- Why: the user asked for a Notes page like Google Keep, where a Note with a date, time and repeat is a Reminder (2026-11-29). (user)
+- The Notes page is its own list screen, the `list` web part, against D32's "no pages per entity": routes, record and New pages, undo and custom fields stay generic, and its search runs the D35 function.
+- Repeat: daily, weekly (on chosen days, else the date's own) or monthly; Done moves it to the next date. (user)
+- A monthly one keeps its day: `repeatDay` holds it while a short month moved the date earlier (Jan 31, Feb 28, Mar 31). An overdue one skips the missed dates.
+- A repeating Reminder is never done, whatever its stored State: State is hidden while it repeats, and a stale Done would stop it ringing.
+- Notes are not linkable: no @ to a Note, no field picks one; their text mentions any record. The user skipped Notes as a field on 2026-11-29. (user)
+- Rejected: a separate Reminders type on the generic list, because it gives no Notes page, and moving to Notes later rewrites the type, page and seed.
+- Rejected: one thing where a Follow-Up is a Reminder on a record, because the user kept them two things and Follow-Ups unchanged. (user)
+- Rejected: a cards view type on every list with the segments as built-in views, because it is bigger and the list toolkit is heavier than a Keep-sized page.

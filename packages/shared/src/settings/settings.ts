@@ -18,7 +18,7 @@ export function parseSettingsPatch<D extends SettingDefinitions>(definitions: D,
   return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value: input as SettingsPatchOf<D> };
 }
 
-const reminders = copy.app.settings.reminders;
+const notifications = copy.app.settings.notifications;
 
 const generalSettings = defineSettings({
   theme: {
@@ -76,17 +76,17 @@ const generalSettings = defineSettings({
   },
 });
 
-const reminderTimes = defineSettings({
-  digestTime: { kind: "time", label: reminders.digestTime.label, default: "08:30" },
+const notificationTimes = defineSettings({
+  digestTime: { kind: "time", label: notifications.digestTime.label, default: "08:30" },
   reminderLead: {
     kind: "select",
-    label: reminders.reminderLead.label,
-    description: reminders.reminderLead.description,
+    label: notifications.reminderLead.label,
+    description: notifications.reminderLead.description,
     options: [
-      { value: "15", label: reminders.reminderLead.minutes15 },
-      { value: "30", label: reminders.reminderLead.minutes30 },
-      { value: "60", label: reminders.reminderLead.hour1 },
-      { value: "1440", label: reminders.reminderLead.day1 },
+      { value: "15", label: notifications.reminderLead.minutes15 },
+      { value: "30", label: notifications.reminderLead.minutes30 },
+      { value: "60", label: notifications.reminderLead.hour1 },
+      { value: "1440", label: notifications.reminderLead.day1 },
     ],
     default: "60",
   },
@@ -96,13 +96,13 @@ export const optionListColorSettings = Object.fromEntries(
   colorSwitchLists.map((list) => [optionListColorKey(list.slug), { kind: "boolean", label: copy.app.settings.listColor(list.title), default: false }]),
 ) as { [K in OptionListColorKey]: BooleanSetting };
 
-export type KindSettings = SettingsOf<typeof generalSettings & typeof reminderTimes>;
+export type KindSettings = SettingsOf<typeof generalSettings & typeof notificationTimes>;
 
-export const settingDefinitions = defineSettings({ ...generalSettings, ...optionListColorSettings, ...notificationToggles, ...reminderTimes });
+export const settingDefinitions = defineSettings({ ...generalSettings, ...optionListColorSettings, ...notificationToggles, ...notificationTimes });
 
-export const reminderTimeKeys = Object.keys(reminderTimes) as [keyof typeof reminderTimes, ...(keyof typeof reminderTimes)[]];
+export const notificationTimeKeys = Object.keys(notificationTimes) as [keyof typeof notificationTimes, ...(keyof typeof notificationTimes)[]];
 
-export const reminderSettingKeys = [...notificationToggleKeys, ...reminderTimeKeys];
+export const notificationSettingKeys = [...notificationToggleKeys, ...notificationTimeKeys];
 
 export type Settings = SettingsOf<typeof settingDefinitions>;
 export type SettingsPatch = SettingsPatchOf<typeof settingDefinitions>;

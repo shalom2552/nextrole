@@ -1,6 +1,6 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import type { EntityRecord } from "../fields/entity-values.js";
-import { followUpAt } from "../fields/follow-up.js";
+import { dayTimeAt } from "../fields/day-time.js";
 import { yearlySalary } from "../fields/salary.js";
 import { fixedListOf, fixedValueOf, fixedValuesOf } from "../fixed-lists.js";
 import type { Option } from "../option-lists/definition.js";
@@ -181,14 +181,14 @@ const optionNames = (value: unknown, list: OptionListRef, context: ListContext) 
     .map((id) => optionOf(context, list, id)?.name ?? "")
     .join("\n");
 
-function docText(node: unknown): string {
+export function docText(node: unknown, mentionMark = ""): string {
   if (typeof node !== "object" || node === null) return "";
   const { type, text, attrs, content } = node as { type?: unknown; text?: unknown; attrs?: { label?: unknown }; content?: unknown };
   if (type === "text") return asText(text);
-  if (type === "mention") return asText(attrs?.label);
+  if (type === "mention") return `${mentionMark}${asText(attrs?.label)}`;
   if (type === "hardBreak") return "\n";
   if (!Array.isArray(content)) return "";
-  return `${content.map(docText).join("")}\n`;
+  return `${content.map((child) => docText(child, mentionMark)).join("")}\n`;
 }
 
 const textKind: ListKind<"text" | "longText" | "url" | "email" | "phone"> = {
@@ -199,13 +199,23 @@ const textKind: ListKind<"text" | "longText" | "url" | "email" | "phone"> = {
   column: true,
 };
 
+const atKind: ListKind<"followUp" | "dayTime"> = {
+  text: null,
+  sortKey: (value) => instantKey(dayTimeAt(value)),
+  filter: "date",
+  filterValue: dayTimeAt,
+  grouping: (field) => byMonth(noValueOf(field), (record) => dayTimeAt(record.values[field.key])),
+  column: true,
+};
+
 const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
   text: textKind,
   longText: textKind,
   url: textKind,
   email: textKind,
   phone: textKind,
-  richText: { text: docText, sortKey: null, filter: null, grouping: null, column: false },
+  richText: { text: (value) => docText(value), sortKey: null, filter: null, grouping: null, column: false },
+  weekdays: { text: null, sortKey: null, filter: null, grouping: null, column: false },
   number: {
     text: null,
     sortKey: (value) => (typeof value === "number" && Number.isFinite(value) ? value : null),
@@ -251,14 +261,8 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
     column: true,
   },
   salary: { text: null, sortKey: yearlySalary, filter: "number", filterValue: yearlySalary, filterHint: lists.filter.salaryHint, grouping: null, column: true },
-  followUp: {
-    text: null,
-    sortKey: (value) => instantKey(followUpAt(value)),
-    filter: "date",
-    filterValue: followUpAt,
-    grouping: (field) => byMonth(noValueOf(field), (record) => followUpAt(record.values[field.key])),
-    column: true,
-  },
+  followUp: atKind,
+  dayTime: atKind,
   fixedOption: {
     text: (value, field) => fixedValueOf(fixedListOf(field.fixedList), value)?.label ?? "",
     sortKey: (value, field) => {

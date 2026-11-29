@@ -3,11 +3,16 @@ import { common } from "./common.js";
 import { showChoices } from "../dashboard/show.js";
 import { capitalized, count, list as joined, quote } from "./format.js";
 import { lists } from "./lists.js";
-import { terms } from "./terms.js";
+import { records } from "./records.js";
+import { type Noun, terms } from "./terms.js";
 
-const { dashboard: place, widget, followUp, interaction, quiet, application, contact, thread, view } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet, application, contact, thread, view, note, reminder } = terms;
 
 const followUpsDue = `${followUp.title.many} Due`;
+
+const markDone = records.notes.markDone;
+
+const pushTooltip = "Push to a Later Day";
 
 const quietThreads = `${quiet.title} ${thread.title.many}`;
 
@@ -27,6 +32,12 @@ const since = (days: number) => (days === 0 ? app.notifications.when.today : cou
 
 const gone = `This ${widget.sentence.one} doesn’t exist.`;
 
+const shows = (shown: Noun) => ({
+  open: (title: string) => `${common.open} ${title}`,
+  openIn: (where: string) => `${common.open} in ${where}`,
+  gone: { title: `${shown.title.one} Not Found`, description: `This ${shown.sentence.one} doesn’t exist. Choose another one to show here.` },
+});
+
 const full = (max: number) => `The ${place.sentence} holds at most ${max} ${widget.sentence.many}.`;
 
 export const dashboard = {
@@ -38,14 +49,29 @@ export const dashboard = {
       empty: { title: `No ${followUpsDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
       loadError: common.loadError(followUp.title.many),
       done: {
-        tooltip: "Mark as Done",
+        tooltip: markDone.tooltip,
         label: (name: string) => `Mark ${followUp.title.one} with ${name} as Done`,
         error: `Couldn’t mark the ${followUp.sentence.one} as done.`,
       },
       push: {
-        tooltip: "Push to a Later Day",
+        tooltip: pushTooltip,
         label: (name: string) => `Push ${followUp.title.one} with ${name}`,
         error: `Couldn’t push the ${followUp.sentence.one}.`,
+      },
+    },
+    reminders: {
+      title: reminder.title.many,
+      description: `${capitalized(note.sentence.many)} with a date, most overdue first, then the ones ahead.`,
+      shown: (n: number) => count(n, reminder.title),
+      empty: records.notes.empty.reminders,
+      loadError: common.loadError(reminder.title.many),
+      done: { tooltip: markDone.tooltip, label: (title: string) => `Mark ${reminder.title.one} ${title} as Done`, error: markDone.error },
+      push: {
+        tooltip: pushTooltip,
+        label: (title: string) => `Push ${reminder.title.one} ${title}`,
+        error: `Couldn’t push the ${reminder.sentence.one}.`,
+        submit: `Push ${reminder.title.one}`,
+        done: (title: string, when: string) => `${reminder.title.one} ${quote(title)} pushed to ${when}`,
       },
     },
     waitingOnMe: {
@@ -86,22 +112,21 @@ export const dashboard = {
     },
     stickyNote: {
       title: stickyNote,
-      description: `A note in your own words, in a color from ${terms.palette.title}.`,
-      options: { text: "Note", color: terms.color.title.one, title: "Title" },
-      placeholder: "Questions for Friday’s call",
+      description: `One of your ${note.sentence.many}, to read and edit here.`,
       titleLabel: (title: string) => `${title} Title`,
-      count: (n: number, max: number) => `${n.toLocaleString("en-US")} of ${max.toLocaleString("en-US")}`,
-      defaultColor: "Default",
-      editColors: `Edit ${terms.palette.title}`,
+      choose: `Choose a ${note.title.one}`,
+      search: `Search ${note.title.many}`,
+      noNotes: `No ${note.sentence.many} yet. Type a title to add one.`,
+      more: (shown: number, total: number) => `${app.notifications.more(shown, total)} Search to find others.`,
+      noText: "No text",
+      ...shows(note),
+      loadError: common.loadError(note.title.one),
+      choicesError: common.loadError(note.title.many),
       changed: {
-        text: (name: string) => `${name} edited`,
-        color: (name: string) => `${name} ${terms.color.sentence.one} changed`,
-        title: (name: string) => `${name} renamed`,
+        note: (name: string) => `${name} ${note.sentence.one} changed`,
       },
       errors: {
-        tooBig: "Note has too much formatting to save.",
-        color: `${terms.color.title.one} must come from ${terms.palette.sentence}.`,
-        title: "Title must be text.",
+        note: `${note.title.one} must be a ${note.sentence.one}’s ID.`,
       },
     },
     savedView: {
@@ -114,10 +139,8 @@ export const dashboard = {
       chooseAnother: `Choose Another ${view.title.one}`,
       search: `Search ${view.title.many}`,
       saveOne: (types: string) => `Save a ${view.title.one} in ${types}`,
-      open: (title: string) => `Open ${title}`,
-      openIn: (types: string) => `Open in ${types}`,
+      ...shows(view),
       noView: { title: `No ${view.title.one} Chosen`, description: `Choose a saved ${view.sentence.one} to show its rows here.` },
-      gone: { title: `${view.title.one} Not Found`, description: `This ${view.sentence.one} doesn’t exist. Choose another one to show here.` },
       noMatches: (types: string, name: string) => ({ title: common.noMatchesTitle, description: `No ${types} match ${quote(name)} right now.` }),
       columnMore: (n: number) => `${n} more`,
       previousColumn: "Previous Column",
@@ -138,6 +161,9 @@ export const dashboard = {
     tomorrow: "Tomorrow",
     inDays: (n: number) => `In ${n} Days`,
     nextMonday: "Next Monday",
+    dayLater: "1 Day Later",
+    daysLater: (n: number) => `${n} Days Later`,
+    weekLater: "1 Week Later",
     chooseDay: "Choose Day",
     day: "Day",
     set: `Set ${followUp.title.one}`,

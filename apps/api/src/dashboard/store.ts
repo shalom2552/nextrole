@@ -3,14 +3,17 @@ import {
   type Dashboard,
   type DashboardEdit,
   dashboardEditLabel,
-  dashboardEditViews,
+  dashboardEditNamed,
   defaultDashboard,
+  type NameSource,
   readDashboard,
   refusalStatus,
-  type ViewNames,
+  type SourceNames,
 } from "@nextrole/shared";
 import { inArray } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { updateChanged } from "../db/update.js";
+import { apiEntityParts } from "../entities/parts.js";
 import { Refusal } from "../errors.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { savedViews } from "../views/table.js";
@@ -27,9 +30,20 @@ export interface DashboardStore {
   reset: (tx: JournalTx) => Promise<Dashboard>;
 }
 
-async function viewNames(tx: JournalTx, ids: readonly string[]): Promise<ViewNames> {
-  if (ids.length === 0) return new Map();
-  const rows = await tx.select({ id: savedViews.id, name: savedViews.name }).from(savedViews).where(inArray(savedViews.id, [...ids]));
+const { notes } = apiEntityParts;
+
+const nameColumns: Record<NameSource, { table: typeof savedViews | typeof notes.table; id: PgColumn; name: PgColumn }> = {
+  views: { table: savedViews, id: savedViews.id, name: savedViews.name },
+  notes: { table: notes.table, id: notes.table.id, name: notes.table.title as PgColumn },
+};
+
+async function sourceNames(tx: JournalTx, named: Record<NameSource, string[]>): Promise<SourceNames> {
+  const reads = Object.entries(named).flatMap(([source, ids]) => {
+    if (ids.length === 0) return [];
+    const { table, id, name } = nameColumns[source as NameSource];
+    return [tx.select({ id, name }).from(table).where(inArray(id, ids))];
+  });
+  const rows = (await Promise.all(reads)).flat() as { id: string; name: string }[];
   return new Map(rows.map((row) => [row.id, row.name]));
 }
 
@@ -37,7 +51,7 @@ export function createDashboardStore(): DashboardStore {
   async function edit(tx: JournalTx, change: DashboardEdit): Promise<Edited> {
     const [row] = await tx.select().from(dashboard).for("update");
     const stored = row ?? defaultDashboard;
-    const label = dashboardEditLabel(stored, change, await viewNames(tx, dashboardEditViews(stored, change)));
+    const label = dashboardEditLabel(stored, change, await sourceNames(tx, dashboardEditNamed(stored, change)));
     const result = applyEdit(stored, change);
     if (!result.ok) throw new Refusal(refusalStatus[result.refusal], result.message);
     if (result.value === stored) return { dashboard: readDashboard(row ?? null), label };

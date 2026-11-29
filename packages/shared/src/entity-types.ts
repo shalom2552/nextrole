@@ -17,7 +17,9 @@ export type FieldKind =
   | "relation"
   | "salary"
   | "followUp"
-  | "fixedOption";
+  | "dayTime"
+  | "fixedOption"
+  | "weekdays";
 
 export type DateRole = "start" | "end" | "due";
 
@@ -28,6 +30,7 @@ interface FieldBase<Key extends string> {
   noValue?: string;
   required?: true;
   computed?: true;
+  internal?: true;
 }
 
 type OptionFieldKind = "singleOption" | "multiOption";
@@ -45,6 +48,7 @@ interface NoKindSettings {
   holds?: never;
   initial?: never;
   dayOnly?: never;
+  dayOf?: never;
 }
 
 type SettingsFor<Allowed> = Omit<NoKindSettings, keyof Allowed> & Allowed;
@@ -56,8 +60,9 @@ export type FieldDefinition<Key extends string = string, List extends OptionList
   | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "fixedOption"; fixedList: FixedListSlug; holds?: readonly string[] }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "weekdays"; dayOf: Key }>)
   | (FieldBase<Key> &
-      SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption"> }>);
+      SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption" | "weekdays"> }>);
 
 type BuiltInField<Key extends string> = FieldDefinition<Key, OptionListSlug>;
 
@@ -73,8 +78,11 @@ export interface EntityCapabilities {
 export interface RecordPagePlacement<Key extends string = string> {
   facts: readonly Key[];
   switches?: readonly Key[];
+  hidden?: readonly Key[];
   shownWhen?: Partial<Record<Key, (values: Readonly<Record<string, unknown>>) => boolean>>;
   notes?: Key;
+  tallNotes?: boolean;
+  notesTint?: Key;
 }
 
 export interface DerivedFrom {
@@ -102,6 +110,9 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key>; cardFields?: readonly NoInfer<Key>[] };
   atLeastOne?: AtLeastOne<NoInfer<Key>>;
   derived?: Readonly<Partial<Record<NoInfer<Key>, Derive>>>;
+  implies?: (written: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>;
+  keeps?: (written: Readonly<Record<string, unknown>>, stored: Readonly<Record<string, unknown>>, timeZone: string) => Readonly<Record<string, unknown>>;
+  editLabel?: (written: Readonly<Record<string, unknown>>, name: string) => string | undefined;
 }
 
 export function defineEntityType<const Slug extends string, const Key extends string>(
@@ -116,6 +127,10 @@ export function titleFieldOf(type: EntityType): FieldDefinition | undefined {
 
 export function namedByText(type: EntityType): boolean {
   return titleFieldOf(type)?.kind === "text";
+}
+
+export function managedFields(type: EntityType): readonly FieldDefinition[] {
+  return type.fields.filter((field) => field.internal !== true);
 }
 
 export function isStoredField(field: FieldDefinition): boolean {

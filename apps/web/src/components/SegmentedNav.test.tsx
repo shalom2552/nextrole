@@ -41,3 +41,15 @@ test("the current view scrolls into view, so a tab past a phone's edge shows on 
 
   await waitFor(() => expect(scrolled).toEqual([screen.getByRole("link", { name: "Organizations" })]));
 });
+
+test("the track and its row of choices carry the slots the phone fill rule reads", async () => {
+  const root = createRootRoute({ component: () => (<><SegmentedNav label="Record types" items={items} /><Outlet /></>) });
+  const pages = items.map((item) => createRoute({ getParentRoute: () => root, path: item.to, component: () => <p>{item.label} page</p> }));
+  const router = createRouter({ routeTree: root.addChildren(pages), history: createMemoryHistory({ initialEntries: ["/contacts"] }) });
+  render(<RouterProvider router={router} />);
+  await screen.findByText("Contacts page");
+
+  const nav = screen.getByRole("navigation", { name: "Record types" });
+  expect(nav.getAttribute("data-slot")).toBe("segmented-nav");
+  expect(screen.getByRole("link", { name: "Contacts" }).parentElement?.getAttribute("data-slot")).toBe("segmented-nav-choices");
+});

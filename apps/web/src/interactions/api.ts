@@ -13,6 +13,7 @@ import {
   type RecentInteractions,
   type RecordRef,
   recordKey,
+  type WaitingCut,
   type WaitingRow,
   type WaitingRows,
   type Written,
@@ -25,7 +26,7 @@ import { type Created, cacheRecord, typeOfSlug, useKeepFollowUps } from "../enti
 import { losesTimeOrNote } from "../entities/fields/kinds";
 import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
 import { useUndoableMutation } from "../undo/undo";
-import { leaveRow, settleRow, useLeftOut } from "./leaving-rows";
+import { leavingWrite, settleRow, useLeftOut } from "../api/leaving-rows";
 
 const timelineKey = (slug: string, id: string) => [...entitiesKey, slug, id, "interactions"];
 
@@ -52,8 +53,19 @@ export const waitingPath = "/api/waiting";
 
 const waitingKey = [...entitiesKey, "waiting"];
 
+const leavingKey = (state: NoticeState, row: Pick<WaitingRow, "record">) => `${state}/${recordKey(row.record)}`;
+
+function withoutLeaving(data: WaitingRows, keys: ReadonlySet<string>): WaitingRows {
+  const kept = <Row extends WaitingRow>(state: NoticeState, { rows, total }: WaitingCut<Row>): WaitingCut<Row> => {
+    const left = rows.filter((row) => !keys.has(leavingKey(state, row)));
+    return { rows: left, total: total - (rows.length - left.length) };
+  };
+  const { followUpDue, waitingOnMe, quiet } = data.states;
+  return { ...data, states: { followUpDue: kept("followUpDue", followUpDue), waitingOnMe: kept("waitingOnMe", waitingOnMe), quiet: kept("quiet", quiet) } };
+}
+
 export function useWaitingRows() {
-  return useQueryRefetchedAtNext<WaitingRows>(waitingKey, waitingPath, { select: useLeftOut() });
+  return useQueryRefetchedAtNext<WaitingRows>(waitingKey, waitingPath, { select: useLeftOut(withoutLeaving) });
 }
 
 function dropWaitingRow(queryClient: QueryClient, state: NoticeState, row: WaitingRow) {
@@ -71,20 +83,12 @@ interface RowLeaving {
   row: WaitingRow;
 }
 
-async function rowWrite<Answer>(queryClient: QueryClient, { state, row }: RowLeaving, leaves: boolean, write: () => Promise<Answer>): Promise<Answer> {
-  if (leaves) leaveRow(queryClient, state, row);
-  try {
-    return await write();
-  } catch (error) {
-    if (leaves) settleRow(queryClient, state, row);
-    void queryClient.invalidateQueries({ queryKey: waitingKey });
-    throw error;
-  }
-}
+const rowWrite = <Answer>(queryClient: QueryClient, { state, row }: RowLeaving, leaves: boolean, write: () => Promise<Answer>): Promise<Answer> =>
+  leavingWrite(queryClient, { key: leavingKey(state, row), read: waitingKey, leaves }, write);
 
 function hasLeft(queryClient: QueryClient, { state, row }: RowLeaving) {
   dropWaitingRow(queryClient, state, row);
-  settleRow(queryClient, state, row);
+  settleRow(queryClient, leavingKey(state, row));
 }
 
 interface WaitingFollowUp {
@@ -94,7 +98,7 @@ interface WaitingFollowUp {
 
 const leavesState = (state: NoticeState, followUp: FollowUp | null) => state !== "followUpDue" || followUp === null || Date.parse(followUp.at) > Date.now();
 
-const losesOnRow = ({ row, followUp }: WaitingFollowUp) => losesTimeOrNote(row.followUp, followUp);
+const offersUndo = ({ row, followUp }: WaitingFollowUp) => followUp === null || losesTimeOrNote(row.followUp, followUp);
 
 export function useWaitingFollowUp(state: NoticeState) {
   const queryClient = useQueryClient();
@@ -103,8 +107,8 @@ export function useWaitingFollowUp(state: NoticeState) {
       rowWrite(queryClient, { state, row }, leavesState(state, followUp), () =>
         apiRequest<Written<FollowUpWritten[]>>(followUpsPath, { method: "PATCH", body: { records: row.records, [followUpField.key]: followUp } }),
       ),
-    undoable: losesOnRow,
-    toastLabel: (set) => (losesOnRow(set) ? undefined : null),
+    undoable: offersUndo,
+    toastLabel: (set) => (offersUndo(set) ? undefined : null),
     cache: (client, written, { row, followUp }) => {
       for (const { type, record } of written) cacheRecord(client, typeOfSlug(type), record, { [followUpField.key]: followUp });
       if (leavesState(state, followUp)) hasLeft(client, { state, row });

@@ -16,11 +16,12 @@ export function usePickerSheet() {
   return { touch, sheet: touch && !stack };
 }
 
-interface PickerSurfaceProps {
+export type PickerOpener = { trigger: ReactElement; anchor?: never } | { anchor: HTMLElement; trigger?: never };
+
+export interface PickerSurfaceBase {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  trigger: ReactElement;
   slot: string;
   align?: "start" | "end";
   className?: string;
@@ -29,6 +30,8 @@ interface PickerSurfaceProps {
   footer?: (inSheet: boolean) => ReactNode;
   children: (inSheet: boolean) => ReactNode;
 }
+
+export type PickerSurfaceProps = PickerSurfaceBase & PickerOpener;
 
 interface SheetPage {
   title: string;
@@ -62,7 +65,7 @@ export function SheetBody({ slot, footer, children }: SheetBodyProps) {
   );
 }
 
-export function PickerSurface({ open, onOpenChange, title, trigger, slot, align = "start", className, hold = false, afterClose, footer, children }: PickerSurfaceProps) {
+export function PickerSurface({ open, onOpenChange, title, trigger, anchor, slot, align = "start", className, hold = false, afterClose, footer, children }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
@@ -72,8 +75,12 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
   const pressedInside = useOutsidePressOnlyCloses(open && !sheet, () => onOpenChange(false));
 
   if (sheet) {
+    const closed = () => {
+      if (anchor?.isConnected) anchor.focus({ preventScroll: true });
+      afterClose?.();
+    };
     return (
-      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} trigger={trigger} slot={slot} afterClose={afterClose} footer={footer?.(true)}>
+      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} trigger={trigger} slot={slot} afterClose={closed} footer={footer?.(true)}>
         {children(true)}
       </PickerSheet>
     );
@@ -81,9 +88,13 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverPrimitive.Trigger ref={triggerRef} asChild>
-        {trigger}
-      </PopoverPrimitive.Trigger>
+      {anchor === undefined ? (
+        <PopoverPrimitive.Trigger ref={triggerRef} asChild>
+          {trigger}
+        </PopoverPrimitive.Trigger>
+      ) : (
+        <PopoverPrimitive.Anchor virtualRef={{ current: anchor }} />
+      )}
       <PopoverContent
         ref={setContent}
         data-slot={slot}
@@ -104,18 +115,22 @@ export function PickerSurface({ open, onOpenChange, title, trigger, slot, align 
           onOpenChange(false);
         }}
         onCloseAutoFocus={(event) => {
+          const origin = anchor ?? triggerRef.current;
           if (tabbedOn.current) {
             tabbedOn.current = false;
-            const next = triggerRef.current && tabStops(document.body).find((stop) => follows(triggerRef.current as Node, stop));
+            const next = origin && tabStops(document.body).find((stop) => follows(origin, stop));
             if (next) {
               event.preventDefault();
               next.focus();
             }
+          } else if (anchor) {
+            event.preventDefault();
+            anchor.focus();
           }
           afterClose?.();
         }}
         collisionPadding={pageGutter()}
-        style={belowRoom(open ? triggerRef.current : null)}
+        style={belowRoom(open ? (anchor ?? triggerRef.current) : null)}
         className={cn(
           "w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-[min(var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-menu-cap))] gap-0 rounded-menu p-menu-pad ring-0",
           footer && "p-0",
@@ -145,7 +160,7 @@ function PickerSheetPages({ show, end, children }: Pick<SheetPages, "show" | "en
   return <SheetPagesContext.Provider value={pages}>{children}</SheetPagesContext.Provider>;
 }
 
-type PickerSheetProps = Pick<PickerSurfaceProps, "open" | "onOpenChange" | "title" | "trigger" | "slot" | "afterClose"> & { footer: ReactNode; children: ReactNode };
+type PickerSheetProps = Pick<PickerSurfaceBase, "open" | "onOpenChange" | "title" | "slot" | "afterClose"> & { trigger: ReactElement | undefined; footer: ReactNode; children: ReactNode };
 
 function PickerSheet({ open, onOpenChange, title, trigger, slot, afterClose, footer, children }: PickerSheetProps) {
   const [page, show] = useState<SheetPage | null>(null);
@@ -153,7 +168,7 @@ function PickerSheet({ open, onOpenChange, title, trigger, slot, afterClose, foo
 
   return (
     <>
-      <Slot.Root onClick={() => onOpenChange(true)}>{trigger}</Slot.Root>
+      {trigger && <Slot.Root onClick={() => onOpenChange(true)}>{trigger}</Slot.Root>}
       <ResponsiveDialog
         open={open}
         onOpenChange={onOpenChange}

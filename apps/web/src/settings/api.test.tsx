@@ -1,4 +1,4 @@
-import { reminderSettingKeys, settingDefinitions, type SettingsPatch } from "@nextrole/shared";
+import { notificationSettingKeys, settingDefinitions, type SettingsPatch } from "@nextrole/shared";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -79,7 +79,7 @@ test("changing any reminder setting or Quiet After reads the Notifications again
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
   expect(reads).toHaveBeenCalledTimes(1);
 
-  const keys = [...reminderSettingKeys, "quietDays" as const];
+  const keys = [...notificationSettingKeys, "quietDays" as const];
   for (const [index, key] of keys.entries()) {
     await act(() => update.save?.({ [key]: settingDefinitions[key].default }));
     await waitFor(() => expect(reads).toHaveBeenCalledTimes(index + 2));

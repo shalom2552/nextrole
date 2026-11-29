@@ -130,7 +130,7 @@ function ConfigNav({ nav }: { nav: Omit<PageNavProps, "className"> }) {
   const phone = useBelow("md");
   if (phone) {
     return (
-      <div className="sticky top-bar-clear z-10 bg-background px-edge pt-record-phone-y">
+      <div data-fill-row="" className="sticky top-bar-clear z-10 bg-background px-edge pt-record-phone-y">
         <SegmentedNav label={nav.label} items={nav.items} />
       </div>
     );

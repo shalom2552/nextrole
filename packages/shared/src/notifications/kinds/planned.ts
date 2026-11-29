@@ -18,7 +18,7 @@ export const plannedLeadMs = (settings: Pick<KindSettings, "reminderLead">) => N
 
 export const plannedKind = defineNotificationKind({
   slug: "planned",
-  setting: { key: "notifyPlanned", ...copy.app.settings.reminders.planned, default: true },
+  setting: { key: "notifyPlanned", ...copy.app.settings.notifications.planned, default: true },
   derive: ({ planned }, { now, settings }) => {
     const lead = plannedLeadMs(settings);
     const drafts: NotificationDraft<PlannedFacts>[] = [];
@@ -46,9 +46,8 @@ export const plannedKind = defineNotificationKind({
   tally: ({ facts }) => (facts.passed ? "plannedPassed" : "planned"),
   words: ({ facts }: { facts: PlannedFacts }, { today }) => {
     const time = formatTime(facts.startsAt);
-    const said = { kind: words.kind, dismissed: words.dismissed(facts.name) };
-    if (facts.passed) return { title: words.happened(facts.name), detail: words.plannedFor(dayWords(facts.startsAt, today, words.plannedDay), time), ...said };
-    return { title: facts.name, detail: localDay(facts.startsAt) === today ? words.startsAt(time) : words.startsTomorrow(time), ...said };
+    if (facts.passed) return { title: words.happened(facts.name), detail: words.plannedFor(dayWords(facts.startsAt, today, words.plannedDay), time), kind: words.kind, dismissed: words.markedHappened(facts.name) };
+    return { title: facts.name, detail: localDay(facts.startsAt) === today ? words.startsAt(time) : words.startsTomorrow(time), kind: words.kind, dismissed: words.dismissed(facts.name) };
   },
   opens: opensRecord,
 });

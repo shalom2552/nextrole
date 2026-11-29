@@ -75,7 +75,29 @@ export const waitingStates = defineFixedList({
   ],
 });
 
-export const fixedLists = [stageCategories, interactionKinds, interactionDirections, waitingStates, salaryPeriods] as const satisfies readonly FixedList[];
+export const repeats = defineFixedList({
+  slug: "repeats",
+  title: fixed.repeats.title,
+  why: fixed.repeats.why,
+  values: [
+    { value: "never", label: fixed.repeats.never },
+    { value: "daily", label: fixed.repeats.daily },
+    { value: "weekly", label: fixed.repeats.weekly },
+    { value: "monthly", label: fixed.repeats.monthly },
+  ],
+});
+
+export const reminderStates = defineFixedList({
+  slug: "reminder-states",
+  title: fixed.reminderStates.title,
+  why: fixed.reminderStates.why,
+  values: [
+    { value: "open", label: fixed.reminderStates.open },
+    { value: "done", label: fixed.reminderStates.done },
+  ],
+});
+
+export const fixedLists = [stageCategories, interactionKinds, interactionDirections, waitingStates, salaryPeriods, repeats, reminderStates] as const satisfies readonly FixedList[];
 
 export type FixedListSlug = (typeof fixedLists)[number]["slug"];
 
@@ -101,3 +123,5 @@ export type InteractionDirection = (typeof interactionDirections.values)[number]
 export const hasDirection = (kind: unknown): boolean => kind !== "meeting";
 export type WaitingState = (typeof waitingStates.values)[number]["value"];
 export type SalaryPeriod = (typeof salaryPeriods.values)[number]["value"];
+export type Repeat = (typeof repeats.values)[number]["value"];
+export type ReminderState = (typeof reminderStates.values)[number]["value"];

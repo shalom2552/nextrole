@@ -1,10 +1,13 @@
 import { common } from "./common.js";
 import { article, capitalized, count, list, plural, quote } from "./format.js";
-import type { InteractionDirection, InteractionKind } from "../fixed-lists.js";
+import type { InteractionDirection, InteractionKind, Repeat } from "../fixed-lists.js";
 import { optionLists } from "./option-lists.js";
 import { type Noun, terms } from "./terms.js";
 
 const { application, stage, record, link, role, mention, field, contact, organization } = terms;
+
+const upcoming = "Upcoming";
+const pinned = "Pinned";
 
 const toward = (direction: InteractionDirection) => (direction === "incoming" ? "from" : "to");
 
@@ -59,6 +62,7 @@ export const records = {
     createError: (type: Noun) => `Couldn’t save the ${type.sentence.one}.`,
     new: (type: Noun) => `New ${type.title.one}`,
     detailsTitle: "Details",
+    addFact: (label: string) => `Add ${label}`,
     noRole: `No ${role.title.one}`,
   },
 
@@ -87,7 +91,7 @@ export const records = {
       "or",
     )}.`,
     name: interactionName,
-    upcoming: "Upcoming",
+    upcoming,
     past: "Past",
     empty: `No ${terms.interaction.sentence.many}`,
     logged: (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => `${interactionName(kind, direction, names)} added`,
@@ -98,6 +102,58 @@ export const records = {
     you: "You",
     directionLine: (from: string, to: string) => `${from} to ${to}`,
     swapDirection: "Swap Direction",
+  },
+
+  notes: {
+    title: "Title",
+    body: "Text",
+    bodyPlaceholder: "Write something",
+    edited: (when: string) => `Edited ${when}`,
+    created: (when: string) => `Created ${when}`,
+    reminder: terms.reminder.title.one,
+    repeat: "Repeat",
+    state: "State",
+    repeatDay: "Repeat Day",
+    weekdays: "Days",
+    pinned,
+    color: terms.color.title.one,
+    coloring: {
+      error: `Couldn’t change the ${terms.note.sentence.one}’s ${terms.color.sentence.one}.`,
+    },
+    show: "Show",
+    segments: { all: "All", notes: terms.note.title.many, reminders: terms.reminder.title.many },
+    empty: {
+      all: { title: `No ${terms.note.title.many}`, description: `${terms.note.title.many} you write show here.` },
+      notes: { title: `No ${terms.note.title.many} Without a Date`, description: `${terms.note.title.many} with no date show here.` },
+      reminders: { title: `No ${terms.reminder.title.many}`, description: `${terms.note.title.many} with a date show here.` },
+      noneOpen: `No open ${terms.reminder.sentence.many}.`,
+    },
+    repeats: (repeat: Repeat) => `Repeats ${optionLists.fixed.repeats[repeat].toLowerCase()}`,
+    repeatsOn: (days: readonly string[]) => `Repeats on ${list(days, "and")}`,
+    doneMark: optionLists.fixed.reminderStates.done,
+    groups: { pinned, others: "Others", overdue: "Overdue", today: "Today", upcoming, done: optionLists.fixed.reminderStates.done },
+    markDone: {
+      tooltip: "Mark as Done",
+      label: (title: string) => `Mark ${title} as Done`,
+      error: `Couldn’t mark the ${terms.reminder.sentence.one} as done.`,
+      done: (title: string) => `${terms.reminder.title.one} ${quote(title)} marked done`,
+      next: (when: string) => `Next on ${when}`,
+    },
+    markNotDone: {
+      label: "Mark as Not Done",
+      error: `Couldn’t mark the ${terms.reminder.sentence.one} as not done.`,
+      done: (title: string) => `${terms.reminder.title.one} ${quote(title)} marked not done`,
+    },
+    pin: {
+      pin: "Pin",
+      unpin: "Unpin",
+      pinned,
+      error: `Couldn’t pin the ${terms.note.sentence.one}.`,
+      unpinError: `Couldn’t unpin the ${terms.note.sentence.one}.`,
+      done: (title: string) => `${terms.note.title.one} ${quote(title)} pinned`,
+      undone: (title: string) => `${terms.note.title.one} ${quote(title)} unpinned`,
+    },
+    more: (title: string) => `${common.moreActions} for ${title}`,
   },
 
   waiting: {

@@ -1,8 +1,8 @@
 import type { EntityRecord } from "@nextrole/shared";
 import { useVirtualizer, useWindowVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
-import { type FocusEvent, type ReactNode, type RefObject, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type FocusEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GroupName } from "../components/DataTable";
-import { useFocusKeptWindow } from "../components/list-window";
+import { spacers, useFocusKeptWindow, useListTop } from "../components/list-window";
 
 export type TimelineItem = { kind: "band"; key: string; label: string; count: number } | { kind: "row"; record: EntityRecord };
 
@@ -66,32 +66,16 @@ function useWindowOptions<S extends Scroller>(items: readonly TimelineItem[], ro
   return useFocusKeptWindow<S>({ keys, sizes: learnedSizes, sizeKey, firstGuess: (index) => firstGuess[items[index]?.kind ?? "row"] });
 }
 
-function useOffset(list: RefObject<HTMLUListElement | null>, scroller: Scroller) {
-  const [offset, setOffset] = useState(0);
-  const place = useCallback(() => {
-    const top = list.current?.getBoundingClientRect().top ?? 0;
-    const at = scroller instanceof Element ? top - scroller.getBoundingClientRect().top + scroller.scrollTop : top + scroller.scrollY;
-    setOffset((before) => (before === at ? before : at));
-  }, [list, scroller]);
-  useLayoutEffect(() => {
-    place();
-    const observer = new ResizeObserver(place);
-    observer.observe(scroller instanceof Element ? (scroller.firstElementChild ?? scroller) : document.body);
-    return () => observer.disconnect();
-  }, [place, scroller]);
-  return offset;
-}
-
 function PageRows({ items, renderRow, rowShape, list }: WindowedProps) {
   const { options, onFocus } = useWindowOptions<Window>(items, rowShape);
-  const offset = useOffset(list, window);
+  const offset = useListTop(list, window);
   const virtualizer = useWindowVirtualizer({ ...options, scrollMargin: offset });
   return <Rows items={items} renderRow={renderRow} list={list} virtualizer={virtualizer} onFocus={onFocus} />;
 }
 
 function BoxRows({ items, renderRow, rowShape, list, scroller }: WindowedProps & { scroller: Element }) {
   const { options, onFocus } = useWindowOptions<Element>(items, rowShape);
-  const offset = useOffset(list, scroller);
+  const offset = useListTop(list, scroller);
   const virtualizer = useVirtualizer({ ...options, getScrollElement: () => scroller, scrollMargin: offset });
   return <Rows items={items} renderRow={renderRow} list={list} virtualizer={virtualizer} onFocus={onFocus} />;
 }
@@ -102,10 +86,7 @@ interface RowsProps<S extends Scroller> extends Omit<WindowedProps, "rowShape"> 
 }
 
 function Rows<S extends Scroller>({ items, renderRow, list, virtualizer, onFocus }: RowsProps<S>) {
-  const drawn = virtualizer.getVirtualItems();
-  const margin = virtualizer.options.scrollMargin;
-  const before = (drawn[0]?.start ?? margin) - margin;
-  const after = virtualizer.getTotalSize() - ((drawn.at(-1)?.end ?? margin) - margin);
+  const { drawn, before, after } = spacers(virtualizer);
   const positions = useMemo(() => {
     let position = 0;
     return items.map((item) => (item.kind === "row" ? ++position : 0));

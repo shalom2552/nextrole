@@ -8,14 +8,16 @@ import {
   type EntityValues,
   entityTitle,
   entityTypeOf,
-  followUpAt,
+  dayTimeAt,
   followUpField,
+  withImplied,
+  withKept,
   type Written,
 } from "@nextrole/shared";
 import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { byTitle, dropRow, putRow } from "../api/cache";
-import { apiRequest } from "../api/client";
+import { apiRequest, browserTimeZone } from "../api/client";
 import { useReadSinceMount } from "../api/query-client";
 import { dropDraftCopies } from "../components/draft-copy";
 import { focusMainColumnIfLost } from "../components/page-scroller";
@@ -43,11 +45,10 @@ export function useEntityList(type: EntityType) {
   });
 }
 
+export const recordQuery = (type: EntityType, id: string) => ({ queryKey: recordKey(type, id), queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)) });
+
 export function useEntity(type: EntityType, id: string) {
-  return useQuery({
-    queryKey: recordKey(type, id),
-    queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)),
-  });
+  return useQuery(recordQuery(type, id));
 }
 
 export function useDependents(type: EntityType, id: string, dependent: EntityType) {
@@ -59,7 +60,7 @@ export function useDependents(type: EntityType, id: string, dependent: EntityTyp
 
 export function useEntities(records: readonly { type: EntityType; id: string }[]) {
   return useQueries({
-    queries: records.map(({ type, id }) => ({ queryKey: recordKey(type, id), queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)) })),
+    queries: records.map(({ type, id }) => recordQuery(type, id)),
   });
 }
 
@@ -77,7 +78,7 @@ export function cacheRecord(queryClient: QueryClient, type: EntityType, record: 
     if (!cached || !sent) return record;
     const values = { ...cached.values };
     const computed = type.fields.flatMap((field) => (field.computed ? [field.key] : []));
-    for (const key of [...Object.keys(sent), ...computed]) values[key] = record.values[key];
+    for (const key of [...Object.keys(withImplied(type, sent)), ...computed]) values[key] = record.values[key];
     return { ...record, values, related: { ...cached.related, ...record.related } };
   };
   queryClient.setQueryData<EntityRecord>(recordKey(type, record.id), onto);
@@ -93,10 +94,11 @@ export function typeOfSlug(slug: string): EntityType {
   return type;
 }
 
+const cachedRecord = (queryClient: QueryClient, type: EntityType, id: string): EntityRecord | undefined =>
+  queryClient.getQueryData<EntityRecord>(recordKey(type, id)) ?? queryClient.getQueryData<EntityRecord[]>(listKey(type))?.find((row) => row.id === id);
+
 function followUpNow(queryClient: QueryClient, { type, id }: ClearedFollowUp): boolean {
-  const entityType = typeOfSlug(type);
-  const record = queryClient.getQueryData<EntityRecord>(recordKey(entityType, id)) ?? queryClient.getQueryData<EntityRecord[]>(listKey(entityType))?.find((row) => row.id === id);
-  return followUpAt(record?.values[followUpField.key]) !== null;
+  return dayTimeAt(cachedRecord(queryClient, typeOfSlug(type), id)?.values[followUpField.key]) !== null;
 }
 
 export function useKeepFollowUps() {
@@ -162,11 +164,16 @@ export function useDuplicateEntity(type: EntityType, name: string) {
 }
 
 export function useUpdateEntity(type: EntityType) {
+  const queryClient = useQueryClient();
   return useUndoableMutation({
-    mutationFn: ({ id, values }: { id: string; values: EntityValues; undoable?: boolean }) =>
-      apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
-    undoable: ({ undoable = false }) => undoable,
-    toastLabel: ({ undoable }) => (undoable ? undefined : null),
+    mutationFn: ({ id, values }: { id: string; values: EntityValues; undoable?: boolean; said?: { label: string; note?: string } }) =>
+      apiRequest<Written<EntityRecord>>(recordApiPath(type, id), {
+        method: "PATCH",
+        body: withKept(type, values, cachedRecord(queryClient, type, id)?.values, browserTimeZone()),
+      }),
+    undoable: ({ undoable = false, said }) => undoable || said !== undefined,
+    toastLabel: ({ undoable, said }) => said?.label ?? (undoable ? undefined : null),
+    toastNote: ({ said }) => said?.note,
     cache: (queryClient, record, { values }) => cacheRecord(queryClient, type, record, values),
     refetch: updateWrites(type),
   });
@@ -206,15 +213,20 @@ export function useBulkDeleteEntities(type: EntityType) {
   });
 }
 
-export function useDeleteEntity(type: EntityType, name: string, onDeleted: () => Promise<unknown>) {
+interface DeleteOptions {
+  errorToast?: string;
+  onDeleted?: () => Promise<unknown>;
+}
+
+export function useDeleteEntity(type: EntityType, { errorToast, onDeleted }: DeleteOptions = {}) {
   const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
     undoable: true,
-    errorToast: copy.records.delete.error(name),
+    errorToast,
     cache: (queryClient, record) => dropDeleted(queryClient, type, record.id),
     onSuccess: async (record) => {
-      await onDeleted();
+      await onDeleted?.();
       forgetRecord(queryClient, type, record.id);
       focusMainColumnIfLost();
     },

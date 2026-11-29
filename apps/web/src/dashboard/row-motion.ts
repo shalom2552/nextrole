@@ -1,4 +1,5 @@
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
+import { nearestTarget } from "../components/focus-handoff";
 import { motionIsReduced } from "../settings/motion";
 
 export interface ListRow<Item> {
@@ -146,17 +147,13 @@ export function moveRows<Item>({ rows, moves, list, frame, swapped, handoffs, go
     const active = document.activeElement;
     if (!(active instanceof HTMLElement) || !leaving.contains(active)) return undefined;
     const action = active.dataset.rowAction;
-    const staying = (from: number, step: number) => {
-      for (let i = from; i >= 0 && i < rows.length; i += step) if (!rows[i]?.leaving) return rows[i]?.key;
-      return undefined;
-    };
     const index = indexOf(key);
-    for (const near of [staying(index + 1, 1), staying(index - 1, -1)]) {
-      const target = near === undefined ? undefined : focusTarget(at(near), action);
-      if (target && near !== undefined) {
-        target.focus();
-        return { action, to: near };
-      }
+    const staying = rows.flatMap((row) => (row.leaving ? [] : [row.key]));
+    const before = rows.slice(0, index).filter((row) => !row.leaving).length;
+    const near = nearestTarget(staying, before, (key) => focusTarget(at(key), action));
+    if (near) {
+      near.target.focus();
+      return { action, to: near.key };
     }
     if (!body) return undefined;
     body.tabIndex = -1;

@@ -88,4 +88,5 @@ export const starterFields: EntityParts<readonly StarterField[]> = {
     },
   ],
   interactions: [],
+  notes: [],
 };

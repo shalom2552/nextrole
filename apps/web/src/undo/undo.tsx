@@ -144,7 +144,8 @@ function ToastButton({ label, onPress }: { label: string; onPress: () => void })
       variant="outline"
       size="sm"
       className="ms-buttons shrink-0"
-      onClick={() => {
+      onClick={(event) => {
+        event.currentTarget.blur();
         toast.dismiss();
         onPress();
       }}
@@ -216,6 +217,7 @@ interface UndoableMutationOptions<Data, Variables> {
   onSuccess?: (data: Data) => unknown;
   undoable?: boolean | ((variables: Variables) => boolean);
   toastLabel?: (variables: Variables, data: Data) => string | null | undefined;
+  toastNote?: (variables: Variables) => string | undefined;
   errorToast?: string | ((variables: Variables) => string);
   offer?: (answer: Written<Data>) => ToastOffer | undefined;
 }
@@ -228,6 +230,7 @@ export function useUndoableMutation<Data, Variables>({
   onSuccess,
   undoable = false,
   toastLabel,
+  toastNote,
   errorToast,
   offer: offers,
 }: UndoableMutationOptions<Data, Variables>) {
@@ -250,7 +253,7 @@ export function useUndoableMutation<Data, Variables>({
         const offersUndo = offer !== undefined || (typeof undoable === "function" ? undoable(variables) : undoable);
         if (offersUndo) {
           showUndoToast(named ?? change.label, () => undo.mutate({ kind: "change", id: change.id, refocus: pressed }), {
-            note: offer?.note,
+            note: offer?.note ?? toastNote?.(variables),
             other: offer && { label: offer.action, onPress: () => void offer.onAction().then(() => refocusIfLost(pressed)) },
           });
         } else showToast(named ?? change.label);

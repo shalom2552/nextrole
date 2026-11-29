@@ -15,9 +15,9 @@ export function SegmentedNav({ label, items }: SegmentedNavProps) {
   const nav = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   return (
-    <nav ref={nav} aria-label={label} className={cn(segmentedTrack, "flex w-fit items-center")}>
+    <nav ref={nav} aria-label={label} data-slot="segmented-nav" className={cn(segmentedTrack, "flex w-fit items-center")}>
       <SegmentedScroller ref={scroller} over={nav}>
-        <div className="flex items-center gap-segment">
+        <div data-slot="segmented-nav-choices" className="flex items-center gap-segment">
           {items.map((item) => (
             <SegmentedNavLink key={item.to} item={item} current={isCurrentItem(pathname, item)} />
           ))}

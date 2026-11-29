@@ -481,6 +481,35 @@ async function main() {
   ];
   for (const [type, id, followUp] of followUps) await call("PATCH", `/api/entities/${type}/${id}`, { followUp });
 
+  const reminder = (at: string, timed: boolean) => ({ at, timed });
+  const todayWeekday = new Date(dayStart(0)).getUTCDay();
+  const colorNames = copy.starter.options.palette;
+  const palette = await optionIds("palette", [colorNames.amber, colorNames.teal, colorNames.violet]);
+  const ownNotes: Json[] = [
+    {
+      title: "Questions for the Northpeak onsite",
+      pinned: true,
+      color: pick(palette, colorNames.amber),
+      body: note(paragraph(text("Ask "), c(1), text(" how on-call works at "), o(1), text(".")), paragraph(text("Bring the payments migration story."))),
+    },
+    { title: "Salary research", pinned: true, body: note(paragraph(text("Senior backend in Berlin: 85K to 110K. Remote roles from the US pay more but want overlap until 6 PM."))) },
+    { title: "Update CV with the payments project", reminder: reminder(new Date(Date.now() - 60 * 60_000).toISOString(), true), body: note(paragraph(text("Lead with the ledger rewrite and the 40% latency cut."))) },
+    { title: "Send thank-you notes", reminder: reminder(dayStart(0), false), body: note(paragraph(text("Thank "), c(16), text(" for the intro call."))) },
+    { title: "Renew the portfolio domain", reminder: reminder(dayStart(-3), false) },
+    { title: "Practice system design", color: pick(palette, colorNames.violet), reminder: reminder(stamp(7, 9), true), body: note(paragraph(text("Rate limiter, then a job queue. Time each to 45 minutes."))) },
+    {
+      title: "Weekly review",
+      color: pick(palette, colorNames.teal),
+      reminder: reminder(dayStart(0), false),
+      repeat: "weekly",
+      weekdays: [todayWeekday, (todayWeekday + 3) % 7].toSorted((a, b) => a - b),
+      body: note(paragraph(text("Check every open application and plan next week's outreach."))) },
+    { title: "Review saved job searches", reminder: reminder(dayStart(12), false), repeat: "monthly" },
+    { title: "Book a mock interview", reminder: reminder(dayStart(-2), false), state: "done" },
+  ];
+  const ownNoteIds: string[] = [];
+  for (const values of ownNotes) ownNoteIds.push((await written<Record_>("POST", "/api/entities/notes", values)).id);
+
   const needsMe = { field: waitingField.key, type: "fixed", values: [...needingStates] };
 
   const views: [entityType: string, name: string, state: Json][] = [
@@ -511,6 +540,8 @@ async function main() {
   for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
 
   await call("PATCH", "/api/dashboard", { preset: "wideCenter" });
+  await call("PATCH", "/api/dashboard", { add: { kind: "stickyNote", span: 1, options: { note: ownNoteIds[0] } } });
+  await call("PATCH", "/api/dashboard", { add: { kind: "reminders", span: 1, options: {} } });
 
   await call("PATCH", "/api/profile", {
     fullName: "Sam Okafor",
@@ -532,7 +563,7 @@ async function main() {
     workAuthorization: "EU citizen",
   });
 
-  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} notes, ${interactionCount} interactions, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views, a Dashboard layout, a Profile.`);
+  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNotes.length} notes of your own, ${interactionCount} interactions, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views, a Dashboard layout, a Profile.`);
 }
 
 main().catch((error) => {

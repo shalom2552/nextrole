@@ -1,5 +1,5 @@
 {
-  "id": "e076eb1d-b342-4b67-85a3-98077cd434ea",
+  "id": "aa45197a-871c-4eab-b006-a3e48c64e53b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1130,7 +1130,7 @@
       "checkConstraints": {
         "custom_field_definitions_entity_type_known": {
           "name": "custom_field_definitions_entity_type_known",
-          "value": "\"custom_field_definitions\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions')"
+          "value": "\"custom_field_definitions\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
         },
         "custom_field_definitions_kind_known": {
           "name": "custom_field_definitions_kind_known",
@@ -1366,7 +1366,7 @@
       "checkConstraints": {
         "installed_starter_fields_entity_type_known": {
           "name": "installed_starter_fields_entity_type_known",
-          "value": "\"installed_starter_fields\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions')"
+          "value": "\"installed_starter_fields\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
         }
       },
       "isRLSEnabled": false
@@ -2106,11 +2106,167 @@
       "checkConstraints": {
         "mentions_from_type_known": {
           "name": "mentions_from_type_known",
-          "value": "\"mentions\".\"from_type\" IN ('organizations', 'contacts', 'applications', 'interactions')"
+          "value": "\"mentions\".\"from_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
         },
         "mentions_to_type_known": {
           "name": "mentions_to_type_known",
-          "value": "\"mentions\".\"to_type\" IN ('organizations', 'contacts', 'applications', 'interactions')"
+          "value": "\"mentions\".\"to_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.notes": {
+      "name": "notes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "custom": {
+          "name": "custom",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "body_text": {
+          "name": "body_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reminder_at": {
+          "name": "reminder_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reminder_timed": {
+          "name": "reminder_timed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "repeat": {
+          "name": "repeat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "weekdays": {
+          "name": "weekdays",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "repeat_day": {
+          "name": "repeat_day",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pinned": {
+          "name": "pinned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "color_id": {
+          "name": "color_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "notes_color_id": {
+          "name": "notes_color_id",
+          "columns": [
+            {
+              "expression": "color_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "notes_color_id_palette_id_fk": {
+          "name": "notes_color_id_palette_id_fk",
+          "tableFrom": "notes",
+          "tableTo": "palette",
+          "columnsFrom": [
+            "color_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "notes_reminder_date": {
+          "name": "notes_reminder_date",
+          "value": "(\"notes\".\"reminder_at\" IS NULL) = (\"notes\".\"reminder_timed\" IS NULL)"
+        },
+        "notes_repeat_known": {
+          "name": "notes_repeat_known",
+          "value": "\"notes\".\"repeat\" IN ('never', 'daily', 'weekly', 'monthly')"
+        },
+        "notes_weekdays_known": {
+          "name": "notes_weekdays_known",
+          "value": "\"notes\".\"weekdays\" <@ '{0,1,2,3,4,5,6}'::smallint[]"
+        },
+        "notes_state_known": {
+          "name": "notes_state_known",
+          "value": "\"notes\".\"state\" IN ('open', 'done')"
         }
       },
       "isRLSEnabled": false
@@ -3087,7 +3243,7 @@
       "checkConstraints": {
         "saved_views_entity_type_known": {
           "name": "saved_views_entity_type_known",
-          "value": "\"saved_views\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions')"
+          "value": "\"saved_views\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
         }
       },
       "isRLSEnabled": false
@@ -3203,6 +3359,13 @@
         },
         "notify_follow_up_due": {
           "name": "notify_follow_up_due",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "notify_reminder_due": {
+          "name": "notify_reminder_due",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

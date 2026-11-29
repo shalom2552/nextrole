@@ -139,7 +139,7 @@ test("creating closes the sheet and opens the new field's sheet", async () => {
   expect(screen.queryByRole("dialog", { name: copy.fields.newField.title })).toBeNull();
 });
 
-test("a Relation field asks what it links to and creates with that target", async () => {
+test("a Records field asks what it links to and creates with that target", async () => {
   const sheet = await openNewSheet();
 
   fireEvent.change(within(sheet).getByLabelText(copy.fields.settings.label), { target: { value: "Referrer" } });

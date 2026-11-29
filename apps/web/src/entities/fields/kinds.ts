@@ -1,8 +1,11 @@
-import { copy, type DeclaredFieldKind, type FieldDefinition, parseFieldValue, readFollowUp } from "@nextrole/shared";
+import { copy, type DeclaredFieldKind, type FieldDefinition, parseFieldValue, readDayTime, readFollowUp } from "@nextrole/shared";
+import type { LucideIcon } from "lucide-react";
 import type { InlineSaveOn } from "../../components/InlineField";
+import { reminderIcon } from "../../notifications/look";
 import {
   CheckboxControl,
   DateControl,
+  DayTimeControl,
   EmailControl,
   type FieldControl,
   FixedOptionControl,
@@ -16,6 +19,7 @@ import {
   SingleOptionControl,
   TextControl,
   UrlControl,
+  WeekdaysControl,
 } from "./controls";
 import { sameIds, sameJson } from "./equals";
 import { RelationControl } from "./relation";
@@ -25,6 +29,8 @@ interface WebKindPart<K extends DeclaredFieldKind> {
   saveOn: InlineSaveOn;
   placeholder?: string;
   wide: boolean;
+  stacked?: boolean;
+  addFirst?: LucideIcon;
   equals: (a: unknown, b: unknown) => boolean;
   loses?: (before: unknown, after: unknown) => boolean;
 }
@@ -32,7 +38,11 @@ interface WebKindPart<K extends DeclaredFieldKind> {
 export function losesTimeOrNote(before: unknown, after: unknown): boolean {
   const was = readFollowUp(before);
   const now = readFollowUp(after);
-  return was !== null && ((was.timed && !now?.timed) || (was.note !== null && !now?.note));
+  return was !== null && (losesTime(before, after) || (was.note !== null && !now?.note));
+}
+
+function losesTime(before: unknown, after: unknown): boolean {
+  return readDayTime(before)?.timed === true && !readDayTime(after)?.timed;
 }
 
 const noChoice = copy.common.none;
@@ -52,7 +62,9 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   relation: { Control: RelationControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   salary: { Control: SalaryControl, saveOn: "commit", placeholder: copy.records.fields.amountPlaceholder, wide: false, equals: sameJson },
   followUp: { Control: FollowUpControl, saveOn: "commit", wide: false, equals: sameJson, loses: losesTimeOrNote },
-  fixedOption: { Control: FixedOptionControl, saveOn: "change", wide: false, equals: Object.is },
+  dayTime: { Control: DayTimeControl, saveOn: "commit", wide: false, addFirst: reminderIcon, equals: sameJson, loses: losesTime },
+  fixedOption: { Control: FixedOptionControl, saveOn: "change", wide: false, stacked: true, equals: Object.is },
+  weekdays: { Control: WeekdaysControl, saveOn: "change", wide: false, stacked: true, equals: sameJson },
 };
 
 export function webKindPart(field: FieldDefinition): WebKindPart<DeclaredFieldKind> {

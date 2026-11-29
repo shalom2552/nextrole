@@ -33,6 +33,7 @@ import { useBelow } from "../hooks/use-below";
 import { motionIsReduced } from "../settings/motion";
 import { countOf, GroupName, groupName, type TableGroup } from "./DataTable";
 import { IconButton } from "./IconButton";
+import { cardFrame } from "./card-frame";
 import { useListWindow } from "./list-window";
 import { Loaded } from "./LoadError";
 import { kanbanColumnScrollerProps, kanbanColumnSelector } from "./page-scroller";
@@ -142,8 +143,6 @@ class ColumnKeyboardSensor extends KeyboardSensor {
     });
   }
 }
-
-const cardFrame = "flex flex-col gap-kanban-card-gap rounded-frame border bg-card px-kanban-card-x py-kanban-card-y text-left shadow-kanban-card transition-colors";
 
 const columnFrame = "flex w-kanban-column shrink-0 flex-col rounded-card border bg-panel-tint";
 

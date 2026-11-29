@@ -1,5 +1,5 @@
 import { copy, entityTypes } from "@nextrole/shared";
-import type { EntityType, SavedView, SavedViewDraft, SavedViewPatch, ViewCut, ViewNames, Written } from "@nextrole/shared";
+import type { EntityType, SavedView, SavedViewDraft, SavedViewPatch, SourceNames, ViewCut, Written } from "@nextrole/shared";
 import { type QueryKey, type UseQueryResult, useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { dropRow, putRow } from "../api/cache";
@@ -37,9 +37,9 @@ export function useEverySavedView(enabled = true): LoadingQuery<TypeViews[]> {
   return useQueries({ queries: entityTypes.map((type) => ({ ...savedViewsOptions(type), enabled })), combine: byType });
 }
 
-const noViewNames: ViewNames = new Map();
+const noViewNames: SourceNames = new Map();
 
-export function useViewNames(asks: boolean): ViewNames | undefined {
+export function useViewNames(asks: boolean): SourceNames | undefined {
   const { data, error } = useEverySavedView(asks);
   return useMemo(() => {
     if (!asks) return noViewNames;

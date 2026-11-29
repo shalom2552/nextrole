@@ -8,8 +8,7 @@ import { PickerCommand, PickerList, pickerGroup, pickerItem } from "../component
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { cn } from "@/lib/utils";
 import { SubViewHeader, SubViews } from "../lists/SubViews";
-import { useOptionsSave } from "./api";
-import { isPickOption, isQueryOption, savingChanges, type WidgetBodyProps, type WidgetOption, type WidgetOptionValues, type WidgetPickOption, type WidgetQueryOption } from "./kind";
+import { isPickOption, isQueryOption, type WidgetBodyProps, type WidgetOption, type WidgetOptionValues, type WidgetPickOption, type WidgetQueryOption } from "./kind";
 import type { ShownWidget } from "./kinds";
 import { WidgetChoiceList } from "./WidgetChoiceList";
 
@@ -27,9 +26,8 @@ const queryValue = (key: string) => `query:${key}`;
 
 const listStart = "[cmdk-list]";
 
-export function WidgetOptionsMenu({ shown: { widget, kind }, parts, open, start, onOpenChange }: WidgetOptionsMenuProps) {
-  const { title, options } = parts;
-  const save = savingChanges(widget.options, options, useOptionsSave(widget.id, copy.dashboard.editError));
+export function WidgetOptionsMenu({ shown: { kind }, parts, open, start, onOpenChange }: WidgetOptionsMenuProps) {
+  const { title, options, save } = parts;
   const navigate = useNavigate();
   const name = copy.dashboard.settings(title);
   const all: readonly [string, WidgetOption][] = Object.entries(kind.options);

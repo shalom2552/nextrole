@@ -36,6 +36,8 @@ import { type LinkRegistration, linkRegistrations } from "./links/parts.js";
 import { linkRoutes } from "./links/routes.js";
 import { createLinkStore } from "./links/store.js";
 import { mentionRoutes } from "./mentions/routes.js";
+import { noteChoiceRoutes } from "./notes/choices.js";
+import { reminderLoader, reminderRoutes } from "./notes/reminders.js";
 import { notificationFacts } from "./notifications/facts.js";
 import { notificationRoutes } from "./notifications/routes.js";
 import { createNotificationStore } from "./notifications/store.js";
@@ -135,12 +137,15 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(timelineRoutes(database.db, parts.entities, entities));
   app.register(dependentRoutes(database.db, parts.entities, entities));
   app.register(recentInteractionRoutes(database.db, parts.entities, entities, now));
+  app.register(noteChoiceRoutes(database.db, parts.entities));
   for (const store of links) app.register(linkRoutes(database.db, store, journal));
   app.register(mentionRoutes(database.db, createMentionStore(entities, relations, createSubtitles({ lists: apiOptionListParts }))));
   app.register(searchRoutes(database.db, createSearchStore(entityParts, { lists: apiOptionListParts })));
   const waiting = waitingLoader({ entities: parts.entities, stores: entities });
   app.register(waitingRoutes(database.db, { list: waiting, stageCounts: stageCounts(parts.entities) }, settings.read, now));
-  const facts = notificationFacts({ entities: parts.entities, waiting, settings: settings.read });
+  const reminders = reminderLoader(parts.entities);
+  app.register(reminderRoutes(database.db, parts.entities));
+  const facts = notificationFacts({ entities: parts.entities, waiting, reminders, settings: settings.read });
   app.register(notificationRoutes(database.db, createNotificationStore(facts, now)));
 
   return app;

@@ -28,10 +28,12 @@ export const fields = {
     email: common.email,
     phone: common.phone,
     list: terms.select.title,
-    relation: "Relation",
+    relation: record.title.many,
     salary: "Salary",
     followUp: "Date and Note",
+    dayTime: "Date and Time",
     richText: "Rich Text",
+    weekdays: "Days of the Week",
   },
   settings,
   settingDescriptions: {
@@ -84,6 +86,8 @@ export const fields = {
     oneRecord: (label: string) => `${label} must be ${article(record.sentence.one)} ${record.sentence.one}.`,
     recordList: (label: string) => `${label} must be a list of ${record.sentence.many}.`,
     recordTwice: (label: string) => `${label} has the same ${record.sentence.one} twice.`,
+    weekdayList: (label: string) => `${label} must be a list of days of the week.`,
+    weekdayTwice: (label: string) => `${label} has the same day twice.`,
     fixedChoice: (label: string, choices: readonly string[]) => `${label} must be ${listOf(choices, "or")}.`,
     computed: (label: string) => `${label} can’t be set. It’s worked out from other ${value.sentence.many}.`,
   },
@@ -93,13 +97,17 @@ export const fields = {
     period: (label: string, words: string) => `${label} must be ${words}.`,
   },
 
+  dayTime: {
+    shape: (label: string) => `${label} must be a date, with an optional time.`,
+    timedOnOff: (label: string) => `${label} must say whether it has a time.`,
+    timeNeedsDate: (label: string) => `${label} needs a date for its time.`,
+    timeLabel: (label: string) => `${label} Time`,
+  },
+
   followUp: {
     shape: (label: string) => `${label} must be a date, with an optional time and note.`,
-    timedOnOff: (label: string) => `${label} must say whether it has a time.`,
     noteNeedsDate: (label: string) => `${label} needs a date for its note.`,
-    timeNeedsDate: (label: string) => `${label} needs a date for its time.`,
     noteLabel: (label: string) => `${label} Note`,
-    timeLabel: (label: string) => `${label} Time`,
   },
 
   choose: { placeholder: "Choose" },

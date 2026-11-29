@@ -1,4 +1,4 @@
-import { reminderSettingKeys, type Settings, type SettingsPatch, type Written } from "@nextrole/shared";
+import { notificationSettingKeys, type Settings, type SettingsPatch, type Written } from "@nextrole/shared";
 import { apiRequest } from "../api/client";
 import { entitiesKey, notificationsKey } from "../api/keys";
 import { usePatchedQuery } from "../api/patched-query";
@@ -8,7 +8,7 @@ const settingsKey = ["settings"];
 
 function refetchAfter(patch: SettingsPatch) {
   if (patch.quietDays !== undefined) return [settingsKey, entitiesKey];
-  if (reminderSettingKeys.some((key) => patch[key] !== undefined)) return [settingsKey, notificationsKey];
+  if (notificationSettingKeys.some((key) => patch[key] !== undefined)) return [settingsKey, notificationsKey];
   return [settingsKey];
 }
 

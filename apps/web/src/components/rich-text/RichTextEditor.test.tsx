@@ -321,15 +321,3 @@ test("the text area is marked invalid, and points at its error, as soon as the f
   expect(textbox.getAttribute("aria-invalid")).toBe("true");
   expect(textbox.getAttribute("aria-describedby")).toBe("notes-error");
 });
-
-test("with mentions off a mention shows as plain text, reads no records, and @ opens no list", async () => {
-  const fetch = vi.fn(async () => Response.json([]));
-  vi.stubGlobal("fetch", fetch);
-  render(<RichTextEditor label="Notes" value={mentionDoc(testId(1))} onChange={() => {}} mentions={false} />);
-
-  const textbox = screen.getByRole("textbox", { name: "Notes" });
-  expect(textbox.textContent).toBe("@Old name");
-  expect(textbox.querySelector("a")).toBeNull();
-  await act(async () => {});
-  expect(fetch).not.toHaveBeenCalled();
-});

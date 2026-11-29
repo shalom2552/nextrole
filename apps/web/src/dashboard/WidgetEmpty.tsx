@@ -5,7 +5,15 @@ import { PlusIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { newLabel, newPath } from "../entities/paths";
 
-export function WidgetEmpty({ title, description, adds, children }: { title: string; description: string; adds?: EntityType; children?: ReactNode }) {
+interface WidgetEmptyProps {
+  title: string;
+  description: string;
+  adds?: EntityType;
+  addSearch?: Readonly<Record<string, string>>;
+  children?: ReactNode;
+}
+
+export function WidgetEmpty({ title, description, adds, addSearch, children }: WidgetEmptyProps) {
   return (
     <div data-slot="widget-empty" className="flex flex-col items-start gap-stacked-gap p-card">
       <div className="flex flex-col gap-rows">
@@ -14,7 +22,7 @@ export function WidgetEmpty({ title, description, adds, children }: { title: str
       </div>
       {adds && (
         <Button asChild variant="outline">
-          <Link to={newPath(adds)}>
+          <Link to={newPath(adds)} search={addSearch}>
             <PlusIcon />
             {newLabel(adds)}
           </Link>

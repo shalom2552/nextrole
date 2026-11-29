@@ -1,5 +1,6 @@
 import { type EntityType, entityTitle, copy } from "@nextrole/shared";
 import { type ReactElement, useState } from "react";
+import { canAdd, usePickerHighlight } from "./picker/picker-highlight";
 import { loadFailure } from "../api/query-client";
 import { type RecordHit, useRecordSearch } from "../search/api";
 import { HitRow, hitValue } from "../search/HitRow";
@@ -37,7 +38,6 @@ interface RelationMenuProps extends Omit<RelationPickerProps, "trigger"> {
 
 function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCreate, onClear, close }: RelationMenuProps) {
   const [search, setSearch] = useState("");
-  const [active, setActive] = useState("");
   const found = useRecordSearch({ q: search, types });
   const item = pickerItem(touch);
 
@@ -48,16 +48,17 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
   const typeOf = (hit: RecordHit) => types.find((type) => type.slug === hit.type) as EntityType;
   const canCreate =
     createType !== undefined &&
-    typed !== "" &&
     found.current &&
-    !allHits.some((hit) => entityTitle(typeOf(hit), hit.record).toLowerCase() === typed.toLowerCase());
+    canAdd(
+      typed,
+      allHits.map((hit) => entityTitle(typeOf(hit), hit.record)),
+    );
 
   const failure = loadFailure(found);
   const more = found.current && found.hasNextPage;
   const none = onClear !== undefined && search === "";
-  const values = [...(none ? ["none"] : []), ...hits.map(hitValue), ...(more ? ["more"] : []), ...(canCreate ? ["create"] : []), ...(failure ? ["retry"] : [])];
   const currentHit = hits.find((hit) => hit.record.id === current);
-  const highlighted = values.includes(active) ? active : ((currentHit && hitValue(currentHit)) ?? values[0] ?? "");
+  const { highlighted, setActive } = usePickerHighlight({ ids: hits.map(hitValue), current: currentHit && hitValue(currentHit), none, more, canCreate, failure: failure !== null });
 
   function pick(hit: RecordHit) {
     onPick(hit);

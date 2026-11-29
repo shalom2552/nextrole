@@ -9,7 +9,7 @@ const defaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key
 const call = "0192f0a0-0000-7000-8000-000000000201";
 const meeting = "0192f0a0-0000-7000-8000-000000000202";
 
-const facts = (planned: PlannedInteraction[]): NotificationFacts => ({ waiting: { subjects: [], messages: {}, next: null }, planned });
+const facts = (planned: PlannedInteraction[]): NotificationFacts => ({ waiting: { subjects: [], messages: {}, next: null }, planned, reminders: [] });
 
 const planned = (occurredAt: string, id = call, updatedAt = "2026-11-20T09:00:00.000Z"): PlannedInteraction => ({ id, name: "Call with Lena Hartmann", occurredAt, updatedAt });
 
@@ -114,7 +114,7 @@ describe("a planned Interaction whose time has passed", () => {
       title: words.happened("Call with Lena Hartmann"),
       detail: words.plannedFor(words.plannedDay.today, time),
       kind: words.kind,
-      dismissed: words.dismissed("Call with Lena Hartmann"),
+      dismissed: words.markedHappened("Call with Lena Hartmann"),
     });
     expect(said("2026-11-23")?.title).toBe("Did the Call with Lena Hartmann Happen?");
     expect(said("2026-11-24")?.detail).toBe(words.plannedFor(words.plannedDay.yesterday, time));

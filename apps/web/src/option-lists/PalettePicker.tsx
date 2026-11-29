@@ -8,6 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useBackCloses } from "../components/history-layers";
 import { Loaded } from "../components/LoadError";
+import { type PickerOpener, PickerSurface, type PickerSurfaceBase } from "../components/picker/PickerSurface";
+import { PickerTrigger } from "../components/picker/PickerTrigger";
+import { loadFailure } from "../api/query-client";
 import { usePalette } from "./api";
 import { ColorDot } from "./OptionBadge";
 
@@ -55,6 +58,12 @@ interface PaletteSwatchesProps {
   touch?: boolean;
 }
 
+function focusIfSurfaceHas(root: HTMLDivElement | null) {
+  const surface = document.activeElement;
+  if (!root || !(surface instanceof HTMLElement) || surface === root || !surface.contains(root)) return;
+  (root.querySelector<HTMLElement>('[data-state="on"]') ?? root.querySelector<HTMLElement>("button"))?.focus();
+}
+
 export function PaletteSwatches({ value, onChange, none, touch = false }: PaletteSwatchesProps) {
   const palette = usePalette();
   const swatch = cn(
@@ -76,7 +85,7 @@ export function PaletteSwatches({ value, onChange, none, touch = false }: Palett
       }
     >
       {(colors) => (
-        <ToggleGroup.Root type="single" value={value} onValueChange={(next) => onChange(next || value)} aria-label={copy.optionLists.colors.pickerLabel} className="grid w-fit grid-cols-6 gap-swatch-gap">
+        <ToggleGroup.Root ref={focusIfSurfaceHas} type="single" value={value} onValueChange={(next) => onChange(next || value)} aria-label={copy.optionLists.colors.pickerLabel} className="grid w-fit grid-cols-6 gap-swatch-gap">
           {none !== undefined && (
             <ToggleGroup.Item value={noColor} aria-label={none} title={none} className={swatch}>
               <span aria-hidden data-slot="no-color" className="size-swatch-dot rounded-chip border-2 border-muted-foreground" />
@@ -92,5 +101,65 @@ export function PaletteSwatches({ value, onChange, none, touch = false }: Palett
         </ToggleGroup.Root>
       )}
     </Loaded>
+  );
+}
+
+const colorWords = copy.optionLists.colors;
+
+type PaletteSurfaceProps = Omit<PickerSurfaceBase, "title" | "slot" | "children"> & PickerOpener & { value: string | null; onPick: (colorId: string | null) => void };
+
+export function PaletteSurface({ value, onPick, onOpenChange, ...surface }: PaletteSurfaceProps) {
+  return (
+    <PickerSurface {...surface} onOpenChange={onOpenChange} title={colorWords.choose} slot="palette-surface">
+      {(inSheet) => (
+        <PaletteSwatches
+          value={value ?? noColor}
+          none={colorWords.none}
+          touch={inSheet}
+          onChange={(next) => {
+            onPick(next === noColor ? null : next);
+            onOpenChange(false);
+          }}
+        />
+      )}
+    </PickerSurface>
+  );
+}
+
+interface PaletteSelectProps {
+  id?: string;
+  label: string;
+  value: string | null;
+  describedBy?: string;
+  onChange: (colorId: string | null) => void;
+}
+
+export function PaletteSelect({ id, label, value, describedBy, onChange }: PaletteSelectProps) {
+  const palette = usePalette();
+  const [open, setOpen] = useState(false);
+  const current = value === null ? undefined : palette.data?.find((color) => color.id === value);
+  const unnamed = value !== null && palette.data === undefined;
+  return (
+    <PaletteSurface
+      open={open}
+      onOpenChange={setOpen}
+      value={value}
+      onPick={(next) => {
+        if (next !== value) onChange(next);
+      }}
+      trigger={
+        <PickerTrigger
+          role="combobox"
+          id={id}
+          aria-label={label}
+          aria-describedby={describedBy}
+          aria-expanded={open}
+          text={current?.name}
+          placeholder={unnamed && loadFailure(palette) ? copy.optionLists.picker.notLoaded : copy.common.none}
+          loading={unnamed && !loadFailure(palette)}
+          leading={<ColorDot hex={current?.color} className="size-option-dot" />}
+        />
+      }
+    />
   );
 }

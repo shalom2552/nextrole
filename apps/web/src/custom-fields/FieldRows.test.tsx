@@ -1,4 +1,4 @@
-import { copy, entityTypes, optionLists } from "@nextrole/shared";
+import { copy, type EntityType, entityTypes, noteType, optionLists } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -33,8 +33,8 @@ afterEach(() => {
   onOpen.mockClear();
 });
 
-async function renderRows(client = new QueryClient()) {
-  const router = createRouter({ routeTree: createRootRoute({ component: () => <FieldRows type={organizations} onOpen={onOpen} /> }), history: createMemoryHistory() });
+async function renderRows(client = new QueryClient(), type: EntityType = organizations) {
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <FieldRows type={type} onOpen={onOpen} /> }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={client}>
       <UndoProvider>
@@ -44,7 +44,7 @@ async function renderRows(client = new QueryClient()) {
       </UndoProvider>
     </QueryClientProvider>,
   );
-  await screen.findByRole("button", { name: "Work mode" });
+  await screen.findByRole("button", { name: type === organizations ? "Work mode" : copy.records.notes.title });
 }
 
 const move = copy.common.components.sortable.move;
@@ -57,6 +57,13 @@ test("built-in fields come first, locked, then the custom ones in order, with no
   expect(screen.getAllByRole("img", { name: copy.fields.sheet.builtInLabel })).toHaveLength(organizations.fields.length);
   expect(screen.getAllByRole("button", { name: new RegExp(`^${move("")}`) })).toHaveLength(3);
   expect(screen.queryByText(copy.terms.value.title.many)).toBeNull();
+});
+
+test("a Note's State, Repeat Day, Pinned and Color are set by the app, so they are not listed as fields", async () => {
+  await renderRows(new QueryClient(), noteType);
+
+  const words = copy.records.notes;
+  expect(names()).toEqual([words.title, words.body, words.reminder, words.repeat]);
 });
 
 test("a row shows its kind, filled count and a quiet column icon", async () => {

@@ -49,6 +49,8 @@ export const terms = {
   quiet: { title: "Quiet", sentence: "quiet" },
   thread: { title: { one: "Thread", many: "Threads" }, sentence: { one: "thread", many: "threads" } },
   notification: { title: { one: "Notification", many: "Notifications" }, sentence: { one: "notification", many: "notifications" } },
+  note: { title: { one: "Note", many: "Notes" }, sentence: { one: "note", many: "notes" } },
+  reminder: { title: { one: "Reminder", many: "Reminders" }, sentence: { one: "reminder", many: "reminders" } },
 
   kind: { title: { one: "Kind", many: "Kinds" }, sentence: { one: "kind", many: "kinds" } },
   notes: { title: "Notes", sentence: "notes" },

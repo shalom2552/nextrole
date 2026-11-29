@@ -49,7 +49,9 @@ function instrument() {
     const path = location.pathname;
     if (path === "/pipeline" || (lists.test(path) && main.querySelector("[data-slot=kanban]"))) return !!main.querySelector("[data-slot=kanban-card], [data-slot=kanban-column]");
     if (lists.test(path)) return !!main.querySelector("[data-slot=stacked-row], [data-slot=table-frame] tbody tr");
+    if (path === "/notes") return !!main.querySelector("[data-note-card]");
     if (/^\/fields\/[^/]+\/[^/]+$/.test(path)) return !!document.querySelector("[role=dialog], [data-slot=side-panel]");
+    if (/^\/notes\/(?!new$)[^/]+$/.test(path)) return !!main.querySelector("[data-slot=record-header]") && !!main.querySelector(".ProseMirror");
     if (record.test(path)) return !!main.querySelector("[data-slot=record-header]") && !!main.querySelector("[data-slot=record-properties]");
     if (path.endsWith("/new")) return !!main.querySelector("[data-slot=record-header]");
     if (/^\/(settings|fields)/.test(path)) return !!main.querySelector("[data-slot=config-page]");
@@ -357,8 +359,9 @@ async function screens() {
   const { bigOrg, app, contact, busyContact } = await picks();
   const listId = (await getJson("/api/option-lists"))[0]?.id;
   const field = (await getJson("/api/custom-fields"))[0];
+  const stickyNote = (await getJson("/api/dashboard")).widgets.find((widget) => widget.kind === "stickyNote")?.options.note;
   const settingsSections = [...readFileSync("/app/apps/web/src/settings/layout.ts", "utf8").matchAll(/id: "([a-z-]+)"/g)].map((m) => `/settings/${m[1]}`);
-  const fieldsSections = ["/fields/organizations", "/fields/contacts", "/fields/applications", "/fields/interactions", "/fields/stages", "/fields/lists", "/fields/colors", "/fields/built-in"];
+  const fieldsSections = ["/fields/organizations", "/fields/contacts", "/fields/applications", "/fields/interactions", "/fields/notes", "/fields/stages", "/fields/lists", "/fields/colors", "/fields/built-in"];
   return [
     { path: "/", label: "/ (startup, Dashboard)" },
     { path: "/calendar" },
@@ -376,6 +379,11 @@ async function screens() {
     { path: "/applications?type=kanban" },
     { path: `/applications/${app.id}`, label: "/applications/:id" },
     { path: "/applications/new" },
+    { path: "/notes" },
+    { path: "/notes?show=notes" },
+    { path: "/notes?show=reminders" },
+    ...(stickyNote ? [{ path: `/notes/${stickyNote}`, label: "/notes/:id (the Sticky Note's, with mentions)" }] : []),
+    { path: "/notes/new" },
     ...settingsSections.map((path) => ({ path })),
     ...fieldsSections.map((path) => ({ path })),
     ...(listId ? [{ path: `/fields/lists/${listId}`, label: "/fields/lists/:id (list sheet)" }] : []),
@@ -757,6 +765,23 @@ if (flowsWanted) {
     act: () => tap(page.locator("a[href='/']").filter({ visible: true }).first()),
     done: readyAt("/"),
   });
+  await flow(session, "switch segment (Notes, All to Reminders)", {
+    setup: () => goto(session, "/notes"),
+    act: () => tap(page.locator("[data-slot=segmented-choice]", { hasText: "Reminders" })),
+    done: settled,
+    watch: "main",
+    settle: true,
+  });
+  await flow(session, "type in search (Notes, 'offer')", {
+    setup: async () => {
+      await goto(session, "/notes");
+      await page.getByRole("textbox", { name: "Search" }).click();
+    },
+    act: () => page.keyboard.type("offer", { delay: 150 }),
+    done: settled,
+    watch: "main",
+    settle: true,
+  });
   await flow(session, "Fields & lists (Organizations > Applications tab)", {
     setup: () => goto(session, "/fields/organizations"),
     act: () => tap(page.locator("main a[href='/fields/applications']").first()),
@@ -851,23 +876,24 @@ if (probesWanted) {
           check();
         }),
     );
-  const scroll = async (selector, distance) => {
-    const target = await page.evaluate((selector) => {
+  const scroll = async (selector, distance, wholePage = false) => {
+    const target = await page.evaluate(([selector, wholePage]) => {
       const root = document.querySelector(selector);
       if (!root) throw new Error(`nothing matches ${selector}`);
       const room = (el) => el.scrollHeight - el.clientHeight - el.scrollTop;
       const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && room(el) > 10;
-      const el = [root, ...root.querySelectorAll("*")].filter(scrolls).sort((a, b) => room(b) - room(a))[0] ?? document.scrollingElement;
+      const el = (!wholePage && [root, ...root.querySelectorAll("*")].filter(scrolls).sort((a, b) => room(b) - room(a))[0]) || document.scrollingElement;
       window.__perfScroller = el;
       const box = (el === document.scrollingElement ? root : el).getBoundingClientRect();
       const [left, right, top, bottom] = [Math.max(box.left, 0), Math.min(box.right, innerWidth), Math.max(box.top, 0), Math.min(box.bottom, innerHeight)];
       return { x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), top: Math.round(top), bottom: Math.round(bottom), room: room(el), from: el.scrollTop };
-    }, selector);
+    }, [selector, wholePage]);
     const wanted = Math.min(distance, target.room);
     if (desktop) {
       await net.cdp.send("Input.synthesizeScrollGesture", { x: target.x, y: target.y, yDistance: -wanted, speed: 1500, gestureSourceType: "mouse" });
     } else {
       const length = Math.min(600, target.bottom - target.top - 40);
+      if (length < 100) throw new Error(`${selector} shows only ${target.bottom - target.top} px to swipe in`);
       for (let swiped = 0; swiped < wanted; swiped += length) {
         const start = target.bottom - 20;
         await net.cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: target.x, y: start }] });
@@ -1012,13 +1038,20 @@ if (probesWanted) {
       await calm();
     },
   });
+  await probe(session, "list: scroll (Notes cards)", {
+    setup: async () => {
+      await at("/notes");
+      await top("main");
+    },
+    act: () => scroll("main", 6000),
+  });
   await probe(session, "dashboard: scroll", {
     skip: desktop ? "nothing to scroll" : null,
     setup: async () => {
       await at("/");
       await top("main");
     },
-    act: () => scroll("main", 3000),
+    act: () => scroll("main", 3000, true),
   });
   await session.close();
 }

@@ -2,17 +2,21 @@ import {
   contactType,
   copy,
   dayMs,
+  dayOf,
   emptyEntityValues,
   type EntityRecord,
   interactionType,
+  nextReminder,
+  noteType,
   type Notification,
   type NotificationList,
   optionLists,
 } from "@nextrole/shared";
 import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { browserTimeZone } from "../api/client";
 import { createQueryClient } from "../api/query-client";
 import { api, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
@@ -162,7 +166,7 @@ const interaction = (n: number, values: EntityRecord["values"], updatedAt: strin
 function serveRecords(records: Record<string, EntityRecord[]>, settings: Record<string, unknown> = {}) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   serve({
-    records: { contacts: [], organizations: [], applications: [], interactions: [], ...records },
+    records: { contacts: [], organizations: [], applications: [], interactions: [], notes: [], ...records },
     fallback: fakeViewsApi([], lists.fetch).fetch,
     lists: lists.lists,
     settings: { notifyDigest: false, ...settings },
@@ -210,6 +214,84 @@ test("a planned Interaction shows before it starts, then asks whether it happene
   fireEvent.click(within(panel).getByRole("link", { name: named(words.planned.happened(meetingName)) }));
 
   expect(await screen.findByRole("heading", { level: 1, name: meetingName })).toBeDefined();
+});
+
+test("a Note's reminder shows when due with the Note's title and how overdue it is, opens the Note, and a done one does not show", async () => {
+  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+  const dueAt = new Date(Date.now() - 2 * dayMs).toISOString();
+  const cv = note(20, "Update CV", { reminder: { at: dueAt, timed: false } });
+  const sent = note(21, "Send the portfolio", { reminder: { at: dueAt, timed: false }, state: "done" });
+  const later = note(22, "Plan the week", { reminder: { at: new Date(Date.now() + dayMs).toISOString(), timed: true } });
+  serveRecords({ notes: [cv, sent, later] });
+  const panel = await openInboxOnContacts(1);
+
+  const row = rowOf(panel, "Update CV");
+  expect(within(row).getByText(words.reminderDue.kind)).toBeDefined();
+  expect(within(row).getByText(words.followUpDue.overdue(2))).toBeDefined();
+  expect(within(panel).queryByText("Send the portfolio")).toBeNull();
+  expect(within(panel).queryByText("Plan the week")).toBeNull();
+  fireEvent.click(within(panel).getByRole("link", { name: named("Update CV") }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Update CV" })).toBeDefined();
+});
+
+test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a repeating one moves to its next date, each row leaves, and focus goes to the next row's Done", async () => {
+  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+  const dueAt = new Date(Date.now() - 2 * dayMs).toISOString();
+  const cv = note(20, "Update CV", { reminder: { at: dueAt, timed: false } });
+  const review = note(21, "Weekly review", { reminder: { at: dueAt, timed: true }, repeat: "weekly" });
+  serveRecords({ notes: [cv, review] });
+  const panel = await openInboxOnContacts(2);
+  const done = copy.records.notes.markDone;
+
+  expect(within(rowOf(panel, "Update CV")).getByRole("button", { name: words.dismiss })).toBeDefined();
+  const first = within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") });
+  act(() => first.focus());
+  fireEvent.click(first);
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));
+  await waitFor(() => expect(within(panel).queryByText("Update CV")).toBeNull());
+  expect(document.activeElement).toBe(within(rowOf(panel, "Weekly review")).getByRole("button", { name: done.label("Weekly review") }));
+  const toast = (await screen.findByText(done.done("Update CV"))).closest("[data-sonner-toast]") as HTMLElement;
+  expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
+
+  fireEvent.click(within(rowOf(panel, "Weekly review")).getByRole("button", { name: done.label("Weekly review") }));
+  const next = nextReminder({ at: dueAt, timed: true }, { repeat: "weekly", repeatDay: null, weekdays: [] }, dayOf(new Date()), browserTimeZone());
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${review.id}`, body: { ...next, state: "open" } }));
+  await waitFor(() => expect(within(panel).queryByText("Weekly review")).toBeNull());
+});
+
+test("a failed Done on a Note's row shows one error, and the row and the focus on its Done stay", async () => {
+  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+  const cv = note(20, "Update CV", { reminder: { at: new Date(Date.now() - 2 * dayMs).toISOString(), timed: false } });
+  serveRecords({ notes: [cv] });
+  const served = api.fetch.getMockImplementation();
+  api.fetch.mockImplementation(async (url: string, init?: RequestInit) =>
+    init?.method === "PATCH" && url.startsWith("/api/entities/notes/") ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : (served?.(url, init) as Promise<Response>),
+  );
+  const panel = await openInboxOnContacts(1);
+  const done = copy.records.notes.markDone;
+  const button = within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") });
+  act(() => button.focus());
+  fireEvent.click(button);
+
+  const errors = () => [...document.querySelectorAll("[data-sonner-toast]")].filter((toast) => toast.textContent?.includes(done.error));
+  await waitFor(() => expect(errors()).toHaveLength(1));
+  expect(within(panel).getByText("Update CV")).toBeDefined();
+  expect(document.activeElement).toBe(within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") }));
+});
+
+test("a Note's row toggles read and unread like any other", async () => {
+  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+  serveRecords({ notes: [note(20, "Update CV", { reminder: { at: new Date(Date.now() - 2 * dayMs).toISOString(), timed: false } })] });
+  const panel = await openInboxOnContacts(1);
+
+  fireEvent.click(within(rowOf(panel, "Update CV")).getByRole("button", { name: words.markRead }));
+  expect(await within(rowOf(panel, "Update CV")).findByRole("button", { name: words.markUnread })).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: expect.stringContaining("reminderDue:") }], read: true });
+
+  fireEvent.click(within(rowOf(panel, "Update CV")).getByRole("button", { name: words.markUnread }));
+  expect(await within(rowOf(panel, "Update CV")).findByRole("button", { name: words.markRead })).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ read: false });
 });
 
 const rowOf = (panel: HTMLElement, title: string) => within(panel).getByText(title).closest('[data-slot="notification-row"]') as HTMLElement;
@@ -288,6 +370,31 @@ test("Dismiss takes the row out at once with Undo, and Undo brings it back as re
   expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: expect.stringContaining("followUpDue:contacts:") }], dismissed: false });
   expect(within(rowOf(panel, lena)).getByRole("button", { name: words.markUnread })).toBeDefined();
   expect(within(panel).getByRole("radio", { name: words.unreadTab(2) })).toBeDefined();
+});
+
+test("It Happened takes the row out with a toast that says it happened, and its Undo brings the row back with focus on it", async () => {
+  const lena = contact(1, "Lena Hartmann");
+  const earlier = new Date(Date.now() - 2 * dayMs).toISOString();
+  const passed = interaction(11, { occurredAt: new Date(Date.now() - hourMs).toISOString(), contacts: [lena.id], kind: "meeting" }, earlier);
+  serveRecords({ contacts: [lena], interactions: [passed] });
+  const panel = await openInboxOnContacts(1);
+  const meetingName = copy.records.interactions.name("meeting", "outgoing", ["Lena Hartmann"]);
+  const asked = words.planned.happened(meetingName);
+  await within(panel).findByText(asked);
+
+  const happened = within(rowOf(panel, asked)).getByRole("button", { name: words.itHappened });
+  happened.focus();
+  fireEvent.click(happened);
+
+  await waitFor(() => expect(within(panel).queryByText(asked)).toBeNull());
+  const toast = await screen.findByText(words.planned.markedHappened(meetingName));
+  const undo = within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button });
+  undo.focus();
+  fireEvent.click(undo);
+
+  expect(await within(panel).findByText(asked)).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: `planned:${passed.id}` }], dismissed: false });
+  await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole("link", { name: named(asked) })));
 });
 
 test("after the last row of a list leaves, focus goes to the row before it, then to the tabs", async () => {
@@ -488,7 +595,7 @@ test("on a phone a row is laid out stacked with Dismiss over its read toggle, an
   expect(actionOrder(rowOf(sheet, lena))).toEqual([words.dismiss, words.markRead]);
   expect(rowOf(sheet, words.digest.title).querySelector('[data-slot="notification-detail"]')?.classList.contains("line-clamp-2")).toBe(true);
   expect(rowOf(sheet, words.digest.title).querySelector('[data-slot="notification-kind"]')?.textContent).toBe(words.digest.kind);
-  expect(within(sheet).getByRole("link", { name: words.reminderSettings })).toBeDefined();
+  expect(within(sheet).getByRole("link", { name: words.notificationSettings })).toBeDefined();
 
   fireEvent.click(within(sheet).getByRole("link", { name: named(words.digest.title) }));
 

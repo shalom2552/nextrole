@@ -1,15 +1,21 @@
 import {
   copy,
+  type DayTime,
   dayOf,
   localInstant,
   type DeclaredFieldKind,
+  type EntityValues,
   type FieldOfKind,
+  formatWeekdayOf,
   type FollowUp,
   fixedValuesOf,
   isRecord,
   isSalaryPeriod,
+  paletteList,
   parseFieldValue,
+  readDayTime,
   readFollowUp,
+  readWeekdays,
   type RelatedRecord,
   type RichTextDoc,
   type SalaryPeriod,
@@ -28,11 +34,12 @@ import { cn } from "@/lib/utils";
 import { DateBox } from "../../components/DateBox";
 import { IconButton } from "../../components/IconButton";
 import { LineInput } from "../../components/LineInput";
-import { SegmentedControl } from "../../components/SegmentedControl";
+import { SegmentedControl, SegmentedToggles } from "../../components/SegmentedControl";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { inputName, nativeInput } from "../../components/native-input";
 import { useListDefinition } from "../../option-lists/api";
 import { OptionPicker } from "../../option-lists/OptionPicker";
+import { PaletteSelect } from "../../option-lists/PalettePicker";
 import { formatDay, formatInstant, formatTime } from "./day";
 import { bareUrl, contactHref, linkText } from "./href";
 
@@ -49,6 +56,8 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
   inPlace?: boolean;
   recordId?: string;
   related?: Record<string, RelatedRecord>;
+  values?: EntityValues;
+  tint?: string;
   onChange: (value: unknown) => void;
   onCommit?: (value: unknown) => Promise<boolean>;
 }
@@ -89,10 +98,11 @@ export function LongTextControl({ id, name, value, invalid, placeholder, describ
   );
 }
 
-export function RichTextControl({ field, value, invalid, describedBy, placeholder, inPlace, recordId, onChange }: FieldControlProps<"richText">) {
+export function RichTextControl({ field, value, invalid, describedBy, placeholder, inPlace, recordId, tint, onChange }: FieldControlProps<"richText">) {
   return (
     <RichTextEditor
       label={field.label}
+      tint={tint}
       invalid={invalid}
       describedBy={describedBy}
       value={(value as RichTextDoc | null) ?? null}
@@ -243,16 +253,17 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
       onLeave?.();
     },
   };
-  const words = inPlace && !focused && shown !== "" && !invalid ? (field.time ? formatInstant(String(value)) : formatDay(shown)) : null;
+  const text = inPlace && shown !== "" && !invalid ? (field.time ? formatInstant(String(value)) : formatDay(shown)) : null;
+  const words = focused ? null : text;
   function clear() {
     void (onCommit ?? onChange)(null);
     input.current?.focus();
   }
   return (
     <DateBox clearable={!required} worded={words !== null}>
-      {words !== null && (
-        <span data-slot="date-words" data-date-words="" aria-hidden className="pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate">
-          {words}
+      {text !== null && (
+        <span data-slot="date-words" data-date-words="" aria-hidden className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", focused && "invisible")}>
+          {text}
         </span>
       )}
       {field.time ? (
@@ -290,18 +301,23 @@ export function placed(day: string, time: string | null): string {
   return localInstant(day, hours, minutes).toISOString();
 }
 
-export function FollowUpControl({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: FieldControlProps<"followUp">) {
-  const followUp = readFollowUp(value);
+type DayTimeBoxesProps = Omit<FieldControlProps<"dayTime" | "followUp">, "value" | "onChange" | "onCommit"> & {
+  value: DayTime | null;
+  onChange: (value: DayTime | null) => void;
+  onCommit?: (value: DayTime | null) => Promise<boolean>;
+};
+
+function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: DayTimeBoxesProps) {
   const timeInput = useRef<HTMLInputElement>(null);
   const [timeFocused, setTimeFocused] = useState(false);
   const [dayTyped, setDayTyped] = useState(false);
-  const day = followUp && dayOf(new Date(followUp.at));
-  const time = followUp?.timed ? clockOf(followUp.at) : null;
-  const timeLabel = copy.fields.followUp.timeLabel(field.label);
-  const onDay = (next: unknown): FollowUp | null =>
-    typeof next === "string" ? { at: placed(next, time), timed: time !== null, note: followUp?.note ?? null } : null;
-  const onTime = (next: string | null): FollowUp | null => (followUp && day ? { ...followUp, at: placed(day, next), timed: next !== null } : null);
-  const timeWords = timeFocused ? null : time === null ? copy.records.fields.timePlaceholder : inPlace && followUp ? formatTime(followUp.at) : null;
+  const day = value && dayOf(new Date(value.at));
+  const time = value?.timed ? clockOf(value.at) : null;
+  const timeLabel = copy.fields.dayTime.timeLabel(field.label);
+  const onDay = (next: unknown): DayTime | null => (typeof next === "string" ? { at: placed(next, time), timed: time !== null } : null);
+  const onTime = (next: string | null): DayTime | null => (value && day ? { at: placed(day, next), timed: next !== null } : null);
+  const timeText = time === null ? copy.records.fields.timePlaceholder : inPlace && value ? formatTime(value.at) : null;
+  const timeWords = timeFocused ? null : timeText;
 
   function clearTime() {
     void (onCommit ?? onChange)(onTime(null));
@@ -309,7 +325,7 @@ export function FollowUpControl({ id, name, field, value, invalid, describedBy, 
   }
 
   return (
-    <>
+    <div data-slot="day-time">
       <DateControl
         id={id}
         name={name}
@@ -319,8 +335,8 @@ export function FollowUpControl({ id, name, field, value, invalid, describedBy, 
         describedBy={describedBy}
         inPlace={inPlace}
         onChange={(next) => {
-          setDayTyped(next === null && followUp !== null);
-          if (next !== null || followUp === null) onChange(onDay(next));
+          setDayTyped(next === null && value !== null);
+          if (next !== null || value === null) onChange(onDay(next));
         }}
         onCommit={async (next) => {
           setDayTyped(false);
@@ -330,45 +346,70 @@ export function FollowUpControl({ id, name, field, value, invalid, describedBy, 
         }}
         onLeave={() => setDayTyped(false)}
       />
-      {followUp && day && (
-        <>
-          <DateBox time clearable worded={timeWords !== null}>
-            {timeWords !== null && (
-              <span
-                data-slot="date-words"
-                data-date-words=""
-                aria-hidden
-                className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", time === null && "text-faint")}
-              >
-                {timeWords}
-              </span>
-            )}
-            <Input
-              ref={timeInput}
-              name={inputName(name, "time")}
-              type="time"
-              className="w-input-date"
-              value={time ?? ""}
-              aria-label={timeLabel}
-              aria-describedby={describedBy}
-              onFocus={() => setTimeFocused(true)}
-              onBlur={() => setTimeFocused(false)}
-              onChange={(event) => onChange(onTime(fromText(event.target.value)))}
-            />
-            {time !== null && (
-              <IconButton label={copy.records.fields.clear(timeLabel)} tooltip={copy.common.clear} icon={XIcon} className="absolute" onClick={clearTime} />
-            )}
-          </DateBox>
-          <LineInput
-            name={inputName(name, "note")}
-            {...nativeInput.text}
-            value={followUp.note ?? ""}
-            placeholder={copy.records.fields.notePlaceholder}
-            aria-label={copy.fields.followUp.noteLabel(field.label)}
+      {value && day && (
+        <DateBox time clearable={time !== null} worded={timeWords !== null}>
+          {timeText !== null && (
+            <span
+              data-slot="date-words"
+              data-date-words=""
+              aria-hidden
+              className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", time === null && "text-faint", timeFocused && "invisible")}
+            >
+              {timeText}
+            </span>
+          )}
+          <Input
+            ref={timeInput}
+            name={inputName(name, "time")}
+            type="time"
+            className="w-input-date"
+            value={time ?? ""}
+            aria-label={timeLabel}
             aria-describedby={describedBy}
-            onChange={(event) => onChange({ ...followUp, note: fromText(event.target.value) })}
+            onFocus={() => setTimeFocused(true)}
+            onBlur={() => setTimeFocused(false)}
+            onChange={(event) => onChange(onTime(fromText(event.target.value)))}
           />
-        </>
+          {time !== null && (
+            <IconButton label={copy.records.fields.clear(timeLabel)} tooltip={copy.common.clear} icon={XIcon} className="absolute" onClick={clearTime} />
+          )}
+        </DateBox>
+      )}
+    </div>
+  );
+}
+
+export function DayTimeControl(props: FieldControlProps<"dayTime">) {
+  return <DayTimeBoxes {...props} value={readDayTime(props.value)} />;
+}
+
+export function FollowUpControl({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: FieldControlProps<"followUp">) {
+  const followUp = readFollowUp(value);
+  const withNote = (next: DayTime | null): FollowUp | null => next && { ...next, note: followUp?.note ?? null };
+
+  return (
+    <>
+      <DayTimeBoxes
+        id={id}
+        name={name}
+        field={field}
+        value={followUp}
+        invalid={invalid}
+        describedBy={describedBy}
+        inPlace={inPlace}
+        onChange={(next) => onChange(withNote(next))}
+        onCommit={onCommit && ((next) => onCommit(withNote(next)))}
+      />
+      {followUp && (
+        <LineInput
+          name={inputName(name, "note")}
+          {...nativeInput.text}
+          value={followUp.note ?? ""}
+          placeholder={copy.records.fields.notePlaceholder}
+          aria-label={copy.fields.followUp.noteLabel(field.label)}
+          aria-describedby={describedBy}
+          onChange={(event) => onChange({ ...followUp, note: fromText(event.target.value) })}
+        />
       )}
     </>
   );
@@ -384,6 +425,32 @@ export function FixedOptionControl({ id, field, value, invalid, describedBy, onC
       invalid={invalid}
       describedBy={describedBy}
       onChange={onChange}
+    />
+  );
+}
+
+const weekdayOptions = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ value: String(day), label: formatWeekdayOf(day, "long"), short: formatWeekdayOf(day, "narrow") }));
+
+function ownWeekday(value: unknown): number | null {
+  const at = readDayTime(value)?.at;
+  return at === undefined ? null : new Date(at).getDay();
+}
+
+export function WeekdaysControl({ id, field, value, values, invalid, describedBy, onChange }: FieldControlProps<"weekdays">) {
+  const picked = readWeekdays(value);
+  const own = ownWeekday(values?.[field.dayOf]);
+  const shown = picked.length > 0 || own === null ? picked : [own];
+  return (
+    <SegmentedToggles
+      id={id}
+      label={field.label}
+      options={weekdayOptions}
+      value={shown.map(String)}
+      invalid={invalid}
+      describedBy={describedBy}
+      onChange={(next) => {
+        if (next.length > 0) onChange(next.map(Number).toSorted((a, b) => a - b));
+      }}
     />
   );
 }
@@ -483,7 +550,14 @@ export function PhoneControl(props: FieldControlProps<"phone">) {
   return <ContactInput {...props} native={nativeInput.phone} icon={PhoneIcon} linkName={(_, number) => copy.records.fields.callLink(number)} linkTooltip={copy.records.fields.callLinkTooltip} />;
 }
 
-export function SingleOptionControl({ id, field, value, placeholder, describedBy, required, onChange }: FieldControlProps<"singleOption">) {
+export function SingleOptionControl(props: FieldControlProps<"singleOption">) {
+  const { id, field, value, describedBy, onChange } = props;
+  if (field.list === paletteList.slug)
+    return <PaletteSelect id={id} label={field.label} value={typeof value === "string" ? value : null} describedBy={describedBy} onChange={onChange} />;
+  return <OptionControl {...props} />;
+}
+
+function OptionControl({ id, field, value, placeholder, describedBy, required, onChange }: FieldControlProps<"singleOption">) {
   const definition = useListDefinition(field.list);
   return (
     <OptionPicker

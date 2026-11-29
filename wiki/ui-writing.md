@@ -30,7 +30,7 @@ Apple's interface voice: short, plain and calm, saying what happened. (user)
 | Role | Pattern | Example |
 | --- | --- | --- |
 | Description | What it is for or what changing it does; left out when the title says enough | The link may be old or mistyped. |
-| Placeholder | A format example; "None" on an optional picker, "Choose" on a required one | name@example.com |
+| Placeholder | A format example; a short prompt in an empty rich-text box; "None" on an optional picker, "Choose" on a required one | name@example.com |
 | Empty state | Title "No <Things>", one sentence on how they get here, the button that adds | No Applications |
 | Field error | What is wrong and the fix, led by the label | Priority must be a number from 1 to 10. |
 | Failed action | "Couldn’t <verb pressed> <thing>." then the server's reason | Couldn’t delete “Remote”. |

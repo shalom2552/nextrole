@@ -1,4 +1,12 @@
 import {
+  holdsDayTime,
+  noteText,
+  type NoteChoices,
+  noteChoicesMax,
+  noteChoicesShown,
+  notePreviewOf,
+  pinnedFirst,
+  type ReminderState,
   applicationStageField,
   appliedAt,
   applicationAppliedField,
@@ -26,6 +34,7 @@ import {
   leavesNoneOf,
   linkRuleErrors,
   parseEntityValues,
+  withImplied,
   startingValue,
   emptyEntityValues,
   entityTitle,
@@ -39,12 +48,19 @@ import {
   relatedRecord,
   applicationType,
   interactionType,
+  isDoneReminder,
   isRequiredField,
+  noteType,
+  readDayTime,
+  readNoteColor,
+  readRepeatDay,
+  readWeekdays,
+  type Repeat,
   parseStageHistoryEntry,
   type StageHistoryEntry,
   type ClearedFollowUp,
   clearsFollowUp,
-  followUpAt,
+  dayTimeAt,
   followUpField,
   hasHappened,
   settingDefinitions,
@@ -61,6 +77,8 @@ import {
   sameNotification,
   readFollowUp,
   type RecentInteractions,
+  type RemindersCut,
+  remindersPath,
   showMax,
   stageOf,
   happensAt,
@@ -88,6 +106,7 @@ import { dashboardPath } from "../dashboard/api";
 import { type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
 import { profilePath } from "../profile/api";
 import { newestFirst as newestInteractionFirst, recentInteractionsPath, waitingPath } from "../interactions/api";
+import { noteChoicesPath } from "../notes/api";
 import { testId } from "../option-lists/fake-api";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -154,7 +173,7 @@ function threadOf(world: RecordsAndLists, slug: string, id: string, leaveOut?: s
 }
 
 function waitingFactsIn(world: RecordsAndLists, slug: string, record: EntityRecord, now: Date): WaitingFacts {
-  const at = followUpAt(record.values[followUpField.key]);
+  const at = dayTimeAt(record.values[followUpField.key]);
   const quietDays = world.settings.quietDays;
   return {
     now,
@@ -187,7 +206,7 @@ function clearFollowUps(world: RecordsAndLists, interaction: EntityRecord): Clea
     const cleared = (world.records[slug] ?? []).filter(
       (record) =>
         ids.includes(record.id) &&
-        followUpAt(record.values[followUpField.key]) !== null &&
+        dayTimeAt(record.values[followUpField.key]) !== null &&
         clearsFollowUp(String(interaction.values.occurredAt), now, lastContactIn(world, slug, record.id, interaction.id)),
     );
     const updatedAt = new Date().toISOString();
@@ -242,8 +261,8 @@ function refusedOrSent(type: EntityType, body: unknown, mode: "create" | "update
   const builtIn = Object.fromEntries(Object.entries(sent).filter(([key]) => type.fields.some((field) => field.key === key)));
   const result = parseEntityValues(type, builtIn, mode);
   if (!result.ok) return Response.json({ message: result.message, errors: result.errors }, { status: 400 });
-  const followUps = type.fields.filter((field) => field.kind === "followUp" && Object.hasOwn(builtIn, field.key));
-  return { ...sent, ...Object.fromEntries(followUps.map((field) => [field.key, result.value[field.key]])) };
+  const parsed = type.fields.filter((field) => holdsDayTime(field) && Object.hasOwn(builtIn, field.key));
+  return withImplied(type, { ...sent, ...Object.fromEntries(parsed.map((field) => [field.key, result.value[field.key]])) });
 }
 
 async function startingValues(type: EntityType, lists: Fetch): Promise<EntityRecord["values"]> {
@@ -301,6 +320,8 @@ export function fakeEntitiesApi({
     if (url === profilePath) return Response.json(emptyProfile);
     if (url === waitingPath) return Response.json(waitingRows(notificationFactsIn(api, new Date()).waiting));
     if (url === recentInteractionsPath) return recentInteractionsRoute(api);
+    if (url === remindersPath) return remindersRoute(api);
+    if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === followUpsPath && init?.method === "PATCH") {
       const body = JSON.parse(String(init.body));
@@ -360,7 +381,7 @@ export function fakeEntitiesApi({
     if (method === "PATCH") {
       const sent = refusedOrSent(type, body, "update");
       if (sent instanceof Response) return sent;
-      const updated = { ...record, values: settled(api, type, { ...record.values, ...sent }) };
+      const updated = { ...record, updatedAt: new Date().toISOString(), values: settled(api, type, { ...record.values, ...sent }) };
       const refused = unlinked(type, updated.values, sent);
       if (refused) return refused;
       noteStage(api, type, record, body, () => nextId++);
@@ -398,6 +419,11 @@ function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFac
       next,
     },
     planned: interactions.map((record) => ({ id: record.id, name: titleIn(world, interactionType, record), occurredAt: String(record.values.occurredAt), updatedAt: record.updatedAt })),
+    reminders: (world.records[noteType.slug] ?? []).flatMap((record) => {
+      const when = readDayTime(record.values.reminder);
+      if (!when || isDoneReminder(record.values)) return [];
+      return [{ id: record.id, title: titleIn(world, noteType, record), ...when, repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat, repeatDay: readRepeatDay(record.values.repeatDay), weekdays: readWeekdays(record.values.weekdays) }];
+    }),
   };
 }
 
@@ -490,6 +516,30 @@ function stageCountsRoute(world: RecordsAndLists): Response {
   const { next } = waitingNotices(applications.map(({ input }) => input));
   const counts = countByStage(applications.map(({ record, input }) => ({ stage: stageOf(record.values), waiting: waitingState(input.facts) })));
   return Response.json({ counts, next } satisfies StageCounts);
+}
+
+function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Response {
+  const term = (params.get("search") ?? "").trim().toLowerCase();
+  const limit = Math.min(Number(params.get("limit") ?? noteChoicesShown), noteChoicesMax);
+  const texts = (world.records.notes ?? []).map((record) => ({ record, text: noteText(record.values.body) }));
+  const found = texts
+    .filter(({ record, text }) => term === "" || `${record.values.title}\n${text}`.toLowerCase().includes(term))
+    .toSorted((a, b) => pinnedFirst(a.record.values, b.record.values) || b.record.updatedAt.localeCompare(a.record.updatedAt) || b.record.id.localeCompare(a.record.id));
+  const notes = found.slice(0, limit).map(({ record, text }) => ({
+    id: record.id,
+    title: String(record.values.title),
+    preview: notePreviewOf(text),
+    reminder: readDayTime(record.values.reminder),
+    repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat,
+    state: (record.values.state ?? ("open" satisfies ReminderState)) as ReminderState,
+    color: readNoteColor(record.values.color),
+  }));
+  return Response.json({ notes, total: found.length } satisfies NoteChoices);
+}
+
+function remindersRoute(world: RecordsAndLists): Response {
+  const open = notificationFactsIn(world, new Date()).reminders.toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+  return Response.json({ reminders: open.slice(0, showMax), total: open.length } satisfies RemindersCut);
 }
 
 function recentInteractionsRoute(world: RecordsAndLists): Response {

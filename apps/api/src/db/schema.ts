@@ -33,6 +33,8 @@ export const applications = apiEntityParts.applications.table;
 
 export const interactions = apiEntityParts.interactions.table;
 
+export const notes = apiEntityParts.notes.table;
+
 export const interactionsContactsLinks = apiEntityParts.interactions.relationLink("contacts");
 
 export const interactionsApplicationsLinks = apiEntityParts.interactions.relationLink("applications");

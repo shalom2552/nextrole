@@ -147,7 +147,7 @@ test("clearing a date in place saves at once", async () => {
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ key: "applied" }), null);
 });
 
-test("a date in place reads in words at rest, as lists show it, and its box takes over once focused", () => {
+test("a date in place reads in words at rest, as lists show it, and its box takes over once focused, the words kept unseen so the box keeps its width", () => {
   render(
     <TooltipProvider>
       <EntityInlineField type={{ slug: "jobs" } as EntityType} id="applied" field={applied} value="2026-11-01" onSave={saved} />
@@ -156,13 +156,14 @@ test("a date in place reads in words at rest, as lists show it, and its box take
     { wrapper: WithQueries },
   );
   const day = document.getElementById("applied") as HTMLInputElement;
-  const words = () => [...document.querySelectorAll("[data-slot=date-words]")].map((span) => span.textContent);
+  const words = () => [...document.querySelectorAll("[data-worded] > [data-slot=date-words]")].map((span) => span.textContent);
   expect(words()).toEqual([formatDay("2026-11-01"), formatInstant("2026-11-01T09:30:00.000Z")]);
   expect(day.value).toBe("2026-11-01");
 
   fireEvent.focus(day);
 
   expect(words()).toEqual([formatInstant("2026-11-01T09:30:00.000Z")]);
+  expect(day.parentElement?.querySelector("[data-slot=date-words]")?.className).toContain("invisible");
   fireEvent.blur(day);
   expect(words()).toHaveLength(2);
 });

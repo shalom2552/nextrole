@@ -23,7 +23,8 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 - Rejected: free placement (react-grid-layout), because it adds a dependency with fixed row heights, its own drag and weak keyboard support.
 
 ## D84 Dashboard Widgets read the records through their own cut routes, not the bell's list
-- Why: a Widget lists what the records say, like the Waiting views, so dismissing a reminder in the bell does not hide its row.
+- Why: a Widget lists what the records say, like the Waiting views, so dismissing a Follow-Up or Reminder in the bell does not hide its row.
+- The Reminders Widget lists every open Reminder, due ones first, then the ones ahead, from `GET /api/reminders`; Choose a Note reads `GET /api/notes/choices`.
 - Each route answers a fixed, cut amount with totals: the full waiting list was 362 KB decoded at the L speed seed, the cut 9 KB (as of 2026-11-27).
 - Rejected: reading the bell's list, because a dismiss would hide a row the record still has.
 - Rejected: the web reading full lists and cutting them, because bytes on `/` then grow with the records (wiki `engineering` "Speed").
@@ -36,7 +37,12 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 - Rejected: a second, database-side copy of the list function now, because two copies drift; moving it to the database is #101.
 
 ## D86 A Widget row acts on every member of its thread in one write and one undo step; due rows of one thread with equal Follow-Ups are one row
-- Why: a reminder set from a merged row came back as two Follow-Ups Due rows, cleared by two Dones (#100).
+- Why: a Follow-Up set from a merged row came back as two Follow-Ups Due rows, cleared by two Dones (#100).
 - The merge runs on the server in `sharedThreads`, so the cut and totals count rows as drawn; the bell keeps one item per record.
 - Rejected: writing only the opened record, because the other member then shows as a row of its own.
 - Rejected: merging due rows on the web, because the cut and totals would count records, not rows.
+
+## D89 A Sticky Note shows one Note from the Notes page and holds no text of its own
+- Why: the user wanted the Widget to show a Note from the page, edited in either place, with @ mentions, which its own text lacked (2026-11-29). (user)
+- Its only option is a Note id; its tint is the Note's own color. The api drops any other key sent, so the old text, title and color cannot return.
+- Rejected: keeping the Widget's own text beside Notes, because the user wanted no old code left behind. (user)

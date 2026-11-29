@@ -1,6 +1,6 @@
 import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
-import { copy, type EntityType, type FieldDefinition, type CustomFieldDefinition } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, type EntityType, type FieldDefinition, managedFields } from "@nextrole/shared";
 import { ChevronRightIcon, Columns3Icon, GalleryVerticalEndIcon, LockIcon } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { IconMark } from "../components/IconMark";
@@ -53,7 +53,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
     if (gone < 0) return;
     const place = () => {
       const rows = root.current?.querySelectorAll<HTMLElement>("li > button") ?? [];
-      rows[Math.min(type.fields.length + gone, rows.length - 1)]?.focus({ preventScroll: true });
+      rows[Math.min(managedFields(type).length + gone, rows.length - 1)]?.focus({ preventScroll: true });
     };
     if (focusLost(document.activeElement)) {
       place();
@@ -98,7 +98,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
     <>
       <div ref={root} className={grid}>
         <ul className="col-span-full grid grid-cols-subgrid">
-          {type.fields.map((field) => (
+          {managedFields(type).map((field) => (
             <li key={field.key} aria-current={field.key === selected || undefined} className={row}>
               <OpenButton label={field.label} kind={builtInKindText(field)} mark={<IconMark label={copy.fields.sheet.builtInLabel} tip={copy.fields.sheet.builtInField} icon={LockIcon} className="relative z-10 size-option-handle" />} onClick={() => onOpen(field)}>
                 {blank}

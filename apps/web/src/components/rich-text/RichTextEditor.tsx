@@ -21,8 +21,8 @@ interface RichTextEditorProps {
   recordId?: string;
   invalid?: boolean;
   describedBy?: string;
-  mentions?: boolean;
   capped?: boolean;
+  tint?: string;
 }
 
 function contentAttributes(label: string, invalid: boolean, describedBy: string | undefined, focused: boolean): Record<string, string> {
@@ -43,9 +43,9 @@ const saveKey = Extension.create({
   addKeyboardShortcuts: () => ({ "Mod-Enter": () => true }),
 });
 
-function webExtensions(recordId: () => string | undefined, mentions: boolean) {
+function webExtensions(recordId: () => string | undefined) {
   return richTextExtensions.map((extension) =>
-    mentions && extension.name === "mention"
+    extension.name === "mention"
       ? (extension as typeof Mention)
           .extend({
             addNodeView() {
@@ -57,7 +57,7 @@ function webExtensions(recordId: () => string | undefined, mentions: boolean) {
   );
 }
 
-export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, mentions = true, capped = false }: RichTextEditorProps) {
+export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, capped = false, tint }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const recordIdRef = useRef(recordId);
@@ -65,7 +65,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   const [focused, setFocused] = useState(false);
 
   const editor = useEditor({
-    extensions: [...webExtensions(() => recordIdRef.current, mentions), saveKey, Placeholder.configure({ placeholder })],
+    extensions: [...webExtensions(() => recordIdRef.current), saveKey, Placeholder.configure({ placeholder })],
     content: value,
     editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused) },
     onFocus: () => setFocused(true),
@@ -78,7 +78,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   }, [editor, value]);
 
   return (
-    <RichTextFrame className={cn("transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive", className)}>
+    <RichTextFrame tint={tint} className={cn("transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive", className)}>
       <RichTextToolbar editor={editor} />
       {capped ? <CappedContent editor={editor} /> : <EditorContent editor={editor} />}
     </RichTextFrame>

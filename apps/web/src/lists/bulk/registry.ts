@@ -20,6 +20,7 @@ const bulkActions: EntityParts<readonly BulkAction[]> = {
   contacts: [],
   applications: [moveToStage],
   interactions: [],
+  notes: [],
 };
 
 const commonBulkActions: readonly BulkAction[] = [setField, deleteAction];

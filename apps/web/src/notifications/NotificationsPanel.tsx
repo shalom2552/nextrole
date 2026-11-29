@@ -1,10 +1,11 @@
 import { copy, type Notification, type NotificationList, type NotificationRef, notificationOpens, notificationWords, sameNotification } from "@nextrole/shared";
 import { BellIcon, CheckCheckIcon, ListXIcon, type LucideIcon, SettingsIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { LoadingQuery } from "../api/query-client";
 import { EmptyState } from "../components/EmptyState";
+import { useFocusHandoff } from "../components/focus-handoff";
 import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
 import { MenuScroller, PickerAction, pickerNote } from "../components/picker/PickerMenu";
@@ -13,7 +14,8 @@ import { useToday } from "../hooks/use-today";
 import { SubViewHeader } from "../lists/SubViews";
 import { settingsSections } from "../settings/layout";
 import { settingsSectionPath } from "../settings/SettingsPage";
-import { refocusIfLost, showMessageToast, showUndoToast } from "../undo/undo";
+import { useMarkDone } from "../notes/use-mark-done";
+import { refocusIfLost, showErrorToast, showMessageToast, showUndoToast } from "../undo/undo";
 import { useNotificationState, useUnreadNotifications } from "./api";
 import { NotificationRow } from "./NotificationRow";
 
@@ -34,9 +36,11 @@ const tabs: Record<Tab, TabLook> = {
   unread: { label: words.unreadTab, count: (list) => list.unread, empty: words.emptyUnread, icon: CheckCheckIcon, unreadOnly: true },
 };
 
-const remindersPath = settingsSectionPath(settingsSections.reminders);
+const settingsPath = settingsSectionPath(settingsSections.notifications);
 
-const rowPress = (key?: string) => `[data-slot=notification-row]${key === undefined ? "" : `[data-key="${CSS.escape(key)}"]`} > :first-child`;
+const rowOf = (key: string) => `[data-slot=notification-row][data-key="${CSS.escape(key)}"]`;
+
+const rowPress = (key: string) => `${rowOf(key)} > :first-child`;
 
 type NotificationState = ReturnType<typeof useNotificationState>;
 
@@ -67,31 +71,23 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const [tab, setTab] = useState<Tab>("all");
   const today = useToday();
   const state = useNotificationState();
+  const markDone = useMarkDone();
   const unreadQuery = useUnreadNotifications();
   const list = query.data;
   const shownQuery = tabs[tab].unreadOnly ? unreadQuery : query;
   const shown = shownQuery.data?.notifications ?? [];
   const rowsRef = useRef<HTMLUListElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
-  const leaving = useRef<{ key: string; index: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const left = leaving.current;
-    if (!left || shown.some((notification) => notification.key === left.key)) return;
-    leaving.current = null;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
-    const presses = rowsRef.current?.querySelectorAll<HTMLElement>(rowPress());
-    const next = presses?.[Math.min(left.index, presses.length - 1)];
-    (next ?? tabsRef.current?.querySelector<HTMLElement>("[data-state=checked]"))?.focus();
+  const keys = useMemo(() => shown.map((notification) => notification.key), [shown]);
+  const handoff = useFocusHandoff({
+    keys,
+    itemOf: (key) => rowsRef.current?.querySelector(rowOf(key)),
+    targetIn: (row, action) => (action && row.querySelector<HTMLElement>(`[data-row-action="${action}"]`)) || row.querySelector<HTMLElement>(":scope > :first-child"),
+    fallback: () => tabsRef.current?.querySelector<HTMLElement>("[data-state=checked]"),
   });
 
-  const focusNextOnLeave = (notification: Notification) => {
-    leaving.current = { key: notification.key, index: shown.indexOf(notification) };
-  };
-  const cancelLeave = () => {
-    leaving.current = null;
-  };
+  const focusNextOnLeave = (notification: Notification, action?: string) => handoff.hand(notification.key, action);
+  const cancelLeave = handoff.cancel;
   const open = (notification: Notification) => {
     const opens = notificationOpens(notification) !== null;
     if (!notification.read) {
@@ -116,6 +112,16 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
         showUndoToast(said, () => undoMarked(state, marked, { dismissed: false }, words.notRestored, pressOf), { outsideJournal: true });
       })
       .catch(cancelLeave);
+  };
+
+  const done = (notification: Notification) => {
+    if (notification.kind !== "reminderDue" || !notification.record) return;
+    focusNextOnLeave(notification, "done");
+    const { title, timed, repeat, repeatDay, weekdays } = notification.facts;
+    markDone({ id: notification.record.id, title, reminder: { at: notification.at, timed }, repeat, repeatDay, weekdays }).catch((error: unknown) => {
+      cancelLeave();
+      showErrorToast(error, copy.records.notes.markDone.error);
+    });
   };
 
   return (
@@ -156,6 +162,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
                       onOpen={open}
                       onToggleRead={toggleRead}
                       onDismiss={dismiss}
+                      onDone={done}
                     />
                   ))}
                 </ul>
@@ -191,7 +198,7 @@ export function NotificationsFooter({ query, touch, close }: NotificationsPanelP
     <div data-slot="notifications-footer" data-stacked={touch || undefined} className="@container/inbox-footer flex min-w-0 flex-1 items-center">
       <PickerAction label={words.markAllRead} icon={CheckCheckIcon} touch={touch} disabled={noneUnread} className={action} onSelect={markAllRead} />
       <PickerAction label={words.dismissAll} icon={ListXIcon} touch={touch} disabled={none} className={action} onSelect={dismissAll} />
-      <IconButton label={words.reminderSettings} icon={SettingsIcon} to={remindersPath} onClick={close} size={touch ? "icon" : "icon-sm"} className={cn("ms-auto me-(--notification-end)", touch && "size-button-hit")} />
+      <IconButton label={words.notificationSettings} icon={SettingsIcon} to={settingsPath} onClick={close} size={touch ? "icon" : "icon-sm"} className={cn("ms-auto me-(--notification-end)", touch && "size-button-hit")} />
     </div>
   );
 }

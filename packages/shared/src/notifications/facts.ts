@@ -1,5 +1,5 @@
 import type { FollowUp } from "../fields/follow-up.js";
-import type { WaitingState } from "../fixed-lists.js";
+import type { Repeat, WaitingState } from "../fixed-lists.js";
 import { type WaitingCause, type WaitingFacts, waitingCause, waitingNext, waitingState, waitingThread } from "../waiting.js";
 
 export type WaitingSubjectType = "contacts" | "applications";
@@ -45,9 +45,20 @@ export interface WaitingList {
   next: string | null;
 }
 
+export interface OpenReminder {
+  id: string;
+  title: string;
+  at: string;
+  timed: boolean;
+  repeat: Repeat;
+  repeatDay: number | null;
+  weekdays: readonly number[];
+}
+
 export interface NotificationFacts {
   waiting: WaitingList;
   planned: readonly PlannedInteraction[];
+  reminders: readonly OpenReminder[];
 }
 
 export function waitingNotices(inputs: readonly WaitingInput[]): WaitingNotices {

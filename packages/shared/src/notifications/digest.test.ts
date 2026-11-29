@@ -22,6 +22,7 @@ const owed = (id: string): WaitingSubject => ({ ...due(id), state: "waitingOnMe"
 const facts = (subjects: WaitingSubject[]): NotificationFacts => ({
   waiting: { subjects, messages: {}, next: null },
   planned: [{ id: "call", name: "Call with Lena Hartmann", occurredAt: "2026-12-01T09:00:00.000Z", updatedAt: "2026-11-01T09:00:00.000Z" }],
+  reminders: [],
 });
 
 const something = facts([due("a"), owed("b"), owed("c")]);
@@ -105,7 +106,7 @@ describe("the daily digest", () => {
       { id: "passed", name: "Call with Mia Schröder", occurredAt: "2026-11-22T12:00:00.000Z", updatedAt: "2026-11-20T09:00:00.000Z" },
       { id: "passed too", name: "Call", occurredAt: "2026-11-21T12:00:00.000Z", updatedAt: "2026-11-20T09:00:00.000Z" },
     ];
-    const digest = digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", { waiting: { subjects: [], messages: {}, next: null }, planned })) as DerivedNotification;
+    const digest = digestOf(derive("2026-11-23T12:00:00.000Z", "UTC", { waiting: { subjects: [], messages: {}, next: null }, planned, reminders: [] })) as DerivedNotification;
     expect(digest.facts).toEqual({ counts: { planned: 1, plannedPassed: 2 } });
     expect(notificationWords(digest, { today: "2026-11-23" })?.detail).toBe([copy.app.notifications.digest.counts.planned(1), copy.app.notifications.digest.counts.plannedPassed(2)].join(copy.common.separator));
   });

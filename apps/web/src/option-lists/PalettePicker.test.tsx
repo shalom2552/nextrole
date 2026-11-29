@@ -64,3 +64,16 @@ test("colors that failed to load say why, with Retry", async () => {
   expect(alert.textContent).toContain(copy.common.unexpectedError);
   expect(within(alert).getByRole("button", { name: copy.common.retry })).toBeDefined();
 });
+
+test("colors that arrive after the picker opened take the focus to the checked color", async () => {
+  let answer: (response: Response) => void = () => {};
+  paletteAnswers(() => new Promise((resolve) => (answer = resolve)));
+  renderPicker();
+  const surface = await screen.findByRole("dialog", { name: "Color" });
+  surface.focus();
+
+  answer(Response.json(testPalette));
+
+  const gray = await within(await screen.findByRole("radiogroup")).findByRole("radio", { name: "Gray" });
+  expect(document.activeElement).toBe(gray);
+});
