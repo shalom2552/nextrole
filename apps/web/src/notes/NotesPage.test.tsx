@@ -393,7 +393,7 @@ async function openReminder(record: EntityRecord) {
 
 const leaveReminder = () => act(() => screen.getByRole("button", { name: copy.common.moreActions }).focus());
 
-test("a Note's page offers Mark as Done right under More while open and dated, then hands focus to the Reminder's switch; it has no Mentioned In", async () => {
+test("a Note's page offers Mark as Done right under More while open and dated, then hands focus to the Reminder's switch; it asks what mentions it, as any linkable record", async () => {
   await openAddress(`/notes/${cv.id}`);
   await screen.findByRole("heading", { level: 1, name: "Update CV" });
   const done = markDone() as HTMLElement;
@@ -404,8 +404,7 @@ test("a Note's page offers Mark as Done right under More while open and dated, t
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));
   await waitFor(() => expect(markDone()).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(reminderSwitch()));
-  expect(screen.queryByText(copy.records.mentions.title)).toBeNull();
-  expect(api.fetch).not.toHaveBeenCalledWith(expect.stringMatching(/^\/api\/mentions/), expect.anything());
+  expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/mentions/), expect.anything());
 });
 
 test("a Note's Reminder card heads its state as its card says it, in the same tone: overdue, then Done once done", async () => {

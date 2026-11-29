@@ -35,7 +35,7 @@ const subtitles = createSubtitles({ lists: apiOptionListParts });
 export async function relatedRecords({ table, type, title: titleOf }: EntityRegistration, db: JournalReader, ids?: readonly string[]): Promise<RelatedRecord[]> {
   const title = titleOf();
   const field = type.subtitleField;
-  const subtitle = field === undefined ? sql`NULL` : (table[field] as PgColumn);
+  const subtitle = field !== undefined && field in table ? (table[field] as PgColumn) : sql`NULL`;
   const query = db.select({ id: table.id, title, subtitle }).from(table);
   const rows = (await (ids ? query.where(inArray(table.id, [...ids])) : query).orderBy(asc(title), asc(table.id))) as {
     id: string;
