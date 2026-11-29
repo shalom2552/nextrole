@@ -214,3 +214,22 @@ test("a salary in part units is refused at the field and not sent", async () => 
   expect((await within(box.closest("[data-setting-row]") as HTMLElement).findByRole("alert")).textContent).toBe(reason.ok ? "" : reason.errors.salaryMinimum);
   expect(api.patches).toEqual([]);
 });
+
+test("a salary reads with its digits grouped until it is edited", async () => {
+  stub({ salaryMinimum: 85000 });
+  await openProfile();
+
+  const box = screen.getByLabelText(labels.salaryMinimum) as HTMLInputElement;
+  expect(box.value).toBe((85000).toLocaleString());
+  fireEvent.focus(box);
+  expect(box.value).toBe("85000");
+});
+
+test("Target Roles and Target Locations sit under their label, so their picks get the whole row", async () => {
+  await openProfile();
+
+  for (const name of [labels.targetRoles, labels.targetLocations]) {
+    const control = screen.getByRole("combobox", { name }).closest("[data-setting-control]") as HTMLElement;
+    expect(control.className.split(" ")).toContain("basis-full");
+  }
+});

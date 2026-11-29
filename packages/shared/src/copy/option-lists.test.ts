@@ -38,7 +38,8 @@ test("a delete names the Profile as one holder, apart from records, in the body,
 
   expect([moveBody(alone).startsWith("Your Profile uses it."), moveBody(alone).includes("record")]).toEqual([true, false]);
   expect(moveBody(withRecords).startsWith("3 records and your Profile use it.")).toBe(true);
-  expect([clear(alone), clear(withRecords)]).toEqual(["Clear from Profile", "Clear from 3 Records and Profile"]);
+  expect([clear(alone), clear(withRecords), clear({ records: 3, links: 6, profile: true })]).toEqual(["Clear from Profile", "Clear from All", "Clear from All"]);
+  expect(clear({ records: 3, links: 0 })).toBe("Clear from 3 Records");
   expect([inUseError("Berlin", alone).startsWith("Your Profile uses “Berlin”."), inUseError("Berlin", alone).includes("record")]).toEqual([true, false]);
 });
 

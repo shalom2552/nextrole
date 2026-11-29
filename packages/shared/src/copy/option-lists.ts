@@ -21,7 +21,10 @@ const usedBy = (users: Users, then: (subject: string, one: boolean) => string) =
     ? `${historyOnly(users.history)} ${then("it", true)}`
     : `${inUse(users)} ${then(those(users), usedOnce(users))}${users.history ? ` ${historyMoves}` : ""}`;
 
-const usersTitle = (users: Users) => list(optionUsersParts(users, "title"), "and");
+function clearFrom(users: Users) {
+  const [only, ...more] = optionUsersParts(users, "title");
+  return `Clear from ${more.length === 0 && only ? only : "All"}`;
+}
 
 export const optionLists = {
   name: common.name,
@@ -117,7 +120,7 @@ export const optionLists = {
     confirmButton: common.delete,
     replacementLabel: "Replacement",
     replacementPlaceholder: "Choose",
-    clear: (users: Users) => `Clear from ${usersTitle(users)}`,
+    clear: clearFrom,
   },
 
   picker: {
@@ -136,7 +139,7 @@ export const optionLists = {
     organizationKinds: `What ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one} is, like an employer, an agency, or a course.`,
     contactKinds: `Who ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} is, like a recruiter, a hiring manager, or a friend.`,
     locations: `Where ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one}, ${terms.contact.sentence.one}, or job is.`,
-    roles: `What ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} does at ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one}, or the job ${article(terms.application.sentence.one)} ${terms.application.sentence.one} is for.`,
+    roles: `What ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} does at ${article(terms.organization.sentence.one)} ${terms.organization.sentence.one}, the job ${article(terms.application.sentence.one)} ${terms.application.sentence.one} is for, or a job your ${terms.profile.sentence} looks for.`,
     hiringRoles: `What ${article(terms.contact.sentence.one)} ${terms.contact.sentence.one} does in ${article(terms.application.sentence.one)} ${terms.application.sentence.one}.`,
     mediums: `Where ${article(terms.interaction.sentence.one)} ${terms.interaction.sentence.one} happened, like email, a phone call, or in person.`,
   },

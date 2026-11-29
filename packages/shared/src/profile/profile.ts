@@ -23,9 +23,9 @@ export const profileFields = [
   { key: "targetLocations", label: labels.targetLocations, kind: "multiOption", list: "locations" },
   { key: "salaryMinimum", label: labels.salaryMinimum, kind: "number", min: 0, max: maxSalaryAmount, whole: true },
   { key: "salaryTarget", label: labels.salaryTarget, kind: "number", min: 0, max: maxSalaryAmount, whole: true },
-  { key: "noticePeriod", label: labels.noticePeriod, kind: "text" },
+  { key: "noticePeriod", label: labels.noticePeriod, kind: "text", placeholder: labels.noticePeriodPlaceholder },
   { key: "availableFrom", label: labels.availableFrom, kind: "date" },
-  { key: "workAuthorization", label: labels.workAuthorization, kind: "text" },
+  { key: "workAuthorization", label: labels.workAuthorization, kind: "text", placeholder: labels.workAuthorizationPlaceholder },
 ] as const satisfies readonly FieldDefinition<string, OptionListSlug>[];
 
 export type ProfileField = (typeof profileFields)[number];

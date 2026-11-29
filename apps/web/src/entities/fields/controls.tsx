@@ -104,29 +104,46 @@ export function RichTextControl({ field, value, invalid, describedBy, placeholde
   );
 }
 
-export function NumberControl({ id, name, field, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"number">) {
+interface AmountInputProps extends Omit<ComponentProps<typeof Input>, "value" | "onFocus" | "onBlur"> {
+  amount: number | null;
+}
+
+function AmountInput({ amount, ...props }: AmountInputProps) {
+  const [focused, setFocused] = useState(false);
   return (
     <Input
-      id={id}
-      name={name}
-      {...(field.whole ? nativeInput.wholeNumber : nativeInput.number)}
-      className="w-input-number"
-      value={typeof value === "number" && !Number.isNaN(value) ? String(value) : ""}
-      placeholder={placeholder}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy}
-      onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
+      {...props}
+      type={focused ? "number" : "text"}
+      value={amount === null ? "" : focused ? String(amount) : amount.toLocaleString()}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
     />
   );
+}
+
+const numberOf = (value: unknown) => (typeof value === "number" && !Number.isNaN(value) ? value : null);
+
+export function NumberControl({ id, name, field, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"number">) {
+  const shared = {
+    id,
+    name,
+    className: "w-input-number",
+    placeholder,
+    "aria-invalid": invalid || undefined,
+    "aria-describedby": describedBy,
+    onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value === "" ? null : Number(event.target.value)),
+  };
+  if (field.whole) return <AmountInput {...shared} {...nativeInput.wholeNumber} amount={numberOf(value)} />;
+  const number = numberOf(value);
+  return <Input {...shared} {...nativeInput.number} value={number === null ? "" : String(number)} />;
 }
 
 const firstPeriod = salaryPeriods.values[0]?.value as SalaryPeriod;
 
 export function SalaryControl({ id, name, field, value, invalid, placeholder, describedBy, onChange, onCommit }: FieldControlProps<"salary">) {
   const salary = isRecord(value) ? value : {};
-  const amount = typeof salary.amount === "number" && !Number.isNaN(salary.amount) ? salary.amount : null;
+  const amount = numberOf(salary.amount);
   const [waiting, setWaiting] = useState<SalaryPeriod>(() => (isSalaryPeriod(salary.period) ? salary.period : firstPeriod));
-  const [focused, setFocused] = useState(false);
   const period = isSalaryPeriod(salary.period) ? salary.period : waiting;
 
   function typeAmount(text: string) {
@@ -141,18 +158,15 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
 
   return (
     <div data-slot="salary-input" data-empty={amount === null || undefined} className="flex min-w-0 items-center gap-inline">
-      <Input
+      <AmountInput
         id={id}
         name={name}
         {...nativeInput.number}
-        type={focused ? "number" : "text"}
         className="w-auto min-w-0 field-sizing-content"
-        value={amount === null ? "" : focused ? String(amount) : amount.toLocaleString()}
+        amount={amount}
         placeholder={placeholder}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
         onChange={(event) => typeAmount(event.target.value)}
       />
       <Select value={period} onValueChange={(next) => pickPeriod(next as SalaryPeriod)}>

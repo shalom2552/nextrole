@@ -1015,20 +1015,35 @@
 :is(input[type="date"], input[type="datetime-local"], input[type="time"]) {
     appearance: none;
 }
+[data-slot="date-input"],
+[data-setting-control] [data-slot="contact-input"] {
+    --field-action-inset: max(0px, var(--spacing-input-x) + var(--spacing-hairline) - (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
+}
 [data-slot="date-input"] {
-    --date-clear-inset: max(0px, var(--spacing-input-x) + var(--spacing-hairline) - (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
     --date-clear: 0px;
     --date-icon: 0px;
     --date-end: calc(var(--spacing-input-x) + var(--date-clear) + var(--date-icon));
 }
 [data-slot="date-input"][data-clearable] {
-    --date-clear: calc(var(--spacing-control-sm) + var(--date-clear-inset));
+    --date-clear: calc(var(--spacing-control-sm) + var(--field-action-inset));
 }
 [data-slot="date-input"] > input {
     padding-inline-end: var(--date-end);
 }
 [data-slot="date-input"] > button {
-    right: var(--date-clear-inset);
+    right: var(--field-action-inset);
+}
+@variant md {
+    [data-setting-control] [data-slot="contact-input"] {
+        position: relative;
+    }
+    [data-setting-control] [data-slot="contact-input"] > [data-field-action] {
+        position: absolute;
+        right: var(--field-action-inset);
+    }
+    [data-setting-control] [data-slot="contact-input"]:has(> [data-field-action]) > [data-slot="line-input"] {
+        padding-inline-end: calc(var(--spacing-input-x) + var(--spacing-control-sm) + var(--field-action-inset));
+    }
 }
 [data-slot="date-icon"] {
     display: none;
@@ -1605,10 +1620,10 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline) + (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
 }
 [data-slot="record-properties"] [data-slot="date-input"] {
-    --date-clear: calc(var(--spacing-control-sm) + var(--date-clear-inset));
+    --date-clear: calc(var(--spacing-control-sm) + var(--field-action-inset));
 }
 [data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="date-input"] {
-    width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline) + (var(--spacing-control-sm) - var(--spacing-icon)) / 2 + var(--date-clear-inset));
+    width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline) + (var(--spacing-control-sm) - var(--spacing-icon)) / 2 + var(--field-action-inset));
 }
 [data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="relation-input"] {
     width: calc(100% + (var(--spacing-control-sm) - var(--spacing-icon)) / 2);

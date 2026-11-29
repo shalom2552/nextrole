@@ -22,14 +22,14 @@ const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel
     row: "max-md:flex-wrap",
     label: "flex-none min-w-setting-label",
     phoneLabel: "max-md:basis-full max-md:mt-label",
-    control: "flex-1 items-stretch max-md:my-label max-md:basis-full",
+    control: "flex-1 items-stretch max-md:my-label max-md:basis-full **:data-[slot=option-picker-trigger]:px-input-x",
     hint: "",
   },
   under: {
     row: "flex-wrap md:gap-y-label",
     label: "basis-full",
     phoneLabel: "max-md:mt-label",
-    control: "basis-full items-stretch max-md:my-label",
+    control: "basis-full items-stretch max-md:my-label **:data-[slot=option-picker-trigger]:px-input-x",
     hint: "",
   },
 };

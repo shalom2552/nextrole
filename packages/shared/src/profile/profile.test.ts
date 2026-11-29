@@ -27,7 +27,7 @@ test("a filled patch keeps every value as typed, trimmed", () => {
     currency: "EUR",
     noticePeriod: "One month",
     availableFrom: "2027-01-15",
-    workAuthorization: "EU citizen",
+    workAuthorization: "Work permit",
   };
 
   expect(parseProfilePatch(patch)).toEqual({

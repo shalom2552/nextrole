@@ -32,7 +32,7 @@ const perYear = copy.optionLists.fixed.salaryPeriods.sentence.year;
 
 const units: Partial<Record<ProfileFieldKey, string>> = { salaryMinimum: perYear, salaryTarget: perYear };
 
-const layoutOf = (field: ProfileField): SettingRowLayout => (field.kind === "longText" ? "under" : "fill");
+const layoutOf = (field: ProfileField): SettingRowLayout => (field.kind === "longText" || field.kind === "multiOption" ? "under" : "fill");
 
 export function ProfileSection() {
   const profile = useProfile();
@@ -85,7 +85,7 @@ function ProfileRow({ field, value, saver }: { field: ProfileField; value: Profi
             saved={control.saved}
             invalid={control.invalid}
             describedBy={control.describedBy}
-            placeholder={placeholder}
+            placeholder={"placeholder" in field ? field.placeholder : placeholder}
             inPlace
             onChange={control.onChange}
             onCommit={control.commit}
