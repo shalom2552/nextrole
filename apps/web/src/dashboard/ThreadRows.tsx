@@ -1,7 +1,8 @@
 import { copy, type NoticeState } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { linkingAll, useLogInteraction, useWaitingFollowUp } from "../interactions/api";
-import { FollowUpDayMenu } from "./FollowUpDayMenu";
+import { DayMenu } from "./DayMenu";
+import { followUpAt } from "./days";
 import { WaitingRows } from "./WaitingRows";
 import { RowActionButton } from "../components/RowActions";
 
@@ -39,7 +40,7 @@ export function ThreadRows({ state, show, words, when, logIcon }: ThreadRowsProp
             label={words.log.label(row.name)}
             onPress={() => write.run(() => log({ values: { kind: "message", direction: "outgoing", ...linkingAll(row.records) }, leaves: { state, row } }))}
           />
-          <FollowUpDayMenu
+          <DayMenu
             write={write}
             action="later"
             tooltip={words.later.tooltip}
@@ -47,7 +48,7 @@ export function ThreadRows({ state, show, words, when, logIcon }: ThreadRowsProp
             error={words.later.error}
             submit={copy.dashboard.days.set}
             kept={row.followUp}
-            onPick={(followUp) => setFollowUp({ row, followUp })}
+            onPick={(at) => setFollowUp({ row, followUp: followUpAt(at, row.followUp) })}
           />
         </>
       )}

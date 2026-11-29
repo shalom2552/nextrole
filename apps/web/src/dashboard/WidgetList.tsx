@@ -16,6 +16,7 @@ interface WidgetListProps<Item> {
   total?: number;
   empty: { title: string; description: string };
   adds?: EntityType;
+  addSearch?: Readonly<Record<string, string>>;
   more?: ((shown: number, total: number) => string) | null;
   children: (item: Item) => ReactNode;
 }
@@ -30,7 +31,7 @@ const NarrowRows = createContext(false);
 
 export const useNarrowRows = () => useContext(NarrowRows);
 
-export function WidgetList<Item>({ items, rowKey, show, total = items.length, empty, adds, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
+export function WidgetList<Item>({ items, rowKey, show, total = items.length, empty, adds, addSearch, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
   const shown = items.slice(0, show);
   const keys = shown.map(rowKey).join("\n");
   const [tracked, setTracked] = useState<Tracked<Item>>(() => ({ keys, rows: shown.map((item) => ({ key: rowKey(item), item, leaving: false })), moves: noMoves }));
@@ -70,7 +71,7 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
   return (
     <div ref={box} data-slot="widget-list">
       {tracked.rows.length === 0 ? (
-        <WidgetEmpty title={empty.title} description={empty.description} adds={adds} />
+        <WidgetEmpty title={empty.title} description={empty.description} adds={adds} addSearch={addSearch} />
       ) : (
         <NarrowRows.Provider value={narrow}>
           <ul ref={list} className="flex flex-col">

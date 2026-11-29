@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { copy, type CustomFieldDefinition, type Dashboard, dayMs, defaultDashboard, dormantDaysAfterQuiet, isEmptyValue, optionListColorSettings, type Profile, type RecentInteractions, settingDefinitions, showChoices, starterFields, type UserOptionList, type WaitingRows } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, type Dashboard, dayMs, defaultDashboard, dormantDaysAfterQuiet, isEmptyValue, optionListColorSettings, type Profile, type RecentInteractions, type RemindersDue, remindersDuePath, settingDefinitions, showChoices, starterFields, type UserOptionList, type WaitingRows } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -110,6 +110,11 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const sticky = dashboard.widgets.find((widget) => widget.kind === "stickyNote");
   const pinned = (await testApp.app.inject({ url: `/api/entities/notes/${sticky?.options.note}` })).json<{ values: { body: unknown } }>();
   expect(JSON.stringify(pinned.values.body)).toContain('"mention"');
+  expect(dashboard.widgets.some((widget) => widget.kind === "remindersDue")).toBe(true);
+  const reminders = (await testApp.app.inject({ url: remindersDuePath })).json<RemindersDue>();
+  expect(reminders.reminders.length).toBeGreaterThan(1);
+  expect(reminders.reminders.some((reminder) => reminder.repeat !== "never")).toBe(true);
+  expect(reminders.upcoming).not.toBeNull();
 
   const waiting = (await testApp.app.inject({ url: "/api/waiting" })).json<WaitingRows>().states;
   for (const [state, { rows }] of Object.entries(waiting)) expect(new Set(rows.map((row) => row.record.type)), state).toEqual(new Set(["applications", "contacts"]));

@@ -3,11 +3,18 @@ import { common } from "./common.js";
 import { showChoices } from "../dashboard/show.js";
 import { capitalized, count, list as joined, quote } from "./format.js";
 import { lists } from "./lists.js";
+import { records } from "./records.js";
 import { type Noun, terms } from "./terms.js";
 
-const { dashboard: place, widget, followUp, interaction, quiet, application, contact, thread, view, note } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet, application, contact, thread, view, note, reminder } = terms;
 
 const followUpsDue = `${followUp.title.many} Due`;
+
+const remindersDue = `${reminder.title.many} Due`;
+
+const markDone = records.notes.markDone;
+
+const pushTooltip = "Push to a Later Day";
 
 const quietThreads = `${quiet.title} ${thread.title.many}`;
 
@@ -44,14 +51,33 @@ export const dashboard = {
       empty: { title: `No ${followUpsDue}`, description: `${capitalized(followUp.sentence.many)} show here on their date.` },
       loadError: common.loadError(followUp.title.many),
       done: {
-        tooltip: "Mark as Done",
+        tooltip: markDone.tooltip,
         label: (name: string) => `Mark ${followUp.title.one} with ${name} as Done`,
         error: `Couldn’t mark the ${followUp.sentence.one} as done.`,
       },
       push: {
-        tooltip: "Push to a Later Day",
+        tooltip: pushTooltip,
         label: (name: string) => `Push ${followUp.title.one} with ${name}`,
         error: `Couldn’t push the ${followUp.sentence.one}.`,
+      },
+    },
+    remindersDue: {
+      title: remindersDue,
+      description: `${capitalized(note.sentence.many)} whose ${reminder.sentence.one} is due, most overdue first.`,
+      shown: (n: number) => count(n, reminder.title),
+      empty: {
+        title: `No ${remindersDue}`,
+        description: `${capitalized(note.sentence.many)} with a date show here on their date.`,
+        next: (when: string) => `The next one is due ${when}.`,
+      },
+      loadError: common.loadError(reminder.title.many),
+      done: { tooltip: markDone.tooltip, label: (title: string) => `Mark ${reminder.title.one} ${title} as Done`, error: markDone.error },
+      push: {
+        tooltip: pushTooltip,
+        label: (title: string) => `Push ${reminder.title.one} ${title}`,
+        error: `Couldn’t push the ${reminder.sentence.one}.`,
+        submit: `Push ${reminder.title.one}`,
+        done: (title: string, when: string) => `${reminder.title.one} ${quote(title)} pushed to ${when}`,
       },
     },
     waitingOnMe: {

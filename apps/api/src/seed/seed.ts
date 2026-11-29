@@ -530,6 +530,7 @@ async function main() {
 
   await call("PATCH", "/api/dashboard", { preset: "wideCenter" });
   await call("PATCH", "/api/dashboard", { add: { kind: "stickyNote", span: 1, options: { note: ownNoteIds[0] } } });
+  await call("PATCH", "/api/dashboard", { add: { kind: "remindersDue", span: 1, options: {} } });
 
   await call("PATCH", "/api/profile", {
     fullName: "Sam Okafor",

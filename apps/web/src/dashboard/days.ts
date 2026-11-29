@@ -1,4 +1,4 @@
-import { copy, type FollowUp, resolveFilterDay } from "@nextrole/shared";
+import { copy, type DayTime, type FollowUp, resolveFilterDay } from "@nextrole/shared";
 import { clockOf, placed } from "../entities/fields/controls";
 
 const words = copy.dashboard.days;
@@ -27,7 +27,9 @@ export function dayChoices(today: string): DayChoice[] {
   return choices.filter((choice, index) => choices.findIndex((other) => other.day === choice.day) === index);
 }
 
-export function followUpOn(day: string, kept: FollowUp | null): FollowUp {
+export function dayTimeOn(day: string, kept: DayTime | null): DayTime {
   const time = kept?.timed ? clockOf(kept.at) : null;
-  return { at: placed(day, time), timed: time !== null, note: kept?.note ?? null };
+  return { at: placed(day, time), timed: time !== null };
 }
+
+export const followUpAt = (at: DayTime, kept: FollowUp | null): FollowUp => ({ ...at, note: kept?.note ?? null });

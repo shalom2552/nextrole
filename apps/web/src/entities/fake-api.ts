@@ -73,6 +73,8 @@ import {
   sameNotification,
   readFollowUp,
   type RecentInteractions,
+  remindersDue,
+  remindersDuePath,
   showMax,
   stageOf,
   happensAt,
@@ -314,6 +316,7 @@ export function fakeEntitiesApi({
     if (url === profilePath) return Response.json(emptyProfile);
     if (url === waitingPath) return Response.json(waitingRows(notificationFactsIn(api, new Date()).waiting));
     if (url === recentInteractionsPath) return recentInteractionsRoute(api);
+    if (url === remindersDuePath) return Response.json(remindersDue(notificationFactsIn(api, new Date()).reminders, new Date()));
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === followUpsPath && init?.method === "PATCH") {
@@ -414,7 +417,7 @@ function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFac
     planned: interactions.map((record) => ({ id: record.id, name: titleIn(world, interactionType, record), occurredAt: String(record.values.occurredAt), updatedAt: record.updatedAt })),
     reminders: (world.records[noteType.slug] ?? []).flatMap((record) => {
       const when = readDayTime(record.values.reminder);
-      return when && !isDoneReminder(record.values) ? [{ id: record.id, title: titleIn(world, noteType, record), ...when, repeat: record.values.repeat as Repeat }] : [];
+      return when && !isDoneReminder(record.values) ? [{ id: record.id, title: titleIn(world, noteType, record), ...when, repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat }] : [];
     }),
   };
 }

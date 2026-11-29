@@ -3,7 +3,8 @@ import { BellRingIcon, CheckIcon } from "lucide-react";
 import { useWaitingFollowUp } from "../../interactions/api";
 import { defineWidgetKind } from "../kind";
 import { showOption } from "../show";
-import { FollowUpDayMenu } from "../FollowUpDayMenu";
+import { DayMenu } from "../DayMenu";
+import { followUpAt } from "../days";
 import { WaitingRows } from "../WaitingRows";
 import { RowActionButton } from "../../components/RowActions";
 import { dueTone } from "../../components/when-tone";
@@ -36,7 +37,7 @@ export default defineWidgetKind({
               label={words.done.label(row.name)}
               onPress={() => write.run(() => setFollowUp({ row, followUp: null }), words.done.error)}
             />
-            <FollowUpDayMenu
+            <DayMenu
               write={write}
               action="push"
               tooltip={words.push.tooltip}
@@ -44,7 +45,7 @@ export default defineWidgetKind({
               error={words.push.error}
               submit={copy.dashboard.days.push}
               kept={row.followUp}
-              onPick={(followUp) => setFollowUp({ row, followUp })}
+              onPick={(at) => setFollowUp({ row, followUp: followUpAt(at, row.followUp) })}
             />
           </>
         )}

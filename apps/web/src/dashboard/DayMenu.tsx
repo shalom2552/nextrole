@@ -1,4 +1,4 @@
-import { copy, type FollowUp, formatDayDate, localInstant } from "@nextrole/shared";
+import { copy, type DayTime, formatDayDate, localInstant } from "@nextrole/shared";
 import { AlarmClockIcon, ChevronRightIcon } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,39 +10,39 @@ import { PickerCommand, PickerList, pickerItem } from "../components/picker/Pick
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { useToday } from "../hooks/use-today";
 import { SubViewHeader, SubViews, subViewRow } from "../lists/SubViews";
-import { dayAfter, dayChoices, followUpOn } from "./follow-up-days";
+import { dayAfter, dayChoices, dayTimeOn } from "./days";
 import { RowActionButton, type RowWrite } from "../components/RowActions";
 
 const words = copy.dashboard.days;
 
 const chooseView = "day";
 
-interface FollowUpDayMenuProps {
+interface DayMenuProps {
   write: RowWrite;
   action: string;
   label: string;
   tooltip: string;
   error: string;
   submit: string;
-  kept: FollowUp | null;
-  onPick: (followUp: FollowUp) => Promise<unknown>;
+  kept: DayTime | null;
+  onPick: (at: DayTime) => Promise<unknown>;
 }
 
-export function FollowUpDayMenu({ write, action, label, tooltip, error, submit, kept, onPick }: FollowUpDayMenuProps) {
+export function DayMenu({ write, action, label, tooltip, error, submit, kept, onPick }: DayMenuProps) {
   const [open, setOpen] = useState(false);
-  const picked = useRef<FollowUp | null>(null);
+  const picked = useRef<DayTime | null>(null);
   const today = useToday();
 
   function pick(day: string) {
     if (picked.current) return;
-    picked.current = followUpOn(day, kept);
+    picked.current = dayTimeOn(day, kept);
     setOpen(false);
   }
 
   function afterClose() {
-    const followUp = picked.current;
+    const at = picked.current;
     picked.current = null;
-    if (followUp) write.run(() => onPick(followUp), error);
+    if (at) write.run(() => onPick(at), error);
   }
 
   return (
@@ -50,7 +50,7 @@ export function FollowUpDayMenu({ write, action, label, tooltip, error, submit, 
       open={open}
       onOpenChange={(next) => setOpen(next && !write.busy)}
       title={label}
-      slot="follow-up-days"
+      slot="day-menu"
       align="end"
       afterClose={afterClose}
       trigger={<RowActionButton write={write} action={action} label={label} tooltip={tooltip} icon={AlarmClockIcon} />}
@@ -99,7 +99,7 @@ function ChooseDay({ start, submit, onPick }: { start: string; submit: string; o
       <DateBox>
         <Input
           type="date"
-          name={inputName("follow-up", "day")}
+          name={inputName("day-menu", "day")}
           aria-label={words.day}
           value={day}
           data-empty={day === "" || undefined}

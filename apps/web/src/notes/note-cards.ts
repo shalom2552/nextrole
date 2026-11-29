@@ -1,4 +1,4 @@
-import { compactLines, copy, dayOf, daysSince, dueWords, type EntityRecord, type EntityValues, formatTime, isDated, isDoneReminder, isRepeating, noteText, readDayTime, type Repeat } from "@nextrole/shared";
+import { compactLines, copy, type DayTime, dayOf, daysSince, dueWords, type EntityRecord, type EntityValues, formatTime, isDated, isDoneReminder, isRepeating, noteText, readDayTime, type Repeat } from "@nextrole/shared";
 import { dueTone, type WhenTone } from "../components/when-tone";
 import { dayTimeText } from "../entities/fields/cells";
 
@@ -55,8 +55,8 @@ export type WhenLine = { tone: WhenTone; text: string };
 
 const words = copy.records.notes;
 
-function dueText(at: string, timed: boolean, today: string): string {
-  return timed && daysSince(at, today) === 0 ? copy.app.notifications.followUpDue.dueTodayAt(formatTime(at)) : dueWords(at, today);
+export function dueLine({ at, timed }: DayTime, today: string): WhenLine {
+  return { tone: dueTone(at, today), text: timed && daysSince(at, today) === 0 ? copy.app.notifications.followUpDue.dueTodayAt(formatTime(at)) : dueWords(at, today) };
 }
 
 export function whenLine(values: EntityValues, today: string, now: Date): WhenLine | null {
@@ -66,5 +66,6 @@ export function whenLine(values: EntityValues, today: string, now: Date): WhenLi
   const said = (tone: WhenTone, text: string): WhenLine => ({ tone, text: [text, repeat].filter(Boolean).join(copy.common.separator) });
   if (isDoneReminder(values)) return said("done", words.doneMark);
   if (Date.parse(reminder.at) > now.getTime()) return said("ahead", dayTimeText(reminder, today) ?? "");
-  return said(dueTone(reminder.at, today), dueText(reminder.at, reminder.timed, today));
+  const due = dueLine(reminder, today);
+  return said(due.tone, due.text);
 }
