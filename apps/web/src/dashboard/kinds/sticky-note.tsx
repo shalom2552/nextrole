@@ -1,7 +1,6 @@
 import { copy, type EntityRecord, type FieldDefinition, noteType, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { ArrowUpRightIcon, SlidersHorizontalIcon, StickyNoteIcon } from "lucide-react";
+import { ArrowUpRightIcon, StickyNoteIcon } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,7 +10,7 @@ import { InlineField } from "../../components/InlineField";
 import { isComposing, LineInput } from "../../components/LineInput";
 import { Loaded } from "../../components/LoadError";
 import { inputName, nativeInput } from "../../components/native-input";
-import { MenuRule, PickerAction } from "../../components/picker/PickerMenu";
+import { PickerAction } from "../../components/picker/PickerMenu";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { recordQuery } from "../../entities/api";
 import { checkEntityField, fieldCopyKey, useSaveEntityField } from "../../entities/EntityInlineField";
@@ -22,11 +21,9 @@ import { useToday } from "../../hooks/use-today";
 import { whenLine } from "../../notes/note-cards";
 import { NotePicker } from "../../notes/NotePicker";
 import { MarkDoneButton } from "../../notes/MarkDoneButton";
+import { noteColorOf, useNoteTint } from "../../notes/note-color";
 import { markableNote } from "../../notes/use-mark-done";
 import { WhenText } from "../../notes/WhenText";
-import { usePalette } from "../../option-lists/api";
-import { noColor, PaletteSwatches } from "../../option-lists/PalettePicker";
-import { colorsSlug, fieldsSectionPath } from "../../option-lists/paths";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "../kind";
 import { WidgetEmpty } from "../WidgetEmpty";
 
@@ -38,12 +35,6 @@ const bodyField = noteType.fields.find((field) => field.key === "body") as Field
 
 interface NoteOptions extends Record<string, unknown> {
   note: string | null;
-  color: string | null;
-}
-
-function useNoteColor(color: string | null) {
-  const palette = usePalette();
-  return color === null ? undefined : palette.data?.find((entry) => entry.id === color);
 }
 
 function useShownNote(id: string | null) {
@@ -188,44 +179,23 @@ function OpenNote({ title, options: { note } }: WidgetBodyProps<NoteOptions>) {
   return <IconButton label={words.open(title)} tooltip={words.openIn(noteType.labels.title.many)} icon={ArrowUpRightIcon} to={recordPath(noteType, query.data.id)} />;
 }
 
-function NoteMenu({ options: { color }, save, touch, close, openMenu }: WidgetMenuProps<NoteOptions>) {
-  const navigate = useNavigate();
-  const current = useNoteColor(color)?.id ?? null;
-
-  function pick(next: string) {
-    close();
-    const chosen = next === noColor ? null : next;
-    if (chosen !== current) void save({ color: chosen });
-  }
-
+function NoteMenu({ touch, close, openMenu }: WidgetMenuProps<NoteOptions>) {
   return (
-    <div className="flex flex-col">
-      <PickerAction
-        label={words.choose}
-        icon={StickyNoteIcon}
-        touch={touch}
-        onSelect={() => {
-          close();
-          openMenu("note");
-        }}
-      />
-      <MenuRule />
-      <p className="px-picker-item-x pt-picker-x pb-swatch-gap text-menu-note text-muted-foreground">{words.options.color}</p>
-      <div className="px-picker-item-x">
-        <PaletteSwatches value={current ?? noColor} onChange={pick} none={words.defaultColor} touch={touch} />
-      </div>
-      <MenuRule />
-      <PickerAction
-        label={words.editColors}
-        icon={SlidersHorizontalIcon}
-        touch={touch}
-        onSelect={() => {
-          close();
-          void navigate({ to: fieldsSectionPath(colorsSlug) });
-        }}
-      />
-    </div>
+    <PickerAction
+      label={words.choose}
+      icon={StickyNoteIcon}
+      touch={touch}
+      onSelect={() => {
+        close();
+        openMenu("note");
+      }}
+    />
   );
+}
+
+function useTint({ note }: NoteOptions): string | undefined {
+  const query = useShownNote(note);
+  return useNoteTint(query?.data ? noteColorOf(query.data.values) : null);
 }
 
 export default defineWidgetKind<NoteOptions>({
@@ -237,9 +207,8 @@ export default defineWidgetKind<NoteOptions>({
   opensOnAdd: true,
   options: {
     note: { title: words.choose, ask: true, Picker: NotePicker, read: uuidOrNull },
-    color: { read: uuidOrNull },
   },
-  useTint: ({ color }) => useNoteColor(color)?.color,
+  useTint,
   Heading: NoteHeading,
   Action: OpenNote,
   Menu: NoteMenu,

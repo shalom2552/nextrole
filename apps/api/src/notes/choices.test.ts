@@ -41,11 +41,19 @@ test("choices are the newest edited Notes first, each with its title, a short pr
 
   expect(await choices()).toEqual({
     notes: [
-      { id: older.id, title: "Salary notes", preview: "Berlin pays 85K.\nRemote pays more.", reminder: null, repeat: "never", state: "open" },
-      { id: dated.id, title: "Renew domain", preview: "", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false }, repeat: "monthly", state: "open" },
+      { id: older.id, title: "Salary notes", preview: "Berlin pays 85K.\nRemote pays more.", reminder: null, repeat: "never", state: "open", color: null },
+      { id: dated.id, title: "Renew domain", preview: "", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false }, repeat: "monthly", state: "open", color: null },
     ],
     total: 2,
   });
+});
+
+test("a choice carries its Note's color, so the picker shows it", async () => {
+  const palette = (await inject("GET", "/api/option-lists/palette")).json() as { id: string }[];
+  const color = palette[0]?.id as string;
+  const colored = await create({ title: "Interview prep", color });
+
+  expect((await choices()).notes.find((note) => note.id === colored.id)?.color).toBe(color);
 });
 
 test("pinned Notes come first, each part newest edited first", async () => {

@@ -115,12 +115,18 @@ export const records = {
     repeatDay: "Repeat Day",
     pinned: "Pinned",
     color: "Color",
+    coloring: {
+      title: `Choose a ${terms.color.title.one}`,
+      none: `No ${terms.color.title.one}`,
+      error: `Couldn’t change the ${terms.note.sentence.one}’s ${terms.color.sentence.one}.`,
+    },
     show: "Show",
     segments: { all: "All", notes: terms.note.title.many, reminders: terms.reminder.title.many },
     empty: {
       all: { title: `No ${terms.note.title.many}`, description: `${terms.note.title.many} you write show here.` },
       notes: { title: `No ${terms.note.title.many} Without a Date`, description: `${terms.note.title.many} with no date show here.` },
       reminders: { title: `No ${terms.reminder.title.many}`, description: `${terms.note.title.many} with a date show here.` },
+      noneOpen: `No open ${terms.reminder.sentence.many}.`,
     },
     repeats: (repeat: Repeat) => `Repeats ${optionLists.fixed.repeats[repeat].toLowerCase()}`,
     doneMark: optionLists.fixed.reminderStates.done,

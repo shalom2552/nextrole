@@ -109,10 +109,11 @@ test("search matches the title and the text", async () => {
   await waitFor(() => expect(cards()).toHaveLength(5));
 });
 
-test("Reminders with only done ones shows the closed Done section and no empty state", async () => {
+test("Reminders with only done ones says none is open above the closed Done section, and shows no empty state", async () => {
   setup([ideas, booked]);
   await openAddress("/notes?show=reminders");
   await waitFor(() => expect(doneFold().getAttribute("aria-expanded")).toBe("false"));
+  expect(screen.getByText(words.empty.noneOpen)).toBeDefined();
   expect(screen.queryByText(words.empty.reminders.title)).toBeNull();
   expect(cards()).toHaveLength(0);
 });
@@ -226,6 +227,40 @@ test("Pin in a card's More is one write that moves the card under Pinned with an
   await waitFor(() => expect(cardTitles()).toEqual(["Book a mock interview", "Weekly review", "Renew the domain", "Update CV", "Ideas"]));
   expect(screen.queryAllByRole("heading", { level: 2 })).toEqual([]);
   expect(await screen.findByText(words.pin.undone("Update CV"))).toBeDefined();
+});
+
+const [, red] = testPalette as [(typeof testPalette)[number], (typeof testPalette)[number]];
+
+test("Color in a card's More opens the Colors, and a pick is one write that tints the card where it stands", async () => {
+  await openNotes();
+  expect(cardOf("Update CV").hasAttribute("data-tint")).toBe(false);
+  fireEvent.pointerDown(moreOf("Update CV"), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: words.color }));
+  const dialog = await screen.findByRole("dialog", { name: words.coloring.title });
+  const swatches = within(await within(dialog).findByRole("radiogroup")).getAllByRole("radio");
+  expect(swatches.filter((swatch) => swatch.getAttribute("aria-checked") === "true").map((swatch) => swatch.getAttribute("aria-label"))).toEqual([words.coloring.none]);
+  fireEvent.click(within(dialog).getByRole("radio", { name: red.name }));
+
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { color: red.id } }]));
+  await waitFor(() => expect(cardOf("Update CV").style.getPropertyValue("--option-color")).toBe(red.color));
+  expect(cardOf("Update CV").hasAttribute("data-tint")).toBe(true);
+  expect(cardTitles()).toEqual(["Book a mock interview", "Weekly review", "Renew the domain", "Update CV", "Ideas"]);
+});
+
+test("No Color takes a card's color away, and the color it has sends nothing", async () => {
+  setup([note(1, "Ideas", { color: red.id })]);
+  await openNotes();
+  fireEvent.pointerDown(moreOf("Ideas"), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: words.color }));
+  fireEvent.click(await within(await screen.findByRole("dialog", { name: words.coloring.title })).findByRole("radio", { name: red.name }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: words.coloring.title })).toBeNull());
+  expect(api.writes).toEqual([]);
+
+  fireEvent.pointerDown(moreOf("Ideas"), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: words.color }));
+  fireEvent.click(await within(await screen.findByRole("dialog", { name: words.coloring.title })).findByRole("radio", { name: words.coloring.none }));
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${ideas.id}`, body: { color: null } }]));
+  await waitFor(() => expect(cardOf("Ideas").hasAttribute("data-tint")).toBe(false));
 });
 
 test("Done on a repeating Reminder in All leaves its card where it was, with focus on its Done", async () => {
@@ -363,6 +398,16 @@ test("a dated Note's page has a labeled Repeat in Details and no State control; 
   fireEvent.click(await screen.findByRole("menuitem", { name: words.markNotDone.label }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${booked.id}`, body: { state: "open" } }));
   expect(await screen.findByRole("button", { name: words.markDone.tooltip })).toBeDefined();
+});
+
+test("Color in a Note page's More sets the Note's color in one write", async () => {
+  await openAddress(`/notes/${ideas.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Ideas" });
+  fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: words.color }));
+  fireEvent.click(await within(await screen.findByRole("dialog", { name: words.coloring.title })).findByRole("radio", { name: red.name }));
+
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${ideas.id}`, body: { color: red.id } }]));
 });
 
 test("a Note with no date offers Add Reminder in place of a bare date box, and draws no empty Details", async () => {

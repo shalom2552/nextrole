@@ -257,3 +257,39 @@ test(
     }
   }),
 );
+
+function Anchored() {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" ref={setAnchor}>
+        Opener
+      </button>
+      <button type="button" onClick={() => setOpen(true)}>
+        Later
+      </button>
+      {anchor && (
+        <PickerSurface open={open} onOpenChange={setOpen} title="Color" slot="test-picker" anchor={anchor}>
+          {() => (
+            <button type="button" onClick={() => setOpen(false)}>
+              Red
+            </button>
+          )}
+        </PickerSurface>
+      )}
+    </>
+  );
+}
+
+test(
+  "opened at an anchor, the popover gives focus back to the anchor, not to what opened it last",
+  withWidth(1024, async () => {
+    renderIn(Anchored);
+    fireEvent.click(await screen.findByRole("button", { name: "Later" }));
+    fireEvent.click(await within(await screen.findByRole("dialog", { name: "Color" })).findByRole("button", { name: "Red" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Color" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Opener" })));
+  }),
+);

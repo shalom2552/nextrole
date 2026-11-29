@@ -203,10 +203,11 @@ test("a Sticky Note is named by its Note as its header is, and a deleted Note by
 
   expect(placed.json().change.label).toBe(said.added(named("Salary research 70")));
   expect(widget.options).toEqual({ note: id });
-  const colored = await edit({ options: { id: widget.id, options: { color: "0190a1b2-0069-7000-8000-0000000000c1" } } });
-  expect(colored.json().change.label).toBe(kinds.stickyNote.changed.color(named("Salary research 70")));
+  const other = await saveNote("Salary research 71");
+  const moved = await edit({ options: { id: widget.id, options: { note: other } } });
+  expect(moved.json().change.label).toBe(kinds.stickyNote.changed.note(named("Salary research 70")));
 
-  expect((await inject("DELETE", `/api/entities/notes/${id}`, {})).statusCode).toBe(200);
+  expect((await inject("DELETE", `/api/entities/notes/${other}`, {})).statusCode).toBe(200);
   expect((await edit({ remove: widget.id })).json().change.label).toBe(said.removed(kinds.stickyNote.title));
 });
 
@@ -218,7 +219,6 @@ test("a refused Sticky Note option is a 400 at the field and writes nothing", as
   const refused: [options: object, message: string][] = [
     [{ note: "Call Dana" }, words.errors.note],
     [{ note: { type: "doc" } }, words.errors.note],
-    [{ color: "red" }, words.errors.color],
   ];
 
   for (const [options, message] of refused) {
@@ -232,13 +232,13 @@ test("a refused Sticky Note option is a 400 at the field and writes nothing", as
   expect(await read()).toEqual(saved);
 });
 
-test("a Sticky Note's old text and title options are dropped, and an edit of only those writes nothing", async () => {
+test("a Sticky Note's old text, title and color options are dropped, and an edit of only those writes nothing", async () => {
   const id = await saveNote("Ideas");
-  const note = await added({ kind: "stickyNote", span: 1, options: { note: id, text: { type: "doc" }, title: "Call Dana" } });
+  const note = await added({ kind: "stickyNote", span: 1, options: { note: id, text: { type: "doc" }, title: "Call Dana", color: "0190a1b2-0069-7000-8000-0000000000c1" } });
   expect(note.options).toEqual({ note: id });
   const before = await changeCount();
 
-  const response = await edit({ options: { id: note.id, options: { text: { type: "doc" }, title: "Call Dana" } } });
+  const response = await edit({ options: { id: note.id, options: { text: { type: "doc" }, title: "Call Dana", color: null } } });
   expect(response.statusCode).toBe(200);
   expect(await changeCount()).toBe(before);
   expect((await read()).widgets.at(-1)?.options).toEqual({ note: id });

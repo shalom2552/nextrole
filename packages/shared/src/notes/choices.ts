@@ -10,6 +10,7 @@ export interface NoteChoice {
   reminder: DayTime | null;
   repeat: Repeat;
   state: ReminderState;
+  color: string | null;
 }
 
 export interface NoteChoices {

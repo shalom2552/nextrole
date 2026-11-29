@@ -112,8 +112,7 @@ export const dashboard = {
     },
     stickyNote: {
       title: stickyNote,
-      description: `One of your ${note.sentence.many}, to read and edit here, in a color from ${terms.palette.title}.`,
-      options: { color: terms.color.title.one },
+      description: `One of your ${note.sentence.many}, to read and edit here.`,
       titleLabel: (title: string) => `${title} Title`,
       choose: `Choose a ${note.title.one}`,
       search: `Search ${note.title.many}`,
@@ -123,15 +122,11 @@ export const dashboard = {
       ...shows(note),
       loadError: common.loadError(note.title.one),
       choicesError: common.loadError(note.title.many),
-      defaultColor: "Default",
-      editColors: `Edit ${terms.palette.title}`,
       changed: {
         note: (name: string) => `${name} ${note.sentence.one} changed`,
-        color: (name: string) => `${name} ${terms.color.sentence.one} changed`,
       },
       errors: {
         note: `${note.title.one} must be a ${note.sentence.one}’s ID.`,
-        color: `${terms.color.title.one} must come from ${terms.palette.sentence}.`,
       },
     },
     savedView: {

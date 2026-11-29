@@ -13,6 +13,7 @@ import { cardFrame } from "../components/card-frame";
 import { spacers, useFocusKeptWindow, useListTop } from "../components/list-window";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
+import { RecordSectionEmpty } from "../components/RecordLayout";
 import { ActionRow } from "../components/Actions";
 import type { RowWrite } from "../components/RowActions";
 import { SegmentedControl } from "../components/SegmentedControl";
@@ -32,6 +33,7 @@ import { FoldButton } from "../components/FoldButton";
 import { type CardActions, NoteCard } from "./NoteCard";
 import { groupNotes, type NoteGroup, type NoteGroups, type NoteSegment, notePreview, readSegment, segmentParam, useShownNotes } from "./note-cards";
 import { useMarkDone, useMarkNotDone } from "./use-mark-done";
+import { useNoteColoring } from "./note-color";
 import { pinError, pinnableNote, usePin } from "./use-pin";
 
 const words = copy.records.notes;
@@ -59,7 +61,8 @@ export function NotesPage() {
   const searchBox = useRef<HTMLTextAreaElement>(null);
   const region = useRef<HTMLDivElement>(null);
   const shown = useShownNotes(data, state, today, segment);
-  const actions = useCardActions(shown ?? noNotes, region);
+  const coloring = useNoteColoring();
+  const actions = useCardActions(shown ?? noNotes, region, coloring.choose);
   const newNote = { to: newPath(noteType), search: segment === "reminders" ? { reminder: today } : undefined };
   const create = data?.records.length === 0 ? undefined : { label: newLabel(noteType), ...newNote };
 
@@ -129,6 +132,7 @@ export function NotesPage() {
         </div>
         {body}
       </div>
+      {coloring.picker}
     </Page>
   );
 }
@@ -148,11 +152,12 @@ function CardsLoading() {
 }
 
 const learnedSizes = new Map<string, number>();
-const firstGuess = { heading: 40, short: 80, tall: 150 };
+const firstGuess = { heading: 40, line: 40, short: 80, tall: 150 };
 
 type CardRow =
   | { kind: "cards"; key: string; notes: readonly EntityRecord[]; first: number; size: "short" | "tall" }
-  | { kind: "heading"; key: string; group: NoteGroup; count: number };
+  | { kind: "heading"; key: string; group: NoteGroup; count: number }
+  | { kind: "line"; key: string; text: string };
 
 const folded: NoteGroup = "done";
 
@@ -167,15 +172,17 @@ function cardRows(notes: readonly EntityRecord[], columns: number, groups: NoteG
     }
   };
   if (groups === null) chunk(notes);
-  else
+  else {
+    if (groups[0]?.group === folded) rows.push({ kind: "line", key: "none-open", text: words.empty.noneOpen });
     for (const { group, notes: some } of groups) {
       rows.push({ kind: "heading", key: `group:${group}`, group, count: some.length });
       if (group !== folded || foldOpen) chunk(some);
     }
+  }
   return rows;
 }
 
-const rowSize = (row: CardRow | undefined) => (row?.kind === "heading" ? "heading" : (row?.size ?? "tall"));
+const rowSize = (row: CardRow | undefined) => (row?.kind === "cards" || row === undefined ? (row?.size ?? "tall") : row.kind);
 
 interface CardsProps {
   notes: readonly EntityRecord[];
@@ -261,6 +268,13 @@ function Rows<Scroller extends Element | Window>({ rows, fold, columns, total, t
       {drawn.flatMap((item) => {
         const row = rows[item.index];
         if (!row) return [];
+        if (row.kind === "line") {
+          return (
+            <li key={row.key} ref={virtualizer.measureElement} data-index={item.index} className="col-span-full">
+              <RecordSectionEmpty>{row.text}</RecordSectionEmpty>
+            </li>
+          );
+        }
         if (row.kind === "heading") {
           return (
             <li key={row.key} ref={virtualizer.measureElement} data-index={item.index} className="col-span-full flex items-end pt-group-gap">
@@ -299,7 +313,7 @@ const noNotes: readonly EntityRecord[] = [];
 
 const cardOf = (region: HTMLElement | null, id: string) => region?.querySelector(`[data-note-card="${CSS.escape(id)}"]`);
 
-function useCardActions(notes: readonly EntityRecord[], region: RefObject<HTMLDivElement | null>): CardActions {
+function useCardActions(notes: readonly EntityRecord[], region: RefObject<HTMLDivElement | null>, chooseColor: CardActions["chooseColor"]): CardActions {
   const markDone = useMarkDone();
   const markNotDone = useMarkNotDone();
   const pin = usePin();
@@ -330,8 +344,9 @@ function useCardActions(notes: readonly EntityRecord[], region: RefObject<HTMLDi
         const note = pinnableNote(record);
         run(record, write, "more", () => pin(note), pinError(note));
       },
+      chooseColor,
       reopen: (record, write) => run(record, write, "more", () => markNotDone({ id: record.id, title: entityTitle(noteType, record) }), words.markNotDone.error),
       remove: (record, write) => run(record, write, "more", () => remove(record.id), copy.records.delete.error(entityTitle(noteType, record))),
     };
-  }, [markDone, markNotDone, pin, remove, handoff]);
+  }, [markDone, markNotDone, pin, remove, handoff, chooseColor]);
 }

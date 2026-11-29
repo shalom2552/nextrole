@@ -530,6 +530,7 @@ function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Resp
     reminder: readDayTime(record.values.reminder),
     repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat,
     state: (record.values.state ?? ("open" satisfies ReminderState)) as ReminderState,
+    color: typeof record.values.color === "string" ? record.values.color : null,
   }));
   return Response.json({ notes, total: found.length } satisfies NoteChoices);
 }

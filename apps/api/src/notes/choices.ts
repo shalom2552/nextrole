@@ -47,6 +47,7 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
           timed: notes.reminderTimed as PgColumn,
           repeat: notes.repeat as PgColumn,
           state: notes.state as PgColumn,
+          color: notes.color as PgColumn,
           total: sql<number>`count(*) over ()`.mapWith(Number),
         })
         .from(notes)
@@ -62,6 +63,7 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
             reminder: row.at instanceof Date ? { at: row.at.toISOString(), timed: row.timed === true } : null,
             repeat: row.repeat as Repeat,
             state: row.state as ReminderState,
+            color: (row.color as string | null) ?? null,
           }),
         ),
         total: rows[0]?.total ?? 0,

@@ -317,7 +317,7 @@ function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, o
   }
 
   return (
-    <>
+    <div data-slot="day-time">
       <DateControl
         id={id}
         name={name}
@@ -339,7 +339,7 @@ function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, o
         onLeave={() => setDayTyped(false)}
       />
       {value && day && (
-        <DateBox time clearable worded={timeWords !== null}>
+        <DateBox time clearable={time !== null} worded={timeWords !== null}>
           {timeText !== null && (
             <span
               data-slot="date-words"
@@ -367,7 +367,7 @@ function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, o
           )}
         </DateBox>
       )}
-    </>
+    </div>
   );
 }
 

@@ -118,3 +118,19 @@ test("only a lost time is a loss", () => {
   expect(losesTime({ at: nov26At1530, timed: true }, null)).toBe(true);
   expect(losesTime({ at: nov26, timed: false }, null)).toBe(false);
 });
+
+test("the day and time boxes are one group, and the time box keeps room for Clear only while it has a time", () => {
+  renderDayTime({ at: nov26, timed: false });
+  const time = screen.getByLabelText(timeLabel);
+  const group = day().closest("[data-slot=day-time]");
+
+  expect(group?.contains(time)).toBe(true);
+  expect(time.closest("[data-slot=date-input]")?.hasAttribute("data-clearable")).toBe(false);
+  expect(day().closest("[data-slot=date-input]")?.hasAttribute("data-clearable")).toBe(true);
+});
+
+test("a time to clear keeps room for its Clear", () => {
+  renderDayTime({ at: nov26At1530, timed: true });
+
+  expect(screen.getByLabelText(timeLabel).closest("[data-slot=date-input]")?.hasAttribute("data-clearable")).toBe(true);
+});

@@ -1,12 +1,13 @@
 import { copy, type DayTime, type EntityRecord, entityTitle, isDoneReminder, isRepeating, nextReminder, noteType, readDayTime, type ReminderState, type Repeat } from "@nextrole/shared";
-import { PinIcon, PinOffIcon, RotateCcwIcon } from "lucide-react";
+import { PaletteIcon, PinIcon, PinOffIcon, RotateCcwIcon } from "lucide-react";
 import { useCallback } from "react";
-import type { Action } from "../components/Actions";
 import { useRowWrite } from "../components/RowActions";
 import { browserTimeZone } from "../api/client";
 import { useUpdateEntity } from "../entities/api";
+import type { RecordMenu } from "../entities/EntityDetailPage";
 import { dayTimeText } from "../entities/fields/cells";
 import { useToday } from "../hooks/use-today";
+import { useNoteColoring } from "./note-color";
 import { pinError, pinnableNote, usePin } from "./use-pin";
 
 const words = copy.records.notes;
@@ -59,18 +60,19 @@ export function useMarkNotDone(): (note: Pick<MarkableNote, "id" | "title">) => 
   );
 }
 
-export function useNoteMenu(record: EntityRecord): readonly Action[] {
+export function useNoteMenu(record: EntityRecord): RecordMenu {
   const markNotDone = useMarkNotDone();
   const pin = usePin();
+  const coloring = useNoteColoring();
   const write = useRowWrite();
   const note = pinnableNote(record);
-  const pinAction: Action = {
-    label: note.pinned ? words.pin.unpin : words.pin.pin,
-    icon: note.pinned ? PinOffIcon : PinIcon,
-    inMenu: true,
-    afterClose: () => write.run(() => pin(note), pinError(note)),
-  };
-  if (!isDoneReminder(record.values)) return [pinAction];
   const reopen = () => write.run(() => markNotDone({ id: record.id, title: entityTitle(noteType, record) }), words.markNotDone.error);
-  return [pinAction, { label: words.markNotDone.label, icon: RotateCcwIcon, inMenu: true, afterClose: reopen }];
+  return {
+    actions: [
+      { label: note.pinned ? words.pin.unpin : words.pin.pin, icon: note.pinned ? PinOffIcon : PinIcon, inMenu: true, afterClose: () => write.run(() => pin(note), pinError(note)) },
+      { label: words.color, icon: PaletteIcon, inMenu: true, afterClose: (opener) => coloring.choose(record, write, opener) },
+      ...(isDoneReminder(record.values) ? [{ label: words.markNotDone.label, icon: RotateCcwIcon, inMenu: true, afterClose: reopen }] : []),
+    ],
+    dialog: coloring.picker,
+  };
 }

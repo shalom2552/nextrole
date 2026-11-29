@@ -53,9 +53,9 @@ export const noteType = defineEntityType({
     { key: "reminder", label: words.reminder, kind: "dayTime" },
     { key: "repeat", label: words.repeat, kind: "fixedOption", fixedList: "repeats", required: true },
     { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true },
-    { key: "repeatDay", label: words.repeatDay, kind: "number", whole: true, min: 1, max: 31 },
-    { key: "pinned", label: words.pinned, kind: "checkbox" },
-    { key: "color", label: words.color, kind: "singleOption", list: "palette" },
+    { key: "repeatDay", label: words.repeatDay, kind: "number", whole: true, min: 1, max: 31, internal: true },
+    { key: "pinned", label: words.pinned, kind: "checkbox", internal: true },
+    { key: "color", label: words.color, kind: "singleOption", list: "palette", internal: true },
   ],
   searchable: ["title", "body"],
   recordPage: {

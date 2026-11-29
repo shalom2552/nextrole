@@ -29,6 +29,7 @@ interface FieldBase<Key extends string> {
   noValue?: string;
   required?: true;
   computed?: true;
+  internal?: true;
 }
 
 type OptionFieldKind = "singleOption" | "multiOption";
@@ -121,6 +122,10 @@ export function titleFieldOf(type: EntityType): FieldDefinition | undefined {
 
 export function namedByText(type: EntityType): boolean {
   return titleFieldOf(type)?.kind === "text";
+}
+
+export function managedFields(type: EntityType): readonly FieldDefinition[] {
+  return type.fields.filter((field) => field.internal !== true);
 }
 
 export function isStoredField(field: FieldDefinition): boolean {

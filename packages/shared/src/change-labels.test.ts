@@ -177,7 +177,7 @@ test("a Saved View's change names it by its view as its header does, numbered li
 test("a Sticky Note is named by its Note's title, numbered like the header, and its change says which option changed", () => {
   const notes = { salary: "0190a1b2-0000-7000-8000-0000000000d1", gone: "0190a1b2-0000-7000-8000-0000000000d2" };
   const titles = new Map([[notes.salary, "Salary research"]]);
-  const sticky = (n: string, note: string | null) => ({ id: `0190a1b2-0000-7000-8000-00000000000${n}`, kind: "stickyNote", span: 1, options: { note, color: null } });
+  const sticky = (n: string, note: string | null) => ({ id: `0190a1b2-0000-7000-8000-00000000000${n}`, kind: "stickyNote", span: 1, options: { note } });
   const first = sticky("a", notes.salary);
   const second = sticky("b", notes.salary);
   const gone = sticky("c", notes.gone);
@@ -187,13 +187,11 @@ test("a Sticky Note is named by its Note's title, numbered like the header, and 
   const named = (text: string) => said.named(stickyNote.title, text);
   const label = (id: string, options: Record<string, unknown>) => dashboardEditLabel(before, { options: { id, options } }, titles);
 
-  expect(label(first.id, { color: null })).toBe(stickyNote.changed.color(named("Salary research")));
+  expect(label(first.id, { note: notes.gone })).toBe(stickyNote.changed.note(named("Salary research")));
   expect(label(second.id, { note: notes.gone })).toBe(stickyNote.changed.note(named(dashboard.nth("Salary research", 2))));
-  expect(label(gone.id, { color: null })).toBe(stickyNote.changed.color(stickyNote.title));
-  expect(label(first.id, { note: null, color: null })).toBe(said.optionsChanged(named("Salary research")));
+  expect(label(gone.id, { note: null })).toBe(stickyNote.changed.note(stickyNote.title));
   expect(dashboardEditLabel(before, { add: { kind: "stickyNote", span: 1, options: { note: notes.salary } } }, titles)).toBe(said.added(named(dashboard.nth("Salary research", 3))));
   expect(dashboardEditLabel(before, { remove: first.id })).toBe(said.removed(stickyNote.title));
-  expect(new Set(Object.values(stickyNote.changed).map((words) => words("x"))).size).toBe(2);
 
   expect(dashboardEditNamed(before, { remove: gone.id })).toEqual({ views: [], notes: [notes.salary, notes.gone] });
   expect(dashboardEditNamed({ preset: "threeEven", widgets: [] }, { add: { kind: "stickyNote", span: 1, options: { note: notes.gone } } })).toEqual({ views: [], notes: [notes.gone] });

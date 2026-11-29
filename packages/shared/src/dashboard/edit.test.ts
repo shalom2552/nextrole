@@ -87,7 +87,7 @@ describe("an edit that changes nothing answers the same layout", () => {
 });
 
 describe("a kind's stored options", () => {
-  const note = { id: ids.a, kind: "stickyNote", span: 1, options: { note: null, color: null } };
+  const note = { id: ids.a, kind: "stickyNote", span: 1, options: { note: null } };
   const notes: StoredDashboard = { preset: "threeEven", widgets: [note] };
   const noteId = "0190a1b2-0000-7000-8000-0000000000d1";
   const invalid = (message: string) => ({ ok: false, refusal: "invalid", message });
@@ -99,19 +99,19 @@ describe("a kind's stored options", () => {
       span: 1,
       options: { note: noteId },
     });
-    expect(apply({ options: { id: ids.a, options: { note: noteId } } }, notes).widgets[0]).toEqual({ ...note, options: { note: noteId, color: null } });
+    expect(apply({ options: { id: ids.a, options: { note: noteId } } }, notes).widgets[0]).toEqual({ ...note, options: { note: noteId } });
   });
 
   test("a refused option refuses the edit as invalid", () => {
     const { errors } = copy.dashboard.kinds.stickyNote;
-    expect(applyEdit(notes, { add: { kind: "stickyNote", span: 1, options: { color: "red" } } }, made)).toEqual(invalid(errors.color));
+    expect(applyEdit(notes, { add: { kind: "stickyNote", span: 1, options: { note: 3 } } }, made)).toEqual(invalid(errors.note));
     expect(applyEdit(notes, { options: { id: ids.a, options: { note: "Call Dana" } } }, made)).toEqual(invalid(errors.note));
   });
 
   test("a value that reads the same as the stored one changes nothing", () => {
     const written = apply({ options: { id: ids.a, options: { note: noteId } } }, notes);
     expect(apply({ options: { id: ids.a, options: { note: noteId } } }, written)).toBe(written);
-    expect(apply({ options: { id: ids.a, options: { color: null } } }, notes)).toBe(notes);
+    expect(apply({ options: { id: ids.a, options: { note: null } } }, notes)).toBe(notes);
   });
 
   test("another kind's options are stored as sent", () => {

@@ -1,4 +1,4 @@
-import { copy, type CustomFieldDefinition, type EntityType, listUsersOutsideFields, profileFields } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, type EntityType, listUsersOutsideFields, managedFields, profileFields } from "@nextrole/shared";
 import { profileNavItem } from "../profile/nav";
 import { fieldPath } from "./paths";
 
@@ -12,7 +12,7 @@ export function listUsage(types: readonly EntityType[], custom: readonly CustomF
   const usage = new Map<string, ListUser[]>();
   const add = (slug: string, user: ListUser) => usage.set(slug, [...(usage.get(slug) ?? []), user]);
   for (const type of types) {
-    for (const field of type.fields) {
+    for (const field of managedFields(type)) {
       if (field.list) add(field.list, { label: field.label, group: type.labels.title.many, to: fieldPath(type.slug, field.key) });
     }
   }

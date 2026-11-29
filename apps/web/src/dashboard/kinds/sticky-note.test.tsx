@@ -119,7 +119,7 @@ test("a Note pressed and left untouched saves nothing", async () => {
 });
 
 test("Ctrl+Enter saves the text and keeps the caret; Escape saves and leaves the Note", async () => {
-  const api = await openDashboard([sticky(1, { note: empty.id, color: null }), sticky(2, { note: weekly.id })]);
+  const api = await openDashboard([sticky(1, { note: empty.id }), sticky(2, { note: weekly.id })]);
   const first = await editor("Weekly review");
   selectAll(first);
   fireEvent.click(within(screen.getByRole("region", { name: "Weekly review" })).getByRole("button", { name: richText.bold }));
@@ -238,32 +238,28 @@ test("two Widgets on one Note are told apart by a number", async () => {
   expect(screen.getByRole("region", { name: "Salary research" })).toBeDefined();
 });
 
-const checked = (swatches: HTMLElement[]) => swatches.filter((swatch) => swatch.getAttribute("aria-checked") === "true").map((swatch) => swatch.getAttribute("aria-label"));
+test("the Widget takes its tint from its Note's color, and the gear holds only Choose a Note", async () => {
+  const colored = note(4, { title: "Interview prep", color: red.id });
+  await openDashboard([sticky(1, { note: colored.id, color: blue.id }), sticky(2, { note: salary.id, color: blue.id })], [salary, weekly, empty, colored]);
 
-test("the gear holds Choose Note, the swatches with the current one checked, and Edit Colors; a pick tints the Widget in one edit", async () => {
-  const api = await openDashboard([sticky(1, { note: salary.id, color: testId(98) })]);
+  await waitFor(() => expect(screen.getByRole("region", { name: "Interview prep" }).style.getPropertyValue("--option-color")).toBe(red.color));
+  expect(screen.getByRole("region", { name: "Interview prep" }).hasAttribute("data-tint")).toBe(true);
+  expect(screen.getByRole("region", { name: "Salary research" }).hasAttribute("data-tint")).toBe(false);
 
-  const menu = await openGear("Salary research");
+  const menu = await openGear("Interview prep");
   expect(within(menu).getByRole("button", { name: words.choose })).toBeDefined();
-  expect(within(menu).getByRole("button", { name: words.editColors })).toBeDefined();
-  const swatches = within(await within(menu).findByRole("radiogroup", { name: copy.optionLists.colors.pickerLabel })).getAllByRole("radio");
-  expect(checked(swatches)).toEqual([words.defaultColor]);
-  fireEvent.click(swatches[2] as HTMLElement);
-
-  await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { color: red.id } } } }]));
-  await waitFor(() => expect(screen.getByRole("region", { name: "Salary research" }).style.getPropertyValue("--option-color")).toBe(red.color));
+  expect(within(menu).queryByRole("radiogroup")).toBeNull();
 });
 
-test("picking the color already saved sends nothing", async () => {
-  const api = await openDashboard([sticky(1, { note: salary.id, color: blue.id })]);
+test("Choose a Note shows a Note's color as a dot before its title", async () => {
+  const colored = note(4, { title: "Interview prep", color: red.id });
+  await openDashboard([sticky(1, { note: salary.id })], [salary, weekly, empty, colored]);
 
-  const menu = await openGear("Salary research");
-  const swatches = within(await within(menu).findByRole("radiogroup", { name: copy.optionLists.colors.pickerLabel })).getAllByRole("radio");
-  expect(checked(swatches)).toEqual([blue.name]);
-  fireEvent.click(swatches[3] as HTMLElement);
-  await act(async () => {});
-
-  expect(api.dashboard.writes).toEqual([]);
+  const dialog = await chooseFromGear("Salary research");
+  const row = (await within(dialog).findAllByRole("option")).find((option) => option.textContent?.includes("Interview prep")) as HTMLElement;
+  await waitFor(() => expect((row.querySelector("[data-slot=color-dot]") as HTMLElement | null)?.style.getPropertyValue("--option-color")).toBe(red.color));
+  const plain = within(dialog).getAllByRole("option").find((option) => option.textContent?.includes("Weekly review")) as HTMLElement;
+  expect(plain.querySelector("[data-slot=color-dot]")).toBeNull();
 });
 
 const rowsIn = (dialog: HTMLElement) => within(dialog).getAllByRole("option").map((row) => row.textContent);

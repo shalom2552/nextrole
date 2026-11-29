@@ -29,11 +29,11 @@ interface ActionLook {
   disabled?: boolean;
   unavailable?: string;
   separated?: boolean;
-  afterClose?: () => void;
+  afterClose?: (opener: HTMLElement | null) => void;
 }
 
 export type Action = ActionLook &
-  ({ onClick: () => void; to?: never } | { to: string; search?: Record<string, unknown>; onClick?: never } | { afterClose: () => void; onClick?: never; to?: never });
+  ({ onClick: () => void; to?: never } | { to: string; search?: Record<string, unknown>; onClick?: never } | { afterClose: (opener: HTMLElement | null) => void; onClick?: never; to?: never });
 
 export interface ControlAction {
   key: string;
@@ -94,7 +94,8 @@ interface MoreMenuProps {
 
 export function MoreMenu({ actions, label = copy.common.moreActions, look = "outline", trigger }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
-  const after = useRef<(() => void) | null>(null);
+  const after = useRef<((opener: HTMLElement | null) => void) | null>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   useBackCloses(open ? 1 : 0, () => setOpen(false));
   const ghost = look === "ghost";
   return (
@@ -104,6 +105,7 @@ export function MoreMenu({ actions, label = copy.common.moreActions, look = "out
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>
               <Button
+                ref={opener}
                 variant={look}
                 size={ghost ? "icon-sm" : "icon"}
                 aria-label={label}
@@ -125,7 +127,7 @@ export function MoreMenu({ actions, label = copy.common.moreActions, look = "out
           if (!run) return;
           after.current = null;
           event.preventDefault();
-          run();
+          run(opener.current);
         }}
       >
         {actions.map((entry, index) => (
@@ -188,7 +190,7 @@ function ActionButton({ action, labeled }: { action: Action; labeled: boolean })
       size={labeled ? "default" : "icon"}
       disabled={disabled}
       aria-label={labeled ? undefined : label}
-      onClick={action.onClick ?? action.afterClose}
+      onClick={action.onClick ?? ((event) => action.afterClose?.(event.currentTarget))}
       asChild={action.to !== undefined}
     >
       {linked(action, content)}

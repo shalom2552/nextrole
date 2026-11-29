@@ -15,7 +15,7 @@ const idOrNull =
 const showOf = (value: unknown): ParseResult<unknown> => (showChoices.includes(value as never) ? ok(value) : fail(savedView.errors.show));
 
 export const widgetOptionReaders: Readonly<Record<string, Readonly<Record<string, OptionReader>>>> = {
-  stickyNote: { note: idOrNull(stickyNote.errors.note), color: idOrNull(stickyNote.errors.color) },
+  stickyNote: { note: idOrNull(stickyNote.errors.note) },
   savedView: { view: idOrNull(savedView.errors.view), show: showOf },
 };
 

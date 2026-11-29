@@ -97,6 +97,19 @@ function mixInOklch(a: Rgb, b: Rgb, share: number): Rgb {
   return fromOklch(la * share + lb * (1 - share), ca * share + cb * (1 - share), ha + turn * (1 - share));
 }
 
+function mixInOklab(a: Rgb, b: Rgb, share: number): Rgb {
+  const lab = (rgb: Rgb) => {
+    const [l, c, h] = toOklch(rgb);
+    return [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)] as const;
+  };
+  const [la, aa, ba] = lab(a);
+  const [lb, ab, bb] = lab(b);
+  const [l, x, y] = [la * share + lb * (1 - share), aa * share + ab * (1 - share), ba * share + bb * (1 - share)];
+  return fromOklch(l, Math.hypot(x, y), ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360);
+}
+
+const percent = (theme: ThemeName, token: string) => Number(raw(theme, token).replace("%", "")) / 100;
+
 const surfaces = ["background", "card", "popover", "secondary", "surface-2", "sidebar"];
 const texts = [
   "foreground",
@@ -198,6 +211,14 @@ describe.each(Object.keys(themes) as ThemeName[])("%s theme", (theme) => {
       const [l, c, h] = accentLch(theme, swatch);
       const ring = fromOklch(ringOf[theme](inkLimit[theme](l)), c, h);
       for (const surface of ["card", "background", "sidebar"]) expect(contrast(ring, solid(theme, surface)), `${swatch.value} ring on ${surface}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  test("text on a card tinted by a Color holds 4.5:1, pale and dark colors too", () => {
+    for (const hex of palette) {
+      const [l, c, h] = toOklch(mixInOklab(parseColor(hex, hex).rgb, solid(theme, "card"), percent(theme, "card-tint")));
+      const fill = fromOklch(Math.min(Math.max(l, number(theme, "card-tint-light-min")), number(theme, "card-tint-light-max")), c, h);
+      for (const text of ["foreground", "muted-foreground", "faint"]) expect(contrast(over(color(theme, text), fill), fill), `${text} on ${hex}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
