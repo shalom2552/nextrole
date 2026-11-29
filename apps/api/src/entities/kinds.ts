@@ -2,6 +2,7 @@ import {
   type DeclaredFieldKind,
   type FieldDefinition,
   type FieldOfKind,
+  type DayTime,
   type FollowUp,
   fixedListOf,
   isStoredField,
@@ -53,7 +54,25 @@ const keyed = (field: FieldDefinition, column: PgColumnBuilderBase & { notNull: 
 
 const salaryKeys = (field: FieldDefinition) => ({ amount: `${field.key}Amount`, period: `${field.key}Period` });
 
-const followUpKeys = (field: FieldDefinition) => ({ at: `${field.key}At`, timed: `${field.key}Timed`, note: `${field.key}Note` });
+const dayTimeKeys = (field: FieldDefinition) => ({ at: `${field.key}At`, timed: `${field.key}Timed` });
+
+const followUpKeys = (field: FieldDefinition) => ({ ...dayTimeKeys(field), note: `${field.key}Note` });
+
+const dayTimeColumns = (field: FieldDefinition) => ({
+  [dayTimeKeys(field).at]: timestamp(`${snakeCase(field.key)}_at`, { withTimezone: true, mode: "date" }),
+  [dayTimeKeys(field).timed]: boolean(`${snakeCase(field.key)}_timed`),
+});
+
+const writeDayTime = (field: FieldDefinition, value: DayTime | null) => ({
+  [dayTimeKeys(field).at]: value ? new Date(value.at) : null,
+  [dayTimeKeys(field).timed]: value?.timed ?? null,
+});
+
+function readDayTimeRow(field: FieldDefinition, row: Row): DayTime | null {
+  const keys = dayTimeKeys(field);
+  const at = row[keys.at];
+  return at instanceof Date ? { at: at.toISOString(), timed: row[keys.timed] as boolean } : null;
+}
 
 function column(tables: EntityTables, key: string): PgColumn {
   const found = tables.table[key];
@@ -170,20 +189,14 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     },
   },
   followUp: {
-    columns: (field) => ({
-      [followUpKeys(field).at]: timestamp(`${snakeCase(field.key)}_at`, { withTimezone: true, mode: "date" }),
-      [followUpKeys(field).timed]: boolean(`${snakeCase(field.key)}_timed`),
-      [followUpKeys(field).note]: text(`${snakeCase(field.key)}_note`),
-    }),
+    columns: (field) => ({ ...dayTimeColumns(field), [followUpKeys(field).note]: text(`${snakeCase(field.key)}_note`) }),
     write: (field, value) => {
       const followUp = value as FollowUp | null;
-      const keys = followUpKeys(field);
-      return { [keys.at]: followUp ? new Date(followUp.at) : null, [keys.timed]: followUp?.timed ?? null, [keys.note]: followUp?.note ?? null };
+      return { ...writeDayTime(field, followUp), [followUpKeys(field).note]: followUp?.note ?? null };
     },
     read: (field, row) => {
-      const keys = followUpKeys(field);
-      const at = row[keys.at];
-      return at instanceof Date ? { at: at.toISOString(), timed: row[keys.timed], note: row[keys.note] ?? null } : null;
+      const when = readDayTimeRow(field, row);
+      return when && { ...when, note: row[followUpKeys(field).note] ?? null };
     },
     match: null,
     checks: (field, tableName, columns) => {
@@ -192,6 +205,17 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
       return [
         check(`${tableName}_${snakeCase(field.key)}_date`, sql`CASE WHEN ${at} IS NULL THEN ${timed} IS NULL AND ${note} IS NULL ELSE ${timed} IS NOT NULL END`),
       ];
+    },
+  },
+  dayTime: {
+    columns: dayTimeColumns,
+    write: (field, value) => writeDayTime(field, value as DayTime | null),
+    read: readDayTimeRow,
+    match: null,
+    checks: (field, tableName, columns) => {
+      const keys = dayTimeKeys(field);
+      const [at, timed] = [columns[keys.at], columns[keys.timed]] as PgColumn[];
+      return [check(`${tableName}_${snakeCase(field.key)}_date`, sql`(${at} IS NULL) = (${timed} IS NULL)`)];
     },
   },
   fixedOption: {

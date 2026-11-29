@@ -1,4 +1,4 @@
-import { copy, dayOf, type DeclaredFieldKind, type EntityValues, type FieldOfKind, type FollowUp, fixedListOf, fixedValueOf, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readFollowUp, type RelatedRecord, salaryText } from "@nextrole/shared";
+import { copy, type DayTime, dayOf, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readDayTime, readFollowUp, type RelatedRecord, salaryText } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -54,7 +54,7 @@ export function DateCell({ field, value }: FieldCellProps<"date">) {
   return dateText(field, value);
 }
 
-function followUpWhen({ at, timed }: FollowUp, today: string | undefined): string {
+function dayTimeWhen({ at, timed }: DayTime, today: string | undefined): string {
   if (today !== undefined) return timed ? formatShortInstant(at, today) : formatShortDay(dayOf(new Date(at)), today);
   return timed ? formatInstant(at) : formatInstantDay(at);
 }
@@ -62,12 +62,18 @@ function followUpWhen({ at, timed }: FollowUp, today: string | undefined): strin
 export function followUpText(value: unknown, today?: string): string | null {
   const followUp = readFollowUp(value);
   if (!followUp) return null;
-  const when = followUpWhen(followUp, today);
+  const when = dayTimeWhen(followUp, today);
   return followUp.note ? copy.records.fields.withNote(when, followUp.note) : when;
 }
 
 export function FollowUpCell({ value }: FieldCellProps<"followUp">) {
   const shown = followUpText(value);
+  return shown && <span title={shown}>{shown}</span>;
+}
+
+export function DayTimeCell({ value }: FieldCellProps<"dayTime">) {
+  const when = readDayTime(value);
+  const shown = when && dayTimeWhen(when, undefined);
   return shown && <span title={shown}>{shown}</span>;
 }
 

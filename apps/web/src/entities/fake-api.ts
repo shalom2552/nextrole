@@ -39,7 +39,10 @@ import {
   relatedRecord,
   applicationType,
   interactionType,
+  isDoneReminder,
   isRequiredField,
+  noteType,
+  readDayTime,
   parseStageHistoryEntry,
   type StageHistoryEntry,
   type ClearedFollowUp,
@@ -242,8 +245,8 @@ function refusedOrSent(type: EntityType, body: unknown, mode: "create" | "update
   const builtIn = Object.fromEntries(Object.entries(sent).filter(([key]) => type.fields.some((field) => field.key === key)));
   const result = parseEntityValues(type, builtIn, mode);
   if (!result.ok) return Response.json({ message: result.message, errors: result.errors }, { status: 400 });
-  const followUps = type.fields.filter((field) => field.kind === "followUp" && Object.hasOwn(builtIn, field.key));
-  return { ...sent, ...Object.fromEntries(followUps.map((field) => [field.key, result.value[field.key]])) };
+  const parsed = type.fields.filter((field) => (field.kind === "followUp" || field.kind === "dayTime") && Object.hasOwn(builtIn, field.key));
+  return { ...sent, ...Object.fromEntries(parsed.map((field) => [field.key, result.value[field.key]])) };
 }
 
 async function startingValues(type: EntityType, lists: Fetch): Promise<EntityRecord["values"]> {
@@ -398,6 +401,10 @@ function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFac
       next,
     },
     planned: interactions.map((record) => ({ id: record.id, name: titleIn(world, interactionType, record), occurredAt: String(record.values.occurredAt), updatedAt: record.updatedAt })),
+    reminders: (world.records[noteType.slug] ?? []).flatMap((record) => {
+      const when = readDayTime(record.values.reminder);
+      return when && !isDoneReminder(record.values) ? [{ id: record.id, title: titleIn(world, noteType, record), ...when }] : [];
+    }),
   };
 }
 

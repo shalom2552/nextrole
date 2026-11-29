@@ -31,6 +31,7 @@ export const fields = {
     relation: "Relation",
     salary: "Salary",
     followUp: "Date and Note",
+    dayTime: "Date and Time",
     richText: "Rich Text",
   },
   settings,
@@ -93,13 +94,17 @@ export const fields = {
     period: (label: string, words: string) => `${label} must be ${words}.`,
   },
 
+  dayTime: {
+    shape: (label: string) => `${label} must be a date, with an optional time.`,
+    timedOnOff: (label: string) => `${label} must say whether it has a time.`,
+    timeNeedsDate: (label: string) => `${label} needs a date for its time.`,
+    timeLabel: (label: string) => `${label} Time`,
+  },
+
   followUp: {
     shape: (label: string) => `${label} must be a date, with an optional time and note.`,
-    timedOnOff: (label: string) => `${label} must say whether it has a time.`,
     noteNeedsDate: (label: string) => `${label} needs a date for its note.`,
-    timeNeedsDate: (label: string) => `${label} needs a date for its time.`,
     noteLabel: (label: string) => `${label} Note`,
-    timeLabel: (label: string) => `${label} Time`,
   },
 
   choose: { placeholder: "Choose" },

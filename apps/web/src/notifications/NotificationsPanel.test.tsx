@@ -5,6 +5,7 @@ import {
   emptyEntityValues,
   type EntityRecord,
   interactionType,
+  noteType,
   type Notification,
   type NotificationList,
   optionLists,
@@ -162,7 +163,7 @@ const interaction = (n: number, values: EntityRecord["values"], updatedAt: strin
 function serveRecords(records: Record<string, EntityRecord[]>, settings: Record<string, unknown> = {}) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   serve({
-    records: { contacts: [], organizations: [], applications: [], interactions: [], ...records },
+    records: { contacts: [], organizations: [], applications: [], interactions: [], notes: [], ...records },
     fallback: fakeViewsApi([], lists.fetch).fetch,
     lists: lists.lists,
     settings: { notifyDigest: false, ...settings },
@@ -210,6 +211,25 @@ test("a planned Interaction shows before it starts, then asks whether it happene
   fireEvent.click(within(panel).getByRole("link", { name: named(words.planned.happened(meetingName)) }));
 
   expect(await screen.findByRole("heading", { level: 1, name: meetingName })).toBeDefined();
+});
+
+test("a Note's reminder shows when due with the Note's title and how overdue it is, opens the Note, and a done one does not show", async () => {
+  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+  const dueAt = new Date(Date.now() - 2 * dayMs).toISOString();
+  const cv = note(20, "Update CV", { reminder: { at: dueAt, timed: false } });
+  const sent = note(21, "Send the portfolio", { reminder: { at: dueAt, timed: false }, state: "done" });
+  const later = note(22, "Plan the week", { reminder: { at: new Date(Date.now() + dayMs).toISOString(), timed: true } });
+  serveRecords({ notes: [cv, sent, later] });
+  const panel = await openInboxOnContacts(1);
+
+  const row = rowOf(panel, "Update CV");
+  expect(within(row).getByText(words.reminderDue.kind)).toBeDefined();
+  expect(within(row).getByText(words.followUpDue.overdue(2))).toBeDefined();
+  expect(within(panel).queryByText("Send the portfolio")).toBeNull();
+  expect(within(panel).queryByText("Plan the week")).toBeNull();
+  fireEvent.click(within(panel).getByRole("link", { name: named("Update CV") }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Update CV" })).toBeDefined();
 });
 
 const rowOf = (panel: HTMLElement, title: string) => within(panel).getByText(title).closest('[data-slot="notification-row"]') as HTMLElement;

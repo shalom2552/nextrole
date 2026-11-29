@@ -9,7 +9,7 @@ import { FollowUpCell } from "./cells";
 import { formatInstant, formatInstantDay, formatTime } from "./day";
 
 const label = followUpField.label;
-const timeLabel = copy.fields.followUp.timeLabel(label);
+const timeLabel = copy.fields.dayTime.timeLabel(label);
 const noteLabel = copy.fields.followUp.noteLabel(label);
 const localAt = (...parts: [number, number, number, number?, number?]) => new Date(...(parts as [number, number, number, number, number])).toISOString();
 const nov26 = localAt(2026, 10, 26, 0, 0);

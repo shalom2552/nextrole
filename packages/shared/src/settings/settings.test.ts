@@ -140,7 +140,7 @@ test("a time setting with an invalid default is rejected when defined", () => {
 });
 
 test("each Notification kind brings its own on/off setting, on by default", () => {
-  expect(notificationKinds.map((kind) => kind.slug).sort()).toEqual(["digest", "followUpDue", "planned", "quiet", "reply"]);
+  expect(notificationKinds.map((kind) => kind.slug).sort()).toEqual(["digest", "followUpDue", "planned", "quiet", "reminderDue", "reply"]);
   for (const kind of notificationKinds) {
     const definition = settingDefinitions[kind.setting.key];
     expect(definition).toMatchObject({ kind: "boolean", label: kind.setting.label, description: kind.setting.description, default: true });

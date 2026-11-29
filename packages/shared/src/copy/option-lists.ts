@@ -178,6 +178,20 @@ export const optionLists = {
       notStarted: "Not Started",
       closed: "Closed",
     },
+    repeats: {
+      title: "Repeats",
+      why: `How often ${article(terms.reminder.sentence.one)} ${terms.reminder.sentence.one} comes back. Marking a repeating one done moves it to its next date.`,
+      never: "Never",
+      daily: "Daily",
+      weekly: "Weekly",
+      monthly: "Monthly",
+    },
+    reminderStates: {
+      title: `${terms.reminder.title.one} States`,
+      why: `Whether ${article(terms.reminder.sentence.one)} ${terms.reminder.sentence.one} is done. A done one no longer notifies you.`,
+      open: "Open",
+      done: "Done",
+    },
     salaryPeriods: {
       title: "Salary Periods",
       why: "A salary is an amount per one of these. Sorting and filtering compare yearly amounts.",

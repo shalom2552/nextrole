@@ -2,7 +2,7 @@ import { common } from "./common.js";
 import { capitalized, count, list, quote } from "./format.js";
 import { terms } from "./terms.js";
 
-const { color, followUp, interaction, location, pipeline, profile, quiet, role, stage, thread } = terms;
+const { color, followUp, interaction, location, note, pipeline, profile, quiet, reminder, role, stage, thread } = terms;
 
 const notifications = terms.notification.sentence;
 
@@ -133,6 +133,7 @@ export const app = {
       title: "Reminders",
       digest: { label: "Daily Digest", description: `A summary of what needs you, from ${digestTime} each day.` },
       followUpDue: { label: `${followUp.title.many} Due`, description: `When a ${followUp.sentence.one} date arrives.` },
+      reminderDue: { label: `${note.title.one} ${reminder.title.many}`, description: `When a ${note.sentence.one}’s ${reminder.sentence.one} date arrives.` },
       quiet: { label: `Went ${quiet.title}`, description: `When someone you’re waiting on hasn’t replied in ${quietAfter} days.` },
       reply: { label: "Replies Owed", description: "When someone is waiting on your reply." },
       planned: { label: `Planned ${interaction.title.many}`, description: `Before each planned ${interaction.sentence.one} starts.` },
@@ -159,7 +160,7 @@ export const app = {
     loadError: "Couldn’t Load Notifications",
     empty: {
       title: "No Notifications",
-      description: `${capitalized(followUp.sentence.many)} that come due, replies you owe, ${quiet.sentence} ${thread.sentence.many} and planned ${interaction.sentence.many} show here.`,
+      description: `${capitalized(followUp.sentence.many)} and ${reminder.sentence.many} that come due, replies you owe, ${quiet.sentence} ${thread.sentence.many} and planned ${interaction.sentence.many} show here.`,
     },
     emptyUnread: { title: "No Unread Notifications", description: "You’re all caught up." },
     reminderSettings: "Reminder Settings",
@@ -186,6 +187,10 @@ export const app = {
       kind: followUp.title.one,
       dismissed: (name: string) => `${capitalized(followUp.sentence.one)} for ${quote(name)} dismissed`,
     },
+    reminderDue: {
+      kind: reminder.title.one,
+      dismissed: (title: string) => `${reminder.title.one} ${quote(title)} dismissed`,
+    },
     reply: {
       title: (names: readonly string[]) => `Reply to ${list(names, "and")}`,
       kind: "Reply",
@@ -204,13 +209,14 @@ export const app = {
       plannedFor: (day: string, time: string) => `Planned for ${day} at ${time}`,
       plannedDay: { today: "today", yesterday: "yesterday" },
       kind: "Planned",
-      dismissed: (name: string) => `Reminder for ${quote(name)} dismissed`,
+      dismissed: (name: string) => `Planned ${interaction.sentence.one} ${quote(name)} dismissed`,
     },
     digest: {
       title: "Today’s Digest",
       counts: {
         reply: (n: number) => `${n} to reply`,
         followUpDue: (n: number) => count(n, followUp.sentence),
+        reminderDue: (n: number) => count(n, reminder.sentence),
         quiet: (n: number) => `${n} ${quiet.sentence}`,
         planned: (n: number) => `${n} planned`,
         plannedPassed: (n: number) => `${n} to confirm`,

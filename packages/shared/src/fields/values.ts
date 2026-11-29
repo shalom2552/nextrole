@@ -4,6 +4,7 @@ import { fixedListOf, fixedValueOf } from "../fixed-lists.js";
 import { isUuid } from "../ids.js";
 import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
+import type { DayTime } from "./day-time.js";
 import type { FollowUp } from "./follow-up.js";
 import { parseSalary } from "./salary.js";
 
@@ -72,20 +73,33 @@ function instant(value: string): string | null {
 }
 
 const followUpKeys = new Set(["at", "timed", "note"]);
+const dayTimeKeys = new Set(["at", "timed"]);
+
+const hasOnly = (input: Record<string, unknown>, keys: ReadonlySet<string>) => Object.keys(input).every((key) => keys.has(key));
+
+function parseWhen(label: string, input: Record<string, unknown>): ParseResult<DayTime | null> {
+  const timed = input.timed ?? false;
+  if (typeof timed !== "boolean") return fail(copy.fields.dayTime.timedOnOff(label));
+  if (input.at === undefined || input.at === null) return timed ? fail(copy.fields.dayTime.timeNeedsDate(label)) : ok(null);
+  const at = typeof input.at === "string" ? instant(input.at) : null;
+  return at === null ? fail(copy.fields.value.dateTime(label)) : ok({ at, timed });
+}
+
+function parseDayTime(label: string, input: unknown): ParseResult<DayTime | null> {
+  if (input === undefined || input === null) return ok(null);
+  if (!isRecord(input) || !hasOnly(input, dayTimeKeys)) return fail(copy.fields.dayTime.shape(label));
+  return parseWhen(label, input);
+}
 
 function parseFollowUp(label: string, input: unknown): ParseResult<FollowUp | null> {
   if (input === undefined || input === null) return ok(null);
-  if (!isRecord(input) || Object.keys(input).some((key) => !followUpKeys.has(key))) return fail(copy.fields.followUp.shape(label));
-  const timed = input.timed ?? false;
-  if (typeof timed !== "boolean") return fail(copy.fields.followUp.timedOnOff(label));
+  if (!isRecord(input) || !hasOnly(input, followUpKeys)) return fail(copy.fields.followUp.shape(label));
   const note = parseString(copy.fields.followUp.noteLabel(label), input.note, fieldTextLimits.text);
   if (!note.ok) return note;
-  if (input.at === undefined || input.at === null) {
-    if (note.value !== null) return fail(copy.fields.followUp.noteNeedsDate(label));
-    return timed ? fail(copy.fields.followUp.timeNeedsDate(label)) : ok(null);
-  }
-  const at = typeof input.at === "string" ? instant(input.at) : null;
-  return at === null ? fail(copy.fields.value.dateTime(label)) : ok({ at, timed, note: note.value });
+  if (note.value !== null && (input.at === undefined || input.at === null)) return fail(copy.fields.followUp.noteNeedsDate(label));
+  const when = parseWhen(label, input);
+  if (!when.ok) return when;
+  return ok(when.value && { ...when.value, note: note.value });
 }
 
 type Parser<K extends DeclaredFieldKind> = (field: FieldOfKind<K>, input: unknown) => ParseResult<unknown>;
@@ -151,6 +165,7 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
   },
   salary: (field, input) => parseSalary(field.label, input),
   followUp: (field, input) => parseFollowUp(field.label, input),
+  dayTime: (field, input) => parseDayTime(field.label, input),
   fixedOption: (field, input) => {
     if (isBlank(input)) return ok(null);
     const list = fixedListOf(field.fixedList);

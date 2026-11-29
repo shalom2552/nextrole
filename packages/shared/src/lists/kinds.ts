@@ -1,6 +1,6 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import type { EntityRecord } from "../fields/entity-values.js";
-import { followUpAt } from "../fields/follow-up.js";
+import { dayTimeAt } from "../fields/day-time.js";
 import { yearlySalary } from "../fields/salary.js";
 import { fixedListOf, fixedValueOf, fixedValuesOf } from "../fixed-lists.js";
 import type { Option } from "../option-lists/definition.js";
@@ -199,6 +199,15 @@ const textKind: ListKind<"text" | "longText" | "url" | "email" | "phone"> = {
   column: true,
 };
 
+const atKind: ListKind<"followUp" | "dayTime"> = {
+  text: null,
+  sortKey: (value) => instantKey(dayTimeAt(value)),
+  filter: "date",
+  filterValue: dayTimeAt,
+  grouping: (field) => byMonth(noValueOf(field), (record) => dayTimeAt(record.values[field.key])),
+  column: true,
+};
+
 const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
   text: textKind,
   longText: textKind,
@@ -251,14 +260,8 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
     column: true,
   },
   salary: { text: null, sortKey: yearlySalary, filter: "number", filterValue: yearlySalary, filterHint: lists.filter.salaryHint, grouping: null, column: true },
-  followUp: {
-    text: null,
-    sortKey: (value) => instantKey(followUpAt(value)),
-    filter: "date",
-    filterValue: followUpAt,
-    grouping: (field) => byMonth(noValueOf(field), (record) => followUpAt(record.values[field.key])),
-    column: true,
-  },
+  followUp: atKind,
+  dayTime: atKind,
   fixedOption: {
     text: (value, field) => fixedValueOf(fixedListOf(field.fixedList), value)?.label ?? "",
     sortKey: (value, field) => {

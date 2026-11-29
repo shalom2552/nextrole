@@ -1,0 +1,38 @@
+import { records } from "../copy/records.js";
+import { terms } from "../copy/terms.js";
+import { defineEntityType } from "../entity-types.js";
+import { readDayTime } from "../fields/day-time.js";
+import type { Repeat } from "../fixed-lists.js";
+import { updatedKey } from "../lists/keys.js";
+
+const words = records.notes;
+
+type Values = Readonly<Record<string, unknown>>;
+
+export const isDated = (values: Values): boolean => readDayTime(values.reminder) !== null;
+
+export const isRepeating = (values: Values): boolean => isDated(values) && values.repeat !== ("never" satisfies Repeat);
+
+export const isDoneReminder = (values: Values): boolean => isDated(values) && !isRepeating(values) && values.state === "done";
+
+export const noteType = defineEntityType({
+  slug: "notes",
+  labels: terms.note,
+  titleField: "title",
+  fields: [
+    { key: "title", label: words.title, kind: "text" },
+    { key: "body", label: words.body, kind: "richText", placeholder: records.fields.notePlaceholder },
+    { key: "reminder", label: words.reminder, kind: "dayTime" },
+    { key: "repeat", label: words.repeat, kind: "fixedOption", fixedList: "repeats", required: true },
+    { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true },
+  ],
+  searchable: ["title", "body"],
+  recordPage: {
+    facts: ["reminder"],
+    switches: ["repeat", "state"],
+    shownWhen: { repeat: isDated, state: (values) => isDated(values) && !isRepeating(values) },
+    notes: "body",
+  },
+  capabilities: { taggable: true, linkable: false, inNav: true },
+  list: { sort: { field: updatedKey, direction: "desc" } },
+});

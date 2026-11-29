@@ -27,6 +27,7 @@ const subject = (subject: Partial<WaitingSubject> & Pick<WaitingSubject, "type" 
 const facts = (subjects: WaitingSubject[], extra: Partial<NotificationFacts["waiting"]> = {}): NotificationFacts => ({
   waiting: { subjects, messages: { [message]: "Message from Mia Schröder" }, next: null, ...extra },
   planned: [],
+  reminders: [],
 });
 
 const derive = (given: NotificationFacts, settings?: Partial<Settings>) => deriveNotifications(given, context(settings));

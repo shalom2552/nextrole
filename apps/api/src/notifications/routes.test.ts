@@ -1,7 +1,7 @@
 import { copy, dayMs, type EntityRecord, type Notification, type NotificationList, type NotificationMarked } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { changes, contacts, interactions, notificationStates, organizations, settings } from "../db/schema.js";
+import { changes, contacts, interactions, notes, notificationStates, organizations, settings } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
@@ -26,6 +26,7 @@ beforeEach(async () => {
     await tx.delete(interactions);
     await tx.delete(organizations);
     await tx.delete(contacts);
+    await tx.delete(notes);
     await tx.delete(settings);
     await tx.delete(notificationStates);
     await tx.insert(settings).values({ notifyDigest: false });
@@ -280,6 +281,8 @@ test("reading and marking take the same statements for one record of each kind a
     await call(await contact(`Planned ${n}`), new Date(Date.parse(iso(23, 12)) + 30 * minute).toISOString());
     await lastWritten((await call(await contact(`Passed ${n}`), iso(22))).id, iso(20));
     await call(await contact(`Later call ${n}`), iso(24));
+    await note(`Due note ${n}`, { at: iso(22), timed: false });
+    await note(`Later note ${n}`, { at: iso(28), timed: true });
   };
   expect((await request("PATCH", "/api/settings", { notifyDigest: true })).statusCode).toBe(200);
   const count = async () => {
@@ -294,6 +297,62 @@ test("reading and marking take the same statements for one record of each kind a
   const one = await count();
   for (const n of [2, 3, 4]) await add(n);
   expect(await count()).toEqual(one);
+});
+
+const note = (title: string, reminder: { at: string; timed: boolean } | null = null, values: object = {}) => create("notes", { title, reminder, ...values });
+
+test("a Note's reminder shows once its date arrives, opening the Note, and the answer says when to look again", async () => {
+  const cv = await note("Update CV", { at: iso(23, 15), timed: true });
+  await note("Ideas");
+  await note("Sent the CV", { at: iso(22), timed: false }, { state: "done" });
+  expect(await list()).toEqual({ notifications: [], total: 0, unread: 0, next: iso(23, 15) });
+
+  clock = new Date(iso(23, 15));
+  expect(await only()).toEqual({
+    key: `reminder:${cv.id}`,
+    kind: "reminderDue",
+    cause: iso(23, 15),
+    at: iso(23, 15),
+    record: { type: "notes", id: cv.id },
+    facts: { title: "Update CV", timed: true },
+    read: false,
+  });
+});
+
+test("marking a Reminder done drops it, and undo brings it back", async () => {
+  const cv = await note("Update CV", { at: iso(22), timed: false });
+  expect(await only()).toMatchObject({ key: `reminder:${cv.id}` });
+  expect((await request("PATCH", `/api/entities/notes/${cv.id}`, { state: "done" })).statusCode).toBe(200);
+  expect(await listed()).toEqual([]);
+  expect((await request("POST", "/api/changes/undo-latest", {})).statusCode).toBe(200);
+  expect(await only()).toMatchObject({ key: `reminder:${cv.id}` });
+});
+
+test("a dismissed Reminder stays gone until its date changes, as a repeat moves it", async () => {
+  const standUp = await note("Stand-up notes", { at: iso(22, 9), timed: true }, { repeat: "daily" });
+  await post([await only()], { dismissed: true });
+  expect(await listed()).toEqual([]);
+
+  expect((await request("PATCH", `/api/entities/notes/${standUp.id}`, { reminder: { at: iso(23, 9), timed: true } })).statusCode).toBe(200);
+  expect(await only()).toMatchObject({ cause: iso(23, 9), read: false });
+});
+
+test("a repeating Reminder is never done, whatever its stored State", async () => {
+  const weekly = await note("Weekly review", { at: iso(22), timed: false }, { state: "done" });
+  expect(await listed()).toEqual([]);
+  expect((await request("PATCH", `/api/entities/notes/${weekly.id}`, { repeat: "weekly" })).statusCode).toBe(200);
+  expect(await only()).toMatchObject({ key: `reminder:${weekly.id}` });
+});
+
+test("Note Reminders turned off in Settings derive nothing, and the digest counts the due ones", async () => {
+  await note("Update CV", { at: iso(22), timed: false });
+  await note("Pay rent", { at: iso(23, 9), timed: true });
+  expect((await request("PATCH", "/api/settings", { notifyDigest: true, digestTime: "08:00" })).statusCode).toBe(200);
+  const digest = (await listed()).find((found) => found.kind === "digest");
+  expect(digest?.facts).toEqual({ counts: { reminderDue: 2 } });
+
+  expect((await request("PATCH", "/api/settings", { notifyReminderDue: false, notifyDigest: false })).statusCode).toBe(200);
+  expect(await listed()).toEqual([]);
 });
 
 test("a planned Interaction shows from Remind Me Before ahead of its start, until it starts", async () => {

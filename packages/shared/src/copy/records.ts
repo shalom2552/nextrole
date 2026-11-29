@@ -100,6 +100,14 @@ export const records = {
     swapDirection: "Swap Direction",
   },
 
+  notes: {
+    title: "Title",
+    body: "Text",
+    reminder: terms.reminder.title.one,
+    repeat: "Repeat",
+    state: "State",
+  },
+
   waiting: {
     none: "Not in Touch Yet",
   },

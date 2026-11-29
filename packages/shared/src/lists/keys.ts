@@ -1,3 +1,5 @@
+export const updatedKey = "updatedAt";
+
 export const inOrder = (keys: readonly string[], order: readonly string[]): readonly string[] => {
   const kept = new Set(keys);
   return order.filter((key) => kept.has(key));

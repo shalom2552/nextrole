@@ -171,7 +171,7 @@ export function EntityRecordView({
   );
 
   const switchRow = switches.length > 0 && switches.map((field) => <RecordSwitch key={field.key}>{inline(field)}</RecordSwitch>);
-  const details = (card.length > 0 || (beside && switches.length > 0) || fieldsPath !== undefined) && (
+  const details = (card.length > 0 || (beside && allSwitches.length > 0) || fieldsPath !== undefined) && (
     <RecordProperties
       title={copy.records.page.detailsTitle}
       fieldsPath={fieldsPath}

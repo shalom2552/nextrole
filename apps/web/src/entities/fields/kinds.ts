@@ -1,8 +1,9 @@
-import { copy, type DeclaredFieldKind, type FieldDefinition, parseFieldValue, readFollowUp } from "@nextrole/shared";
+import { copy, type DeclaredFieldKind, type FieldDefinition, parseFieldValue, readDayTime, readFollowUp } from "@nextrole/shared";
 import type { InlineSaveOn } from "../../components/InlineField";
 import {
   CheckboxControl,
   DateControl,
+  DayTimeControl,
   EmailControl,
   type FieldControl,
   FixedOptionControl,
@@ -35,6 +36,10 @@ export function losesTimeOrNote(before: unknown, after: unknown): boolean {
   return was !== null && ((was.timed && !now?.timed) || (was.note !== null && !now?.note));
 }
 
+export function losesTime(before: unknown, after: unknown): boolean {
+  return readDayTime(before)?.timed === true && !readDayTime(after)?.timed;
+}
+
 const noChoice = copy.common.none;
 
 const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
@@ -52,6 +57,7 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   relation: { Control: RelationControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   salary: { Control: SalaryControl, saveOn: "commit", placeholder: copy.records.fields.amountPlaceholder, wide: false, equals: sameJson },
   followUp: { Control: FollowUpControl, saveOn: "commit", wide: false, equals: sameJson, loses: losesTimeOrNote },
+  dayTime: { Control: DayTimeControl, saveOn: "commit", wide: false, equals: sameJson, loses: losesTime },
   fixedOption: { Control: FixedOptionControl, saveOn: "change", wide: false, equals: Object.is },
 };
 

@@ -99,7 +99,7 @@ CREATE TABLE "custom_field_definitions" (
 	"kind" text NOT NULL,
 	"settings" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"user_list_id" uuid,
-	CONSTRAINT "custom_field_definitions_entity_type_known" CHECK ("custom_field_definitions"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions')),
+	CONSTRAINT "custom_field_definitions_entity_type_known" CHECK ("custom_field_definitions"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')),
 	CONSTRAINT "custom_field_definitions_kind_known" CHECK ("custom_field_definitions"."kind" IN ('text', 'longText', 'number', 'date', 'checkbox', 'url', 'email', 'phone', 'list', 'relation', 'salary'))
 );
 --> statement-breakpoint
@@ -126,7 +126,7 @@ CREATE TABLE "installed_starter_fields" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"entity_type" text NOT NULL,
 	"key" text NOT NULL,
-	CONSTRAINT "installed_starter_fields_entity_type_known" CHECK ("installed_starter_fields"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions'))
+	CONSTRAINT "installed_starter_fields_entity_type_known" CHECK ("installed_starter_fields"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes'))
 );
 --> statement-breakpoint
 CREATE TABLE "interactions" (
@@ -194,8 +194,25 @@ CREATE TABLE "mentions" (
 	"from_id" uuid NOT NULL,
 	"to_type" text NOT NULL,
 	"to_id" uuid NOT NULL,
-	CONSTRAINT "mentions_from_type_known" CHECK ("mentions"."from_type" IN ('organizations', 'contacts', 'applications', 'interactions')),
-	CONSTRAINT "mentions_to_type_known" CHECK ("mentions"."to_type" IN ('organizations', 'contacts', 'applications', 'interactions'))
+	CONSTRAINT "mentions_from_type_known" CHECK ("mentions"."from_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')),
+	CONSTRAINT "mentions_to_type_known" CHECK ("mentions"."to_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes'))
+);
+--> statement-breakpoint
+CREATE TABLE "notes" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"custom" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"title" text NOT NULL,
+	"body" jsonb,
+	"body_text" text,
+	"reminder_at" timestamp with time zone,
+	"reminder_timed" boolean,
+	"repeat" text NOT NULL,
+	"state" text NOT NULL,
+	CONSTRAINT "notes_reminder_date" CHECK (("notes"."reminder_at" IS NULL) = ("notes"."reminder_timed" IS NULL)),
+	CONSTRAINT "notes_repeat_known" CHECK ("notes"."repeat" IN ('never', 'daily', 'weekly', 'monthly')),
+	CONSTRAINT "notes_state_known" CHECK ("notes"."state" IN ('open', 'done'))
 );
 --> statement-breakpoint
 CREATE TABLE "notification_states" (
@@ -295,7 +312,7 @@ CREATE TABLE "saved_views" (
 	"key" text,
 	"name" text NOT NULL,
 	"state" jsonb NOT NULL,
-	CONSTRAINT "saved_views_entity_type_known" CHECK ("saved_views"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions'))
+	CONSTRAINT "saved_views_entity_type_known" CHECK ("saved_views"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes'))
 );
 --> statement-breakpoint
 CREATE TABLE "settings" (
@@ -315,6 +332,7 @@ CREATE TABLE "settings" (
 	"mediums_color" boolean DEFAULT false NOT NULL,
 	"notify_digest" boolean DEFAULT true NOT NULL,
 	"notify_follow_up_due" boolean DEFAULT true NOT NULL,
+	"notify_reminder_due" boolean DEFAULT true NOT NULL,
 	"notify_reply" boolean DEFAULT true NOT NULL,
 	"notify_quiet" boolean DEFAULT true NOT NULL,
 	"notify_planned" boolean DEFAULT true NOT NULL,

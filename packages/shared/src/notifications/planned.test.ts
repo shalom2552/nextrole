@@ -9,7 +9,7 @@ const defaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key
 const call = "0192f0a0-0000-7000-8000-000000000201";
 const meeting = "0192f0a0-0000-7000-8000-000000000202";
 
-const facts = (planned: PlannedInteraction[]): NotificationFacts => ({ waiting: { subjects: [], messages: {}, next: null }, planned });
+const facts = (planned: PlannedInteraction[]): NotificationFacts => ({ waiting: { subjects: [], messages: {}, next: null }, planned, reminders: [] });
 
 const planned = (occurredAt: string, id = call, updatedAt = "2026-11-20T09:00:00.000Z"): PlannedInteraction => ({ id, name: "Call with Lena Hartmann", occurredAt, updatedAt });
 

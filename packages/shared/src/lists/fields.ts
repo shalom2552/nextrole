@@ -5,6 +5,7 @@ import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.
 import { waitingStates } from "../fixed-lists.js";
 import type { OptionListRef } from "../option-lists/registry.js";
 import type { FilterType } from "./filters.js";
+import { updatedKey } from "./keys.js";
 import { byMonth, type FilterChoice, type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
 import type { ListSort, SortDirection } from "./state.js";
 import { lists } from "../copy/lists.js";
@@ -27,8 +28,6 @@ export interface ListField {
   boardDefault?: true;
   oneWay?: true;
 }
-
-export const updatedKey = "updatedAt";
 
 const updated: ListField = {
   key: updatedKey,

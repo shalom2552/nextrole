@@ -1,0 +1,103 @@
+import { copy, type EntityRecord } from "@nextrole/shared";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { changes, contacts, mentions, notes } from "../db/schema.js";
+import { withoutJournal } from "../journal/journal.js";
+import { createTestApp, type TestApp } from "../test-app.js";
+
+let testApp: TestApp;
+
+beforeAll(async () => {
+  testApp = await createTestApp();
+});
+
+afterAll(async () => {
+  await testApp.close();
+});
+
+beforeEach(async () => {
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.delete(notes);
+    await tx.delete(contacts);
+    await tx.delete(mentions);
+  });
+});
+
+function request(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) {
+  return testApp.app.inject({ method, url, payload });
+}
+
+async function create(slug: string, values: object): Promise<EntityRecord> {
+  const response = await request("POST", `/api/entities/${slug}`, values);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json().data;
+}
+
+const get = async (id: string) => (await request("GET", `/api/entities/notes/${id}`)).json() as EntityRecord;
+
+const changeCount = async () => (await testApp.database.db.select({ id: changes.id }).from(changes)).length;
+
+const undo = async () => expect((await request("POST", "/api/changes/undo-latest", {})).statusCode).toBe(200);
+
+const mentioning = (id: string, label: string) => ({
+  type: "doc",
+  content: [{ type: "paragraph", content: [{ type: "text", text: "Ask " }, { type: "mention", attrs: { type: "contacts", id, label } }] }],
+});
+
+test("a Note starts with no reminder, Never repeating and Open, and its title is required", async () => {
+  const note = await create("notes", { title: "Ideas" });
+  expect(note.values).toMatchObject({ title: "Ideas", body: null, reminder: null, repeat: "never", state: "open" });
+
+  const refused = await request("POST", "/api/entities/notes", { body: null });
+  expect(refused.statusCode).toBe(400);
+  expect(refused.json().errors.title).toBe(copy.fields.value.required(copy.records.notes.title));
+});
+
+test("a reminder is a day with an optional time, kept as sent", async () => {
+  const dayOnly = await create("notes", { title: "Pay rent", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false } });
+  expect(dayOnly.values.reminder).toEqual({ at: "2026-12-01T00:00:00.000Z", timed: false });
+  const timed = await create("notes", { title: "Call back", reminder: { at: "2026-12-01T15:30:00+01:00", timed: true } });
+  expect((await get(timed.id)).values.reminder).toEqual({ at: "2026-12-01T14:30:00.000Z", timed: true });
+  const cleared = await request("PATCH", `/api/entities/notes/${timed.id}`, { reminder: null });
+  expect(cleared.json().data.values.reminder).toBeNull();
+});
+
+test("the table refuses a time with no date", async () => {
+  await expect(
+    withoutJournal(testApp.database.db, (tx) => tx.execute(sql`INSERT INTO notes (title, repeat, state, reminder_timed) VALUES ('Bad', 'never', 'open', true)`)),
+  ).rejects.toMatchObject({ cause: { constraint: "notes_reminder_date" } });
+});
+
+test("create, edit, Done and delete are each one change, and undo takes each back", async () => {
+  const before = await changeCount();
+  const note = await create("notes", { title: "Update CV", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false } });
+  expect(await changeCount()).toBe(before + 1);
+
+  expect((await request("PATCH", `/api/entities/notes/${note.id}`, { title: "Update the CV" })).statusCode).toBe(200);
+  expect((await request("PATCH", `/api/entities/notes/${note.id}`, { state: "done" })).statusCode).toBe(200);
+  expect(await changeCount()).toBe(before + 3);
+
+  await undo();
+  expect((await get(note.id)).values.state).toBe("open");
+  await undo();
+  expect((await get(note.id)).values.title).toBe("Update CV");
+
+  expect((await request("DELETE", `/api/entities/notes/${note.id}`, {})).statusCode).toBe(200);
+  expect((await request("GET", `/api/entities/notes/${note.id}`)).statusCode).toBe(404);
+  await undo();
+  expect((await get(note.id)).values.title).toBe("Update CV");
+  await undo();
+  expect((await request("GET", `/api/entities/notes/${note.id}`)).statusCode).toBe(404);
+});
+
+test("a Note's text mentions records, which list the Note under Mentioned In until the mention goes", async () => {
+  const lena = await create("contacts", { name: "Lena Hartmann" });
+  const note = await create("notes", { title: "Coffee", body: mentioning(lena.id, "Lena Hartmann") });
+  const mentionedIn = async () => (await request("GET", `/api/mentions?to=${lena.id}`)).json().map((found: { type: string; title: string }) => [found.type, found.title]);
+  expect(await mentionedIn()).toEqual([["notes", "Coffee"]]);
+
+  expect((await request("PATCH", `/api/entities/notes/${note.id}`, { body: null })).statusCode).toBe(200);
+  expect(await mentionedIn()).toEqual([]);
+  await undo();
+  expect(await mentionedIn()).toEqual([["notes", "Coffee"]]);
+});

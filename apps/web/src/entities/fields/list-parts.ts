@@ -1,6 +1,6 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "@nextrole/shared";
 import { fixedListMarks } from "../../fixed-lists/marks";
-import { CheckboxCell, ContactCell, DateCell, type FieldCell, FixedOptionCell, FollowUpCell, NumberCell, OptionCell, RelationCell, SalaryCell, TextCell, UrlCell } from "./cells";
+import { CheckboxCell, ContactCell, DateCell, DayTimeCell, type FieldCell, FixedOptionCell, FollowUpCell, NumberCell, OptionCell, RelationCell, SalaryCell, TextCell, UrlCell } from "./cells";
 
 interface ListPart<K extends DeclaredFieldKind> {
   Cell: FieldCell<K>;
@@ -22,10 +22,11 @@ const listParts: { [K in DeclaredFieldKind]: ListPart<K> | null } = {
   relation: { Cell: RelationCell, minWidth: 140 },
   salary: { Cell: SalaryCell, minWidth: 140 },
   followUp: { Cell: FollowUpCell, minWidth: 210 },
+  dayTime: { Cell: DayTimeCell, minWidth: 210 },
   fixedOption: { Cell: FixedOptionCell, minWidth: (field) => fixedListMarks[field.fixedList]?.minWidth ?? 110 },
 };
 
-export const blankWhenEmpty = (field: FieldDefinition) => field.kind === "followUp" || (field.kind === "fixedOption" && fixedListMarks[field.fixedList] !== undefined);
+export const blankWhenEmpty = (field: FieldDefinition) => field.kind === "followUp" || field.kind === "dayTime" || (field.kind === "fixedOption" && fixedListMarks[field.fixedList] !== undefined);
 
 export function listPart(field: FieldDefinition): ListPart<DeclaredFieldKind> | null {
   return listParts[field.kind] as ListPart<DeclaredFieldKind> | null;

@@ -45,9 +45,17 @@ export interface WaitingList {
   next: string | null;
 }
 
+export interface OpenReminder {
+  id: string;
+  title: string;
+  at: string;
+  timed: boolean;
+}
+
 export interface NotificationFacts {
   waiting: WaitingList;
   planned: readonly PlannedInteraction[];
+  reminders: readonly OpenReminder[];
 }
 
 export function waitingNotices(inputs: readonly WaitingInput[]): WaitingNotices {

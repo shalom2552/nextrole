@@ -67,6 +67,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     controls: (record) => ({ [applicationAppliedField.key]: appliedControl(record) }),
   },
   interactions: { icon: entityLooks.interactions.icon },
+  notes: { icon: entityLooks.notes.icon },
 };
 
 export function entityNavItems<Slug extends string>(

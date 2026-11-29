@@ -17,6 +17,7 @@ export type FieldKind =
   | "relation"
   | "salary"
   | "followUp"
+  | "dayTime"
   | "fixedOption";
 
 export type DateRole = "start" | "end" | "due";
