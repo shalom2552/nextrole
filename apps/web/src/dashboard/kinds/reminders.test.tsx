@@ -1,4 +1,4 @@
-import { copy, dayOf, emptyEntityValues, type EntityRecord, localInstant, nextReminder, noteType, remindersPath, showMax, type Widget } from "@nextrole/shared";
+import { copy, dayOf, emptyEntityValues, type EntityRecord, formatDayDate, localInstant, nextReminder, noteType, remindersPath, showMax, type Widget } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -80,6 +80,28 @@ const pushButton = (box: HTMLElement, title: string) => within(box).getByRole("b
 const dayMenu = (title: string) => screen.findByRole("dialog", { name: words.push.label(title) });
 const noteWrites = () => api.writes.filter((one) => one.url.startsWith("/api/entities/notes/"));
 const held = () => new Promise<Response>(() => {});
+
+function dropFocusOnMove() {
+  const insertBefore = Node.prototype.insertBefore;
+  const appendChild = Node.prototype.appendChild;
+  const blurIfMoved = (node: Node) => {
+    const active = document.activeElement;
+    if (node.isConnected && active instanceof HTMLElement && node.contains(active)) return () => active.blur();
+    return () => {};
+  };
+  vi.spyOn(Node.prototype, "insertBefore").mockImplementation(function <T extends Node>(this: Node, node: T, child: Node | null): T {
+    const blur = blurIfMoved(node);
+    const moved = insertBefore.call(this, node, child) as T;
+    blur();
+    return moved;
+  });
+  vi.spyOn(Node.prototype, "appendChild").mockImplementation(function <T extends Node>(this: Node, node: T): T {
+    const blur = blurIfMoved(node);
+    const moved = appendChild.call(this, node) as T;
+    blur();
+    return moved;
+  });
+}
 
 const three = () => [dated(1, "Update CV", at(-50)), dated(2, "Pay rent", at(-26)), dated(3, "Send thank-you notes", midnight(0), false)];
 
@@ -210,6 +232,7 @@ test("Done on a repeating Reminder moves it to its next date, and the row moves 
   renderWidgets([weekly, dated(2, "Update CV", at(-1)), dated(3, "Renew the domain", midnight(2), false)], [widget(1)]);
   const box = await region();
   await within(box).findByText("Weekly review");
+  dropFocusOnMove();
 
   doneButton(box, "Weekly review").focus();
   fireEvent.click(doneButton(box, "Weekly review"));
@@ -225,6 +248,7 @@ test("Push opens the day menu, and a day moves the Reminder there in one write, 
   renderWidgets([dated(1, "Update CV", localInstant("2026-11-26", 15, 45).toISOString()), dated(2, "Pay rent", at(-2)), dated(3, "Renew the domain", midnight(4), false)], [widget(1)]);
   const box = await region();
   await within(box).findByText("Pay rent");
+  dropFocusOnMove();
 
   pushButton(box, "Update CV").focus();
   fireEvent.click(pushButton(box, "Update CV"));
@@ -237,6 +261,28 @@ test("Push opens the day menu, and a day moves the Reminder there in one write, 
   const toast = (await screen.findByText(new RegExp(`^${copy.terms.reminder.title.one} “Update CV” pushed to`))).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/changes\/.+\/undo$/), expect.objectContaining({ method: "POST" })));
+});
+
+test("Push on a Reminder ahead offers only days after its own, so it never lands sooner", async () => {
+  const sunday = localInstant("2026-12-06", 9, 3).toISOString();
+  renderWidgets([dated(1, "Practice system design", sunday)], [widget(1)]);
+  const box = await region();
+  await within(box).findByText("Practice system design");
+
+  fireEvent.click(pushButton(box, "Practice system design"));
+  const menu = await dayMenu("Practice system design");
+  const days = copy.dashboard.days;
+  expect(within(menu).getAllByRole("option").map((option) => option.textContent)).toEqual([
+    `${days.dayLater}${formatDayDate(localInstant("2026-12-07").toISOString())}`,
+    `${days.daysLater(3)}${formatDayDate(localInstant("2026-12-09").toISOString())}`,
+    `${days.weekLater}${formatDayDate(localInstant("2026-12-13").toISOString())}`,
+    days.chooseDay,
+  ]);
+  fireEvent.click(within(menu).getByRole("option", { name: days.chooseDay }));
+  expect((within(menu).getByLabelText(days.day) as HTMLInputElement).value).toBe("2026-12-07");
+  fireEvent.click(within(menu).getByRole("button", { name: words.push.submit }));
+
+  await waitFor(() => expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-12-07", 9, 3).toISOString(), timed: true } } }]));
 });
 
 test("Choose Day takes the day entered, and a day already come keeps the row", async () => {

@@ -1,4 +1,4 @@
-import { focusLost, focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
+import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { nearestTarget } from "../components/focus-handoff";
 import { motionIsReduced } from "../settings/motion";
 
@@ -133,24 +133,6 @@ interface RowMotion<Item> {
 }
 
 const focusTarget = (row: Element | undefined, action: string | undefined) => row?.querySelector<HTMLElement>(action ? `[data-row-action="${action}"]` : "a") ?? undefined;
-
-interface HeldFocus {
-  key: string;
-  action: string | undefined;
-}
-
-export function focusedRow<Item>(list: HTMLUListElement | null, rows: readonly ListRow<Item>[]): HeldFocus | null {
-  const active = document.activeElement;
-  if (!list || !(active instanceof HTMLElement)) return null;
-  const row = rows[[...list.children].findIndex((child) => child.contains(active))];
-  return row ? { key: row.key, action: active.dataset.rowAction } : null;
-}
-
-export function keepFocus<Item>(list: HTMLUListElement | null, rows: readonly ListRow<Item>[], { key, action }: HeldFocus) {
-  const element = list?.children[rows.findIndex((row) => row.key === key && !row.leaving)];
-  const target = focusTarget(element, action);
-  if (target && focusLost()) target.focus();
-}
 
 export function moveRows<Item>({ rows, moves, list, frame, swapped, handoffs, gone }: RowMotion<Item>) {
   const elements = list ? [...list.children].filter((child): child is HTMLElement => child instanceof HTMLElement) : [];

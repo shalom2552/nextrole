@@ -1,11 +1,12 @@
-import { copy, dayOf, emptyEntityValues, type EntityRecord, nextReminder, noteType, optionLists } from "@nextrole/shared";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { copy, dayOf, defaultListState, emptyEntityValues, type EntityRecord, listFieldsOf, nextReminder, noteType, optionLists, resolveEntityType, updatedKey } from "@nextrole/shared";
+import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
 import { api, openAddress, resetPage, serve, toastOf } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
+import { type NoteSegment, useShownNotes } from "./note-cards";
 
 const words = copy.records.notes;
 const past = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
@@ -16,7 +17,7 @@ const text = (said: string) => ({ type: "doc", content: [{ type: "paragraph", co
 
 function note(n: number, title: string, values: Record<string, unknown> = {}, edited = n): EntityRecord {
   const record = testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
-  return { ...record, updatedAt: new Date(Date.UTC(2026, 10, edited)).toISOString() };
+  return { ...record, createdAt: new Date(Date.UTC(2026, 10, n)).toISOString(), updatedAt: new Date(Date.UTC(2026, 10, edited)).toISOString() };
 }
 
 const ideas = note(1, "Ideas", { body: text("Ship the CLI first") }, 9);
@@ -50,10 +51,11 @@ async function openNotes(path = "/notes") {
 
 const segment = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
 
-test("All lists every Note newest edited first, done Reminders last, as cards with a text preview and the reminder line", async () => {
+test("All lists every Note newest made first, done Reminders last, as cards with a text preview and the reminder line", async () => {
   await openNotes();
-  expect(cardTitles()).toEqual(["Ideas", "Weekly review", "Renew the domain", "Update CV", "Book a mock interview"]);
+  expect(cardTitles()).toEqual(["Weekly review", "Renew the domain", "Update CV", "Ideas", "Book a mock interview"]);
   expect(within(cardOf("Ideas")).getByText("Ship the CLI first")).toBeDefined();
+  expect(within(cardOf("Ideas")).getByText("Ship the CLI first").className).toContain("normal-nums");
   expect(within(cardOf("Update CV")).getByText(copy.app.notifications.followUpDue.overdue(3))).toBeDefined();
   expect(cardOf("Update CV").querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("overdue");
   expect(cardOf("Weekly review").textContent).toContain(words.repeats("weekly"));
@@ -145,6 +147,33 @@ test("Done on a repeating Reminder moves it to its next date and keeps it open",
   expect(cardTitles()).toEqual(["Update CV", "Weekly review", "Renew the domain", "Book a mock interview"]);
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/changes\/.+\/undo$/), expect.objectContaining({ method: "POST" })));
+});
+
+test("Done on a repeating Reminder in All leaves its card where it was, with focus on its Done", async () => {
+  await openNotes();
+  const done = () => within(cardOf("Weekly review")).getByRole("button", { name: words.markDone.label("Weekly review") });
+  act(() => done().focus());
+  fireEvent.click(done());
+  await screen.findByText(words.markDone.done("Weekly review"));
+  await waitFor(() => expect(cardOf("Weekly review").querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("ahead"));
+  expect(cardTitles()).toEqual(["Weekly review", "Renew the domain", "Update CV", "Ideas", "Book a mock interview"]);
+  expect(document.activeElement).toBe(done());
+});
+
+test("a segment change keeps the searched and sorted Notes and only cuts them again", async () => {
+  const fields = listFieldsOf(resolveEntityType(noteType, [])).map((field) => (field.key === updatedKey && field.sortKey ? { ...field, sortKey: vi.fn(field.sortKey) } : field));
+  const sortKey = fields.find((field) => field.key === updatedKey)?.sortKey as Mock;
+  const data = { records: seeded, fields, context: { options: () => [], linked: () => [] } };
+  const state = { ...defaultListState(resolveEntityType(noteType, [])), search: "e" };
+  const { result, rerender } = renderHook(({ segment }: { segment: NoteSegment }) => useShownNotes(data, state, "2026-11-29", segment), { initialProps: { segment: "all" } });
+  const sorted = sortKey.mock.calls.length;
+  expect(sorted).toBeGreaterThan(0);
+
+  rerender({ segment: "reminders" });
+  expect(result.current?.map((record) => record.values.title)).toEqual(["Update CV", "Weekly review", "Renew the domain", "Book a mock interview"]);
+  rerender({ segment: "done" });
+  expect(result.current?.map((record) => record.values.title)).toEqual(["Book a mock interview"]);
+  expect(sortKey.mock.calls.length).toBe(sorted);
 });
 
 test("Done and Mark Not Done each toast with Undo, which undoes that one change", async () => {

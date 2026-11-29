@@ -1,4 +1,4 @@
-import { copy, type DayTime, noteType, type OpenReminder } from "@nextrole/shared";
+import { copy, type DayTime, dayOf, noteType, type OpenReminder } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { useCallback } from "react";
 import { Loaded } from "../../components/LoadError";
@@ -80,6 +80,7 @@ export default defineWidgetKind({
                         error={words.push.error}
                         submit={words.push.submit}
                         kept={reminder}
+                        from={dayOf(new Date(reminder.at))}
                         onPick={(at) => push(reminder, at)}
                       />
                     </>

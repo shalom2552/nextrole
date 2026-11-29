@@ -1,4 +1,4 @@
-import { applyListState, copy, type EntityRecord, entityTitle, noteType } from "@nextrole/shared";
+import { copy, type EntityRecord, entityTitle, noteType } from "@nextrole/shared";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useVirtualizer, useWindowVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { CheckCheckIcon, type LucideIcon, PlusIcon, SearchXIcon, StickyNoteIcon } from "lucide-react";
@@ -27,7 +27,7 @@ import { useListState } from "../lists/use-list-state";
 import { reminderIcon } from "../notifications/look";
 import { GroupName } from "../components/DataTable";
 import { type CardActions, NoteCard } from "./NoteCard";
-import { groupReminders, type NoteSegment, notePreview, readSegment, type ReminderGroup, segmentNotes, segmentParam } from "./note-cards";
+import { groupReminders, type NoteSegment, notePreview, readSegment, type ReminderGroup, segmentParam, useShownNotes } from "./note-cards";
 import { useMarkDone, useMarkNotDone } from "./use-mark-done";
 
 const words = copy.records.notes;
@@ -54,10 +54,7 @@ export function NotesPage() {
   const data = list.data;
   const searchBox = useRef<HTMLTextAreaElement>(null);
   const region = useRef<HTMLDivElement>(null);
-  const shown = useMemo(() => {
-    if (!data) return undefined;
-    return segmentNotes(applyListState(data.records, state, data.fields, data.context, today).records, segment);
-  }, [data, state, today, segment]);
+  const shown = useShownNotes(data, state, today, segment);
   const actions = useCardActions(shown ?? noNotes, region);
   const newNote = { to: newPath(noteType), search: segment === "reminders" ? { reminder: today } : undefined };
 
@@ -247,7 +244,7 @@ function Rows<Scroller extends Element | Window>({ rows, columns, total, today, 
         if (!row) return [];
         if (row.kind === "heading") {
           return (
-            <li key={row.key} ref={virtualizer.measureElement} data-index={item.index} data-slot="note-group" className="col-span-full flex items-end pt-group-gap">
+            <li key={row.key} ref={virtualizer.measureElement} data-index={item.index} className="col-span-full flex items-end pt-group-gap">
               <h2 className="flex min-w-0 items-center gap-group-gap">
                 <GroupName id={`${id}${row.group}`} label={words.groups[row.group]} count={row.count} color={undefined} />
               </h2>

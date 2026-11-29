@@ -180,6 +180,19 @@ test("a dated Note shows its Reminder line under the text, with Done; Done on a 
   expect((await screen.findByRole("region", { name: "Salary research" })).querySelector("[data-slot=note-when]")).toBeNull();
 });
 
+test("Done on a one-time Note says Done, and focus on its button goes to the Widget as the button leaves", async () => {
+  const cv = note(7, { title: "Update CV", reminder: { at: "2026-11-20T00:00:00.000Z", timed: false } });
+  const api = await openDashboard([sticky(1, { note: cv.id })], [cv]);
+  const region = await screen.findByRole("region", { name: "Update CV" });
+  const done = await within(region).findByRole("button", { name: copy.records.notes.markDone.label("Update CV") });
+  act(() => done.focus());
+  fireEvent.click(done);
+
+  await waitFor(() => expect(region.querySelector("[data-slot=note-when]")?.textContent).toBe(copy.records.notes.doneMark));
+  expect(noteWrites(api)).toEqual([{ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }]);
+  await waitFor(() => expect(document.activeElement).toBe(region.closest("[data-slot=dashboard-widget]")));
+});
+
 test("a done Note shows Done under its text and no Done button", async () => {
   const booked = note(6, { title: "Book a mock interview", reminder: { at: "2026-11-20T00:00:00.000Z", timed: false }, state: "done" });
   await openDashboard([sticky(1, { note: booked.id })], [booked]);

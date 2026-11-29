@@ -82,11 +82,11 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const handoff = useFocusHandoff({
     keys,
     itemOf: (key) => rowsRef.current?.querySelector(rowOf(key)),
-    targetIn: (row) => row.querySelector<HTMLElement>(":scope > :first-child"),
+    targetIn: (row, action) => (action && row.querySelector<HTMLElement>(`[data-row-action="${action}"]`)) || row.querySelector<HTMLElement>(":scope > :first-child"),
     fallback: () => tabsRef.current?.querySelector<HTMLElement>("[data-state=checked]"),
   });
 
-  const focusNextOnLeave = (notification: Notification) => handoff.hand(notification.key);
+  const focusNextOnLeave = (notification: Notification, action?: string) => handoff.hand(notification.key, action);
   const cancelLeave = handoff.cancel;
   const open = (notification: Notification) => {
     const opens = notificationOpens(notification) !== null;
@@ -116,7 +116,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
 
   const done = (notification: Notification) => {
     if (notification.kind !== "reminderDue" || !notification.record) return;
-    focusNextOnLeave(notification);
+    focusNextOnLeave(notification, "done");
     const { title, timed, repeat } = notification.facts;
     markDone({ id: notification.record.id, title, reminder: { at: notification.at, timed }, repeat }).catch((error: unknown) => {
       cancelLeave();

@@ -10,7 +10,7 @@ import { PickerCommand, PickerList, pickerItem } from "../components/picker/Pick
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { useToday } from "../hooks/use-today";
 import { SubViewHeader, SubViews, subViewRow } from "../lists/SubViews";
-import { dayAfter, dayChoices, dayTimeOn } from "./days";
+import { dayAfter, dayChoices, dayTimeOn, startDay } from "./days";
 import { RowActionButton, type RowWrite } from "../components/RowActions";
 
 const words = copy.dashboard.days;
@@ -25,13 +25,15 @@ interface DayMenuProps {
   error: string;
   submit: string;
   kept: DayTime | null;
+  from?: string;
   onPick: (at: DayTime) => Promise<unknown>;
 }
 
-export function DayMenu({ write, action, label, tooltip, error, submit, kept, onPick }: DayMenuProps) {
+export function DayMenu({ write, action, label, tooltip, error, submit, kept, from, onPick }: DayMenuProps) {
   const [open, setOpen] = useState(false);
   const picked = useRef<DayTime | null>(null);
   const today = useToday();
+  const start = startDay(today, from);
 
   function pick(day: string) {
     if (picked.current) return;
@@ -62,7 +64,7 @@ export function DayMenu({ write, action, label, tooltip, error, submit, kept, on
           list={(openView) => (
             <PickerCommand>
               <PickerList label={label} touch={touch}>
-                {dayChoices(today).map((choice) => (
+                {dayChoices(today, start).map((choice) => (
                   <CommandItem key={choice.day} value={choice.day} onSelect={() => pick(choice.day)} className={pickerItem(touch)}>
                     <span className="min-w-0 flex-1 truncate">{choice.label}</span>
                     <span className="shrink-0 text-menu-note text-faint">{formatDayDate(localInstant(choice.day).toISOString())}</span>
@@ -79,7 +81,7 @@ export function DayMenu({ write, action, label, tooltip, error, submit, kept, on
           {(_, back) => (
             <>
               <SubViewHeader title={touch ? label : words.chooseDay} onBack={back} />
-              <ChooseDay start={dayAfter(today, 1)} submit={submit} onPick={pick} />
+              <ChooseDay start={dayAfter(start, 1)} submit={submit} onPick={pick} />
             </>
           )}
         </SubViews>

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { useReaches } from "../hooks/use-main-reaches";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
-import { canMove, focusedRow, type Handoff, keepFocus, type ListRow, moveRows, noMoves, nextRows, type RowMoves, resize } from "./row-motion";
+import { canMove, type Handoff, type ListRow, moveRows, noMoves, nextRows, type RowMoves, resize } from "./row-motion";
 import { WidgetEmpty } from "./WidgetEmpty";
 import { type RowWrite, useRowWrite } from "../components/RowActions";
 import type { WhenTone } from "../components/when-tone";
@@ -37,9 +37,7 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
   const [tracked, setTracked] = useState<Tracked<Item>>(() => ({ keys, rows: shown.map((item) => ({ key: rowKey(item), item, leaving: false })), moves: noMoves }));
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  const held = useRef<ReturnType<typeof focusedRow>>(null);
   if (tracked.keys !== keys) {
-    held.current = focusedRow(list.current, tracked.rows);
     setTracked({ keys, ...nextRows(tracked.rows, shown, rowKey) });
   }
   const handled = useRef(tracked.moves);
@@ -68,8 +66,6 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
         gone: (key) => setTracked((now) => ({ ...now, rows: now.rows.filter((row) => !(row.leaving && row.key === key)) })),
       });
     }
-    if (held.current) keepFocus(list.current, tracked.rows, held.current);
-    held.current = null;
     last.current = { empty: isEmpty, height: frame.getBoundingClientRect().height };
   }, [tracked]);
 

@@ -1,4 +1,25 @@
-import { compactLines, copy, type DayTime, dayOf, daysSince, dueWords, type EntityRecord, type EntityValues, formatTime, isDated, isDoneReminder, isRepeating, noteText, readDayTime, type Repeat } from "@nextrole/shared";
+import {
+  applyListState,
+  compactLines,
+  copy,
+  type DayTime,
+  dayOf,
+  daysSince,
+  dueWords,
+  type EntityRecord,
+  type EntityValues,
+  formatTime,
+  isDated,
+  isDoneReminder,
+  isRepeating,
+  type ListContext,
+  type ListField,
+  type ListState,
+  noteText,
+  readDayTime,
+  type Repeat,
+} from "@nextrole/shared";
+import { useMemo } from "react";
 import { dueTone, type WhenTone } from "../components/when-tone";
 import { dayTimeText } from "../entities/fields/cells";
 
@@ -14,10 +35,23 @@ const reminderAt = (record: EntityRecord) => Date.parse(readDayTime(record.value
 
 const doneLast = (records: readonly EntityRecord[]) => [...records.filter((record) => !isDoneReminder(record.values)), ...records.filter((record) => isDoneReminder(record.values))];
 
+const newestMade = (a: EntityRecord, b: EntityRecord) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
+
 export function segmentNotes(records: readonly EntityRecord[], segment: NoteSegment): readonly EntityRecord[] {
-  if (segment === "all") return doneLast(records);
+  if (segment === "all") return doneLast(records.toSorted(newestMade));
   if (segment === "done") return records.filter((record) => isDoneReminder(record.values));
   return doneLast(records.filter((record) => isDated(record.values)).toSorted((a, b) => reminderAt(a) - reminderAt(b)));
+}
+
+interface ListedNotes {
+  records: readonly EntityRecord[];
+  fields: readonly ListField[];
+  context: ListContext;
+}
+
+export function useShownNotes(data: ListedNotes | undefined, state: ListState, today: string, segment: NoteSegment): readonly EntityRecord[] | undefined {
+  const listed = useMemo(() => data && applyListState(data.records, state, data.fields, data.context, today).records, [data, state, today]);
+  return useMemo(() => listed && segmentNotes(listed, segment), [listed, segment]);
 }
 
 const reminderGroups = ["overdue", "today", "upcoming", "done"] as const;

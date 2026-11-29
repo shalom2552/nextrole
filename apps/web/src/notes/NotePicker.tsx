@@ -136,7 +136,7 @@ function NotePreview({ note }: { note: (Pick<NoteChoice, "title" | "preview"> & 
               <RichTextView value={body} />
             )}
           </div>
-          <p className="text-caption text-faint">{record ? editedText(record, today) : "\u200b"}</p>
+          <p className="min-h-lh text-caption text-faint">{record && editedText(record, today)}</p>
         </>
       )}
     </div>

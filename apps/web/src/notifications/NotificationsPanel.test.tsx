@@ -235,7 +235,7 @@ test("a Note's reminder shows when due with the Note's title and how overdue it 
   expect(await screen.findByRole("heading", { level: 1, name: "Update CV" })).toBeDefined();
 });
 
-test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a repeating one moves to its next date, and each row leaves", async () => {
+test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a repeating one moves to its next date, each row leaves, and focus goes to the next row's Done", async () => {
   const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
   const dueAt = new Date(Date.now() - 2 * dayMs).toISOString();
   const cv = note(20, "Update CV", { reminder: { at: dueAt, timed: false } });
@@ -245,9 +245,12 @@ test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a
   const done = copy.records.notes.markDone;
 
   expect(within(rowOf(panel, "Update CV")).getByRole("button", { name: words.dismiss })).toBeDefined();
-  fireEvent.click(within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") }));
+  const first = within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") });
+  act(() => first.focus());
+  fireEvent.click(first);
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));
   await waitFor(() => expect(within(panel).queryByText("Update CV")).toBeNull());
+  expect(document.activeElement).toBe(within(rowOf(panel, "Weekly review")).getByRole("button", { name: done.label("Weekly review") }));
   const toast = (await screen.findByText(done.done("Update CV"))).closest("[data-sonner-toast]") as HTMLElement;
   expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
 

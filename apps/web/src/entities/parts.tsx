@@ -80,7 +80,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     list: () => <NotesPage />,
     action: (record) => {
       const note = markableNote(record);
-      return note && <MarkDoneButton note={note} />;
+      return note && <MarkDoneButton note={note} place="header" />;
     },
     cards: (record) => <EditedLine record={record} />,
     useMenu: useNoteMenu,

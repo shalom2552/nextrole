@@ -252,7 +252,6 @@ function AddFirstFact({ icon: Icon, label, id, empty, children }: AddFirstFactPr
         <Button
           variant="outline"
           size="sm"
-          data-slot="add-fact"
           onClick={() => {
             pressed.current = true;
             setOpen(true);

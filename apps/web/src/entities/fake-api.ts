@@ -377,7 +377,7 @@ export function fakeEntitiesApi({
     if (method === "PATCH") {
       const sent = refusedOrSent(type, body, "update");
       if (sent instanceof Response) return sent;
-      const updated = { ...record, values: settled(api, type, { ...record.values, ...sent }) };
+      const updated = { ...record, updatedAt: new Date().toISOString(), values: settled(api, type, { ...record.values, ...sent }) };
       const refused = unlinked(type, updated.values, sent);
       if (refused) return refused;
       noteStage(api, type, record, body, () => nextId++);

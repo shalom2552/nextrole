@@ -1,8 +1,8 @@
 import { copy, type EntityRecord, type FieldDefinition, noteType, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowUpRightIcon, CheckIcon, SlidersHorizontalIcon, StickyNoteIcon } from "lucide-react";
-import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
+import { ArrowUpRightIcon, SlidersHorizontalIcon, StickyNoteIcon } from "lucide-react";
+import type { KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isGone } from "../../api/query-client";
@@ -13,7 +13,6 @@ import { Loaded } from "../../components/LoadError";
 import { inputName, nativeInput } from "../../components/native-input";
 import { MenuRule, PickerAction } from "../../components/picker/PickerMenu";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
-import { RowActionButton, useRowWrite } from "../../components/RowActions";
 import { recordQuery } from "../../entities/api";
 import { checkEntityField, fieldCopyKey, useSaveEntityField } from "../../entities/EntityInlineField";
 import { sameFieldValue } from "../../entities/fields/kinds";
@@ -22,7 +21,8 @@ import { useMinuteClock } from "../../hooks/use-minute-clock";
 import { useToday } from "../../hooks/use-today";
 import { whenLine } from "../../notes/note-cards";
 import { NotePicker } from "../../notes/NotePicker";
-import { type MarkableNote, markableNote, useMarkDone } from "../../notes/use-mark-done";
+import { MarkDoneButton } from "../../notes/MarkDoneButton";
+import { markableNote } from "../../notes/use-mark-done";
 import { WhenText } from "../../notes/WhenText";
 import { usePalette } from "../../option-lists/api";
 import { noColor, PaletteSwatches } from "../../option-lists/PalettePicker";
@@ -31,8 +31,6 @@ import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "..
 import { WidgetEmpty } from "../WidgetEmpty";
 
 const words = copy.dashboard.kinds.stickyNote;
-
-const doneWords = copy.records.notes.markDone;
 
 const titleField = titleFieldOf(noteType) as FieldDefinition;
 
@@ -132,38 +130,14 @@ function NoteWhen({ record }: { record: EntityRecord }) {
   const note = markableNote(record);
   if (!line) return null;
   return (
-    <div data-slot="sticky-note-when" className="flex min-h-option-row items-center gap-buttons border-t px-card">
+    <div className="flex min-h-option-row items-center gap-buttons border-t px-card">
       <WhenText line={line} className="flex-1" />
       {note && (
         <span data-slot="widget-row-actions" className="flex shrink-0 items-center">
-          <NoteDone note={note} />
+          <MarkDoneButton note={note} place="widget" />
         </span>
       )}
     </div>
-  );
-}
-
-function NoteDone({ note }: { note: MarkableNote }) {
-  const markDone = useMarkDone();
-  const write = useRowWrite();
-  const button = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    const own = button.current;
-    const cell = own?.closest<HTMLElement>("[data-slot=dashboard-widget]");
-    return () => {
-      if (own === document.activeElement) queueMicrotask(() => cell?.isConnected && !cell.contains(document.activeElement) && cell.focus({ preventScroll: true }));
-    };
-  }, []);
-  return (
-    <RowActionButton
-      ref={button}
-      write={write}
-      action="done"
-      icon={CheckIcon}
-      tooltip={doneWords.tooltip}
-      label={doneWords.label(note.title)}
-      onPress={() => write.run(() => markDone(note), doneWords.error)}
-    />
   );
 }
 

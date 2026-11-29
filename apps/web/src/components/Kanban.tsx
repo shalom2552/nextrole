@@ -144,7 +144,6 @@ class ColumnKeyboardSensor extends KeyboardSensor {
   }
 }
 
-
 const columnFrame = "flex w-kanban-column shrink-0 flex-col rounded-card border bg-panel-tint";
 
 const boardFrame = "flex gap-kanban-gap px-edge pt-kanban-top pb-kanban-bottom";
