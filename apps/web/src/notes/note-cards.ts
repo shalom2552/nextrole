@@ -55,7 +55,9 @@ export type WhenLine = { tone: WhenTone; text: string };
 
 const words = copy.records.notes;
 
-export function dueLine({ at, timed }: DayTime, today: string): WhenLine {
+export function openLine(reminder: DayTime, today: string, now: Date): WhenLine {
+  const { at, timed } = reminder;
+  if (Date.parse(at) > now.getTime()) return { tone: "ahead", text: dayTimeText(reminder, today) ?? "" };
   return { tone: dueTone(at, today), text: timed && daysSince(at, today) === 0 ? copy.app.notifications.followUpDue.dueTodayAt(formatTime(at)) : dueWords(at, today) };
 }
 
@@ -65,7 +67,6 @@ export function whenLine(values: EntityValues, today: string, now: Date): WhenLi
   const repeat = isRepeating(values) ? words.repeats(values.repeat as Repeat) : null;
   const said = (tone: WhenTone, text: string): WhenLine => ({ tone, text: [text, repeat].filter(Boolean).join(copy.common.separator) });
   if (isDoneReminder(values)) return said("done", words.doneMark);
-  if (Date.parse(reminder.at) > now.getTime()) return said("ahead", dayTimeText(reminder, today) ?? "");
-  const due = dueLine(reminder, today);
-  return said(due.tone, due.text);
+  const open = openLine(reminder, today, now);
+  return said(open.tone, open.text);
 }

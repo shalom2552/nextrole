@@ -5,7 +5,7 @@ import { type EntityRegistration, registrationOf } from "../entities/registratio
 import { interactionColumns } from "../interactions/happened.js";
 import type { LoadWaiting } from "../interactions/waiting-list.js";
 import type { JournalReader } from "../journal/journal.js";
-import type { LoadReminders } from "../notes/due.js";
+import type { LoadReminders } from "../notes/reminders.js";
 
 export interface FactsSources {
   entities: readonly EntityRegistration[];

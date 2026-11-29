@@ -5,9 +5,10 @@ import { Loaded } from "../../components/LoadError";
 import { RowActionButton } from "../../components/RowActions";
 import { useUpdateEntity } from "../../entities/api";
 import { dayTimeText } from "../../entities/fields/cells";
+import { useMinuteClock } from "../../hooks/use-minute-clock";
 import { useToday } from "../../hooks/use-today";
-import { useLeavingReminder, useRemindersDue } from "../../notes/api";
-import { dueLine } from "../../notes/note-cards";
+import { useLeavingReminder, useReminders } from "../../notes/api";
+import { openLine } from "../../notes/note-cards";
 import { type MarkableNote, useMarkDone } from "../../notes/use-mark-done";
 import { reminderIcon } from "../../notifications/look";
 import { DayMenu } from "../DayMenu";
@@ -16,15 +17,11 @@ import { showOption } from "../show";
 import { WidgetList, WidgetRecordRow } from "../WidgetList";
 import { WidgetLoading } from "../WidgetLoading";
 
-const words = copy.dashboard.kinds.remindersDue;
+const words = copy.dashboard.kinds.reminders;
 
 const rowKey = (reminder: OpenReminder) => reminder.id;
 
 const markable = ({ id, title, at, timed, repeat }: OpenReminder): MarkableNote => ({ id, title, reminder: { at, timed }, repeat });
-
-function emptyWords(upcoming: DayTime | null, today: string) {
-  return upcoming ? { title: words.empty.title, description: words.empty.next(dayTimeText(upcoming, today) ?? "") } : words.empty;
-}
 
 function usePushReminder() {
   const { mutateAsync } = useUpdateEntity(noteType);
@@ -38,24 +35,25 @@ function usePushReminder() {
 }
 
 export default defineWidgetKind({
-  slug: "remindersDue",
+  slug: "reminders",
   icon: reminderIcon,
   words,
   span: 1,
   several: false,
   options: { show: showOption(words.shown) },
-  Body: function RemindersDue({ options: { show } }) {
-    const query = useRemindersDue();
+  Body: function Reminders({ options: { show } }) {
+    const query = useReminders();
     const today = useToday();
+    const now = useMinuteClock();
     const markDone = useMarkDone();
     const push = usePushReminder();
     const leaving = useLeavingReminder();
     return (
       <Loaded query={query} title={words.loadError} inline className="p-card" loading={<WidgetLoading />}>
-        {({ reminders, total, upcoming }) => (
-          <WidgetList items={reminders} rowKey={rowKey} total={total} show={show} empty={emptyWords(upcoming, today)} adds={noteType} addSearch={{ reminder: today }}>
+        {({ reminders, total }) => (
+          <WidgetList items={reminders} rowKey={rowKey} total={total} show={show} empty={words.empty} adds={noteType} addSearch={{ reminder: today }}>
             {(reminder: OpenReminder) => {
-              const when = dueLine(reminder, today);
+              const when = openLine(reminder, today, now);
               return (
                 <WidgetRecordRow
                   key={reminder.id}
@@ -72,7 +70,7 @@ export default defineWidgetKind({
                         icon={CheckIcon}
                         tooltip={words.done.tooltip}
                         label={words.done.label(reminder.title)}
-                        onPress={() => write.run(() => leaving(reminder.id, true, () => markDone(markable(reminder))), words.done.error)}
+                        onPress={() => write.run(() => leaving(reminder.id, reminder.repeat === "never", () => markDone(markable(reminder))), words.done.error)}
                       />
                       <DayMenu
                         write={write}
@@ -82,7 +80,7 @@ export default defineWidgetKind({
                         error={words.push.error}
                         submit={words.push.submit}
                         kept={reminder}
-                        onPick={(at) => leaving(reminder.id, Date.parse(at.at) > Date.now(), () => push(reminder, at))}
+                        onPick={(at) => push(reminder, at)}
                       />
                     </>
                   )}

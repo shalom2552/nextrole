@@ -73,8 +73,8 @@ import {
   sameNotification,
   readFollowUp,
   type RecentInteractions,
-  remindersDue,
-  remindersDuePath,
+  type RemindersCut,
+  remindersPath,
   showMax,
   stageOf,
   happensAt,
@@ -316,7 +316,7 @@ export function fakeEntitiesApi({
     if (url === profilePath) return Response.json(emptyProfile);
     if (url === waitingPath) return Response.json(waitingRows(notificationFactsIn(api, new Date()).waiting));
     if (url === recentInteractionsPath) return recentInteractionsRoute(api);
-    if (url === remindersDuePath) return Response.json(remindersDue(notificationFactsIn(api, new Date()).reminders, new Date()));
+    if (url === remindersPath) return remindersRoute(api);
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === followUpsPath && init?.method === "PATCH") {
@@ -529,6 +529,11 @@ function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Resp
     state: (record.values.state ?? ("open" satisfies ReminderState)) as ReminderState,
   }));
   return Response.json({ notes, total: found.length } satisfies NoteChoices);
+}
+
+function remindersRoute(world: RecordsAndLists): Response {
+  const open = notificationFactsIn(world, new Date()).reminders.toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+  return Response.json({ reminders: open.slice(0, showMax), total: open.length } satisfies RemindersCut);
 }
 
 function recentInteractionsRoute(world: RecordsAndLists): Response {

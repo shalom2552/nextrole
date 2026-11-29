@@ -10,8 +10,6 @@ const { dashboard: place, widget, followUp, interaction, quiet, application, con
 
 const followUpsDue = `${followUp.title.many} Due`;
 
-const remindersDue = `${reminder.title.many} Due`;
-
 const markDone = records.notes.markDone;
 
 const pushTooltip = "Push to a Later Day";
@@ -61,15 +59,11 @@ export const dashboard = {
         error: `Couldn’t push the ${followUp.sentence.one}.`,
       },
     },
-    remindersDue: {
-      title: remindersDue,
-      description: `${capitalized(note.sentence.many)} whose ${reminder.sentence.one} is due, most overdue first.`,
+    reminders: {
+      title: reminder.title.many,
+      description: `${capitalized(note.sentence.many)} with a date, most overdue first, then the ones ahead.`,
       shown: (n: number) => count(n, reminder.title),
-      empty: {
-        title: `No ${remindersDue}`,
-        description: `${capitalized(note.sentence.many)} with a date show here on their date.`,
-        next: (when: string) => `The next one is due ${when}.`,
-      },
+      empty: records.notes.empty.reminders,
       loadError: common.loadError(reminder.title.many),
       done: { tooltip: markDone.tooltip, label: (title: string) => `Mark ${reminder.title.one} ${title} as Done`, error: markDone.error },
       push: {

@@ -37,7 +37,7 @@ import { linkRoutes } from "./links/routes.js";
 import { createLinkStore } from "./links/store.js";
 import { mentionRoutes } from "./mentions/routes.js";
 import { noteChoiceRoutes } from "./notes/choices.js";
-import { reminderDueRoutes, reminderLoader } from "./notes/due.js";
+import { reminderLoader, reminderRoutes } from "./notes/reminders.js";
 import { notificationFacts } from "./notifications/facts.js";
 import { notificationRoutes } from "./notifications/routes.js";
 import { createNotificationStore } from "./notifications/store.js";
@@ -144,7 +144,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   const waiting = waitingLoader({ entities: parts.entities, stores: entities });
   app.register(waitingRoutes(database.db, { list: waiting, stageCounts: stageCounts(parts.entities) }, settings.read, now));
   const reminders = reminderLoader(parts.entities);
-  app.register(reminderDueRoutes(database.db, reminders, now));
+  app.register(reminderRoutes(database.db, parts.entities));
   const facts = notificationFacts({ entities: parts.entities, waiting, reminders, settings: settings.read });
   app.register(notificationRoutes(database.db, createNotificationStore(facts, now)));
 

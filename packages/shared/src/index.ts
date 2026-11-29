@@ -7,7 +7,7 @@ export * from "./entities/contacts.js";
 export * from "./entities/interactions.js";
 export * from "./entities/notes.js";
 export * from "./notes/choices.js";
-export * from "./notes/due.js";
+export * from "./notes/reminders.js";
 export * from "./notes/next-reminder.js";
 export * from "./entities/organizations.js";
 export * from "./entity-types.js";
