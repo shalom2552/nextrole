@@ -248,6 +248,7 @@
     --spacing-side-panel: 24rem;
     --spacing-table-head: 2.125rem;
     --shadow-table-head: inset 0 -1px 0 var(--border);
+    --shadow-card-header: inset 0 -1px 0 var(--border);
     --shadow-pin-edge: inset -1px 0 0 var(--border);
     --spacing-table-row: 2.5rem;
     --spacing-cell-x: 0.75rem;

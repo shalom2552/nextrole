@@ -1,5 +1,5 @@
 import { changes } from "../copy/changes.js";
-import { common } from "../copy/common.js";
+import { optionLists } from "../copy/option-lists.js";
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType } from "../entity-types.js";
@@ -53,7 +53,7 @@ export const noteType = defineEntityType({
     { key: "reminder", label: words.reminder, kind: "reminder" },
     { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true, internal: true },
     { key: "pinned", label: words.pinned, kind: "checkbox", internal: true },
-    { key: "color", label: words.color, kind: "singleOption", list: "palette", internal: true, placeholder: common.none },
+    { key: "color", label: words.color, kind: "singleOption", list: "palette", internal: true, placeholder: optionLists.colors.none },
   ],
   searchable: ["title", "body"],
   recordPage: {

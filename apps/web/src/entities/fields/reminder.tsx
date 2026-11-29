@@ -17,8 +17,7 @@ const allDays = [0, 1, 2, 3, 4, 5, 6];
 
 const dayOptions = allDays.map((day) => ({ value: String(day), label: formatWeekdayOf(day, "long"), short: formatWeekdayOf(day, "narrow") }));
 
-function shownDays(reminder: Reminder | null): string[] {
-  if (reminder?.repeat !== "weekly") return [];
+function shownDays(reminder: Reminder): string[] {
   return (reminder.days.length > 0 ? reminder.days : [new Date(reminder.at).getDay()]).map(String);
 }
 
@@ -90,17 +89,16 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
               value={reminder.repeat}
               onChange={(repeat: Repeat) => save(repeatedAs(reminder, repeat))}
             />
-            <div data-slot="reminder-days" inert={!weekly || undefined} aria-hidden={!weekly || undefined} className={cn(!weekly && "invisible")}>
+            {weekly && (
               <SegmentedToggles
                 label={words.days}
-                className={segmentedFill}
                 options={dayOptions}
                 value={shownDays(reminder)}
                 onChange={(days) => {
                   if (days.length > 0) save(repeatedAs(reminder, "weekly", days.map(Number)));
                 }}
               />
-            </div>
+            )}
           </div>
         </div>
       )}

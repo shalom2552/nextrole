@@ -35,6 +35,7 @@ interface WebEntityPart {
   icon: LucideIcon;
   list?: () => ReactElement;
   action?: Related;
+  caption?: Related;
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
@@ -79,7 +80,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.notes.icon,
     list: () => <NotesPage />,
     action: (record) => <RecordMarkDone record={record} />,
-    cards: (record) => <EditedLine record={record} />,
+    caption: (record) => <EditedLine record={record} />,
     useMenu: useNoteMenu,
   },
 };

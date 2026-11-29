@@ -493,7 +493,7 @@ test("a Note's Color is the fact under its title, not in Details; a pick is one 
   const row = screen.getByRole("combobox", { name: words.color });
   expect(row.closest("[data-slot=record-facts]")).not.toBeNull();
   expect(within(screen.getByRole("region", { name: copy.records.page.detailsTitle })).queryByRole("combobox")).toBeNull();
-  expect(row.textContent).toBe(copy.common.none);
+  expect(row.textContent).toBe(copy.optionLists.colors.none);
   const stamp = document.querySelector("[data-slot=note-edited]") as HTMLElement;
   expect(stamp.compareDocumentPosition(document.querySelector("[data-slot=tall-notes]") as HTMLElement) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   expect(stamp.compareDocumentPosition(reminderCard()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

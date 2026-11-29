@@ -35,6 +35,7 @@ interface EntityRecordViewProps {
   errors?: Partial<Record<string, string>>;
   namePlaceholder?: string;
   related?: ReactNode;
+  notesCaption?: ReactNode;
   headerAction?: ReactNode;
   recordId?: string;
   current?: boolean;
@@ -121,6 +122,7 @@ export function EntityRecordView({
   errors = {},
   namePlaceholder,
   related,
+  notesCaption,
   headerAction,
   recordId,
   current,
@@ -243,6 +245,7 @@ export function EntityRecordView({
             inline(notes, notes.placeholder ?? notes.label, notesTint)
           ))
         }
+        caption={notesCaption}
       />
       {children}
       {fieldCards.map((field) => (

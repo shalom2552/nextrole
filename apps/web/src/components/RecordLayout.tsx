@@ -14,6 +14,7 @@ interface RecordLayoutProps {
   menu?: ReactNode;
   switches?: ReactNode;
   notes?: ReactNode;
+  caption?: ReactNode;
   children?: ReactNode;
 }
 
@@ -45,7 +46,7 @@ function useNameCut() {
   return ref;
 }
 
-export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, children }: RecordLayoutProps) {
+export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, caption, children }: RecordLayoutProps) {
   const nameRef = useNameCut();
   const actions = (action || menu) && (
     <div data-slot="record-end" className="col-start-3 row-span-2 row-start-1 flex flex-col items-end gap-buttons pt-(--record-control-top)">
@@ -85,7 +86,14 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
         )}
         {switches && actions}
       </div>
-      {notes}
+      {caption ? (
+        <div className="flex min-w-0 flex-col gap-label">
+          {notes}
+          {caption}
+        </div>
+      ) : (
+        notes
+      )}
       {children}
     </div>
   );

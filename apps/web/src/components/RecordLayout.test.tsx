@@ -182,3 +182,10 @@ test("a name taller than its rest height is marked cut, and not while it is bein
   act(() => box.dispatchEvent(new Event("input", { bubbles: true })));
   expect(slot.hasAttribute("data-cut")).toBe(false);
 });
+
+test("a caption sits right under the notes, in one block with them", () => {
+  render(<RecordLayout icon={Building2} name={<p>Name</p>} notes={<p>Notes</p>} caption={<p>Edited</p>} />);
+
+  const notes = screen.getByText("Notes");
+  expect(notes.nextElementSibling).toBe(screen.getByText("Edited"));
+});

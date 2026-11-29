@@ -44,7 +44,7 @@ test("with Details beside the page, a New Note has Color under its title and the
   await openAddress("/notes/new");
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
 
-  expect(header().color.textContent).toBe(copy.common.none);
+  expect(header().color.textContent).toBe(copy.optionLists.colors.none);
   expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
 
   await pickDay();

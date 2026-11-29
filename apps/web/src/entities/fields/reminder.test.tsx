@@ -52,7 +52,7 @@ const date = () => screen.getByLabelText(words.date) as HTMLInputElement;
 const time = () => screen.getByLabelText(timeLabel) as HTMLInputElement;
 const repeat = (name: string) => screen.getByRole("radio", { name });
 const dayToggle = (day: number) => screen.getByRole("button", { name: formatWeekdayOf(day, "long") });
-const noDays = () => expect(screen.queryByRole("toolbar", { name: words.days })).toBeNull();
+const noDays = () => expect(screen.queryByRole("toolbar", { name: words.days, hidden: true })).toBeNull();
 const leave = () => act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
 const todayAt = () => {
   const now = new Date();
