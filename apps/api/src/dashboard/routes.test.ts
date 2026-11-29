@@ -1,4 +1,4 @@
-import { type Dashboard, changeLabel, copy, dashboardEditLabel, dashboardWidgetLimit, defaultDashboard, stickyNoteLimits, type Widget } from "@nextrole/shared";
+import { type Dashboard, changeLabel, copy, dashboardEditLabel, dashboardWidgetLimit, defaultDashboard, type Widget } from "@nextrole/shared";
 import { count } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { changes } from "../journal/tables.js";
@@ -192,25 +192,22 @@ test("a bad edit is refused with the reason and writes nothing", async () => {
   expect(await read()).toEqual(untouched);
 });
 
-const noteDoc = (value: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: value }] }] });
+const saveNote = async (title: string): Promise<string> => (await inject("POST", "/api/entities/notes", { title })).json().data.id;
 
-test("a Sticky Note's text is stored normalized, and an edit that reads the same writes nothing", async () => {
-  const { kinds } = copy.dashboard;
-  const note = await added({ kind: "stickyNote", span: 1, options: {} });
-  const sent = { type: "doc", content: [{ type: "paragraph", attrs: { stray: 1 }, content: [{ type: "text", text: "Call Dana" }] }] };
+test("a Sticky Note is named by its Note as its header is, and a deleted Note by the kind", async () => {
+  const { kinds, changes: said } = copy.dashboard;
+  const named = (text: string) => said.named(kinds.stickyNote.title, text);
+  const id = await saveNote("Salary research 70");
+  const placed = await edit({ add: { kind: "stickyNote", span: 1, options: { note: id } } });
+  const widget: Widget = placed.json().data.widgets.at(-1);
 
-  const response = await edit({ options: { id: note.id, options: { text: sent } } });
+  expect(placed.json().change.label).toBe(said.added(named("Salary research 70")));
+  expect(widget.options).toEqual({ note: id });
+  const colored = await edit({ options: { id: widget.id, options: { color: "0190a1b2-0069-7000-8000-0000000000c1" } } });
+  expect(colored.json().change.label).toBe(kinds.stickyNote.changed.color(named("Salary research 70")));
 
-  expect(response.statusCode).toBe(200);
-  expect(response.json().change.label).toBe(kinds.stickyNote.changed.text(kinds.stickyNote.title));
-  expect((await read()).widgets.at(-1)).toEqual({ ...note, options: { text: noteDoc("Call Dana") } });
-
-  const before = await changeCount();
-  expect((await edit({ options: { id: note.id, options: { text: sent } } })).json().change).toBeNull();
-  expect(await changeCount()).toBe(before);
-
-  const colored = await edit({ options: { id: note.id, options: { color: "0190a1b2-0069-7000-8000-0000000000c1" } } });
-  expect(colored.json().change.label).toBe(kinds.stickyNote.changed.color(copy.dashboard.changes.named(kinds.stickyNote.title, "Call Dana")));
+  expect((await inject("DELETE", `/api/entities/notes/${id}`, {})).statusCode).toBe(200);
+  expect((await edit({ remove: widget.id })).json().change.label).toBe(said.removed(kinds.stickyNote.title));
 });
 
 test("a refused Sticky Note option is a 400 at the field and writes nothing", async () => {
@@ -218,14 +215,10 @@ test("a refused Sticky Note option is a 400 at the field and writes nothing", as
   const note = await added({ kind: "stickyNote", span: 1, options: {} });
   const saved = await read();
   const before = await changeCount();
-  const bold = (n: number) => ({ type: "text", text: "ab", marks: n % 2 ? [{ type: "bold" }] : [{ type: "italic" }, { type: "strike" }] });
   const refused: [options: object, message: string][] = [
-    [{ text: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] }] }] } }, copy.server.richTextError(words.options.text)],
-    [{ text: "Call Dana" }, copy.server.richTextError(words.options.text)],
-    [{ text: noteDoc("a".repeat(stickyNoteLimits.text + 1)) }, copy.server.tooLongError(words.options.text, stickyNoteLimits.text)],
-    [{ text: { type: "doc", content: [{ type: "paragraph", content: Array.from({ length: 800 }, (_, n) => bold(n)) }] } }, words.errors.tooBig],
+    [{ note: "Call Dana" }, words.errors.note],
+    [{ note: { type: "doc" } }, words.errors.note],
     [{ color: "red" }, words.errors.color],
-    [{ title: "a".repeat(stickyNoteLimits.title + 1) }, copy.server.tooLongError(words.options.title, stickyNoteLimits.title)],
   ];
 
   for (const [options, message] of refused) {
@@ -349,6 +342,30 @@ test("view names cost one statement, only on an edit that names a Widget while a
   await added({ kind: "savedView", span: 2, options: { view: id } });
   const one = await counts();
   for (let n = 0; n < 5; n++) await added({ kind: "savedView", span: 2, options: { view: await saveView(`Counted 70 ${n}`) } });
+  const many = await counts();
+
+  expect(one).toEqual({ ...plain, options: plain.options + 1, remove: plain.remove + 1 });
+  expect(many).toEqual(one);
+});
+
+test("Note titles cost one statement, only on an edit that names a Widget while a Sticky Note is placed", async () => {
+  const counts = async () => {
+    const last = (await read()).widgets.at(-1) as Widget;
+    const spare = await added();
+    return {
+      read: await countStatements(() => inject("GET", "/api/dashboard")),
+      options: await countStatements(() => edit({ options: { id: last.id, options: { show: 20 } } })),
+      preset: await countStatements(() => edit({ preset: "wideCenter" })),
+      remove: await countStatements(() => edit({ remove: spare.id })),
+    };
+  };
+  await added();
+  const plain = await counts();
+  await added({ kind: "stickyNote", span: 1, options: { note: await saveNote("Counted 70") } });
+  await added();
+  const one = await counts();
+  for (let n = 0; n < 5; n++) await added({ kind: "stickyNote", span: 1, options: { note: await saveNote(`Counted 70 ${n}`) } });
+  await added();
   const many = await counts();
 
   expect(one).toEqual({ ...plain, options: plain.options + 1, remove: plain.remove + 1 });

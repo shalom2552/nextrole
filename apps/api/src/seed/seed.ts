@@ -496,7 +496,8 @@ async function main() {
     { title: "Review saved job searches", reminder: reminder(dayStart(12), false), repeat: "monthly" },
     { title: "Book a mock interview", reminder: reminder(dayStart(-2), false), state: "done" },
   ];
-  for (const values of ownNotes) await call("POST", "/api/entities/notes", values);
+  const ownNoteIds: string[] = [];
+  for (const values of ownNotes) ownNoteIds.push((await written<Record_>("POST", "/api/entities/notes", values)).id);
 
   const needsMe = { field: waitingField.key, type: "fixed", values: [...needingStates] };
 
@@ -528,6 +529,7 @@ async function main() {
   for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
 
   await call("PATCH", "/api/dashboard", { preset: "wideCenter" });
+  await call("PATCH", "/api/dashboard", { add: { kind: "stickyNote", span: 1, options: { note: ownNoteIds[0] } } });
 
   await call("PATCH", "/api/profile", {
     fullName: "Sam Okafor",

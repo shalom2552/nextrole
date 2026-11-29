@@ -107,6 +107,9 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(dashboard.custom).toBe(true);
   expect(dashboard.preset).not.toBe(defaultDashboard.preset);
   for (const { kind } of defaultDashboard.widgets) expect(dashboard.widgets.some((widget) => widget.kind === kind), kind).toBe(true);
+  const sticky = dashboard.widgets.find((widget) => widget.kind === "stickyNote");
+  const pinned = (await testApp.app.inject({ url: `/api/entities/notes/${sticky?.options.note}` })).json<{ values: { body: unknown } }>();
+  expect(JSON.stringify(pinned.values.body)).toContain('"mention"');
 
   const waiting = (await testApp.app.inject({ url: "/api/waiting" })).json<WaitingRows>().states;
   for (const [state, { rows }] of Object.entries(waiting)) expect(new Set(rows.map((row) => row.record.type)), state).toEqual(new Set(["applications", "contacts"]));

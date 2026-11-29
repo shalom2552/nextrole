@@ -1,31 +1,31 @@
-import { copy, optionLists, type RichTextDoc, type StoredDashboard, stickyNoteLimits, type Widget } from "@nextrole/shared";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { copy, emptyEntityValues, noteType, optionLists, type RichTextDoc, type StoredDashboard, type Widget } from "@nextrole/shared";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { Editor } from "@tiptap/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { App } from "../../App";
-import { createQueryClient } from "../../api/query-client";
-import { fakeEntitiesApi } from "../../entities/fake-api";
+import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
 import { answerEmpty } from "../../notifications/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../../option-lists/fake-api";
-import { UndoProvider } from "../../undo/undo";
-import { dashboardPath, useDashboard } from "../api";
-import { type FakeDashboardApi, fakeDashboardApi } from "../fake-api";
-import { shownWidgets, widgetKinds } from "../kinds";
-import { WidgetFrame } from "../WidgetFrame";
+import { widgetKinds } from "../kinds";
 import stickyNote from "./sticky-note";
 
 const words = copy.dashboard.kinds.stickyNote;
 const richText = copy.common.components.richText;
-const [gray, red, blue] = testPalette as [(typeof testPalette)[number], (typeof testPalette)[number], (typeof testPalette)[number]];
+const [, red, blue] = testPalette as [(typeof testPalette)[number], (typeof testPalette)[number], (typeof testPalette)[number]];
 
-const paragraphs = (...lines: string[]): RichTextDoc => ({ type: "doc", content: lines.map((line) => (line === "" ? { type: "paragraph" } : { type: "paragraph", content: [{ type: "text", text: line }] })) });
+const paragraphs = (...lines: string[]): RichTextDoc => ({ type: "doc", content: lines.map((line) => ({ type: "paragraph", content: [{ type: "text", text: line }] })) });
 const bolded = (line: string): RichTextDoc => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: line, marks: [{ type: "bold" }] }] }] });
 
-const note = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: stickyNote.slug, span: 1, options });
+const note = (n: number, values: Record<string, unknown>, updatedAt = "2026-11-11T09:00:00.000Z") => ({
+  ...testRecord(n, { ...emptyEntityValues(noteType), ...values }),
+  updatedAt,
+});
 
-let api: FakeDashboardApi;
+const salary = note(1, { title: "Salary research", body: paragraphs("Berlin pays 85K.", "Remote pays more.") }, "2026-11-20T09:00:00.000Z");
+const weekly = note(2, { title: "Weekly review", body: paragraphs("Check every open application."), reminder: { at: "2026-11-20T00:00:00.000Z", timed: false }, repeat: "weekly" }, "2026-11-25T09:00:00.000Z");
+const empty = note(3, { title: "Empty one" }, "2026-11-01T09:00:00.000Z");
+
+const sticky = (n: number, options: Record<string, unknown>): Widget => ({ id: testId(n), kind: stickyNote.slug, span: 1, options });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -34,45 +34,37 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-function renderNote(widget: Widget, { refuse, editing = false }: { refuse?: string; editing?: boolean } = {}) {
-  api = fakeDashboardApi({ preset: "threeEven", widgets: [widget] });
+async function openDashboard(widgets: Widget[], notes = [salary, weekly, empty]) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
-  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url !== dashboardPath) return lists.fetch(url, init);
-    if (refuse && init?.method === "PATCH") return Response.json({ message: refuse }, { status: 400 });
-    return api.fetch(url, init);
+  const dashboard: StoredDashboard = { preset: "threeEven", widgets };
+  const api = fakeEntitiesApi({
+    records: { notes: structuredClone(notes), organizations: [testRecord(40, { name: "Acme" })], contacts: [] },
+    fallback: (url, init) => (url.startsWith("/api/option-lists") ? lists.fetch(url, init) : answerEmpty(url)),
+    dashboard,
   });
-  vi.stubGlobal("fetch", fetch);
-  const component = function NoteFromApi() {
-    const shown = shownWidgets(useDashboard().data?.widgets ?? [], [stickyNote])[0];
-    return shown ? <WidgetFrame shown={shown} editing={editing} /> : null;
-  };
-  const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
-  render(
-    <QueryClientProvider client={createQueryClient()}>
-      <UndoProvider>
-        <TooltipProvider>
-          <RouterProvider router={router} />
-        </TooltipProvider>
-      </UndoProvider>
-    </QueryClientProvider>,
-  );
+  vi.stubGlobal("fetch", api.fetch);
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard });
+  return api;
 }
 
-async function editor(title?: string) {
-  if (title !== undefined) return screen.findByRole("textbox", { name: title });
-  const boxes = await screen.findAllByRole("textbox");
-  return boxes.find((box) => box.getAttribute("aria-multiline") === "true") as HTMLElement;
-}
+const noteWrites = (api: Awaited<ReturnType<typeof openDashboard>>) => api.writes.filter((write) => write.url.startsWith("/api/entities/notes"));
 
-function cleanupNote() {
-  cleanup();
-  vi.unstubAllGlobals();
+const sentBody = (api: Awaited<ReturnType<typeof openDashboard>>, at: number) => (noteWrites(api)[at]?.body as { body: RichTextDoc } | undefined)?.body;
+
+async function editor(name: string) {
+  const region = await screen.findByRole("region", { name });
+  return within(region).findByRole("textbox", { name });
 }
 
 function selectAll(textbox: HTMLElement) {
   act(() => textbox.focus());
   fireEvent.keyDown(textbox, { key: "a", ctrlKey: true });
+}
+
+async function openGear(name: string) {
+  fireEvent.click(await screen.findByRole("button", { name: copy.dashboard.settings(name) }));
+  return screen.findByRole("dialog", { name: copy.dashboard.settings(name) });
 }
 
 test("Sticky Note is a known kind from its file alone, placed as often as you like, one column wide, opened as it is added", () => {
@@ -82,244 +74,252 @@ test("Sticky Note is a known kind from its file alone, placed as often as you li
   expect(stickyNote.opensOnAdd).toBe(true);
 });
 
-test("the note shows its text, and an empty one invites writing", async () => {
-  renderNote(note(1, { text: paragraphs("Ask about on-call", "Counter at 98k") }));
-  expect((await editor()).textContent).toBe("Ask about on-callCounter at 98k");
+test("the Widget is named by its Note and shows the Note's text in the same editor as the Note's page", async () => {
+  await openDashboard([sticky(1, { note: salary.id })]);
+
+  const box = await editor("Salary research");
+  await waitFor(() => expect(box.textContent).toBe("Berlin pays 85K.Remote pays more."));
+  expect(screen.getByRole("textbox", { name: words.titleLabel("Salary research") })).toHaveProperty("value", "Salary research");
+  expect(screen.getByRole("toolbar", { name: richText.toolbar })).toBeDefined();
 });
 
-test("an empty note shows the placeholder over an empty line", async () => {
-  renderNote(note(1));
+test("an empty Note shows the Note page's placeholder", async () => {
+  await openDashboard([sticky(1, { note: empty.id })]);
 
-  const box = await editor();
-  expect(box.querySelector("p")?.getAttribute("data-placeholder")).toBe(words.placeholder);
+  const box = await editor("Empty one");
+  const body = noteType.fields.find((field) => field.key === "body");
+  expect(box.querySelector("p")?.getAttribute("data-placeholder")).toBe(body?.placeholder ?? body?.label);
 });
 
-test("formatting saves nothing until the note loses focus, then one options edit holds the text", async () => {
-  const widget = note(1, { text: paragraphs("Ask about on-call") });
-  renderNote(widget);
-  const box = await editor();
+test("an edit saves nothing while typing, then one write to the Note's text on blur, and none to the Dashboard", async () => {
+  const api = await openDashboard([sticky(1, { note: salary.id })]);
+  const box = await editor("Salary research");
 
   selectAll(box);
   fireEvent.click(screen.getByRole("button", { name: richText.bold }));
   await act(async () => {});
-  expect(api.writes).toEqual([]);
+  expect(noteWrites(api)).toEqual([]);
   act(() => box.blur());
 
-  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { text: bolded("Ask about on-call") } } } }]));
+  await waitFor(() => expect(noteWrites(api)).toHaveLength(1));
+  expect(noteWrites(api)[0]).toMatchObject({ method: "PATCH", url: `/api/entities/notes/${salary.id}` });
+  expect(sentBody(api, 0)?.content?.[0]?.content?.[0]?.marks).toEqual([{ type: "bold" }]);
+  expect(api.dashboard.writes).toEqual([]);
 });
 
-test("a note pressed and left untouched saves nothing", async () => {
-  renderNote(note(1));
-  const box = await editor();
+test("a Note pressed and left untouched saves nothing", async () => {
+  const api = await openDashboard([sticky(1, { note: salary.id })]);
+  const box = await editor("Salary research");
 
   act(() => box.focus());
   act(() => box.blur());
   await act(async () => {});
 
-  expect(api.writes).toEqual([]);
+  expect(noteWrites(api)).toEqual([]);
 });
 
-test("Ctrl+Enter saves the note as it stands, with no line added, and the caret stays in it", async () => {
-  const widget = note(1, { text: paragraphs("Ask about on-call") });
-  renderNote(widget);
-  const box = await editor();
+test("Ctrl+Enter saves the text and keeps the caret; Escape saves and leaves the Note", async () => {
+  const api = await openDashboard([sticky(1, { note: empty.id, color: null }), sticky(2, { note: weekly.id })]);
+  const first = await editor("Weekly review");
+  selectAll(first);
+  fireEvent.click(within(screen.getByRole("region", { name: "Weekly review" })).getByRole("button", { name: richText.bold }));
+  fireEvent.keyDown(first, { key: "Enter", ctrlKey: true });
+  await waitFor(() => expect(noteWrites(api)).toEqual([{ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { body: bolded("Check every open application.") } }]));
+  expect(document.activeElement).toBe(first);
 
-  selectAll(box);
-  fireEvent.click(screen.getByRole("button", { name: richText.bold }));
-  fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
-
-  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { text: bolded("Ask about on-call") } } } }]));
-  expect(document.activeElement).toBe(box);
+  fireEvent.click(within(screen.getByRole("region", { name: "Weekly review" })).getByRole("button", { name: richText.italic }));
+  fireEvent.keyDown(first, { key: "Escape" });
+  await waitFor(() => expect(noteWrites(api)).toHaveLength(2));
+  expect(noteWrites(api)[1]).toMatchObject({ method: "PATCH", url: `/api/entities/notes/${weekly.id}` });
+  expect(document.activeElement).not.toBe(first);
 });
 
-test("Escape saves what was typed and leaves the note, with one options edit", async () => {
-  const widget = note(1, { text: paragraphs("Ask about on-call") });
-  renderNote(widget);
-  const box = await editor();
+test("@ in the Widget lists records, and the mention is saved in the Note's text", async () => {
+  const api = await openDashboard([sticky(1, { note: empty.id })]);
+  const box = (await editor("Empty one")) as HTMLElement & { editor: Editor };
 
-  selectAll(box);
-  fireEvent.click(screen.getByRole("button", { name: richText.bold }));
-  fireEvent.keyDown(box, { key: "Escape" });
-
-  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { text: bolded("Ask about on-call") } } } }]));
-  expect(document.activeElement).not.toBe(box);
-  expect(box.querySelector("strong")?.textContent).toBe("Ask about on-call");
-});
-
-test("a note near the limit shows a count, and one past it is marked, refused at the field and never sent", async () => {
-  renderNote(note(1, { text: paragraphs("a".repeat(stickyNoteLimits.text - 100)) }));
-  const box = await editor();
-
-  expect(screen.getByText(words.count(stickyNoteLimits.text - 100, stickyNoteLimits.text))).toBeDefined();
-  expect(box.closest("[data-slot=sticky-note]")?.hasAttribute("data-over")).toBe(false);
-
-  cleanupNote();
-  renderNote(note(2, { text: paragraphs("a".repeat(stickyNoteLimits.text + 16)) }));
-  const over = await editor();
-  expect(screen.getByText(words.count(stickyNoteLimits.text + 16, stickyNoteLimits.text)).className).toContain("text-destructive");
-  expect(over.closest("[data-slot=sticky-note]")?.hasAttribute("data-over")).toBe(true);
-  expect(over.getAttribute("aria-invalid")).toBe("true");
-
-  selectAll(over);
-  fireEvent.click(screen.getByRole("button", { name: richText.bold }));
-  act(() => over.blur());
-
-  expect((await screen.findByRole("alert")).textContent).toBe(copy.server.tooLongError(words.options.text, stickyNoteLimits.text));
-  expect(api.writes).toEqual([]);
-});
-
-test("the note's spelling is marked only while it has focus", async () => {
-  renderNote(note(1, { text: paragraphs("Ask about on-call") }));
-  const box = await editor();
-
-  expect(box.getAttribute("spellcheck")).toBe("false");
-  act(() => box.focus());
-  await waitFor(() => expect(box.getAttribute("spellcheck")).toBe("true"));
-  act(() => box.blur());
-  await waitFor(() => expect(box.getAttribute("spellcheck")).toBe("false"));
-});
-
-test("a refused save shows why under the note and keeps the change", async () => {
-  renderNote(note(1, { text: paragraphs("Ask about on-call") }), { refuse: "Note can be at most 2,000 characters." });
-  const box = await editor();
-
-  selectAll(box);
-  fireEvent.click(screen.getByRole("button", { name: richText.bold }));
+  act(() => {
+    box.editor.commands.focus();
+    box.editor.commands.insertContent("Ask @ac");
+  });
+  await screen.findByRole("option", { name: /Acme/ });
+  fireEvent.keyDown(box, { key: "Enter" });
   act(() => box.blur());
 
-  expect((await screen.findByRole("alert")).textContent).toBe("Note can be at most 2,000 characters.");
-  expect(box.querySelector("strong")?.textContent).toBe("Ask about on-call");
-  expect(box.getAttribute("aria-invalid")).toBe("true");
+  await waitFor(() => expect(noteWrites(api)).toHaveLength(1));
+  expect(sentBody(api, 0)?.content?.[0]?.content?.[1]).toMatchObject({ type: "mention", attrs: { id: testId(40), type: "organizations", label: "Acme" } });
 });
 
-test("the title is typed in place in the header, saved by Enter with the caret kept there, and names the note once saved", async () => {
-  const widget = note(1);
-  renderNote(widget);
-  const title = await screen.findByRole("textbox", { name: words.titleLabel(words.title) });
+test("the header edits the Note's title: Enter saves it with the caret kept, and a blank title goes back without a write", async () => {
+  const api = await openDashboard([sticky(1, { note: salary.id })]);
+  const title = await screen.findByRole("textbox", { name: words.titleLabel("Salary research") });
 
-  expect((title as HTMLInputElement).value).toBe("");
-  expect(title.getAttribute("placeholder")).toBe(words.title);
   act(() => title.focus());
-  fireEvent.change(title, { target: { value: "Scratchpad" } });
+  fireEvent.change(title, { target: { value: "Salary notes" } });
   fireEvent.keyDown(title, { key: "Enter" });
+  await waitFor(() => expect(noteWrites(api)).toEqual([{ method: "PATCH", url: `/api/entities/notes/${salary.id}`, body: { title: "Salary notes" } }]));
+  const region = await screen.findByRole("region", { name: "Salary notes" });
+  expect(within(region).getByRole("textbox", { name: words.titleLabel("Salary notes") })).toBe(document.activeElement);
 
-  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { title: "Scratchpad" } } } }]));
-  const region = await screen.findByRole("region", { name: "Scratchpad" });
-  expect(within(region).getByRole("textbox", { name: words.titleLabel("Scratchpad") })).toBe(document.activeElement);
+  const renamed = screen.getByRole("textbox", { name: words.titleLabel("Salary notes") });
+  fireEvent.change(renamed, { target: { value: "  " } });
+  expect(renamed.getAttribute("placeholder")).toBe("Salary notes");
+  act(() => renamed.blur());
+  await act(async () => {});
+  expect(noteWrites(api)).toHaveLength(1);
+  expect((renamed as HTMLInputElement).value).toBe("Salary notes");
 });
 
-test("an untitled note is named by its first line of text, and a blank one by the kind", async () => {
-  renderNote(note(1, { text: paragraphs("", "Call Dana back", "Then rest") }));
+test("Open leads to the Note's page", async () => {
+  await openDashboard([sticky(1, { note: salary.id })]);
 
-  const region = await screen.findByRole("region", { name: "Call Dana back" });
-  expect(within(region).getByRole("textbox", { name: "Call Dana back" })).toBeDefined();
-  expect(within(region).getByRole("textbox", { name: words.titleLabel("Call Dana back") }).getAttribute("placeholder")).toBe("Call Dana back");
+  const open = await screen.findByRole("link", { name: words.open("Salary research") });
+  expect(open.getAttribute("href")).toBe(`/notes/${salary.id}`);
 });
 
-test("a titled note is named by its title: the region, the note's text box and the title box", async () => {
-  renderNote(note(1, { title: "Scratchpad" }));
+test("a deleted Note, or none, shows that it doesn't exist with Choose Note, and no Open", async () => {
+  await openDashboard([sticky(1, { note: testId(99) }), sticky(2, {})]);
 
-  const region = await screen.findByRole("region", { name: "Scratchpad" });
-  expect(within(region).getByRole("textbox", { name: "Scratchpad" })).toBeDefined();
-  expect((within(region).getByRole("textbox", { name: words.titleLabel("Scratchpad") }) as HTMLTextAreaElement).value).toBe("Scratchpad");
+  const regions = await screen.findAllByRole("region", { name: new RegExp(`^${words.title}`) });
+  expect(regions).toHaveLength(2);
+  for (const region of regions) {
+    expect(await within(region).findByText(words.gone.description)).toBeDefined();
+    expect(within(region).getByRole("button", { name: words.choose })).toBeDefined();
+    expect(region.querySelector("a")).toBeNull();
+  }
 });
 
-test("in edit mode the title is plain text and the note can't be typed in", async () => {
-  renderNote(note(1, { title: "Scratchpad" }), { editing: true });
+test("in edit mode the title is plain text and the Note can't be typed in", async () => {
+  await openDashboard([sticky(1, { note: salary.id })]);
+  await editor("Salary research");
+  fireEvent.click(screen.getByRole("button", { name: copy.dashboard.edit.editDashboard }));
 
-  const region = await screen.findByRole("region", { name: "Scratchpad" });
-  expect(within(region).queryByRole("textbox", { name: words.titleLabel("Scratchpad") })).toBeNull();
-  expect(within(region).getByRole("heading", { name: "Scratchpad" })).toBeDefined();
-  expect((await editor("Scratchpad")).closest("[inert]")).not.toBeNull();
+  const region = await screen.findByRole("region", { name: "Salary research" });
+  expect(within(region).queryByRole("textbox", { name: words.titleLabel("Salary research") })).toBeNull();
+  expect(within(region).getByRole("heading", { name: "Salary research" })).toBeDefined();
+  expect(region.querySelector("[contenteditable]")?.closest("[inert]")).not.toBeNull();
 });
 
-async function openColors() {
-  fireEvent.click(await screen.findByRole("button", { name: copy.dashboard.settings(words.title) }));
-  const menu = await screen.findByRole("dialog", { name: copy.dashboard.settings(words.title) });
-  return within(await within(menu).findByRole("radiogroup", { name: copy.optionLists.colors.pickerLabel })).getAllByRole("radio");
-}
+test("two Widgets on one Note are told apart by a number", async () => {
+  await openDashboard([sticky(1, { note: salary.id }), sticky(2, { note: salary.id })]);
+
+  expect(await screen.findByRole("region", { name: copy.dashboard.nth("Salary research", 2) })).toBeDefined();
+  expect(screen.getByRole("region", { name: "Salary research" })).toBeDefined();
+});
 
 const checked = (swatches: HTMLElement[]) => swatches.filter((swatch) => swatch.getAttribute("aria-checked") === "true").map((swatch) => swatch.getAttribute("aria-label"));
 
-test("the gear holds swatches: Default, then every Palette color by name, the current one checked, and Edit Colors", async () => {
-  renderNote(note(1));
+test("the gear holds Choose Note, the swatches with the current one checked, and Edit Colors; a pick tints the Widget in one edit", async () => {
+  const api = await openDashboard([sticky(1, { note: salary.id, color: testId(98) })]);
 
-  const swatches = await openColors();
-  expect(swatches.map((swatch) => swatch.getAttribute("aria-label"))).toEqual([words.defaultColor, gray.name, red.name, blue.name]);
-  expect(swatches.map((swatch) => swatch.getAttribute("title"))).toEqual([words.defaultColor, gray.name, red.name, blue.name]);
+  const menu = await openGear("Salary research");
+  expect(within(menu).getByRole("button", { name: words.choose })).toBeDefined();
+  expect(within(menu).getByRole("button", { name: words.editColors })).toBeDefined();
+  const swatches = within(await within(menu).findByRole("radiogroup", { name: copy.optionLists.colors.pickerLabel })).getAllByRole("radio");
   expect(checked(swatches)).toEqual([words.defaultColor]);
-  expect(swatches[0]?.querySelector("[data-slot=no-color]")).not.toBeNull();
-  expect(swatches[2]?.querySelector("[data-slot=color-dot]")).not.toBeNull();
-  expect(screen.getByRole("button", { name: words.editColors })).toBeDefined();
-});
-
-test("picking a color sends one options edit, closes the menu and tints the note", async () => {
-  const widget = note(1);
-  renderNote(widget);
-
-  const swatches = await openColors();
   fireEvent.click(swatches[2] as HTMLElement);
 
-  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { color: red.id } } } }]));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  await waitFor(() => expect(screen.getByRole("region", { name: words.title }).style.getPropertyValue("--option-color")).toBe(red.color));
-});
-
-test("a note with a color is tinted with it, and Default is plain", async () => {
-  renderNote(note(1, { color: blue.id }));
-
-  const region = (await screen.findByRole("region", { name: words.title })) as HTMLElement;
-  await waitFor(() => expect(region.style.getPropertyValue("--option-color")).toBe(blue.color));
-  expect(region.dataset.tint).toBe("");
-});
-
-test("a color gone from the Palette reads as Default", async () => {
-  renderNote(note(1, { color: testId(99) }));
-
-  expect(checked(await openColors())).toEqual([words.defaultColor]);
-  expect(screen.getByRole("region", { name: words.title }).hasAttribute("data-tint")).toBe(false);
+  await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { color: red.id } } } }]));
+  await waitFor(() => expect(screen.getByRole("region", { name: "Salary research" }).style.getPropertyValue("--option-color")).toBe(red.color));
 });
 
 test("picking the color already saved sends nothing", async () => {
-  renderNote(note(1, { color: red.id }));
+  const api = await openDashboard([sticky(1, { note: salary.id, color: blue.id })]);
 
-  const swatches = await openColors();
-  expect(checked(swatches)).toEqual([red.name]);
-  fireEvent.click(swatches[2] as HTMLElement);
+  const menu = await openGear("Salary research");
+  const swatches = within(await within(menu).findByRole("radiogroup", { name: copy.optionLists.colors.pickerLabel })).getAllByRole("radio");
+  expect(checked(swatches)).toEqual([blue.name]);
+  fireEvent.click(swatches[3] as HTMLElement);
   await act(async () => {});
 
-  expect(api.writes).toEqual([]);
+  expect(api.dashboard.writes).toEqual([]);
 });
 
-async function openDashboard(dashboard: StoredDashboard) {
-  const entities = fakeEntitiesApi({ records: {}, fallback: answerEmpty, dashboard });
-  vi.stubGlobal("fetch", entities.fetch);
-  render(<App />);
-  await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard });
-  return entities;
+const rowsIn = (dialog: HTMLElement) => within(dialog).getAllByRole("option").map((row) => row.textContent);
+
+async function chooseFromGear(name: string) {
+  const menu = await openGear(name);
+  fireEvent.click(within(menu).getByRole("button", { name: words.choose }));
+  return screen.findByRole("dialog", { name: words.choose });
 }
 
-test("two untitled notes are told apart by a number, so no two controls share a name", async () => {
-  await openDashboard({ preset: "threeEven", widgets: [note(1), note(2)] });
+test("Choose Note lists Notes newest edited first with their text, and shows the focused one beside the rows", async () => {
+  await openDashboard([sticky(1, { note: salary.id })]);
+  const dialog = await chooseFromGear("Salary research");
 
-  const second = await screen.findByRole("region", { name: copy.dashboard.nth(words.title, 2) });
-  expect(within(second).getByRole("textbox", { name: copy.dashboard.nth(words.title, 2) })).toBeDefined();
-  const first = screen.getByRole("region", { name: words.title });
-  const controls = [first, second].flatMap((region) => [...within(region).getAllByRole("textbox"), ...within(region).getAllByRole("button")]);
-  const names = controls.filter((one) => !one.closest("[role=toolbar]")).map((one) => one.getAttribute("aria-label"));
-  expect(names).toHaveLength(6);
-  expect(new Set(names).size).toBe(names.length);
+  await waitFor(() => expect(rowsIn(dialog)).toEqual(["Weekly reviewCheck every open application.", "Salary researchBerlin pays 85K.\nRemote pays more.", `Empty one${words.noText}`]));
+  const current = within(dialog).getByRole("option", { name: /Salary research/ });
+  expect(current.getAttribute("aria-checked")).toBe("true");
+  const preview = dialog.querySelector<HTMLElement>("[data-slot=note-picker-preview]");
+  expect(preview?.textContent).toContain("Salary research");
+  fireEvent.keyDown(within(dialog).getByRole("combobox"), { key: "ArrowUp" });
+  await waitFor(() => expect(preview?.textContent).toContain("Weekly review"));
+  expect(preview?.querySelector("[data-slot=note-when]")?.textContent).toContain(copy.records.notes.repeats(copy.optionLists.fixed.repeats.weekly));
 });
 
-test("a note added from the gallery leaves edit mode and puts the caret in it", async () => {
-  const entities = await openDashboard({ preset: "threeEven", widgets: [note(1, { title: "Scratchpad" })] });
+test("on a phone Choose Note is rows alone, with no preview beside them", async () => {
+  const desktop = window.innerWidth;
+  window.innerWidth = 500;
+  try {
+    await openDashboard([sticky(1, { note: salary.id })]);
+    const dialog = await chooseFromGear("Salary research");
+    await waitFor(() => expect(rowsIn(dialog)).toHaveLength(3));
+    expect(dialog.querySelector("[data-slot=note-picker-preview]")).toBeNull();
+  } finally {
+    window.innerWidth = desktop;
+  }
+});
+
+test("a search reads the cut route with the typed text, and matches the text as well as the title", async () => {
+  const api = await openDashboard([sticky(1, { note: salary.id })]);
+  const dialog = await chooseFromGear("Salary research");
+  await waitFor(() => expect(rowsIn(dialog)).toHaveLength(3));
+
+  fireEvent.change(within(dialog).getByRole("combobox"), { target: { value: "remote" } });
+
+  await waitFor(() => expect(rowsIn(dialog)).toEqual(["Salary researchBerlin pays 85K.\nRemote pays more.", copy.common.components.relationPicker.create(noteType.labels.title.one, "remote")]));
+  const reads = api.fetch.mock.calls.map(([url]) => url).filter((url) => url.startsWith("/api/notes/choices"));
+  expect(reads).toEqual(["/api/notes/choices?search=", "/api/notes/choices?search=remote"]);
+  expect(api.fetch.mock.calls.map(([url]) => url)).not.toContain("/api/entities/notes");
+});
+
+test("picking a Note from the gear puts the Widget on it in one edit", async () => {
+  const api = await openDashboard([sticky(1, { note: salary.id })]);
+  const dialog = await chooseFromGear("Salary research");
+
+  fireEvent.click(await within(dialog).findByRole("option", { name: /Weekly review/ }));
+
+  await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { note: weekly.id } } } }]));
+  expect(await editor("Weekly review")).toBeDefined();
+});
+
+test("New Note from the typed text makes the Note, puts the Widget on it and puts the caret in its text", async () => {
+  const api = await openDashboard([sticky(1, { note: testId(99) })]);
+  const region = await screen.findByRole("region", { name: words.title });
+  fireEvent.click(await within(region).findByRole("button", { name: words.choose }));
+  const dialog = await screen.findByRole("dialog", { name: words.choose });
+
+  fireEvent.change(within(dialog).getByRole("combobox"), { target: { value: "Call Dana" } });
+  fireEvent.click(await within(dialog).findByRole("option", { name: copy.common.components.relationPicker.create(noteType.labels.title.one, "Call Dana") }));
+
+  await waitFor(() => expect(noteWrites(api)).toEqual([{ method: "POST", url: "/api/entities/notes", body: { title: "Call Dana" } }]));
+  const made = api.records.notes?.find((record) => record.values.title === "Call Dana");
+  await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { note: made?.id } } } }]));
+  const box = await editor("Call Dana");
+  await waitFor(() => expect(document.activeElement).toBe(box));
+});
+
+test("a Sticky Note added from the gallery asks for its Note first, then opens with the caret in it", async () => {
+  const api = await openDashboard([]);
   fireEvent.click(await screen.findByRole("button", { name: copy.dashboard.edit.editDashboard }));
   fireEvent.click(await screen.findByRole("button", { name: copy.dashboard.edit.addWidget }));
-  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.dashboard.edit.addWidget })).getByRole("button", { name: words.title }));
+  const gallery = await screen.findByRole("dialog", { name: copy.dashboard.edit.addWidget });
+  fireEvent.click(within(gallery).getByRole("button", { name: words.title }));
 
+  fireEvent.click(await within(gallery).findByRole("option", { name: /Weekly review/ }));
+
+  await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { add: { kind: stickyNote.slug, span: 1, options: { note: weekly.id } } } }]));
   expect(await screen.findByRole("button", { name: copy.dashboard.edit.editDashboard })).toBeDefined();
-  const added = await screen.findByRole("textbox", { name: words.title });
-  await waitFor(() => expect(document.activeElement).toBe(added));
-  expect(added.closest("[inert]")).toBeNull();
-  expect(entities.dashboard.writes).toEqual([{ method: "PATCH", body: { add: { kind: stickyNote.slug, span: 1, options: {} } } }]);
+  const box = await editor("Weekly review");
+  await waitFor(() => expect(document.activeElement).toBe(box));
 });

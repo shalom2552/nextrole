@@ -21,7 +21,6 @@ interface RichTextEditorProps {
   recordId?: string;
   invalid?: boolean;
   describedBy?: string;
-  mentions?: boolean;
   capped?: boolean;
 }
 
@@ -43,9 +42,9 @@ const saveKey = Extension.create({
   addKeyboardShortcuts: () => ({ "Mod-Enter": () => true }),
 });
 
-function webExtensions(recordId: () => string | undefined, mentions: boolean) {
+function webExtensions(recordId: () => string | undefined) {
   return richTextExtensions.map((extension) =>
-    mentions && extension.name === "mention"
+    extension.name === "mention"
       ? (extension as typeof Mention)
           .extend({
             addNodeView() {
@@ -57,7 +56,7 @@ function webExtensions(recordId: () => string | undefined, mentions: boolean) {
   );
 }
 
-export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, mentions = true, capped = false }: RichTextEditorProps) {
+export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, capped = false }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const recordIdRef = useRef(recordId);
@@ -65,7 +64,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   const [focused, setFocused] = useState(false);
 
   const editor = useEditor({
-    extensions: [...webExtensions(() => recordIdRef.current, mentions), saveKey, Placeholder.configure({ placeholder })],
+    extensions: [...webExtensions(() => recordIdRef.current), saveKey, Placeholder.configure({ placeholder })],
     content: value,
     editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused) },
     onFocus: () => setFocused(true),

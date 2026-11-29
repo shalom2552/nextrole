@@ -1,4 +1,4 @@
-import { docText, type EntityRecord, isDated, isDoneReminder, readDayTime } from "@nextrole/shared";
+import { compactLines, docText, type EntityRecord, type EntityValues, isDated, isDoneReminder, readDayTime } from "@nextrole/shared";
 
 export const noteSegments = ["all", "reminders", "done"] as const;
 
@@ -23,11 +23,7 @@ const previews = new WeakMap<EntityRecord, string>();
 export function notePreview(record: EntityRecord): string {
   let preview = previews.get(record);
   if (preview === undefined) {
-    preview = docText(record.values.body, "@")
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .join("\n");
+    preview = compactLines(docText(record.values.body, "@"));
     previews.set(record, preview);
   }
   return preview;
@@ -35,9 +31,9 @@ export function notePreview(record: EntityRecord): string {
 
 export type NoteWhen = { tone: "due" | "ahead"; at: string } | { tone: "done" } | null;
 
-export function noteWhen(record: EntityRecord, now: Date): NoteWhen {
-  const reminder = readDayTime(record.values.reminder);
+export function noteWhen(values: EntityValues, now: Date): NoteWhen {
+  const reminder = readDayTime(values.reminder);
   if (!reminder) return null;
-  if (isDoneReminder(record.values)) return { tone: "done" };
+  if (isDoneReminder(values)) return { tone: "done" };
   return { tone: Date.parse(reminder.at) <= now.getTime() ? "due" : "ahead", at: reminder.at };
 }

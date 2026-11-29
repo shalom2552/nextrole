@@ -5,7 +5,7 @@ import { capitalized, count, list as joined, quote } from "./format.js";
 import { lists } from "./lists.js";
 import { terms } from "./terms.js";
 
-const { dashboard: place, widget, followUp, interaction, quiet, application, contact, thread, view } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet, application, contact, thread, view, note } = terms;
 
 const followUpsDue = `${followUp.title.many} Due`;
 
@@ -86,22 +86,28 @@ export const dashboard = {
     },
     stickyNote: {
       title: stickyNote,
-      description: `A note in your own words, in a color from ${terms.palette.title}.`,
-      options: { text: "Note", color: terms.color.title.one, title: "Title" },
-      placeholder: "Questions for Friday’s call",
+      description: `One of your ${note.sentence.many}, to read and edit here, in a color from ${terms.palette.title}.`,
+      options: { note: note.title.one, color: terms.color.title.one },
       titleLabel: (title: string) => `${title} Title`,
-      count: (n: number, max: number) => `${n.toLocaleString("en-US")} of ${max.toLocaleString("en-US")}`,
+      choose: `Choose ${note.title.one}`,
+      search: `Search ${note.title.many}`,
+      noNotes: `No ${note.sentence.many} yet. Type a title to add one.`,
+      more: (shown: number, total: number) => `Showing the newest ${shown} of ${total}. Search to find others.`,
+      noText: "No text",
+      open: (title: string) => `Open ${title}`,
+      openIn: `Open in ${note.title.many}`,
+      gone: { title: `${note.title.one} Not Found`, description: `This ${note.sentence.one} doesn’t exist. Choose another one to show here.` },
+      loadError: common.loadError(note.title.one),
+      choicesError: common.loadError(note.title.many),
       defaultColor: "Default",
       editColors: `Edit ${terms.palette.title}`,
       changed: {
-        text: (name: string) => `${name} edited`,
+        note: (name: string) => `${name} ${note.sentence.one} changed`,
         color: (name: string) => `${name} ${terms.color.sentence.one} changed`,
-        title: (name: string) => `${name} renamed`,
       },
       errors: {
-        tooBig: "Note has too much formatting to save.",
+        note: `${note.title.one} must be a ${note.sentence.one}’s ID.`,
         color: `${terms.color.title.one} must come from ${terms.palette.sentence}.`,
-        title: "Title must be text.",
       },
     },
     savedView: {

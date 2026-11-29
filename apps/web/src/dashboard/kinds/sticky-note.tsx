@@ -1,44 +1,52 @@
-import { cleanTitle, copy, isRecord, parseWidgetOptions, type RichTextDoc, stickyNoteLimits, stickyNoteText } from "@nextrole/shared";
+import { copy, type EntityRecord, type FieldDefinition, isUuid, noteType, type RichTextDoc } from "@nextrole/shared";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { SlidersHorizontalIcon, StickyNoteIcon } from "lucide-react";
-import { type KeyboardEvent, useId } from "react";
-import { cn } from "@/lib/utils";
+import { ArrowUpRightIcon, SlidersHorizontalIcon, StickyNoteIcon } from "lucide-react";
+import type { KeyboardEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { isGone } from "../../api/query-client";
+import { IconButton } from "../../components/IconButton";
 import { InlineField } from "../../components/InlineField";
 import { isComposing, LineInput } from "../../components/LineInput";
+import { Loaded } from "../../components/LoadError";
 import { inputName, nativeInput } from "../../components/native-input";
 import { MenuRule, PickerAction } from "../../components/picker/PickerMenu";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
-import { sameJson } from "../../entities/fields/equals";
+import { recordQuery } from "../../entities/api";
+import { checkEntityField, fieldCopyKey, useSaveEntityField } from "../../entities/EntityInlineField";
+import { sameFieldValue } from "../../entities/fields/kinds";
+import { recordPath } from "../../entities/paths";
+import { NotePicker } from "../../notes/NotePicker";
 import { usePalette } from "../../option-lists/api";
 import { noColor, PaletteSwatches } from "../../option-lists/PalettePicker";
 import { colorsSlug, fieldsSectionPath } from "../../option-lists/paths";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "../kind";
+import { WidgetEmpty } from "../WidgetEmpty";
 
 const words = copy.dashboard.kinds.stickyNote;
 
-const nearFull = stickyNoteLimits.text * 0.9;
+const fieldOf = (key: string) => noteType.fields.find((field) => field.key === key) as FieldDefinition;
+
+const titleField = fieldOf(noteType.titleField);
+
+const bodyField = fieldOf("body");
 
 interface NoteOptions extends Record<string, unknown> {
-  text: RichTextDoc | null;
+  note: string | null;
   color: string | null;
-  title: string | null;
 }
 
 const textOrNull = (stored: unknown) => (typeof stored === "string" ? stored : null);
 
-const refusal = (options: Partial<NoteOptions>) => {
-  const parsed = parseWidgetOptions("stickyNote", options);
-  return parsed.ok ? null : parsed.message;
-};
-
-function noteLength(text: RichTextDoc | null): number {
-  const parsed = stickyNoteText(text);
-  return parsed.ok && parsed.value ? parsed.value.text.length : 0;
-}
-
 function useNoteColor(color: string | null) {
   const palette = usePalette();
   return color === null ? undefined : palette.data?.find((entry) => entry.id === color);
+}
+
+function useShownNote(id: string | null) {
+  const query = useQuery({ ...recordQuery(noteType, id ?? ""), enabled: id !== null });
+  return id === null || isGone(query.error) ? null : query;
 }
 
 function leaveOnEscape(event: KeyboardEvent<HTMLDivElement>) {
@@ -49,56 +57,88 @@ function leaveOnEscape(event: KeyboardEvent<HTMLDivElement>) {
   else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
-function NoteText({ widgetId, title, options: { text }, save }: WidgetBodyProps<NoteOptions>) {
-  const countId = useId();
+function NoteBody({ title, options: { note }, openMenu }: WidgetBodyProps<NoteOptions>) {
+  const query = useShownNote(note);
+  if (!query) return <NoteGone openMenu={openMenu} />;
+  return (
+    <Loaded query={query} title={words.loadError} inline className="p-card" loading={<NoteLoading />}>
+      {(record) => <NoteText key={record.id} record={record} label={title} />}
+    </Loaded>
+  );
+}
+
+function NoteGone({ openMenu }: Pick<WidgetBodyProps, "openMenu">) {
+  return (
+    <WidgetEmpty title={words.gone.title} description={words.gone.description}>
+      <Button variant="outline" onClick={() => openMenu("note")}>
+        <StickyNoteIcon />
+        {words.choose}
+      </Button>
+    </WidgetEmpty>
+  );
+}
+
+function NoteLoading() {
+  return (
+    <div role="status" aria-label={copy.common.loadingLabel} data-slot="sticky-note-loading" className="flex flex-col gap-rows p-card">
+      <Skeleton className="h-loading-name w-full" />
+      <Skeleton className="h-loading-name w-loading-short" />
+    </div>
+  );
+}
+
+function NoteText({ record, label }: { record: EntityRecord; label: string }) {
+  const save = useSaveEntityField(noteType, record.id);
   return (
     <InlineField
-      value={text}
-      equals={sameJson}
-      check={(next) => refusal({ text: next })}
-      copy={{ key: `dashboard/${widgetId}/text`, current: true }}
+      value={(record.values[bodyField.key] as RichTextDoc | null) ?? null}
+      equals={(a, b) => sameFieldValue(bodyField, a, b)}
+      check={(next) => checkEntityField(noteType, bodyField, next)}
+      copy={{ key: fieldCopyKey(noteType, record.id, bodyField), current: true }}
       keepsFocus
       className="[&>[role=alert]]:px-card [&>[role=alert]]:pb-rich-text-y"
-      onSave={(next) => refusal({ text: next }) ?? save({ text: next }).then(() => null)}
+      onSave={(next) => save(bodyField, next)}
     >
-      {(control) => {
-        const length = noteLength(control.value);
-        const over = length > stickyNoteLimits.text;
-        const counted = length >= nearFull;
-        return (
-          // biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape bubbling up from the note's text box.
-          <div data-slot="sticky-note" data-over={over || undefined} onKeyDown={leaveOnEscape}>
-            <RichTextEditor
-              label={title}
-              value={control.value}
-              invalid={control.invalid || over}
-              describedBy={[control.describedBy, counted ? countId : undefined].filter(Boolean).join(" ") || undefined}
-              placeholder={words.placeholder}
-              mentions={false}
-              capped
-              onChange={control.onChange}
-            />
-            {counted && (
-              <p id={countId} data-slot="note-count" className={cn("px-card pb-rich-text-y text-right text-caption tabular-nums", over ? "text-destructive" : "text-muted-foreground")}>
-                {words.count(length, stickyNoteLimits.text)}
-              </p>
-            )}
-          </div>
-        );
-      }}
+      {(control) => (
+        // biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape bubbling up from the note's text box.
+        <div data-slot="sticky-note" onKeyDown={leaveOnEscape}>
+          <RichTextEditor
+            label={label}
+            value={control.value}
+            invalid={control.invalid}
+            describedBy={control.describedBy}
+            placeholder={bodyField.placeholder ?? bodyField.label}
+            recordId={record.id}
+            capped
+            onChange={control.onChange}
+          />
+        </div>
+      )}
     </InlineField>
   );
 }
 
-function NoteTitle({ title, options, save }: WidgetBodyProps<NoteOptions>) {
+function NoteHeading({ title, options: { note } }: WidgetBodyProps<NoteOptions>) {
+  const query = useShownNote(note);
+  if (query?.data) return <NoteTitle key={query.data.id} record={query.data} name={title} />;
+  if (query && !query.error) return <Skeleton aria-hidden className="h-loading-name w-loading-short" />;
+  return (
+    <span aria-hidden className="min-w-0 truncate text-card-title">
+      {title}
+    </span>
+  );
+}
+
+function NoteTitle({ record, name }: { record: EntityRecord; name: string }) {
+  const save = useSaveEntityField(noteType, record.id);
+  const saved = String(record.values[titleField.key] ?? "");
   return (
     <InlineField
-      value={options.title ?? ""}
-      equals={(a, b) => cleanTitle(a) === cleanTitle(b)}
-      check={(next) => refusal({ title: next })}
+      value={saved}
+      equals={(a, b) => a.trim() === b.trim()}
       keepsFocus
       className="flex-1"
-      onSave={(next) => save({ title: next }).then(() => null)}
+      onSave={(next) => (next.trim() === "" ? null : save(titleField, next))}
     >
       {(control) => (
         <LineInput
@@ -106,10 +146,9 @@ function NoteTitle({ title, options, save }: WidgetBodyProps<NoteOptions>) {
           name={inputName("sticky-note", "title")}
           {...nativeInput.text}
           data-widget-title=""
-          maxLength={stickyNoteLimits.title}
           value={control.value}
-          placeholder={options.title === null ? title : words.title}
-          aria-label={words.titleLabel(title)}
+          placeholder={saved}
+          aria-label={words.titleLabel(name)}
           aria-invalid={control.invalid || undefined}
           aria-describedby={control.describedBy}
           onChange={(event) => control.onChange(event.target.value)}
@@ -119,7 +158,13 @@ function NoteTitle({ title, options, save }: WidgetBodyProps<NoteOptions>) {
   );
 }
 
-function NoteColor({ options: { color }, save, touch, close }: WidgetMenuProps<NoteOptions>) {
+function OpenNote({ title, options: { note } }: WidgetBodyProps<NoteOptions>) {
+  const query = useShownNote(note);
+  if (!query?.data) return null;
+  return <IconButton label={words.open(title)} tooltip={words.openIn} icon={ArrowUpRightIcon} to={recordPath(noteType, query.data.id)} />;
+}
+
+function NoteMenu({ options: { color }, save, touch, close, openMenu }: WidgetMenuProps<NoteOptions>) {
   const navigate = useNavigate();
   const current = useNoteColor(color)?.id ?? null;
 
@@ -131,6 +176,16 @@ function NoteColor({ options: { color }, save, touch, close }: WidgetMenuProps<N
 
   return (
     <div className="flex flex-col">
+      <PickerAction
+        label={words.choose}
+        icon={StickyNoteIcon}
+        touch={touch}
+        onSelect={() => {
+          close();
+          openMenu("note");
+        }}
+      />
+      <MenuRule />
       <p className="px-picker-item-x pt-picker-x pb-swatch-gap text-menu-note text-muted-foreground">{words.options.color}</p>
       <div className="px-picker-item-x">
         <PaletteSwatches value={current ?? noColor} onChange={pick} none={words.defaultColor} touch={touch} />
@@ -157,12 +212,12 @@ export default defineWidgetKind<NoteOptions>({
   several: true,
   opensOnAdd: true,
   options: {
-    text: { read: (stored) => (isRecord(stored) && stored.type === "doc" ? (stored as RichTextDoc) : null) },
+    note: { title: words.choose, ask: true, Picker: NotePicker, read: (stored) => (isUuid(stored) ? stored : null) },
     color: { read: textOrNull },
-    title: { read: textOrNull },
   },
   useTint: ({ color }) => useNoteColor(color)?.color,
-  Heading: NoteTitle,
-  Menu: NoteColor,
-  Body: NoteText,
+  Heading: NoteHeading,
+  Action: OpenNote,
+  Menu: NoteMenu,
+  Body: NoteBody,
 });

@@ -408,6 +408,7 @@
     --spacing-loading-value: 8rem;
     --spacing-loading-short: 4.5rem;
     --spacing-dialog: 35rem;
+    --spacing-dialog-wide: min(45rem, calc(100% - 2 * var(--spacing-dialog-gutter)));
     --spacing-dialog-height: 76dvh;
     --spacing-drawer-height: 90dvh;
     --spacing-dialog-top: 12dvh;
@@ -509,6 +510,8 @@
     --spacing-note-cap: calc(16lh + var(--spacing-rich-text-y));
     --spacing-note-line: 75ch;
     --spacing-note-preview: calc(3 * var(--text-body--line-height));
+    --spacing-note-picker: 26rem;
+    --spacing-note-picker-rows: 18rem;
 
     --duration-quick: 120ms;
     --duration-surface: 200ms;
@@ -660,12 +663,6 @@
 [data-slot="sticky-note"]:focus-within::after {
     border-color: var(--ring);
     box-shadow: 0 0 0 var(--spacing-focus-ring) color-mix(in oklab, var(--ring) 50%, transparent);
-}
-[data-slot="sticky-note"][data-over]::after {
-    border-color: var(--destructive);
-}
-[data-slot="sticky-note"][data-over]:focus-within::after {
-    box-shadow: 0 0 0 var(--spacing-focus-ring) color-mix(in oklab, var(--destructive) 50%, transparent);
 }
 [data-widget-title] {
     height: var(--spacing-control);

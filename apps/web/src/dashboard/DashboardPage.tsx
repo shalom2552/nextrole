@@ -1,4 +1,4 @@
-import { copy, type Dashboard, presetOf, widgetViewId } from "@nextrole/shared";
+import { copy, type Dashboard, presetOf, type SourceNames, type Widget, widgetNamedBy } from "@nextrole/shared";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Loaded } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { useDashboard, useDashboardEdit, useResetDashboard } from "./api";
 import { DashboardGrid, useColumnsShown } from "./DashboardGrid";
+import { useNoteTitles } from "../notes/api";
 import { useViewNames } from "../views/api";
 import { opensOnAdd, shownWidgets, widgetKinds } from "./kinds";
 import { PresetMenu } from "./PresetMenu";
@@ -104,9 +105,16 @@ interface DashboardWidgetsProps {
   onLeave: () => void;
 }
 
+function useSourceNames(placed: readonly Widget[]): SourceNames | undefined {
+  const named = placed.flatMap((widget) => widgetNamedBy(widget) ?? []);
+  const views = useViewNames(named.some(({ source }) => source === "views"));
+  const notes = useNoteTitles([...new Set(named.flatMap(({ source, id }) => (source === "notes" ? [id] : [])))]);
+  return useMemo(() => views && new Map([...views, ...notes]), [views, notes]);
+}
+
 function DashboardWidgets({ dashboard, editing, toggleId, adding, onAdding, onLeave }: DashboardWidgetsProps) {
-  const views = useViewNames(dashboard.widgets.some((widget) => widgetViewId(widget) !== null));
-  const widgets = useMemo(() => shownWidgets(dashboard.widgets, widgetKinds, views), [dashboard.widgets, views]);
+  const names = useSourceNames(dashboard.widgets);
+  const widgets = useMemo(() => shownWidgets(dashboard.widgets, widgetKinds, names), [dashboard.widgets, names]);
   const ids = widgets.map(({ widget }) => widget.id);
   const send = useEditThenFocus(ids, toggleId);
   const gallery = (
@@ -122,7 +130,7 @@ function DashboardWidgets({ dashboard, editing, toggleId, adding, onAdding, onLe
   );
   return (
     <>
-      {views === undefined ? (
+      {names === undefined ? (
         dashboardLoading
       ) : widgets.length === 0 ? (
         <EmptyState icon={LayoutDashboardIcon} title={words.empty.title} description={words.empty.description}>

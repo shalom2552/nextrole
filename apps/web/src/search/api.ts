@@ -1,8 +1,9 @@
 import type { EntityRecord, EntityType } from "@nextrole/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { apiRequest } from "../api/client";
 import { entitiesKey } from "../api/keys";
+import { searchPauseMs, useDebounced } from "../hooks/use-debounced";
 
 export interface RecordHit {
   type: string;
@@ -14,11 +15,10 @@ interface RecordSearch {
   types: readonly EntityType[];
 }
 
-const debounceMs = 150;
 const pageSize = 20;
 
 export function useRecordSearch({ q, types }: RecordSearch) {
-  const term = useDebounced(q.trim(), debounceMs);
+  const term = useDebounced(q.trim(), searchPauseMs);
   const slugs = types.map((type) => type.slug).join(",");
   const query = useInfiniteQuery({
     queryKey: [...entitiesKey, "search", slugs, term],
@@ -35,13 +35,4 @@ export function useRecordSearch({ q, types }: RecordSearch) {
   }, [query.data]);
   const current = term === q.trim() && query.data !== undefined && !query.isPlaceholderData;
   return { ...query, data, current };
-}
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return settled;
 }

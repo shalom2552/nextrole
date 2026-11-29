@@ -1,0 +1,96 @@
+import { copy, type EntityRecord, type NoteChoices, noteChoicesMax, noteChoicesShown, notePreviewLength } from "@nextrole/shared";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { notes } from "../db/schema.js";
+import { withoutJournal } from "../journal/journal.js";
+import { countStatements, createTestApp, type TestApp } from "../test-app.js";
+
+let testApp: TestApp;
+
+beforeAll(async () => {
+  testApp = await createTestApp();
+});
+
+afterAll(async () => {
+  await testApp.close();
+});
+
+beforeEach(async () => {
+  await withoutJournal(testApp.database.db, (tx) => tx.delete(notes));
+});
+
+const inject = (method: "GET" | "POST" | "PATCH", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
+
+async function create(values: object): Promise<EntityRecord> {
+  const response = await inject("POST", "/api/entities/notes", values);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json().data;
+}
+
+const doc = (...lines: string[]) => ({ type: "doc", content: lines.map((line) => (line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" })) });
+
+const choices = async (query = ""): Promise<NoteChoices> => {
+  const response = await inject("GET", `/api/notes/choices${query}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json();
+};
+
+test("choices are the newest edited Notes first, each with its title, a short preview and its reminder", async () => {
+  const older = await create({ title: "Salary research", body: doc("", "  Berlin pays 85K.  ", "", "Remote pays more.") });
+  const dated = await create({ title: "Renew domain", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false }, repeat: "monthly" });
+  expect((await inject("PATCH", `/api/entities/notes/${older.id}`, { title: "Salary notes" })).statusCode).toBe(200);
+
+  expect(await choices()).toEqual({
+    notes: [
+      { id: older.id, title: "Salary notes", preview: "Berlin pays 85K.\nRemote pays more.", reminder: null, repeat: "never", state: "open" },
+      { id: dated.id, title: "Renew domain", preview: "", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false }, repeat: "monthly", state: "open" },
+    ],
+    total: 2,
+  });
+});
+
+test("a long text is cut to the preview length", async () => {
+  await create({ title: "Long", body: doc("word ".repeat(400)) });
+
+  const [long] = (await choices()).notes;
+  expect(long?.preview.length).toBeLessThanOrEqual(notePreviewLength + 1);
+  expect(long?.preview.endsWith("…")).toBe(true);
+});
+
+test("a search matches the title or the text, any case, with % and _ taken as typed", async () => {
+  const byTitle = await create({ title: "Call Dana" });
+  const byText = await create({ title: "Prep", body: doc("Ask DANA about on-call") });
+  await create({ title: "Unrelated" });
+  const percent = await create({ title: "Raise 10% ask" });
+
+  expect((await choices("?search=dana")).notes.map((note) => note.id)).toEqual([byText.id, byTitle.id]);
+  expect((await choices("?search=dana")).total).toBe(2);
+  expect((await choices("?search=%25")).notes.map((note) => note.id)).toEqual([percent.id]);
+  expect((await choices("?search=_")).notes).toEqual([]);
+  expect((await choices("?search=%20%20")).total).toBe(4);
+});
+
+test("the answer is cut to the limit asked, 20 by default and 50 at most, and the total counts every match", async () => {
+  for (let n = 0; n < noteChoicesMax + 3; n++) await create({ title: `Note ${n}` });
+
+  const shown = await choices();
+  expect(shown.notes).toHaveLength(noteChoicesShown);
+  expect(shown.total).toBe(noteChoicesMax + 3);
+  expect(shown.notes[0]?.title).toBe(`Note ${noteChoicesMax + 2}`);
+  expect((await choices("?limit=5")).notes).toHaveLength(5);
+  expect((await choices("?limit=500")).notes).toHaveLength(noteChoicesMax);
+});
+
+test.each([["0"], ["-1"], ["two"], ["1.5"]])("a limit of %s is refused", async (limit) => {
+  const response = await inject("GET", `/api/notes/choices?limit=${limit}`);
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toEqual({ message: copy.server.search.limitError });
+});
+
+test("choices take the same statements for a few Notes as for many", async () => {
+  const count = () => countStatements(() => inject("GET", "/api/notes/choices?search=note"));
+  await create({ title: "Note 1", body: doc("One") });
+  const few = await count();
+  for (let n = 0; n < 30; n++) await create({ title: `Note ${n}`, body: doc("Text") });
+
+  expect(await count()).toBe(few);
+});

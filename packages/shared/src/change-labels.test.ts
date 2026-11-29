@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { changeLabel, dashboardEditLabel, dashboardEditViews, listName, moveLabel } from "./change-labels.js";
+import { changeLabel, dashboardEditLabel, dashboardEditNamed, listName, moveLabel } from "./change-labels.js";
 import { copy, quote } from "./copy/index.js";
 import type { CustomFieldDefinition } from "./fields/custom-fields.js";
 
@@ -167,35 +167,36 @@ test("a Saved View's change names it by its view as its header does, numbered li
   expect(dashboardEditLabel(before, { add: { kind: "savedView", span: 2, options: { view: views.industry } } }, names)).toBe(said.added(named(dashboard.nth("By Industry", 3))));
   expect(dashboardEditLabel(before, { remove: first.id })).toBe(said.removed(savedView.title));
 
-  expect(dashboardEditViews(before, { remove: first.id })).toEqual([views.industry, views.gone]);
-  expect(dashboardEditViews({ preset: "threeEven", widgets: [] }, { add: { kind: "savedView", span: 2, options: { view: views.gone } } })).toEqual([views.gone]);
-  expect(dashboardEditViews({ preset: "threeEven", widgets: [unset] }, { remove: unset.id })).toEqual([]);
-  expect(dashboardEditViews(before, { preset: "twoEven" })).toEqual([]);
+  const none = { views: [], notes: [] };
+  expect(dashboardEditNamed(before, { remove: first.id })).toEqual({ ...none, views: [views.industry, views.gone] });
+  expect(dashboardEditNamed({ preset: "threeEven", widgets: [] }, { add: { kind: "savedView", span: 2, options: { view: views.gone } } })).toEqual({ ...none, views: [views.gone] });
+  expect(dashboardEditNamed({ preset: "threeEven", widgets: [unset] }, { remove: unset.id })).toEqual(none);
+  expect(dashboardEditNamed(before, { preset: "twoEven" })).toEqual(none);
 });
 
-test("a Sticky Note's change says which option changed, and names the note as its header does", () => {
-  const plain = { id: "0190a1b2-0000-7000-8000-00000000000a", kind: "stickyNote", span: 1, options: {} };
-  const titled = { ...plain, id: "0190a1b2-0000-7000-8000-00000000000b", options: { title: "Pad" } };
-  const lines = { type: "doc", content: [{ type: "paragraph" }, ...["Call Dana back about the offer letter and the start date", "Then rest"].map((text) => ({ type: "paragraph", content: [{ type: "text", text }] }))] };
-  const lined = { ...plain, id: "0190a1b2-0000-7000-8000-00000000000c", options: { text: lines } };
-  const second = { ...plain, id: "0190a1b2-0000-7000-8000-00000000000d" };
-  const before = { preset: "threeEven", widgets: [plain, titled, lined, second] };
+test("a Sticky Note is named by its Note's title, numbered like the header, and its change says which option changed", () => {
+  const notes = { salary: "0190a1b2-0000-7000-8000-0000000000d1", gone: "0190a1b2-0000-7000-8000-0000000000d2" };
+  const titles = new Map([[notes.salary, "Salary research"]]);
+  const sticky = (n: string, note: string | null) => ({ id: `0190a1b2-0000-7000-8000-00000000000${n}`, kind: "stickyNote", span: 1, options: { note, color: null } });
+  const first = sticky("a", notes.salary);
+  const second = sticky("b", notes.salary);
+  const gone = sticky("c", notes.gone);
+  const before = { preset: "threeEven", widgets: [first, second, gone] };
   const { stickyNote } = dashboard.kinds;
   const said = dashboard.changes;
-  const named = said.named(stickyNote.title, "Pad");
-  const label = (id: string, options: Record<string, unknown>) => dashboardEditLabel(before, { options: { id, options } });
+  const named = (text: string) => said.named(stickyNote.title, text);
+  const label = (id: string, options: Record<string, unknown>) => dashboardEditLabel(before, { options: { id, options } }, titles);
 
-  expect(dashboardEditLabel(before, { add: { kind: "stickyNote", span: 1, options: {} } })).toBe(said.added(dashboard.nth(stickyNote.title, 3)));
-  expect(dashboardEditLabel(before, { add: { kind: "stickyNote", span: 1, options: { title: " Desk\n pad " } } })).toBe(said.added(said.named(stickyNote.title, "Desk pad")));
-  expect(label(plain.id, { text: null })).toBe(stickyNote.changed.text(stickyNote.title));
-  expect(label(second.id, { color: null })).toBe(stickyNote.changed.color(dashboard.nth(stickyNote.title, 2)));
-  expect(label(lined.id, { text: null })).toBe(stickyNote.changed.text(said.named(stickyNote.title, "Call Dana back about the offer…")));
-  expect(label(titled.id, { text: null })).toBe(stickyNote.changed.text(named));
-  expect(label(titled.id, { title: "Desk" })).toBe(stickyNote.changed.title(named));
-  expect(label(plain.id, { text: null, color: null })).toBe(said.optionsChanged(stickyNote.title));
-  expect(label(plain.id, { size: 2 })).toBe(said.optionsChanged(stickyNote.title));
-  expect(dashboardEditLabel(before, { remove: titled.id })).toBe(said.removed(named));
-  expect(new Set(Object.values(stickyNote.changed).map((words) => words("x"))).size).toBe(3);
+  expect(label(first.id, { color: null })).toBe(stickyNote.changed.color(named("Salary research")));
+  expect(label(second.id, { note: notes.gone })).toBe(stickyNote.changed.note(named(dashboard.nth("Salary research", 2))));
+  expect(label(gone.id, { color: null })).toBe(stickyNote.changed.color(stickyNote.title));
+  expect(label(first.id, { note: null, color: null })).toBe(said.optionsChanged(named("Salary research")));
+  expect(dashboardEditLabel(before, { add: { kind: "stickyNote", span: 1, options: { note: notes.salary } } }, titles)).toBe(said.added(named(dashboard.nth("Salary research", 3))));
+  expect(dashboardEditLabel(before, { remove: first.id })).toBe(said.removed(stickyNote.title));
+  expect(new Set(Object.values(stickyNote.changed).map((words) => words("x"))).size).toBe(2);
+
+  expect(dashboardEditNamed(before, { remove: gone.id })).toEqual({ views: [], notes: [notes.salary, notes.gone] });
+  expect(dashboardEditNamed({ preset: "threeEven", widgets: [] }, { add: { kind: "stickyNote", span: 1, options: { note: notes.gone } } })).toEqual({ views: [], notes: [notes.gone] });
 });
 
 test("a save of several fields names them all in one list", () => {

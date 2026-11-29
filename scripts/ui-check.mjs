@@ -50,7 +50,7 @@ async function railLinks(browser, path, prefix) {
 }
 
 async function targets(browser) {
-  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Edit Dashboard" }, { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", open: "Add Widget" }, { path: "/", label: "/ (Dashboard layout menu)", press: "Edit Dashboard", open: "Dashboard Layout", desktop: true }];
+  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Edit Dashboard" }, { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", open: "Add Widget" }, { path: "/", label: "/ (Dashboard gallery, Choose Note)", press: "Edit Dashboard", open: "Add Widget", step: "Sticky Note" }, { path: "/", label: "/ (Dashboard layout menu)", press: "Edit Dashboard", open: "Dashboard Layout", desktop: true }];
   const logged = await getJson("/api/entities/interactions");
   const linked = (logged.find((record) => record.values.contacts.length && record.values.applications.length) ?? logged[0])?.values;
   for (const type of TYPES) {
@@ -579,6 +579,11 @@ for (const [theme, width, height] of themes.flatMap((theme) => widths.flatMap((w
           await page.getByRole("button", { name: target.open, exact: true }).filter({ visible: true }).first().click();
           await page.locator("[role=dialog]").first().waitFor();
           await settle(page);
+          if (target.step) {
+            await page.locator("[role=dialog]").getByRole("button", { name: target.step, exact: true }).first().click();
+            await page.locator("[role=dialog] [cmdk-item]").first().waitFor();
+            await settle(page);
+          }
           if (target.hover && !phone) await page.locator(`[role=dialog] ${target.hover}`).first().hover().catch(() => {});
         }
         const issues = target.menu ? await walkMenu(page, target, height === TALL) : [...(await page.evaluate(measure)), ...(await page.evaluate(measureContrast))];

@@ -28,7 +28,7 @@ export const fields = {
     email: common.email,
     phone: common.phone,
     list: terms.select.title,
-    relation: "Relation",
+    relation: record.title.many,
     salary: "Salary",
     followUp: "Date and Note",
     dayTime: "Date and Time",

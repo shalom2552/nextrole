@@ -1,4 +1,4 @@
-import { copy, dueWords, type EntityRecord, entityTitle, isRepeating, noteType, type Repeat } from "@nextrole/shared";
+import { copy, dueWords, type EntityRecord, type EntityValues, entityTitle, isRepeating, noteType, type Repeat } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { BellIcon, CheckIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { memo, useId } from "react";
@@ -32,12 +32,24 @@ interface NoteCardProps {
 
 const tones = { due: "text-foreground", ahead: "text-muted-foreground", done: "text-faint" } as const;
 
-function whenLine(record: EntityRecord, today: string, now: Date) {
-  const when = noteWhen(record, now);
+type WhenLine = { tone: "due" | "ahead" | "done"; text: string };
+
+export function whenLine(values: EntityValues, today: string, now: Date): WhenLine | null {
+  const when = noteWhen(values, now);
   if (!when) return null;
-  const said = when.tone === "done" ? words.doneMark : when.tone === "due" ? dueWords(when.at, today) : dayTimeText(record.values.reminder, today);
-  const repeat = isRepeating(record.values) ? words.repeats(copy.optionLists.fixed.repeats[record.values.repeat as Repeat]) : null;
+  const said = when.tone === "done" ? words.doneMark : when.tone === "due" ? dueWords(when.at, today) : dayTimeText(values.reminder, today);
+  const repeat = isRepeating(values) ? words.repeats(copy.optionLists.fixed.repeats[values.repeat as Repeat]) : null;
   return { tone: when.tone, text: [said, repeat].filter(Boolean).join(copy.common.separator) };
+}
+
+export function WhenText({ line, id, className }: { line: WhenLine; id?: string; className?: string }) {
+  const Icon = line.tone === "done" ? CheckIcon : BellIcon;
+  return (
+    <p id={id} data-slot="note-when" data-tone={line.tone} className={cn("flex min-w-0 items-center gap-inline text-caption", tones[line.tone], className)}>
+      <Icon aria-hidden className="size-icon shrink-0" />
+      <span className="truncate">{line.text}</span>
+    </p>
+  );
 }
 
 export const NoteCard = memo(function NoteCard({ record, index, measure, position, of, today, now, actions }: NoteCardProps) {
@@ -46,13 +58,12 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
   const whenId = useId();
   const title = entityTitle(noteType, record);
   const preview = notePreview(record);
-  const line = whenLine(record, today, now);
+  const line = whenLine(record.values, today, now);
   const open = doneNoteOf(record);
   const menu: Action[] = [
     ...(line?.tone === "done" ? [{ label: words.markNotDone.label, icon: RotateCcwIcon, afterClose: () => actions.reopen(record, write) }] : []),
     { label: copy.records.delete.action(noteType.labels), icon: Trash2Icon, variant: "destructive", afterClose: () => actions.remove(record, write) },
   ];
-  const Icon = line?.tone === "done" ? CheckIcon : BellIcon;
   return (
     <li
       ref={measure}
@@ -75,12 +86,7 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
       </p>
       <p className="line-clamp-3 h-note-preview wrap-break-word whitespace-pre-line text-body text-muted-foreground">{preview}</p>
       <div className="flex h-control-sm items-center gap-buttons">
-        {line && (
-          <p id={whenId} data-slot="note-card-when" data-tone={line.tone} className={cn("flex min-w-0 flex-1 items-center gap-inline text-caption", tones[line.tone])}>
-            <Icon aria-hidden className="size-icon shrink-0" />
-            <span className="truncate">{line.text}</span>
-          </p>
-        )}
+        {line && <WhenText line={line} id={whenId} className="flex-1" />}
         <div data-slot="note-card-actions" className="relative ml-auto flex shrink-0 items-center">
           {open && (
             <RowActionButton

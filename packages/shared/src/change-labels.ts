@@ -1,8 +1,8 @@
 import { copy, list, type Noun, quote } from "./copy/index.js";
 import { type DashboardEdit, widgetOf } from "./dashboard/edit.js";
 import { readDashboard, type StoredDashboard, type Widget } from "./dashboard/layout.js";
-import { parseWidgetOptions, widgetViewId } from "./dashboard/options.js";
-import { type ViewNames, widgetLabelName, widgetNames } from "./dashboard/title.js";
+import { type NameSource, parseWidgetOptions, widgetNamedBy } from "./dashboard/options.js";
+import { type SourceNames, widgetLabelName, widgetNames } from "./dashboard/title.js";
 import { type CustomFieldDefinition, customFieldKindLabels, customFieldSettingLabels, type ListChoice } from "./fields/custom-fields.js";
 import type { Option, OptionListDefinition, OptionListSave } from "./option-lists/definition.js";
 import { isBuiltInList, optionLists } from "./option-lists/registry.js";
@@ -127,19 +127,23 @@ function optionsLabel(kind: string, keys: string[], name: string): string {
   return said ? said(name) : copy.dashboard.changes.optionsChanged(name);
 }
 
-function nameIn(widgets: readonly Widget[], at: number, views: ViewNames): string {
+function nameIn(widgets: readonly Widget[], at: number, names: SourceNames): string {
   const widget = widgets[at];
-  const name = widgetNames(widgets, views)[at];
+  const name = widgetNames(widgets, names)[at];
   return widget && name ? widgetLabelName(widget.kind, name) : copy.dashboard.unknownKind;
 }
 
-export function dashboardEditViews(before: StoredDashboard, edit: DashboardEdit): string[] {
-  if ("preset" in edit) return [];
-  const widgets = [...readDashboard(before).widgets, ...("add" in edit ? [edit.add] : [])];
-  return [...new Set(widgets.flatMap((widget) => widgetViewId(widget) ?? []))];
+export function dashboardEditNamed(before: StoredDashboard, edit: DashboardEdit): Record<NameSource, string[]> {
+  if ("preset" in edit) return { views: [], notes: [] };
+  const named: Record<NameSource, Set<string>> = { views: new Set(), notes: new Set() };
+  for (const widget of [...readDashboard(before).widgets, ...("add" in edit ? [edit.add] : [])]) {
+    const by = widgetNamedBy(widget);
+    if (by) named[by.source].add(by.id);
+  }
+  return { views: [...named.views], notes: [...named.notes] };
 }
 
-export function dashboardEditLabel(before: StoredDashboard, edit: DashboardEdit, views: ViewNames = new Map()): string {
+export function dashboardEditLabel(before: StoredDashboard, edit: DashboardEdit, names: SourceNames = new Map()): string {
   const { changes: said, presets, sizes, unknownKind } = copy.dashboard;
   if ("preset" in edit) return said.presetSet(presets[edit.preset]);
   const widgets = readDashboard(before).widgets;
@@ -147,10 +151,10 @@ export function dashboardEditLabel(before: StoredDashboard, edit: DashboardEdit,
     const { kind, span, options } = edit.add;
     const parsed = parseWidgetOptions(kind, options);
     const added = { id: "", kind, span, options: parsed.ok ? parsed.value : options };
-    return said.added(nameIn([...widgets, added], widgets.length, views));
+    return said.added(nameIn([...widgets, added], widgets.length, names));
   }
   const found = widgetOf(before, edit)?.widget;
-  const name = found ? nameIn(widgets, widgets.findIndex((widget) => widget.id === found.id), views) : unknownKind;
+  const name = found ? nameIn(widgets, widgets.findIndex((widget) => widget.id === found.id), names) : unknownKind;
   if ("remove" in edit) return said.removed(name);
   if ("move" in edit) return said.moved(name);
   if ("resize" in edit) return said.resized(name, sizes[edit.resize.span]);

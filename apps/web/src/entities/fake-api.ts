@@ -1,4 +1,10 @@
 import {
+  docText,
+  type NoteChoices,
+  noteChoicesMax,
+  noteChoicesShown,
+  notePreviewOf,
+  type ReminderState,
   applicationStageField,
   appliedAt,
   applicationAppliedField,
@@ -93,6 +99,7 @@ import { dashboardPath } from "../dashboard/api";
 import { type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
 import { profilePath } from "../profile/api";
 import { newestFirst as newestInteractionFirst, recentInteractionsPath, waitingPath } from "../interactions/api";
+import { noteChoicesPath } from "../notes/api";
 import { testId } from "../option-lists/fake-api";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -306,6 +313,7 @@ export function fakeEntitiesApi({
     if (url === profilePath) return Response.json(emptyProfile);
     if (url === waitingPath) return Response.json(waitingRows(notificationFactsIn(api, new Date()).waiting));
     if (url === recentInteractionsPath) return recentInteractionsRoute(api);
+    if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === followUpsPath && init?.method === "PATCH") {
       const body = JSON.parse(String(init.body));
@@ -499,6 +507,24 @@ function stageCountsRoute(world: RecordsAndLists): Response {
   const { next } = waitingNotices(applications.map(({ input }) => input));
   const counts = countByStage(applications.map(({ record, input }) => ({ stage: stageOf(record.values), waiting: waitingState(input.facts) })));
   return Response.json({ counts, next } satisfies StageCounts);
+}
+
+function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Response {
+  const term = (params.get("search") ?? "").trim().toLowerCase();
+  const limit = Math.min(Number(params.get("limit") ?? noteChoicesShown), noteChoicesMax);
+  const texts = (world.records.notes ?? []).map((record) => ({ record, text: docText(record.values.body, "@") }));
+  const found = texts
+    .filter(({ record, text }) => term === "" || `${record.values.title}\n${text}`.toLowerCase().includes(term))
+    .toSorted((a, b) => b.record.updatedAt.localeCompare(a.record.updatedAt) || b.record.id.localeCompare(a.record.id));
+  const notes = found.slice(0, limit).map(({ record, text }) => ({
+    id: record.id,
+    title: String(record.values.title),
+    preview: notePreviewOf(text),
+    reminder: readDayTime(record.values.reminder),
+    repeat: (record.values.repeat ?? "never") as Repeat,
+    state: (record.values.state ?? "open") as ReminderState,
+  }));
+  return Response.json({ notes, total: found.length } satisfies NoteChoices);
 }
 
 function recentInteractionsRoute(world: RecordsAndLists): Response {

@@ -61,10 +61,16 @@ test("an option the body edits is read by its own reader, missing or not", () =>
 test("Widgets that show one name are told apart by a number from the second on, skipping a number another name holds", () => {
   const { nth } = copy.dashboard;
   const { title } = copy.dashboard.kinds.stickyNote;
+  const notes = { ideas: testId(21), lower: testId(22), taken: testId(23) };
+  const names = new Map([
+    [notes.ideas, "Ideas"],
+    [notes.lower, "ideas"],
+    [notes.taken, nth(title, 2)],
+  ]);
   const note = (id: number, options: Record<string, unknown> = {}) => widget(id, "stickyNote", options);
-  const widgets = [note(1), note(2, { title: "Ideas" }), note(3), note(4, { title: "ideas" }), note(5, { title: nth(title, 2) }), note(6), widget(7, "sampleBox")];
+  const widgets = [note(1), note(2, { note: notes.ideas }), note(3), note(4, { note: notes.lower }), note(5, { note: notes.taken }), note(6), widget(7, "sampleBox")];
 
-  expect(shownWidgets(widgets, [...widgetKinds, sample]).map((shown) => shown.title)).toEqual([
+  expect(shownWidgets(widgets, [...widgetKinds, sample], names).map((shown) => shown.title)).toEqual([
     title,
     "Ideas",
     nth(title, 3),

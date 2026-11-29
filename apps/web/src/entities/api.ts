@@ -44,11 +44,10 @@ export function useEntityList(type: EntityType) {
   });
 }
 
+export const recordQuery = (type: EntityType, id: string) => ({ queryKey: recordKey(type, id), queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)) });
+
 export function useEntity(type: EntityType, id: string) {
-  return useQuery({
-    queryKey: recordKey(type, id),
-    queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)),
-  });
+  return useQuery(recordQuery(type, id));
 }
 
 export function useDependents(type: EntityType, id: string, dependent: EntityType) {
@@ -60,7 +59,7 @@ export function useDependents(type: EntityType, id: string, dependent: EntityTyp
 
 export function useEntities(records: readonly { type: EntityType; id: string }[]) {
   return useQueries({
-    queries: records.map(({ type, id }) => ({ queryKey: recordKey(type, id), queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)) })),
+    queries: records.map(({ type, id }) => recordQuery(type, id)),
   });
 }
 

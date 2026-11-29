@@ -38,9 +38,13 @@ interface EntityInlineFieldProps {
   onSave: SaveField;
 }
 
+const shapeOf = (field: FieldDefinition) => [field.kind, field.list, field.target, field.several && "several"].filter(Boolean).join(":");
+
+export const fieldCopyKey = (type: EntityType, recordId: string, field: FieldDefinition) => `${recordCopyPrefix(type, recordId)}${field.key}/${shapeOf(field)}`;
+
 export function EntityInlineField({ type, id, recordId, current = false, related, field, value, placeholder, error, required, onSave }: EntityInlineFieldProps) {
   const { Control, saveOn } = webKindPart(field);
-  const shape = [field.kind, field.list, field.target, field.several && "several"].filter(Boolean).join(":");
+  const shape = shapeOf(field);
   return (
     <InlineField
       key={shape}
@@ -50,7 +54,7 @@ export function EntityInlineField({ type, id, recordId, current = false, related
       equals={(a, b) => sameFieldValue(field, a, b)}
       check={(next) => checkEntityField(type, field, next)}
       error={error}
-      copy={recordId ? { key: `${recordCopyPrefix(type, recordId)}${field.key}/${shape}`, current } : undefined}
+      copy={recordId ? { key: fieldCopyKey(type, recordId, field), current } : undefined}
       revertRefused={type.atLeastOne?.keys.some((key) => key === field.key)}
       onSave={(next) => onSave(field, next)}
     >

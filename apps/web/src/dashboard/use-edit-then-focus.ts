@@ -10,6 +10,8 @@ type Pending = { from: readonly string[] } & ({ moved: string; control: EditCont
 
 const cellOf = (id: string) => document.querySelector<HTMLElement>(`[data-slot=dashboard-widget][data-widget-id="${id}"]`);
 const bodyText = "[data-slot=widget-body] :is([contenteditable=true], input, textarea)";
+
+export const widgetText = (id: string) => cellOf(id)?.querySelector<HTMLElement>(bodyText) ?? null;
 const controlIn = (cell: HTMLElement | undefined | null, control: EditControl) => cell?.querySelector<HTMLElement>(`[data-edit-control=${control}]`);
 
 function reveal(cell: HTMLElement) {

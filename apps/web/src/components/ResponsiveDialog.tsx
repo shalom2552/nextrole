@@ -94,6 +94,7 @@ interface ResponsiveDialogProps {
   description?: string;
   heading?: ReactNode;
   side?: boolean;
+  wide?: boolean;
   routed?: boolean;
   autoFocus?: boolean;
   titleIcon?: ReactNode;
@@ -120,6 +121,7 @@ export function ResponsiveDialog({
   description,
   heading,
   side = false,
+  wide = false,
   routed = false,
   autoFocus = true,
   titleIcon,
@@ -378,7 +380,7 @@ export function ResponsiveDialog({
           <DialogContent
             ref={contentRef}
             aria-describedby={describedBy}
-            className="flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog"
+            className={cn("flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0", wide ? "sm:max-w-dialog-wide" : "sm:max-w-dialog")}
             style={top.held === undefined ? undefined : { height: top.held }}
             onEscapeKeyDown={escapeKeyDown}
             onInteractOutside={keepForToast}
