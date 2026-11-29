@@ -5,17 +5,15 @@ import {
   localInstant,
   type DeclaredFieldKind,
   type EntityValues,
+  type FieldDefinition,
   type FieldOfKind,
-  formatWeekdayOf,
   type FollowUp,
   fixedValuesOf,
   isRecord,
   isSalaryPeriod,
   paletteList,
   parseFieldValue,
-  readDayTime,
   readFollowUp,
-  readWeekdays,
   type RelatedRecord,
   type RichTextDoc,
   type SalaryPeriod,
@@ -23,7 +21,7 @@ import {
 } from "@nextrole/shared";
 import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { type ChangeEvent, type ComponentProps, type ReactElement, type Ref, useRef, useState } from "react";
+import { type ChangeEvent, type ComponentProps, type ReactElement, type Ref, useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -34,7 +32,7 @@ import { cn } from "@/lib/utils";
 import { DateBox } from "../../components/DateBox";
 import { IconButton } from "../../components/IconButton";
 import { LineInput } from "../../components/LineInput";
-import { SegmentedControl, SegmentedToggles } from "../../components/SegmentedControl";
+import { SegmentedControl } from "../../components/SegmentedControl";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { inputName, nativeInput } from "../../components/native-input";
 import { useListDefinition } from "../../option-lists/api";
@@ -206,7 +204,7 @@ export function localDateTime(value: unknown): string {
 
 export const fromLocalDateTime = (text: string): string | null => (text === "" ? null : new Date(text).toISOString());
 
-interface DateTimeInputProps extends Pick<ComponentProps<"input">, "onFocus" | "onBlur"> {
+interface DateTimeInputProps extends Pick<ComponentProps<"input">, "onFocus" | "onBlur" | "onKeyDown"> {
   ref?: Ref<HTMLInputElement>;
   id: string;
   name: string;
@@ -217,12 +215,13 @@ interface DateTimeInputProps extends Pick<ComponentProps<"input">, "onFocus" | "
   onChange: (value: string | null) => void;
 }
 
-export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy, onChange, onFocus, onBlur }: DateTimeInputProps) {
+export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy, onChange, onFocus, onBlur, onKeyDown }: DateTimeInputProps) {
   return (
     <Input
       ref={ref}
       onFocus={onFocus}
       onBlur={onBlur}
+      onKeyDown={onKeyDown}
       id={id}
       name={name}
       type="datetime-local"
@@ -237,27 +236,65 @@ export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy,
   );
 }
 
+const filled = (box: HTMLInputElement) => box.value !== "" && (box.type !== "date" || Number(box.value.slice(0, 4)) >= 1000);
+
+function usePicks(onPick: ((text: string) => void) | undefined) {
+  const box = useRef<HTMLInputElement>(null);
+  const keyed = useRef(false);
+  const pick = useRef(onPick);
+  pick.current = onPick;
+  const ref = useCallback(
+    (input: HTMLInputElement | null) => {
+      box.current = input;
+      if (!input) return;
+      const changed = () => {
+        if (pick.current && !keyed.current && filled(input)) pick.current(input.value);
+      };
+      input.addEventListener("change", changed);
+      return () => {
+        box.current = null;
+        input.removeEventListener("change", changed);
+      };
+    },
+    [],
+  );
+  return {
+    box,
+    ref,
+    onKeyDown: () => {
+      keyed.current = true;
+    },
+    onBlur: () => {
+      keyed.current = false;
+    },
+  };
+}
+
 interface DateControlProps extends FieldControlProps<"date"> {
   max?: string;
+  picksSave?: boolean;
   onLeave?: () => void;
 }
 
-export function DateControl({ id, name, field, value, invalid, describedBy, required, inPlace, max, onChange, onCommit, onLeave }: DateControlProps) {
-  const input = useRef<HTMLInputElement>(null);
+export function DateControl({ id, name, field, value, invalid, describedBy, required, inPlace, max, picksSave, onChange, onCommit, onLeave }: DateControlProps) {
   const [focused, setFocused] = useState(false);
   const shown = field.time ? localDateTime(value) : asText(value);
+  const fromBox = (text: string) => (field.time ? fromLocalDateTime(text) : fromText(text));
+  const picks = usePicks(picksSave ? (text) => void (onCommit ?? onChange)(fromBox(text)) : undefined);
   const focus = {
     onFocus: () => setFocused(true),
     onBlur: () => {
       setFocused(false);
+      picks.onBlur();
       onLeave?.();
     },
+    onKeyDown: picks.onKeyDown,
   };
   const text = inPlace && shown !== "" && !invalid ? (field.time ? formatInstant(String(value)) : formatDay(shown)) : null;
   const words = focused ? null : text;
   function clear() {
     void (onCommit ?? onChange)(null);
-    input.current?.focus();
+    picks.box.current?.focus();
   }
   return (
     <DateBox clearable={!required} worded={words !== null}>
@@ -267,10 +304,10 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
         </span>
       )}
       {field.time ? (
-        <DateTimeInput ref={input} id={id} name={name} value={value} invalid={invalid} describedBy={describedBy} onChange={onChange} {...focus} />
+        <DateTimeInput ref={picks.ref} id={id} name={name} value={value} invalid={invalid} describedBy={describedBy} onChange={onChange} {...focus} />
       ) : (
         <Input
-          ref={input}
+          ref={picks.ref}
           id={id}
           name={name}
           type="date"
@@ -301,16 +338,18 @@ export function placed(day: string, time: string | null): string {
   return localInstant(day, hours, minutes).toISOString();
 }
 
-type DayTimeBoxesProps = Omit<FieldControlProps<"dayTime" | "followUp">, "value" | "onChange" | "onCommit"> & {
+type DayTimeBoxesProps = Omit<FieldControlProps<"followUp">, "field" | "value" | "onChange" | "onCommit"> & {
+  field: Pick<FieldDefinition, "key" | "label">;
   value: DayTime | null;
+  picksSave?: boolean;
   onChange: (value: DayTime | null) => void;
   onCommit?: (value: DayTime | null) => Promise<boolean>;
 };
 
-function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: DayTimeBoxesProps) {
-  const timeInput = useRef<HTMLInputElement>(null);
+export function DayTimeBoxes({ id, name, field, value, invalid, describedBy, required, inPlace, picksSave, onChange, onCommit }: DayTimeBoxesProps) {
   const [timeFocused, setTimeFocused] = useState(false);
   const [dayTyped, setDayTyped] = useState(false);
+  const [cleared, setCleared] = useState(false);
   const day = value && dayOf(new Date(value.at));
   const time = value?.timed ? clockOf(value.at) : null;
   const timeLabel = copy.fields.dayTime.timeLabel(field.label);
@@ -318,10 +357,13 @@ function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, o
   const onTime = (next: string | null): DayTime | null => (value && day ? { at: placed(day, next), timed: next !== null } : null);
   const timeText = time === null ? copy.records.fields.timePlaceholder : inPlace && value ? formatTime(value.at) : null;
   const timeWords = timeFocused ? null : timeText;
+  const clearShown = time !== null || cleared;
+  const timePicks = usePicks(picksSave ? (text) => void (onCommit ?? onChange)(onTime(text)) : undefined);
 
   function clearTime() {
+    if (time === null) return;
+    setCleared(true);
     void (onCommit ?? onChange)(onTime(null));
-    timeInput.current?.focus();
   }
 
   return (
@@ -333,7 +375,9 @@ function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, o
         value={dayTyped ? null : day}
         invalid={invalid}
         describedBy={describedBy}
+        required={required}
         inPlace={inPlace}
+        picksSave={picksSave}
         onChange={(next) => {
           setDayTyped(next === null && value !== null);
           if (next !== null || value === null) onChange(onDay(next));
@@ -346,8 +390,8 @@ function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, o
         }}
         onLeave={() => setDayTyped(false)}
       />
-      {value && day && (
-        <DateBox time clearable={time !== null} worded={timeWords !== null}>
+      {day !== null && (
+        <DateBox time clearable={clearShown} worded={timeWords !== null}>
           {timeText !== null && (
             <span
               data-slot="date-words"
@@ -359,7 +403,7 @@ function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, o
             </span>
           )}
           <Input
-            ref={timeInput}
+            ref={timePicks.ref}
             name={inputName(name, "time")}
             type="time"
             className="w-input-date"
@@ -367,20 +411,28 @@ function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, o
             aria-label={timeLabel}
             aria-describedby={describedBy}
             onFocus={() => setTimeFocused(true)}
-            onBlur={() => setTimeFocused(false)}
+            onBlur={() => {
+              setTimeFocused(false);
+              timePicks.onBlur();
+            }}
+            onKeyDown={timePicks.onKeyDown}
             onChange={(event) => onChange(onTime(fromText(event.target.value)))}
           />
-          {time !== null && (
-            <IconButton label={copy.records.fields.clear(timeLabel)} tooltip={copy.common.clear} icon={XIcon} className="absolute" onClick={clearTime} />
+          {clearShown && (
+            <IconButton
+              label={copy.records.fields.clear(timeLabel)}
+              tooltip={copy.common.clear}
+              icon={XIcon}
+              className="absolute"
+              aria-disabled={time === null || undefined}
+              onClick={clearTime}
+              onBlur={() => setCleared(false)}
+            />
           )}
         </DateBox>
       )}
     </div>
   );
-}
-
-export function DayTimeControl(props: FieldControlProps<"dayTime">) {
-  return <DayTimeBoxes {...props} value={readDayTime(props.value)} />;
 }
 
 export function FollowUpControl({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: FieldControlProps<"followUp">) {
@@ -425,32 +477,6 @@ export function FixedOptionControl({ id, field, value, invalid, describedBy, onC
       invalid={invalid}
       describedBy={describedBy}
       onChange={onChange}
-    />
-  );
-}
-
-const weekdayOptions = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ value: String(day), label: formatWeekdayOf(day, "long"), short: formatWeekdayOf(day, "narrow") }));
-
-function ownWeekday(value: unknown): number | null {
-  const at = readDayTime(value)?.at;
-  return at === undefined ? null : new Date(at).getDay();
-}
-
-export function WeekdaysControl({ id, field, value, values, invalid, describedBy, onChange }: FieldControlProps<"weekdays">) {
-  const picked = readWeekdays(value);
-  const own = ownWeekday(values?.[field.dayOf]);
-  const shown = picked.length > 0 || own === null ? picked : [own];
-  return (
-    <SegmentedToggles
-      id={id}
-      label={field.label}
-      options={weekdayOptions}
-      value={shown.map(String)}
-      invalid={invalid}
-      describedBy={describedBy}
-      onChange={(next) => {
-        if (next.length > 0) onChange(next.map(Number).toSorted((a, b) => a - b));
-      }}
     />
   );
 }
@@ -551,9 +577,9 @@ export function PhoneControl(props: FieldControlProps<"phone">) {
 }
 
 export function SingleOptionControl(props: FieldControlProps<"singleOption">) {
-  const { id, field, value, describedBy, onChange } = props;
+  const { id, field, value, placeholder, describedBy, onChange } = props;
   if (field.list === paletteList.slug)
-    return <PaletteSelect id={id} label={field.label} value={typeof value === "string" ? value : null} describedBy={describedBy} onChange={onChange} />;
+    return <PaletteSelect id={id} label={field.label} value={typeof value === "string" ? value : null} placeholder={placeholder} describedBy={describedBy} onChange={onChange} />;
   return <OptionControl {...props} />;
 }
 

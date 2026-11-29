@@ -544,7 +544,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                   aria-sort={sorted?.word}
                   aria-labelledby={boxed(header.column.id) ? `${id}-title` : undefined}
                   data-pinned={title || undefined}
-                  className={cn("h-table-head text-field-label text-faint shadow-table-head", !sortable && "truncate", cellPadding, title && pinned, boxed(header.column.id) && boxedCellPadding)}
+                  className={cn("h-table-head text-field-label text-faint shadow-rule-under", !sortable && "truncate", cellPadding, title && pinned, boxed(header.column.id) && boxedCellPadding)}
                 >
                   <BoxedLine
                     box={

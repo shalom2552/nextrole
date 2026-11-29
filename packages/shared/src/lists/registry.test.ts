@@ -68,12 +68,11 @@ const sampleValues: Record<string, [unknown, unknown]> = {
     { at: "2024-01-01T12:00:00.000Z", timed: false, note: null },
     { at: "2024-01-02T12:00:00.000Z", timed: true, note: "b" },
   ],
-  dayTime: [
-    { at: "2024-01-01T12:00:00.000Z", timed: false },
-    { at: "2024-01-02T12:00:00.000Z", timed: true },
+  reminder: [
+    { at: "2024-01-01T12:00:00.000Z", timed: false, repeat: "never", days: [], anchor: null },
+    { at: "2024-01-02T12:00:00.000Z", timed: true, repeat: "weekly", days: [0, 3], anchor: null },
   ],
   fixedOption: ["", ""],
-  weekdays: [[0, 3], []],
 };
 
 test("the types cover every field kind", () => {
@@ -155,7 +154,7 @@ describe.each(entityTypes)("$slug", (entityType) => {
 
   test("applyListState groups by every groupable field, every record in a group, counted once, the empty record in the last group", () => {
     const groupable = fields.filter((field) => field.grouping && field.field);
-    for (const field of groupable) expect(["checkbox", "singleOption", "multiOption", "fixedOption", "date", "followUp", "dayTime", "relation"], field.key).toContain(field.field?.kind);
+    for (const field of groupable) expect(["checkbox", "singleOption", "multiOption", "fixedOption", "date", "followUp", "reminder", "relation"], field.key).toContain(field.field?.kind);
     for (const field of groupable) {
       const { groups, records: shown } = applyListState(records, { ...defaultListState(type), group: field.key }, fields, context, today);
       expect(new Set(groups.flatMap((group) => group.rows.map((row) => row.id))), field.key).toEqual(new Set(records.map((record) => record.id)));

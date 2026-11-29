@@ -18,6 +18,14 @@ const loadingSwatches = ["a", "b", "c", "d", "e", "f"];
 
 export const noColor = "none";
 
+export function NoColorMark({ className }: { className: string }) {
+  return (
+    <svg aria-hidden data-slot="no-color" className={cn("shrink-0 text-muted-foreground", className)}>
+      <circle cx="50%" cy="50%" fill="none" stroke="currentColor" pathLength="12" strokeDasharray="1 1" />
+    </svg>
+  );
+}
+
 interface PalettePickerProps {
   value: string;
   label: string;
@@ -88,7 +96,7 @@ export function PaletteSwatches({ value, onChange, none, touch = false }: Palett
         <ToggleGroup.Root ref={focusIfSurfaceHas} type="single" value={value} onValueChange={(next) => onChange(next || value)} aria-label={copy.optionLists.colors.pickerLabel} className="grid w-fit grid-cols-6 gap-swatch-gap">
           {none !== undefined && (
             <ToggleGroup.Item value={noColor} aria-label={none} title={none} className={swatch}>
-              <span aria-hidden data-slot="no-color" className="size-swatch-dot rounded-chip border-2 border-muted-foreground" />
+              <NoColorMark className="size-swatch-dot" />
               {value === noColor && <CheckIcon className="absolute size-swatch-check text-foreground" />}
             </ToggleGroup.Item>
           )}
@@ -130,11 +138,12 @@ interface PaletteSelectProps {
   id?: string;
   label: string;
   value: string | null;
+  placeholder?: string;
   describedBy?: string;
   onChange: (colorId: string | null) => void;
 }
 
-export function PaletteSelect({ id, label, value, describedBy, onChange }: PaletteSelectProps) {
+export function PaletteSelect({ id, label, value, placeholder = copy.common.none, describedBy, onChange }: PaletteSelectProps) {
   const palette = usePalette();
   const [open, setOpen] = useState(false);
   const current = value === null ? undefined : palette.data?.find((color) => color.id === value);
@@ -155,9 +164,9 @@ export function PaletteSelect({ id, label, value, describedBy, onChange }: Palet
           aria-describedby={describedBy}
           aria-expanded={open}
           text={current?.name}
-          placeholder={unnamed && loadFailure(palette) ? copy.optionLists.picker.notLoaded : copy.common.none}
+          placeholder={unnamed && loadFailure(palette) ? copy.optionLists.picker.notLoaded : placeholder}
           loading={unnamed && !loadFailure(palette)}
-          leading={<ColorDot hex={current?.color} className="size-option-dot" />}
+          leading={current ? <ColorDot hex={current.color} className="size-option-dot" /> : <NoColorMark className="size-option-dot" />}
         />
       }
     />

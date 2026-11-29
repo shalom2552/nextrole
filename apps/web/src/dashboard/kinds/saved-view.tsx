@@ -381,7 +381,7 @@ function RowsLoading({ show, narrow, banded }: { show: number; narrow: boolean; 
   const rows = Array.from({ length: show }, (_, at) => at);
   return (
     <div role="status" aria-label={copy.common.loadingLabel} className="flex flex-col">
-      {!narrow && <div className="h-table-head shadow-table-head" />}
+      {!narrow && <div className="h-table-head shadow-rule-under" />}
       {banded && <div className="h-table-head border-b bg-panel-tint" />}
       {rows.map((row) => (
         <div key={row} className={cn("flex items-center gap-stacked-gap border-b px-card last:border-b-0", narrow ? "py-stacked-y" : "h-table-row")}>

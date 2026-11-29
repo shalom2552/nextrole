@@ -14,6 +14,7 @@ import {
   linkRuleErrors,
   initialOption,
   parseEntityValues,
+  reminderOf,
   type ResolvedEntityType,
   startingValue,
 } from "@nextrole/shared";
@@ -24,6 +25,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useResolvedType } from "../custom-fields/api";
 import { useCreateEntity, useEntities } from "./api";
+import { fieldsPagePath } from "../option-lists/paths";
 import { EntityRecordSkeleton, EntityRecordView, fieldControlId } from "./EntityRecordView";
 import { checkEntityField, type SaveField } from "./EntityInlineField";
 import { placed } from "./fields/controls";
@@ -42,7 +44,7 @@ import { showErrorToast } from "../undo/undo";
 import { canHover } from "@/lib/can-hover";
 import { useBelow } from "../hooks/use-below";
 
-export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon: LucideIcon }) {
+export function EntityNewPage({ type: builtIn, icon, caption = false }: { type: EntityType; icon: LucideIcon; caption?: boolean }) {
   const { type, fields } = useResolvedType(builtIn);
   const failure = loadFailure(fields);
   if (failure) {
@@ -52,11 +54,11 @@ export function EntityNewPage({ type: builtIn, icon }: { type: EntityType; icon:
       </Page>
     );
   }
-  if (!fields.data) return <EntityRecordSkeleton type={type} icon={icon} />;
-  return <NewRecordForm type={type} icon={icon} />;
+  if (!fields.data) return <EntityRecordSkeleton type={type} icon={icon} caption={caption} />;
+  return <NewRecordForm type={type} icon={icon} caption={caption} />;
 }
 
-function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideIcon }) {
+function NewRecordForm({ type, icon, caption }: { type: ResolvedEntityType; icon: LucideIcon; caption: boolean }) {
   const start = useDraftStart(type);
   const draft = useEntityDraft(type, start.values);
   const create = useCreateEntity(type);
@@ -122,6 +124,8 @@ function NewRecordForm({ type, icon }: { type: ResolvedEntityType; icon: LucideI
       errors={draft.errors}
       namePlaceholder={name.kind === "relation" ? undefined : newLabel(type)}
       relatedRecords={start.related}
+      fieldsPath={fieldsPagePath(type.slug)}
+      notesCaption={caption && <p aria-hidden className="h-(--text-caption--line-height)" />}
       headerAction={phone ? undefined : buttons}
       onSave={editField}
     >
@@ -187,7 +191,7 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
   for (const field of type.fields) {
     const value = search[field.key];
     if (field.kind === "checkbox" && typeof value === "boolean") values[field.key] = value;
-    if (field.kind === "dayTime" && isCalendarDay(value)) values[field.key] = { at: placed(value, null), timed: false };
+    if (field.kind === "reminder" && isCalendarDay(value)) values[field.key] = reminderOf({ at: placed(value, null), timed: false }, "never");
   }
   named.forEach(({ field, type: target }, index) => {
     const record = records[index]?.data;

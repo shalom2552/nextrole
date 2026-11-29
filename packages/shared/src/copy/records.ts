@@ -62,7 +62,6 @@ export const records = {
     createError: (type: Noun) => `Couldn’t save the ${type.sentence.one}.`,
     new: (type: Noun) => `New ${type.title.one}`,
     detailsTitle: "Details",
-    addFact: (label: string) => `Add ${label}`,
     noRole: `No ${role.title.one}`,
   },
 
@@ -111,10 +110,11 @@ export const records = {
     edited: (when: string) => `Edited ${when}`,
     created: (when: string) => `Created ${when}`,
     reminder: terms.reminder.title.one,
+    date: common.date,
+    time: "Time",
     repeat: "Repeat",
+    days: "Days",
     state: "State",
-    repeatDay: "Repeat Day",
-    weekdays: "Days",
     pinned,
     color: terms.color.title.one,
     coloring: {

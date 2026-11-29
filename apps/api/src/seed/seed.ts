@@ -481,7 +481,7 @@ async function main() {
   ];
   for (const [type, id, followUp] of followUps) await call("PATCH", `/api/entities/${type}/${id}`, { followUp });
 
-  const reminder = (at: string, timed: boolean) => ({ at, timed });
+  const reminder = (at: string, timed: boolean, repeat = "never", days: number[] = []) => ({ at, timed, repeat, days });
   const todayWeekday = new Date(dayStart(0)).getUTCDay();
   const colorNames = copy.starter.options.palette;
   const palette = await optionIds("palette", [colorNames.amber, colorNames.teal, colorNames.violet]);
@@ -500,11 +500,9 @@ async function main() {
     {
       title: "Weekly review",
       color: pick(palette, colorNames.teal),
-      reminder: reminder(dayStart(0), false),
-      repeat: "weekly",
-      weekdays: [todayWeekday, (todayWeekday + 3) % 7].toSorted((a, b) => a - b),
+      reminder: reminder(dayStart(0), false, "weekly", [todayWeekday, (todayWeekday + 3) % 7]),
       body: note(paragraph(text("Check every open application and plan next week's outreach."))) },
-    { title: "Review saved job searches", reminder: reminder(dayStart(12), false), repeat: "monthly" },
+    { title: "Review saved job searches", reminder: reminder(dayStart(12), false, "monthly") },
     { title: "Book a mock interview", reminder: reminder(dayStart(-2), false), state: "done" },
   ];
   const ownNoteIds: string[] = [];

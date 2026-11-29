@@ -19,13 +19,12 @@ import { StageHistorySection } from "../applications/StageHistorySection";
 import { InteractionsSection } from "../interactions/InteractionsSection";
 import { LinksSection } from "../links/LinksSection";
 import { EditedLine } from "../notes/EditedLine";
-import { DateWords } from "../notes/WhenText";
-import { MarkDoneButton } from "../notes/MarkDoneButton";
+import { RecordMarkDone } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
-import { markableNote, useNoteMenu } from "../notes/use-mark-done";
+import { useNoteMenu } from "../notes/use-mark-done";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage, type Related } from "./EntityDetailPage";
-import type { ComputedControls } from "./EntityRecordView";
+import type { ActionLook, ComputedControls } from "./EntityRecordView";
 import type { Action } from "../components/Actions";
 import { EntityListPage } from "./EntityListPage";
 import { EntityNewPage } from "./EntityNewPage";
@@ -36,7 +35,8 @@ interface WebEntityPart {
   icon: LucideIcon;
   list?: () => ReactElement;
   action?: Related;
-  factsAfter?: Related;
+  actionLook?: ActionLook;
+  caption?: Related;
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
@@ -80,12 +80,9 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   notes: {
     icon: entityLooks.notes.icon,
     list: () => <NotesPage />,
-    action: (record) => {
-      const note = markableNote(record);
-      return note && <MarkDoneButton note={note} place="header" />;
-    },
-    factsAfter: (record) => <DateWords values={record.values} />,
-    cards: (record) => <EditedLine record={record} />,
+    action: (record) => <RecordMarkDone record={record} />,
+    actionLook: "icon",
+    caption: (record) => <EditedLine record={record} />,
     useMenu: useNoteMenu,
   },
 };
@@ -102,7 +99,7 @@ export function entityNavItems<Slug extends string>(
 export function entityPageRoutes<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): PageRoute[] {
   return types.flatMap((type) => [
     { path: listPath(type), page: () => parts[type.slug].list?.() ?? <EntityListPage type={type} /> },
-    { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} /> },
+    { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} caption={parts[type.slug].caption !== undefined} /> },
     { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} {...parts[type.slug]} /> },
   ]);
 }

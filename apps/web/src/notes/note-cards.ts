@@ -12,15 +12,13 @@ import {
   isDated,
   isDoneReminder,
   isPinned,
-  isRepeating,
   type ListContext,
   type ListField,
   type ListState,
   noteText,
   pinnedFirst,
   readDayTime,
-  readWeekdays,
-  type Repeat,
+  readReminder,
   repeatWords,
 } from "@nextrole/shared";
 import { useMemo } from "react";
@@ -117,19 +115,23 @@ export function openLine(reminder: DayTime, today: string, now: Date): WhenLine 
   return { tone: dueTone(at, today), text: timed && daysSince(at, today) === 0 ? copy.app.notifications.followUpDue.dueTodayAt(formatTime(at)) : dueWords(at, today) };
 }
 
-const repeatedAs = (values: EntityValues) => (isRepeating(values) ? repeatWords(values.repeat as Repeat, readWeekdays(values.weekdays)) : null);
+const repeatText = (values: EntityValues) => {
+  const reminder = readReminder(values.reminder);
+  return reminder && repeatWords(reminder.repeat, reminder.days);
+};
 
-export function besideDate(values: EntityValues, today: string, now: Date): WhenLine | null {
-  const line = whenLine(values, today, now);
-  if (line?.tone !== "ahead") return line;
-  const repeat = repeatedAs(values);
-  return repeat === null ? null : { tone: "ahead", text: repeat };
+export function reminderState(values: EntityValues, today: string, now: Date): WhenLine | null {
+  const reminder = readReminder(values.reminder);
+  if (!reminder) return null;
+  if (isDoneReminder(values)) return { tone: "done", text: words.doneMark };
+  if (Date.parse(reminder.at) > now.getTime()) return null;
+  return { tone: dueTone(reminder.at, today), text: dueWords(reminder.at, today) };
 }
 
 export function whenLine(values: EntityValues, today: string, now: Date): WhenLine | null {
   const reminder = readDayTime(values.reminder);
   if (!reminder) return null;
-  const repeat = repeatedAs(values);
+  const repeat = repeatText(values);
   const said = (tone: WhenTone, text: string): WhenLine => ({ tone, text: [text, repeat].filter(Boolean).join(copy.common.separator) });
   if (isDoneReminder(values)) return said("done", words.doneMark);
   const open = openLine(reminder, today, now);

@@ -25,10 +25,8 @@ function kindText(field: FieldDefinition): string {
       return copy.fields.types.salary;
     case "followUp":
       return copy.fields.types.followUp;
-    case "dayTime":
-      return copy.fields.types.dayTime;
-    case "weekdays":
-      return copy.fields.types.weekdays;
+    case "reminder":
+      return copy.fields.types.reminder;
     case "fixedOption":
       return copy.fields.kindWith(copy.fields.types.list, fixedListOf(field.fixedList).title);
     default:

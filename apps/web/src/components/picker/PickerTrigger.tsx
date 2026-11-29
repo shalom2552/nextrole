@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type" | "title"> & {
+type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type"> & {
   text: string | undefined;
   placeholder: string;
   loading?: boolean;
@@ -15,7 +15,6 @@ export function PickerTrigger({ text, placeholder, loading = false, leading, dis
   return (
     <button
       type="button"
-      data-slot="option-picker-trigger"
       title={text || undefined}
       aria-busy={loading || undefined}
       className={cn(
@@ -23,19 +22,20 @@ export function PickerTrigger({ text, placeholder, loading = false, leading, dis
         className,
       )}
       {...props}
+      data-slot="option-picker-trigger"
     >
       {loading ? (
         <Skeleton className="h-line flex-1" />
       ) : (
         <span className="flex min-w-0 items-center gap-option-dot-gap">
-          {text && leading}
+          {leading}
           <span data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint")}>
             {text ? (display ?? text) : placeholder}
             {text && <span data-slot="picker-text-end" aria-hidden />}
           </span>
         </span>
       )}
-      <ChevronDownIcon className="size-picker-chevron shrink-0" />
+      <ChevronDownIcon data-slot="picker-chevron" className="size-picker-chevron shrink-0" />
     </button>
   );
 }

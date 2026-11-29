@@ -26,6 +26,7 @@ export interface PickerSurfaceBase {
   align?: "start" | "end";
   className?: string;
   hold?: boolean;
+  form?: boolean;
   afterClose?: () => void;
   footer?: (inSheet: boolean) => ReactNode;
   children: (inSheet: boolean) => ReactNode;
@@ -50,22 +51,32 @@ export const useSheetPages = () => useContext(SheetPagesContext);
 
 interface SheetBodyProps {
   slot: string;
+  form?: boolean;
   footer?: ReactNode;
   children: ReactNode;
 }
 
-export function SheetBody({ slot, footer, children }: SheetBodyProps) {
+const surfaceFoot = "flex shrink-0 items-center border-t px-dialog-x py-dialog-foot-y";
+
+export function SheetBody({ slot, form = false, footer, children }: SheetBodyProps) {
   return (
     <>
-      <div data-slot={slot} className={cn("flex min-h-0 flex-1 flex-col px-display-x pt-menu-pad [--picker-x:var(--spacing-display-x)]", footer ? "pb-menu-pad" : "pb-dialog-y", sheetRules)}>
+      <div
+        data-slot={slot}
+        className={cn(
+          "flex min-h-0 flex-1 flex-col",
+          form ? "px-dialog-x py-dialog-y" : cn("px-display-x pt-menu-pad [--picker-x:var(--spacing-display-x)]", footer ? "pb-menu-pad" : "pb-dialog-y"),
+          sheetRules,
+        )}
+      >
         <UncappedLists value>{children}</UncappedLists>
       </div>
-      {footer && <div className="flex h-dialog-head shrink-0 items-center border-t px-display-x">{footer}</div>}
+      {footer && <div className={surfaceFoot}>{footer}</div>}
     </>
   );
 }
 
-export function PickerSurface({ open, onOpenChange, title, trigger, anchor, slot, align = "start", className, hold = false, afterClose, footer, children }: PickerSurfaceProps) {
+export function PickerSurface({ open, onOpenChange, title, trigger, anchor, slot, align = "start", className, hold = false, form = false, afterClose, footer, children }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
@@ -80,7 +91,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, anchor, slot
       afterClose?.();
     };
     return (
-      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} trigger={trigger} slot={slot} afterClose={closed} footer={footer?.(true)}>
+      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} trigger={trigger} slot={slot} form={form} afterClose={closed} footer={footer?.(true)}>
         {children(true)}
       </PickerSheet>
     );
@@ -133,16 +144,17 @@ export function PickerSurface({ open, onOpenChange, title, trigger, anchor, slot
         style={belowRoom(open ? (anchor ?? triggerRef.current) : null)}
         className={cn(
           "w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-[min(var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-menu-cap))] gap-0 rounded-menu p-menu-pad ring-0",
-          footer && "p-0",
+          (footer || form) && "p-0",
+          form && "w-max",
           className,
         )}
       >
         <SheetPagesContext.Provider value={null}>
           <UncappedLists value={false}>
-            {footer ? (
+            {footer || form ? (
               <>
-                <div className="flex min-h-0 flex-1 flex-col p-menu-pad">{children(false)}</div>
-                <div className="flex shrink-0 items-center border-t p-menu-pad">{footer(false)}</div>
+                <div className={cn("flex min-h-0 flex-1 flex-col", form ? "px-dialog-x py-dialog-y" : "p-menu-pad")}>{children(false)}</div>
+                {footer && <div className={surfaceFoot}>{footer(false)}</div>}
               </>
             ) : (
               children(false)
@@ -160,9 +172,9 @@ function PickerSheetPages({ show, end, children }: Pick<SheetPages, "show" | "en
   return <SheetPagesContext.Provider value={pages}>{children}</SheetPagesContext.Provider>;
 }
 
-type PickerSheetProps = Pick<PickerSurfaceBase, "open" | "onOpenChange" | "title" | "slot" | "afterClose"> & { trigger: ReactElement | undefined; footer: ReactNode; children: ReactNode };
+type PickerSheetProps = Pick<PickerSurfaceBase, "open" | "onOpenChange" | "title" | "slot" | "form" | "afterClose"> & { trigger: ReactElement | undefined; footer: ReactNode; children: ReactNode };
 
-function PickerSheet({ open, onOpenChange, title, trigger, slot, afterClose, footer, children }: PickerSheetProps) {
+function PickerSheet({ open, onOpenChange, title, trigger, slot, form, afterClose, footer, children }: PickerSheetProps) {
   const [page, show] = useState<SheetPage | null>(null);
   const [end, setEnd] = useState<HTMLElement | null>(null);
 
@@ -179,7 +191,7 @@ function PickerSheet({ open, onOpenChange, title, trigger, slot, afterClose, foo
         afterClose={afterClose}
       >
         <PickerSheetPages show={show} end={end}>
-          <SheetBody slot={slot} footer={footer}>
+          <SheetBody slot={slot} form={form} footer={footer}>
             {children}
           </SheetBody>
         </PickerSheetPages>

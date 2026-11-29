@@ -13,6 +13,10 @@ const changedSince = copy.common.components.inlineField.changedError;
 
 const fieldAction = "[data-field-action]";
 
+const pressable = "button, a[href]";
+
+const keepsFocusOnEnter = /^(date|time)/;
+
 export type InlineSaveOn = "commit" | "change";
 
 export interface InlineFieldControl<T> {
@@ -216,7 +220,7 @@ export function InlineField<T>({
       setOwn(null);
       return;
     }
-    if (event.key !== "Enter" || !(event.target instanceof HTMLElement)) return;
+    if (event.key !== "Enter" || !(event.target instanceof HTMLElement) || event.target.closest(pressable)) return;
     const multiline = (event.target instanceof HTMLTextAreaElement && !event.defaultPrevented) || event.target.isContentEditable;
     if (multiline && !(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
@@ -225,7 +229,7 @@ export function InlineField<T>({
       const refusal = check?.(latest.current.value) ?? null;
       if (refusal) return setError(refusal);
     }
-    if (keepsFocus || (event.target instanceof HTMLInputElement && event.target.type.startsWith("date"))) return void commit();
+    if (keepsFocus || (event.target instanceof HTMLInputElement && keepsFocusOnEnter.test(event.target.type))) return void commit();
     event.target.blur();
   }
 

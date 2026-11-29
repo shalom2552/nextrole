@@ -299,6 +299,13 @@ function measure() {
     }
   }
 
+  for (const name of document.querySelectorAll("[data-slot=record-name] :is([data-slot=line-input], [data-slot=record-name-text])")) {
+    if (!visible(name) || name === document.activeElement) continue;
+    const s = getComputedStyle(name);
+    const lines = (name.clientHeight - Number.parseFloat(s.paddingTop) - Number.parseFloat(s.paddingBottom)) / Number.parseFloat(s.lineHeight);
+    if (lines > 3.05) add("name-lines", `record name "${(name.value ?? name.textContent).slice(0, 30)}" shows ${tenths(lines)} lines at rest, more than 3`);
+  }
+
   for (const surface of document.querySelectorAll("[role=dialog], [data-slot=side-panel]")) {
     if (!visible(surface)) continue;
     for (const foot of surface.querySelectorAll("[data-action-row]")) {

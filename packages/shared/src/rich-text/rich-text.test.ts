@@ -93,6 +93,12 @@ test("a mention reads as @ and its label in plain text", () => {
   expect(result.ok && result.value?.text).toBe("Call @Dana Levi soon.");
 });
 
+test("a mention may name a Note, as any linkable record; an Interaction is not linkable", () => {
+  const ok = parseRichText("Notes", { type: "doc", content: [paragraph(mention("notes", "n1", "Prep questions"))] });
+  expect(ok.ok && ok.value?.text).toBe("@Prep questions");
+  expect(parseRichText("Notes", { type: "doc", content: [paragraph(mention("interactions", "i1", "Call"))] }).ok).toBe(false);
+});
+
 test.each([
   ["a type that is not an entity", mention("video", "c1", "Dana")],
   ["no type", mention(null, "c1", "Dana")],

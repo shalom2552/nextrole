@@ -6,7 +6,7 @@ export interface DayTime {
   timed: boolean;
 }
 
-export const holdsDayTime = (field: FieldDefinition): boolean => field.kind === "followUp" || field.kind === "dayTime";
+export const holdsDayTime = (field: FieldDefinition): boolean => field.kind === "followUp" || field.kind === "reminder";
 
 export function dayTimeAt(value: unknown): string | null {
   return isRecord(value) && typeof value.at === "string" ? value.at : null;

@@ -208,15 +208,16 @@ CREATE TABLE "notes" (
 	"body_text" text,
 	"reminder_at" timestamp with time zone,
 	"reminder_timed" boolean,
-	"repeat" text NOT NULL,
-	"weekdays" smallint[] DEFAULT '{}' NOT NULL,
+	"reminder_repeat" text,
+	"reminder_days" smallint[] DEFAULT '{}' NOT NULL,
+	"reminder_anchor" smallint,
 	"state" text NOT NULL,
-	"repeat_day" double precision,
 	"pinned" boolean DEFAULT false NOT NULL,
 	"color_id" uuid,
-	CONSTRAINT "notes_reminder_date" CHECK (("notes"."reminder_at" IS NULL) = ("notes"."reminder_timed" IS NULL)),
-	CONSTRAINT "notes_repeat_known" CHECK ("notes"."repeat" IN ('never', 'daily', 'weekly', 'monthly')),
-	CONSTRAINT "notes_weekdays_known" CHECK ("notes"."weekdays" <@ '{0,1,2,3,4,5,6}'::smallint[]),
+	CONSTRAINT "notes_reminder_date" CHECK (CASE WHEN "notes"."reminder_at" IS NULL THEN "notes"."reminder_timed" IS NULL AND "notes"."reminder_repeat" IS NULL AND "notes"."reminder_anchor" IS NULL AND cardinality("notes"."reminder_days") = 0 ELSE "notes"."reminder_timed" IS NOT NULL AND "notes"."reminder_repeat" IS NOT NULL END),
+	CONSTRAINT "notes_reminder_repeat_known" CHECK ("notes"."reminder_repeat" IN ('never', 'daily', 'weekly', 'monthly')),
+	CONSTRAINT "notes_reminder_days_known" CHECK ("notes"."reminder_days" <@ '{0,1,2,3,4,5,6}'::smallint[] AND ("notes"."reminder_repeat" = 'weekly' OR cardinality("notes"."reminder_days") = 0)),
+	CONSTRAINT "notes_reminder_anchor_known" CHECK ("notes"."reminder_anchor" IS NULL OR ("notes"."reminder_repeat" = 'monthly' AND "notes"."reminder_anchor" BETWEEN 1 AND 31)),
 	CONSTRAINT "notes_state_known" CHECK ("notes"."state" IN ('open', 'done'))
 );
 --> statement-breakpoint

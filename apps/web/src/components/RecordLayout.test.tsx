@@ -1,6 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { Building2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { expect, test } from "vitest";
@@ -86,7 +86,7 @@ test("a panel section is a region named by its title, with its control beside it
   expect(within(section).getByText("No organizations yet.")).toBeDefined();
 });
 
-test("the menu and the header's own action sit with the name, before the facts and notes", () => {
+test("the header's own action sits in the end column right under the menu, before the facts and notes, which keep the name's column", () => {
   render(
     <RecordLayout
       icon={Building2}
@@ -99,8 +99,19 @@ test("the menu and the header's own action sit with the name, before the facts a
   );
 
   const order = [...document.querySelectorAll("p, button")].map((part) => part.textContent);
-  expect(order).toEqual(["Name", "New application", "More actions", "Fact", "Notes"]);
-  expect(document.querySelector("[data-slot=record-facts]")?.parentElement).toBe(document.querySelector("[data-slot=record-name]")?.parentElement);
+  expect(order).toEqual(["Name", "More actions", "New application", "Fact", "Notes"]);
+  const end = document.querySelector("[data-slot=record-end]");
+  expect(screen.getByRole("button", { name: "More actions" }).parentElement).toBe(end);
+  expect(screen.getByRole("button", { name: "New application" }).parentElement?.parentElement).toBe(end);
+  const facts = document.querySelector("[data-slot=record-facts]") as HTMLElement;
+  expect(facts.parentElement).toBe(document.querySelector("[data-slot=record-name]")?.parentElement);
+  expect(facts.className).not.toContain("col-end-4");
+});
+
+test("with no action, the facts reach under the menu", () => {
+  render(<RecordLayout icon={Building2} name={<p>Name</p>} facts={<p>Fact</p>} menu={<button type="button">More actions</button>} />);
+
+  expect(document.querySelector("[data-slot=record-facts]")?.className).toContain("col-end-4");
 });
 
 test("a typed fact is marked so a dot parts it from the typed fact before; a choice is not", () => {
@@ -137,7 +148,7 @@ test("a wide property spans the full row and keeps its label beside, lined up wi
   expect(property("LinkedIn page")).not.toContain("column-span");
 });
 
-test("on a phone the header's action, its switches and a property's control fill their row: each sits in a fill row", () => {
+test("on a phone the switches and a property's control fill their row; the header's action stays in the end column", () => {
   render(
     <>
       <RecordLayout icon={Building2} name={<p>Name</p>} action={<button type="button">Header action</button>} switches={<div role="radiogroup" aria-label="Type" />} />
@@ -147,7 +158,34 @@ test("on a phone the header's action, its switches and a property's control fill
     </>,
   );
 
-  expect(screen.getByRole("button", { name: "Header action" }).parentElement?.hasAttribute("data-fill-row")).toBe(true);
+  expect(screen.getByRole("button", { name: "Header action" }).closest("[data-fill-row]")).toBeNull();
   expect(screen.getByRole("radiogroup", { name: "Type" }).closest("[data-fill-row]")?.getAttribute("data-slot")).toBe("record-switches");
   expect(screen.getByRole("radiogroup", { name: "Repeat" }).closest("[data-fill-row]")?.getAttribute("data-slot")).toBe("record-property");
+});
+
+test("a name taller than its rest height is marked cut, and not while it is being edited", async () => {
+  const { container } = render(<RecordLayout icon={Building2} name={<textarea data-slot="line-input" aria-label="Title" defaultValue="A long title" />} />);
+  const slot = container.querySelector("[data-slot=record-name]") as HTMLElement;
+  const box = screen.getByRole("textbox", { name: "Title" });
+  let tall = true;
+  Object.defineProperty(box, "scrollHeight", { configurable: true, get: () => (tall ? 200 : 87) });
+  Object.defineProperty(box, "clientHeight", { configurable: true, get: () => 87 });
+
+  act(() => box.dispatchEvent(new Event("input", { bubbles: true })));
+  expect(slot.hasAttribute("data-cut")).toBe(true);
+  act(() => box.focus());
+  await waitFor(() => expect(slot.hasAttribute("data-cut")).toBe(false));
+  act(() => box.blur());
+  await waitFor(() => expect(slot.hasAttribute("data-cut")).toBe(true));
+
+  tall = false;
+  act(() => box.dispatchEvent(new Event("input", { bubbles: true })));
+  expect(slot.hasAttribute("data-cut")).toBe(false);
+});
+
+test("a caption sits right under the notes, in one block with them", () => {
+  render(<RecordLayout icon={Building2} name={<p>Name</p>} notes={<p>Notes</p>} caption={<p>Edited</p>} />);
+
+  const notes = screen.getByText("Notes");
+  expect(notes.nextElementSibling).toBe(screen.getByText("Edited"));
 });

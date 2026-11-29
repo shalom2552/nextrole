@@ -68,7 +68,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
 
   async function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Named, values: EntityValues) {
     const keys = Object.keys(values);
-    const said = type.editLabel?.(values, await store.oneLine(db, after));
+    const said = type.editLabel?.(values, await store.oneLine(db, after), before.values);
     if (said) return said;
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
     if (!field) return label("edited", store, after);

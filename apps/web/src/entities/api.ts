@@ -11,13 +11,12 @@ import {
   dayTimeAt,
   followUpField,
   withImplied,
-  withKept,
   type Written,
 } from "@nextrole/shared";
 import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { byTitle, dropRow, putRow } from "../api/cache";
-import { apiRequest, browserTimeZone } from "../api/client";
+import { apiRequest } from "../api/client";
 import { useReadSinceMount } from "../api/query-client";
 import { dropDraftCopies } from "../components/draft-copy";
 import { focusMainColumnIfLost } from "../components/page-scroller";
@@ -164,13 +163,9 @@ export function useDuplicateEntity(type: EntityType, name: string) {
 }
 
 export function useUpdateEntity(type: EntityType) {
-  const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: ({ id, values }: { id: string; values: EntityValues; undoable?: boolean; said?: { label: string; note?: string } }) =>
-      apiRequest<Written<EntityRecord>>(recordApiPath(type, id), {
-        method: "PATCH",
-        body: withKept(type, values, cachedRecord(queryClient, type, id)?.values, browserTimeZone()),
-      }),
+      apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
     undoable: ({ undoable = false, said }) => undoable || said !== undefined,
     toastLabel: ({ undoable, said }) => said?.label ?? (undoable ? undefined : null),
     toastNote: ({ said }) => said?.note,

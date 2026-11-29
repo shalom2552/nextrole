@@ -1,42 +1,49 @@
-import { copy } from "@nextrole/shared";
+import { copy, type EntityRecord, entityTitle, isDoneReminder, noteType } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
-import { focusMainColumnIfLost } from "../components/page-scroller";
+import { ActionButton } from "../components/Actions";
 import { RowActionButton, useRowWrite } from "../components/RowActions";
-import { type MarkableNote, useMarkDone } from "./use-mark-done";
+import { type MarkableNote, markableNote, useMarkDone, useMarkNotDone } from "./use-mark-done";
 
-const words = copy.records.notes.markDone;
+const words = copy.records.notes;
 
-type Place = "header" | "widget";
-
-function refocusFrom(own: HTMLElement, place: Place): () => void {
-  if (place === "header") return focusMainColumnIfLost;
-  const cell = own.closest<HTMLElement>("[data-slot=dashboard-widget]");
-  return () => {
-    if (cell?.isConnected && !cell.contains(document.activeElement)) cell.focus({ preventScroll: true });
-  };
-}
-
-export function MarkDoneButton({ note, place }: { note: MarkableNote; place: Place }) {
+export function MarkDoneButton({ note }: { note: MarkableNote }) {
   const markDone = useMarkDone();
   const write = useRowWrite();
   const button = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const own = button.current;
     if (!own) return;
-    const refocus = refocusFrom(own, place);
+    const widget = own.closest<HTMLElement>("[data-slot=dashboard-widget]");
     return () => {
-      if (own === document.activeElement) queueMicrotask(refocus);
+      if (own === document.activeElement)
+        queueMicrotask(() => {
+          if (widget?.isConnected && !widget.contains(document.activeElement)) widget.focus({ preventScroll: true });
+        });
     };
-  }, [place]);
-  const press = () => write.run(() => markDone(note), words.error);
-  if (place === "widget")
-    return <RowActionButton ref={button} write={write} action="done" icon={CheckIcon} tooltip={words.tooltip} label={words.label(note.title)} onPress={press} />;
+  }, []);
   return (
-    <Button ref={button} aria-disabled={write.busy || undefined} onClick={press}>
-      <CheckIcon data-icon="inline-start" />
-      {words.tooltip}
-    </Button>
+    <RowActionButton
+      ref={button}
+      write={write}
+      action="done"
+      icon={CheckIcon}
+      tooltip={words.markDone.tooltip}
+      label={words.markDone.label(note.title)}
+      onPress={() => write.run(() => markDone(note), words.markDone.error)}
+    />
   );
+}
+
+export function RecordMarkDone({ record }: { record: EntityRecord }) {
+  const markDone = useMarkDone();
+  const markNotDone = useMarkNotDone();
+  const write = useRowWrite();
+  const note = markableNote(record);
+  const done = isDoneReminder(record.values);
+  function press() {
+    if (done) write.run(() => markNotDone({ id: record.id, title: entityTitle(noteType, record) }), words.markNotDone.error);
+    else if (note) write.run(() => markDone(note), words.markDone.error);
+  }
+  return <ActionButton action={{ label: words.markDone.tooltip, icon: CheckIcon, pressed: done, disabled: !done && note === null, busy: write.busy, onClick: press }} labeled={false} />;
 }

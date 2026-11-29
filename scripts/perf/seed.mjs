@@ -321,6 +321,7 @@ const dayStart = (offset) => {
 };
 const reminderOf = (offset) => (chance(0.5) ? { at: dayStart(offset), timed: false } : { at: new Date(Date.parse(dayStart(offset)) + int(8, 18) * 3_600_000).toISOString(), timed: true });
 const repeats = ["daily", "weekly", "monthly"];
+const mayRepeat = (reminder) => (chance(0.25) ? { ...reminder, repeat: one(repeats) } : reminder);
 for (let i = 0; i < counts.notes; i++) {
   clock = new Date(Date.parse("2026-06-01T09:00:00Z") + i * ((150 * day) / counts.notes));
   const dated = i % 5 >= 3;
@@ -330,8 +331,8 @@ for (let i = 0; i < counts.notes; i++) {
     title: sentence().slice(0, int(16, 60)).replace(/\s+\S*$/, ""),
     ...((mentions > 0 || chance(0.75)) && { body: noteBody(mentions) }),
     ...(dated && turn === 0 && { reminder: reminderOf(-int(10, 120)), state: "done" }),
-    ...(dated && turn === 1 && { reminder: reminderOf(-int(1, 60)), ...(chance(0.25) && { repeat: one(repeats) }) }),
-    ...(dated && turn === 2 && { reminder: reminderOf(int(7, 365)), ...(chance(0.25) && { repeat: one(repeats) }) }),
+    ...(dated && turn === 1 && { reminder: mayRepeat(reminderOf(-int(1, 60))) }),
+    ...(dated && turn === 2 && { reminder: mayRepeat(reminderOf(int(7, 365))) }),
   };
   await call("POST", "/api/entities/notes", values);
 }

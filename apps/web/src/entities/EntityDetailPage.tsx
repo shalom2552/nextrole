@@ -13,7 +13,7 @@ import { fieldsPagePath } from "../option-lists/paths";
 import { useResolvedType } from "../custom-fields/api";
 import { useEntity, useEntityReadSincePageOpened } from "./api";
 import { type SaveField, useSaveEntityField } from "./EntityInlineField";
-import { type ComputedControls, EntityRecordSkeleton, EntityRecordView } from "./EntityRecordView";
+import { type ActionLook, type ComputedControls, EntityRecordSkeleton, EntityRecordView } from "./EntityRecordView";
 import { listParent } from "./paths";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
 import { useDuplicateEntityAction } from "./use-duplicate-entity-action";
@@ -27,7 +27,8 @@ interface EntityDetailPageProps {
   type: EntityType;
   icon: LucideIcon;
   action?: Related;
-  factsAfter?: Related;
+  actionLook?: ActionLook;
+  caption?: Related;
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
@@ -36,7 +37,7 @@ interface EntityDetailPageProps {
 
 const noMenu = (): readonly Action[] => [];
 
-export function EntityDetailPage({ type: builtIn, icon, action, factsAfter, cards, related, controls, useMenu }: EntityDetailPageProps) {
+export function EntityDetailPage({ type: builtIn, icon, action, actionLook = "labeled", caption, cards, related, controls, useMenu }: EntityDetailPageProps) {
   const { type, fields } = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
   const query = useEntity(type, id);
@@ -55,7 +56,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, factsAfter, card
       </Page>
     );
   }
-  if (!record || !identify) return <EntityRecordSkeleton type={type} icon={icon} menu action={action !== undefined} cards={cards !== undefined} />;
+  if (!record || !identify) return <EntityRecordSkeleton type={type} icon={icon} menu action={action && actionLook} caption={caption !== undefined} cards={cards !== undefined} />;
 
   const identity = identify(type, record);
   return (
@@ -67,7 +68,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, factsAfter, card
       identity={identity}
       current={current}
       action={action}
-      factsAfter={factsAfter}
+      caption={caption}
       cards={cards}
       related={related}
       controls={controls}
@@ -100,14 +101,14 @@ interface RecordPageProps {
   identity: RecordIdentity;
   current: boolean;
   action?: Related;
-  factsAfter?: Related;
+  caption?: Related;
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
   useMenu: (record: EntityRecord) => readonly Action[];
 }
 
-function RecordPage({ type, icon, record, identity: { title, oneLine }, current, action, factsAfter, cards, related, controls, useMenu }: RecordPageProps) {
+function RecordPage({ type, icon, record, identity: { title, oneLine }, current, action, caption, cards, related, controls, useMenu }: RecordPageProps) {
   const own = useMenu(record);
   const remove = useDeleteEntityAction(type, record, oneLine);
   const duplicate = useDuplicateEntityAction(type, record, oneLine);
@@ -123,7 +124,7 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       menu={[...own, ...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
       fieldsPath={fieldsPagePath(type.slug)}
       headerAction={action?.(record)}
-      factsAfter={factsAfter?.(record)}
+      notesCaption={caption?.(record)}
       onSave={save}
       errors={errors}
       recordId={record.id}

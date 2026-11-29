@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
-import { type ComponentProps, Fragment, type ReactElement, type ReactNode, useId, useRef, useState } from "react";
+import { type ComponentProps, Fragment, type ReactElement, type ReactNode, type Ref, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -27,6 +27,8 @@ interface ActionLook {
   primary?: boolean;
   inMenu?: boolean;
   disabled?: boolean;
+  busy?: boolean;
+  pressed?: boolean;
   unavailable?: string;
   separated?: boolean;
   afterClose?: (opener: HTMLElement) => void;
@@ -176,8 +178,8 @@ const linked = (action: Action, content: ReactNode) =>
     content
   );
 
-function ActionButton({ action, labeled }: { action: Action; labeled: boolean }) {
-  const { id, label, icon: Icon, variant = "default", primary, disabled } = action;
+export function ActionButton({ ref, action, labeled }: { ref?: Ref<HTMLButtonElement>; action: Action; labeled: boolean }) {
+  const { id, label, icon: Icon, variant = "default", primary, disabled, busy, pressed } = action;
   const content = (
     <>
       <Icon />
@@ -186,10 +188,13 @@ function ActionButton({ action, labeled }: { action: Action; labeled: boolean })
   );
   const button = (
     <Button
+      ref={ref}
       id={id}
       variant={primary || variant === "destructive" ? variant : "outline"}
       size={labeled ? "default" : "icon"}
       disabled={disabled}
+      aria-disabled={busy || undefined}
+      aria-pressed={pressed}
       aria-label={labeled ? undefined : label}
       onClick={action.onClick ?? ((event) => action.afterClose?.(event.currentTarget))}
       asChild={action.to !== undefined}

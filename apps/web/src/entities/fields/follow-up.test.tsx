@@ -92,8 +92,14 @@ test("adding a time keeps the day and saves the moment, and Clear on the time ta
   leave();
   await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(followUpField, { at: nov26At1530, timed: true, note: "Ask" }));
 
-  fireEvent.click(screen.getByRole("button", { name: copy.records.fields.clear(timeLabel) }));
+  const clearTime = screen.getByRole("button", { name: copy.records.fields.clear(timeLabel) });
+  act(() => clearTime.focus());
+  fireEvent.click(clearTime);
   await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(followUpField, { at: nov26, timed: false, note: "Ask" }));
+  expect(document.activeElement).toBe(clearTime);
+  expect(clearTime.getAttribute("aria-disabled")).toBe("true");
+  leave();
+  expect(screen.queryByRole("button", { name: copy.records.fields.clear(timeLabel) })).toBeNull();
 });
 
 test("a note saves on Enter with the day it belongs to", async () => {

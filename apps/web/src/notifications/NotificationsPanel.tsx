@@ -117,8 +117,8 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const done = (notification: Notification) => {
     if (notification.kind !== "reminderDue" || !notification.record) return;
     focusNextOnLeave(notification, "done");
-    const { title, timed, repeat, repeatDay, weekdays } = notification.facts;
-    markDone({ id: notification.record.id, title, reminder: { at: notification.at, timed }, repeat, repeatDay, weekdays }).catch((error: unknown) => {
+    const { title, ...reminder } = notification.facts;
+    markDone({ id: notification.record.id, title, reminder: { ...reminder, at: notification.at } }).catch((error: unknown) => {
       cancelLeave();
       showErrorToast(error, copy.records.notes.markDone.error);
     });

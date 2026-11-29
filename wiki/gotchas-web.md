@@ -8,6 +8,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 
 - On close a dialog opened from state focuses `body` (`useReturnFocus` reads the opener from the press), and a menu or dialog focuses its trigger even when gone (the bulk bar waits a tick); a sheet does so after its exit, often after a delete answered, so `FieldRows` waits for that `focusin` (`handBackWait`).
 - Focus moved from a menu item's `onSelect` loses to the menu's trap: open the next thing from `onCloseAutoFocus` (`afterClose`).
+- `TooltipTrigger asChild` gives its child `data-slot="tooltip-trigger"`, so a wrapped button loses its slot: `PickerTrigger` sets its slot after the props.
 - Build pickers on `PickerSurface`: it fixes Tab out of a portaled popover and cmdk lists that hear no arrows.
 - cmdk forces `tabIndex` -1 on its list, so `PickerList` sets it by hand: with no Search box the list is the Tab stop after the picker's controls.
 - `PickerSurface` keeps a popover below its trigger while there is room: Radix flips it over what it picks for.
@@ -35,11 +36,10 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - `ResponsiveDialog` clears its dirty map with `flushSync`, since a view often navigates right after closing.
 - With reduced motion no exit animation runs, so a docked panel unmounts when `getAnimations()` is empty.
 - A control that builds its change from the current list state passes `onChange` a function, or quick changes are lost.
-- A color input's `onChange` fires on every picker move; only the native `change` event is final.
+- A color input's `onChange` fires per picker move and only native `change` is final; a date or time box fires `change` per typed segment, so `usePicks` (`controls.tsx`) also wants no key press.
 - `onWheel` is passive, so `preventDefault` there does nothing: add the listener by hand (`useSidewaysWheel`).
-- Log buttons use `aria-disabled` and a ref guard: `disabled` drops focus, and state is too late for a double tap.
+- Log buttons use `aria-disabled` and a ref guard: `disabled` drops focus, and state is too late for a double tap; Playwright's `click()` waits it out, so use `touchscreen.tap` or `mouse`.
 - Dom test files share modules (`isolate: false`), so a file's first app mount is slow: `EntityKanban.test.tsx` warms up in `beforeAll`.
-- Playwright's `click()` waits out `aria-disabled`: a double-tap check uses `page.touchscreen.tap` or `mouse`.
 - `isPlanned` also needs `occurredAt` over 60 s after `createdAt`, so a log stamped now never reads planned on a slow clock.
 - A test whose fixtures sit hours before now and that checks "today" fails after local midnight: pin the clock.
 - Sidebar open state stays inside `SidebarProvider`: state held in `AppShell` re-renders the routed page on every change and stalls the animation.

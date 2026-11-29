@@ -1,7 +1,7 @@
 import { copy, type EntityRecord } from "@nextrole/shared";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { contacts, customFieldDefinitions, organizations } from "../db/schema.js";
+import { contacts, customFieldDefinitions, notes, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, optionNamed, type TestApp, whileHeld } from "../test-app.js";
 
@@ -19,6 +19,7 @@ beforeEach(async () => {
   await withoutJournal(testApp.database.db, async (tx) => {
     await tx.delete(organizations);
     await tx.delete(contacts);
+    await tx.delete(notes);
     await tx.delete(customFieldDefinitions);
   });
 });
@@ -60,6 +61,19 @@ test("a relation stores record ids and reads them back with the titles", async (
   expect((await inject("GET", "/api/entities/organizations")).json()).toEqual([acme]);
   const searched = (await inject("GET", "/api/search?types=organizations&q=acme")).json();
   expect(searched[0].record).toEqual(acme);
+});
+
+test("a relation can point at Notes, named by their title, and a Note is found by search; deleting the Note takes it off the record", async () => {
+  const brief = await addField("organizations", { label: "Brief", target: "notes" });
+  const prep = await create("notes", { title: "Prep questions", reminder: { at: "2026-12-03T09:30:00.000Z", timed: true, repeat: "never", days: [], anchor: null } });
+  const acme = await create("organizations", { name: "Acme", [brief]: prep.id });
+
+  expect(acme.related).toEqual({ [prep.id]: { id: prep.id, title: "Prep questions", oneLine: "Prep questions" } });
+  const searched = (await inject("GET", "/api/search?types=notes&q=prep")).json();
+  expect(searched.map((hit: { record: EntityRecord }) => hit.record.id)).toEqual([prep.id]);
+
+  expect((await inject("DELETE", `/api/entities/notes/${prep.id}`, {})).statusCode).toBe(200);
+  expect((await get("organizations", acme.id)).values[brief]).toBeNull();
 });
 
 test("a record with no relation values reads as empty and has no related", async () => {

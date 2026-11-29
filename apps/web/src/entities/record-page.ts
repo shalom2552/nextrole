@@ -5,6 +5,8 @@ interface RecordPageFields {
   facts: FieldDefinition[];
   switches: FieldDefinition[];
   notes: FieldDefinition | null;
+  tint: FieldDefinition | null;
+  fieldCards: FieldDefinition[];
   card: FieldDefinition[];
 }
 
@@ -14,13 +16,15 @@ export function recordPageFields(type: EntityType): RecordPageFields {
     if (!field) throw new Error(`${type.slug} has no field ${key}.`);
     return field;
   };
-  const { facts, switches = [], hidden = [], notes } = type.recordPage;
-  const placed = new Set<string>([type.titleField, ...facts, ...switches, ...hidden, ...(notes ? [notes] : [])]);
+  const { facts, switches = [], hidden = [], notes, notesTint, fieldCards = [] } = type.recordPage;
+  const placed = new Set<string>([type.titleField, ...facts, ...switches, ...hidden, ...fieldCards, ...(notes ? [notes] : [])]);
   return {
     name: byKey(type.titleField),
     facts: facts.map(byKey),
     switches: switches.map(byKey),
     notes: notes ? byKey(notes) : null,
+    tint: notes && notesTint ? byKey(notesTint) : null,
+    fieldCards: fieldCards.map(byKey),
     card: type.fields.filter((field) => !placed.has(field.key)),
   };
 }

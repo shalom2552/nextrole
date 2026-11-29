@@ -60,8 +60,8 @@ function TypeSection({ type }: { type: EntityType }) {
 const typeLinks = entityTypes.map((type) => ({ label: type.labels.title.many, to: fieldsPagePath(type.slug) }));
 
 export const fieldsSections: readonly FieldsSection[] = [
-  { slug: stagesSlug, label: text.sections.stages, icon: KanbanSquare, content: () => <StagesSection /> },
   { slug: listsSlug, label: text.sections.lists, icon: ListIcon, content: () => <ListsIndex /> },
+  { slug: stagesSlug, label: text.sections.stages, icon: KanbanSquare, content: () => <StagesSection /> },
   { slug: colorsSlug, label: text.sections.colors, icon: PaletteIcon, content: () => <ColorsSection /> },
   { slug: builtInSlug, label: text.sections.builtIn, icon: LockIcon, content: () => <FixedListsSection /> },
 ];

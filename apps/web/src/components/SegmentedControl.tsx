@@ -135,7 +135,7 @@ export function SegmentedToggles<V extends string>({ id, label, options, value, 
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       data-slot="segmented-control"
-      className={cn(segmentedTrack, "align-top")}
+      className={cn(segmentedTrack, "flex w-full")}
     >
       {options.map((option) => (
         <Tooltip key={option.value}>
@@ -143,7 +143,7 @@ export function SegmentedToggles<V extends string>({ id, label, options, value, 
             value={option.value}
             aria-label={option.label}
             data-slot="segmented-choice"
-            className={cn(segmentedChoice, "data-[state=on]:bg-segment-thumb data-[state=on]:text-foreground data-[state=on]:shadow-segment-thumb")}
+            className={cn(segmentedChoice, "flex-1 basis-0 max-md:min-w-0 data-[state=on]:bg-segment-thumb data-[state=on]:text-foreground data-[state=on]:shadow-segment-thumb")}
             asChild
           >
             <TooltipTrigger>{option.short}</TooltipTrigger>

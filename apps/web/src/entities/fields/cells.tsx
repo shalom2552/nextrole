@@ -1,10 +1,11 @@
-import { copy, type DayTime, dayOf, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readDayTime, readFollowUp, type RelatedRecord, salaryText } from "@nextrole/shared";
+import { copy, type DayTime, dayOf, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, isDoneReminder, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readDayTime, readFollowUp, type RelatedRecord, salaryText } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { type LoadingQuery, loadFailure } from "../../api/query-client";
 import { HiddenNames, OverflowList } from "../../components/OverflowList";
+import { whenTones } from "../../components/when-tone";
 import { FixedValueMark, fixedListMarks } from "../../fixed-lists/marks";
 import { useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
@@ -76,7 +77,8 @@ export function dayTimeText(value: unknown, today?: string): string | null {
   return when && dayTimeWhen(when, today);
 }
 
-export function DayTimeCell({ value }: FieldCellProps<"dayTime">) {
+export function ReminderCell({ value, values }: FieldCellProps<"reminder">) {
+  if (values && isDoneReminder(values)) return <span className={whenTones.done}>{copy.records.notes.doneMark}</span>;
   const shown = dayTimeText(value);
   return shown && <span title={shown}>{shown}</span>;
 }
