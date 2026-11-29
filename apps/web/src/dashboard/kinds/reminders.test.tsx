@@ -319,6 +319,45 @@ test("focus on a leaving row's Done moves to Done on the next row, else the prev
   expect(document.activeElement).toBe(box.querySelector("[data-slot=widget-body]"));
 });
 
+test("after Undo brings a row back with focus on its Done, the toasts closing move focus nowhere and an open menu stays open", async () => {
+  vi.useFakeTimers({ now, toFake: ["Date", "setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  let undone = false;
+  renderWidgets(three(), [widget(1)], (url) => (undone ? new Promise<void>((settle) => setTimeout(settle, 300)).then(() => api.fetch(url)) : undefined));
+  const served = globalThis.fetch;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (!/^\/api\/changes\/.+\/undo$/.test(url)) return served(url, init);
+      undone = true;
+      api.records.notes = (api.records.notes ?? []).map((record) => (record.id === testId(2) ? { ...record, values: { ...record.values, state: "open" } } : record));
+      return Response.json({ undone: { id: "change-1", label: notes.markDone.done("Pay rent") } });
+    }),
+  );
+  const box = await region();
+  await within(box).findByText("Send thank-you notes");
+
+  act(() => doneButton(box, "Pay rent").focus());
+  fireEvent.click(doneButton(box, "Pay rent"));
+  await waitFor(() => expect(document.activeElement).toBe(doneButton(box, "Send thank-you notes")));
+  const toast = (await screen.findByText(notes.markDone.done("Pay rent"))).closest("li") as HTMLElement;
+  const undo = within(toast).getByRole("button", { name: copy.common.undo });
+  act(() => undo.focus());
+  fireEvent.click(undo);
+
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Update CV", "Pay rent", "Send thank-you notes"]));
+  await waitFor(() => expect(document.activeElement).toBe(doneButton(box, "Pay rent")));
+  fireEvent.click(pushButton(box, "Update CV"));
+  const menu = await dayMenu("Update CV");
+  await act(() => vi.advanceTimersByTimeAsync(4000));
+
+  expect(screen.queryByText(copy.changes.undo.undoneToast(notes.markDone.done("Pay rent")))).toBeNull();
+  expect(menu.isConnected).toBe(true);
+  fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+  await waitFor(() => expect(menu.isConnected).toBe(false));
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(document.activeElement).toBe(pushButton(box, "Update CV"));
+});
+
 test("a failed Done puts the row back where it was, with focus back on its Done, and says what failed once", async () => {
   renderWidgets(three(), [widget(1)], undefined, () => Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
   const box = await region();

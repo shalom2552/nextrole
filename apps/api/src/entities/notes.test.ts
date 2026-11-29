@@ -90,6 +90,20 @@ test("create, edit, Done and delete are each one change, and undo takes each bac
   expect((await request("GET", `/api/entities/notes/${note.id}`)).statusCode).toBe(404);
 });
 
+test("Done and Not Done are labeled as the user did them, so their undo never names State", async () => {
+  const note = await create("notes", { title: "Update CV", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false } });
+  const done = await request("PATCH", `/api/entities/notes/${note.id}`, { state: "done" });
+  expect(done.json().change.label).toBe(copy.records.notes.markDone.done("Update CV"));
+  const undone = await request("POST", `/api/changes/${done.json().change.id}/undo`, {});
+  expect(undone.json().undone.label).toBe(copy.records.notes.markDone.done("Update CV"));
+
+  await request("PATCH", `/api/entities/notes/${note.id}`, { state: "done" });
+  const reopened = await request("PATCH", `/api/entities/notes/${note.id}`, { state: "open" });
+  expect(reopened.json().change.label).toBe(copy.records.notes.markNotDone.done("Update CV"));
+  expect(copy.records.notes.markNotDone.done("Update CV")).toBe("Reminder “Update CV” marked not done");
+  expect(copy.records.notes.markDone.done("Update CV")).toBe("Reminder “Update CV” marked done");
+});
+
 test("setting Repeat writes State Open in the same change, so a stored Done cannot come back with Never, and undo restores both", async () => {
   const note = await create("notes", { title: "Weekly review", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false }, state: "done" });
   const before = await changeCount();

@@ -19,6 +19,7 @@ import { StageHistorySection } from "../applications/StageHistorySection";
 import { InteractionsSection } from "../interactions/InteractionsSection";
 import { LinksSection } from "../links/LinksSection";
 import { EditedLine } from "../notes/EditedLine";
+import { DateWords } from "../notes/WhenText";
 import { MarkDoneButton } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
 import { markableNote, useNoteMenu } from "../notes/use-mark-done";
@@ -35,6 +36,7 @@ interface WebEntityPart {
   icon: LucideIcon;
   list?: () => ReactElement;
   action?: Related;
+  factsAfter?: Related;
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
@@ -82,6 +84,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
       const note = markableNote(record);
       return note && <MarkDoneButton note={note} place="header" />;
     },
+    factsAfter: (record) => <DateWords values={record.values} />,
     cards: (record) => <EditedLine record={record} />,
     useMenu: useNoteMenu,
   },

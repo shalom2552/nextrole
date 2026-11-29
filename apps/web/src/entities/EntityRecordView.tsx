@@ -36,6 +36,7 @@ interface EntityRecordViewProps {
   namePlaceholder?: string;
   related?: ReactNode;
   headerAction?: ReactNode;
+  factsAfter?: ReactNode;
   recordId?: string;
   current?: boolean;
   relatedRecords?: EntityRecord["related"];
@@ -119,6 +120,7 @@ export function EntityRecordView({
   namePlaceholder,
   related,
   headerAction,
+  factsAfter,
   recordId,
   current,
   relatedRecords,
@@ -218,7 +220,14 @@ export function EntityRecordView({
         icon={icon}
         initials={showsInitials(type) && typeof values[name.key] === "string" ? initials(values[name.key] as string) || undefined : undefined}
         name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
-        facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
+        facts={
+          shownFacts.length > 0 ? (
+            <>
+              {shownFacts.map((field) => fact(field))}
+              {factsAfter}
+            </>
+          ) : undefined
+        }
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} />}
         switches={!beside && switchRow}

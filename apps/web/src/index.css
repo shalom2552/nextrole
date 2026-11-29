@@ -1109,6 +1109,19 @@
 [data-slot="record-facts"] [data-slot="date-input"] > input {
     padding-inline-end: var(--date-end);
 }
+[data-slot="record-facts"] [data-slot="date-input"]:has(> [data-slot="date-words"]) {
+    display: inline-grid;
+}
+[data-slot="record-facts"] [data-slot="date-input"]:has(> [data-slot="date-words"]) > :is(input, [data-slot="date-words"]) {
+    grid-area: 1 / 1;
+}
+[data-slot="record-facts"] [data-slot="date-input"] > [data-slot="date-words"] {
+    position: static;
+}
+[data-slot="record-facts"] [data-slot="date-input"]:has(> [data-slot="date-words"]) > input {
+    width: 0;
+    min-width: calc(100% + 2 * (var(--spacing-fact-x) + var(--spacing-hairline)));
+}
 @variant max-md {
     [data-slot="record-switches"] [data-slot="segmented-control"] {
         display: flex;
@@ -2363,6 +2376,9 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
 }
 
 @layer components {
+  :is(.text-page-title, .text-row-title, .text-record-title, .text-section-title, [data-widget-title], [data-slot="record-name"] :is([data-slot="input"], [data-slot="line-input"])) {
+    font-variant-numeric: normal;
+  }
   [data-sonner-toast][data-type="success"] [data-icon] {
     color: var(--success);
   }

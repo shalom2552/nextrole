@@ -245,16 +245,17 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
       onLeave?.();
     },
   };
-  const words = inPlace && !focused && shown !== "" && !invalid ? (field.time ? formatInstant(String(value)) : formatDay(shown)) : null;
+  const text = inPlace && shown !== "" && !invalid ? (field.time ? formatInstant(String(value)) : formatDay(shown)) : null;
+  const words = focused ? null : text;
   function clear() {
     void (onCommit ?? onChange)(null);
     input.current?.focus();
   }
   return (
     <DateBox clearable={!required} worded={words !== null}>
-      {words !== null && (
-        <span data-slot="date-words" data-date-words="" aria-hidden className="pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate">
-          {words}
+      {text !== null && (
+        <span data-slot="date-words" data-date-words="" aria-hidden className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", focused && "invisible")}>
+          {text}
         </span>
       )}
       {field.time ? (
@@ -307,7 +308,8 @@ function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, o
   const timeLabel = copy.fields.dayTime.timeLabel(field.label);
   const onDay = (next: unknown): DayTime | null => (typeof next === "string" ? { at: placed(next, time), timed: time !== null } : null);
   const onTime = (next: string | null): DayTime | null => (value && day ? { at: placed(day, next), timed: next !== null } : null);
-  const timeWords = timeFocused ? null : time === null ? copy.records.fields.timePlaceholder : inPlace && value ? formatTime(value.at) : null;
+  const timeText = time === null ? copy.records.fields.timePlaceholder : inPlace && value ? formatTime(value.at) : null;
+  const timeWords = timeFocused ? null : timeText;
 
   function clearTime() {
     void (onCommit ?? onChange)(onTime(null));
@@ -338,14 +340,14 @@ function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, o
       />
       {value && day && (
         <DateBox time clearable worded={timeWords !== null}>
-          {timeWords !== null && (
+          {timeText !== null && (
             <span
               data-slot="date-words"
               data-date-words=""
               aria-hidden
-              className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", time === null && "text-faint")}
+              className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", time === null && "text-faint", timeFocused && "invisible")}
             >
-              {timeWords}
+              {timeText}
             </span>
           )}
           <Input

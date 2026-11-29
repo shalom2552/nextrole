@@ -144,7 +144,8 @@ function ToastButton({ label, onPress }: { label: string; onPress: () => void })
       variant="outline"
       size="sm"
       className="ms-buttons shrink-0"
-      onClick={() => {
+      onClick={(event) => {
+        event.currentTarget.blur();
         toast.dismiss();
         onPress();
       }}

@@ -35,12 +35,13 @@ const overdue = note(3, { at: at(27), timed: false });
 const later = note(4, { at: at(29, 15), timed: true });
 const ahead = note(5, { at: at(30), timed: false });
 
-test("All lists the newest made first and done Reminders after the rest, so no edit moves a card", () => {
+test("All lists the newest made first, a done Reminder in its place, so no edit moves a card", () => {
   const made = (record: EntityRecord, day: number, edited: number) => ({ ...record, createdAt: at(day), updatedAt: at(edited) });
   const first = made(plain, 1, 28);
   const second = made(overdue, 2, 3);
   const third = made(later, 3, 4);
-  expect(segmentNotes([first, made(done, 9, 29), third, second], "all").map((record) => record.id)).toEqual([third.id, second.id, first.id, done.id]);
+  const doneMade = made(done, 9, 29);
+  expect(segmentNotes([first, doneMade, third, second], "all").map((record) => record.id)).toEqual([doneMade.id, third.id, second.id, first.id]);
 });
 
 test("Reminders group into Overdue, Today, Upcoming and Done, leaving out empty groups", () => {

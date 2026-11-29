@@ -66,7 +66,10 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return changeLabel[how](store.type.labels, await store.oneLine(reader, record));
   }
 
-  async function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Named, keys: string[]) {
+  async function editLabel(type: ResolvedEntityType, store: EntityStore, before: EntityRecord, after: Named, values: EntityValues) {
+    const keys = Object.keys(values);
+    const said = type.editLabel?.(values, await store.oneLine(db, after));
+    if (said) return said;
     const field = keys.length === 1 ? type.fields.find((candidate) => candidate.key === keys[0]) : undefined;
     if (!field) return label("edited", store, after);
     const [was, now] = [entityTitle(type, before), entityTitle(type, after)];
@@ -184,7 +187,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const values = parsed.value;
       const written = withImplied(type, values);
       const next = await store.describe(db, { ...record.values, ...written }, type);
-      return journal.record(await editLabel(type, store, record, next, Object.keys(values)), (tx) => store.update(tx, record.id, written));
+      return journal.record(await editLabel(type, store, record, next, values), (tx) => store.update(tx, record.id, written));
     });
 
     app.delete<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {

@@ -51,9 +51,9 @@ async function openNotes(path = "/notes") {
 
 const segment = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
 
-test("All lists every Note newest made first, done Reminders last, as cards with a text preview and the reminder line", async () => {
+test("All lists every Note newest made first, a done Reminder in its place, as cards with a text preview and the reminder line", async () => {
   await openNotes();
-  expect(cardTitles()).toEqual(["Weekly review", "Renew the domain", "Update CV", "Ideas", "Book a mock interview"]);
+  expect(cardTitles()).toEqual(["Book a mock interview", "Weekly review", "Renew the domain", "Update CV", "Ideas"]);
   expect(within(cardOf("Ideas")).getByText("Ship the CLI first")).toBeDefined();
   expect(within(cardOf("Ideas")).getByText("Ship the CLI first").className).toContain("normal-nums");
   expect(within(cardOf("Update CV")).getByText(copy.app.notifications.followUpDue.overdue(3))).toBeDefined();
@@ -156,8 +156,18 @@ test("Done on a repeating Reminder in All leaves its card where it was, with foc
   fireEvent.click(done());
   await screen.findByText(words.markDone.done("Weekly review"));
   await waitFor(() => expect(cardOf("Weekly review").querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("ahead"));
-  expect(cardTitles()).toEqual(["Weekly review", "Renew the domain", "Update CV", "Ideas", "Book a mock interview"]);
+  expect(cardTitles()).toEqual(["Book a mock interview", "Weekly review", "Renew the domain", "Update CV", "Ideas"]);
   expect(document.activeElement).toBe(done());
+});
+
+test("Done on a one-time Reminder in All keeps its card in place, drawn as done, with focus on its More", async () => {
+  await openNotes();
+  const done = within(cardOf("Update CV")).getByRole("button", { name: words.markDone.label("Update CV") });
+  act(() => done.focus());
+  fireEvent.click(done);
+  await waitFor(() => expect(within(cardOf("Update CV")).queryByText(words.doneMark)).not.toBeNull());
+  expect(cardTitles()).toEqual(["Book a mock interview", "Weekly review", "Renew the domain", "Update CV", "Ideas"]);
+  await waitFor(() => expect(document.activeElement).toBe(moreOf("Update CV")));
 });
 
 test("a segment change keeps the searched and sorted Notes and only cuts them again", async () => {
@@ -222,6 +232,32 @@ test("a Note's page offers Mark as Done in its header while open and dated, and 
   expect(api.fetch).not.toHaveBeenCalledWith(expect.stringMatching(/^\/api\/mentions/), expect.anything());
 });
 
+const headerWhen = () => document.querySelector("[data-slot=record-facts] [data-slot=note-when]");
+
+test("a Note's header says what its card says beside the date: overdue in the overdue tone, a repeat, and Done once done", async () => {
+  await openAddress(`/notes/${cv.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Update CV" });
+  await waitFor(() => expect(headerWhen()?.textContent).toBe(copy.app.notifications.followUpDue.overdue(3)));
+  expect(headerWhen()?.getAttribute("data-tone")).toBe("overdue");
+  fireEvent.click(screen.getByRole("button", { name: words.markDone.tooltip }));
+  await waitFor(() => expect(headerWhen()?.textContent).toBe(words.doneMark));
+  expect(headerWhen()?.getAttribute("data-tone")).toBe("done");
+
+  await openAddress(`/notes/${weekly.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Weekly review" });
+  await waitFor(() => expect(headerWhen()?.textContent).toBe([copy.app.notifications.followUpDue.overdue(1), words.repeats("weekly")].join(copy.common.separator)));
+});
+
+test("a Reminder ahead has no words beside its date unless it repeats, and a Note with no date has none", async () => {
+  await openAddress(`/notes/${domain.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Renew the domain" });
+  expect(headerWhen()).toBeNull();
+
+  await openAddress(`/notes/${ideas.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Ideas" });
+  expect(headerWhen()).toBeNull();
+});
+
 test("a new date on a done Note shows it open again at once, as the api writes", async () => {
   await openAddress(`/notes/${booked.id}`);
   await screen.findByRole("heading", { level: 1, name: "Book a mock interview" });
@@ -270,6 +306,15 @@ test("a Note's page says when it was edited, with the exact time and when it was
   expect(document.querySelector("[data-slot=note-edited]")).toBeNull();
 });
 
+test("a Note never edited says when it was made instead", async () => {
+  await openAddress(`/notes/${cv.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Update CV" });
+  const line = await waitFor(() => document.querySelector("[data-slot=note-edited]") as HTMLElement);
+  expect(line.textContent).toContain(words.created(""));
+  expect(line.textContent).not.toContain(words.edited(""));
+  expect(line.getAttribute("title")).not.toContain(words.edited(""));
+});
+
 const moreOf = (title: string) => within(cardOf(title)).getByRole("button", { name: words.more(title) });
 
 test("deleting the only Note hands focus to the empty state's New Note", async () => {
@@ -281,6 +326,34 @@ test("deleting the only Note hands focus to the empty state's New Note", async (
   expect(await screen.findByText(words.empty.all.title)).toBeDefined();
   const emptyState = screen.getByText(words.empty.all.title).closest("div")?.parentElement as HTMLElement;
   await waitFor(() => expect(document.activeElement).toBe(within(emptyState).getByRole("link", { name: copy.records.page.new(copy.terms.note) })));
+});
+
+function answerUndo(restore: () => void) {
+  const served = api.fetch.getMockImplementation();
+  api.fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (init?.method !== "POST" || !/^\/api\/changes\/.+\/undo$/.test(url)) return served?.(url, init) as Promise<Response>;
+    restore();
+    return Response.json({ undone: { id: "change-undone", label: copy.changes.deleted(copy.terms.note, "Renew the domain") } });
+  });
+}
+
+test("Delete from a card's More hands focus to the next card's More, and its toast's Undo brings the card back with focus on its More", async () => {
+  await openNotes();
+  answerUndo(() => {
+    api.records.notes = [...(api.records.notes ?? []), structuredClone(domain)];
+  });
+  act(() => moreOf("Renew the domain").focus());
+  fireEvent.pointerDown(moreOf("Renew the domain"), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) }));
+  await waitFor(() => expect(cardTitles()).not.toContain("Renew the domain"));
+  await waitFor(() => expect(document.activeElement).toBe(moreOf("Update CV")));
+
+  const toast = toastOf(await screen.findByText(copy.changes.deleted(copy.terms.note, "Renew the domain")));
+  const undo = within(toast).getByRole("button", { name: copy.common.undo });
+  act(() => undo.focus());
+  fireEvent.click(undo);
+  await waitFor(() => expect(cardTitles()).toContain("Renew the domain"));
+  await waitFor(() => expect(document.activeElement).toBe(moreOf("Renew the domain")));
 });
 
 test("focus moved elsewhere while Done is on its way drops the hand-off, so a later change pulls nothing", async () => {

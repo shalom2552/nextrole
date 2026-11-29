@@ -106,6 +106,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   atLeastOne?: AtLeastOne<NoInfer<Key>>;
   derived?: Readonly<Partial<Record<NoInfer<Key>, Derive>>>;
   implies?: (written: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>;
+  editLabel?: (written: Readonly<Record<string, unknown>>, name: string) => string | undefined;
 }
 
 export function defineEntityType<const Slug extends string, const Key extends string>(

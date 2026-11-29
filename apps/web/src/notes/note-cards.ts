@@ -38,7 +38,7 @@ const doneLast = (records: readonly EntityRecord[]) => [...records.filter((recor
 const newestMade = (a: EntityRecord, b: EntityRecord) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
 
 export function segmentNotes(records: readonly EntityRecord[], segment: NoteSegment): readonly EntityRecord[] {
-  if (segment === "all") return doneLast(records.toSorted(newestMade));
+  if (segment === "all") return records.toSorted(newestMade);
   if (segment === "done") return records.filter((record) => isDoneReminder(record.values));
   return doneLast(records.filter((record) => isDated(record.values)).toSorted((a, b) => reminderAt(a) - reminderAt(b)));
 }
@@ -93,6 +93,12 @@ export function openLine(reminder: DayTime, today: string, now: Date): WhenLine 
   const { at, timed } = reminder;
   if (Date.parse(at) > now.getTime()) return { tone: "ahead", text: dayTimeText(reminder, today) ?? "" };
   return { tone: dueTone(at, today), text: timed && daysSince(at, today) === 0 ? copy.app.notifications.followUpDue.dueTodayAt(formatTime(at)) : dueWords(at, today) };
+}
+
+export function besideDate(values: EntityValues, today: string, now: Date): WhenLine | null {
+  const line = whenLine(values, today, now);
+  if (line?.tone !== "ahead") return line;
+  return isRepeating(values) ? { tone: "ahead", text: words.repeats(values.repeat as Repeat) } : null;
 }
 
 export function whenLine(values: EntityValues, today: string, now: Date): WhenLine | null {

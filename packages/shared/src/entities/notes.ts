@@ -26,6 +26,13 @@ function implied(values: Values): Values {
   return setsRepeat(values) || redated ? { state: open } : {};
 }
 
+function editLabel(written: Values, name: string): string | undefined {
+  if (Object.keys(written).length !== 1) return undefined;
+  if (written.state === done) return words.markDone.done(name);
+  if (written.state === open) return words.markNotDone.done(name);
+  return undefined;
+}
+
 export const noteType = defineEntityType({
   slug: "notes",
   labels: terms.note,
@@ -48,4 +55,5 @@ export const noteType = defineEntityType({
   capabilities: { taggable: false, linkable: false, inNav: true },
   list: { sort: { field: updatedKey, direction: "desc" } },
   implies: implied,
+  editLabel,
 });

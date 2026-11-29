@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { focusLost } from "@/lib/focus-lost";
+import { focusLost, focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 
 export function nearestTarget(keys: readonly string[], index: number, targetOf: (key: string) => HTMLElement | null | undefined): { key: string; target: HTMLElement } | undefined {
   for (const key of [keys[index], keys[index - 1]]) {
@@ -15,6 +15,12 @@ interface Handoff {
   action: string | undefined;
 }
 
+interface Away {
+  key: string;
+  action: string | undefined;
+  to: Element | null;
+}
+
 interface FocusHandoffOptions {
   keys: readonly string[];
   itemOf: (key: string) => Element | null | undefined;
@@ -22,8 +28,11 @@ interface FocusHandoffOptions {
   fallback: () => HTMLElement | null | undefined;
 }
 
+const onToast = (target: EventTarget | null) => target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
+
 export function useFocusHandoff(options: FocusHandoffOptions) {
   const pending = useRef<Handoff | null>(null);
+  const away = useRef<Away | null>(null);
   const latest = useRef(options);
   latest.current = options;
 
@@ -31,31 +40,48 @@ export function useFocusHandoff(options: FocusHandoffOptions) {
     const forget = (event: FocusEvent) => {
       const hand = pending.current;
       if (hand && !(event.target instanceof Node && latest.current.itemOf(hand.key)?.contains(event.target))) pending.current = null;
+      if (away.current && event.target !== away.current.to && !onToast(event.target)) away.current = null;
     };
     document.addEventListener("focusin", forget);
     return () => document.removeEventListener("focusin", forget);
   }, []);
 
   useLayoutEffect(() => {
+    const { keys, itemOf, targetIn, fallback } = latest.current;
+    const back = away.current;
+    const returned = back && itemOf(back.key);
+    if (back && returned) {
+      away.current = null;
+      const target = targetIn(returned, back.action);
+      if (target && (focusLostOrOnToast() || document.activeElement === back.to)) focusPastToast(target);
+    }
     const hand = pending.current;
     if (!hand) return;
-    const { keys, itemOf, targetIn, fallback } = latest.current;
+    const item = itemOf(hand.key);
     if (!focusLost()) {
-      if (!itemOf(hand.key)?.contains(document.activeElement)) pending.current = null;
+      if (!item?.contains(document.activeElement)) pending.current = null;
       return;
     }
-    pending.current = null;
     const near = nearestTarget(keys, hand.index, (key) => {
-      const item = itemOf(key);
-      return item && targetIn(item, hand.action);
+      const other = itemOf(key);
+      return other && targetIn(other, hand.action);
     });
-    (near?.target ?? fallback())?.focus();
+    const to = near?.target ?? fallback();
+    if (!item) {
+      pending.current = null;
+      away.current = { key: hand.key, action: hand.action, to: to ?? null };
+    }
+    to?.focus();
   });
 
   return useMemo(
     () => ({
       hand: (key: string, action?: string) => {
-        pending.current = { key, index: latest.current.keys.indexOf(key), action };
+        const { keys, itemOf, targetIn } = latest.current;
+        pending.current = { key, index: keys.indexOf(key), action };
+        away.current = null;
+        const item = itemOf(key);
+        if (item && focusLost()) targetIn(item, action)?.focus();
       },
       cancel: () => {
         pending.current = null;
