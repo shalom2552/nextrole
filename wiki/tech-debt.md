@@ -23,7 +23,10 @@ _Cap: 60 lines._
 - **Journal labels can name a stale value**: most routes build the label before their locks.
 - **Two tabs overwrite each other** on a save of a whole value (notes, an option list). Fix: a version check.
 - **`ColumnKeyboardSensor` empties dnd-kit's internal `scrollableAncestors`**: an upgrade can break board keyboard moves.
-- **Scripts hard-code the record types**: `TYPES` in `scripts/ui-check.mjs` and lists in `scripts/perf/`.
+- **Scripts hard-code the record types**: `TYPES`, `NO_BOARD` and a `notes` branch (`dueNoteId`) in `scripts/ui-check.mjs`, and lists in `scripts/perf/`.
+- **One record read per mention**: `MentionView` reads each mentioned record (`useEntity`), so a Note or notes box with many mentions costs that many requests on its page and on `/`. Fix: a batch names route.
+- **Settings read twice on `/`, Roles twice on a Note's page**: a second hook mounts after the first answer and refetches (`staleTime` 0, gotchas-web "TanStack"). Fix: `refetchOnMount: false` or a `staleTime` on those reads.
+- **Seed day-only dates are UTC midnight** (`dayStart`, `apps/api/src/seed/seed.ts`): west of UTC a "today" Follow-Up or Reminder reads as the evening before. The seed runs in the api container, which has no user zone; the fix needs one (fixed, or a stored setting).
 - **The New page drafts "now" from the browser's clock**, so a fast clock saves a planned Interaction (`useDraftStart`).
 - **A filter's choice list is not windowed** (`PickerList`): about 1,800 records take 3 s a pick on a phone. Fix: window it (`useListWindow`) under cmdk.
 - **A date box's kind lives in its draft text** (`-n`, `+n`, `kindOf`). Fix: a `{ kind, text }` draft (`DateFilter.tsx`).

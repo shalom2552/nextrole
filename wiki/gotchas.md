@@ -9,6 +9,7 @@ Traps in the api, the database, shared code and tooling, and why code there that
 - A tsconfig `paths` entry for an installed package fails in the dev server: use `resolve.alias` in `apps/web/vite.config.ts`.
 - A new `@tiptap/*` package must pin `@tiptap/core`'s exact version, or it nests a second core.
 - The speed harness runs its api without `--use-aliases` and its web on own volumes, or it takes over the dev web (`perf.sh`).
+- The scroll probe swipes the descendant with most room to scroll, so a Widget's inner scroller can win: a page scroll must ask for the page (`wholePage`, `scripts/perf/web.mjs`).
 - The speed seed ends with `VACUUM ANALYZE`: without planner statistics, timings are quietly wrong.
 - The harness's `reset` ages journal timestamps by a minute, so undo and expiry behave on the first measured write.
 - Vite's watcher in `web-dev` twice missed an edit made by `sed -i` or a script: `touch` the file to reload (as of 2026-11-29).
@@ -32,6 +33,7 @@ Traps in the api, the database, shared code and tooling, and why code there that
 - The journal trigger costs batch size times change size, so undo shrinks its batch as a change grows (`rowsPerWrite`).
 - An option move sees only plain unique column sets: a partial or expression unique index breaks it (`uniqueKeys`).
 - `notification_states` rows outlive their Notification for a while (`keptForMs` in `apps/api/src/notifications/store.ts`): one can stop deriving briefly and return with the same cause.
+- State is keyed by the draft's full `key`, so renaming a kind's key prefix shows its read and dismissed ones afresh; old rows go after `keptForMs`.
 
 ## Locks
 
@@ -43,6 +45,7 @@ Traps in the api, the database, shared code and tooling, and why code there that
 - Editors write only what `readsAsFilter` accepts: `readListSetting` drops a refused filter silently.
 - `resolveFilterDay` uses `setUTCFullYear`: `Date.UTC` maps years 0 to 99 to the 1900s.
 - `new Date("YYYY-MM-DD")` is UTC midnight, the day before west of UTC: a local day comes from `dayOf`.
-- A day-only Follow-Up is local midnight where it was set, so its due test is right only in that zone.
+- A day-only Follow-Up or Reminder (`followUp`, `dayTime`) is local midnight where it was set, so its due test is right only in that zone.
+- `lists/fields.ts` importing an entity file is a Biome import cycle: leaf constants such as `updatedKey` live in `lists/keys.ts`.
 - The search text cache is keyed by `context.options` and fields too, since option names live outside the record (`haystacks`).
 - Rich-text search text comes from walking the stored JSON: a ProseMirror node per record is too slow (`docText`).

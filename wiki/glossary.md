@@ -13,6 +13,9 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Applied**: when an Application was applied, read from Stage history (decisions D77). Not the Stage of that name.
 **Waiting**: who acts next on an Application or Contact, derived (decisions D16, D81). _Avoid_: Ball in court.
 **Follow-Up**: a date, with optional time and note, on an Application or Contact. _Avoid_: Reminder, Snooze, Task.
+**Note**: the user's own note on the Notes page: a title and text with @ mentions, on no record (decisions D88). Not a record's notes box. _Avoid_: Document, Memo, Page.
+**Reminder**: a Note with a date, an optional time and Repeat; due, it shows in the Notifications inbox and can be marked Done (decisions D88). Not a Follow-Up. _Avoid_: Follow-Up, Task, Alert.
+**Sticky Note**: the Dashboard Widget that shows one Note and edits it in place (decisions-dashboard D89). _Avoid_: Note Widget, Memo.
 **Quiet**: Waiting on Them past Quiet After days, with no Follow-Up and no planned Interaction. _Avoid_: Ghosted (a `lost` Stage).
 **Thread**: the run of Interactions behind a record's Waiting. A Contact and an Application on one latest Interaction are one Thread, one row in a Widget. _Avoid_: Conversation.
 **Notification**: one line in the inbox saying a record needs the user, derived on each read (decisions-dashboard D82). Only its read and dismissed state is stored. _Avoid_: Alert.

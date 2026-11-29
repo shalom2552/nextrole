@@ -13,7 +13,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 ## Feedback
 
-- Undo in a toast only where a change destroys something; Ctrl+Z undoes any change. (user)
+- Undo in a toast where a change destroys something or makes the row leave the screen; Ctrl+Z undoes any change. (user)
 - Act at once and offer Undo. Confirm only before a loss Undo cannot restore or the user cannot see coming. (user)
 - Errors show at the field; the client checks only what the server cannot. (user)
 - Toasts sit at the bottom center of the window, not of the main panel. (user)

@@ -14,13 +14,13 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Radix closes a popover on the `document` click, after the page's handlers ran: `useOutsidePressOnlyCloses` swallows that click.
 - Radix modals set `pointer-events: none` on `body`: a toast over a sheet needs `pointer-events-auto`.
 - Radix closes on Escape from a `document` capture listener, so `SubViews` goes back a view from a `window` one.
-- A `SubViews` sheet shows its list again while it closes (history unwinds through `useBackCloses`), so a quick second tap picks a list item: `FollowUpDayMenu` takes the first pick only.
+- A `SubViews` sheet shows its list again while it closes (history unwinds through `useBackCloses`), so a quick second tap picks a list item: `DayMenu` takes the first pick only.
 - Dashboard edit mode's Escape listens in `window` capture, before Radix, so it still sees an open menu and leaves it alone (`useEscapeLeaves`).
-- Sonner refocuses what had focus before the toaster when focus leaves it, so focus moved off a toast's Undo needs a second try (`focusPastToast`).
+- Sonner refocuses what had focus before the toaster when focus leaves it, so focus moved off a toast's Undo needs a second try (`focusPastToast`); a toast button removed while focused fires no blur, so Sonner refocuses later when the toaster empties: `ToastButton` blurs itself on press.
 - Radix Tabs switches on mousedown, which fights pressing the current tab for its menu: view tabs are hand-built.
 - `SegmentedControl` chooses on arrow keys, so `DateFilter` moves focus to its box only after a pointer pick, or the next arrow leaves the group.
 - cmdk's default filter also matches each row's value, a record id: rows match on their name (`matchesName`).
-- Search hits arrive after the text changes, so cmdk can highlight a gone row: `RelationPicker` controls the highlight.
+- Search hits arrive after the text changes, so cmdk can highlight a gone row: pickers control it with `usePickerHighlight` (RelationPicker, NotePicker).
 - A `@tiptap/suggestion` list mounts at the end of `body` and jumps the page: start it fixed and hidden (`MentionList`).
 - dnd-kit moves a dragged item on both axes whatever the strategy: `verticalOnly` (`SortableRows`).
 - dnd-kit blocks the click after a drag for only 50 ms, so a second drag inside it opens the card link (`Kanban`).

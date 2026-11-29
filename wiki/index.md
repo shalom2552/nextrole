@@ -37,11 +37,11 @@ Read the pages whose "Read when" matches your task, and only those. On long page
 
 - Not checked: on a real phone, date boxes, the date filter sheet under a keyboard, board Rename on iOS, the list toolkit on iOS Safari; the list toolkit with a real screen reader; the native date picker popup in light.
 - Android Chrome bugs parked by the user: pull-to-refresh lost after a dialog closes; a picker sheet's first swipe with the keyboard up.
-- Not built: filtering or grouping by a link with a Role (a Contact's Organizations, an Application's People); a custom field in a record header or phone row.
+- Not built: filtering or grouping by a link with a Role (a Contact's Organizations, an Application's People); a custom field in a record header or phone row; a Note's own second line under Mentioned In (it reads only "Note": `subtitles.ts` cannot word a `dayTime`).
 - Offline, a record not viewed lately does not open (TanStack's default `gcTime` dropped it); `PageError` Retry only resets the error boundary, so a crash caused by cached data repeats; server unreachable, once retries are used up the error stays until Retry, a refocus or another answered read.
-- Creating a record from a picker saves it at once, so cancelling the New page leaves it behind.
-- If #24 makes Interactions linkable, deletes that sweep Interactions must also strip relation values naming them.
+- A picker's New row (a relation's, Choose a Note's) saves the record at once: two undo steps, and cancelling a New page leaves it behind.
+- If #24 makes Interactions linkable, deletes that sweep Interactions must also strip relation values naming them. #33 to decide whether Tasks build on Notes.
 - The Roles list mixes Contact roles (Recruiter) with kinds of job: one list or two?
 - Dashboard: one error per Widget when only data calls fail; the api accepts a second copy of a once-only kind.
-- List search: a reload within 200 ms of the last letter loses those letters (`typeSearch`); a known gap, told to the user.
-- For the user: notes on phone card rows, quotes in the log toast, day counts on Contact cards and the Quiet pill, date shortcuts per field; another device shows its old theme until its settings load.
+- List search: a reload within 200 ms of the last letter loses those letters (`typeSearch`); a known gap, told to the user. A Notes segment switch takes about 210 ms at L on the slow phone profile; cause not found, not the search work (as of 2026-11-29).
+- For the user: notes on phone card rows, quotes in the log toast, day counts on Contact cards and the Quiet pill, date shortcuts per field; another device shows its old theme until its settings load; Undo on Follow-Up Done and It Happened toasts (a Reminder's Done has it); finishing or archiving a Note with no date.
