@@ -1,6 +1,6 @@
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { FoldButton } from "./FoldButton";
 import { SectionDescription } from "./Page";
 import { RowsCard } from "./RowsCard";
 
@@ -20,14 +20,14 @@ export function RowGroup({ title, description, control, foldCount, children }: R
   const fold = foldCount !== undefined;
   if (!title && !control && !description) return <RowsCard>{children}</RowsCard>;
   const Wrapper = title ? "section" : "div";
-  const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
   const heading = title && (
     <h3 id={headingId} className="text-group-title">
       {fold ? (
-        <CollapsibleTrigger ref={trigger} className="-ms-button-x flex items-center gap-group-gap rounded-item px-button-x text-left">
-          {title}
-          <span className="text-count text-faint tabular-nums">{foldCount}</span>
-          <Chevron aria-hidden className="size-icon text-faint" />
+        <CollapsibleTrigger asChild>
+          <FoldButton ref={trigger} open={open}>
+            {title}
+            <span className="text-count text-faint tabular-nums">{foldCount}</span>
+          </FoldButton>
         </CollapsibleTrigger>
       ) : (
         title

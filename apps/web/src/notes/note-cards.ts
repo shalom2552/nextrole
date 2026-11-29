@@ -11,11 +11,13 @@ import {
   formatTime,
   isDated,
   isDoneReminder,
+  isPinned,
   isRepeating,
   type ListContext,
   type ListField,
   type ListState,
   noteText,
+  pinnedFirst,
   readDayTime,
   type Repeat,
 } from "@nextrole/shared";
@@ -23,7 +25,7 @@ import { useMemo } from "react";
 import { dueTone, type WhenTone } from "../components/when-tone";
 import { dayTimeText } from "../entities/fields/cells";
 
-const noteSegments = ["all", "reminders", "done"] as const;
+const noteSegments = ["all", "notes", "reminders"] as const;
 
 export type NoteSegment = (typeof noteSegments)[number];
 
@@ -33,14 +35,17 @@ export const readSegment = (value: unknown): NoteSegment => (noteSegments.includ
 
 const reminderAt = (record: EntityRecord) => Date.parse(readDayTime(record.values.reminder)?.at ?? "");
 
-const doneLast = (records: readonly EntityRecord[]) => [...records.filter((record) => !isDoneReminder(record.values)), ...records.filter((record) => isDoneReminder(record.values))];
 
 const newestMade = (a: EntityRecord, b: EntityRecord) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
 
+const pinnedNewest = (a: EntityRecord, b: EntityRecord) => pinnedFirst(a.values, b.values) || newestMade(a, b);
+
 export function segmentNotes(records: readonly EntityRecord[], segment: NoteSegment): readonly EntityRecord[] {
-  if (segment === "all") return records.toSorted(newestMade);
-  if (segment === "done") return records.filter((record) => isDoneReminder(record.values));
-  return doneLast(records.filter((record) => isDated(record.values)).toSorted((a, b) => reminderAt(a) - reminderAt(b)));
+  if (segment === "all") return records.toSorted(pinnedNewest);
+  if (segment === "notes") return records.filter((record) => !isDated(record.values)).toSorted(pinnedNewest);
+  const dated = records.filter((record) => isDated(record.values));
+  const open = dated.filter((record) => !isDoneReminder(record.values)).toSorted((a, b) => reminderAt(a) - reminderAt(b));
+  return [...open, ...dated.filter((record) => isDoneReminder(record.values))];
 }
 
 interface ListedNotes {
@@ -56,7 +61,11 @@ export function useShownNotes(data: ListedNotes | undefined, state: ListState, t
 
 const reminderGroups = ["overdue", "today", "upcoming", "done"] as const;
 
-export type ReminderGroup = (typeof reminderGroups)[number];
+type ReminderGroup = (typeof reminderGroups)[number];
+
+export type NoteGroup = ReminderGroup | "pinned" | "others";
+
+export type NoteGroups = { group: NoteGroup; notes: EntityRecord[] }[];
 
 function reminderGroup(values: EntityValues, today: string): ReminderGroup {
   if (isDoneReminder(values)) return "done";
@@ -65,13 +74,24 @@ function reminderGroup(values: EntityValues, today: string): ReminderGroup {
   return dayOf(new Date(at)) === today ? "today" : "upcoming";
 }
 
-export function groupReminders(records: readonly EntityRecord[], today: string): { group: ReminderGroup; notes: EntityRecord[] }[] {
+function groupReminders(records: readonly EntityRecord[], today: string): NoteGroups {
   const byGroup = new Map<ReminderGroup, EntityRecord[]>(reminderGroups.map((group) => [group, []]));
   for (const record of records) byGroup.get(reminderGroup(record.values, today))?.push(record);
   return reminderGroups.flatMap((group) => {
     const notes = byGroup.get(group) ?? [];
     return notes.length > 0 ? [{ group, notes }] : [];
   });
+}
+
+function groupPinned(records: readonly EntityRecord[]): NoteGroups | null {
+  const pinned = records.filter((record) => isPinned(record.values));
+  if (pinned.length === 0) return null;
+  const others = records.filter((record) => !isPinned(record.values));
+  return others.length > 0 ? [{ group: "pinned", notes: pinned }, { group: "others", notes: others }] : [{ group: "pinned", notes: pinned }];
+}
+
+export function groupNotes(records: readonly EntityRecord[], segment: NoteSegment, today: string): NoteGroups | null {
+  return segment === "reminders" ? groupReminders(records, today) : groupPinned(records);
 }
 
 const previews = new WeakMap<EntityRecord, string>();

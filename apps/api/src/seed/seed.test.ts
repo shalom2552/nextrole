@@ -131,7 +131,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const { notifications } = (await testApp.app.inject({ url: `/api/notifications?timeZone=${zone}` })).json<{ notifications: { kind: string; record: { type: string; id: string } | null }[] }>();
   const kinds = new Set(notifications.map((notification) => notification.kind));
   for (const kind of ["followUpDue", "reminderDue", "reply", "quiet", "planned"]) expect(kinds.has(kind), kind).toBe(true);
-  type Reminded = { values: { body: unknown; reminder: { at: string; timed: boolean } | null; repeat: string; state: string } };
+  type Reminded = { values: { body: unknown; reminder: { at: string; timed: boolean } | null; repeat: string; state: string; pinned: boolean; color: string | null } };
   const ownNotes = (await testApp.app.inject({ url: "/api/entities/notes" })).json<Reminded[]>().map((record) => record.values);
   const dated = ownNotes.flatMap((values) => (values.reminder ? [{ ...values, at: Date.parse(values.reminder.at), timed: values.reminder.timed }] : []));
   const open = dated.filter((values) => values.state === "open");
@@ -143,6 +143,8 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(open.some((values) => values.repeat === "weekly" && values.at <= Date.now())).toBe(true);
   expect(open.some((values) => values.repeat === "monthly" && values.at > Date.now())).toBe(true);
   expect(dated.some((values) => values.state === "done")).toBe(true);
+  expect(ownNotes.filter((values) => values.pinned)).toHaveLength(2);
+  expect(ownNotes.filter((values) => values.color !== null).length).toBeGreaterThan(1);
   const planned = notifications.find((notification) => notification.kind === "planned");
   const interaction = (await testApp.app.inject({ url: `/api/entities/interactions/${planned?.record?.id}` })).json<{ values: { contacts: string[]; applications: string[] } }>();
   expect(interaction.values.contacts.length).toBeGreaterThan(0);

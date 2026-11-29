@@ -22,11 +22,11 @@ const dayNumber = (day: string) => {
   return utcDay(year, month - 1, date).getTime() / dayMs;
 };
 
-function stepped(day: string, repeat: RepeatStep, times: number): string {
+function stepped(day: string, repeat: RepeatStep, times: number, anchor: number): string {
   const [year, month, date] = partsOf(day);
   if (repeat !== "monthly") return isoDay(utcDay(year, month - 1, date + times * (repeat === "weekly" ? 7 : 1)));
   const last = utcDay(year, month - 1 + times + 1, 0).getUTCDate();
-  return isoDay(utcDay(year, month - 1 + times, Math.min(date, last)));
+  return isoDay(utcDay(year, month - 1 + times, Math.min(anchor, last)));
 }
 
 function firstTimes(day: string, repeat: RepeatStep, today: string): number {
@@ -38,9 +38,19 @@ function firstTimes(day: string, repeat: RepeatStep, today: string): number {
   return Math.max(1, Math.floor((dayNumber(today) - dayNumber(day)) / (repeat === "weekly" ? 7 : 1)) + 1);
 }
 
-export function nextReminder(reminder: DayTime, repeat: RepeatStep, today: string, timeZone: string): DayTime {
+export interface RepeatDone {
+  reminder: DayTime;
+  repeatDay: number | null;
+}
+
+export function nextReminder(reminder: DayTime, repeat: RepeatStep, today: string, timeZone: string, repeatDay: number | null): RepeatDone {
   const [day, clock] = localDateTime(reminder.at, timeZone).split(" ") as [string, string];
+  const anchor = repeat === "monthly" ? (repeatDay ?? partsOf(day)[2]) : 0;
   let times = firstTimes(day, repeat, today);
-  while (stepped(day, repeat, times) <= today) times++;
-  return { at: zonedInstant(stepped(day, repeat, times), reminder.timed ? clock : "00:00", timeZone), timed: reminder.timed };
+  while (stepped(day, repeat, times, anchor) <= today) times++;
+  const next = stepped(day, repeat, times, anchor);
+  return {
+    reminder: { at: zonedInstant(next, reminder.timed ? clock : "00:00", timeZone), timed: reminder.timed },
+    repeatDay: repeat === "monthly" && partsOf(next)[2] !== anchor ? anchor : null,
+  };
 }

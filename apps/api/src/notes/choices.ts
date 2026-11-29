@@ -51,7 +51,7 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
         })
         .from(notes)
         .where(term === "" ? undefined : or(ilike(title, pattern), ilike(text, pattern)))
-        .orderBy(desc(notes.updatedAt), desc(notes.id))
+        .orderBy(desc(notes.pinned as PgColumn), desc(notes.updatedAt), desc(notes.id))
         .limit(asked);
       return {
         notes: rows.map(

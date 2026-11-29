@@ -53,11 +53,11 @@ test("the answer is every open Reminder, the due ones oldest first, then the one
 
   expect(await shown()).toEqual({
     reminders: [
-      { id: rent.id, title: "Pay rent", at: iso(20, 0), timed: false, repeat: "never" },
-      { id: weekly.id, title: "Weekly review", at: iso(22, 0), timed: false, repeat: "weekly" },
-      { id: cv.id, title: "Update CV", at: iso(23, 9), timed: true, repeat: "never" },
-      { id: domain.id, title: "Domain", at: iso(24, 0), timed: false, repeat: "never" },
-      { id: mock.id, title: "Mock interview", at: iso(25, 15), timed: true, repeat: "never" },
+      { id: rent.id, title: "Pay rent", at: iso(20, 0), timed: false, repeat: "never", repeatDay: null },
+      { id: weekly.id, title: "Weekly review", at: iso(22, 0), timed: false, repeat: "weekly", repeatDay: null },
+      { id: cv.id, title: "Update CV", at: iso(23, 9), timed: true, repeat: "never", repeatDay: null },
+      { id: domain.id, title: "Domain", at: iso(24, 0), timed: false, repeat: "never", repeatDay: null },
+      { id: mock.id, title: "Mock interview", at: iso(25, 15), timed: true, repeat: "never", repeatDay: null },
     ],
     total: 5,
   });
@@ -74,6 +74,12 @@ test("Done drops a Reminder, a new date moves it to its place, and undo brings e
 
   for (let n = 0; n < 2; n++) expect((await inject("POST", "/api/changes/undo-latest", {})).statusCode).toBe(200);
   expect(await titles()).toEqual(["Weekly review", "Update CV", "Domain"]);
+});
+
+test("a monthly Reminder answers with the day of the month it keeps, so a Done from anywhere keeps it", async () => {
+  const rent = await note("Pay rent", { at: iso(20, 0), timed: false }, { repeat: "monthly" });
+  expect((await inject("PATCH", `/api/entities/notes/${rent.id}`, { reminder: { at: iso(28, 0), timed: false }, repeatDay: 31 })).statusCode).toBe(200);
+  expect((await shown()).reminders).toEqual([{ id: rent.id, title: "Pay rent", at: iso(28, 0), timed: false, repeat: "monthly", repeatDay: 31 }]);
 });
 
 test("the rows are cut to the largest Show choice across due and ahead ones, and the total counts every open Reminder", async () => {

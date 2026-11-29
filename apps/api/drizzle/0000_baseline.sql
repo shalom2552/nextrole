@@ -210,6 +210,9 @@ CREATE TABLE "notes" (
 	"reminder_timed" boolean,
 	"repeat" text NOT NULL,
 	"state" text NOT NULL,
+	"repeat_day" double precision,
+	"pinned" boolean DEFAULT false NOT NULL,
+	"color_id" uuid,
 	CONSTRAINT "notes_reminder_date" CHECK (("notes"."reminder_at" IS NULL) = ("notes"."reminder_timed" IS NULL)),
 	CONSTRAINT "notes_repeat_known" CHECK ("notes"."repeat" IN ('never', 'daily', 'weekly', 'monthly')),
 	CONSTRAINT "notes_state_known" CHECK ("notes"."state" IN ('open', 'done'))
@@ -394,6 +397,7 @@ ALTER TABLE "interactions_organizations_links" ADD CONSTRAINT "interactions_orga
 ALTER TABLE "interactions_organizations_links" ADD CONSTRAINT "interactions_organizations_links_target_id_organizations_id_fk" FOREIGN KEY ("target_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "locations" ADD CONSTRAINT "locations_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "mediums" ADD CONSTRAINT "mediums_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "notes" ADD CONSTRAINT "notes_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "organization_kinds" ADD CONSTRAINT "organization_kinds_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "organizations" ADD CONSTRAINT "organizations_kind_id_organization_kinds_id_fk" FOREIGN KEY ("kind_id") REFERENCES "public"."organization_kinds"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "organizations" ADD CONSTRAINT "organizations_location_id_locations_id_fk" FOREIGN KEY ("location_id") REFERENCES "public"."locations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -441,6 +445,7 @@ CREATE UNIQUE INDEX "mediums_name_unique" ON "mediums" USING btree (lower("name"
 CREATE INDEX "mediums_color_id" ON "mediums" USING btree ("color_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "mentions_unique" ON "mentions" USING btree ("from_id","to_id");--> statement-breakpoint
 CREATE INDEX "mentions_to_id" ON "mentions" USING btree ("to_id");--> statement-breakpoint
+CREATE INDEX "notes_color_id" ON "notes" USING btree ("color_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "notification_states_key" ON "notification_states" USING btree ("key");--> statement-breakpoint
 CREATE UNIQUE INDEX "organization_kinds_name_unique" ON "organization_kinds" USING btree (lower("name"));--> statement-breakpoint
 CREATE INDEX "organization_kinds_color_id" ON "organization_kinds" USING btree ("color_id");--> statement-breakpoint

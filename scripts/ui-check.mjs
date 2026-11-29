@@ -61,7 +61,7 @@ async function targets(browser) {
     else console.log(`note: no ${type} record, record page not checked`);
     list.push({ path: `/${type}/new` });
   }
-  for (const show of ["reminders", "done"]) list.push({ path: `/notes?show=${show}`, label: `/notes (${show})` });
+  for (const show of ["notes", "reminders"]) list.push({ path: `/notes?show=${show}`, label: `/notes (${show})` });
   list.push({ path: "/pipeline" });
   for (const [path, menu] of [["/pipeline", "Display"], ["/applications", "Display"], ["/applications?type=kanban", "Display"], ["/contacts", "Display"], ["/organizations", "Display"], ["/applications", "Filter"]]) {
     list.push({ path, label: `${path} (${menu} menu)`, menu });

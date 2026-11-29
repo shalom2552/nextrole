@@ -18,13 +18,20 @@ function openReminders(registrations: readonly EntityRegistration[]) {
     at,
     title,
     open: and(isNotNull(at), or(eq(notes.state as PgColumn, "open" satisfies ReminderState), ne(notes.repeat as PgColumn, "never" satisfies Repeat))),
-    fields: { id: notes.id, title, at, timed: notes.reminderTimed as PgColumn, repeat: notes.repeat as PgColumn },
+    fields: { id: notes.id, title, at, timed: notes.reminderTimed as PgColumn, repeat: notes.repeat as PgColumn, repeatDay: notes.repeatDay as PgColumn },
   };
 }
 
-type OpenRow = { id: unknown; title: unknown; at: unknown; timed: unknown; repeat: unknown };
+type OpenRow = { id: unknown; title: unknown; at: unknown; timed: unknown; repeat: unknown; repeatDay: unknown };
 
-const openReminder = (row: OpenRow): OpenReminder => ({ id: row.id as string, title: row.title as string, at: (row.at as Date).toISOString(), timed: row.timed === true, repeat: row.repeat as Repeat });
+const openReminder = (row: OpenRow): OpenReminder => ({
+  id: row.id as string,
+  title: row.title as string,
+  at: (row.at as Date).toISOString(),
+  timed: row.timed === true,
+  repeat: row.repeat as Repeat,
+  repeatDay: (row.repeatDay as number | null) ?? null,
+});
 
 export function reminderLoader(registrations: readonly EntityRegistration[]): LoadReminders {
   const { notes, at, open, fields } = openReminders(registrations);

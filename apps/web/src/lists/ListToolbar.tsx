@@ -1,14 +1,12 @@
 import { canBeBoard, count, type Noun, copy } from "@nextrole/shared";
-import { Link } from "@tanstack/react-router";
-import { PlusIcon } from "lucide-react";
 import type { Ref } from "react";
-import { Button } from "@/components/ui/button";
-import { type Action, ActionRow, Actions, type MenuEntry, MoreMenu } from "../components/Actions";
+import { ActionRow, type MenuEntry, MoreMenu } from "../components/Actions";
 import { useBelow } from "../hooks/use-below";
 import type { BoardDisplay } from "./board-columns";
 import { DisplayButton } from "./DisplayButton";
 import { FilterChips } from "./FilterChips";
 import { FilterButton } from "./FilterButton";
+import { type ListCreate, ListNewButton } from "./ListNewButton";
 import type { ListControls } from "./list-controls";
 import type { ListStateHandle } from "./use-list-state";
 import { SearchField } from "./SearchField";
@@ -21,7 +19,7 @@ export interface ListToolbarProps extends ListControls {
   loading: boolean;
   searchRef?: Ref<HTMLTextAreaElement>;
   views?: ViewTabsParts;
-  create?: Pick<Extract<Action, { to: string }>, "label" | "to">;
+  create?: ListCreate;
   fixed?: boolean;
   hidden?: number;
   board?: BoardDisplay | undefined;
@@ -57,7 +55,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
       {copy.lists.board.hidden(hidden)}
     </span>
   );
-  const newButton = create && <Actions actions={[{ ...create, icon: PlusIcon, primary: true }]} />;
+  const newButton = create && <ListNewButton create={create} phone={phone} />;
   const pageMenu = menu && menu.length > 0 && <MoreMenu actions={menu} />;
 
   if (phone) {
@@ -67,14 +65,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         <ActionRow>
           <div className="min-w-0 flex-1">{search}</div>
           {menus}
-          {create && (
-            <Button asChild aria-label={create.label} className="w-control shrink-0 px-0 min-[25rem]:w-auto min-[25rem]:px-button-x">
-              <Link to={create.to}>
-                <PlusIcon />
-                <span className="hidden min-[25rem]:inline">{copy.lists.toolbar.new}</span>
-              </Link>
-            </Button>
-          )}
+          {newButton}
           {pageMenu}
         </ActionRow>
         {chips}

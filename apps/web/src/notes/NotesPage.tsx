@@ -1,8 +1,8 @@
 import { copy, type EntityRecord, entityTitle, noteType } from "@nextrole/shared";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useVirtualizer, useWindowVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
-import { CheckCheckIcon, type LucideIcon, PlusIcon, SearchXIcon, StickyNoteIcon } from "lucide-react";
-import { type FocusEvent, type ReactNode, type RefObject, useDeferredValue, useId, useMemo, useRef } from "react";
+import { type LucideIcon, PlusIcon, SearchXIcon, StickyNoteIcon } from "lucide-react";
+import { type FocusEvent, type ReactNode, type RefObject, useDeferredValue, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ import { cardFrame } from "../components/card-frame";
 import { spacers, useFocusKeptWindow, useListTop } from "../components/list-window";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
+import { ActionRow } from "../components/Actions";
 import type { RowWrite } from "../components/RowActions";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { useDeleteEntity } from "../entities/api";
@@ -21,14 +22,17 @@ import { useBelow } from "../hooks/use-below";
 import { tokenWidth, useMainReaches } from "../hooks/use-main-reaches";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { useToday } from "../hooks/use-today";
+import { ListNewButton } from "../lists/ListNewButton";
 import { SearchField } from "../lists/SearchField";
 import { useListData } from "../lists/use-list-data";
 import { useListState } from "../lists/use-list-state";
 import { reminderIcon } from "../notifications/look";
 import { GroupName } from "../components/DataTable";
+import { FoldButton } from "../components/FoldButton";
 import { type CardActions, NoteCard } from "./NoteCard";
-import { groupReminders, type NoteSegment, notePreview, readSegment, type ReminderGroup, segmentParam, useShownNotes } from "./note-cards";
+import { groupNotes, type NoteGroup, type NoteGroups, type NoteSegment, notePreview, readSegment, segmentParam, useShownNotes } from "./note-cards";
 import { useMarkDone, useMarkNotDone } from "./use-mark-done";
+import { pinError, pinnableNote, usePin } from "./use-pin";
 
 const words = copy.records.notes;
 const { labels } = noteType;
@@ -37,8 +41,8 @@ const noViews = settledQuery([]);
 
 const emptyLooks: Record<NoteSegment, { icon: LucideIcon; title: string; description: string }> = {
   all: { icon: StickyNoteIcon, ...words.empty.all },
+  notes: { icon: StickyNoteIcon, ...words.empty.notes },
   reminders: { icon: reminderIcon, ...words.empty.reminders },
-  done: { icon: CheckCheckIcon, ...words.empty.done },
 };
 
 export function NotesPage() {
@@ -57,6 +61,7 @@ export function NotesPage() {
   const shown = useShownNotes(data, state, today, segment);
   const actions = useCardActions(shown ?? noNotes, region);
   const newNote = { to: newPath(noteType), search: segment === "reminders" ? { reminder: today } : undefined };
+  const create = data?.records.length === 0 ? undefined : { label: newLabel(noteType), ...newNote };
 
   const choose = (next: NoteSegment) =>
     void navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, [segmentParam]: next === "all" ? undefined : next }), replace: true });
@@ -71,7 +76,7 @@ export function NotesPage() {
   let body: ReactNode;
   if (failure) body = <LoadError title={copy.common.loadError(labels.title.many)} error={failure} onRetry={() => void query.refetch()} />;
   else if (!shown || !data) body = <CardsLoading />;
-  else if (shown.length > 0) body = <NoteCards notes={shown} grouped={segment === "reminders"} today={today} now={now} actions={actions} />;
+  else if (shown.length > 0) body = <NoteCards notes={shown} segment={segment} today={today} now={now} actions={actions} />;
   else if (searched)
     body = (
       <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(labels, "search")}>
@@ -84,35 +89,43 @@ export function NotesPage() {
     const look = emptyLooks[segment];
     body = (
       <EmptyState icon={look.icon} title={look.title} description={look.description}>
-        {segment !== "done" && (
-          <Button asChild>
-            <Link to={newNote.to} search={newNote.search}>
-              <PlusIcon />
-              {newLabel(noteType)}
-            </Link>
-          </Button>
-        )}
+        <Button asChild>
+          <Link to={newNote.to} search={newNote.search}>
+            <PlusIcon />
+            {newLabel(noteType)}
+          </Link>
+        </Button>
       </EmptyState>
     );
   }
 
   return (
-    <Page title={labels.title.many} layout="collection" actions={[{ label: newLabel(noteType), icon: PlusIcon, primary: true, ...newNote }]}>
+    <Page title={labels.title.many} layout="collection">
       <div ref={region} className="flex flex-col md:flex-1">
-        <div data-fill-row="" className="flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y md:flex-row md:items-center md:gap-buttons">
-          <div className="min-w-0 md:w-list-search">
-            <SearchField ref={searchBox} value={list.state.search} onChange={list.typeSearch} onSettle={list.settleSearch} />
-          </div>
+        <div className="px-edge">
+        <div data-slot="list-toolbar" data-fill-row="" className="flex flex-col gap-list-toolbar-rows py-list-toolbar-y md:flex-row md:items-center md:gap-buttons">
+          <ActionRow className="md:contents">
+            <div className="min-w-0 flex-1 md:w-list-search md:flex-none">
+              <SearchField ref={searchBox} value={list.state.search} onChange={list.typeSearch} onSettle={list.settleSearch} />
+            </div>
+            {phone && create && <ListNewButton create={create} phone />}
+          </ActionRow>
           <SegmentedControl<NoteSegment>
             label={words.show}
             options={[
               { value: "all", label: words.segments.all },
+              { value: "notes", label: words.segments.notes },
               { value: "reminders", label: words.segments.reminders },
-              { value: "done", label: words.segments.done },
             ]}
             value={segment}
             onChange={choose}
           />
+          {!phone && create && (
+            <div className="ml-auto shrink-0">
+              <ListNewButton create={create} phone={false} />
+            </div>
+          )}
+        </div>
         </div>
         {body}
       </div>
@@ -139,9 +152,11 @@ const firstGuess = { heading: 40, short: 80, tall: 150 };
 
 type CardRow =
   | { kind: "cards"; key: string; notes: readonly EntityRecord[]; first: number; size: "short" | "tall" }
-  | { kind: "heading"; key: string; group: ReminderGroup; count: number };
+  | { kind: "heading"; key: string; group: NoteGroup; count: number };
 
-function cardRows(notes: readonly EntityRecord[], columns: number, groups: ReturnType<typeof groupReminders> | null): CardRow[] {
+const folded: NoteGroup = "done";
+
+function cardRows(notes: readonly EntityRecord[], columns: number, groups: NoteGroups | null, foldOpen: boolean): CardRow[] {
   const rows: CardRow[] = [];
   let first = 0;
   const chunk = (some: readonly EntityRecord[]) => {
@@ -155,7 +170,7 @@ function cardRows(notes: readonly EntityRecord[], columns: number, groups: Retur
   else
     for (const { group, notes: some } of groups) {
       rows.push({ kind: "heading", key: `group:${group}`, group, count: some.length });
-      chunk(some);
+      if (group !== folded || foldOpen) chunk(some);
     }
   return rows;
 }
@@ -164,26 +179,31 @@ const rowSize = (row: CardRow | undefined) => (row?.kind === "heading" ? "headin
 
 interface CardsProps {
   notes: readonly EntityRecord[];
-  grouped: boolean;
+  segment: NoteSegment;
   today: string;
   now: Date;
   actions: CardActions;
 }
 
-function NoteCards({ notes, grouped, today, now, actions }: CardsProps) {
+function NoteCards({ notes, segment, today, now, actions }: CardsProps) {
   const two = useMainReaches("--container-note-columns");
   const three = useMainReaches("--container-note-three");
   const columns = three ? 3 : two ? 2 : 1;
   const phone = useBelow("md");
-  const rows = useMemo(() => cardRows(notes, columns, grouped ? groupReminders(notes, today) : null), [notes, columns, grouped, today]);
+  const [foldOpen, setFoldOpen] = useState(false);
+  const groups = useMemo(() => groupNotes(notes, segment, today), [notes, segment, today]);
+  const rows = useMemo(() => cardRows(notes, columns, groups, foldOpen), [notes, columns, groups, foldOpen]);
   const keys = useMemo(() => rows.map((row) => row.key), [rows]);
   const listRef = useRef<HTMLUListElement>(null);
-  const shared = { rows, keys, columns, total: notes.length, today, now, actions, listRef };
+  const total = rows.reduce((sum, row) => sum + (row.kind === "cards" ? row.notes.length : 0), 0);
+  const fold = { open: foldOpen, toggle: () => setFoldOpen((open) => !open) };
+  const shared = { rows, keys, columns, total, today, now, actions, listRef, fold };
   return phone ? <WindowRows {...shared} /> : <PanelRows {...shared} />;
 }
 
 interface RowsProps {
   rows: readonly CardRow[];
+  fold: { open: boolean; toggle: () => void };
   columns: number;
   total: number;
   today: string;
@@ -224,7 +244,7 @@ interface DrawnRows<Scroller extends Element | Window> extends RowsProps {
 
 const columnClasses = ["grid-cols-1", "grid-cols-2", "grid-cols-3"];
 
-function Rows<Scroller extends Element | Window>({ rows, columns, total, today, now, actions, listRef, onFocus, virtualizer }: DrawnRows<Scroller>) {
+function Rows<Scroller extends Element | Window>({ rows, fold, columns, total, today, now, actions, listRef, onFocus, virtualizer }: DrawnRows<Scroller>) {
   const { drawn, before, after } = spacers(virtualizer);
   const { gap } = virtualizer.options;
   const id = useId();
@@ -245,7 +265,13 @@ function Rows<Scroller extends Element | Window>({ rows, columns, total, today, 
           return (
             <li key={row.key} ref={virtualizer.measureElement} data-index={item.index} className="col-span-full flex items-end pt-group-gap">
               <h2 className="flex min-w-0 items-center gap-group-gap">
-                <GroupName id={`${id}${row.group}`} label={words.groups[row.group]} count={row.count} color={undefined} />
+                {row.group === folded ? (
+                  <FoldButton open={fold.open} onClick={fold.toggle} className="min-w-0">
+                    <GroupName id={`${id}${row.group}`} label={words.groups[row.group]} count={row.count} color={undefined} />
+                  </FoldButton>
+                ) : (
+                  <GroupName id={`${id}${row.group}`} label={words.groups[row.group]} count={row.count} color={undefined} />
+                )}
               </h2>
             </li>
           );
@@ -276,6 +302,7 @@ const cardOf = (region: HTMLElement | null, id: string) => region?.querySelector
 function useCardActions(notes: readonly EntityRecord[], region: RefObject<HTMLDivElement | null>): CardActions {
   const markDone = useMarkDone();
   const markNotDone = useMarkNotDone();
+  const pin = usePin();
   const { mutateAsync: remove } = useDeleteEntity(noteType);
   const keys = useMemo(() => notes.map((record) => record.id), [notes]);
   const handoff = useFocusHandoff({
@@ -299,8 +326,12 @@ function useCardActions(notes: readonly EntityRecord[], region: RefObject<HTMLDi
       }, failed);
     return {
       done: (record, note, write) => run(record, write, "done", () => markDone(note), words.markDone.error),
+      pin: (record, write) => {
+        const note = pinnableNote(record);
+        run(record, write, "more", () => pin(note), pinError(note));
+      },
       reopen: (record, write) => run(record, write, "more", () => markNotDone({ id: record.id, title: entityTitle(noteType, record) }), words.markNotDone.error),
       remove: (record, write) => run(record, write, "more", () => remove(record.id), copy.records.delete.error(entityTitle(noteType, record))),
     };
-  }, [markDone, markNotDone, remove, handoff]);
+  }, [markDone, markNotDone, pin, remove, handoff]);
 }

@@ -64,15 +64,20 @@ test("All lists every Note newest made first, a done Reminder in its place, as c
   expect(within(cardOf("Ideas")).getByRole("link", { name: "Ideas" }).getAttribute("href")).toBe(`/notes/${ideas.id}`);
 });
 
-test("Reminders lists the open ones soonest first, then the done ones; Done lists only the done; the choice lives in the URL", async () => {
-  await openNotes();
-  segment(words.segments.reminders);
-  await waitFor(() => expect(cardTitles()).toEqual(["Update CV", "Weekly review", "Renew the domain", "Book a mock interview"]));
-  expect(new URLSearchParams(window.location.search).get("show")).toBe("reminders");
+const doneFold = () => screen.getByRole("button", { name: new RegExp(`^${words.groups.done}`) });
 
-  segment(words.segments.done);
-  await waitFor(() => expect(cardTitles()).toEqual(["Book a mock interview"]));
-  expect(new URLSearchParams(window.location.search).get("show")).toBe("done");
+test("Reminders lists the open ones soonest first, with the done ones in a Done section closed until pressed; the choice lives in the URL", async () => {
+  await openNotes();
+  expect(screen.getAllByRole("radio").map((radio) => radio.textContent)).toEqual([words.segments.all, words.segments.notes, words.segments.reminders]);
+  segment(words.segments.reminders);
+  await waitFor(() => expect(cardTitles()).toEqual(["Update CV", "Weekly review", "Renew the domain"]));
+  expect(new URLSearchParams(window.location.search).get("show")).toBe("reminders");
+  expect(doneFold().getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(doneFold());
+  await waitFor(() => expect(cardTitles()).toEqual(["Update CV", "Weekly review", "Renew the domain", "Book a mock interview"]));
+  expect(doneFold().getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(doneFold());
+  await waitFor(() => expect(cardTitles()).toEqual(["Update CV", "Weekly review", "Renew the domain"]));
 
   segment(words.segments.all);
   await waitFor(() => expect(cards()).toHaveLength(5));
@@ -104,12 +109,17 @@ test("search matches the title and the text", async () => {
   await waitFor(() => expect(cards()).toHaveLength(5));
 });
 
+test("Reminders with only done ones shows the closed Done section and no empty state", async () => {
+  setup([ideas, booked]);
+  await openAddress("/notes?show=reminders");
+  await waitFor(() => expect(doneFold().getAttribute("aria-expanded")).toBe("false"));
+  expect(screen.queryByText(words.empty.reminders.title)).toBeNull();
+  expect(cards()).toHaveLength(0);
+});
+
 test("each segment has its own empty state, and New Note from Reminders starts on today", async () => {
   setup([ideas]);
-  await openAddress("/notes?show=done");
-  await waitFor(() => expect(screen.getByText(words.empty.done.title)).toBeDefined());
-
-  segment(words.segments.reminders);
+  await openAddress("/notes?show=reminders");
   expect(await screen.findByText(words.empty.reminders.title)).toBeDefined();
   const fromEmpty = within(screen.getByText(words.empty.reminders.title).closest("div")?.parentElement as HTMLElement).getByRole("link", {
     name: copy.records.page.new(copy.terms.note),
@@ -118,6 +128,15 @@ test("each segment has its own empty state, and New Note from Reminders starts o
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
   expect(new URLSearchParams(window.location.search).get("reminder")).toBe(dayOf(new Date()));
   expect((screen.getByLabelText(words.reminder) as HTMLInputElement).value).toBe(dayOf(new Date()));
+});
+
+test("New Note sits in the page's toolbar beside search, as on the other list pages, and not in the top bar", async () => {
+  await openNotes();
+  const toolbar = document.querySelector("[data-slot=list-toolbar]") as HTMLElement;
+  expect(within(toolbar).getByRole("link", { name: copy.records.page.new(copy.terms.note) }).getAttribute("href")).toBe("/notes/new");
+  expect(within(document.querySelector("header") as HTMLElement).queryByRole("link", { name: copy.records.page.new(copy.terms.note) })).toBeNull();
+  segment(words.segments.reminders);
+  await waitFor(() => expect(within(toolbar).getByRole("link", { name: copy.records.page.new(copy.terms.note) }).getAttribute("href")).toBe(`/notes/new?reminder=${dayOf(new Date())}`));
 });
 
 test("with no Notes, All says so and offers New Note", async () => {
@@ -140,13 +159,73 @@ test("Done on a one-time Reminder writes Done, says so, and hands focus to the n
 test("Done on a repeating Reminder moves it to its next date and keeps it open", async () => {
   await openNotes("/notes?show=reminders");
   fireEvent.click(within(cardOf("Weekly review")).getByRole("button", { name: words.markDone.label("Weekly review") }));
-  const next = nextReminder(weekly.values.reminder as { at: string; timed: boolean }, "weekly", dayOf(new Date()), browserTimeZone());
-  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: next } }));
+  const next = nextReminder(weekly.values.reminder as { at: string; timed: boolean }, "weekly", dayOf(new Date()), browserTimeZone(), null);
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: next }));
   const toast = toastOf(await screen.findByText(words.markDone.done("Weekly review")));
   await waitFor(() => expect(cardOf("Weekly review").querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("ahead"));
-  expect(cardTitles()).toEqual(["Update CV", "Weekly review", "Renew the domain", "Book a mock interview"]);
+  expect(cardTitles()).toEqual(["Update CV", "Weekly review", "Renew the domain"]);
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/changes\/.+\/undo$/), expect.objectContaining({ method: "POST" })));
+});
+
+test("Done on a monthly Reminder sends the day of the month it keeps, so a short month does not move it for good", async () => {
+  const monthly = note(6, "Pay rent", { reminder: dayOnly(past(1)), repeat: "monthly", repeatDay: 31 }, 6);
+  setup([...seeded, monthly]);
+  await openNotes("/notes?show=reminders");
+  fireEvent.click(within(cardOf("Pay rent")).getByRole("button", { name: words.markDone.label("Pay rent") }));
+  const next = nextReminder(dayOnly(past(1)), "monthly", dayOf(new Date()), browserTimeZone(), 31);
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${monthly.id}`, body: next }));
+  await screen.findByText(words.markDone.done("Pay rent"));
+});
+
+test("All heads pinned Notes Pinned and the rest Others, only while one is pinned, and marks a pinned card; Reminders ignores pins", async () => {
+  setup([note(1, "Ideas", { body: text("Ship the CLI first"), pinned: true }, 9), cv, domain, weekly, booked]);
+  await openNotes();
+  expect(cardTitles()).toEqual(["Ideas", "Book a mock interview", "Weekly review", "Renew the domain", "Update CV"]);
+  expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([`${words.groups.pinned}1`, `${words.groups.others}4`]);
+  expect(within(cardOf("Ideas")).getByRole("img", { name: words.pin.pinned })).toBeDefined();
+  expect(within(cardOf("Update CV")).queryByRole("img", { name: words.pin.pinned })).toBeNull();
+  expect(screen.queryAllByRole("button", { name: new RegExp(`^${words.pin.pin}`) })).toEqual([]);
+  segment(words.segments.reminders);
+  await waitFor(() => expect(cardTitles()).toEqual(["Update CV", "Weekly review", "Renew the domain"]));
+  expect(screen.queryByRole("heading", { level: 2, name: new RegExp(words.groups.pinned) })).toBeNull();
+});
+
+test("Notes lists the Notes with no date, pinned first under Pinned, and New Note there starts with no date", async () => {
+  setup([note(1, "Ideas", { body: text("Ship the CLI first") }, 9), note(6, "Salary research", { pinned: true }, 6), cv, domain, weekly, booked]);
+  await openNotes();
+  segment(words.segments.notes);
+  await waitFor(() => expect(cardTitles()).toEqual(["Salary research", "Ideas"]));
+  expect(new URLSearchParams(window.location.search).get("show")).toBe("notes");
+  expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([`${words.groups.pinned}1`, `${words.groups.others}1`]);
+  expect(screen.getByRole("link", { name: copy.records.page.new(copy.terms.note) }).getAttribute("href")).toBe("/notes/new");
+});
+
+test("the Notes segment has its own empty state", async () => {
+  setup([cv]);
+  await openAddress("/notes?show=notes");
+  expect(await screen.findByText(words.empty.notes.title)).toBeDefined();
+});
+
+test("Pin in a card's More is one write that moves the card under Pinned with an Undo toast, and Unpin moves it back", async () => {
+  await openNotes();
+  expect(screen.queryAllByRole("heading", { level: 2 })).toEqual([]);
+  fireEvent.pointerDown(moreOf("Update CV"), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: words.pin.pin }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { pinned: true } }));
+  await waitFor(() => expect(cardTitles()).toEqual(["Update CV", "Book a mock interview", "Weekly review", "Renew the domain", "Ideas"]));
+  expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([`${words.groups.pinned}1`, `${words.groups.others}4`]);
+  expect(within(cardOf("Update CV")).getByRole("img", { name: words.pin.pinned })).toBeDefined();
+  const toast = toastOf(await screen.findByText(words.pin.done("Update CV")));
+  expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(moreOf("Update CV")));
+
+  fireEvent.pointerDown(moreOf("Update CV"), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: words.pin.unpin }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { pinned: false } }));
+  await waitFor(() => expect(cardTitles()).toEqual(["Book a mock interview", "Weekly review", "Renew the domain", "Update CV", "Ideas"]));
+  expect(screen.queryAllByRole("heading", { level: 2 })).toEqual([]);
+  expect(await screen.findByText(words.pin.undone("Update CV"))).toBeDefined();
 });
 
 test("Done on a repeating Reminder in All leaves its card where it was, with focus on its Done", async () => {
@@ -181,8 +260,8 @@ test("a segment change keeps the searched and sorted Notes and only cuts them ag
 
   rerender({ segment: "reminders" });
   expect(result.current?.map((record) => record.values.title)).toEqual(["Update CV", "Weekly review", "Renew the domain", "Book a mock interview"]);
-  rerender({ segment: "done" });
-  expect(result.current?.map((record) => record.values.title)).toEqual(["Book a mock interview"]);
+  rerender({ segment: "notes" });
+  expect(result.current?.map((record) => record.values.title)).toEqual(["Ideas"]);
   expect(sortKey.mock.calls.length).toBe(sorted);
 });
 
@@ -193,7 +272,8 @@ test("Done and Mark Not Done each toast with Undo, which undoes that one change"
   fireEvent.click(within(done).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(undoCalls()).toHaveLength(1));
 
-  fireEvent.pointerDown(within(cardOf("Book a mock interview")).getByRole("button", { name: words.more("Book a mock interview") }), { button: 0, ctrlKey: false });
+  fireEvent.click(doneFold());
+  fireEvent.pointerDown(within(await waitFor(() => cardOf("Book a mock interview"))).getByRole("button", { name: words.more("Book a mock interview") }), { button: 0, ctrlKey: false });
   fireEvent.click(await screen.findByRole("menuitem", { name: words.markNotDone.label }));
   const reopened = toastOf(await screen.findByText(words.markNotDone.done("Book a mock interview")));
   fireEvent.click(within(reopened).getByRole("button", { name: copy.common.undo }));
@@ -203,13 +283,15 @@ test("Done and Mark Not Done each toast with Undo, which undoes that one change"
 
 const undoCalls = () => api.fetch.mock.calls.map(([url]) => String(url)).filter((url) => /^\/api\/changes\/.+\/undo$/.test(url));
 
-test("a done card's More reopens it, and Delete goes at once with Undo on its toast", async () => {
-  await openNotes("/notes?show=done");
-  fireEvent.pointerDown(within(cardOf("Book a mock interview")).getByRole("button", { name: words.more("Book a mock interview") }), { button: 0, ctrlKey: false });
+test("Mark as Not Done in the Done section moves the card back up among the open ones with focus on its More, and Delete goes at once with Undo on its toast", async () => {
+  await openNotes("/notes?show=reminders");
+  fireEvent.click(doneFold());
+  fireEvent.pointerDown(await waitFor(() => moreOf("Book a mock interview")), { button: 0, ctrlKey: false });
   fireEvent.click(await screen.findByRole("menuitem", { name: words.markNotDone.label }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${booked.id}`, body: { state: "open" } }));
-  expect(await screen.findByText(words.empty.done.title)).toBeDefined();
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("radio", { name: words.segments.done })));
+  await waitFor(() => expect(cardTitles()).toEqual(["Update CV", "Book a mock interview", "Weekly review", "Renew the domain"]));
+  expect(screen.queryByRole("button", { name: new RegExp(`^${words.groups.done}`) })).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(moreOf("Book a mock interview")));
 
   segment(words.segments.all);
   await waitFor(() => expect(cards()).toHaveLength(5));

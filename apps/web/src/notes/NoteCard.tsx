@@ -1,10 +1,11 @@
-import { copy, type EntityRecord, entityTitle, noteType } from "@nextrole/shared";
+import { copy, type EntityRecord, entityTitle, isPinned, noteType } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
-import { CheckIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, PinIcon, PinOffIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { memo, useId } from "react";
 import { cn } from "@/lib/utils";
 import { type Action, MoreMenu } from "../components/Actions";
 import { cardFrame } from "../components/card-frame";
+import { IconMark } from "../components/IconMark";
 import { RowActionButton, type RowWrite, useRowWrite } from "../components/RowActions";
 import { recordPath } from "../entities/paths";
 import { notePreview, whenLine } from "./note-cards";
@@ -15,6 +16,7 @@ const words = copy.records.notes;
 
 export interface CardActions {
   done: (record: EntityRecord, note: MarkableNote, write: RowWrite) => void;
+  pin: (record: EntityRecord, write: RowWrite) => void;
   reopen: (record: EntityRecord, write: RowWrite) => void;
   remove: (record: EntityRecord, write: RowWrite) => void;
 }
@@ -38,7 +40,9 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
   const preview = notePreview(record);
   const line = whenLine(record.values, today, now);
   const open = markableNote(record);
+  const pinned = isPinned(record.values);
   const menu: Action[] = [
+    { label: pinned ? words.pin.unpin : words.pin.pin, icon: pinned ? PinOffIcon : PinIcon, afterClose: () => actions.pin(record, write) },
     ...(line?.tone === "done" ? [{ label: words.markNotDone.label, icon: RotateCcwIcon, afterClose: () => actions.reopen(record, write) }] : []),
     { label: copy.records.delete.action(noteType.labels), icon: Trash2Icon, variant: "destructive", afterClose: () => actions.remove(record, write) },
   ];
@@ -59,9 +63,12 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
         data-slot="note-card-link"
         className="absolute inset-0 rounded-frame"
       />
-      <p id={titleId} className="truncate text-row-title">
-        {title}
-      </p>
+      <div className="flex min-w-0 items-center gap-buttons">
+        <p id={titleId} className="min-w-0 flex-1 truncate text-row-title">
+          {title}
+        </p>
+        {pinned && <IconMark label={words.pin.pinned} icon={PinIcon} className="relative z-10" />}
+      </div>
       {preview && <p className="line-clamp-3 h-note-preview wrap-break-word whitespace-pre-line text-body text-muted-foreground normal-nums">{preview}</p>}
       <div className="mt-auto flex h-control-sm items-center gap-buttons">
         {line && <WhenText line={line} id={whenId} className="flex-1" />}

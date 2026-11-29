@@ -1,7 +1,7 @@
 import { copy, dayOf, emptyEntityValues, type EntityRecord, formatTime, noteType } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { testRecord } from "../entities/fake-api";
-import { groupReminders, segmentNotes, whenLine } from "./note-cards";
+import { groupNotes, segmentNotes, whenLine } from "./note-cards";
 
 const now = new Date(2026, 10, 29, 9, 0);
 const today = dayOf(now);
@@ -46,11 +46,49 @@ test("All lists the newest made first, a done Reminder in its place, so no edit 
 
 test("Reminders group into Overdue, Today, Upcoming and Done, leaving out empty groups", () => {
   const shown = segmentNotes([ahead, done, later, plain, overdue], "reminders");
-  expect(groupReminders(shown, today).map(({ group, notes }) => [group, notes.map((record) => record.id)])).toEqual([
+  expect(groupNotes(shown, "reminders", today)?.map(({ group, notes }) => [group, notes.map((record) => record.id)])).toEqual([
     ["overdue", [overdue.id]],
     ["today", [later.id]],
     ["upcoming", [ahead.id]],
     ["done", [done.id]],
   ]);
-  expect(groupReminders([ahead], today).map(({ group }) => group)).toEqual(["upcoming"]);
+  expect(groupNotes([ahead], "reminders", today)?.map(({ group }) => group)).toEqual(["upcoming"]);
+});
+
+test("All puts pinned Notes first under Pinned, the rest under Others, each newest made first; with none pinned it has no headings", () => {
+  const made = (record: EntityRecord, day: number, pinned = false) => ({ ...record, createdAt: at(day), values: { ...record.values, pinned } });
+  const oldPinned = made(plain, 1, true);
+  const newPinned = made(overdue, 5, true);
+  const oldOther = made(later, 2);
+  const newOther = made(done, 9);
+  const all = segmentNotes([oldOther, oldPinned, newOther, newPinned], "all");
+  expect(all.map((record) => record.id)).toEqual([newPinned.id, oldPinned.id, newOther.id, oldOther.id]);
+  expect(groupNotes(all, "all", today)?.map(({ group, notes }) => [group, notes.map((record) => record.id)])).toEqual([
+    ["pinned", [newPinned.id, oldPinned.id]],
+    ["others", [newOther.id, oldOther.id]],
+  ]);
+  expect(groupNotes([oldPinned], "all", today)?.map(({ group }) => group)).toEqual(["pinned"]);
+  expect(groupNotes([oldOther, newOther], "all", today)).toBeNull();
+});
+
+test("Reminders ignores pins", () => {
+  const pinnedAhead = { ...ahead, values: { ...ahead.values, pinned: true } };
+  expect(segmentNotes([pinnedAhead, overdue], "reminders").map((record) => record.id)).toEqual([overdue.id, pinnedAhead.id]);
+  expect(groupNotes([pinnedAhead], "reminders", today)?.map(({ group }) => group)).toEqual(["upcoming"]);
+});
+
+test("Reminders keeps the done ones in list order after the open ones, as the Done segment had them", () => {
+  const doneAhead = note(8, { at: at(30), timed: false }, { state: "done" });
+  expect(segmentNotes([doneAhead, ahead, done, overdue], "reminders").map((record) => record.id)).toEqual([overdue.id, ahead.id, doneAhead.id, done.id]);
+});
+
+test("Notes lists only the undated, pinned first under Pinned, each part newest made first", () => {
+  const made = (record: EntityRecord, day: number, pinned = false) => ({ ...record, createdAt: at(day), values: { ...record.values, pinned } });
+  const older = made(note(6, null), 1, true);
+  const newer = made(plain, 5);
+  const newest = made(note(7, null), 9);
+  const shown = segmentNotes([older, newer, overdue, newest, done], "notes");
+  expect(shown.map((record) => record.id)).toEqual([older.id, newest.id, newer.id]);
+  expect(groupNotes(shown, "notes", today)?.map(({ group }) => group)).toEqual(["pinned", "others"]);
+  expect(groupNotes([newer], "notes", today)).toBeNull();
 });

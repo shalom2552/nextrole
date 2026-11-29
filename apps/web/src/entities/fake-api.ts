@@ -5,6 +5,7 @@ import {
   noteChoicesMax,
   noteChoicesShown,
   notePreviewOf,
+  pinnedFirst,
   type ReminderState,
   applicationStageField,
   appliedAt,
@@ -417,7 +418,9 @@ function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFac
     planned: interactions.map((record) => ({ id: record.id, name: titleIn(world, interactionType, record), occurredAt: String(record.values.occurredAt), updatedAt: record.updatedAt })),
     reminders: (world.records[noteType.slug] ?? []).flatMap((record) => {
       const when = readDayTime(record.values.reminder);
-      return when && !isDoneReminder(record.values) ? [{ id: record.id, title: titleIn(world, noteType, record), ...when, repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat }] : [];
+      if (!when || isDoneReminder(record.values)) return [];
+      const repeatDay = typeof record.values.repeatDay === "number" ? record.values.repeatDay : null;
+      return [{ id: record.id, title: titleIn(world, noteType, record), ...when, repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat, repeatDay }];
     }),
   };
 }
@@ -519,7 +522,7 @@ function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Resp
   const texts = (world.records.notes ?? []).map((record) => ({ record, text: noteText(record.values.body) }));
   const found = texts
     .filter(({ record, text }) => term === "" || `${record.values.title}\n${text}`.toLowerCase().includes(term))
-    .toSorted((a, b) => b.record.updatedAt.localeCompare(a.record.updatedAt) || b.record.id.localeCompare(a.record.id));
+    .toSorted((a, b) => pinnedFirst(a.record.values, b.record.values) || b.record.updatedAt.localeCompare(a.record.updatedAt) || b.record.id.localeCompare(a.record.id));
   const notes = found.slice(0, limit).map(({ record, text }) => ({
     id: record.id,
     title: String(record.values.title),

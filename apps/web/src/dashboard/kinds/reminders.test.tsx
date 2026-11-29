@@ -238,8 +238,8 @@ test("Done on a repeating Reminder moves it to its next date, and the row moves 
   fireEvent.click(doneButton(box, "Weekly review"));
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Update CV", "Renew the domain", "Weekly review"]));
-  const next = nextReminder({ at: midnight(-1), timed: false }, "weekly", dayOf(now), browserTimeZone());
-  expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: next } }]);
+  const next = nextReminder({ at: midnight(-1), timed: false }, "weekly", dayOf(now), browserTimeZone(), null);
+  expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: next }]);
   expect(await screen.findByText(notes.markDone.done("Weekly review"))).toBeDefined();
   expect(document.activeElement).toBe(doneButton(box, "Weekly review"));
 });

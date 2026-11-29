@@ -51,6 +51,7 @@ export interface OpenReminder {
   at: string;
   timed: boolean;
   repeat: Repeat;
+  repeatDay: number | null;
 }
 
 export interface NotificationFacts {

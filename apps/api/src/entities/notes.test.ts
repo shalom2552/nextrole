@@ -136,6 +136,58 @@ test("a bulk set of Repeat writes State Open on every Note it sets", async () =>
   for (const id of ids) expect((await get(id)).values).toMatchObject({ repeat: "daily", state: "open" });
 });
 
+test("a monthly Done keeps the day it names; a date or Repeat the user sets forgets it; undo brings the day back", async () => {
+  const note = await create("notes", { title: "Pay rent", reminder: { at: "2027-01-31T00:00:00.000Z", timed: false }, repeat: "monthly" });
+  expect(note.values.repeatDay).toBeNull();
+
+  const done = await request("PATCH", `/api/entities/notes/${note.id}`, { reminder: { at: "2027-02-28T00:00:00.000Z", timed: false }, repeatDay: 31 });
+  expect(done.json().data.values).toMatchObject({ reminder: { at: "2027-02-28T00:00:00.000Z", timed: false }, repeatDay: 31, state: "open" });
+  expect(done.json().change.label).toBe(copy.records.notes.markDone.done("Pay rent"));
+
+  const moved = await request("PATCH", `/api/entities/notes/${note.id}`, { reminder: { at: "2027-03-10T00:00:00.000Z", timed: false } });
+  expect(moved.json().data.values.repeatDay).toBeNull();
+  expect(moved.json().change.label).toBe(copy.changes.changed(copy.records.notes.reminder, "Pay rent"));
+  await undo();
+  expect((await get(note.id)).values).toMatchObject({ reminder: { at: "2027-02-28T00:00:00.000Z", timed: false }, repeatDay: 31 });
+
+  expect((await request("PATCH", `/api/entities/notes/${note.id}`, { repeat: "weekly" })).json().data.values.repeatDay).toBeNull();
+  await undo();
+  expect((await get(note.id)).values.repeatDay).toBe(31);
+
+  await undo();
+  expect((await get(note.id)).values).toMatchObject({ reminder: { at: "2027-01-31T00:00:00.000Z", timed: false }, repeatDay: null });
+});
+
+test("the day kept is a whole day of the month", async () => {
+  const note = await create("notes", { title: "Pay rent", reminder: { at: "2027-01-31T00:00:00.000Z", timed: false }, repeat: "monthly" });
+  for (const repeatDay of [0, 32, 1.5]) expect((await request("PATCH", `/api/entities/notes/${note.id}`, { reminder: note.values.reminder, repeatDay })).statusCode).toBe(400);
+});
+
+test("Pin and Unpin are one change each, named as the user did them, and undo takes each back", async () => {
+  const note = await create("notes", { title: "Interview prep" });
+  expect(note.values.pinned).toBe(false);
+  const before = await changeCount();
+  const pinned = await request("PATCH", `/api/entities/notes/${note.id}`, { pinned: true });
+  expect(pinned.json().data.values.pinned).toBe(true);
+  expect(pinned.json().change.label).toBe(copy.records.notes.pin.done("Interview prep"));
+  const unpinned = await request("PATCH", `/api/entities/notes/${note.id}`, { pinned: false });
+  expect(unpinned.json().change.label).toBe(copy.records.notes.pin.undone("Interview prep"));
+  expect(await changeCount()).toBe(before + 2);
+  await undo();
+  expect((await get(note.id)).values.pinned).toBe(true);
+  await undo();
+  expect((await get(note.id)).values.pinned).toBe(false);
+});
+
+test("a Note's color is a Palette color or none, and starts as none", async () => {
+  const palette = (await request("GET", "/api/option-lists/palette")).json() as { id: string }[];
+  const color = palette[0]?.id as string;
+  const note = await create("notes", { title: "Ideas" });
+  expect(note.values.color).toBeNull();
+  expect((await request("PATCH", `/api/entities/notes/${note.id}`, { color })).json().data.values.color).toBe(color);
+  expect((await request("PATCH", `/api/entities/notes/${note.id}`, { color: null })).json().data.values.color).toBeNull();
+});
+
 test("a Note's text mentions records, which list the Note under Mentioned In until the mention goes", async () => {
   const lena = await create("contacts", { name: "Lena Hartmann" });
   const note = await create("notes", { title: "Coffee", body: mentioning(lena.id, "Lena Hartmann") });

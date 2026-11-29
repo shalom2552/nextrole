@@ -21,15 +21,25 @@ export const isRepeating = (values: Values): boolean => isDated(values) && setsR
 
 export const isDoneReminder = (values: Values): boolean => isDated(values) && !isRepeating(values) && values.state === done;
 
+export const isPinned = (values: Values): boolean => values.pinned === true;
+
+export const pinnedFirst = (a: Values, b: Values): number => Number(isPinned(b)) - Number(isPinned(a));
+
+const isRepeatDone = (written: Values): boolean => Object.keys(written).length === 2 && written.reminder !== undefined && written.repeatDay !== undefined;
+
 function implied(values: Values): Values {
   const redated = values.reminder !== undefined && values.reminder !== null && values.state === undefined;
-  return setsRepeat(values) || redated ? { state: open } : {};
+  const userDated = (values.reminder !== undefined || values.repeat !== undefined) && values.repeatDay === undefined;
+  return { ...((setsRepeat(values) || redated) && { state: open }), ...(userDated && { repeatDay: null }) };
 }
 
 function editLabel(written: Values, name: string): string | undefined {
+  if (isRepeatDone(written)) return words.markDone.done(name);
   if (Object.keys(written).length !== 1) return undefined;
   if (written.state === done) return words.markDone.done(name);
   if (written.state === open) return words.markNotDone.done(name);
+  if (written.pinned === true) return words.pin.done(name);
+  if (written.pinned === false) return words.pin.undone(name);
   return undefined;
 }
 
@@ -43,11 +53,14 @@ export const noteType = defineEntityType({
     { key: "reminder", label: words.reminder, kind: "dayTime" },
     { key: "repeat", label: words.repeat, kind: "fixedOption", fixedList: "repeats", required: true },
     { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true },
+    { key: "repeatDay", label: words.repeatDay, kind: "number", whole: true, min: 1, max: 31 },
+    { key: "pinned", label: words.pinned, kind: "checkbox" },
+    { key: "color", label: words.color, kind: "singleOption", list: "palette" },
   ],
   searchable: ["title", "body"],
   recordPage: {
     facts: ["reminder"],
-    hidden: ["state"],
+    hidden: ["state", "repeatDay", "pinned", "color"],
     shownWhen: { repeat: isDated },
     notes: "body",
     tallNotes: true,

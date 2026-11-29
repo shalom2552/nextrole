@@ -48,6 +48,15 @@ test("choices are the newest edited Notes first, each with its title, a short pr
   });
 });
 
+test("pinned Notes come first, each part newest edited first", async () => {
+  const pinned = await create({ title: "Interview prep", pinned: true });
+  const newer = await create({ title: "Salary research" });
+  expect((await choices()).notes.map((note) => [note.id, note.title])).toEqual([
+    [pinned.id, "Interview prep"],
+    [newer.id, "Salary research"],
+  ]);
+});
+
 test("a long text is cut to the preview length", async () => {
   await create({ title: "Long", body: doc("word ".repeat(400)) });
 

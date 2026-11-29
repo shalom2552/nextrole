@@ -1,5 +1,5 @@
 {
-  "id": "2e3ca137-0b6c-47fc-9a5a-9459d610b2cc",
+  "id": "70dd7539-37ac-40f2-9ce6-1f5532775e61",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2188,10 +2188,59 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "repeat_day": {
+          "name": "repeat_day",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pinned": {
+          "name": "pinned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "color_id": {
+          "name": "color_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
-      "indexes": {},
-      "foreignKeys": {},
+      "indexes": {
+        "notes_color_id": {
+          "name": "notes_color_id",
+          "columns": [
+            {
+              "expression": "color_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "notes_color_id_palette_id_fk": {
+          "name": "notes_color_id_palette_id_fk",
+          "tableFrom": "notes",
+          "tableTo": "palette",
+          "columnsFrom": [
+            "color_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

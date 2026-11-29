@@ -7,6 +7,7 @@ export interface ReminderDueFacts {
   title: string;
   timed: boolean;
   repeat: Repeat;
+  repeatDay: number | null;
 }
 
 const words = copy.app.notifications.reminderDue;
@@ -17,8 +18,8 @@ export const reminderDueKind = defineNotificationKind({
   derive: ({ reminders }, { now }) => {
     const drafts: NotificationDraft<ReminderDueFacts>[] = [];
     let next: string | null = null;
-    for (const { id, title, at, timed, repeat } of reminders) {
-      if (Date.parse(at) <= now.getTime()) drafts.push({ key: `reminderDue:${id}`, cause: at, at, record: { type: "notes", id }, facts: { title, timed, repeat } });
+    for (const { id, title, at, timed, repeat, repeatDay } of reminders) {
+      if (Date.parse(at) <= now.getTime()) drafts.push({ key: `reminderDue:${id}`, cause: at, at, record: { type: "notes", id }, facts: { title, timed, repeat, repeatDay } });
       else if (next === null || Date.parse(at) < Date.parse(next)) next = at;
     }
     return { drafts, next };
