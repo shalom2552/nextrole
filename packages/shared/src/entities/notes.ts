@@ -32,9 +32,10 @@ function implied(values: Values): Values {
   return values.reminder !== undefined && values.reminder !== null && values.state === undefined ? { state: open } : {};
 }
 
-function editLabel(written: Values, name: string): string | undefined {
+function editLabel(written: Values, name: string, before: Values): string | undefined {
   if (writesOnly(written, ["reminder", "state"]) && written.state === open) return words.markDone.done(name);
   if (writesOnly(written, ["reminder"]) && written.reminder === null) return changes.removed(words.reminder, name);
+  if (writesOnly(written, ["reminder"]) && !isDated(before)) return changes.partOf(words.reminder, name, "added");
   if (Object.keys(written).length !== 1) return undefined;
   if (written.state === done) return words.markDone.done(name);
   if (written.state === open) return words.markNotDone.done(name);

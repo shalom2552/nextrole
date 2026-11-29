@@ -40,11 +40,11 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
       title={field.label}
       icon={reminderIcon}
       hint={
-        state && (
+        state ? (
           <span data-slot="reminder-state" className={cn("min-w-0 truncate text-field-label", whenTones[state.tone])}>
             {state.text}
           </span>
-        )
+        ) : undefined
       }
       control={
         <Switch

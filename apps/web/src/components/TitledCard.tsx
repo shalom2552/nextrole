@@ -32,7 +32,7 @@ export function TitledCard({ title, icon: Icon, count, hint, control, lead, head
       style={tint === undefined ? undefined : colorStyle(tint)}
       className={cn("rounded-card pt-0", (flush || !children) && "gap-0 pb-0")}
     >
-      <CardHeader className={cn("flex h-card-header items-center justify-between gap-buttons", children && "shadow-card-header")}>
+      <CardHeader className={cn("flex h-card-header items-center justify-between gap-buttons", children && "shadow-rule-under")}>
         <div className={cn("flex min-w-0 items-center gap-icon-label", heading !== undefined && "flex-1")}>
           {lead}
           {Icon && <Icon aria-hidden data-slot="card-icon" className="size-icon shrink-0 text-faint" />}

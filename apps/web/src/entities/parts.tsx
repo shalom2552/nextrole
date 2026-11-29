@@ -24,7 +24,7 @@ import { NotesPage } from "../notes/NotesPage";
 import { useNoteMenu } from "../notes/use-mark-done";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage, type Related } from "./EntityDetailPage";
-import type { ComputedControls } from "./EntityRecordView";
+import type { ActionLook, ComputedControls } from "./EntityRecordView";
 import type { Action } from "../components/Actions";
 import { EntityListPage } from "./EntityListPage";
 import { EntityNewPage } from "./EntityNewPage";
@@ -35,6 +35,7 @@ interface WebEntityPart {
   icon: LucideIcon;
   list?: () => ReactElement;
   action?: Related;
+  actionLook?: ActionLook;
   caption?: Related;
   cards?: Related;
   related?: Related;
@@ -80,6 +81,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.notes.icon,
     list: () => <NotesPage />,
     action: (record) => <RecordMarkDone record={record} />,
+    actionLook: "icon",
     caption: (record) => <EditedLine record={record} />,
     useMenu: useNoteMenu,
   },
@@ -97,7 +99,7 @@ export function entityNavItems<Slug extends string>(
 export function entityPageRoutes<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): PageRoute[] {
   return types.flatMap((type) => [
     { path: listPath(type), page: () => parts[type.slug].list?.() ?? <EntityListPage type={type} /> },
-    { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} /> },
+    { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} caption={parts[type.slug].caption !== undefined} /> },
     { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} {...parts[type.slug]} /> },
   ]);
 }

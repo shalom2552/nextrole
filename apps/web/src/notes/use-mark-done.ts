@@ -1,5 +1,5 @@
 import { copy, type EntityRecord, entityTitle, isDoneReminder, nextReminder, noteType, type Reminder, readReminder, type ReminderState } from "@nextrole/shared";
-import { PinIcon, PinOffIcon, RotateCcwIcon } from "lucide-react";
+import { PinIcon, PinOffIcon } from "lucide-react";
 import { useCallback } from "react";
 import { useRowWrite } from "../components/RowActions";
 import { browserTimeZone } from "../api/client";
@@ -52,13 +52,8 @@ export function useMarkNotDone(): (note: Pick<MarkableNote, "id" | "title">) => 
 }
 
 export function useNoteMenu(record: EntityRecord): readonly Action[] {
-  const markNotDone = useMarkNotDone();
   const pin = usePin();
   const write = useRowWrite();
   const note = pinnableNote(record);
-  const reopen = () => write.run(() => markNotDone({ id: record.id, title: entityTitle(noteType, record) }), words.markNotDone.error);
-  return [
-    { label: note.pinned ? words.pin.unpin : words.pin.pin, icon: note.pinned ? PinOffIcon : PinIcon, inMenu: true, afterClose: () => write.run(() => pin(note), pinError(note)) },
-    ...(isDoneReminder(record.values) ? [{ label: words.markNotDone.label, icon: RotateCcwIcon, inMenu: true, afterClose: reopen }] : []),
-  ];
+  return [{ label: note.pinned ? words.pin.unpin : words.pin.pin, icon: note.pinned ? PinOffIcon : PinIcon, inMenu: true, afterClose: () => write.run(() => pin(note), pinError(note)) }];
 }

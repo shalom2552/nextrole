@@ -49,6 +49,7 @@ interface KindPart<K extends DeclaredFieldKind> {
   read: (field: FieldOfKind<K>, row: Row) => unknown;
   match: Match<K> | null;
   checks?: (field: FieldOfKind<K>, tableName: string, columns: Record<string, PgColumn>) => ReturnType<typeof check>[];
+  spread?: true;
 }
 
 const keyed = (field: FieldDefinition, column: PgColumnBuilderBase & { notNull: () => PgColumnBuilderBase }, required: boolean) => ({
@@ -167,6 +168,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     match: null,
   },
   salary: {
+    spread: true,
     columns: (field) => ({
       [salaryKeys(field).amount]: doublePrecision(`${snakeCase(field.key)}_amount`),
       [salaryKeys(field).period]: text(`${snakeCase(field.key)}_period`),
@@ -194,6 +196,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     },
   },
   followUp: {
+    spread: true,
     columns: (field) => ({ ...dayTimeColumns(field), [followUpKeys(field).note]: text(`${snakeCase(field.key)}_note`) }),
     write: (field, value) => {
       const followUp = value as FollowUp | null;
@@ -213,6 +216,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     },
   },
   reminder: {
+    spread: true,
     columns: (field) => ({
       ...dayTimeColumns(field),
       [reminderKeys(field).repeat]: text(`${snakeCase(field.key)}_repeat`),
@@ -261,6 +265,10 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
 
 export function hasColumn(field: FieldDefinition): boolean {
   return isStoredField(field) && field.kind !== "multiOption" && !(field.kind === "relation" && field.several);
+}
+
+export function keyColumn(field: FieldDefinition): boolean {
+  return hasColumn(field) && !kindPart(field).spread;
 }
 
 export function kindPart(field: FieldDefinition): KindPart<DeclaredFieldKind> {

@@ -28,6 +28,7 @@ interface ActionLook {
   inMenu?: boolean;
   disabled?: boolean;
   busy?: boolean;
+  pressed?: boolean;
   unavailable?: string;
   separated?: boolean;
   afterClose?: (opener: HTMLElement) => void;
@@ -178,7 +179,7 @@ const linked = (action: Action, content: ReactNode) =>
   );
 
 export function ActionButton({ ref, action, labeled }: { ref?: Ref<HTMLButtonElement>; action: Action; labeled: boolean }) {
-  const { id, label, icon: Icon, variant = "default", primary, disabled, busy } = action;
+  const { id, label, icon: Icon, variant = "default", primary, disabled, busy, pressed } = action;
   const content = (
     <>
       <Icon />
@@ -193,6 +194,7 @@ export function ActionButton({ ref, action, labeled }: { ref?: Ref<HTMLButtonEle
       size={labeled ? "default" : "icon"}
       disabled={disabled}
       aria-disabled={busy || undefined}
+      aria-pressed={pressed}
       aria-label={labeled ? undefined : label}
       onClick={action.onClick ?? ((event) => action.afterClose?.(event.currentTarget))}
       asChild={action.to !== undefined}

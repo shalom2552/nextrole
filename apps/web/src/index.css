@@ -210,6 +210,7 @@
     --spacing-card-text: calc(var(--spacing-card) + var(--spacing-hairline));
 
     --spacing-hairline: 1px;
+    --spacing-no-color-line: 1.5px;
     --spacing-bar: 3rem;
     --spacing-bar-clear: calc(var(--spacing-bar) + var(--spacing-safe-top));
     --container-rail-beside: 50rem;
@@ -247,8 +248,7 @@
     --spacing-panel: 47.5rem;
     --spacing-side-panel: 24rem;
     --spacing-table-head: 2.125rem;
-    --shadow-table-head: inset 0 -1px 0 var(--border);
-    --shadow-card-header: inset 0 -1px 0 var(--border);
+    --shadow-rule-under: inset 0 -1px 0 var(--border);
     --shadow-pin-edge: inset -1px 0 0 var(--border);
     --spacing-table-row: 2.5rem;
     --spacing-cell-x: 0.75rem;
@@ -711,12 +711,10 @@
 }
 [data-slot="sticky-note"] .rich-text {
     min-height: var(--spacing-note);
-    padding-bottom: calc(var(--spacing-rich-text-y) + var(--spacing-note-toolbar));
     cursor: text;
 }
 [data-slot="sticky-note"] [data-slot="rich-text-frame"]:focus-within .rich-text {
     min-height: calc(var(--spacing-note) - var(--spacing-note-toolbar));
-    padding-bottom: var(--spacing-rich-text-y);
 }
 [data-slot="sticky-note"] .rich-text > * {
     max-width: var(--spacing-note-line);
@@ -1333,7 +1331,7 @@ td[data-pinned] {
     box-shadow: var(--shadow-pin-edge);
 }
 [data-more~="start"] th[data-pinned] {
-    box-shadow: var(--shadow-table-head), var(--shadow-pin-edge);
+    box-shadow: var(--shadow-rule-under), var(--shadow-pin-edge);
 }
 tbody [data-slot="table-cell"] > div:empty::before {
     content: "\2014" / "";
@@ -1711,6 +1709,9 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 }
 [data-slot="record-facts"] :is([data-slot="record-fact"], [data-slot="record-fact"] > [data-slot="inline-field"]) {
     display: contents;
+}
+[data-slot="reminder-fields"] [data-slot="date-input"] {
+    margin-inline-start: calc(-1 * (var(--spacing-input-x) + var(--spacing-hairline)));
 }
 [data-slot="reminder-fields"] [data-slot="date-input"] > input {
     flex: 1 1 0;
@@ -2527,3 +2528,7 @@ html[data-theme-switching] {
   }
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: a theme flip must land in one frame, past every transition, inline ones too. */
+[data-slot="no-color"] > circle {
+    r: calc(50% - var(--spacing-no-color-line) / 2);
+    stroke-width: var(--spacing-no-color-line);
+}

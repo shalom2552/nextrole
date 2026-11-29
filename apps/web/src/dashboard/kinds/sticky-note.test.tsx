@@ -238,7 +238,7 @@ test("two Widgets on one Note are told apart by a number", async () => {
   expect(screen.getByRole("region", { name: "Salary research" })).toBeDefined();
 });
 
-test("the Widget takes its tint from its Note's color, and the gear holds only Choose a Note", async () => {
+test("the Widget takes its tint from its Note's color, and the gear holds Choose a Note and the Note's Color", async () => {
   const colored = note(4, { title: "Interview prep", color: red.id });
   await openDashboard([sticky(1, { note: colored.id, color: blue.id }), sticky(2, { note: salary.id, color: blue.id })], [salary, weekly, empty, colored]);
 
@@ -248,7 +248,25 @@ test("the Widget takes its tint from its Note's color, and the gear holds only C
 
   const menu = await openGear("Interview prep");
   expect(within(menu).getByRole("button", { name: words.choose })).toBeDefined();
-  expect(within(menu).queryByRole("radiogroup")).toBeNull();
+  expect(within(menu).getByRole("button", { name: new RegExp(`${copy.records.notes.color}.*${red.name}`) })).toBeDefined();
+});
+
+test("Color in the gear opens the swatches and a pick is one write of the Note's own color; the Widget stores none", async () => {
+  const api = await openDashboard([sticky(1, { note: salary.id })]);
+  const menu = await openGear("Salary research");
+  fireEvent.click(within(menu).getByRole("button", { name: new RegExp(`${copy.records.notes.color}.*${copy.optionLists.colors.none}`) }));
+  fireEvent.click(await within(menu).findByRole("radio", { name: red.name }));
+
+  await waitFor(() => expect(noteWrites(api)).toEqual([{ method: "PATCH", url: `/api/entities/notes/${salary.id}`, body: { color: red.id } }]));
+  await waitFor(() => expect(screen.getByRole("region", { name: "Salary research" }).style.getPropertyValue("--option-color")).toBe(red.color));
+  expect(api.writes.filter((write) => write.url.startsWith("/api/dashboard"))).toEqual([]);
+});
+
+test("with no Note chosen the gear offers no Color", async () => {
+  await openDashboard([sticky(1, { note: null })]);
+  const menu = await openGear(words.title);
+  expect(within(menu).getByRole("button", { name: words.choose })).toBeDefined();
+  expect(within(menu).queryByRole("button", { name: new RegExp(copy.records.notes.color) })).toBeNull();
 });
 
 test("Choose a Note shows a Note's color as a dot before its title", async () => {

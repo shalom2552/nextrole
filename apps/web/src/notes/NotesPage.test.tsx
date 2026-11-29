@@ -382,7 +382,7 @@ test("Mark as Not Done in the Done section moves the card back up among the open
 const reminderCard = () => screen.getAllByRole("region", { name: words.reminder }).at(-1) as HTMLElement;
 const reminderSwitch = () => within(reminderCard()).getByRole("switch", { name: words.reminder });
 const stateWords = () => reminderCard().querySelector("[data-slot=reminder-state]")?.textContent ?? null;
-const markDone = () => screen.queryByRole("button", { name: words.markDone.tooltip });
+const markDone = () => screen.queryAllByRole("button", { name: words.markDone.tooltip }).at(-1) ?? null;
 const timeLabel = copy.fields.dayTime.timeLabel(words.reminder);
 
 async function openReminder(record: EntityRecord) {
@@ -393,7 +393,7 @@ async function openReminder(record: EntityRecord) {
 
 const leaveReminder = () => act(() => screen.getByRole("button", { name: copy.common.moreActions }).focus());
 
-test("a Note's page offers Mark as Done right under More while open and dated, then hands focus to the Reminder's switch; it asks what mentions it, as any linkable record", async () => {
+test("a Note's page has Mark as Done right under More; pressed it stays, pressed, with focus on it; it asks what mentions it, as any linkable record", async () => {
   await openAddress(`/notes/${cv.id}`);
   await screen.findByRole("heading", { level: 1, name: "Update CV" });
   const done = markDone() as HTMLElement;
@@ -402,8 +402,8 @@ test("a Note's page offers Mark as Done right under More while open and dated, t
   act(() => done.focus());
   fireEvent.click(done);
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));
-  await waitFor(() => expect(markDone()).toBeNull());
-  await waitFor(() => expect(document.activeElement).toBe(reminderSwitch()));
+  await waitFor(() => expect(markDone()?.getAttribute("aria-pressed")).toBe("true"));
+  expect(document.activeElement).toBe(markDone());
   expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/mentions/), expect.anything());
 });
 
@@ -427,7 +427,7 @@ test("a Reminder ahead heads no state, and a Note with no date has its switch of
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
   expect(reminderSwitch().getAttribute("aria-checked")).toBe("false");
   expect(within(reminderCard()).queryByLabelText(words.date)).toBeNull();
-  expect(markDone()).toBeNull();
+  expect(markDone()?.hasAttribute("disabled")).toBe(true);
 });
 
 test("the Reminder switch off is one write of none with Undo, and on again is one write of today with no time", async () => {
@@ -446,11 +446,11 @@ test("the Reminder switch off is one write of none with Undo, and on again is on
 
 test("a new date on a done Note shows it open again at once, as the api writes", async () => {
   await openReminder(booked);
-  expect(markDone()).toBeNull();
+  expect(markDone()?.getAttribute("aria-pressed")).toBe("true");
   act(() => screen.getByLabelText(words.date).focus());
   fireEvent.change(screen.getByLabelText(words.date), { target: { value: dayOf(new Date(ahead(5))) } });
   leaveReminder();
-  expect(await screen.findByRole("button", { name: words.markDone.tooltip })).toBeDefined();
+  await waitFor(() => expect(markDone()?.getAttribute("aria-pressed")).toBe("false"));
 });
 
 test("a new time on a monthly Reminder that keeps the 31st sends that day with it, so the next month is the 31st again; a new day does not", async () => {
@@ -474,16 +474,20 @@ test("a new time on a monthly Reminder that keeps the 31st sends that day with i
   expect(api.writes[1]?.body).toMatchObject({ reminder: { repeat: "monthly", anchor: null } });
 });
 
-test("a Note's Repeat lives in its Reminder card, not in Details, beside no State control; a done one reopens from More", async () => {
+test("a Note's Repeat lives in its Reminder card, not in Details, beside no State control; a done one reopens from its pressed Mark as Done, and More has no Mark as Not Done", async () => {
   await openReminder(booked);
   expect(within(reminderCard()).getByRole("radiogroup", { name: words.repeat })).toBeDefined();
   expect(screen.queryByRole("radiogroup", { name: words.state })).toBeNull();
   expect(within(screen.getByRole("region", { name: copy.records.page.detailsTitle })).queryByRole("radiogroup")).toBeNull();
 
   fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
-  fireEvent.click(await screen.findByRole("menuitem", { name: words.markNotDone.label }));
+  await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) });
+  expect(screen.queryByRole("menuitem", { name: words.markNotDone.label })).toBeNull();
+  fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+
+  fireEvent.click(markDone() as HTMLElement);
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${booked.id}`, body: { state: "open" } }));
-  expect(await screen.findByRole("button", { name: words.markDone.tooltip })).toBeDefined();
+  await waitFor(() => expect(markDone()?.getAttribute("aria-pressed")).toBe("false"));
 });
 
 test("a Note's Color is the fact under its title, not in Details; a pick is one write; the stamp stays under the text and the Reminder card under it; More has no Color", async () => {

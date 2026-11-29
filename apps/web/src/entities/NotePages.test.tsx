@@ -39,17 +39,19 @@ function header() {
   return { color, card };
 }
 
-test("with Details beside the page, a New Note has Color under its title and the Reminder card under the text, before and after dating it, and no Details", async () => {
+test("with Details beside the page, a New Note has Color under its title, the Reminder card under the text and Details beside, before and after dating it", async () => {
   panelBeside();
   await openAddress("/notes/new");
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
 
   expect(header().color.textContent).toBe(copy.optionLists.colors.none);
-  expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
+  const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
+  expect(within(details).getByRole("link", { name: copy.terms.field.title.many })).toBeDefined();
+  expect(within(details).getByText(copy.common.components.record.noFields)).toBeDefined();
 
   await pickDay();
   header();
-  expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
+  expect(screen.getByRole("region", { name: copy.records.page.detailsTitle })).toBeDefined();
   expect(screen.queryByRole("radiogroup", { name: words.state })).toBeNull();
 });
 
@@ -66,11 +68,13 @@ test("on a phone a Note shows Details with its Fields link and No fields, Color 
   expect(within(details).getByText(copy.common.components.record.noFields)).toBeDefined();
 });
 
-test("on a phone a New Note shows Color under its title and the Reminder card, and no Details", async () => {
+test("on a phone a New Note shows Color under its title, the Reminder card, and Details with No fields and the Fields link, as its record page", async () => {
   await openAddress("/notes/new");
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
   header();
-  expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
+  const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
+  expect(within(details).getByRole("link", { name: copy.terms.field.title.many })).toBeDefined();
+  expect(within(details).getByText(copy.common.components.record.noFields)).toBeDefined();
 });
 
 test("Save on New Note sends the title, the day and time, and the text with its @ mention in one write", async () => {

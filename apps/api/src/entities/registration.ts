@@ -4,6 +4,7 @@ import { getTableConfig, type PgColumn } from "drizzle-orm/pg-core";
 import { compareKeys } from "../db/lock-order.js";
 import type { JournalReader } from "../journal/journal.js";
 import { apiOptionListParts } from "../option-lists/parts.js";
+import { keyColumn } from "./kinds.js";
 import { createSubtitles } from "./subtitles.js";
 import { sweepsOf } from "./sweeps.js";
 import type { EntityTables } from "./table.js";
@@ -34,15 +35,15 @@ const subtitles = createSubtitles({ lists: apiOptionListParts });
 
 export async function relatedRecords({ table, type, title: titleOf }: EntityRegistration, db: JournalReader, ids?: readonly string[]): Promise<RelatedRecord[]> {
   const title = titleOf();
-  const field = type.subtitleField;
-  const subtitle = field !== undefined && field in table ? (table[field] as PgColumn) : sql`NULL`;
+  const field = type.fields.find((candidate) => candidate.key === type.subtitleField);
+  const subtitle = field && keyColumn(field) ? (table[field.key] as PgColumn) : sql`NULL`;
   const query = db.select({ id: table.id, title, subtitle }).from(table);
   const rows = (await (ids ? query.where(inArray(table.id, [...ids])) : query).orderBy(asc(title), asc(table.id))) as {
     id: string;
     title: string;
     subtitle: unknown;
   }[];
-  const named = await subtitles.of(db, type, rows.map((row) => ({ id: row.id, values: field === undefined ? {} : { [field]: row.subtitle } })));
+  const named = await subtitles.of(db, type, rows.map((row) => ({ id: row.id, values: field === undefined ? {} : { [field.key]: row.subtitle } })));
   const firstAt = new Map<string, number>();
   for (const [index, row] of rows.entries()) if (!firstAt.has(row.title)) firstAt.set(row.title, index);
   const byName = (a: string | null, b: string | null) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a.localeCompare(b));

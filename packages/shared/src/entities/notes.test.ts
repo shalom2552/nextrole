@@ -41,7 +41,7 @@ describe("what a Note write implies", () => {
 });
 
 describe("what a Note edit is called", () => {
-  const label = (written: Record<string, unknown>) => noteType.editLabel?.(written, "Pay rent");
+  const label = (written: Record<string, unknown>, before: Record<string, unknown> = { reminder: once }) => noteType.editLabel?.(written, "Pay rent", before);
 
   test("Done and Not Done say so, a repeat Done too", () => {
     expect(label({ reminder: weekly, state: "open" })).toBe(records.notes.markDone.done("Pay rent"));
@@ -49,8 +49,9 @@ describe("what a Note edit is called", () => {
     expect(label({ state: "open" })).toBe(records.notes.markNotDone.done("Pay rent"));
   });
 
-  test("a Reminder the user sets keeps the field's own label; removing it says removed", () => {
+  test("a changed Reminder keeps the field's own label; one over none says added; removing it says removed", () => {
     expect(label({ reminder: once })).toBeUndefined();
+    expect(label({ reminder: once }, { reminder: null })).toBe(changes.partOf(records.notes.reminder, "Pay rent", "added"));
     expect(label({ reminder: null })).toBe(changes.removed(records.notes.reminder, "Pay rent"));
   });
 

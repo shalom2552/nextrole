@@ -50,7 +50,16 @@ export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${i
 
 const unknownRows = ["a", "b", "c", "d", "e"];
 
-export function EntityRecordSkeleton({ type, icon, menu = false, action = false, cards = false }: { type: EntityType; icon: LucideIcon; menu?: boolean; action?: boolean; cards?: boolean }) {
+export type ActionLook = "icon" | "labeled";
+
+export function EntityRecordSkeleton({
+  type,
+  icon,
+  menu = false,
+  action,
+  caption = false,
+  cards = false,
+}: { type: EntityType; icon: LucideIcon; menu?: boolean; action?: ActionLook; caption?: boolean; cards?: boolean }) {
   const { facts, switches, notes, fieldCards, card } = recordPageFields(type);
   const beside = usePanelBeside();
   const switchRow =
@@ -97,14 +106,15 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
               ))
             : undefined
         }
-        action={action && <Skeleton className="h-control w-loading-value" />}
+        action={action && <Skeleton className={action === "icon" ? "size-control" : "h-control w-loading-value max-sm:w-control"} />}
         menu={menu && <Skeleton className="size-control" />}
         switches={!beside && switchRow}
-        notes={notes && <Skeleton className={cn("box-content h-rich-text w-full rounded-card border border-transparent", richTextSize)} />}
+        notes={notes && <Skeleton className={cn("box-content w-full rounded-card border border-transparent", type.recordPage.tallNotes ? "h-note-body" : "h-rich-text", richTextSize)} />}
+        caption={caption && <Skeleton className="h-(--text-caption--line-height) w-loading-value" />}
       />
       {cards && <Skeleton className="h-loading-card w-full rounded-card" />}
       {fieldCards.map((field) => (
-        <Skeleton key={field.key} className="h-card-header w-full rounded-card" />
+        <Skeleton key={field.key} className="box-content h-card-header w-full rounded-card border border-transparent" />
       ))}
     </Page>
   );

@@ -28,15 +28,15 @@ export function HitRow({ value, type, record, checked, mixed = true, className, 
       <span className="flex min-w-0 flex-1 items-center gap-icon-label max-md:flex-col max-md:items-start max-md:gap-0">
         <PickerItemName name={title} />
         <span className="min-w-0 max-w-full flex-1 truncate text-muted-foreground max-md:text-caption">
-          <Subtitle type={type} subtitle={subtitle} mixed={mixed} />
+          <Subtitle type={type} subtitle={subtitle} values={record.values} mixed={mixed} />
         </span>
       </span>
     </CommandItem>
   );
 }
 
-function Subtitle({ type, subtitle, mixed }: { type: EntityType; subtitle: RecordSubtitle | null; mixed: boolean }) {
+function Subtitle({ type, subtitle, values, mixed }: { type: EntityType; subtitle: RecordSubtitle | null; values: EntityRecord["values"]; mixed: boolean }) {
   const Cell = subtitle && listPart(subtitle.field)?.Cell;
   if (!subtitle || !Cell) return mixed ? type.labels.title.one : null;
-  return <Cell field={subtitle.field} value={subtitle.value} plain />;
+  return <Cell field={subtitle.field} value={subtitle.value} values={values} plain />;
 }

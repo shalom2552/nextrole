@@ -18,10 +18,10 @@ const loadingSwatches = ["a", "b", "c", "d", "e", "f"];
 
 export const noColor = "none";
 
-function NoColorMark({ className }: { className: string }) {
+export function NoColorMark({ className }: { className: string }) {
   return (
-    <svg aria-hidden data-slot="no-color" viewBox="0 0 20 20" className={cn("shrink-0 text-muted-foreground", className)}>
-      <circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" strokeWidth="3" pathLength="16" strokeDasharray="1 1" />
+    <svg aria-hidden data-slot="no-color" className={cn("shrink-0 text-muted-foreground", className)}>
+      <circle cx="50%" cy="50%" fill="none" stroke="currentColor" pathLength="12" strokeDasharray="1 1" />
     </svg>
   );
 }
