@@ -6,9 +6,9 @@ import { config, recreate, seedName, sizeArg, withClient } from "./db.mjs";
 
 const size = sizeArg(process.argv[2]);
 const plans = {
-  s: { organizations: 100, contacts: 200, applications: 300, interactions: 600, copies: 1 },
-  l: { organizations: 1000, contacts: 2000, applications: 3000, interactions: 6000, copies: 1 },
-  xl: { organizations: 5000, contacts: 5000, applications: 5000, interactions: 5000, copies: 10 },
+  s: { organizations: 100, contacts: 200, applications: 300, interactions: 600, notes: 100, copies: 1 },
+  l: { organizations: 1000, contacts: 2000, applications: 3000, interactions: 6000, notes: 1000, copies: 1 },
+  xl: { organizations: 5000, contacts: 5000, applications: 5000, interactions: 5000, notes: 5000, copies: 10 },
 };
 const counts = plans[size];
 const name = seedName(size);
@@ -303,6 +303,42 @@ for (let i = 0; i < counts.interactions; i++) {
     ...links,
   });
 }
+
+const mentionable = [["contacts", people], ["organizations", orgs]];
+function noteBody(mentions) {
+  const paragraphs = Array.from({ length: Math.max(int(1, 4), mentions) }, () => [text(`${sentence()} `)]);
+  for (let i = 0; i < mentions; i++) {
+    const [type, list] = mentionable[i % mentionable.length];
+    paragraphs[i].push(text("Ask "), mention(type, one(list)), text(` about it. ${sentence()}`));
+  }
+  return { type: "doc", content: paragraphs.map(paragraph) };
+}
+const now = Date.now();
+const dayStart = (offset) => {
+  const date = new Date(now + offset * day);
+  date.setUTCHours(0, 0, 0, 0);
+  return date.toISOString();
+};
+const reminderOf = (offset) => (chance(0.5) ? { at: dayStart(offset), timed: false } : { at: new Date(Date.parse(dayStart(offset)) + int(8, 18) * 3_600_000).toISOString(), timed: true });
+const repeats = ["daily", "weekly", "monthly"];
+for (let i = 0; i < counts.notes; i++) {
+  clock = new Date(Date.parse("2026-06-01T09:00:00Z") + i * ((150 * day) / counts.notes));
+  const dated = i % 5 >= 3;
+  const turn = Math.floor(i / 5) % 3;
+  const mentions = i % 3 === 0 ? int(1, 3) : 0;
+  const values = {
+    title: sentence().slice(0, int(16, 60)).replace(/\s+\S*$/, ""),
+    ...((mentions > 0 || chance(0.75)) && { body: noteBody(mentions) }),
+    ...(dated && turn === 0 && { reminder: reminderOf(-int(10, 120)), state: "done" }),
+    ...(dated && turn === 1 && { reminder: reminderOf(-int(1, 60)), ...(chance(0.25) && { repeat: one(repeats) }) }),
+    ...(dated && turn === 2 && { reminder: reminderOf(int(7, 365)), ...(chance(0.25) && { repeat: one(repeats) }) }),
+  };
+  await call("POST", "/api/entities/notes", values);
+}
+clock = new Date(now);
+const stickyNote = (await written("POST", "/api/entities/notes", { title: "Questions for the onsite", body: noteBody(4) })).id;
+await call("PATCH", "/api/dashboard", { add: { kind: "stickyNote", span: 1, options: { note: stickyNote } } });
+await call("PATCH", "/api/dashboard", { add: { kind: "reminders", span: 1, options: {} } });
 
 const views = [
   ["organizations", "Top interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [priorities[0]] }] }],
