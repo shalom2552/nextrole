@@ -1,8 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ActionButton } from "../components/Actions";
 import { RowActionButton, useRowWrite } from "../components/RowActions";
 import { useBelow } from "../hooks/use-below";
 import { type MarkableNote, useMarkDone } from "./use-mark-done";
@@ -28,7 +27,7 @@ function refocusFrom(own: HTMLElement, place: Place): () => void {
 export function MarkDoneButton({ note, place }: { note: MarkableNote; place: Place }) {
   const markDone = useMarkDone();
   const write = useRowWrite();
-  const iconOnly = useBelow("sm");
+  const narrow = useBelow("sm");
   const button = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const own = button.current;
@@ -41,17 +40,5 @@ export function MarkDoneButton({ note, place }: { note: MarkableNote; place: Pla
   const press = () => write.run(() => markDone(note), words.error);
   if (place === "widget")
     return <RowActionButton ref={button} write={write} action="done" icon={CheckIcon} tooltip={words.tooltip} label={words.label(note.title)} onPress={press} />;
-  const shown = (
-    <Button ref={button} data-slot="mark-done" size={iconOnly ? "icon" : "default"} aria-label={words.label(note.title)} aria-disabled={write.busy || undefined} onClick={press}>
-      <CheckIcon data-icon={iconOnly ? undefined : "inline-start"} />
-      {!iconOnly && <span aria-hidden>{words.tooltip}</span>}
-    </Button>
-  );
-  if (!iconOnly) return shown;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{shown}</TooltipTrigger>
-      <TooltipContent>{words.tooltip}</TooltipContent>
-    </Tooltip>
-  );
+  return <ActionButton ref={button} action={{ label: words.tooltip, icon: CheckIcon, busy: write.busy, onClick: press }} labeled={!narrow} />;
 }

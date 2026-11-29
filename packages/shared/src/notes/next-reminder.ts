@@ -29,8 +29,8 @@ function daysAfter(day: string, days: number): string {
   return isoDay(utcDay(year, month - 1, date + days));
 }
 
-function nextPickedDay(day: string, today: string, weekdays: readonly number[]): string {
-  const picked = weekdays.length > 0 ? weekdays : [weekdayOf(day)];
+function nextPickedDay(day: string, today: string, days: readonly number[]): string {
+  const picked = days.length > 0 ? days : [weekdayOf(day)];
   const from = day > today ? day : today;
   let next = daysAfter(from, 1);
   while (!picked.includes(weekdayOf(next))) next = daysAfter(next, 1);

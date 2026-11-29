@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
-import { Children, type ReactNode, useEffect, useId, useRef } from "react";
+import { Children, createContext, type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { ActionRow } from "./Actions";
 import { Button } from "./ui/button";
@@ -17,6 +17,8 @@ interface RecordLayoutProps {
   notes?: ReactNode;
   children?: ReactNode;
 }
+
+export const InRecordFacts = createContext(false);
 
 const clampedName = "[data-slot=line-input], [data-slot=record-name-text]";
 
@@ -82,7 +84,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
         {!switches && actions}
         {facts && (
           <div data-slot="record-facts" className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center">
-            {facts}
+            <InRecordFacts value={true}>{facts}</InRecordFacts>
           </div>
         )}
         {switches && (
@@ -106,13 +108,19 @@ interface RecordFactProps {
   label: string;
   htmlFor?: string;
   typed?: boolean;
-  wide?: boolean;
+  fills?: string;
   children: ReactNode;
 }
 
-export function RecordFact({ label, htmlFor, typed = false, wide = false, children }: RecordFactProps) {
+export function RecordFact({ label, htmlFor, typed = false, fills, children }: RecordFactProps) {
   return (
-    <div data-slot="record-fact" data-typed={typed || undefined} data-wide={wide || undefined} className="flex min-w-0 max-w-full items-start *:last:min-w-0 *:last:flex-1">
+    <div
+      data-slot="record-fact"
+      data-typed={typed || undefined}
+      data-fills={fills}
+      style={fills ? ({ "--fact-fill": `var(--spacing-${fills})` } as CSSProperties) : undefined}
+      className="flex min-w-0 max-w-full items-start *:last:min-w-0 *:last:flex-1"
+    >
       <label htmlFor={htmlFor} className="sr-only">
         {label}
       </label>

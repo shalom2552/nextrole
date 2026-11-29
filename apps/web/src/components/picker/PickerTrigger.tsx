@@ -9,12 +9,13 @@ type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type"> & 
   loading?: boolean;
   leading?: ReactNode;
   display?: ReactNode;
-  detail?: { text: string; className?: string };
+  detail?: { text: string; display?: ReactNode; className?: string };
+  textHidden?: boolean;
 };
 
-export function PickerTrigger({ text, placeholder, loading = false, leading, display, detail, title, className, ...props }: PickerTriggerProps) {
+export function PickerTrigger({ text, placeholder, loading = false, leading, display, detail, textHidden = false, className, ...props }: PickerTriggerProps) {
   const shown = (
-    <span data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint")}>
+    <span data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint", textHidden && "sr-only")}>
       {text ? (display ?? text) : placeholder}
       {text && <span data-slot="picker-text-end" aria-hidden />}
     </span>
@@ -22,15 +23,15 @@ export function PickerTrigger({ text, placeholder, loading = false, leading, dis
   return (
     <button
       type="button"
-      data-slot="option-picker-trigger"
       data-detail={detail ? "" : undefined}
-      title={title ?? ([text, detail?.text].filter(Boolean).join("\n") || undefined)}
+      title={textHidden ? undefined : [text, detail?.text].filter(Boolean).join("\n") || undefined}
       aria-busy={loading || undefined}
       className={cn(
         "flex h-control w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-ring",
         className,
       )}
       {...props}
+      data-slot="option-picker-trigger"
     >
       {loading ? (
         <Skeleton className="h-line flex-1" />
@@ -41,7 +42,7 @@ export function PickerTrigger({ text, placeholder, loading = false, leading, dis
             <span className="flex min-w-0 flex-col">
               {shown}
               <span data-slot="picker-detail" className={cn("min-w-0 truncate text-caption", detail.className)}>
-                {detail.text}
+                {detail.display ?? detail.text}
               </span>
             </span>
           ) : (

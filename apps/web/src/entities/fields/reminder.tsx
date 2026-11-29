@@ -10,7 +10,7 @@ import { whenTones } from "../../components/when-tone";
 import { useMinuteClock } from "../../hooks/use-minute-clock";
 import { useToday } from "../../hooks/use-today";
 import { MarkDoneButton } from "../../notes/MarkDoneButton";
-import { reminderLines } from "../../notes/note-cards";
+import { type ReminderLines, reminderLines } from "../../notes/note-cards";
 import { markableNote } from "../../notes/use-mark-done";
 import { reminderIcon } from "../../notifications/look";
 import { DayTimeBoxes, type FieldControl } from "./controls";
@@ -29,6 +29,21 @@ function shownDays(reminder: Reminder | null): string[] {
 }
 
 const localDayOf = (at: string) => dayOf(new Date(at));
+
+function second({ status, repeat, tone }: ReminderLines) {
+  if (!status && !repeat) return undefined;
+  const text = [status, repeat].filter(Boolean).join(copy.common.separator);
+  const display = status && repeat ? (
+    <>
+      {status}
+      <span className="max-sm:sr-only">
+        {copy.common.separator}
+        {repeat}
+      </span>
+    </>
+  ) : undefined;
+  return { text, display, className: whenTones[tone] };
+}
 
 function showDatePicker(id: string) {
   const box = document.getElementById(id);
@@ -50,8 +65,9 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
   const note = recordId && values ? markableNote({ id: recordId, values: { ...values, [field.key]: saved } }) : null;
   const dateId = `${id}-date`;
   const weekly = reminder?.repeat === "weekly";
+  const kept = saved === undefined ? reminder : readReminder(saved);
   const save = (next: Reminder | null) => void (onCommit ?? onChange)(next);
-  const fromWhen = (when: DayTime | null) => when && rescheduled(reminder, when, reminder !== null && localDayOf(when.at) === localDayOf(reminder.at));
+  const fromWhen = (when: DayTime | null) => when && rescheduled(kept, when, kept !== null && localDayOf(when.at) === localDayOf(kept.at));
 
   function openChange(next: boolean) {
     if (next && sheet && reminder === null) {
@@ -76,6 +92,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
         title={field.label}
         slot="reminder-editor"
         hold
+        form
         footer={(inSheet) => (
           <Button variant="outline" className={cn(inSheet && "w-full")} disabled={reminder === null} onClick={remove}>
             {words.removeReminder}
@@ -93,7 +110,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
             text={lines?.first}
             placeholder={copy.records.page.addFact(field.label)}
             leading={<ReminderIcon aria-hidden data-slot="reminder-icon" className="size-icon shrink-0" />}
-            detail={lines?.second ? { text: lines.second, className: whenTones[lines.tone] } : undefined}
+            detail={lines ? second(lines) : undefined}
           />
         }
       >
@@ -113,7 +130,10 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
               invalid={invalid}
               describedBy={describedBy}
               required
-              onChange={(when) => (sheet ? save : onChange)(fromWhen(when))}
+              inPlace
+              alwaysTime
+              picksSave={sheet}
+              onChange={(when) => onChange(fromWhen(when))}
               onCommit={async (when) => (onCommit ? onCommit(fromWhen(when)) : true)}
             />
             <span aria-hidden className="col-span-full mt-label text-field-label text-faint">

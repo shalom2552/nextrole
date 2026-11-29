@@ -91,8 +91,8 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
           facts.length > 0 || tint
             ? [
                 ...facts.map((field) => (
-                  <RecordFact key={field.key} label={field.label} wide={webKindPart(field).wide}>
-                    <Skeleton className={cn("w-loading-short flex-none", webKindPart(field).wide ? "h-reminder" : "h-choice")} />
+                  <RecordFact key={field.key} label={field.label} fills={webKindPart(field).fills}>
+                    <Skeleton className="h-choice w-loading-short flex-none" />
                   </RecordFact>
                 )),
                 tint && (
@@ -137,7 +137,7 @@ export function EntityRecordView({
   const ownPrefix = useId();
   const idPrefix = givenPrefix ?? ownPrefix;
   const { name, facts, switches, notes, tint, card: all } = recordPageFields(type);
-  const applies = (field: FieldDefinition) => type.recordPage.appliesWhen?.[field.key]?.(values) ?? true;
+  const appliesRule = (field: FieldDefinition) => type.recordPage.appliesWhen?.[field.key];
   const beside = usePanelBeside();
   const draft = draftDirty !== undefined;
   const card = draft ? all.filter(isStoredField) : all;
@@ -153,11 +153,10 @@ export function EntityRecordView({
     const given = controlOf(field);
     return given && ("control" in given ? given.control(fieldControlId(idPrefix, field)) : given.shown);
   };
-  const inline = (field: FieldDefinition, placeholder?: string, tint?: string) =>
-    shownOf(field) ??
-    (field.computed ? (
-      <ComputedValue field={field} value={values[field.key]} values={values} related={relatedRecords} placeholder={placeholder} />
-    ) : (
+  const editable = (field: FieldDefinition, placeholder?: string, tint?: string) => {
+    const rule = appliesRule(field);
+    const applies = rule?.(values) ?? true;
+    const control = (
       <EntityInlineField
         type={type}
         id={fieldControlId(idPrefix, field)}
@@ -165,21 +164,35 @@ export function EntityRecordView({
         current={current}
         related={relatedRecords}
         field={field}
-        value={values[field.key]}
+        value={applies ? values[field.key] : null}
         placeholder={placeholder}
         error={errors[field.key]}
         required={holdsLastLink(field) || undefined}
-        disabled={!applies(field) || undefined}
         values={values}
         tint={tint}
         onSave={onSave}
       />
+    );
+    return rule ? (
+      <fieldset disabled={!applies} data-slot="applies-when" className="contents">
+        {control}
+      </fieldset>
+    ) : (
+      control
+    );
+  };
+  const inline = (field: FieldDefinition, placeholder?: string, tint?: string) =>
+    shownOf(field) ??
+    (field.computed ? (
+      <ComputedValue field={field} value={values[field.key]} values={values} related={relatedRecords} placeholder={placeholder} />
+    ) : (
+      editable(field, placeholder, tint)
     ));
   const shownFacts = facts.filter((field) => !field.computed || controlOf(field) || !isEmptyValue(values[field.key]));
   const fact = (field: FieldDefinition, placeholder = field.label) => {
-    const { saveOn, wide } = webKindPart(field);
+    const { saveOn, fills } = webKindPart(field);
     return (
-      <RecordFact key={field.key} label={field.label} htmlFor={labelFor(field)} typed={saveOn === "commit" && !wide} wide={wide}>
+      <RecordFact key={field.key} label={field.label} htmlFor={labelFor(field)} typed={saveOn === "commit" && !fills} fills={fills}>
         {inline(field, placeholder)}
       </RecordFact>
     );
@@ -222,7 +235,7 @@ export function EntityRecordView({
         icon={icon}
         initials={showsInitials(type) && typeof values[name.key] === "string" ? initials(values[name.key] as string) || undefined : undefined}
         name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
-        facts={shownFacts.length > 0 || tint ? [...shownFacts.map((field) => fact(field)), tint && fact(tint, copy.optionLists.colors.none)] : undefined}
+        facts={shownFacts.length > 0 || tint ? [...shownFacts.map((field) => fact(field)), tint && fact(tint)] : undefined}
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} />}
         switches={!beside && switchRow}

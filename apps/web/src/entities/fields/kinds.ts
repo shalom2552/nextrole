@@ -26,6 +26,7 @@ interface WebKindPart<K extends DeclaredFieldKind> {
   saveOn: InlineSaveOn;
   placeholder?: string;
   wide: boolean;
+  fills?: string;
   equals: (a: unknown, b: unknown) => boolean;
   loses?: (before: unknown, after: unknown) => boolean;
 }
@@ -40,10 +41,12 @@ function losesTime(before: unknown, after: unknown): boolean {
   return readDayTime(before)?.timed === true && !readDayTime(after)?.timed;
 }
 
-export function losesReminderPart(before: unknown, after: unknown): boolean {
+function losesReminderPart(before: unknown, after: unknown): boolean {
   const was = readReminder(before);
   const now = readReminder(after);
-  return was !== null && (now === null || losesTime(before, after) || (was.repeat !== "never" && now.repeat === "never"));
+  if (was === null) return false;
+  if (now === null || losesTime(before, after) || (was.repeat !== "never" && now.repeat === "never")) return true;
+  return was.days.some((day) => !now.days.includes(day));
 }
 
 const noChoice = copy.common.none;
@@ -63,7 +66,7 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   relation: { Control: RelationControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   salary: { Control: SalaryControl, saveOn: "commit", placeholder: copy.records.fields.amountPlaceholder, wide: false, equals: sameJson },
   followUp: { Control: FollowUpControl, saveOn: "commit", wide: false, equals: sameJson, loses: losesTimeOrNote },
-  reminder: { Control: ReminderControl, saveOn: "commit", wide: true, equals: sameJson, loses: losesReminderPart },
+  reminder: { Control: ReminderControl, saveOn: "commit", wide: false, fills: "reminder", equals: sameJson, loses: losesReminderPart },
   fixedOption: { Control: FixedOptionControl, saveOn: "change", wide: false, equals: Object.is },
 };
 

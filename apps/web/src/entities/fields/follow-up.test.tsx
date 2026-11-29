@@ -62,11 +62,11 @@ test("a day picked west of UTC is saved as that zone's local midnight, not UTC m
   }
 });
 
-test("an empty Follow-Up is a quiet day box and a time box that waits for a day, with no note or Clear", () => {
+test("an empty Follow-Up is one quiet day box, with no time, note or Clear", () => {
   renderFollowUp(null);
 
   expect(day().value).toBe("");
-  expect((screen.getByLabelText(timeLabel) as HTMLInputElement).disabled).toBe(true);
+  expect(screen.queryByLabelText(timeLabel)).toBeNull();
   expect(screen.queryByLabelText(noteLabel)).toBeNull();
   expect(screen.queryByRole("button", { name: copy.records.fields.clear(label) })).toBeNull();
 });
@@ -76,7 +76,7 @@ test("picking a day saves the start of that local day, with no time and no note,
 
   act(() => day().focus());
   fireEvent.change(day(), { target: { value: "2026-11-26" } });
-  expect((screen.getByLabelText(timeLabel) as HTMLInputElement).disabled).toBe(false);
+  expect(screen.getByLabelText(timeLabel)).toBeDefined();
   expect(onSave).not.toHaveBeenCalled();
   leave();
 
@@ -168,7 +168,7 @@ test("Clear empties the whole Follow-Up at once, its time and note too", async (
   fireEvent.click(screen.getByRole("button", { name: copy.records.fields.clear(label) }));
 
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(followUpField, null));
-  expect((screen.getByLabelText(timeLabel) as HTMLInputElement).disabled).toBe(true);
+  expect(screen.queryByLabelText(timeLabel)).toBeNull();
   expect(document.activeElement).toBe(day());
 });
 

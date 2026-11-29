@@ -193,20 +193,21 @@ test("with Details under the page, New puts Type and Direction under the header,
   }
 });
 
-test("a Meeting keeps the Direction switch in its place, disabled, on its record and on New, and the stored Direction stays as it was", async () => {
+test("a Meeting keeps the Direction switch in its place, disabled with nothing chosen, on its record and on New, and the stored Direction stays as it was", async () => {
   const direction = () => screen.getByRole("radiogroup", { name: copy.records.interactions.direction });
+  const off = () => direction().closest("fieldset")?.disabled === true && within(direction()).queryByRole("radio", { checked: true }) === null;
   setupInteractions([call, meeting]);
   await openAddress(`/interactions/${meeting.id}`);
   await screen.findByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Acme"]) });
-  expect(direction().hasAttribute("data-disabled")).toBe(true);
+  expect(off()).toBe(true);
 
   cleanup();
   await openAddress(`/interactions/${call.id}`);
   await screen.findByRole("heading", { level: 1, name: made("call", "outgoing", ["Lena Hartmann"]) });
   const shown = direction();
-  expect(shown.hasAttribute("data-disabled")).toBe(false);
+  expect(off()).toBe(false);
   fireEvent.click(screen.getByRole("radio", { name: kindName("meeting") }));
-  await waitFor(() => expect(direction().hasAttribute("data-disabled")).toBe(true));
+  await waitFor(() => expect(off()).toBe(true));
   expect(direction()).toBe(shown);
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/interactions/${call.id}`, body: { kind: "meeting" } }]));
   expect(api.records.interactions?.find((record) => record.id === call.id)?.values.direction).toBe("outgoing");
@@ -215,9 +216,9 @@ test("a Meeting keeps the Direction switch in its place, disabled, on its record
   await openNew(`?contacts=${lena.id}`);
   fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.interactionDirections.incoming }));
   fireEvent.click(screen.getByRole("radio", { name: kindName("meeting") }));
-  expect(direction().hasAttribute("data-disabled")).toBe(true);
+  await waitFor(() => expect(off()).toBe(true));
   fireEvent.click(screen.getByRole("radio", { name: kindName("call") }));
-  await waitFor(() => expect(direction().hasAttribute("data-disabled")).toBe(false));
+  await waitFor(() => expect(off()).toBe(false));
   expect(checked(copy.records.interactions.direction)).toBe(copy.optionLists.fixed.interactionDirections.incoming);
 });
 

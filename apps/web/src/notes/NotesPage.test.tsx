@@ -381,7 +381,7 @@ test("Mark as Not Done in the Done section moves the card back up among the open
 
 const reminderBox = () => screen.getAllByRole("combobox", { name: words.reminder }).at(-1) as HTMLElement;
 const secondLine = () => reminderBox().querySelector("[data-slot=picker-detail]");
-const markDone = (title: string) => screen.queryByRole("button", { name: words.markDone.label(title) });
+const markDone = () => screen.queryByRole("button", { name: words.markDone.tooltip });
 const timeLabel = copy.fields.dayTime.timeLabel(words.reminder);
 
 async function openReminder(record: EntityRecord) {
@@ -396,12 +396,12 @@ const closeEditor = () => fireEvent.keyDown(screen.getByRole("dialog", { name: w
 test("a Note's page offers Mark as Done beside its Reminder while open and dated, then hands focus to the Reminder; it has no Mentioned In", async () => {
   await openAddress(`/notes/${cv.id}`);
   await screen.findByRole("heading", { level: 1, name: "Update CV" });
-  const done = markDone("Update CV") as HTMLElement;
+  const done = markDone() as HTMLElement;
   expect(reminderBox().contains(done)).toBe(false);
   act(() => done.focus());
   fireEvent.click(done);
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));
-  await waitFor(() => expect(markDone("Update CV")).toBeNull());
+  await waitFor(() => expect(markDone()).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(reminderBox()));
   expect(screen.queryByText(copy.records.mentions.title)).toBeNull();
   expect(api.fetch).not.toHaveBeenCalledWith(expect.stringMatching(/^\/api\/mentions/), expect.anything());
@@ -412,7 +412,7 @@ test("a Note's Reminder says on its second line what its card says: overdue in t
   await screen.findByRole("heading", { level: 1, name: "Update CV" });
   await waitFor(() => expect(secondLine()?.textContent).toBe(copy.app.notifications.followUpDue.overdue(3)));
   expect(reminderBox().getAttribute("data-tone")).toBe("overdue");
-  fireEvent.click(markDone("Update CV") as HTMLElement);
+  fireEvent.click(markDone() as HTMLElement);
   await waitFor(() => expect(secondLine()?.textContent).toBe(words.doneMark));
   expect(reminderBox().getAttribute("data-tone")).toBe("done");
 
@@ -429,15 +429,15 @@ test("a Reminder ahead has no second line unless it repeats, and a Note with no 
   await openAddress(`/notes/${ideas.id}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
   expect(reminderBox().textContent).toBe(copy.records.page.addFact(words.reminder));
-  expect(markDone("Ideas")).toBeNull();
+  expect(markDone()).toBeNull();
 });
 
 test("a new date on a done Note shows it open again at once, as the api writes", async () => {
   await openReminder(booked);
-  expect(markDone("Book a mock interview")).toBeNull();
+  expect(markDone()).toBeNull();
   fireEvent.change(screen.getByLabelText(words.date), { target: { value: dayOf(new Date(ahead(5))) } });
   closeEditor();
-  expect(await screen.findByRole("button", { name: words.markDone.label("Book a mock interview") })).toBeDefined();
+  expect(await screen.findByRole("button", { name: words.markDone.tooltip })).toBeDefined();
 });
 
 test("a new time on a monthly Reminder that keeps the 31st sends that day with it, so the next month is the 31st again; a new day does not", async () => {
@@ -471,7 +471,7 @@ test("a Note's Repeat lives in its Reminder, not in Details, beside no State con
   fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
   fireEvent.click(await screen.findByRole("menuitem", { name: words.markNotDone.label }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${booked.id}`, body: { state: "open" } }));
-  expect(await screen.findByRole("button", { name: words.markDone.label("Book a mock interview") })).toBeDefined();
+  expect(await screen.findByRole("button", { name: words.markDone.tooltip })).toBeDefined();
 });
 
 test("a Note's Color is a dot at the end of its header's facts, named by its color; a pick is one write; the stamp stays under the text; neither Details nor More has a Color", async () => {
@@ -480,7 +480,7 @@ test("a Note's Color is a dot at the end of its header's facts, named by its col
   const row = screen.getByRole("combobox", { name: words.color });
   const facts = row.closest("[data-slot=record-facts]") as HTMLElement;
   expect([...facts.querySelectorAll("button[aria-haspopup]")].at(-1)).toBe(row);
-  expect(row.getAttribute("title")).toBe(copy.optionLists.colors.none);
+  expect(row.hasAttribute("title")).toBe(false);
   expect(row.textContent).toBe(copy.optionLists.colors.none);
   const stamp = document.querySelector("[data-slot=note-edited]") as HTMLElement;
   expect(stamp.compareDocumentPosition(document.querySelector("[data-slot=tall-notes]") as HTMLElement) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
@@ -488,7 +488,6 @@ test("a Note's Color is a dot at the end of its header's facts, named by its col
   fireEvent.click(await within(await screen.findByRole("dialog", { name: copy.optionLists.colors.choose })).findByRole("radio", { name: red.name }));
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${ideas.id}`, body: { color: red.id } }]));
   await waitFor(() => expect(screen.getByRole("combobox", { name: words.color }).textContent).toBe(red.name));
-  expect(screen.getByRole("combobox", { name: words.color }).getAttribute("title")).toBe(red.name);
   expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
 
   fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });

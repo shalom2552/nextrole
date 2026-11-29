@@ -9,7 +9,7 @@ const utc = "UTC";
 const timed = (at: string) => ({ at, timed: true });
 const dayOnly = (at: string) => ({ at, timed: false });
 const rule = (repeat: Rule["repeat"], anchor: number | null = null, days: readonly number[] = []): Rule => ({ repeat, anchor, days });
-const moved = (reminder: When, repeatDay: number | null = null) => ({ reminder, repeatDay });
+const moved = (reminder: When, anchor: number | null = null) => ({ reminder, anchor });
 
 function next(when: When, { repeat, anchor, days }: Rule, today: string, timeZone: string) {
   const { at, timed, anchor: kept, repeat: still, days: chosen } = nextReminder(reminderOf(when, repeat, days, anchor), today, timeZone);
@@ -33,23 +33,23 @@ describe("the next date of a repeating Reminder", () => {
   test("monthly on the 31st through a non-leap year: Feb 28 remembers the 31st, so March is the 31st again", () => {
     const february = next(dayOnly("2027-01-31T00:00:00.000Z"), rule("monthly"), "2027-01-31", utc);
     expect(february).toEqual(moved(dayOnly("2027-02-28T00:00:00.000Z"), 31));
-    const march = next(february.reminder, rule("monthly", february.repeatDay), "2027-02-28", utc);
+    const march = next(february.reminder, rule("monthly", february.anchor), "2027-02-28", utc);
     expect(march).toEqual(moved(dayOnly("2027-03-31T00:00:00.000Z")));
-    const april = next(march.reminder, rule("monthly", march.repeatDay), "2027-03-31", utc);
+    const april = next(march.reminder, rule("monthly", march.anchor), "2027-03-31", utc);
     expect(april).toEqual(moved(dayOnly("2027-04-30T00:00:00.000Z"), 31));
-    expect(next(april.reminder, rule("monthly", april.repeatDay), "2027-04-30", utc)).toEqual(moved(dayOnly("2027-05-31T00:00:00.000Z")));
+    expect(next(april.reminder, rule("monthly", april.anchor), "2027-04-30", utc)).toEqual(moved(dayOnly("2027-05-31T00:00:00.000Z")));
   });
 
   test("monthly on the 31st through a leap year: Feb 29, then the 31st again", () => {
     const february = next(timed("2028-01-31T08:00:00.000Z"), rule("monthly"), "2028-01-31", utc);
     expect(february).toEqual(moved(timed("2028-02-29T08:00:00.000Z"), 31));
-    expect(next(february.reminder, rule("monthly", february.repeatDay), "2028-02-29", utc)).toEqual(moved(timed("2028-03-31T08:00:00.000Z")));
+    expect(next(february.reminder, rule("monthly", february.anchor), "2028-02-29", utc)).toEqual(moved(timed("2028-03-31T08:00:00.000Z")));
   });
 
   test("monthly on the 30th lands on Feb 28 and goes back to the 30th", () => {
     const february = next(dayOnly("2027-01-30T00:00:00.000Z"), rule("monthly"), "2027-01-30", utc);
     expect(february).toEqual(moved(dayOnly("2027-02-28T00:00:00.000Z"), 30));
-    expect(next(february.reminder, rule("monthly", february.repeatDay), "2027-02-28", utc)).toEqual(moved(dayOnly("2027-03-30T00:00:00.000Z")));
+    expect(next(february.reminder, rule("monthly", february.anchor), "2027-02-28", utc)).toEqual(moved(dayOnly("2027-03-30T00:00:00.000Z")));
   });
 
   test("monthly overdue by two months steps from the date set, so it does not clamp on the way", () => {
