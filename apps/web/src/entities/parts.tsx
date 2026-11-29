@@ -19,6 +19,7 @@ import { StageHistorySection } from "../applications/StageHistorySection";
 import { InteractionsSection } from "../interactions/InteractionsSection";
 import { LinksSection } from "../links/LinksSection";
 import { EditedLine } from "../notes/EditedLine";
+import { RecordMarkDone } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
 import { useNoteMenu } from "../notes/use-mark-done";
 import type { NavItem, PageRoute } from "../shell/nav";
@@ -77,6 +78,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   notes: {
     icon: entityLooks.notes.icon,
     list: () => <NotesPage />,
+    action: (record) => <RecordMarkDone record={record} />,
     cards: (record) => <EditedLine record={record} />,
     useMenu: useNoteMenu,
   },

@@ -9,9 +9,7 @@ import { SegmentedControl, SegmentedToggles, segmentedFill } from "../../compone
 import { whenTones } from "../../components/when-tone";
 import { useMinuteClock } from "../../hooks/use-minute-clock";
 import { useToday } from "../../hooks/use-today";
-import { MarkDoneButton } from "../../notes/MarkDoneButton";
 import { type ReminderLines, reminderLines } from "../../notes/note-cards";
-import { markableNote } from "../../notes/use-mark-done";
 import { reminderIcon } from "../../notifications/look";
 import { DayTimeBoxes, type FieldControl } from "./controls";
 
@@ -55,14 +53,13 @@ function showDatePicker(id: string) {
   }
 }
 
-export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, value, saved, invalid, describedBy, recordId, values, onChange, onCommit }) => {
+export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, value, saved, invalid, describedBy, values, onChange, onCommit }) => {
   const reminder = readReminder(value);
   const [open, setOpen] = useState(false);
   const { sheet } = usePickerSheet();
   const today = useToday();
   const now = useMinuteClock();
   const lines = reminderLines({ ...values, [field.key]: value }, today, now);
-  const note = recordId && values ? markableNote({ id: recordId, values: { ...values, [field.key]: saved } }) : null;
   const dateId = `${id}-date`;
   const weekly = reminder?.repeat === "weekly";
   const kept = saved === undefined ? reminder : readReminder(saved);
@@ -85,7 +82,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
   }
 
   return (
-    <div data-slot="reminder" className="flex min-w-0 items-center gap-buttons">
+    <div data-slot="reminder" className="flex min-w-0 items-center">
       <PickerSurface
         open={open}
         onOpenChange={openChange}
@@ -163,7 +160,6 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
           </div>
         )}
       </PickerSurface>
-      {note && <MarkDoneButton note={note} place="reminder" />}
     </div>
   );
 };

@@ -17,13 +17,12 @@ const dec3 = localAt(2026, 11, 3, 0, 0);
 const dec3At0930 = localAt(2026, 11, 3, 9, 30);
 const once = (at: string, timed = false) => ({ at, timed, repeat: "never", days: [], anchor: null });
 
-function Saved({ initial, recordId, onSave }: { initial: unknown; recordId?: string; onSave: (field: unknown, value: unknown) => Promise<null> }) {
+function Saved({ initial, onSave }: { initial: unknown; onSave: (field: unknown, value: unknown) => Promise<null> }) {
   const [value, setValue] = useState(initial);
   return (
     <EntityInlineField
       type={noteType}
       id="reminder"
-      recordId={recordId}
       field={field}
       value={value}
       values={{ title: "Pay rent", state: "open", reminder: value }}
@@ -35,11 +34,11 @@ function Saved({ initial, recordId, onSave }: { initial: unknown; recordId?: str
   );
 }
 
-function renderReminder(value: unknown, recordId?: string) {
+function renderReminder(value: unknown) {
   const onSave = vi.fn(async (_field: unknown, _value: unknown) => null);
   render(
     <TooltipProvider>
-      <Saved initial={value} recordId={recordId} onSave={onSave} />
+      <Saved initial={value} onSave={onSave} />
       <button type="button">Elsewhere</button>
     </TooltipProvider>,
     { wrapper: WithQueries },
@@ -119,13 +118,6 @@ test("Remove Reminder saves none, closes the editor and gives focus back to the 
   await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, null));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(box()));
-});
-
-test("Mark as Done sits beside the box, not in it, only on a saved record with an open dated Reminder", () => {
-  renderReminder(once(dec3), "11111111-1111-4111-8111-111111111111");
-  const done = screen.getByRole("button", { name: words.markDone.tooltip });
-  expect(box().contains(done)).toBe(false);
-  expect(done.closest("[data-slot=reminder]")).toBe(box().closest("[data-slot=reminder]"));
 });
 
 test("a list shows the day, and the time when it has one", () => {

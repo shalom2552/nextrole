@@ -9,17 +9,17 @@ import {
   optionListDefinition,
   organizationType,
 } from "@nextrole/shared";
-import { Link } from "@tanstack/react-router";
 import { ChevronsDownIcon, PlusIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ActionButton } from "../components/Actions";
 import { CardFootRow } from "../components/CardRow";
 import { Loaded } from "../components/LoadError";
 import { RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
 import { useDependents } from "../entities/api";
+import { useBelow } from "../hooks/use-below";
 import { OptionCell } from "../entities/fields/cells";
 import { entityLooks } from "../entities/look";
 import { useOptionList } from "../option-lists/api";
@@ -34,14 +34,8 @@ const roleOf = (roles: readonly Option[], record: EntityRecord) => roles.find((r
 export const ApplicationStage = ({ values }: { values: EntityValues }) => <OptionCell field={stageField} value={values.stage} />;
 
 export function NewApplicationButton({ id }: { id: string }) {
-  return (
-    <Button asChild>
-      <Link to={newPath(applicationType)} search={{ organization: id }}>
-        <PlusIcon data-icon="inline-start" />
-        {newLabel(applicationType)}
-      </Link>
-    </Button>
-  );
+  const narrow = useBelow("sm");
+  return <ActionButton action={{ label: newLabel(applicationType), icon: PlusIcon, primary: true, to: newPath(applicationType), search: { organization: id } }} labeled={!narrow} />;
 }
 
 export function ApplicationsSection({ id }: { id: string }) {

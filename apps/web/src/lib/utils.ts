@@ -172,7 +172,6 @@ export const spacingTokens = [
   "property",
   "tile",
   "tile-gap",
-  "header-action",
   "record-name",
   "record-name-max",
   "reminder",

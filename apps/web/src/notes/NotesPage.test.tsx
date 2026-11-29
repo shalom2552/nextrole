@@ -393,11 +393,12 @@ async function openReminder(record: EntityRecord) {
 
 const closeEditor = () => fireEvent.keyDown(screen.getByRole("dialog", { name: words.reminder }), { key: "Escape" });
 
-test("a Note's page offers Mark as Done beside its Reminder while open and dated, then hands focus to the Reminder; it has no Mentioned In", async () => {
+test("a Note's page offers Mark as Done right under More while open and dated, then hands focus to the Reminder; it has no Mentioned In", async () => {
   await openAddress(`/notes/${cv.id}`);
   await screen.findByRole("heading", { level: 1, name: "Update CV" });
   const done = markDone() as HTMLElement;
-  expect(reminderBox().contains(done)).toBe(false);
+  expect(done.closest("[data-slot=reminder]")).toBeNull();
+  expect(done.closest("[data-slot=record-end]")?.firstElementChild).toBe(screen.getByRole("button", { name: copy.common.moreActions }));
   act(() => done.focus());
   fireEvent.click(done);
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));

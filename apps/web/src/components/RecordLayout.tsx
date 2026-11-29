@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Children, type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { ActionRow } from "./Actions";
 import { Button } from "./ui/button";
 
 interface RecordLayoutProps {
@@ -49,24 +48,14 @@ function useNameCut() {
 export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, children }: RecordLayoutProps) {
   const nameRef = useNameCut();
   const actions = (action || menu) && (
-    <ActionRow className="col-start-3 row-start-1 h-(--record-cell) min-h-0 items-start @max-xl/record-main:contents">
-      {action && (
-        <div
-          data-fill-row=""
-          className={cn(
-            "flex gap-buttons pt-(--record-control-top) @max-xl/record-main:col-span-full @max-xl/record-main:mt-header-action @max-xl/record-main:pt-0",
-            switches ? "@max-xl/record-main:row-start-4" : "@max-xl/record-main:row-start-3",
-          )}
-        >
-          {action}
-        </div>
-      )}
-      {menu && <div className="col-start-3 row-start-1 flex h-(--record-cell) pt-(--record-control-top)">{menu}</div>}
-    </ActionRow>
+    <div data-slot="record-end" className="col-start-3 row-span-2 row-start-1 flex flex-col items-end gap-buttons pt-(--record-control-top)">
+      {menu}
+      {action && <div className="flex min-h-control gap-buttons">{action}</div>}
+    </div>
   );
   return (
     <div className="flex min-w-0 flex-col gap-cards">
-      <div data-slot="record-header" className="grid min-w-0 grid-cols-[var(--spacing-tile)_minmax(0,1fr)_auto] items-start gap-x-tile-gap gap-y-label">
+      <div data-slot="record-header" className="grid min-w-0 grid-cols-[var(--spacing-tile)_minmax(0,1fr)_auto] grid-rows-[auto_1fr] items-start gap-x-tile-gap gap-y-label">
         {initials ? (
           <span aria-hidden className="row-span-2 flex size-tile items-center justify-center rounded-full bg-primary-tint text-page-title text-primary-ink">
             {initials}
@@ -81,7 +70,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
         </div>
         {!switches && actions}
         {facts && (
-          <div data-slot="record-facts" className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center">
+          <div data-slot="record-facts" className={cn("col-start-2 row-start-2 flex flex-wrap items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center", !action && "col-end-4")}>
             {facts}
           </div>
         )}

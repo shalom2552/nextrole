@@ -1,17 +1,16 @@
-import { copy } from "@nextrole/shared";
+import { copy, type EntityRecord } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { ActionButton } from "../components/Actions";
 import { RowActionButton, useRowWrite } from "../components/RowActions";
-import { useBelow } from "../hooks/use-below";
-import { type MarkableNote, useMarkDone } from "./use-mark-done";
+import { type MarkableNote, markableNote, useMarkDone } from "./use-mark-done";
 
 const words = copy.records.notes.markDone;
 
-type Place = "reminder" | "widget";
+type Place = "header" | "widget";
 
 const homes: Record<Place, { home: string; target?: string }> = {
-  reminder: { home: "[data-slot=reminder]", target: "[data-slot=option-picker-trigger]" },
+  header: { home: "[data-slot=record-header]", target: "[data-slot=reminder] > [data-slot=option-picker-trigger]" },
   widget: { home: "[data-slot=dashboard-widget]" },
 };
 
@@ -27,7 +26,6 @@ function refocusFrom(own: HTMLElement, place: Place): () => void {
 export function MarkDoneButton({ note, place }: { note: MarkableNote; place: Place }) {
   const markDone = useMarkDone();
   const write = useRowWrite();
-  const narrow = useBelow("sm");
   const button = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const own = button.current;
@@ -40,5 +38,10 @@ export function MarkDoneButton({ note, place }: { note: MarkableNote; place: Pla
   const press = () => write.run(() => markDone(note), words.error);
   if (place === "widget")
     return <RowActionButton ref={button} write={write} action="done" icon={CheckIcon} tooltip={words.tooltip} label={words.label(note.title)} onPress={press} />;
-  return <ActionButton ref={button} action={{ label: words.tooltip, icon: CheckIcon, busy: write.busy, onClick: press }} labeled={!narrow} />;
+  return <ActionButton ref={button} action={{ label: words.tooltip, icon: CheckIcon, busy: write.busy, onClick: press }} labeled={false} />;
+}
+
+export function RecordMarkDone({ record }: { record: EntityRecord }) {
+  const note = markableNote(record);
+  return note && <MarkDoneButton note={note} place="header" />;
 }
