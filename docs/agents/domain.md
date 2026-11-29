@@ -5,7 +5,7 @@ How the engineering skills consume this repo's domain docs. They live in the wik
 ## Before exploring, read these
 
 - `wiki/glossary.md`: domain terms, with terms to avoid.
-- `wiki/decisions.md`: the decision log (works as ADRs). List headings with `grep -n '^## D' wiki/decisions.md`, read the ones touching your area.
+- `wiki/decisions.md` and `wiki/decisions-dashboard.md` (Notifications and the Dashboard): the decision log (works as ADRs). List headings with `grep -n '^## D' wiki/decisions*.md`, read the ones touching your area.
 - `docs/vision.md`: product direction, phases, open questions.
 
 Do not create `GLOSSARY.md` or `docs/adr/`: terms and decisions live in the wiki, per `wiki/rules.md`.

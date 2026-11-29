@@ -25,6 +25,7 @@ Read the pages whose "Read when" matches your task, and only those. On long page
 | [engineering](engineering.md) | planning, writing or reviewing code; briefing agents |
 | [glossary](glossary.md) | naming anything in the domain |
 | [decisions](decisions.md) | changing the data model, stack or a product rule |
+| [decisions-dashboard](decisions-dashboard.md) | changing Notifications, the Dashboard or its Widgets |
 | [ui](ui.md) | building, reviewing or briefing UI work |
 | [ui-writing](ui-writing.md) | writing or reviewing text a user sees or hears |
 | [gotchas](gotchas.md) | the api, database, shared code or tooling surprises you, or code there looks needless |

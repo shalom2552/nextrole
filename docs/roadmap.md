@@ -64,7 +64,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #100 Quick buttons on Dashboard Widget rows
 - [x] #101 Speed and scale across the app: measured audit, quick fixes, smoother screens
 - [x] #71 Light theme and theme switch
-- [ ] #72 Profile in Settings and the sidebar profile button
+- [x] #72 Profile in Settings and the sidebar profile button
 - [ ] #99 Reminders of their own
 - [ ] #24 Command palette
 - [ ] #76 Archive

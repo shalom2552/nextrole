@@ -48,6 +48,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - Android Chrome draws date inputs as a menu with its own arrow, unseen in emulation: date boxes take `appearance: none`.
 - Chrome Autofill ignores `autocomplete="off"` when it guesses a field from its name: keep names scoped (`inputName`).
 - Chromium's datetime-local AM/PM field sits in a UA shadow root: measure it with CDP `DOM.getDocument({ pierce: true })`.
+- A worded date box (`[data-worded]`) has no color transition: with one, the typed date faded out under the words and both showed at once.
 - An empty date input fires no change for a partly typed day, so the filter's date box is read again on blur.
 - `SegmentedControl`'s `getBoundingClientRect()` call looks like a no-op but stops the thumb jumping.
 - With mandatory snapping Chrome re-snaps after a layout change, so the phone board stops snapping during a drag.

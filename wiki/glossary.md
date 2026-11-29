@@ -15,7 +15,7 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Follow-Up**: a date, with optional time and note, on an Application or Contact. _Avoid_: Reminder, Snooze, Task.
 **Quiet**: Waiting on Them past Quiet After days, with no Follow-Up and no planned Interaction. _Avoid_: Ghosted (a `lost` Stage).
 **Thread**: the run of Interactions behind a record's Waiting. A Contact and an Application on one latest Interaction are one Thread, one row in a Widget. _Avoid_: Conversation.
-**Notification**: one line in the inbox saying a record needs the user, derived on each read (decisions D82). Only its read and dismissed state is stored. _Avoid_: Alert.
+**Notification**: one line in the inbox saying a record needs the user, derived on each read (decisions-dashboard D82). Only its read and dismissed state is stored. _Avoid_: Alert.
 **Digest**: the one Notification a day, from Digest Time, that counts the others. _Avoid_: Summary, Daily email.
 **Relevance**: the default sort of Applications and Contacts. _Avoid_: Priority.
 **Role**: a kind of work, an option of the one Roles list. _Avoid_: Job title, Position.
@@ -44,6 +44,7 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Option list**: a user-editable list of values a field picks from. _Avoid_: Enum, Lookup, Dropdown.
 **Fixed list**: values the app's logic reads, declared in code. _Avoid_: Option list, Enum.
 **Fields & Lists**: the config page for fields and lists. _Avoid_: Customize (its old name in the design).
+**Profile**: the user's own details (name, links, targets, salary) in Settings, Profile, one per install (decisions D87). Not a Contact. _Avoid_: Account, About Me.
 **Colors**: the editable set every colored thing picks from; `palette` in code. _Avoid_: Theme.
 **UI label**: a UI word that differs from the code name (`kind` is "Type", `several` is "Allow Multiple"). Code names never show as text.
 **Mention**: an @ reference to a record in rich text. _Avoid_: Tag, Link.

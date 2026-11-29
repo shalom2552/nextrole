@@ -56,11 +56,11 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 Screens compose shared pieces and never re-implement them. (user) Find one by name under `apps/web/src/`.
 
-- Use the app piece over the primitive: `ConfirmDialog`, `ResponsiveDialog`, `DataTable`, `IconButton`, `SettingRow`, the undo toast.
+- Use the app piece over the primitive: `ConfirmDialog`, `ResponsiveDialog`, `DataTable`, `IconButton`, `SettingRow` and `SettingField` (a row with its in-place box), the undo toast.
 - Text inputs take `nativeInput` and a scoped `inputName`, never per field, so autofill stays off. (user)
 - Every visual value is a token in `apps/web/src/index.css`; colors a user picks come from Colors. (user)
 - A new area that scrolls gets its own attribute in `page-scroller.ts`.
-- Pickers: `PickerSurface` and the `PickerMenu` parts. Swapped views with Back: `SubViews`. A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`.
+- Pickers: `PickerSurface` and the `PickerMenu` parts; a searchable fixed set of choices: `ChoiceField`. A box with a unit after it: `WithUnit`. Swapped views with Back: `SubViews`. A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`.
 - Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
 - Dashboard Widgets: a kind file in `dashboard/kinds/`, framed by `WidgetFrame` (development.md "Dashboard"). Built once, by its issue: generic link display (#28), Calendar component (#29).

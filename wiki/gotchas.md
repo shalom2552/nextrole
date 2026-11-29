@@ -11,6 +11,7 @@ Traps in the api, the database, shared code and tooling, and why code there that
 - The speed harness runs its api without `--use-aliases` and its web on own volumes, or it takes over the dev web (`perf.sh`).
 - The speed seed ends with `VACUUM ANALYZE`: without planner statistics, timings are quietly wrong.
 - The harness's `reset` ages journal timestamps by a minute, so undo and expiry behave on the first measured write.
+- Vite's watcher in `web-dev` twice missed an edit made by `sed -i` or a script: `touch` the file to reload (as of 2026-11-29).
 - `vi.useFakeTimers()` fakes `setInterval` too, which can stop jsdom's `requestAnimationFrame` for later files in the worker (`isolate: false`): pass `toFake` with only what the code uses.
 
 ## Api tests
