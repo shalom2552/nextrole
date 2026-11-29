@@ -136,3 +136,18 @@ test("a wide property spans the full row and keeps its label beside, lined up wi
   expect(property("Contact methods")).toContain("grid-cols-[var(--spacing-property-label)_minmax(0,1fr)]");
   expect(property("LinkedIn page")).not.toContain("column-span");
 });
+
+test("on a phone the header's action, its switches and a property's control fill their row: each sits in a fill row", () => {
+  render(
+    <>
+      <RecordLayout icon={Building2} name={<p>Name</p>} action={<button type="button">Header action</button>} switches={<div role="radiogroup" aria-label="Type" />} />
+      <RecordProperty label="Repeat">
+        <div role="radiogroup" aria-label="Repeat" />
+      </RecordProperty>
+    </>,
+  );
+
+  expect(screen.getByRole("button", { name: "Header action" }).parentElement?.hasAttribute("data-fill-row")).toBe(true);
+  expect(screen.getByRole("radiogroup", { name: "Type" }).closest("[data-fill-row]")?.getAttribute("data-slot")).toBe("record-switches");
+  expect(screen.getByRole("radiogroup", { name: "Repeat" }).closest("[data-fill-row]")?.getAttribute("data-slot")).toBe("record-property");
+});

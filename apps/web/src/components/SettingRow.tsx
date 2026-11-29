@@ -14,8 +14,7 @@ const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel
     row: "flex-wrap md:gap-y-label",
     label: "basis-setting-text",
     phoneLabel: "max-md:basis-full max-md:mt-label",
-    control:
-      "max-w-full shrink-0 max-md:my-label max-md:basis-full max-md:items-stretch max-md:**:data-[slot=segmented-choice]:flex-1 max-md:**:data-[slot=segmented-control]:flex",
+    control: "max-w-full shrink-0 max-md:my-label max-md:basis-full max-md:items-stretch",
     hint: "",
   },
   fill: {
@@ -77,6 +76,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
       <div
         data-setting-control=""
         data-grow={grow || fillsRow.has(layout) ? "" : undefined}
+        data-fill-row={layout === "under-on-phone" ? "" : undefined}
         className={cn("flex min-w-0 flex-col items-end *:max-w-full", grow ? "flex-1" : classes.control)}
       >
         <InSettingRow value={true}>{children}</InSettingRow>

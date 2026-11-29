@@ -48,6 +48,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - The default accent is Neutral: white in dark, near-black in light; not the design's purple. (user)
 - Controls animate color only. Floating surfaces fade and move a little, with no zoom. Nothing moves on press.
 - A few fixed choices are a segmented control; more go in a menu. (user)
+- On a phone a big button or switch alone in its row fills it, not one side. (user) Side-by-side buttons share it equally; a flex row opts in with `data-fill-row`.
 - One record layout for every type; Details lists every field, empty ones too. (user)
 - Settings and Fields & Lists share one look: section header, then cards of ruled rows. (user)
 - Their card holds still and only its content scrolls; on a phone the page scrolls. Lost once in a rework. (user)

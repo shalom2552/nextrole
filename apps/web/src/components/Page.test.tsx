@@ -110,6 +110,14 @@ test("a config page has a back arrow beside its plain title, going back in histo
   expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard })).toBeDefined();
 });
 
+test("on a phone a config page's section switch sits alone in a fill row, so it spans the page", async () => {
+  renderPages("/setup");
+  const nav = await screen.findByRole("navigation", { name: "Setup sections" });
+
+  expect(nav.parentElement?.hasAttribute("data-fill-row")).toBe(true);
+  expect(nav.parentElement?.children).toHaveLength(1);
+});
+
 test("a config page scrolls its panel alone, so the section nav and the panel's frame hold still", async () => {
   window.innerWidth = desktopWidth;
   renderPages("/setup");

@@ -254,3 +254,21 @@ test("on a phone a pushed view and the way back each size the sheet to their own
     window.innerWidth = desktopWidth;
   }
 });
+
+test("on a phone the footer's buttons share its row: the footer is a fill row", () => {
+  render(
+    <DialogViewBody
+      footer={
+        <>
+          <button type="button">Cancel</button>
+          <button type="button">Add</button>
+        </>
+      }
+    >
+      <p>Body</p>
+    </DialogViewBody>,
+  );
+
+  expect(screen.getByRole("button", { name: "Cancel" }).parentElement).toBe(screen.getByRole("button", { name: "Add" }).parentElement);
+  expect(screen.getByRole("button", { name: "Add" }).parentElement?.hasAttribute("data-fill-row")).toBe(true);
+});

@@ -159,6 +159,18 @@ test("four side-by-side choices drop under the label and description on a phone;
   expect(layoutOf(definitions.weekStartsMonday)).toBe("inline");
 });
 
+test("on a phone four choices under the label fill the row; three beside the label keep their width", () => {
+  const choices = (count: number) => Array.from({ length: count }, (_, i) => ({ value: String(i), label: `Choice ${i}` }));
+  const both = defineSettings({
+    under: { kind: "select", label: "Under", options: choices(segmentedMax), default: "0" },
+    beside: { kind: "select", label: "Beside", options: choices(3), default: "0" },
+  });
+  render(<SettingsRows definitions={both} keys={["under", "beside"]} values={{ under: "0", beside: "0" }} onSave={vi.fn(async () => {})} />, { wrapper: WithQueries });
+
+  expect(screen.getByRole("radiogroup", { name: "Under" }).closest("[data-fill-row]")).not.toBeNull();
+  expect(screen.getByRole("radiogroup", { name: "Beside" }).closest("[data-fill-row]")).toBeNull();
+});
+
 const outOfRange = parseSettingsPatch(definitions, { quietDays: 91 });
 const rangeError = outOfRange.ok ? "" : (outOfRange.errors.quietDays as string);
 

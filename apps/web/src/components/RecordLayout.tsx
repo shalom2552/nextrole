@@ -23,6 +23,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
     <ActionRow className="col-start-3 row-start-1 h-(--record-cell) min-h-0 items-start @max-xl/record-main:contents">
       {action && (
         <div
+          data-fill-row=""
           className={cn(
             "flex gap-buttons pt-(--record-control-top) @max-xl/record-main:col-span-full @max-xl/record-main:mt-header-action @max-xl/record-main:pt-0",
             switches ? "@max-xl/record-main:row-start-4" : "@max-xl/record-main:row-start-3",
@@ -58,6 +59,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
         {switches && (
           <div
             data-slot="record-switches"
+            data-fill-row=""
             className="col-span-full row-start-3 mt-(--record-switches-top) flex min-w-0 flex-col gap-buttons md:flex-row md:flex-wrap md:gap-x-fact-gap"
           >
             {switches}
@@ -172,6 +174,7 @@ export function RecordProperty({ label, htmlFor, wide = false, stacked = false, 
   return (
     <div
       data-slot="record-property"
+      data-fill-row=""
       className={cn(
         "grid min-w-0 break-inside-avoid items-baseline",
         stacked ? "grid-cols-1 pb-property-label-y [column-span:all]" : "grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] gap-property-gap",

@@ -14,7 +14,7 @@ import { spacers, useFocusKeptWindow, useListTop } from "../components/list-wind
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import type { RowWrite } from "../components/RowActions";
-import { SegmentedControl, segmentedFill } from "../components/SegmentedControl";
+import { SegmentedControl } from "../components/SegmentedControl";
 import { useDeleteEntity } from "../entities/api";
 import { newLabel, newPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
@@ -99,7 +99,7 @@ export function NotesPage() {
   return (
     <Page title={labels.title.many} layout="collection" actions={[{ label: newLabel(noteType), icon: PlusIcon, primary: true, ...newNote }]}>
       <div ref={region} className="flex flex-col md:flex-1">
-        <div className="flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y md:flex-row md:items-center md:gap-buttons">
+        <div data-fill-row="" className="flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y md:flex-row md:items-center md:gap-buttons">
           <div className="min-w-0 md:w-list-search">
             <SearchField ref={searchBox} value={list.state.search} onChange={list.typeSearch} onSettle={list.settleSearch} />
           </div>
@@ -112,7 +112,6 @@ export function NotesPage() {
             ]}
             value={segment}
             onChange={choose}
-            className={cn(phone && segmentedFill)}
           />
         </div>
         {body}

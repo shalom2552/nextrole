@@ -195,7 +195,7 @@ function FollowUpLine({ of, record, field }: { of: EntityType; record: EntityRec
 
   if (!open && shown === null) {
     return (
-      <div className="border-b px-card py-card-hint">
+      <div data-fill-row="" className="border-b px-card py-card-hint max-md:flex">
         <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
           <PlusIcon data-icon="inline-start" />
           {copy.records.followUps.add}
@@ -289,7 +289,7 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
   };
   return (
     // biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds.
-    <div role="group" aria-label={words.logButtons} className="flex min-w-0 flex-col items-start gap-buttons border-b px-card py-card-hint md:flex-row md:items-center">
+    <div role="group" aria-label={words.logButtons} data-fill-row="" className="flex min-w-0 flex-wrap items-center gap-buttons border-b px-card py-card-hint md:flex-nowrap">
       <div data-slot="log-direction" className="grid w-full min-w-0 grid-cols-2 md:flex md:w-auto">
         <Tooltip>
           <TooltipTrigger asChild>

@@ -138,7 +138,7 @@ function focusControl(element: HTMLElement | null) {
 
 function FormBar({ children }: { children: ReactNode }) {
   return (
-    <ActionRow data-slot="record-form-bar" className="fixed inset-x-0 z-20 border-t bg-background px-edge py-inset *:flex-1">
+    <ActionRow data-slot="record-form-bar" data-fill-row="" className="fixed inset-x-0 z-20 border-t bg-background px-edge py-inset">
       {children}
     </ActionRow>
   );
