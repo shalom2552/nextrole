@@ -1,5 +1,5 @@
 import { copy, type FieldOfKind, formatWeekdayOf, noteType } from "@nextrole/shared";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -15,6 +15,7 @@ const timeLabel = copy.fields.dayTime.timeLabel(field.label);
 const localAt = (...parts: [number, number, number, number, number]) => new Date(...parts).toISOString();
 const dec3 = localAt(2026, 11, 3, 0, 0);
 const dec3At0930 = localAt(2026, 11, 3, 9, 30);
+const dec10 = localAt(2026, 11, 10, 0, 0);
 const once = (at: string, timed = false) => ({ at, timed, repeat: "never", days: [], anchor: null });
 
 function Saved({ initial, onSave }: { initial: unknown; onSave: (field: unknown, value: unknown) => Promise<null> }) {
@@ -46,44 +47,63 @@ function renderReminder(value: unknown) {
   return onSave;
 }
 
-const box = () => screen.getByRole("combobox", { name: field.label });
-const openEditor = () => act(() => fireEvent.click(box()));
+const toggle = () => screen.getByRole("switch", { name: field.label });
 const date = () => screen.getByLabelText(words.date) as HTMLInputElement;
 const time = () => screen.getByLabelText(timeLabel) as HTMLInputElement;
 const repeat = (name: string) => screen.getByRole("radio", { name });
 const dayToggle = (day: number) => screen.getByRole("button", { name: formatWeekdayOf(day, "long") });
 const noDays = () => expect(screen.queryByRole("toolbar", { name: words.days })).toBeNull();
-const remove = () => screen.getByRole("button", { name: words.removeReminder });
+const leave = () => act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
+const todayAt = () => {
+  const now = new Date();
+  return localAt(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0);
+};
 
-test("an empty one is Add Reminder; its editor has date, time and Repeat, the ones that need a date disabled, and no days", async () => {
+test("an empty one is a card with its name and a switch that is off, and nothing else", () => {
   renderReminder(null);
-  expect(box().textContent).toContain(copy.records.page.addFact(field.label));
-
-  openEditor();
-  expect(await screen.findByRole("dialog", { name: field.label })).toBeDefined();
-  expect(date().value).toBe("");
-  expect(time().disabled).toBe(true);
-  expect(repeat(copy.optionLists.fixed.repeats.never).hasAttribute("disabled")).toBe(true);
-  noDays();
-  expect((remove() as HTMLButtonElement).disabled).toBe(true);
+  const card = screen.getByRole("region", { name: field.label });
+  expect(within(card).getByRole("heading", { name: field.label })).toBeDefined();
+  expect(toggle().getAttribute("aria-checked")).toBe("false");
+  expect(screen.queryByLabelText(words.date)).toBeNull();
+  expect(screen.queryByRole("radiogroup", { name: words.repeat })).toBeNull();
   expect(screen.queryByRole("button", { name: words.markDone.tooltip })).toBeNull();
 });
 
-test("a day typed saves a one-time Reminder when the editor closes, and the box reads it", async () => {
+test("the switch on writes a Reminder for today with no time and no repeat, and shows its date, time and Repeat in the card", async () => {
   const onSave = renderReminder(null);
-  openEditor();
-  fireEvent.change(await screen.findByLabelText(words.date), { target: { value: "2026-12-03" } });
-  expect(onSave).not.toHaveBeenCalled();
-  fireEvent.keyDown(date(), { key: "Escape" });
+  fireEvent.click(toggle());
 
-  await waitFor(() => expect(onSave).toHaveBeenCalledWith(field, once(dec3)));
-  expect(box().textContent).toContain(formatInstantDay(dec3).replace(/, \d{4}$/, ""));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(field, once(todayAt())));
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(toggle().getAttribute("aria-checked")).toBe("true");
+  expect(date()).toBeDefined();
+  expect(time()).toBeDefined();
+  expect(repeat(copy.optionLists.fixed.repeats.never).getAttribute("aria-checked")).toBe("true");
+  noDays();
+});
+
+test("the switch off writes none and leaves only the card's header", async () => {
+  const onSave = renderReminder({ ...once(dec3At0930, true), repeat: "daily" });
+  fireEvent.click(toggle());
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(field, null));
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(screen.queryByLabelText(words.date)).toBeNull();
+});
+
+test("a day typed saves once, when focus leaves the card", async () => {
+  const onSave = renderReminder(once(dec3));
+  act(() => date().focus());
+  fireEvent.change(date(), { target: { value: "2026-12-10" } });
+  expect(onSave).not.toHaveBeenCalled();
+  leave();
+
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(field, once(dec10)));
+  expect(onSave).toHaveBeenCalledTimes(1);
 });
 
 test("Weekly saves at once and brings the days, a day toggle saves them, and another Repeat takes the days away", async () => {
   const onSave = renderReminder(once(dec3));
-  openEditor();
-  await screen.findByRole("dialog", { name: field.label });
   noDays();
 
   fireEvent.click(repeat(copy.optionLists.fixed.repeats.weekly));
@@ -100,24 +120,12 @@ test("Weekly saves at once and brings the days, a day toggle saves them, and ano
 
 test("a new time keeps the repeat, and Clear Time takes it back to the day", async () => {
   const onSave = renderReminder({ ...once(dec3), repeat: "weekly", days: [1, 3] });
-  openEditor();
-  fireEvent.change(await screen.findByLabelText(timeLabel), { target: { value: "09:30" } });
+  fireEvent.change(time(), { target: { value: "09:30" } });
   fireEvent.keyDown(time(), { key: "Enter" });
   await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, { ...once(dec3At0930, true), repeat: "weekly", days: [1, 3] }));
 
   fireEvent.click(screen.getByRole("button", { name: copy.records.fields.clear(timeLabel) }));
   await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, { ...once(dec3), repeat: "weekly", days: [1, 3] }));
-});
-
-test("Remove Reminder saves none, closes the editor and gives focus back to the box", async () => {
-  const onSave = renderReminder({ ...once(dec3At0930, true), repeat: "daily" });
-  openEditor();
-  await screen.findByRole("dialog", { name: field.label });
-  fireEvent.click(remove());
-
-  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, null));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  await waitFor(() => expect(document.activeElement).toBe(box()));
 });
 
 test("a list shows the day, and the time when it has one", () => {
@@ -143,7 +151,7 @@ test("a lost time, repeat, chosen days or whole Reminder is a loss, so it offers
   expect(loses(null, once(dec3))).toBe(false);
 });
 
-function inSheet(run: () => Promise<void>) {
+function onPhone(run: () => Promise<void>) {
   return async () => {
     const desktopWidth = window.innerWidth;
     window.innerWidth = 500;
@@ -155,20 +163,18 @@ function inSheet(run: () => Promise<void>) {
   };
 }
 
-const dec10 = localAt(2026, 11, 10, 0, 0);
-
 test(
-  "in the sheet, a year typed digit by digit is one write when the editor closes",
-  inSheet(async () => {
+  "on a phone, a year typed digit by digit is one write when focus leaves the card",
+  onPhone(async () => {
     const onSave = renderReminder(once(dec3));
-    openEditor();
-    const box = await screen.findByLabelText(words.date);
+    const box = date();
+    act(() => box.focus());
     for (const value of ["0002-12-10", "0020-12-10", "0202-12-10", "2026-12-10"]) {
       fireEvent.keyDown(box, { key: value.at(3) });
       fireEvent.change(box, { target: { value } });
     }
     expect(onSave).not.toHaveBeenCalled();
-    fireEvent.keyDown(box, { key: "Escape" });
+    leave();
 
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(field, once(dec10)));
     expect(onSave).toHaveBeenCalledTimes(1);
@@ -176,44 +182,23 @@ test(
 );
 
 test(
-  "in the sheet, a day picked from the system picker saves at once",
-  inSheet(async () => {
+  "on a phone, a day picked from the system picker saves at once",
+  onPhone(async () => {
     const onSave = renderReminder(once(dec3));
-    openEditor();
-    fireEvent.change(await screen.findByLabelText(words.date), { target: { value: "2026-12-10" } });
+    fireEvent.change(date(), { target: { value: "2026-12-10" } });
 
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(field, once(dec10)));
-    expect(screen.getByRole("dialog", { name: field.label })).toBeDefined();
-  }),
-);
-
-test(
-  "in the sheet, Add Reminder opens the system date picker at once",
-  inSheet(async () => {
-    const showPicker = vi.fn();
-    const own = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "showPicker");
-    Object.defineProperty(HTMLInputElement.prototype, "showPicker", { configurable: true, value: showPicker });
-    try {
-      renderReminder(null);
-      openEditor();
-      expect(showPicker).toHaveBeenCalledTimes(1);
-      expect(showPicker.mock.contexts[0]).toBe(date());
-    } finally {
-      if (own) Object.defineProperty(HTMLInputElement.prototype, "showPicker", own);
-      else delete (HTMLInputElement.prototype as { showPicker?: unknown }).showPicker;
-    }
   }),
 );
 
 test("a monthly Reminder kept on the 31st keeps that day when the same day is typed again through other days", async () => {
   const nov30 = localAt(2026, 10, 30, 0, 0);
   const onSave = renderReminder({ ...once(nov30), repeat: "monthly", anchor: 31 });
-  openEditor();
-  const box = await screen.findByLabelText(words.date);
-  fireEvent.change(box, { target: { value: "2026-11-01" } });
-  fireEvent.change(box, { target: { value: "2026-11-30" } });
-  fireEvent.keyDown(box, { key: "Escape" });
+  act(() => date().focus());
+  fireEvent.change(date(), { target: { value: "2026-11-01" } });
+  fireEvent.change(date(), { target: { value: "2026-11-30" } });
+  leave();
 
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await act(async () => {});
   expect(onSave).not.toHaveBeenCalled();
 });

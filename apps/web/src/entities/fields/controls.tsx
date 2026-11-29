@@ -341,13 +341,12 @@ export function placed(day: string, time: string | null): string {
 type DayTimeBoxesProps = Omit<FieldControlProps<"followUp">, "field" | "value" | "onChange" | "onCommit"> & {
   field: Pick<FieldDefinition, "key" | "label">;
   value: DayTime | null;
-  alwaysTime?: boolean;
   picksSave?: boolean;
   onChange: (value: DayTime | null) => void;
   onCommit?: (value: DayTime | null) => Promise<boolean>;
 };
 
-export function DayTimeBoxes({ id, name, field, value, invalid, describedBy, required, inPlace, alwaysTime, picksSave, onChange, onCommit }: DayTimeBoxesProps) {
+export function DayTimeBoxes({ id, name, field, value, invalid, describedBy, required, inPlace, picksSave, onChange, onCommit }: DayTimeBoxesProps) {
   const [timeFocused, setTimeFocused] = useState(false);
   const [dayTyped, setDayTyped] = useState(false);
   const [cleared, setCleared] = useState(false);
@@ -391,47 +390,46 @@ export function DayTimeBoxes({ id, name, field, value, invalid, describedBy, req
         }}
         onLeave={() => setDayTyped(false)}
       />
-      {(alwaysTime || day !== null) && (
-      <DateBox time clearable={clearShown} worded={timeWords !== null} disabled={day === null}>
-        {timeText !== null && (
-          <span
-            data-slot="date-words"
-            data-date-words=""
-            aria-hidden
-            className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", time === null && "text-faint", timeFocused && "invisible")}
-          >
-            {timeText}
-          </span>
-        )}
-        <Input
-          ref={timePicks.ref}
-          name={inputName(name, "time")}
-          type="time"
-          className="w-input-date"
-          value={time ?? ""}
-          disabled={day === null}
-          aria-label={timeLabel}
-          aria-describedby={describedBy}
-          onFocus={() => setTimeFocused(true)}
-          onBlur={() => {
-            setTimeFocused(false);
-            timePicks.onBlur();
-          }}
-          onKeyDown={timePicks.onKeyDown}
-          onChange={(event) => onChange(onTime(fromText(event.target.value)))}
-        />
-        {clearShown && (
-          <IconButton
-            label={copy.records.fields.clear(timeLabel)}
-            tooltip={copy.common.clear}
-            icon={XIcon}
-            className="absolute"
-            aria-disabled={time === null || undefined}
-            onClick={clearTime}
-            onBlur={() => setCleared(false)}
+      {day !== null && (
+        <DateBox time clearable={clearShown} worded={timeWords !== null}>
+          {timeText !== null && (
+            <span
+              data-slot="date-words"
+              data-date-words=""
+              aria-hidden
+              className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", time === null && "text-faint", timeFocused && "invisible")}
+            >
+              {timeText}
+            </span>
+          )}
+          <Input
+            ref={timePicks.ref}
+            name={inputName(name, "time")}
+            type="time"
+            className="w-input-date"
+            value={time ?? ""}
+            aria-label={timeLabel}
+            aria-describedby={describedBy}
+            onFocus={() => setTimeFocused(true)}
+            onBlur={() => {
+              setTimeFocused(false);
+              timePicks.onBlur();
+            }}
+            onKeyDown={timePicks.onKeyDown}
+            onChange={(event) => onChange(onTime(fromText(event.target.value)))}
           />
-        )}
-      </DateBox>
+          {clearShown && (
+            <IconButton
+              label={copy.records.fields.clear(timeLabel)}
+              tooltip={copy.common.clear}
+              icon={XIcon}
+              className="absolute"
+              aria-disabled={time === null || undefined}
+              onClick={clearTime}
+              onBlur={() => setCleared(false)}
+            />
+          )}
+        </DateBox>
       )}
     </div>
   );

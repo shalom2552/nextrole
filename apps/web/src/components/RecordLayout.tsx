@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
-import { Children, type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
+import { Children, type ReactNode, useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 
@@ -95,17 +95,14 @@ interface RecordFactProps {
   label: string;
   htmlFor?: string;
   typed?: boolean;
-  fills?: string;
   children: ReactNode;
 }
 
-export function RecordFact({ label, htmlFor, typed = false, fills, children }: RecordFactProps) {
+export function RecordFact({ label, htmlFor, typed = false, children }: RecordFactProps) {
   return (
     <div
       data-slot="record-fact"
       data-typed={typed || undefined}
-      data-fills={fills}
-      style={fills ? ({ "--fact-fill": `var(--spacing-${fills})` } as CSSProperties) : undefined}
       className="flex min-w-0 max-w-full items-start *:last:min-w-0 *:last:flex-1"
     >
       <label htmlFor={htmlFor} className="sr-only">

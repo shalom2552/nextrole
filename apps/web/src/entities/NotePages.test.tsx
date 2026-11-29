@@ -10,8 +10,9 @@ import { testRecord } from "./fake-api";
 const words = copy.records.notes;
 
 async function pickDay() {
-  fireEvent.click(screen.getByRole("combobox", { name: words.reminder }));
+  fireEvent.click(screen.getByRole("switch", { name: words.reminder }));
   const day = await screen.findByLabelText(words.date);
+  act(() => day.focus());
   fireEvent.change(day, { target: { value: "2026-12-03" } });
   fireEvent.keyDown(day, { key: "Enter" });
 }
@@ -30,45 +31,46 @@ afterEach(() => {
   resetPage();
 });
 
-function colorRow() {
-  const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
-  const color = within(details).getByRole("combobox", { name: words.color });
-  expect(color.closest("[data-slot=record-property]")).toBe(details.querySelector("[data-slot=record-property]"));
-  expect(color.closest("[data-slot=record-header]")).toBeNull();
-  return color;
+function header() {
+  const color = screen.getByRole("combobox", { name: words.color });
+  expect(color.closest("[data-slot=record-facts]")).not.toBeNull();
+  const card = screen.getByRole("region", { name: words.reminder });
+  expect(card.closest("[data-slot=field-card]")).not.toBeNull();
+  return { color, card };
 }
 
-test("with Details beside the page, a New Note's Details holds Color as its first row, before and after dating it, and no State", async () => {
+test("with Details beside the page, a New Note has Color under its title and the Reminder card under the text, before and after dating it, and no Details", async () => {
   panelBeside();
   await openAddress("/notes/new");
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
 
-  expect(colorRow().textContent).toBe(copy.common.none);
+  expect(header().color.textContent).toBe(copy.common.none);
+  expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
 
   await pickDay();
-  fireEvent.keyDown(screen.getByRole("dialog", { name: words.reminder }), { key: "Escape" });
-
-  colorRow();
+  header();
+  expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
   expect(screen.queryByRole("radiogroup", { name: words.state })).toBeNull();
 });
 
-test("on a phone a Note shows Details with its Fields link and Color as the first row", async () => {
+test("on a phone a Note shows Details with its Fields link and No fields, Color under its title and the Reminder card", async () => {
   const idea = testRecord(1, { title: "Ideas", body: null, reminder: null, state: "open", pinned: false });
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   serve({ records: { contacts: [], organizations: [], applications: [], interactions: [], notes: [idea] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
   await openAddress(`/notes/${idea.id}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
 
-  colorRow();
+  header();
   const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
   expect(within(details).getByRole("link", { name: copy.terms.field.title.many })).toBeDefined();
-  expect(within(details).queryByText(copy.common.components.record.noFields)).toBeNull();
+  expect(within(details).getByText(copy.common.components.record.noFields)).toBeDefined();
 });
 
-test("on a phone a New Note shows Details with Color as the first row", async () => {
+test("on a phone a New Note shows Color under its title and the Reminder card, and no Details", async () => {
   await openAddress("/notes/new");
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
-  colorRow();
+  header();
+  expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
 });
 
 test("Save on New Note sends the title, the day and time, and the text with its @ mention in one write", async () => {
@@ -80,8 +82,6 @@ test("Save on New Note sends the title, the day and time, and the text with its 
   const time = screen.getByLabelText(copy.fields.dayTime.timeLabel(words.reminder));
   fireEvent.change(time, { target: { value: "09:30" } });
   fireEvent.keyDown(time, { key: "Enter" });
-  fireEvent.keyDown(screen.getByRole("dialog", { name: words.reminder }), { key: "Escape" });
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("combobox", { name: words.reminder })));
   const box = screen.getByRole("textbox", { name: words.body }) as HTMLElement & { editor: Editor };
   act(() => {
     box.editor.commands.focus();

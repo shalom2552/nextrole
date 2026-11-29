@@ -299,21 +299,6 @@ function measure() {
     }
   }
 
-  const tokenPx = (name) => {
-    const probe = document.createElement("div");
-    probe.style.height = `var(${name})`;
-    document.body.append(probe);
-    const px = probe.getBoundingClientRect().height;
-    probe.remove();
-    return px;
-  };
-  for (const fact of document.querySelectorAll("[data-slot=record-header] [data-slot=record-fact][data-fills]")) {
-    const row = fact.querySelector(":scope > [data-slot=inline-field] > *, :scope > [data-slot=skeleton]");
-    if (!row || !visible(row)) continue;
-    const height = row.getBoundingClientRect().height;
-    const fixed = tokenPx(`--spacing-${fact.dataset.fills}`);
-    if (Math.abs(height - fixed) > 0.5) add("fixed-row", `${fact.textContent.slice(0, 30)} fact is ${tenths(height)}px tall, not its fixed ${tenths(fixed)}px, so a value change moves what is under it`);
-  }
   for (const name of document.querySelectorAll("[data-slot=record-name] :is([data-slot=line-input], [data-slot=record-name-text])")) {
     if (!visible(name) || name === document.activeElement) continue;
     const s = getComputedStyle(name);

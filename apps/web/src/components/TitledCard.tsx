@@ -8,6 +8,7 @@ interface TitledCardProps {
   title: string;
   icon?: LucideIcon;
   count?: number;
+  hint?: ReactNode;
   control?: ReactNode;
   lead?: ReactNode;
   heading?: ReactNode;
@@ -16,7 +17,7 @@ interface TitledCardProps {
   children?: ReactNode;
 }
 
-export function TitledCard({ title, icon: Icon, count, control, lead, heading, tint, flush = false, children }: TitledCardProps) {
+export function TitledCard({ title, icon: Icon, count, hint, control, lead, heading, tint, flush = false, children }: TitledCardProps) {
   const headingId = useId();
   const titleText = (
     <CardTitle id={headingId} role="heading" aria-level={2} className={cn("min-w-0 truncate text-card-title", heading !== undefined && "sr-only")}>
@@ -31,16 +32,17 @@ export function TitledCard({ title, icon: Icon, count, control, lead, heading, t
       style={tint === undefined ? undefined : colorStyle(tint)}
       className={cn("rounded-card pt-0", flush && "gap-0 pb-0")}
     >
-      <CardHeader className={cn("flex h-card-header items-center justify-between gap-buttons [.border-b]:pb-0", children && "border-b")}>
+      <CardHeader className={cn("flex h-card-header items-center justify-between gap-buttons [.border-b]:pb-0 border-b", !children && "border-transparent")}>
         <div className={cn("flex min-w-0 items-center gap-icon-label", heading !== undefined && "flex-1")}>
           {lead}
           {Icon && <Icon aria-hidden data-slot="card-icon" className="size-icon shrink-0 text-faint" />}
-          {count === undefined ? (
+          {count === undefined && hint === undefined ? (
             titleText
           ) : (
             <div className="flex min-w-0 items-baseline gap-card-hint">
               {titleText}
-              <span className="text-field-label text-faint">{count}</span>
+              {count !== undefined && <span className="text-field-label text-faint">{count}</span>}
+              {hint}
             </div>
           )}
           {heading}

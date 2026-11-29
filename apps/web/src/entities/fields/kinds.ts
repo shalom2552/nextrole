@@ -26,7 +26,6 @@ interface WebKindPart<K extends DeclaredFieldKind> {
   saveOn: InlineSaveOn;
   placeholder?: string;
   wide: boolean;
-  fills?: string;
   equals: (a: unknown, b: unknown) => boolean;
   loses?: (before: unknown, after: unknown) => boolean;
 }
@@ -66,7 +65,7 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   relation: { Control: RelationControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   salary: { Control: SalaryControl, saveOn: "commit", placeholder: copy.records.fields.amountPlaceholder, wide: false, equals: sameJson },
   followUp: { Control: FollowUpControl, saveOn: "commit", wide: false, equals: sameJson, loses: losesTimeOrNote },
-  reminder: { Control: ReminderControl, saveOn: "commit", wide: false, fills: "reminder", equals: sameJson, loses: losesReminderPart },
+  reminder: { Control: ReminderControl, saveOn: "commit", wide: false, equals: sameJson, loses: losesReminderPart },
   fixedOption: { Control: FixedOptionControl, saveOn: "change", wide: false, equals: Object.is },
 };
 

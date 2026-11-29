@@ -79,6 +79,7 @@ export interface RecordPagePlacement<Key extends string = string> {
   notes?: Key;
   tallNotes?: boolean;
   notesTint?: Key;
+  fieldCards?: readonly Key[];
 }
 
 export interface DerivedFrom {

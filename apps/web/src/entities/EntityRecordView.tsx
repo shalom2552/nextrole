@@ -50,7 +50,7 @@ export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${i
 const unknownRows = ["a", "b", "c", "d", "e"];
 
 export function EntityRecordSkeleton({ type, icon, menu = false, action = false, cards = false }: { type: EntityType; icon: LucideIcon; menu?: boolean; action?: boolean; cards?: boolean }) {
-  const { facts, switches, notes, card } = recordPageFields(type);
+  const { facts, switches, notes, fieldCards, card } = recordPageFields(type);
   const beside = usePanelBeside();
   const switchRow =
     switches.length > 0 &&
@@ -90,7 +90,7 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
         facts={
           facts.length > 0
             ? facts.map((field) => (
-                <RecordFact key={field.key} label={field.label} fills={webKindPart(field).fills}>
+                <RecordFact key={field.key} label={field.label}>
                   <Skeleton className="h-choice w-loading-short flex-none" />
                 </RecordFact>
               ))
@@ -102,6 +102,9 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
         notes={notes && <Skeleton className={cn("box-content h-rich-text w-full rounded-card border border-transparent", richTextSize)} />}
       />
       {cards && <Skeleton className="h-loading-card w-full rounded-card" />}
+      {fieldCards.map((field) => (
+        <Skeleton key={field.key} className="h-card-header w-full rounded-card" />
+      ))}
     </Page>
   );
 }
@@ -129,7 +132,7 @@ export function EntityRecordView({
 }: EntityRecordViewProps) {
   const ownPrefix = useId();
   const idPrefix = givenPrefix ?? ownPrefix;
-  const { name, facts, switches, notes, tint, card: all } = recordPageFields(type);
+  const { name, facts, switches, notes, tint, fieldCards, card: all } = recordPageFields(type);
   const appliesRule = (field: FieldDefinition) => type.recordPage.appliesWhen?.[field.key];
   const beside = usePanelBeside();
   const draft = draftDirty !== undefined;
@@ -182,10 +185,10 @@ export function EntityRecordView({
       editable(field, placeholder, tint)
     ));
   const shownFacts = facts.filter((field) => !field.computed || controlOf(field) || !isEmptyValue(values[field.key]));
-  const fact = (field: FieldDefinition, placeholder = field.label) => {
-    const { saveOn, fills } = webKindPart(field);
+  const fact = (field: FieldDefinition, placeholder = field.placeholder ?? field.label) => {
+    const { saveOn } = webKindPart(field);
     return (
-      <RecordFact key={field.key} label={field.label} htmlFor={labelFor(field)} typed={saveOn === "commit" && !fills} fills={fills}>
+      <RecordFact key={field.key} label={field.label} htmlFor={labelFor(field)} typed={saveOn === "commit"}>
         {inline(field, placeholder)}
       </RecordFact>
     );
@@ -242,6 +245,11 @@ export function EntityRecordView({
         }
       />
       {children}
+      {fieldCards.map((field) => (
+        <div key={field.key} data-slot="field-card">
+          {inline(field)}
+        </div>
+      ))}
     </Page>
   );
   return draft ? <UnsavedChangesGuard when={draftDirty === true}>{page}</UnsavedChangesGuard> : page;

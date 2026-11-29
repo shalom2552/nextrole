@@ -174,7 +174,6 @@ export const spacingTokens = [
   "tile-gap",
   "record-name",
   "record-name-max",
-  "reminder",
   "tile-icon",
   "avatar",
   "gallery-icon",

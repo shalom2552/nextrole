@@ -1,8 +1,7 @@
 import { copy, dayOf, emptyEntityValues, type EntityRecord, formatTime, noteType, repeatWords } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { testRecord } from "../entities/fake-api";
-import { dayTimeText } from "../entities/fields/cells";
-import { groupNotes, reminderLines, segmentNotes, whenLine } from "./note-cards";
+import { groupNotes, reminderState, segmentNotes, whenLine } from "./note-cards";
 
 const now = new Date(2026, 10, 29, 9, 0);
 const today = dayOf(now);
@@ -16,20 +15,17 @@ const values = (reminder: { at: string; timed: boolean } | null, { repeat = "nev
   ...more,
 });
 
-test("a Reminder's two lines: its day and time, then whether it is due and how it repeats", () => {
-  const lines = (reminder: { at: string; timed: boolean } | null, more?: Record<string, unknown>) => reminderLines(values(reminder, more), today, now);
-  const words = copy.records.notes;
-  expect(lines(null)).toBeNull();
-  expect(lines({ at: at(30), timed: false })).toEqual({ first: dayTimeText({ at: at(30), timed: false }, today), status: null, repeat: null, tone: "ahead" });
-  expect(lines({ at: at(30, 9, 30), timed: true })).toEqual({ first: dayTimeText({ at: at(30, 9, 30), timed: true }, today), status: null, repeat: null, tone: "ahead" });
-  expect(lines({ at: at(29), timed: false })).toMatchObject({ status: due.dueToday, repeat: null, tone: "due" });
-  expect(lines({ at: at(28), timed: false })).toMatchObject({ status: due.overdue(1), tone: "overdue" });
-  expect(lines({ at: at(26), timed: false }, { repeat: "daily" })).toMatchObject({ status: due.overdue(3), repeat: words.repeats("daily"), tone: "overdue" });
-  for (const repeat of ["daily", "weekly", "monthly"]) expect(lines({ at: at(30), timed: false }, { repeat })).toMatchObject({ status: null, repeat: words.repeats(repeat as "daily"), tone: "ahead" });
-  expect(lines({ at: at(30), timed: false }, { repeat: "weekly", days: [1] })?.repeat).toBe(words.repeats("weekly"));
-  expect(lines({ at: at(30), timed: false }, { repeat: "weekly", days: [1, 3, 5] })?.repeat).toBe(repeatWords("weekly", [1, 3, 5]));
-  expect(lines({ at: at(30), timed: false }, { repeat: "weekly", days: [0, 1, 2, 3, 4, 5, 6] })?.repeat).toBe(words.repeats("daily"));
-  expect(lines({ at: at(26), timed: false }, { state: "done" })).toMatchObject({ status: words.doneMark, repeat: null, tone: "done" });
+test("a Reminder's state: whether it is due, overdue or done, nothing for one ahead or none", () => {
+  const state = (reminder: { at: string; timed: boolean } | null, more?: Record<string, unknown>) => reminderState(values(reminder, more), today, now);
+
+  expect(state(null)).toBeNull();
+  expect(state({ at: at(30), timed: false })).toBeNull();
+  expect(state({ at: at(30, 9, 30), timed: true })).toBeNull();
+  expect(state({ at: at(29), timed: false })).toEqual({ text: due.dueToday, tone: "due" });
+  expect(state({ at: at(28), timed: false })).toEqual({ text: due.overdue(1), tone: "overdue" });
+  expect(state({ at: at(26), timed: false }, { repeat: "daily" })).toEqual({ text: due.overdue(3), tone: "overdue" });
+  expect(state({ at: at(30), timed: false }, { repeat: "weekly", days: [1, 3, 5] })).toBeNull();
+  expect(state({ at: at(26), timed: false }, { state: "done" })).toEqual({ text: copy.records.notes.doneMark, tone: "done" });
 });
 
 test("a passed timed Reminder due today keeps its time in the words", () => {

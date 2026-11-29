@@ -10,7 +10,7 @@ const words = copy.records.notes.markDone;
 type Place = "header" | "widget";
 
 const homes: Record<Place, { home: string; target?: string }> = {
-  header: { home: "[data-slot=record-header]", target: "[data-slot=reminder] > [data-slot=option-picker-trigger]" },
+  header: { home: "main", target: "[data-slot=field-card] [role=switch]" },
   widget: { home: "[data-slot=dashboard-widget]" },
 };
 

@@ -120,20 +120,12 @@ const repeatText = (values: EntityValues) => {
   return reminder && repeatWords(reminder.repeat, reminder.days);
 };
 
-export interface ReminderLines {
-  first: string;
-  status: string | null;
-  repeat: string | null;
-  tone: WhenTone;
-}
-
-export function reminderLines(values: EntityValues, today: string, now: Date): ReminderLines | null {
+export function reminderState(values: EntityValues, today: string, now: Date): WhenLine | null {
   const reminder = readReminder(values.reminder);
   if (!reminder) return null;
-  const first = dayTimeText(reminder, today) ?? "";
-  if (isDoneReminder(values)) return { first, status: words.doneMark, repeat: null, tone: "done" };
-  const due = Date.parse(reminder.at) <= now.getTime();
-  return { first, status: due ? dueWords(reminder.at, today) : null, repeat: repeatText(values) || null, tone: due ? dueTone(reminder.at, today) : "ahead" };
+  if (isDoneReminder(values)) return { tone: "done", text: words.doneMark };
+  if (Date.parse(reminder.at) > now.getTime()) return null;
+  return { tone: dueTone(reminder.at, today), text: dueWords(reminder.at, today) };
 }
 
 export function whenLine(values: EntityValues, today: string, now: Date): WhenLine | null {
