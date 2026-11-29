@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { linkingAll, useLogInteraction, useWaitingFollowUp } from "../interactions/api";
 import { FollowUpDayMenu } from "./FollowUpDayMenu";
 import { WaitingRows } from "./WaitingRows";
-import { RowActionButton } from "./WidgetRowActions";
+import { RowActionButton } from "../components/RowActions";
 
 interface ThreadWords {
   loadError: string;

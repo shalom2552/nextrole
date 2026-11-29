@@ -38,6 +38,9 @@
     --notification-fill: transparent;
     --notification-column: calc(var(--spacing-control-sm) - var(--notification-reach));
     background-color: var(--notification-fill);
+    &[data-doable] {
+        --notification-column: calc(2 * var(--spacing-control-sm) - var(--notification-reach));
+    }
     &:has(:focus-visible) {
         --notification-fill: var(--muted);
     }
@@ -307,6 +310,7 @@
     --container-record-panel-wider: 100rem;
     --container-dashboard-two: 36rem;
     --container-dashboard-three: 60rem;
+    --container-note-columns: 36rem;
     --container-widget-table: 30rem;
     --container-widget-rows: 30rem;
     --spacing-record-main: 56rem;
@@ -504,6 +508,7 @@
     --spacing-note: calc(4lh + var(--spacing-rich-text-y));
     --spacing-note-cap: calc(16lh + var(--spacing-rich-text-y));
     --spacing-note-line: 75ch;
+    --spacing-note-preview: calc(3 * var(--text-body--line-height));
 
     --duration-quick: 120ms;
     --duration-surface: 200ms;
@@ -1095,6 +1100,12 @@
 }
 [data-slot="record-facts"] [data-slot="date-words"] {
     padding-inline-start: 0;
+}
+[data-slot="record-facts"] [data-slot="date-input"] {
+    --date-end: calc(var(--spacing-fact-x) + var(--date-clear) + var(--date-icon));
+}
+[data-slot="record-facts"] [data-slot="date-input"] > input {
+    padding-inline-end: var(--date-end);
 }
 @variant max-md {
     [data-slot="record-switches"] [data-slot="segmented-control"] {
@@ -1696,7 +1707,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 :is(button, a)[data-variant][data-size][data-add-chip]:not([data-slot="input-group"] *) {
     border-radius: var(--radius-chip);
 }
-:is([data-slot="card-row"] > :is(a, button), button[data-slot="card-foot-row"], [data-slot="page-nav-link"], a[data-slot="segmented-choice"], [data-slot="kanban-card"]):focus-visible {
+:is([data-slot="card-row"] > :is(a, button), button[data-slot="card-foot-row"], [data-slot="page-nav-link"], a[data-slot="segmented-choice"], [data-slot="kanban-card"], [data-slot="note-card-link"]):focus-visible {
     outline-offset: calc(-1 * var(--spacing-focus-outline));
 }
 
@@ -2001,6 +2012,12 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
 [data-when-first] [data-slot="linked-row-note"] {
     flex-shrink: 1;
     max-width: none;
+}
+[data-slot="note-card-actions"] {
+    gap: var(--spacing-rows);
+    @variant max-md {
+        gap: calc(var(--spacing-button-hit) - var(--spacing-control-sm));
+    }
 }
 [data-slot="widget-row-actions"] {
     gap: var(--spacing-rows);

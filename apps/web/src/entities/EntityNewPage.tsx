@@ -10,6 +10,7 @@ import {
   hasStartingValue,
   isStoredField,
   initialListOf,
+  isCalendarDay,
   linkRuleErrors,
   initialOption,
   parseEntityValues,
@@ -25,6 +26,7 @@ import { useResolvedType } from "../custom-fields/api";
 import { useCreateEntity, useEntities } from "./api";
 import { EntityRecordSkeleton, EntityRecordView, fieldControlId } from "./EntityRecordView";
 import { checkEntityField, type SaveField } from "./EntityInlineField";
+import { placed } from "./fields/controls";
 import { sameJson } from "./fields/equals";
 import { sameFieldValue } from "./fields/kinds";
 import { listParent, listPath, newLabel, recordPath } from "./paths";
@@ -185,6 +187,7 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
   for (const field of type.fields) {
     const value = search[field.key];
     if (field.kind === "checkbox" && typeof value === "boolean") values[field.key] = value;
+    if (field.kind === "dayTime" && isCalendarDay(value)) values[field.key] = { at: placed(value, null), timed: false };
   }
   named.forEach(({ field, type: target }, index) => {
     const record = records[index]?.data;

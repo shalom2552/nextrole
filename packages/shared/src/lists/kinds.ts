@@ -181,14 +181,14 @@ const optionNames = (value: unknown, list: OptionListRef, context: ListContext) 
     .map((id) => optionOf(context, list, id)?.name ?? "")
     .join("\n");
 
-function docText(node: unknown): string {
+export function docText(node: unknown, mentionMark = ""): string {
   if (typeof node !== "object" || node === null) return "";
   const { type, text, attrs, content } = node as { type?: unknown; text?: unknown; attrs?: { label?: unknown }; content?: unknown };
   if (type === "text") return asText(text);
-  if (type === "mention") return asText(attrs?.label);
+  if (type === "mention") return `${mentionMark}${asText(attrs?.label)}`;
   if (type === "hardBreak") return "\n";
   if (!Array.isArray(content)) return "";
-  return `${content.map(docText).join("")}\n`;
+  return `${content.map((child) => docText(child, mentionMark)).join("")}\n`;
 }
 
 const textKind: ListKind<"text" | "longText" | "url" | "email" | "phone"> = {
@@ -214,7 +214,7 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
   url: textKind,
   email: textKind,
   phone: textKind,
-  richText: { text: docText, sortKey: null, filter: null, grouping: null, column: false },
+  richText: { text: (value) => docText(value), sortKey: null, filter: null, grouping: null, column: false },
   number: {
     text: null,
     sortKey: (value) => (typeof value === "number" && Number.isFinite(value) ? value : null),

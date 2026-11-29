@@ -2,9 +2,11 @@ import {
   contactType,
   copy,
   dayMs,
+  dayOf,
   emptyEntityValues,
   type EntityRecord,
   interactionType,
+  nextReminder,
   noteType,
   type Notification,
   type NotificationList,
@@ -14,6 +16,7 @@ import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { browserTimeZone } from "../api/client";
 import { createQueryClient } from "../api/query-client";
 import { api, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
@@ -230,6 +233,26 @@ test("a Note's reminder shows when due with the Note's title and how overdue it 
   fireEvent.click(within(panel).getByRole("link", { name: named("Update CV") }));
 
   expect(await screen.findByRole("heading", { level: 1, name: "Update CV" })).toBeDefined();
+});
+
+test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a repeating one moves to its next date, and each row leaves", async () => {
+  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+  const dueAt = new Date(Date.now() - 2 * dayMs).toISOString();
+  const cv = note(20, "Update CV", { reminder: { at: dueAt, timed: false } });
+  const review = note(21, "Weekly review", { reminder: { at: dueAt, timed: true }, repeat: "weekly" });
+  serveRecords({ notes: [cv, review] });
+  const panel = await openInboxOnContacts(2);
+  const done = copy.records.notes.markDone;
+
+  expect(within(rowOf(panel, "Update CV")).getByRole("button", { name: words.dismiss })).toBeDefined();
+  fireEvent.click(within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));
+  await waitFor(() => expect(within(panel).queryByText("Update CV")).toBeNull());
+
+  fireEvent.click(within(rowOf(panel, "Weekly review")).getByRole("button", { name: done.label("Weekly review") }));
+  const next = nextReminder({ at: dueAt, timed: true }, "weekly", dayOf(new Date()), browserTimeZone());
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${review.id}`, body: { reminder: next } }));
+  await waitFor(() => expect(within(panel).queryByText("Weekly review")).toBeNull());
 });
 
 const rowOf = (panel: HTMLElement, title: string) => within(panel).getByText(title).closest('[data-slot="notification-row"]') as HTMLElement;

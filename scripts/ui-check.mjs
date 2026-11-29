@@ -1,7 +1,8 @@
 import { chromium } from "playwright";
 
 const BASE = process.env.UI_CHECK_BASE || "http://api:3000";
-const TYPES = ["organizations", "contacts", "applications", "interactions"];
+const TYPES = ["organizations", "contacts", "applications", "interactions", "notes"];
+const NO_BOARD = new Set(["notes"]);
 const ALL_WIDTHS = [360, 412, 768, 1024, 1440];
 const MD = 768;
 const TALL = 900;
@@ -28,6 +29,11 @@ async function firstId(path) {
   return (await getJson(path))[0]?.id;
 }
 
+async function dueNoteId() {
+  const notes = await getJson("/api/entities/notes");
+  return (notes.find((note) => note.values.reminder && note.values.state === "open") ?? notes[0])?.id;
+}
+
 async function railLinks(browser, path, prefix) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   let hrefs = [];
@@ -49,12 +55,13 @@ async function targets(browser) {
   const linked = (logged.find((record) => record.values.contacts.length && record.values.applications.length) ?? logged[0])?.values;
   for (const type of TYPES) {
     list.push({ path: `/${type}` });
-    list.push({ path: `/${type}?type=kanban`, label: `/${type} (kanban)` });
-    const id = linked?.[type]?.[0] ?? (await firstId(`/api/entities/${type}`));
+    if (!NO_BOARD.has(type)) list.push({ path: `/${type}?type=kanban`, label: `/${type} (kanban)` });
+    const id = linked?.[type]?.[0] ?? (type === "notes" ? await dueNoteId() : await firstId(`/api/entities/${type}`));
     if (id) list.push({ path: `/${type}/${id}`, label: `/${type}/:id` });
     else console.log(`note: no ${type} record, record page not checked`);
     list.push({ path: `/${type}/new` });
   }
+  for (const show of ["reminders", "done"]) list.push({ path: `/notes?show=${show}`, label: `/notes (${show})` });
   list.push({ path: "/pipeline" });
   for (const [path, menu] of [["/pipeline", "Display"], ["/applications", "Display"], ["/applications?type=kanban", "Display"], ["/contacts", "Display"], ["/organizations", "Display"], ["/applications", "Filter"]]) {
     list.push({ path, label: `${path} (${menu} menu)`, menu });

@@ -5,7 +5,7 @@ import { defineWidgetKind } from "../kind";
 import { showOption } from "../show";
 import { FollowUpDayMenu } from "../FollowUpDayMenu";
 import { WaitingRows } from "../WaitingRows";
-import { RowActionButton } from "../WidgetRowActions";
+import { RowActionButton } from "../../components/RowActions";
 
 const words = copy.dashboard.kinds.followUpsDue;
 

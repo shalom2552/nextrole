@@ -1,4 +1,4 @@
-import { copy, dayMs, type EntityRecord, type Notification, type NotificationList, type NotificationMarked } from "@nextrole/shared";
+import { copy, dayMs, type EntityRecord, isDoneReminder, type Notification, type NotificationList, type NotificationMarked } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { changes, contacts, interactions, notes, notificationStates, organizations, settings } from "../db/schema.js";
@@ -314,7 +314,7 @@ test("a Note's reminder shows once its date arrives, opening the Note, and the a
     cause: iso(23, 15),
     at: iso(23, 15),
     record: { type: "notes", id: cv.id },
-    facts: { title: "Update CV", timed: true },
+    facts: { title: "Update CV", timed: true, repeat: "never" },
     read: false,
   });
 });
@@ -337,11 +337,18 @@ test("a dismissed Reminder stays gone until its date changes, as a repeat moves 
   expect(await only()).toMatchObject({ cause: iso(23, 9), read: false });
 });
 
-test("a repeating Reminder is never done, whatever its stored State", async () => {
-  const weekly = await note("Weekly review", { at: iso(22), timed: false }, { state: "done" });
-  expect(await listed()).toEqual([]);
-  expect((await request("PATCH", `/api/entities/notes/${weekly.id}`, { repeat: "weekly" })).statusCode).toBe(200);
-  expect(await only()).toMatchObject({ key: `reminder:${weekly.id}` });
+test("the loader's open Reminders are exactly the dated ones isDoneReminder calls not done, a stored Done on a repeating one included", async () => {
+  const rows = ["never", "daily", "weekly", "monthly"].flatMap((repeat) =>
+    ["open", "done"].flatMap((state) => [true, false].map((dated) => ({ title: `${repeat} ${state} ${dated}`, repeat, state, dated }))),
+  );
+  await withoutJournal(testApp.database.db, (tx) =>
+    tx.insert(notes).values(rows.map(({ title, repeat, state, dated }) => ({ title, repeat, state, reminderAt: dated ? new Date(iso(22)) : null, reminderTimed: dated ? false : null }))),
+  );
+  const shown = (await listed()).map((found) => (found.facts as { title: string }).title).toSorted();
+  const expected = rows.filter(({ dated, repeat, state }) => dated && !isDoneReminder({ reminder: { at: iso(22), timed: false }, repeat, state })).map(({ title }) => title);
+  expect(shown).toEqual(expected.toSorted());
+  expect(shown).toContain("weekly done true");
+  expect(shown).not.toContain("never done true");
 });
 
 test("Note Reminders turned off in Settings derive nothing, and the digest counts the due ones", async () => {

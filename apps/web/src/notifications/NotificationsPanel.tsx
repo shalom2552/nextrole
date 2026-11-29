@@ -13,7 +13,8 @@ import { useToday } from "../hooks/use-today";
 import { SubViewHeader } from "../lists/SubViews";
 import { settingsSections } from "../settings/layout";
 import { settingsSectionPath } from "../settings/SettingsPage";
-import { refocusIfLost, showMessageToast, showUndoToast } from "../undo/undo";
+import { useMarkDone } from "../notes/use-mark-done";
+import { refocusIfLost, showErrorToast, showMessageToast, showUndoToast } from "../undo/undo";
 import { useNotificationState, useUnreadNotifications } from "./api";
 import { NotificationRow } from "./NotificationRow";
 
@@ -67,6 +68,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const [tab, setTab] = useState<Tab>("all");
   const today = useToday();
   const state = useNotificationState();
+  const markDone = useMarkDone();
   const unreadQuery = useUnreadNotifications();
   const list = query.data;
   const shownQuery = tabs[tab].unreadOnly ? unreadQuery : query;
@@ -118,6 +120,16 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
       .catch(cancelLeave);
   };
 
+  const done = (notification: Notification) => {
+    if (notification.kind !== "reminderDue" || !notification.record) return;
+    focusNextOnLeave(notification);
+    const { title, timed, repeat } = notification.facts;
+    markDone({ id: notification.record.id, title, reminder: { at: notification.at, timed }, repeat }).catch((error: unknown) => {
+      cancelLeave();
+      showErrorToast(error, copy.records.notes.markDone.error);
+    });
+  };
+
   return (
     <>
       <SubViewHeader
@@ -156,6 +168,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
                       onOpen={open}
                       onToggleRead={toggleRead}
                       onDismiss={dismiss}
+                      onDone={done}
                     />
                   ))}
                 </ul>

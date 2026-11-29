@@ -1,4 +1,4 @@
-import { applicationType, contactType, copy, dayMs, emptyEntityValues, type EntityRecord, type FollowUpWritten, followUpsPath, interactionType, organizationType } from "@nextrole/shared";
+import { applicationType, contactType, copy, dayMs, emptyEntityValues, type EntityRecord, type FollowUpWritten, followUpsPath, interactionType, noteType, organizationType } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
@@ -194,4 +194,18 @@ test("Waiting in the fake reads its Quiet After setting, holds a thread with a p
 
   await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id] });
   expect((await read(lena.id)).updatedAt > lena.updatedAt).toBe(true);
+});
+
+test("the fake's Note Reminders follow the shared rules: a stored Done on a repeating one still notifies, and Repeat writes State Open", async () => {
+  const dated = { ...emptyEntityValues(noteType), reminder: { at: "2026-11-01T00:00:00.000Z", timed: false } };
+  const api = fakeEntitiesApi({
+    records: structuredClone({ notes: [testRecord(20, { ...dated, title: "Weekly review", repeat: "weekly", state: "done" }), testRecord(21, { ...dated, title: "Booked", state: "done" })] }),
+    fallback: async () => Response.json({}, { status: 404 }),
+  });
+  const titles = async () => ((await send(api, "GET", "/api/notifications?timeZone=UTC")).body.notifications as { facts: { title: string } }[]).map((found) => found.facts.title);
+  expect(await titles()).toEqual(["Weekly review"]);
+
+  const repeated = await send(api, "PATCH", `/api/entities/notes/${testId(21)}`, { repeat: "daily" });
+  expect(repeated.body.data.values).toMatchObject({ repeat: "daily", state: "open" });
+  expect((await titles()).toSorted()).toEqual(["Booked", "Weekly review"]);
 });

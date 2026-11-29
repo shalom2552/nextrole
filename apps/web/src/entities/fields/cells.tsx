@@ -71,9 +71,13 @@ export function FollowUpCell({ value }: FieldCellProps<"followUp">) {
   return shown && <span title={shown}>{shown}</span>;
 }
 
-export function DayTimeCell({ value }: FieldCellProps<"dayTime">) {
+export function dayTimeText(value: unknown, today?: string): string | null {
   const when = readDayTime(value);
-  const shown = when && dayTimeWhen(when, undefined);
+  return when && dayTimeWhen(when, today);
+}
+
+export function DayTimeCell({ value }: FieldCellProps<"dayTime">) {
+  const shown = dayTimeText(value);
   return shown && <span title={shown}>{shown}</span>;
 }
 

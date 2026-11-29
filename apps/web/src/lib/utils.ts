@@ -320,6 +320,7 @@ export const spacingTokens = [
   "note-cap",
   "note-line",
   "note",
+  "note-preview",
   "checkbox-border",
   "checkbox-check",
   "switch-width",

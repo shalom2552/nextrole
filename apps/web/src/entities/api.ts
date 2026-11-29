@@ -10,6 +10,7 @@ import {
   entityTypeOf,
   followUpAt,
   followUpField,
+  withImplied,
   type Written,
 } from "@nextrole/shared";
 import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -77,7 +78,7 @@ export function cacheRecord(queryClient: QueryClient, type: EntityType, record: 
     if (!cached || !sent) return record;
     const values = { ...cached.values };
     const computed = type.fields.flatMap((field) => (field.computed ? [field.key] : []));
-    for (const key of [...Object.keys(sent), ...computed]) values[key] = record.values[key];
+    for (const key of [...Object.keys(withImplied(type, sent)), ...computed]) values[key] = record.values[key];
     return { ...record, values, related: { ...cached.related, ...record.related } };
   };
   queryClient.setQueryData<EntityRecord>(recordKey(type, record.id), onto);
@@ -206,12 +207,12 @@ export function useBulkDeleteEntities(type: EntityType) {
   });
 }
 
-export function useDeleteEntity(type: EntityType, name: string, onDeleted: () => Promise<unknown>) {
+export function useDeleteEntity(type: EntityType, name: string | undefined, onDeleted: () => Promise<unknown>) {
   const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
     undoable: true,
-    errorToast: copy.records.delete.error(name),
+    errorToast: name === undefined ? undefined : copy.records.delete.error(name),
     cache: (queryClient, record) => dropDeleted(queryClient, type, record.id),
     onSuccess: async (record) => {
       await onDeleted();

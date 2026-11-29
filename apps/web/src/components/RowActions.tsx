@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
-import { type ComponentProps, type ReactNode, useCallback, useMemo, useRef, useState } from "react";
-import { IconButton } from "../components/IconButton";
+import { type ComponentProps, useCallback, useMemo, useRef, useState } from "react";
+import { IconButton } from "./IconButton";
 import { showErrorToast } from "../undo/undo";
 
 export interface RowWrite {
@@ -25,14 +25,6 @@ export function useRowWrite(): RowWrite {
       });
   }, []);
   return useMemo(() => ({ busy, run }), [busy, run]);
-}
-
-export function WidgetRowActions({ children }: { children: ReactNode }) {
-  return (
-    <span data-slot="widget-row-actions" className="flex shrink-0 items-center">
-      {children}
-    </span>
-  );
 }
 
 interface RowActionButtonProps extends Omit<ComponentProps<typeof IconButton>, "label" | "tooltip" | "icon"> {

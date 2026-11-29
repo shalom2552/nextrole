@@ -117,6 +117,13 @@ test("the record page shows its made name as text, and changing the Type saves i
   expect(await screen.findByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Lena Hartmann"]) })).toBeDefined();
 });
 
+test("the record page has no Mentioned In and asks for no mentions, since nothing can mention an Interaction", async () => {
+  await openAddress(`/interactions/${call.id}`);
+  await screen.findByRole("heading", { level: 1, name: made("call", "outgoing", ["Lena Hartmann"]) });
+  expect(screen.queryByText(copy.records.mentions.title)).toBeNull();
+  expect(api.fetch).not.toHaveBeenCalledWith(expect.stringMatching(/^\/api\/mentions/), expect.anything());
+});
+
 const switchNames = [copy.records.interactions.kind, copy.records.interactions.direction];
 
 afterEach(resetPanelBeside);

@@ -103,6 +103,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key>; cardFields?: readonly NoInfer<Key>[] };
   atLeastOne?: AtLeastOne<NoInfer<Key>>;
   derived?: Readonly<Partial<Record<NoInfer<Key>, Derive>>>;
+  implies?: (written: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>;
 }
 
 export function defineEntityType<const Slug extends string, const Key extends string>(

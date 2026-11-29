@@ -90,6 +90,38 @@ test("create, edit, Done and delete are each one change, and undo takes each bac
   expect((await request("GET", `/api/entities/notes/${note.id}`)).statusCode).toBe(404);
 });
 
+test("setting Repeat writes State Open in the same change, so a stored Done cannot come back with Never, and undo restores both", async () => {
+  const note = await create("notes", { title: "Weekly review", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false }, state: "done" });
+  const before = await changeCount();
+  const repeated = await request("PATCH", `/api/entities/notes/${note.id}`, { repeat: "weekly" });
+  expect(repeated.json().data.values).toMatchObject({ repeat: "weekly", state: "open" });
+  expect(await changeCount()).toBe(before + 1);
+  expect((await request("PATCH", `/api/entities/notes/${note.id}`, { repeat: "never" })).json().data.values).toMatchObject({ repeat: "never", state: "open" });
+
+  await undo();
+  await undo();
+  expect((await get(note.id)).values).toMatchObject({ repeat: "never", state: "done" });
+});
+
+test("a new Reminder date reopens a done Note in the same change; clearing the date leaves State alone; undo restores both", async () => {
+  const note = await create("notes", { title: "Book a mock interview", reminder: { at: "2026-11-27T00:00:00.000Z", timed: false }, state: "done" });
+  const moved = await request("PATCH", `/api/entities/notes/${note.id}`, { reminder: { at: "2026-12-04T00:00:00.000Z", timed: false } });
+  expect(moved.json().data.values).toMatchObject({ reminder: { at: "2026-12-04T00:00:00.000Z", timed: false }, state: "open" });
+  expect(moved.json().change.label).toBe(copy.changes.changed(copy.records.notes.reminder, "Book a mock interview"));
+  await undo();
+  expect((await get(note.id)).values).toMatchObject({ reminder: { at: "2026-11-27T00:00:00.000Z", timed: false }, state: "done" });
+
+  const cleared = await request("PATCH", `/api/entities/notes/${note.id}`, { reminder: null });
+  expect(cleared.json().data.values).toMatchObject({ reminder: null, state: "done" });
+});
+
+test("a bulk set of Repeat writes State Open on every Note it sets", async () => {
+  const done = { reminder: { at: "2026-11-27T00:00:00.000Z", timed: false }, state: "done" };
+  const ids = [(await create("notes", { title: "A", ...done })).id, (await create("notes", { title: "B", ...done })).id];
+  expect((await request("PATCH", "/api/entities/notes", { ids, values: { repeat: "daily" } })).statusCode).toBe(200);
+  for (const id of ids) expect((await get(id)).values).toMatchObject({ repeat: "daily", state: "open" });
+});
+
 test("a Note's text mentions records, which list the Note under Mentioned In until the mention goes", async () => {
   const lena = await create("contacts", { name: "Lena Hartmann" });
   const note = await create("notes", { title: "Coffee", body: mentioning(lena.id, "Lena Hartmann") });

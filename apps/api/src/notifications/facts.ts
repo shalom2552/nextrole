@@ -8,6 +8,7 @@ import {
   type OpenReminder,
   plannedAsksForMs,
   plannedLeadMs,
+  type Repeat,
   type Settings,
 } from "@nextrole/shared";
 import { and, eq, gt, isNotNull, lt, lte, ne, or, sql } from "drizzle-orm";
@@ -36,10 +37,10 @@ export function notificationFacts({ entities, waiting, settings }: FactsSources)
   const reminderRows = async (db: JournalReader, now: Date): Promise<OpenReminder[]> => {
     const nextAfter = sql`(SELECT min(${reminderAt}) FROM ${notes} WHERE ${open} AND ${reminderAt} > ${now.toISOString()}::timestamptz)`;
     const rows = await db
-      .select({ id: notes.id, title: notes.title as PgColumn, at: reminderAt, timed: notes.reminderTimed as PgColumn })
+      .select({ id: notes.id, title: notes.title as PgColumn, at: reminderAt, timed: notes.reminderTimed as PgColumn, repeat: notes.repeat as PgColumn })
       .from(notes)
       .where(and(open, lte(reminderAt, sql`coalesce(${nextAfter}, ${now.toISOString()}::timestamptz)`)));
-    return rows.map((row) => ({ id: row.id as string, title: row.title as string, at: (row.at as Date).toISOString(), timed: row.timed === true }));
+    return rows.map((row) => ({ id: row.id as string, title: row.title as string, at: (row.at as Date).toISOString(), timed: row.timed === true, repeat: row.repeat as Repeat }));
   };
 
   const plannedRows = async (db: JournalReader, now: Date, lead: number) => {

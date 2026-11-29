@@ -11,7 +11,7 @@ import { PickerSurface } from "../components/picker/PickerSurface";
 import { useToday } from "../hooks/use-today";
 import { SubViewHeader, SubViews, subViewRow } from "../lists/SubViews";
 import { dayAfter, dayChoices, followUpOn } from "./follow-up-days";
-import { RowActionButton, type RowWrite } from "./WidgetRowActions";
+import { RowActionButton, type RowWrite } from "../components/RowActions";
 
 const words = copy.dashboard.days;
 

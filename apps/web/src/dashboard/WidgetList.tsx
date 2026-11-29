@@ -6,7 +6,7 @@ import { useReaches } from "../hooks/use-main-reaches";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { canMove, type Handoff, type ListRow, moveRows, noMoves, nextRows, type RowMoves, resize } from "./row-motion";
 import { WidgetEmpty } from "./WidgetEmpty";
-import { type RowWrite, useRowWrite, WidgetRowActions } from "./WidgetRowActions";
+import { type RowWrite, useRowWrite } from "../components/RowActions";
 
 interface WidgetListProps<Item> {
   items: readonly Item[];
@@ -143,5 +143,13 @@ export function WidgetRecordRow({ record, title, detail, when, actions }: Widget
       item={{ "aria-busy": write.busy || undefined, ...whenFirst }}
       actions={actions && <WidgetRowActions>{actions(write)}</WidgetRowActions>}
     />
+  );
+}
+
+function WidgetRowActions({ children }: { children: ReactNode }) {
+  return (
+    <span data-slot="widget-row-actions" className="flex shrink-0 items-center">
+      {children}
+    </span>
   );
 }

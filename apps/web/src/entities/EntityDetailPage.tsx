@@ -109,7 +109,7 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       related={
         <>
           {related?.(record)}
-          <MentionedInSection id={record.id} />
+          {type.capabilities.linkable && <MentionedInSection id={record.id} />}
         </>
       }
     >

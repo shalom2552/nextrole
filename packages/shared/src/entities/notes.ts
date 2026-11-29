@@ -2,7 +2,7 @@ import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType } from "../entity-types.js";
 import { readDayTime } from "../fields/day-time.js";
-import type { Repeat } from "../fixed-lists.js";
+import type { ReminderState, Repeat } from "../fixed-lists.js";
 import { updatedKey } from "../lists/keys.js";
 
 const words = records.notes;
@@ -11,9 +11,19 @@ type Values = Readonly<Record<string, unknown>>;
 
 export const isDated = (values: Values): boolean => readDayTime(values.reminder) !== null;
 
-export const isRepeating = (values: Values): boolean => isDated(values) && values.repeat !== ("never" satisfies Repeat);
+const never: Repeat = "never";
+const open: ReminderState = "open";
+const done: ReminderState = "done";
 
-export const isDoneReminder = (values: Values): boolean => isDated(values) && !isRepeating(values) && values.state === "done";
+export const isRepeating = (values: Values): boolean => isDated(values) && typeof values.repeat === "string" && values.repeat !== never;
+
+export const isDoneReminder = (values: Values): boolean => isDated(values) && !isRepeating(values) && values.state === done;
+
+function implied(values: Values): Values {
+  const repeats = typeof values.repeat === "string" && values.repeat !== never;
+  const redated = values.reminder !== undefined && values.reminder !== null && values.state === undefined;
+  return repeats || redated ? { state: open } : {};
+}
 
 export const noteType = defineEntityType({
   slug: "notes",
@@ -35,4 +45,5 @@ export const noteType = defineEntityType({
   },
   capabilities: { taggable: true, linkable: false, inNav: true },
   list: { sort: { field: updatedKey, direction: "desc" } },
+  implies: implied,
 });

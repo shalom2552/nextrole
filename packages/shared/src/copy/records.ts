@@ -106,6 +106,28 @@ export const records = {
     reminder: terms.reminder.title.one,
     repeat: "Repeat",
     state: "State",
+    show: "Show",
+    segments: { all: "All", reminders: terms.reminder.title.many, done: optionLists.fixed.reminderStates.done },
+    empty: {
+      all: { title: `No ${terms.note.title.many}`, description: `${terms.note.title.many} you write show here.` },
+      reminders: { title: `No ${terms.reminder.title.many}`, description: `${terms.note.title.many} with a date show here.` },
+      done: { title: `No Done ${terms.reminder.title.many}`, description: `${terms.reminder.title.many} you mark done show here.` },
+    },
+    repeats: (every: string) => `Repeats ${every.toLowerCase()}`,
+    doneMark: optionLists.fixed.reminderStates.done,
+    markDone: {
+      tooltip: "Mark as Done",
+      label: (title: string) => `Mark ${title} as Done`,
+      error: `Couldn’t mark the ${terms.reminder.sentence.one} as done.`,
+      done: (title: string) => `${terms.reminder.title.one} ${quote(title)} done`,
+      next: (when: string) => `Next on ${when}`,
+    },
+    markNotDone: {
+      label: "Mark as Not Done",
+      error: `Couldn’t reopen the ${terms.reminder.sentence.one}.`,
+      done: (title: string) => `${terms.reminder.title.one} ${quote(title)} reopened`,
+    },
+    more: (title: string) => `More Actions for ${title}`,
   },
 
   waiting: {

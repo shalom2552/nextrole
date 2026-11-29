@@ -32,7 +32,8 @@ interface ActionLook {
   afterClose?: () => void;
 }
 
-export type Action = ActionLook & ({ onClick: () => void; to?: never } | { to: string; onClick?: never } | { afterClose: () => void; onClick?: never; to?: never });
+export type Action = ActionLook &
+  ({ onClick: () => void; to?: never } | { to: string; search?: Record<string, unknown>; onClick?: never } | { afterClose: () => void; onClick?: never; to?: never });
 
 export interface ControlAction {
   key: string;
@@ -163,7 +164,14 @@ function MenuChoiceGroup({ choice }: { choice: MenuChoice }) {
   );
 }
 
-const linked = (action: Action, content: ReactNode) => (action.to !== undefined ? <Link to={action.to}>{content}</Link> : content);
+const linked = (action: Action, content: ReactNode) =>
+  action.to !== undefined ? (
+    <Link to={action.to} search={action.search}>
+      {content}
+    </Link>
+  ) : (
+    content
+  );
 
 function ActionButton({ action, labeled }: { action: Action; labeled: boolean }) {
   const { id, label, icon: Icon, variant = "default", primary, disabled } = action;

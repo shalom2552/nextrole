@@ -33,7 +33,7 @@ interface WebKindPart<K extends DeclaredFieldKind> {
 export function losesTimeOrNote(before: unknown, after: unknown): boolean {
   const was = readFollowUp(before);
   const now = readFollowUp(after);
-  return was !== null && ((was.timed && !now?.timed) || (was.note !== null && !now?.note));
+  return was !== null && (losesTime(before, after) || (was.note !== null && !now?.note));
 }
 
 export function losesTime(before: unknown, after: unknown): boolean {

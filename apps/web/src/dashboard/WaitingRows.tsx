@@ -5,7 +5,7 @@ import { useToday } from "../hooks/use-today";
 import { useWaitingRows } from "../interactions/api";
 import { WidgetList, WidgetRecordRow } from "./WidgetList";
 import { WidgetLoading } from "./WidgetLoading";
-import type { RowWrite } from "./WidgetRowActions";
+import type { RowWrite } from "../components/RowActions";
 
 type When = (at: string, today: string) => string;
 
