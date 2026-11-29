@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
-import { Children, createContext, type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
+import { Children, type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { ActionRow } from "./Actions";
 import { Button } from "./ui/button";
@@ -11,15 +11,12 @@ interface RecordLayoutProps {
   initials?: string;
   name: ReactNode;
   facts?: ReactNode;
-  tint?: ReactNode;
   action?: ReactNode;
   menu?: ReactNode;
   switches?: ReactNode;
   notes?: ReactNode;
   children?: ReactNode;
 }
-
-export const InRecordTint = createContext(false);
 
 const clampedName = "[data-slot=line-input], [data-slot=record-name-text]";
 
@@ -49,9 +46,9 @@ function useNameCut() {
   return ref;
 }
 
-export function RecordLayout({ icon: Icon, initials, name, facts, tint, action, menu, switches, notes, children }: RecordLayoutProps) {
+export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, children }: RecordLayoutProps) {
   const nameRef = useNameCut();
-  const actions = (action || menu || tint) && (
+  const actions = (action || menu) && (
     <ActionRow className="col-start-3 row-start-1 h-(--record-cell) min-h-0 items-start @max-xl/record-main:contents">
       {action && (
         <div
@@ -64,16 +61,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, tint, action, 
           {action}
         </div>
       )}
-      {(menu || tint) && (
-        <div className="col-start-3 row-start-1 flex h-(--record-cell) gap-buttons pt-(--record-control-top)">
-          {tint && (
-            <div data-slot="record-tint" className="flex">
-              <InRecordTint value={true}>{tint}</InRecordTint>
-            </div>
-          )}
-          {menu}
-        </div>
-      )}
+      {menu && <div className="col-start-3 row-start-1 flex h-(--record-cell) pt-(--record-control-top)">{menu}</div>}
     </ActionRow>
   );
   return (

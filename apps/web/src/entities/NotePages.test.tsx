@@ -30,39 +30,45 @@ afterEach(() => {
   resetPage();
 });
 
-test("with Details beside the page, a New Note with no custom fields has no Details either side of dating it, so dating it moves nothing; Color ends the header's first row", async () => {
+function colorRow() {
+  const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
+  const color = within(details).getByRole("combobox", { name: words.color });
+  expect(color.closest("[data-slot=record-property]")).toBe(details.querySelector("[data-slot=record-property]"));
+  expect(color.closest("[data-slot=record-header]")).toBeNull();
+  return color;
+}
+
+test("with Details beside the page, a New Note's Details holds Color as its first row, before and after dating it, and no State", async () => {
   panelBeside();
   await openAddress("/notes/new");
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
 
-  expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
-  const color = screen.getByRole("combobox", { name: words.color });
-  expect(color.closest("[data-slot=record-facts]")).toBeNull();
-  expect(color.closest("[data-slot=record-tint]")?.nextElementSibling).toBeNull();
+  expect(colorRow().textContent).toBe(copy.common.none);
 
   await pickDay();
   fireEvent.keyDown(screen.getByRole("dialog", { name: words.reminder }), { key: "Escape" });
 
-  expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
+  colorRow();
   expect(screen.queryByRole("radiogroup", { name: words.state })).toBeNull();
 });
 
-test("on a phone a Note with no custom fields shows Details with its Fields link and No fields, as beside the page", async () => {
+test("on a phone a Note shows Details with its Fields link and Color as the first row", async () => {
   const idea = testRecord(1, { title: "Ideas", body: null, reminder: null, state: "open", pinned: false });
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   serve({ records: { contacts: [], organizations: [], applications: [], interactions: [], notes: [idea] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
   await openAddress(`/notes/${idea.id}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
 
+  colorRow();
   const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
   expect(within(details).getByRole("link", { name: copy.terms.field.title.many })).toBeDefined();
-  expect(within(details).getByText(copy.common.components.record.noFields)).toBeDefined();
+  expect(within(details).queryByText(copy.common.components.record.noFields)).toBeNull();
 });
 
-test("on a phone a New Note with no custom fields shows no Details", async () => {
+test("on a phone a New Note shows Details with Color as the first row", async () => {
   await openAddress("/notes/new");
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
-  expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
+  colorRow();
 });
 
 test("Save on New Note sends the title, the day and time, and the text with its @ mention in one write", async () => {

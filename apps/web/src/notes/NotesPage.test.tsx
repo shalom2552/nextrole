@@ -474,22 +474,20 @@ test("a Note's Repeat lives in its Reminder, not in Details, beside no State con
   expect(await screen.findByRole("button", { name: words.markDone.tooltip })).toBeDefined();
 });
 
-test("a Note's Color is a dot just before More in its header's first row, named by its color; a pick is one write; the stamp stays under the text; neither Details nor More has a Color", async () => {
+test("a Note's Color is the first Details row, not in its header; a pick is one write; the stamp stays under the text; More has no Color", async () => {
   await openAddress(`/notes/${ideas.id}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
-  const row = screen.getByRole("combobox", { name: words.color });
-  expect(row.closest("[data-slot=record-facts]")).toBeNull();
-  const more = screen.getByRole("button", { name: copy.common.moreActions });
-  expect(row.closest("[data-slot=record-tint]")?.nextElementSibling).toBe(more);
-  expect(row.hasAttribute("title")).toBe(false);
-  expect(row.textContent).toBe(copy.optionLists.colors.none);
+  const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
+  const row = within(details).getByRole("combobox", { name: words.color });
+  expect(row.closest("[data-slot=record-property]")).toBe(details.querySelector("[data-slot=record-property]"));
+  expect(row.closest("[data-slot=record-header]")).toBeNull();
+  expect(row.textContent).toBe(copy.common.none);
   const stamp = document.querySelector("[data-slot=note-edited]") as HTMLElement;
   expect(stamp.compareDocumentPosition(document.querySelector("[data-slot=tall-notes]") as HTMLElement) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   fireEvent.click(row);
   fireEvent.click(await within(await screen.findByRole("dialog", { name: copy.optionLists.colors.choose })).findByRole("radio", { name: red.name }));
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${ideas.id}`, body: { color: red.id } }]));
   await waitFor(() => expect(screen.getByRole("combobox", { name: words.color }).textContent).toBe(red.name));
-  expect(within(screen.getByRole("region", { name: copy.records.page.detailsTitle })).queryByRole("combobox")).toBeNull();
 
   fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
   await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) });

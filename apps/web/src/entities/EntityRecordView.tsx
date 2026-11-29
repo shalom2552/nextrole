@@ -50,7 +50,7 @@ export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${i
 const unknownRows = ["a", "b", "c", "d", "e"];
 
 export function EntityRecordSkeleton({ type, icon, menu = false, action = false, cards = false }: { type: EntityType; icon: LucideIcon; menu?: boolean; action?: boolean; cards?: boolean }) {
-  const { facts, switches, notes, tint, card } = recordPageFields(type);
+  const { facts, switches, notes, card } = recordPageFields(type);
   const beside = usePanelBeside();
   const switchRow =
     switches.length > 0 &&
@@ -96,7 +96,6 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
               ))
             : undefined
         }
-        tint={tint && <Skeleton className="size-control" />}
         action={action && <Skeleton className="h-control w-loading-value" />}
         menu={menu && <Skeleton className="size-control" />}
         switches={!beside && switchRow}
@@ -230,7 +229,6 @@ export function EntityRecordView({
         initials={showsInitials(type) && typeof values[name.key] === "string" ? initials(values[name.key] as string) || undefined : undefined}
         name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
         facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
-        tint={tint && inline(tint)}
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} />}
         switches={!beside && switchRow}

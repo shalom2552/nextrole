@@ -16,7 +16,7 @@ export function recordPageFields(type: EntityType): RecordPageFields {
     return field;
   };
   const { facts, switches = [], hidden = [], notes, notesTint } = type.recordPage;
-  const placed = new Set<string>([type.titleField, ...facts, ...switches, ...hidden, ...(notes ? [notes] : []), ...(notes && notesTint ? [notesTint] : [])]);
+  const placed = new Set<string>([type.titleField, ...facts, ...switches, ...hidden, ...(notes ? [notes] : [])]);
   return {
     name: byKey(type.titleField),
     facts: facts.map(byKey),

@@ -1,17 +1,15 @@
 import { copy } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
-import { type Ref, useContext, useState } from "react";
+import { type Ref, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useBackCloses } from "../components/history-layers";
 import { Loaded } from "../components/LoadError";
 import { type PickerOpener, PickerSurface, type PickerSurfaceBase } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
-import { InRecordTint } from "../components/RecordLayout";
 import { loadFailure } from "../api/query-client";
 import { usePalette } from "./api";
 import { ColorDot } from "./OptionBadge";
@@ -144,26 +142,9 @@ interface PaletteSelectProps {
 export function PaletteSelect({ id, label, value, placeholder = copy.common.none, describedBy, onChange }: PaletteSelectProps) {
   const palette = usePalette();
   const [open, setOpen] = useState(false);
-  const dot = useContext(InRecordTint);
   const current = value === null ? undefined : palette.data?.find((color) => color.id === value);
   const unnamed = value !== null && palette.data === undefined;
-  const empty = dot ? colorWords.none : placeholder;
-  const trigger = (
-    <PickerTrigger
-      role="combobox"
-      id={id}
-      aria-label={label}
-      aria-describedby={describedBy}
-      aria-expanded={open}
-      data-palette=""
-      text={current?.name}
-      textHidden={dot}
-      placeholder={unnamed && loadFailure(palette) ? copy.optionLists.picker.notLoaded : empty}
-      loading={unnamed && !loadFailure(palette)}
-      leading={current ? <ColorDot hex={current.color} className="size-option-dot" /> : <NoColorMark className="size-option-dot" />}
-    />
-  );
-  const surface = (
+  return (
     <PaletteSurface
       open={open}
       onOpenChange={setOpen}
@@ -171,14 +152,19 @@ export function PaletteSelect({ id, label, value, placeholder = copy.common.none
       onPick={(next) => {
         if (next !== value) onChange(next);
       }}
-      trigger={dot ? <TooltipTrigger asChild>{trigger}</TooltipTrigger> : trigger}
+      trigger={
+        <PickerTrigger
+          role="combobox"
+          id={id}
+          aria-label={label}
+          aria-describedby={describedBy}
+          aria-expanded={open}
+          text={current?.name}
+          placeholder={unnamed && loadFailure(palette) ? copy.optionLists.picker.notLoaded : placeholder}
+          loading={unnamed && !loadFailure(palette)}
+          leading={current ? <ColorDot hex={current.color} className="size-option-dot" /> : <NoColorMark className="size-option-dot" />}
+        />
+      }
     />
-  );
-  if (!dot) return surface;
-  return (
-    <Tooltip>
-      {surface}
-      <TooltipContent>{current?.name ?? empty}</TooltipContent>
-    </Tooltip>
   );
 }

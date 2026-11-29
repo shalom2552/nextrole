@@ -10,12 +10,11 @@ type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type"> & 
   leading?: ReactNode;
   display?: ReactNode;
   detail?: { text: string; display?: ReactNode; className?: string };
-  textHidden?: boolean;
 };
 
-export function PickerTrigger({ text, placeholder, loading = false, leading, display, detail, textHidden = false, className, ...props }: PickerTriggerProps) {
+export function PickerTrigger({ text, placeholder, loading = false, leading, display, detail, className, ...props }: PickerTriggerProps) {
   const shown = (
-    <span data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint", textHidden && "sr-only")}>
+    <span data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint")}>
       {text ? (display ?? text) : placeholder}
       {text && <span data-slot="picker-text-end" aria-hidden />}
     </span>
@@ -24,7 +23,7 @@ export function PickerTrigger({ text, placeholder, loading = false, leading, dis
     <button
       type="button"
       data-detail={detail ? "" : undefined}
-      title={textHidden ? undefined : [text, detail?.text].filter(Boolean).join("\n") || undefined}
+      title={[text, detail?.text].filter(Boolean).join("\n") || undefined}
       aria-busy={loading || undefined}
       className={cn(
         "flex h-control w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-ring",

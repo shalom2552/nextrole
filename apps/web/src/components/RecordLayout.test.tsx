@@ -103,14 +103,6 @@ test("the menu and the header's own action sit with the name, before the facts a
   expect(document.querySelector("[data-slot=record-facts]")?.parentElement).toBe(document.querySelector("[data-slot=record-name]")?.parentElement);
 });
 
-test("a tint sits in the name's row just before the menu, outside the facts", () => {
-  render(<RecordLayout icon={Building2} name={<p>Name</p>} facts={<p>Fact</p>} tint={<button type="button">Color</button>} menu={<button type="button">More actions</button>} />);
-
-  const tint = screen.getByRole("button", { name: "Color" });
-  expect(tint.closest("[data-slot=record-facts]")).toBeNull();
-  expect(tint.closest("[data-slot=record-tint]")?.nextElementSibling).toBe(screen.getByRole("button", { name: "More actions" }));
-});
-
 test("a typed fact is marked so a dot parts it from the typed fact before; a choice is not", () => {
   render(
     <>
