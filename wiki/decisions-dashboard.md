@@ -44,5 +44,5 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 
 ## D89 A Sticky Note shows one Note from the Notes page and holds no text of its own
 - Why: the user wanted the Widget to show a Note from the page, edited in either place, with @ mentions, which its own text lacked (2026-11-29). (user)
-- Its options are a Note id and a color; the color stays on the Widget, since Notes have no color. The api drops any other key, so the old text and title cannot return.
+- Its only option is a Note id; its tint is the Note's own color. The api drops any other key sent, so the old text, title and color cannot return.
 - Rejected: keeping the Widget's own text beside Notes, because the user wanted no old code left behind. (user)

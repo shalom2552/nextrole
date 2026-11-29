@@ -63,6 +63,7 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - A new area that scrolls gets its own attribute in `page-scroller.ts`.
 - Pickers: `PickerSurface` and the `PickerMenu` parts; a searchable fixed set of choices: `ChoiceField`. A box with a unit after it: `WithUnit`. Swapped views with Back: `SubViews`. A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`.
 - Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`.
+- A list screen's search row and New: `ToolbarShell`. A heading that folds: `FoldButton`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
 - Dashboard Widgets: a kind file in `dashboard/kinds/`, framed by `WidgetFrame` (development.md "Dashboard"). Built once, by its issue: generic link display (#28), Calendar component (#29).
 

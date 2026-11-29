@@ -122,8 +122,8 @@ Notifications and the Dashboard (D82 to D86, D89) are on [decisions-dashboard](d
 ## D88 Notes are a record type with a Notes page; a Reminder is a Note with a date
 - Why: the user asked for a Notes page like Google Keep, where a Note with a date, time and repeat is a Reminder (2026-11-29). (user)
 - The Notes page is its own list screen, the `list` web part, against D32's "no pages per entity": routes, record and New pages, undo and custom fields stay generic, and its search runs the D35 function.
-- Repeat is simple: daily, weekly or monthly; Done moves it to the next date. (user)
-- No anchor day is stored: monthly clamps to the month's end and drifts after (Jan 31, Feb 28, Mar 28), and an overdue one skips the missed dates.
+- Repeat: daily, weekly (on chosen days, else the date's own) or monthly; Done moves it to the next date. (user)
+- A monthly one keeps its day: `repeatDay` holds it while a short month moved the date earlier (Jan 31, Feb 28, Mar 31). An overdue one skips the missed dates.
 - A repeating Reminder is never done, whatever its stored State: State is hidden while it repeats, and a stale Done would stop it ringing.
 - Notes are not linkable: no @ to a Note, no field picks one; their text mentions any record. The user skipped Notes as a field on 2026-11-29. (user)
 - Rejected: a separate Reminders type on the generic list, because it gives no Notes page, and moving to Notes later rewrites the type, page and seed.

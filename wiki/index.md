@@ -44,4 +44,4 @@ Read the pages whose "Read when" matches your task, and only those. On long page
 - The Roles list mixes Contact roles (Recruiter) with kinds of job: one list or two?
 - Dashboard: one error per Widget when only data calls fail; the api accepts a second copy of a once-only kind.
 - List search: a reload within 200 ms of the last letter loses those letters (`typeSearch`); a known gap, told to the user. A Notes segment switch takes about 210 ms at L on the slow phone profile; cause not found, not the search work (as of 2026-11-29).
-- For the user: notes on phone card rows, quotes in the log toast, day counts on Contact cards and the Quiet pill, date shortcuts per field; another device shows its old theme until its settings load; Undo on Follow-Up Done and It Happened toasts (a Reminder's Done has it); finishing or archiving a Note with no date.
+- For the user: notes on phone card rows, quotes in the log toast, day counts on Contact cards and the Quiet pill, date shortcuts per field; another device shows its old theme until its settings load; finishing or archiving a Note with no date.
