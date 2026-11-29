@@ -372,6 +372,31 @@ test("Dismiss takes the row out at once with Undo, and Undo brings it back as re
   expect(within(panel).getByRole("radio", { name: words.unreadTab(2) })).toBeDefined();
 });
 
+test("It Happened takes the row out with a toast that says it happened, and its Undo brings the row back with focus on it", async () => {
+  const lena = contact(1, "Lena Hartmann");
+  const earlier = new Date(Date.now() - 2 * dayMs).toISOString();
+  const passed = interaction(11, { occurredAt: new Date(Date.now() - hourMs).toISOString(), contacts: [lena.id], kind: "meeting" }, earlier);
+  serveRecords({ contacts: [lena], interactions: [passed] });
+  const panel = await openInboxOnContacts(1);
+  const meetingName = copy.records.interactions.name("meeting", "outgoing", ["Lena Hartmann"]);
+  const asked = words.planned.happened(meetingName);
+  await within(panel).findByText(asked);
+
+  const happened = within(rowOf(panel, asked)).getByRole("button", { name: words.itHappened });
+  happened.focus();
+  fireEvent.click(happened);
+
+  await waitFor(() => expect(within(panel).queryByText(asked)).toBeNull());
+  const toast = await screen.findByText(words.planned.markedHappened(meetingName));
+  const undo = within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button });
+  undo.focus();
+  fireEvent.click(undo);
+
+  expect(await within(panel).findByText(asked)).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: `planned:${passed.id}` }], dismissed: false });
+  await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole("link", { name: named(asked) })));
+});
+
 test("after the last row of a list leaves, focus goes to the row before it, then to the tabs", async () => {
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann"), dueContact(2, "Amit Levi")] });
   const panel = await openInboxOnContacts(2);
@@ -570,7 +595,7 @@ test("on a phone a row is laid out stacked with Dismiss over its read toggle, an
   expect(actionOrder(rowOf(sheet, lena))).toEqual([words.dismiss, words.markRead]);
   expect(rowOf(sheet, words.digest.title).querySelector('[data-slot="notification-detail"]')?.classList.contains("line-clamp-2")).toBe(true);
   expect(rowOf(sheet, words.digest.title).querySelector('[data-slot="notification-kind"]')?.textContent).toBe(words.digest.kind);
-  expect(within(sheet).getByRole("link", { name: words.reminderSettings })).toBeDefined();
+  expect(within(sheet).getByRole("link", { name: words.notificationSettings })).toBeDefined();
 
   fireEvent.click(within(sheet).getByRole("link", { name: named(words.digest.title) }));
 

@@ -55,6 +55,12 @@ interface PaletteSwatchesProps {
   touch?: boolean;
 }
 
+function focusIfSurfaceHas(root: HTMLDivElement | null) {
+  const surface = document.activeElement;
+  if (!root || !(surface instanceof HTMLElement) || surface === root || !surface.contains(root)) return;
+  (root.querySelector<HTMLElement>('[data-state="on"]') ?? root.querySelector<HTMLElement>("button"))?.focus();
+}
+
 export function PaletteSwatches({ value, onChange, none, touch = false }: PaletteSwatchesProps) {
   const palette = usePalette();
   const swatch = cn(
@@ -76,7 +82,7 @@ export function PaletteSwatches({ value, onChange, none, touch = false }: Palett
       }
     >
       {(colors) => (
-        <ToggleGroup.Root type="single" value={value} onValueChange={(next) => onChange(next || value)} aria-label={copy.optionLists.colors.pickerLabel} className="grid w-fit grid-cols-6 gap-swatch-gap">
+        <ToggleGroup.Root ref={focusIfSurfaceHas} type="single" value={value} onValueChange={(next) => onChange(next || value)} aria-label={copy.optionLists.colors.pickerLabel} className="grid w-fit grid-cols-6 gap-swatch-gap">
           {none !== undefined && (
             <ToggleGroup.Item value={noColor} aria-label={none} title={none} className={swatch}>
               <span aria-hidden data-slot="no-color" className="size-swatch-dot rounded-chip border-2 border-muted-foreground" />

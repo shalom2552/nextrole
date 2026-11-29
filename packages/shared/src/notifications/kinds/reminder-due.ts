@@ -14,7 +14,7 @@ const words = copy.app.notifications.reminderDue;
 
 export const reminderDueKind = defineNotificationKind({
   slug: "reminderDue",
-  setting: { key: "notifyReminderDue", ...copy.app.settings.reminders.reminderDue, default: true },
+  setting: { key: "notifyReminderDue", ...copy.app.settings.notifications.reminderDue, default: true },
   derive: ({ reminders }, { now }) => {
     const drafts: NotificationDraft<ReminderDueFacts>[] = [];
     let next: string | null = null;

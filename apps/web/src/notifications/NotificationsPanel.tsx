@@ -36,7 +36,7 @@ const tabs: Record<Tab, TabLook> = {
   unread: { label: words.unreadTab, count: (list) => list.unread, empty: words.emptyUnread, icon: CheckCheckIcon, unreadOnly: true },
 };
 
-const remindersPath = settingsSectionPath(settingsSections.reminders);
+const settingsPath = settingsSectionPath(settingsSections.notifications);
 
 const rowOf = (key: string) => `[data-slot=notification-row][data-key="${CSS.escape(key)}"]`;
 
@@ -198,7 +198,7 @@ export function NotificationsFooter({ query, touch, close }: NotificationsPanelP
     <div data-slot="notifications-footer" data-stacked={touch || undefined} className="@container/inbox-footer flex min-w-0 flex-1 items-center">
       <PickerAction label={words.markAllRead} icon={CheckCheckIcon} touch={touch} disabled={noneUnread} className={action} onSelect={markAllRead} />
       <PickerAction label={words.dismissAll} icon={ListXIcon} touch={touch} disabled={none} className={action} onSelect={dismissAll} />
-      <IconButton label={words.reminderSettings} icon={SettingsIcon} to={remindersPath} onClick={close} size={touch ? "icon" : "icon-sm"} className={cn("ms-auto me-(--notification-end)", touch && "size-button-hit")} />
+      <IconButton label={words.notificationSettings} icon={SettingsIcon} to={settingsPath} onClick={close} size={touch ? "icon" : "icon-sm"} className={cn("ms-auto me-(--notification-end)", touch && "size-button-hit")} />
     </div>
   );
 }

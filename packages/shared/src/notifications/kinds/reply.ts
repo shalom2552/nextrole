@@ -10,7 +10,7 @@ const words = copy.app.notifications.reply;
 
 export const replyKind = defineNotificationKind({
   slug: "reply",
-  setting: { key: "notifyReply", ...copy.app.settings.reminders.reply, default: true },
+  setting: { key: "notifyReply", ...copy.app.settings.notifications.reply, default: true },
   derive: ({ waiting }) => ({
     drafts: sharedThreads(waiting.subjects, "waitingOnMe").map(({ thread, cause, record, names }) => ({
       key: `reply:${thread}`,

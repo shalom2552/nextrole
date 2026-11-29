@@ -64,7 +64,7 @@ test("Digest Time saves a 24-hour time and refuses anything else at its key", as
   for (const value of ["7:45", "24:00", "07:45:00", null]) {
     const refused = await patch(value);
     expect(refused.statusCode).toBe(400);
-    expect(refused.json()).toEqual({ message: copy.app.settings.mustBeTime(copy.app.settings.reminders.digestTime.label) });
+    expect(refused.json()).toEqual({ message: copy.app.settings.mustBeTime(copy.app.settings.notifications.digestTime.label) });
   }
   expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json().digestTime).toBe("07:45");
 });

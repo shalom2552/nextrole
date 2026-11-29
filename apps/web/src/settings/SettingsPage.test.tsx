@@ -253,26 +253,26 @@ test("Quiet After sits with the Pipeline settings and saves whole days, refusing
   await waitFor(() => expect(api.requests).toContain("PATCH /api/settings"));
 });
 
-async function openReminders() {
-  window.history.replaceState(null, "", "/settings/reminders");
+async function openNotifications() {
+  window.history.replaceState(null, "", "/settings/notifications");
   render(<App />);
-  return screen.findByRole("region", { name: copy.app.settings.reminders.title });
+  return screen.findByRole("region", { name: copy.app.settings.notifications.title });
 }
 
-test("Reminders comes after General and holds a switch per Notification kind, then Digest Time and Remind Me Before", async () => {
-  const region = await openReminders();
+test("Notifications comes after General and holds a switch per Notification kind, then Digest Time and Remind Me Before", async () => {
+  const region = await openNotifications();
 
   const sections = within(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).getAllByRole("link");
-  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.reminders.title]);
+  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.notifications.title]);
   const switches = await within(region).findAllByRole("switch");
   expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
-  expect(within(region).getByRole("switch", { name: copy.app.settings.reminders.reminderDue.label })).toBeDefined();
-  expect(within(region).getByLabelText(copy.app.settings.reminders.digestTime.label)).toBeDefined();
-  expect(within(region).getByRole("radiogroup", { name: copy.app.settings.reminders.reminderLead.label })).toBeDefined();
+  expect(within(region).getByRole("switch", { name: copy.app.settings.notifications.reminderDue.label })).toBeDefined();
+  expect(within(region).getByLabelText(copy.app.settings.notifications.digestTime.label)).toBeDefined();
+  expect(within(region).getByRole("radiogroup", { name: copy.app.settings.notifications.reminderLead.label })).toBeDefined();
 });
 
 test("each Notification switch saves its own setting at once", async () => {
-  const region = await openReminders();
+  const region = await openNotifications();
 
   for (const kind of notificationKinds) {
     fireEvent.click(await within(region).findByRole("switch", { name: kind.setting.label }));
@@ -281,9 +281,9 @@ test("each Notification switch saves its own setting at once", async () => {
 });
 
 test("Digest Time saves when the box is left, and Remind Me Before saves on choosing", async () => {
-  const region = await openReminders();
+  const region = await openNotifications();
 
-  const time = (await within(region).findByLabelText(copy.app.settings.reminders.digestTime.label)) as HTMLInputElement;
+  const time = (await within(region).findByLabelText(copy.app.settings.notifications.digestTime.label)) as HTMLInputElement;
   await waitFor(() => expect(time.value).toBe("08:30"));
   time.focus();
   fireEvent.change(time, { target: { value: "07:15" } });
@@ -291,6 +291,6 @@ test("Digest Time saves when the box is left, and Remind Me Before saves on choo
   fireEvent.blur(time);
   await waitFor(() => expect(api.patches).toEqual([{ digestTime: "07:15" }]));
 
-  fireEvent.click(within(region).getByRole("radio", { name: copy.app.settings.reminders.reminderLead.day1 }));
+  fireEvent.click(within(region).getByRole("radio", { name: copy.app.settings.notifications.reminderLead.day1 }));
   await waitFor(() => expect(api.patches).toContainEqual({ reminderLead: "1440" }));
 });

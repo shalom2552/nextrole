@@ -17,7 +17,7 @@ const countsOf = (others: readonly Tallied[]) => {
 
 export const digestKind = defineNotificationKind({
   slug: "digest",
-  setting: { key: "notifyDigest", ...copy.app.settings.reminders.digest, default: true },
+  setting: { key: "notifyDigest", ...copy.app.settings.notifications.digest, default: true },
   summary: true,
   derive: (_facts, { now, zone, settings }, others) => {
     const today = zonedDay(now, zone);

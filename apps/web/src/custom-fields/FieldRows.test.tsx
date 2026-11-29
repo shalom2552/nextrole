@@ -59,11 +59,11 @@ test("built-in fields come first, locked, then the custom ones in order, with no
   expect(screen.queryByText(copy.terms.value.title.many)).toBeNull();
 });
 
-test("a Note's Repeat Day, Pinned and Color are set by the app, so they are not listed as fields", async () => {
+test("a Note's State, Repeat Day, Pinned and Color are set by the app, so they are not listed as fields", async () => {
   await renderRows(new QueryClient(), noteType);
 
   const words = copy.records.notes;
-  expect(names()).toEqual([words.title, words.body, words.reminder, words.repeat, words.state]);
+  expect(names()).toEqual([words.title, words.body, words.reminder, words.repeat]);
 });
 
 test("a row shows its kind, filled count and a quiet column icon", async () => {

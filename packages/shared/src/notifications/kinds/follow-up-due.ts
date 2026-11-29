@@ -17,7 +17,7 @@ export function dueWords(at: string, today: string): string {
 
 export const followUpDueKind = defineNotificationKind({
   slug: "followUpDue",
-  setting: { key: "notifyFollowUpDue", ...copy.app.settings.reminders.followUpDue, default: true },
+  setting: { key: "notifyFollowUpDue", ...copy.app.settings.notifications.followUpDue, default: true },
   derive: ({ waiting }) => ({
     drafts: waiting.subjects.flatMap(({ type, id, state, cause, name, followUp }) =>
       state === "followUpDue"

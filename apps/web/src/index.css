@@ -1061,10 +1061,8 @@
     [data-slot="date-input"]:hover > [data-slot="date-words"] {
         padding-inline-end: calc(var(--date-end) + var(--spacing-icon) + var(--spacing-hairline));
     }
-    @variant md {
-        [data-slot="record-facts"] [data-slot="date-input"] > [data-slot="date-words"] {
-            padding-inline-end: calc(var(--date-end) + var(--spacing-icon) + var(--spacing-hairline));
-        }
+    [data-slot="record-facts"] [data-slot="date-input"] > [data-slot="date-words"] {
+        padding-inline-end: calc(var(--date-end) + var(--spacing-icon) + var(--spacing-hairline));
     }
 }
 @media (hover: none) {

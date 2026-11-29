@@ -12,7 +12,7 @@ const words = copy.app.notifications.quiet;
 
 export const quietKind = defineNotificationKind({
   slug: "quiet",
-  setting: { key: "notifyQuiet", ...copy.app.settings.reminders.quiet, default: true },
+  setting: { key: "notifyQuiet", ...copy.app.settings.notifications.quiet, default: true },
   derive: ({ waiting }, { settings }) => ({
     drafts: sharedThreads(waiting.subjects, "quiet").map(({ thread, cause, record, names }) => ({
       key: `quiet:${thread}`,

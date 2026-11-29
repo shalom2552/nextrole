@@ -131,8 +131,8 @@ export const app = {
       label: quietAfter,
       description: `${capitalized(terms.waitingOnThem.sentence)} turns to ${terms.quiet.sentence} after this many days with nothing new.`,
     },
-    reminders: {
-      title: "Reminders",
+    notifications: {
+      title: "Notifications",
       digest: { label: "Daily Digest", description: `A summary of what needs you, from ${digestTime} each day.` },
       followUpDue: { label: `${followUp.title.many} Due`, description: `When a ${followUp.sentence.one} date arrives.` },
       reminderDue: { label: `${note.title.one} ${reminder.title.many}`, description: `When a ${note.sentence.one}’s ${reminder.sentence.one} date arrives.` },
@@ -165,7 +165,7 @@ export const app = {
       description: `${capitalized(followUp.sentence.many)} and ${reminder.sentence.many} that come due, replies you owe, ${quiet.sentence} ${thread.sentence.many} and planned ${interaction.sentence.many} show here.`,
     },
     emptyUnread: { title: "No Unread Notifications", description: "You’re all caught up." },
-    reminderSettings: "Reminder Settings",
+    notificationSettings: "Notification Settings",
     markRead: "Mark as Read",
     markUnread: "Mark as Unread",
     dismiss: "Dismiss",
@@ -213,6 +213,7 @@ export const app = {
       plannedDay: { today: "today", yesterday: "yesterday" },
       kind: "Planned",
       dismissed: (name: string) => `Planned ${interaction.sentence.one} ${quote(name)} dismissed`,
+      markedHappened: (name: string) => `${capitalized(interaction.sentence.one)} ${quote(name)} marked as happened`,
     },
     digest: {
       title: "Today’s Digest",

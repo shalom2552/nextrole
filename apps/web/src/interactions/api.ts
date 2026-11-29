@@ -98,7 +98,7 @@ interface WaitingFollowUp {
 
 const leavesState = (state: NoticeState, followUp: FollowUp | null) => state !== "followUpDue" || followUp === null || Date.parse(followUp.at) > Date.now();
 
-const losesOnRow = ({ row, followUp }: WaitingFollowUp) => losesTimeOrNote(row.followUp, followUp);
+const offersUndo = ({ row, followUp }: WaitingFollowUp) => followUp === null || losesTimeOrNote(row.followUp, followUp);
 
 export function useWaitingFollowUp(state: NoticeState) {
   const queryClient = useQueryClient();
@@ -107,8 +107,8 @@ export function useWaitingFollowUp(state: NoticeState) {
       rowWrite(queryClient, { state, row }, leavesState(state, followUp), () =>
         apiRequest<Written<FollowUpWritten[]>>(followUpsPath, { method: "PATCH", body: { records: row.records, [followUpField.key]: followUp } }),
       ),
-    undoable: losesOnRow,
-    toastLabel: (set) => (losesOnRow(set) ? undefined : null),
+    undoable: offersUndo,
+    toastLabel: (set) => (offersUndo(set) ? undefined : null),
     cache: (client, written, { row, followUp }) => {
       for (const { type, record } of written) cacheRecord(client, typeOfSlug(type), record, { [followUpField.key]: followUp });
       if (leavesState(state, followUp)) hasLeft(client, { state, row });

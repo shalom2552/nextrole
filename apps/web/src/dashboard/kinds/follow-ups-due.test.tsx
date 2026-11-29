@@ -459,18 +459,37 @@ test("a held Enter or Space never presses the button the focus moved to: a repea
   expect(api.writes).toHaveLength(1);
 });
 
-test("Done toasts with Undo only where the record page's clear would: a lost time or note", async () => {
+test("Done toasts what it did with Undo, a plain day as well as a time or note, since the row leaves", async () => {
   renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5), "Send her the updated resume.")), contact(2, "Daniel Ross", followUp(localMidnight(0), null, false))] }, [widget(1)]);
   const box = await region();
   await within(box).findByText("Daniel Ross");
 
   fireEvent.click(doneButton(box, "Daniel Ross"));
   await waitFor(() => expect(rowTitles(box)).toEqual(["Maya Collins"]));
-  expect(screen.queryByRole("button", { name: copy.app.undo.button })).toBeNull();
+  expect(await screen.findByRole("button", { name: copy.app.undo.button })).toBeDefined();
+  expect(screen.getByText(copy.changes.followUpWith(["Daniel Ross"], 0, "done"))).toBeDefined();
 
   fireEvent.click(doneButton(box, "Maya Collins"));
-  expect(await screen.findByRole("button", { name: copy.app.undo.button })).toBeDefined();
+  expect(await screen.findByText(copy.changes.followUpWith(["Maya Collins"], 0, "done"))).toBeDefined();
   expect(api.writes).toHaveLength(2);
+});
+
+test("after the toast's Undo on a plain day's Done, the row comes back and focus lands on its Done", async () => {
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(localMidnight(-2), null, false)), contact(2, "Daniel Ross", followUp(localMidnight(-1), null, false))] }, [widget(1)]);
+  const box = await region();
+  await within(box).findByText("Daniel Ross");
+  const undone = serveUndo();
+
+  doneButton(box, "Maya Collins").focus();
+  fireEvent.click(doneButton(box, "Maya Collins"));
+  await waitFor(() => expect(document.activeElement).toBe(doneButton(box, "Daniel Ross")));
+  const undo = await screen.findByRole("button", { name: copy.app.undo.button });
+  undo.focus();
+  fireEvent.click(undo);
+
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Maya Collins", "Daniel Ross"]));
+  await waitFor(() => expect(document.activeElement).toBe(doneButton(box, "Maya Collins")));
+  expect(undone).toHaveLength(1);
 });
 
 const dayMenu = (name: string) => screen.findByRole("dialog", { name: words.push.label(name) });

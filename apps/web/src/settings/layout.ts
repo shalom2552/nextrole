@@ -1,4 +1,4 @@
-import { copy, notificationToggleKeys, reminderTimeKeys, type SettingKey } from "@nextrole/shared";
+import { copy, notificationToggleKeys, notificationTimeKeys, type SettingKey } from "@nextrole/shared";
 import { BellIcon, type LucideIcon, SettingsIcon, UserIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import { ProfileSection } from "../profile/ProfileSection";
@@ -35,10 +35,10 @@ export const settingsLayout = [
     ],
   }),
   section({
-    id: "reminders",
-    title: copy.app.settings.reminders.title,
+    id: "notifications",
+    title: copy.app.settings.notifications.title,
     icon: BellIcon,
-    groups: [{ keys: notificationToggleKeys }, { keys: reminderTimeKeys }],
+    groups: [{ keys: notificationToggleKeys }, { keys: notificationTimeKeys }],
   }),
 ] as const;
 

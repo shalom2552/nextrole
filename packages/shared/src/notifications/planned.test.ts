@@ -114,7 +114,7 @@ describe("a planned Interaction whose time has passed", () => {
       title: words.happened("Call with Lena Hartmann"),
       detail: words.plannedFor(words.plannedDay.today, time),
       kind: words.kind,
-      dismissed: words.dismissed("Call with Lena Hartmann"),
+      dismissed: words.markedHappened("Call with Lena Hartmann"),
     });
     expect(said("2026-11-23")?.title).toBe("Did the Call with Lena Hartmann Happen?");
     expect(said("2026-11-24")?.detail).toBe(words.plannedFor(words.plannedDay.yesterday, time));

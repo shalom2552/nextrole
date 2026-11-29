@@ -52,7 +52,7 @@ export const noteType = defineEntityType({
     { key: "body", label: words.body, kind: "richText", placeholder: words.bodyPlaceholder },
     { key: "reminder", label: words.reminder, kind: "dayTime" },
     { key: "repeat", label: words.repeat, kind: "fixedOption", fixedList: "repeats", required: true },
-    { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true },
+    { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true, internal: true },
     { key: "repeatDay", label: words.repeatDay, kind: "number", whole: true, min: 1, max: 31, internal: true },
     { key: "pinned", label: words.pinned, kind: "checkbox", internal: true },
     { key: "color", label: words.color, kind: "singleOption", list: "palette", internal: true },
