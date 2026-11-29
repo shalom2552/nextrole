@@ -2010,17 +2010,14 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
     flex-shrink: 1;
     max-width: none;
 }
-[data-slot="note-card-actions"] {
+[data-slot="note-card-actions"],
+[data-slot="widget-row-actions"] {
     gap: var(--spacing-rows);
     @variant max-md {
         gap: calc(var(--spacing-button-hit) - var(--spacing-control-sm));
     }
 }
 [data-slot="widget-row-actions"] {
-    gap: var(--spacing-rows);
-    @variant max-md {
-        gap: calc(var(--spacing-button-hit) - var(--spacing-control-sm));
-    }
     & > :last-child {
         margin-inline-end: calc(-1 * var(--button-reach));
         @variant max-md {

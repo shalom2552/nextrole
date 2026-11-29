@@ -7,7 +7,7 @@ import { EntityInlineField } from "../EntityInlineField";
 import { WithQueries } from "../../test-queries";
 import { DayTimeCell } from "./cells";
 import { formatInstant, formatInstantDay, formatTime } from "./day";
-import { losesTime } from "./kinds";
+import { webKindPart } from "./kinds";
 
 const field = noteType.fields.find((candidate) => candidate.kind === "dayTime") as FieldDefinition & { kind: "dayTime" };
 const label = field.label;
@@ -113,6 +113,7 @@ test("a list shows the day, and the time when it has one", () => {
 });
 
 test("only a lost time is a loss", () => {
+  const losesTime = (before: unknown, after: unknown) => webKindPart(field).loses?.(before, after);
   expect(losesTime({ at: nov26At1530, timed: true }, { at: nov26, timed: false })).toBe(true);
   expect(losesTime({ at: nov26At1530, timed: true }, null)).toBe(true);
   expect(losesTime({ at: nov26, timed: false }, null)).toBe(false);

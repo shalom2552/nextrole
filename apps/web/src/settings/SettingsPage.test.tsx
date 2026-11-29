@@ -266,6 +266,7 @@ test("Reminders comes after General and holds a switch per Notification kind, th
   expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.reminders.title]);
   const switches = await within(region).findAllByRole("switch");
   expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
+  expect(within(region).getByRole("switch", { name: copy.app.settings.reminders.reminderDue.label })).toBeDefined();
   expect(within(region).getByLabelText(copy.app.settings.reminders.digestTime.label)).toBeDefined();
   expect(within(region).getByRole("radiogroup", { name: copy.app.settings.reminders.reminderLead.label })).toBeDefined();
 });

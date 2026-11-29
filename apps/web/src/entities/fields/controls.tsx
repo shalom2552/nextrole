@@ -292,17 +292,11 @@ export function placed(day: string, time: string | null): string {
   return localInstant(day, hours, minutes).toISOString();
 }
 
-interface DayTimeBoxesProps {
-  id: string;
-  name: string;
-  field: { key: string; label: string };
+type DayTimeBoxesProps = Omit<FieldControlProps<"dayTime" | "followUp">, "value" | "onChange" | "onCommit"> & {
   value: DayTime | null;
-  invalid: boolean;
-  describedBy?: string;
-  inPlace?: boolean;
   onChange: (value: DayTime | null) => void;
   onCommit?: (value: DayTime | null) => Promise<boolean>;
-}
+};
 
 function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: DayTimeBoxesProps) {
   const timeInput = useRef<HTMLInputElement>(null);
@@ -375,20 +369,8 @@ function DayTimeBoxes({ id, name, field, value, invalid, describedBy, inPlace, o
   );
 }
 
-export function DayTimeControl({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: FieldControlProps<"dayTime">) {
-  return (
-    <DayTimeBoxes
-      id={id}
-      name={name}
-      field={field}
-      value={readDayTime(value)}
-      invalid={invalid}
-      describedBy={describedBy}
-      inPlace={inPlace}
-      onChange={onChange}
-      onCommit={onCommit}
-    />
-  );
+export function DayTimeControl(props: FieldControlProps<"dayTime">) {
+  return <DayTimeBoxes {...props} value={readDayTime(props.value)} />;
 }
 
 export function FollowUpControl({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: FieldControlProps<"followUp">) {

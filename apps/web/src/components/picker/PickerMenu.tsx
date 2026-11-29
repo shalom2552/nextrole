@@ -6,6 +6,7 @@ import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../../api/client";
 import { useScrollEdges } from "../scroll-edges";
+import { pickerValues } from "./picker-highlight";
 
 const item = "min-h-picker-item gap-icon-label rounded-item px-picker-item-x py-picker-item-y";
 
@@ -145,7 +146,7 @@ export function PickerError({ error, fallback }: { error: unknown; fallback: str
 
 export function PickerRetry({ touch, onRetry }: { touch: boolean; onRetry: () => void }) {
   return (
-    <CommandItem forceMount value="retry" onSelect={onRetry} className={pickerItem(touch)}>
+    <CommandItem forceMount value={pickerValues.retry} onSelect={onRetry} className={pickerItem(touch)}>
       <RotateCwIcon className="size-icon opacity-menu-icon" />
       <span className="min-w-0 truncate">{copy.common.retry}</span>
     </CommandItem>
@@ -154,7 +155,7 @@ export function PickerRetry({ touch, onRetry }: { touch: boolean; onRetry: () =>
 
 export function PickerMore({ touch, loading, onMore }: { touch: boolean; loading: boolean; onMore: () => void }) {
   return (
-    <CommandItem forceMount value="more" onSelect={onMore} aria-disabled={loading || undefined} className={pickerItem(touch)}>
+    <CommandItem forceMount value={pickerValues.more} onSelect={onMore} aria-disabled={loading || undefined} className={pickerItem(touch)}>
       <ChevronsDownIcon className="size-icon opacity-menu-icon" />
       <span className="min-w-0 truncate">{loading ? copy.common.loading : copy.common.components.picker.showMore}</span>
     </CommandItem>
@@ -163,7 +164,7 @@ export function PickerMore({ touch, loading, onMore }: { touch: boolean; loading
 
 export function PickerNoneItem({ touch, checked, onSelect }: { touch: boolean; checked: boolean; onSelect: () => void }) {
   return (
-    <CommandItem value="none" data-checked={checked} onSelect={onSelect} className={pickerItem(touch)}>
+    <CommandItem value={pickerValues.none} data-checked={checked} onSelect={onSelect} className={pickerItem(touch)}>
       <span className="min-w-0 truncate text-faint">{copy.common.none}</span>
     </CommandItem>
   );
@@ -178,7 +179,7 @@ interface PickerCreateItemProps {
 
 export function PickerCreateItem({ label, touch, disabled, onSelect }: PickerCreateItemProps) {
   return (
-    <CommandItem forceMount value="create" onSelect={onSelect} disabled={disabled} className={cn(pickerItem(touch), "text-primary-ink data-selected:text-primary-ink")}>
+    <CommandItem forceMount value={pickerValues.create} onSelect={onSelect} disabled={disabled} className={cn(pickerItem(touch), "text-primary-ink data-selected:text-primary-ink")}>
       <PlusIcon className="size-icon opacity-menu-icon" />
       <PickerItemName name={label} />
     </CommandItem>

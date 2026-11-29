@@ -127,7 +127,7 @@ export const records = {
       error: `Couldn’t reopen the ${terms.reminder.sentence.one}.`,
       done: (title: string) => `${terms.reminder.title.one} ${quote(title)} reopened`,
     },
-    more: (title: string) => `More Actions for ${title}`,
+    more: (title: string) => `${common.moreActions} for ${title}`,
   },
 
   waiting: {

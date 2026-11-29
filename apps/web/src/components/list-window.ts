@@ -1,5 +1,5 @@
 import { defaultRangeExtractor, measureElement, type Range, type Virtualizer } from "@tanstack/react-virtual";
-import { type FocusEvent, useCallback, useMemo, useState } from "react";
+import { type FocusEvent, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 
 export interface ListWindowOptions {
   keys: readonly string[];
@@ -63,4 +63,31 @@ export function useFocusKeptWindow<Scroller extends Element | Window>({ keys, si
     if (index) setFocused(keys[Number(index)] ?? null);
   };
   return { options, onFocus };
+}
+
+type ListScroller = Element | Window;
+
+export function useListTop(list: RefObject<Element | null>, scroller: ListScroller | (() => Element | null), moves: readonly unknown[] = []) {
+  const [offset, setOffset] = useState(0);
+  const boxOf = useCallback(() => (typeof scroller === "function" ? scroller() : scroller), [scroller]);
+  const place = useCallback(() => {
+    const top = list.current?.getBoundingClientRect().top ?? 0;
+    const box = boxOf();
+    const at = box instanceof Element ? top - box.getBoundingClientRect().top + box.scrollTop : top + window.scrollY;
+    setOffset((before) => (before === at ? before : at));
+  }, [list, boxOf]);
+  useLayoutEffect(place, [place, ...moves]);
+  useEffect(() => {
+    const box = boxOf();
+    const observer = new ResizeObserver(place);
+    observer.observe(box instanceof Element ? (box.firstElementChild ?? box) : document.body);
+    return () => observer.disconnect();
+  }, [place, boxOf]);
+  return offset;
+}
+
+export function spacers<Scroller extends ListScroller>(virtualizer: Virtualizer<Scroller, Element>) {
+  const drawn = virtualizer.getVirtualItems();
+  const margin = virtualizer.options.scrollMargin;
+  return { drawn, before: (drawn[0]?.start ?? margin) - margin, after: virtualizer.getTotalSize() - ((drawn.at(-1)?.end ?? margin) - margin) };
 }

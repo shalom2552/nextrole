@@ -33,7 +33,7 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
   const tint = useTint(options);
   const useIcon = kind.useIcon ?? noIcon;
   const icon = useIcon(options) ?? kind.icon;
-  const save = savingChanges(widget.options, options, useOptionsSave(widget.id));
+  const save = savingChanges(widget.options, options, useOptionsSave(widget.id, copy.dashboard.editError));
   const [menu, setMenu] = useState<MenuState>({ open: false });
   const [picking, setPicking] = useState<string | null>(null);
   const all: Readonly<Record<string, WidgetOption>> = kind.options;
@@ -84,7 +84,7 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
         )}
       </TitledCard>
       {pickers.map(([key, option]) => (
-        <PickerDialog key={key} widgetId={widget.id} stored={widget.options} name={key} option={option} value={options[key]} open={picking === key} onOpenChange={(open) => setPicking(open ? key : null)} />
+        <PickerDialog key={key} widgetId={widget.id} name={key} option={option} value={options[key]} save={save} open={picking === key} onOpenChange={(open) => setPicking(open ? key : null)} />
       ))}
     </>
   );
@@ -92,17 +92,16 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
 
 interface PickerDialogProps {
   widgetId: string;
-  stored: Readonly<Record<string, unknown>>;
   name: string;
   option: WidgetPickerOption<unknown>;
   value: unknown;
+  save: WidgetBodyProps["save"];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-function PickerDialog({ widgetId, stored, name, option, value, open, onOpenChange }: PickerDialogProps) {
+function PickerDialog({ widgetId, name, option, value, save, open, onOpenChange }: PickerDialogProps) {
   const touch = useBelow("md");
-  const save = savingChanges(stored, { [name]: value }, useOptionsSave(widgetId, copy.dashboard.editError));
   const picked = useRef<{ value: unknown; made: boolean } | null>(null);
   const { Picker } = option;
 
@@ -117,7 +116,7 @@ function PickerDialog({ widgetId, stored, name, option, value, open, onOpenChang
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={option.title} wide afterClose={afterClose}>
-      <div data-slot="widget-picker" className="flex min-h-0 flex-1 flex-col px-dialog-x py-dialog-y">
+      <div className="flex min-h-0 flex-1 flex-col px-dialog-x py-dialog-y">
         <Picker
           value={value}
           touch={touch}

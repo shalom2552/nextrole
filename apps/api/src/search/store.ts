@@ -34,7 +34,7 @@ export interface EntityPart {
 
 const rank = { exact: 0, prefix: 1, contains: 2, otherField: 3 };
 
-function likePattern(term: string, { prefix }: { prefix: boolean }) {
+export function likePattern(term: string, { prefix }: { prefix: boolean }) {
   const escaped = term.replace(/[\\%_]/g, "\\$&");
   return prefix ? `${escaped}%` : `%${escaped}%`;
 }

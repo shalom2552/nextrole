@@ -1,20 +1,20 @@
-import { copy, dueWords, type EntityRecord, type EntityValues, entityTitle, isRepeating, noteType, type Repeat } from "@nextrole/shared";
+import { copy, type EntityRecord, entityTitle, noteType } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
-import { BellIcon, CheckIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { memo, useId } from "react";
 import { cn } from "@/lib/utils";
 import { type Action, MoreMenu } from "../components/Actions";
-import { cardFrame } from "../components/Kanban";
+import { cardFrame } from "../components/card-frame";
 import { RowActionButton, type RowWrite, useRowWrite } from "../components/RowActions";
-import { dayTimeText } from "../entities/fields/cells";
 import { recordPath } from "../entities/paths";
-import { noteWhen, notePreview } from "./note-cards";
-import { type DoneNote, doneNoteOf } from "./use-mark-done";
+import { notePreview, whenLine } from "./note-cards";
+import { type MarkableNote, markableNote } from "./use-mark-done";
+import { WhenText } from "./WhenText";
 
 const words = copy.records.notes;
 
 export interface CardActions {
-  done: (record: EntityRecord, note: DoneNote, write: RowWrite) => void;
+  done: (record: EntityRecord, note: MarkableNote, write: RowWrite) => void;
   reopen: (record: EntityRecord, write: RowWrite) => void;
   remove: (record: EntityRecord, write: RowWrite) => void;
 }
@@ -30,28 +30,6 @@ interface NoteCardProps {
   actions: CardActions;
 }
 
-const tones = { due: "text-foreground", ahead: "text-muted-foreground", done: "text-faint" } as const;
-
-type WhenLine = { tone: "due" | "ahead" | "done"; text: string };
-
-export function whenLine(values: EntityValues, today: string, now: Date): WhenLine | null {
-  const when = noteWhen(values, now);
-  if (!when) return null;
-  const said = when.tone === "done" ? words.doneMark : when.tone === "due" ? dueWords(when.at, today) : dayTimeText(values.reminder, today);
-  const repeat = isRepeating(values) ? words.repeats(copy.optionLists.fixed.repeats[values.repeat as Repeat]) : null;
-  return { tone: when.tone, text: [said, repeat].filter(Boolean).join(copy.common.separator) };
-}
-
-export function WhenText({ line, id, className }: { line: WhenLine; id?: string; className?: string }) {
-  const Icon = line.tone === "done" ? CheckIcon : BellIcon;
-  return (
-    <p id={id} data-slot="note-when" data-tone={line.tone} className={cn("flex min-w-0 items-center gap-inline text-caption", tones[line.tone], className)}>
-      <Icon aria-hidden className="size-icon shrink-0" />
-      <span className="truncate">{line.text}</span>
-    </p>
-  );
-}
-
 export const NoteCard = memo(function NoteCard({ record, index, measure, position, of, today, now, actions }: NoteCardProps) {
   const write = useRowWrite();
   const titleId = useId();
@@ -59,7 +37,7 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
   const title = entityTitle(noteType, record);
   const preview = notePreview(record);
   const line = whenLine(record.values, today, now);
-  const open = doneNoteOf(record);
+  const open = markableNote(record);
   const menu: Action[] = [
     ...(line?.tone === "done" ? [{ label: words.markNotDone.label, icon: RotateCcwIcon, afterClose: () => actions.reopen(record, write) }] : []),
     { label: copy.records.delete.action(noteType.labels), icon: Trash2Icon, variant: "destructive", afterClose: () => actions.remove(record, write) },

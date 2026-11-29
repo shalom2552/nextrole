@@ -1,9 +1,12 @@
+import type { FieldDefinition } from "../entity-types.js";
 import { isRecord } from "../parse.js";
 
 export interface DayTime {
   at: string;
   timed: boolean;
 }
+
+export const holdsDayTime = (field: FieldDefinition): boolean => field.kind === "followUp" || field.kind === "dayTime";
 
 export function dayTimeAt(value: unknown): string | null {
   return isRecord(value) && typeof value.at === "string" ? value.at : null;

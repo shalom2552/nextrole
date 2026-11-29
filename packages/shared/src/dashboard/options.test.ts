@@ -50,8 +50,12 @@ describe("a Saved View Widget's options", () => {
   });
 });
 
-test("keys and kinds with no reader pass as sent", () => {
-  expect(note({ note: null, other: "x" })).toEqual({ ok: true, value: { note: null, other: "x" } });
+test("a kind with readers keeps only the keys it reads, so a Sticky Note's old text and title go", () => {
+  expect(note({ note: null, other: "x" })).toEqual({ ok: true, value: { note: null } });
+  expect(note({ text: { type: "doc" }, title: "Call Dana", color })).toEqual({ ok: true, value: { color } });
+});
+
+test("kinds with no reader pass as sent", () => {
   expect(parseWidgetOptions("quiet", { show: "lots", text: 4 })).toEqual({ ok: true, value: { show: "lots", text: 4 } });
   expect(parseWidgetOptions("constructor", { text: 4 })).toEqual({ ok: true, value: { text: 4 } });
 });

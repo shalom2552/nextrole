@@ -29,7 +29,7 @@ import { useBelow } from "../hooks/use-below";
 import { ColorDot } from "../option-lists/OptionBadge";
 import type { LoadingQuery } from "../api/query-client";
 import { useReturnedFrom } from "./history-trail";
-import { useFocusKeptWindow } from "./list-window";
+import { useFocusKeptWindow, useListTop } from "./list-window";
 import { Loaded } from "./LoadError";
 import { focusLost } from "./return-focus";
 import { scrollEdges } from "./scroll-edges";
@@ -800,18 +800,7 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
     windowed,
   );
   const top = useRef<HTMLDivElement>(null);
-  const [offset, setOffset] = useState(0);
-  const place = useCallback(() => {
-    const at = (top.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
-    setOffset((before) => (before === at ? before : at));
-  }, []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new render from above can move the list's top; a render from scrolling changes none of these props.
-  useLayoutEffect(place, [place, groups, primary, columns, rowId, rowLink, groupedBy, days, selection, bar, windowed]);
-  useEffect(() => {
-    const observer = new ResizeObserver(place);
-    observer.observe(document.body);
-    return () => observer.disconnect();
-  }, [place]);
+  const offset = useListTop(top, window, [groups, primary, columns, rowId, rowLink, groupedBy, days, selection, bar, windowed]);
   const virtualizer = useWindowVirtualizer({ ...options, scrollMargin: offset });
   const shown = windowOf(virtualizer, items, firsts);
   const spacer = (height: number) => <div aria-hidden style={{ height }} />;

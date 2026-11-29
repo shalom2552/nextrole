@@ -1,6 +1,7 @@
-import { compactLines, docText, type EntityRecord, type EntityValues, isDated, isDoneReminder, readDayTime } from "@nextrole/shared";
+import { compactLines, copy, dueWords, type EntityRecord, type EntityValues, isDated, isDoneReminder, isRepeating, noteText, readDayTime, type Repeat } from "@nextrole/shared";
+import { dayTimeText } from "../entities/fields/cells";
 
-export const noteSegments = ["all", "reminders", "done"] as const;
+const noteSegments = ["all", "reminders", "done"] as const;
 
 export type NoteSegment = (typeof noteSegments)[number];
 
@@ -23,17 +24,31 @@ const previews = new WeakMap<EntityRecord, string>();
 export function notePreview(record: EntityRecord): string {
   let preview = previews.get(record);
   if (preview === undefined) {
-    preview = compactLines(docText(record.values.body, "@"));
+    preview = compactLines(noteText(record.values.body));
     previews.set(record, preview);
   }
   return preview;
 }
 
-export type NoteWhen = { tone: "due" | "ahead"; at: string } | { tone: "done" } | null;
+export type NoteTone = "due" | "ahead" | "done";
 
-export function noteWhen(values: EntityValues, now: Date): NoteWhen {
+type NoteWhen = { tone: Exclude<NoteTone, "done">; at: string } | { tone: "done" } | null;
+
+function noteWhen(values: EntityValues, now: Date): NoteWhen {
   const reminder = readDayTime(values.reminder);
   if (!reminder) return null;
   if (isDoneReminder(values)) return { tone: "done" };
   return { tone: Date.parse(reminder.at) <= now.getTime() ? "due" : "ahead", at: reminder.at };
+}
+
+export type WhenLine = { tone: NoteTone; text: string };
+
+const words = copy.records.notes;
+
+export function whenLine(values: EntityValues, today: string, now: Date): WhenLine | null {
+  const when = noteWhen(values, now);
+  if (!when) return null;
+  const said = when.tone === "done" ? words.doneMark : when.tone === "due" ? dueWords(when.at, today) : dayTimeText(values.reminder, today);
+  const repeat = isRepeating(values) ? words.repeats(copy.optionLists.fixed.repeats[values.repeat as Repeat]) : null;
+  return { tone: when.tone, text: [said, repeat].filter(Boolean).join(copy.common.separator) };
 }

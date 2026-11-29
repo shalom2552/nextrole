@@ -18,7 +18,7 @@ export const reminderDueKind = defineNotificationKind({
     const drafts: NotificationDraft<ReminderDueFacts>[] = [];
     let next: string | null = null;
     for (const { id, title, at, timed, repeat } of reminders) {
-      if (Date.parse(at) <= now.getTime()) drafts.push({ key: `reminder:${id}`, cause: at, at, record: { type: "notes", id }, facts: { title, timed, repeat } });
+      if (Date.parse(at) <= now.getTime()) drafts.push({ key: `reminderDue:${id}`, cause: at, at, record: { type: "notes", id }, facts: { title, timed, repeat } });
       else if (next === null || Date.parse(at) < Date.parse(next)) next = at;
     }
     return { drafts, next };

@@ -36,7 +36,7 @@ export function losesTimeOrNote(before: unknown, after: unknown): boolean {
   return was !== null && (losesTime(before, after) || (was.note !== null && !now?.note));
 }
 
-export function losesTime(before: unknown, after: unknown): boolean {
+function losesTime(before: unknown, after: unknown): boolean {
   return readDayTime(before)?.timed === true && !readDayTime(after)?.timed;
 }
 

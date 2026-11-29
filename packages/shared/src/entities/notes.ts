@@ -15,14 +15,15 @@ const never: Repeat = "never";
 const open: ReminderState = "open";
 const done: ReminderState = "done";
 
-export const isRepeating = (values: Values): boolean => isDated(values) && typeof values.repeat === "string" && values.repeat !== never;
+const setsRepeat = (values: Values): boolean => typeof values.repeat === "string" && values.repeat !== never;
+
+export const isRepeating = (values: Values): boolean => isDated(values) && setsRepeat(values);
 
 export const isDoneReminder = (values: Values): boolean => isDated(values) && !isRepeating(values) && values.state === done;
 
 function implied(values: Values): Values {
-  const repeats = typeof values.repeat === "string" && values.repeat !== never;
   const redated = values.reminder !== undefined && values.reminder !== null && values.state === undefined;
-  return repeats || redated ? { state: open } : {};
+  return setsRepeat(values) || redated ? { state: open } : {};
 }
 
 export const noteType = defineEntityType({
@@ -43,7 +44,7 @@ export const noteType = defineEntityType({
     shownWhen: { repeat: isDated, state: (values) => isDated(values) && !isRepeating(values) },
     notes: "body",
   },
-  capabilities: { taggable: true, linkable: false, inNav: true },
+  capabilities: { taggable: false, linkable: false, inNav: true },
   list: { sort: { field: updatedKey, direction: "desc" } },
   implies: implied,
 });

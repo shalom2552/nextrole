@@ -20,7 +20,7 @@ import { InteractionsSection } from "../interactions/InteractionsSection";
 import { LinksSection } from "../links/LinksSection";
 import { MarkDoneButton } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
-import { doneNoteOf } from "../notes/use-mark-done";
+import { markableNote } from "../notes/use-mark-done";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage, type Related } from "./EntityDetailPage";
 import type { ComputedControls } from "./EntityRecordView";
@@ -76,7 +76,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.notes.icon,
     list: () => <NotesPage />,
     action: (record) => {
-      const note = doneNoteOf(record);
+      const note = markableNote(record);
       return note && <MarkDoneButton note={note} />;
     },
   },

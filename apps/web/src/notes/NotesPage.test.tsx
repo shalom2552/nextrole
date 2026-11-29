@@ -142,6 +142,7 @@ test("a done card's More reopens it, and Delete goes at once with Undo on its to
   fireEvent.click(await screen.findByRole("menuitem", { name: words.markNotDone.label }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${booked.id}`, body: { state: "open" } }));
   expect(await screen.findByText(words.empty.done.title)).toBeDefined();
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("radio", { name: words.segments.done })));
 
   segment(words.segments.all);
   await waitFor(() => expect(cards()).toHaveLength(5));
@@ -173,4 +174,61 @@ test("a new date on a done Note shows it open again at once, as the api writes",
   fireEvent.change(day, { target: { value: dayOf(new Date(ahead(5))) } });
   fireEvent.blur(day);
   await waitFor(() => expect(screen.getByRole("radio", { name: copy.optionLists.fixed.reminderStates.open }).getAttribute("aria-checked")).toBe("true"));
+});
+
+const moreOf = (title: string) => within(cardOf(title)).getByRole("button", { name: words.more(title) });
+
+test("deleting the only Note hands focus to the empty state's New Note", async () => {
+  setup([ideas]);
+  await openNotes();
+  act(() => moreOf("Ideas").focus());
+  fireEvent.pointerDown(moreOf("Ideas"), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) }));
+  expect(await screen.findByText(words.empty.all.title)).toBeDefined();
+  const emptyState = screen.getByText(words.empty.all.title).closest("div")?.parentElement as HTMLElement;
+  await waitFor(() => expect(document.activeElement).toBe(within(emptyState).getByRole("link", { name: copy.records.page.new(copy.terms.note) })));
+});
+
+test("focus moved elsewhere while Done is on its way drops the hand-off, so a later change pulls nothing", async () => {
+  await openNotes("/notes?show=reminders");
+  const search = screen.getByRole("textbox", { name: copy.lists.search.label });
+  act(() => search.focus());
+  fireEvent.click(within(cardOf("Update CV")).getByRole("button", { name: words.markDone.label("Update CV") }));
+  await waitFor(() => expect(cardTitles()[0]).toBe("Weekly review"));
+  expect(document.activeElement).toBe(search);
+
+  act(() => search.blur());
+  segment(words.segments.all);
+  await waitFor(() => expect(cards()).toHaveLength(5));
+  expect(document.activeElement).toBe(document.body);
+});
+
+function failNotePatches() {
+  const served = api.fetch.getMockImplementation();
+  api.fetch.mockImplementation(async (url: string, init?: RequestInit) =>
+    init?.method === "PATCH" && url.startsWith("/api/entities/notes/") ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : (served?.(url, init) as Promise<Response>),
+  );
+}
+
+const errorToasts = () => [...document.querySelectorAll("[data-sonner-toast]")].filter((toast) => toast.textContent?.includes(words.markDone.error));
+
+test("a failed Done shows one error, and the card and the focus on its Done stay", async () => {
+  await openNotes("/notes?show=reminders");
+  failNotePatches();
+  const done = within(cardOf("Update CV")).getByRole("button", { name: words.markDone.label("Update CV") });
+  act(() => done.focus());
+  fireEvent.click(done);
+
+  await waitFor(() => expect(errorToasts()).toHaveLength(1));
+  expect(cardTitles()).toContain("Update CV");
+  expect(document.activeElement).toBe(within(cardOf("Update CV")).getByRole("button", { name: words.markDone.label("Update CV") }));
+});
+
+test("Ctrl+Z after Done undoes it", async () => {
+  await openNotes("/notes?show=reminders");
+  fireEvent.click(within(cardOf("Update CV")).getByRole("button", { name: words.markDone.label("Update CV") }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));
+
+  fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+  await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/changes/undo-latest", expect.objectContaining({ method: "POST" })));
 });

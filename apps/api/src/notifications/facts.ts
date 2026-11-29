@@ -8,11 +8,12 @@ import {
   type OpenReminder,
   plannedAsksForMs,
   plannedLeadMs,
+  type ReminderState,
   type Repeat,
   type Settings,
 } from "@nextrole/shared";
-import { and, eq, gt, isNotNull, lt, lte, ne, or, sql } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
+import { and, eq, gt, isNotNull, lt, lte, ne, or, type SQL, sql } from "drizzle-orm";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { type EntityRegistration, registrationOf } from "../entities/registration.js";
 import { interactionColumns } from "../interactions/happened.js";
 import type { LoadWaiting } from "../interactions/waiting-list.js";
@@ -24,6 +25,11 @@ export interface FactsSources {
   settings: (db: JournalReader) => Promise<Settings>;
 }
 
+function dueOrNext(table: PgTable, column: PgColumn, where: SQL | undefined, from: string): SQL {
+  const nextAfter = sql`(SELECT min(${column}) FROM ${table} WHERE ${and(where, gt(column, sql`${from}::timestamptz`))})`;
+  return lte(column, sql`coalesce(${nextAfter}, ${from}::timestamptz)`);
+}
+
 export type LoadFacts = (db: JournalReader, now: Date) => Promise<{ facts: NotificationFacts; settings: Settings }>;
 
 export function notificationFacts({ entities, waiting, settings }: FactsSources): LoadFacts {
@@ -32,27 +38,25 @@ export function notificationFacts({ entities, waiting, settings }: FactsSources)
 
   const notes = registrationOf(entities, noteType.slug as EntitySlug).table;
   const reminderAt = notes.reminderAt as PgColumn;
-  const open = and(isNotNull(reminderAt), or(eq(notes.state as PgColumn, "open"), ne(notes.repeat as PgColumn, "never")));
+  const open = and(isNotNull(reminderAt), or(eq(notes.state as PgColumn, "open" satisfies ReminderState), ne(notes.repeat as PgColumn, "never" satisfies Repeat)));
 
   const reminderRows = async (db: JournalReader, now: Date): Promise<OpenReminder[]> => {
-    const nextAfter = sql`(SELECT min(${reminderAt}) FROM ${notes} WHERE ${open} AND ${reminderAt} > ${now.toISOString()}::timestamptz)`;
     const rows = await db
       .select({ id: notes.id, title: notes.title as PgColumn, at: reminderAt, timed: notes.reminderTimed as PgColumn, repeat: notes.repeat as PgColumn })
       .from(notes)
-      .where(and(open, lte(reminderAt, sql`coalesce(${nextAfter}, ${now.toISOString()}::timestamptz)`)));
+      .where(and(open, dueOrNext(notes, reminderAt, open, now.toISOString())));
     return rows.map((row) => ({ id: row.id as string, title: row.title as string, at: (row.at as Date).toISOString(), timed: row.timed === true, repeat: row.repeat as Repeat }));
   };
 
   const plannedRows = async (db: JournalReader, now: Date, lead: number) => {
     const reach = new Date(now.getTime() + lead).toISOString();
-    const nextAfter = sql`(SELECT min(${occurredAt}) FROM ${interactions} WHERE ${occurredAt} > ${reach}::timestamptz)`;
     const passedSince = new Date(now.getTime() - plannedAsksForMs);
     const rows = await db
       .select({ id: interactions.id, occurredAt, updatedAt: interactions.updatedAt })
       .from(interactions)
       .where(
         or(
-          and(gt(occurredAt, happenedBy(now)), lte(occurredAt, sql`coalesce(${nextAfter}, ${reach}::timestamptz)`)),
+          and(gt(occurredAt, happenedBy(now)), dueOrNext(interactions, occurredAt, undefined, reach)),
           and(gt(occurredAt, passedSince), lte(occurredAt, happenedBy(now)), lt(interactions.updatedAt, sql`${occurredAt} - ${`${clockSkewMs} milliseconds`}::interval`)),
         ),
       );

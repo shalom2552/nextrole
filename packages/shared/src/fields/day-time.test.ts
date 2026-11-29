@@ -1,12 +1,19 @@
 import { expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import type { FieldOfKind } from "../entity-types.js";
-import { readDayTime } from "./day-time.js";
+import { holdsDayTime, readDayTime } from "./day-time.js";
 import { parseFieldValue } from "./values.js";
 
 const label = copy.records.notes.reminder;
 const field: FieldOfKind<"dayTime"> = { key: "reminder", label, kind: "dayTime" };
 const parse = (input: unknown) => parseFieldValue(field, input);
+
+test("Follow-Up and Reminder fields hold a day and time; other kinds do not", () => {
+  expect(holdsDayTime(field)).toBe(true);
+  expect(holdsDayTime({ key: "followUp", label, kind: "followUp" })).toBe(true);
+  expect(holdsDayTime({ key: "applied", label, kind: "date" })).toBe(false);
+  expect(holdsDayTime({ key: "title", label, kind: "text" })).toBe(false);
+});
 
 test("a day alone is an instant with no time", () => {
   expect(parse({ at: "2026-11-26T05:00:00.000Z", timed: false })).toEqual({ ok: true, value: { at: "2026-11-26T05:00:00.000Z", timed: false } });

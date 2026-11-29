@@ -1,6 +1,7 @@
 import { copy, type NoteChoice, noteType } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { canAdd, pickerValues, usePickerHighlight } from "../components/picker/picker-highlight";
 import { CommandItem } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { loadFailure } from "../api/query-client";
@@ -12,11 +13,11 @@ import { useMinuteClock } from "../hooks/use-minute-clock";
 import { useToday } from "../hooks/use-today";
 import { showErrorToast } from "../undo/undo";
 import { useNoteChoices } from "./api";
-import { WhenText, whenLine } from "./NoteCard";
+import { whenLine } from "./note-cards";
+import { WhenText } from "./WhenText";
 
 const words = copy.dashboard.kinds.stickyNote;
-const relation = copy.common.components.relationPicker;
-const making = "create";
+const relationWords = copy.common.components.relationPicker;
 
 interface NotePickerProps {
   value: string | null | undefined;
@@ -26,16 +27,17 @@ interface NotePickerProps {
 
 export function NotePicker({ value, touch, onPick }: NotePickerProps) {
   const [search, setSearch] = useState("");
-  const [active, setActive] = useState("");
   const found = useNoteChoices(search);
   const create = useCreateEntity(noteType);
   const notes = found.data?.notes ?? [];
   const typed = search.trim();
-  const canCreate = typed !== "" && found.current && !notes.some((note) => note.title.toLowerCase() === typed.toLowerCase());
+  const canCreate = found.current && canAdd(
+    typed,
+    notes.map((note) => note.title),
+  );
   const failure = loadFailure(found);
-  const values = [...notes.map((note) => note.id), ...(canCreate ? [making] : []), ...(failure ? ["retry"] : [])];
-  const highlighted = values.includes(active) ? active : (notes.find((note) => note.id === value)?.id ?? values[0] ?? "");
-  const shown = notes.find((note) => note.id === highlighted) ?? (highlighted === making ? { title: typed, preview: "" } : undefined);
+  const { highlighted, setActive } = usePickerHighlight({ ids: notes.map((note) => note.id), current: value ?? undefined, canCreate, failure: failure !== null });
+  const shown = notes.find((note) => note.id === highlighted) ?? (highlighted === pickerValues.create ? { title: typed, preview: "" } : undefined);
   const item = pickerItem(touch);
   const more = found.data !== undefined && found.data.total > notes.length;
   const queryClient = useQueryClient();
@@ -56,12 +58,12 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
   }
 
   return (
-    <div data-slot="note-picker" className="flex min-h-0 flex-1 flex-col md:h-note-picker">
+    <div className="flex min-h-0 flex-1 flex-col md:h-note-picker">
       <PickerCommand shouldFilter={false} value={highlighted} onValueChange={setActive} className="flex min-h-0 flex-1 flex-col gap-picker-x">
-        <PickerSearch value={search} onValueChange={setSearch} name={inputName("note-picker", "search")} label={words.search} placeholder={relation.searchOrCreate} />
+        <PickerSearch value={search} onValueChange={setSearch} name={inputName("note-picker", "search")} label={words.search} placeholder={relationWords.searchOrCreate} />
         {failure && <PickerError error={failure} fallback={words.choicesError} />}
         <div className="flex min-h-0 flex-1 md:gap-dialog-x">
-          <div data-slot="note-picker-rows" className="flex min-h-0 min-w-0 flex-1 flex-col md:max-w-note-picker-rows">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col md:max-w-note-picker-rows">
             <PickerList label={words.choose} touch={touch}>
               {found.current && !canCreate && <PickerEmpty>{typed === "" ? words.noNotes : copy.common.noMatches}</PickerEmpty>}
               {found.data === undefined && !failure && <PickerLoading label={copy.common.loading} />}
@@ -69,7 +71,7 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
               {notes.map((note) => (
                 <NoteRow key={note.id} note={note} checked={note.id === value} className={item} onSelect={() => void pick(note.id)} />
               ))}
-              {canCreate && <PickerCreateItem label={relation.create(noteType.labels.title.one, typed)} touch={touch} disabled={create.isPending} onSelect={() => void makeNote()} />}
+              {canCreate && <PickerCreateItem label={relationWords.create(noteType.labels.title.one, typed)} touch={touch} disabled={create.isPending} onSelect={() => void makeNote()} />}
               {more && found.data && <p className={pickerNote}>{words.more(notes.length, found.data.total)}</p>}
             </PickerList>
           </div>

@@ -39,7 +39,7 @@ export interface WidgetQueryOption<Value> extends WidgetValueOption<Value> {
   useChoices(): LoadingQuery<readonly WidgetChoiceGroup<Value>[]>;
 }
 
-export interface WidgetPickerProps<Value> {
+interface WidgetPickerProps<Value> {
   value: Value | undefined;
   touch: boolean;
   onPick(value: Value, made?: boolean): void;

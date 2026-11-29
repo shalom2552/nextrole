@@ -1,6 +1,5 @@
 import {
   cleanText,
-  copy,
   type EntitySlug,
   type NoteChoice,
   type NoteChoices,
@@ -17,7 +16,8 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { type EntityRegistration, registrationOf } from "../entities/registration.js";
-import { queryOf } from "../query.js";
+import { queryOf, readLimit } from "../query.js";
+import { likePattern } from "../search/store.js";
 
 interface ChoicesParams {
   search?: string;
@@ -26,8 +26,6 @@ interface ChoicesParams {
 
 const readAhead = notePreviewLength * 2;
 
-const likeAnywhere = (term: string) => `%${term.replace(/[\\%_]/g, "\\$&")}%`;
-
 export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistration[]) {
   const notes = registrationOf(registrations, noteType.slug as EntitySlug).table;
   const title = notes.title as PgColumn;
@@ -35,12 +33,11 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
   const reminderAt = notes.reminderAt as PgColumn;
 
   return async (app: FastifyInstance) => {
-    app.get<{ Querystring: ChoicesParams }>("/api/notes/choices", { schema: queryOf("search", "limit") }, async (request, reply): Promise<NoteChoices> => {
+    app.get<{ Querystring: ChoicesParams }>("/api/notes/choices", { schema: queryOf("search", "limit") }, async (request): Promise<NoteChoices> => {
       const { search = "", limit } = request.query;
-      const asked = limit === undefined ? noteChoicesShown : /^\d+$/.test(limit) ? Number(limit) : 0;
-      if (asked < 1) return reply.code(400).send({ message: copy.server.search.limitError });
+      const asked = readLimit(limit, noteChoicesShown, noteChoicesMax);
       const term = cleanText(search);
-      const pattern = likeAnywhere(term);
+      const pattern = likePattern(term, { prefix: false });
       const rows = await db
         .select({
           id: notes.id,
@@ -55,7 +52,7 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
         .from(notes)
         .where(term === "" ? undefined : or(ilike(title, pattern), ilike(text, pattern)))
         .orderBy(desc(notes.updatedAt), desc(notes.id))
-        .limit(Math.min(asked, noteChoicesMax));
+        .limit(asked);
       return {
         notes: rows.map(
           (row): NoteChoice => ({

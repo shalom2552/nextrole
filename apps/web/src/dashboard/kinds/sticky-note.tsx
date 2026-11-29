@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type FieldDefinition, isUuid, noteType, type RichTextDoc } from "@nextrole/shared";
+import { copy, type EntityRecord, type FieldDefinition, noteType, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowUpRightIcon, SlidersHorizontalIcon, StickyNoteIcon } from "lucide-react";
@@ -26,18 +26,14 @@ import { WidgetEmpty } from "../WidgetEmpty";
 
 const words = copy.dashboard.kinds.stickyNote;
 
-const fieldOf = (key: string) => noteType.fields.find((field) => field.key === key) as FieldDefinition;
+const titleField = titleFieldOf(noteType) as FieldDefinition;
 
-const titleField = fieldOf(noteType.titleField);
-
-const bodyField = fieldOf("body");
+const bodyField = noteType.fields.find((field) => field.key === "body") as FieldDefinition;
 
 interface NoteOptions extends Record<string, unknown> {
   note: string | null;
   color: string | null;
 }
-
-const textOrNull = (stored: unknown) => (typeof stored === "string" ? stored : null);
 
 function useNoteColor(color: string | null) {
   const palette = usePalette();
@@ -80,7 +76,7 @@ function NoteGone({ openMenu }: Pick<WidgetBodyProps, "openMenu">) {
 
 function NoteLoading() {
   return (
-    <div role="status" aria-label={copy.common.loadingLabel} data-slot="sticky-note-loading" className="flex flex-col gap-rows p-card">
+    <div role="status" aria-label={copy.common.loadingLabel} className="flex flex-col gap-rows p-card">
       <Skeleton className="h-loading-name w-full" />
       <Skeleton className="h-loading-name w-loading-short" />
     </div>
@@ -135,7 +131,8 @@ function NoteTitle({ record, name }: { record: EntityRecord; name: string }) {
   return (
     <InlineField
       value={saved}
-      equals={(a, b) => a.trim() === b.trim()}
+      equals={(a, b) => sameFieldValue(titleField, a, b)}
+      check={(next) => checkEntityField(noteType, titleField, next)}
       keepsFocus
       className="flex-1"
       onSave={(next) => (next.trim() === "" ? null : save(titleField, next))}
@@ -161,7 +158,7 @@ function NoteTitle({ record, name }: { record: EntityRecord; name: string }) {
 function OpenNote({ title, options: { note } }: WidgetBodyProps<NoteOptions>) {
   const query = useShownNote(note);
   if (!query?.data) return null;
-  return <IconButton label={words.open(title)} tooltip={words.openIn} icon={ArrowUpRightIcon} to={recordPath(noteType, query.data.id)} />;
+  return <IconButton label={words.open(title)} tooltip={words.openIn(noteType.labels.title.many)} icon={ArrowUpRightIcon} to={recordPath(noteType, query.data.id)} />;
 }
 
 function NoteMenu({ options: { color }, save, touch, close, openMenu }: WidgetMenuProps<NoteOptions>) {
@@ -212,8 +209,8 @@ export default defineWidgetKind<NoteOptions>({
   several: true,
   opensOnAdd: true,
   options: {
-    note: { title: words.choose, ask: true, Picker: NotePicker, read: (stored) => (isUuid(stored) ? stored : null) },
-    color: { read: textOrNull },
+    note: { title: words.choose, ask: true, Picker: NotePicker, read: uuidOrNull },
+    color: { read: uuidOrNull },
   },
   useTint: ({ color }) => useNoteColor(color)?.color,
   Heading: NoteHeading,

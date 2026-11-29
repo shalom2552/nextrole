@@ -14,7 +14,7 @@ import {
 } from "@nextrole/shared";
 import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
 import { createQueryClient } from "../api/query-client";
@@ -253,6 +253,40 @@ test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a
   const next = nextReminder({ at: dueAt, timed: true }, "weekly", dayOf(new Date()), browserTimeZone());
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${review.id}`, body: { reminder: next } }));
   await waitFor(() => expect(within(panel).queryByText("Weekly review")).toBeNull());
+});
+
+test("a failed Done on a Note's row shows one error, and the row and the focus on its Done stay", async () => {
+  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+  const cv = note(20, "Update CV", { reminder: { at: new Date(Date.now() - 2 * dayMs).toISOString(), timed: false } });
+  serveRecords({ notes: [cv] });
+  const served = api.fetch.getMockImplementation();
+  api.fetch.mockImplementation(async (url: string, init?: RequestInit) =>
+    init?.method === "PATCH" && url.startsWith("/api/entities/notes/") ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : (served?.(url, init) as Promise<Response>),
+  );
+  const panel = await openInboxOnContacts(1);
+  const done = copy.records.notes.markDone;
+  const button = within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") });
+  act(() => button.focus());
+  fireEvent.click(button);
+
+  const errors = () => [...document.querySelectorAll("[data-sonner-toast]")].filter((toast) => toast.textContent?.includes(done.error));
+  await waitFor(() => expect(errors()).toHaveLength(1));
+  expect(within(panel).getByText("Update CV")).toBeDefined();
+  expect(document.activeElement).toBe(within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") }));
+});
+
+test("a Note's row toggles read and unread like any other", async () => {
+  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+  serveRecords({ notes: [note(20, "Update CV", { reminder: { at: new Date(Date.now() - 2 * dayMs).toISOString(), timed: false } })] });
+  const panel = await openInboxOnContacts(1);
+
+  fireEvent.click(within(rowOf(panel, "Update CV")).getByRole("button", { name: words.markRead }));
+  expect(await within(rowOf(panel, "Update CV")).findByRole("button", { name: words.markUnread })).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: expect.stringContaining("reminderDue:") }], read: true });
+
+  fireEvent.click(within(rowOf(panel, "Update CV")).getByRole("button", { name: words.markUnread }));
+  expect(await within(rowOf(panel, "Update CV")).findByRole("button", { name: words.markRead })).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ read: false });
 });
 
 const rowOf = (panel: HTMLElement, title: string) => within(panel).getByText(title).closest('[data-slot="notification-row"]') as HTMLElement;

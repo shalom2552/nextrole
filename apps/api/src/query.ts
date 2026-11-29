@@ -11,3 +11,9 @@ export function timeZoneOf(value: unknown): string {
   if (!isTimeZone(value)) throw new Refusal(400, copy.server.fields.timeZoneError(String(value)));
   return value;
 }
+
+export function readLimit(limit: string | undefined, fallback: number, max: number): number {
+  const count = limit === undefined ? fallback : /^\d+$/.test(limit) ? Number(limit) : 0;
+  if (count < 1) throw new Refusal(400, copy.server.search.limitError);
+  return Math.min(count, max);
+}

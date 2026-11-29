@@ -4,11 +4,11 @@ import { useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { focusMainColumnIfLost } from "../components/page-scroller";
 import { useRowWrite } from "../components/RowActions";
-import { type DoneNote, useMarkDone } from "./use-mark-done";
+import { type MarkableNote, useMarkDone } from "./use-mark-done";
 
 const words = copy.records.notes.markDone;
 
-export function MarkDoneButton({ note }: { note: DoneNote }) {
+export function MarkDoneButton({ note }: { note: MarkableNote }) {
   const markDone = useMarkDone();
   const write = useRowWrite();
   const button = useRef<HTMLButtonElement>(null);

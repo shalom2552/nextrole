@@ -1,6 +1,7 @@
 import { shortened } from "../copy/format.js";
 import type { DayTime } from "../fields/day-time.js";
 import type { ReminderState, Repeat } from "../fixed-lists.js";
+import { docText } from "../lists/kinds.js";
 
 export interface NoteChoice {
   id: string;
@@ -28,5 +29,7 @@ export const compactLines = (text: string) =>
     .map((line) => line.trim())
     .filter(Boolean)
     .join("\n");
+
+export const noteText = (body: unknown) => docText(body, "@");
 
 export const notePreviewOf = (text: string) => shortened(compactLines(text), notePreviewLength);

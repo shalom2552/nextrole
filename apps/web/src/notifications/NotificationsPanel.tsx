@@ -1,10 +1,11 @@
 import { copy, type Notification, type NotificationList, type NotificationRef, notificationOpens, notificationWords, sameNotification } from "@nextrole/shared";
 import { BellIcon, CheckCheckIcon, ListXIcon, type LucideIcon, SettingsIcon } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { LoadingQuery } from "../api/query-client";
 import { EmptyState } from "../components/EmptyState";
+import { useFocusHandoff } from "../components/focus-handoff";
 import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
 import { MenuScroller, PickerAction, pickerNote } from "../components/picker/PickerMenu";
@@ -37,7 +38,9 @@ const tabs: Record<Tab, TabLook> = {
 
 const remindersPath = settingsSectionPath(settingsSections.reminders);
 
-const rowPress = (key?: string) => `[data-slot=notification-row]${key === undefined ? "" : `[data-key="${CSS.escape(key)}"]`} > :first-child`;
+const rowOf = (key: string) => `[data-slot=notification-row][data-key="${CSS.escape(key)}"]`;
+
+const rowPress = (key: string) => `${rowOf(key)} > :first-child`;
 
 type NotificationState = ReturnType<typeof useNotificationState>;
 
@@ -75,25 +78,16 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const shown = shownQuery.data?.notifications ?? [];
   const rowsRef = useRef<HTMLUListElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
-  const leaving = useRef<{ key: string; index: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const left = leaving.current;
-    if (!left || shown.some((notification) => notification.key === left.key)) return;
-    leaving.current = null;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
-    const presses = rowsRef.current?.querySelectorAll<HTMLElement>(rowPress());
-    const next = presses?.[Math.min(left.index, presses.length - 1)];
-    (next ?? tabsRef.current?.querySelector<HTMLElement>("[data-state=checked]"))?.focus();
+  const keys = useMemo(() => shown.map((notification) => notification.key), [shown]);
+  const handoff = useFocusHandoff({
+    keys,
+    itemOf: (key) => rowsRef.current?.querySelector(rowOf(key)),
+    targetIn: (row) => row.querySelector<HTMLElement>(":scope > :first-child"),
+    fallback: () => tabsRef.current?.querySelector<HTMLElement>("[data-state=checked]"),
   });
 
-  const focusNextOnLeave = (notification: Notification) => {
-    leaving.current = { key: notification.key, index: shown.indexOf(notification) };
-  };
-  const cancelLeave = () => {
-    leaving.current = null;
-  };
+  const focusNextOnLeave = (notification: Notification) => handoff.hand(notification.key);
+  const cancelLeave = handoff.cancel;
   const open = (notification: Notification) => {
     const opens = notificationOpens(notification) !== null;
     if (!notification.read) {

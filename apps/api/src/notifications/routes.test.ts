@@ -309,7 +309,7 @@ test("a Note's reminder shows once its date arrives, opening the Note, and the a
 
   clock = new Date(iso(23, 15));
   expect(await only()).toEqual({
-    key: `reminder:${cv.id}`,
+    key: `reminderDue:${cv.id}`,
     kind: "reminderDue",
     cause: iso(23, 15),
     at: iso(23, 15),
@@ -321,11 +321,11 @@ test("a Note's reminder shows once its date arrives, opening the Note, and the a
 
 test("marking a Reminder done drops it, and undo brings it back", async () => {
   const cv = await note("Update CV", { at: iso(22), timed: false });
-  expect(await only()).toMatchObject({ key: `reminder:${cv.id}` });
+  expect(await only()).toMatchObject({ key: `reminderDue:${cv.id}` });
   expect((await request("PATCH", `/api/entities/notes/${cv.id}`, { state: "done" })).statusCode).toBe(200);
   expect(await listed()).toEqual([]);
   expect((await request("POST", "/api/changes/undo-latest", {})).statusCode).toBe(200);
-  expect(await only()).toMatchObject({ key: `reminder:${cv.id}` });
+  expect(await only()).toMatchObject({ key: `reminderDue:${cv.id}` });
 });
 
 test("a dismissed Reminder stays gone until its date changes, as a repeat moves it", async () => {

@@ -3,7 +3,7 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { apiRequest } from "../api/client";
 import { entitiesKey } from "../api/keys";
-import { searchPauseMs, useDebounced } from "../hooks/use-debounced";
+import { useSettledSearch } from "../hooks/use-debounced";
 
 export interface RecordHit {
   type: string;
@@ -18,7 +18,7 @@ interface RecordSearch {
 const pageSize = 20;
 
 export function useRecordSearch({ q, types }: RecordSearch) {
-  const term = useDebounced(q.trim(), searchPauseMs);
+  const { term, isCurrent } = useSettledSearch(q);
   const slugs = types.map((type) => type.slug).join(",");
   const query = useInfiniteQuery({
     queryKey: [...entitiesKey, "search", slugs, term],
@@ -33,6 +33,5 @@ export function useRecordSearch({ q, types }: RecordSearch) {
     const seen = new Set<string>();
     return query.data.pages.flat().filter((hit) => !seen.has(hit.record.id) && seen.add(hit.record.id));
   }, [query.data]);
-  const current = term === q.trim() && query.data !== undefined && !query.isPlaceholderData;
-  return { ...query, data, current };
+  return { ...query, data, current: isCurrent(query) };
 }

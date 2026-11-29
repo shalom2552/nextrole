@@ -8,7 +8,7 @@ import {
   type EntityValues,
   entityTitle,
   entityTypeOf,
-  followUpAt,
+  dayTimeAt,
   followUpField,
   withImplied,
   type Written,
@@ -96,7 +96,7 @@ export function typeOfSlug(slug: string): EntityType {
 function followUpNow(queryClient: QueryClient, { type, id }: ClearedFollowUp): boolean {
   const entityType = typeOfSlug(type);
   const record = queryClient.getQueryData<EntityRecord>(recordKey(entityType, id)) ?? queryClient.getQueryData<EntityRecord[]>(listKey(entityType))?.find((row) => row.id === id);
-  return followUpAt(record?.values[followUpField.key]) !== null;
+  return dayTimeAt(record?.values[followUpField.key]) !== null;
 }
 
 export function useKeepFollowUps() {
@@ -206,15 +206,20 @@ export function useBulkDeleteEntities(type: EntityType) {
   });
 }
 
-export function useDeleteEntity(type: EntityType, name: string | undefined, onDeleted: () => Promise<unknown>) {
+interface DeleteOptions {
+  errorToast?: string;
+  onDeleted?: () => Promise<unknown>;
+}
+
+export function useDeleteEntity(type: EntityType, { errorToast, onDeleted }: DeleteOptions = {}) {
   const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "DELETE" }),
     undoable: true,
-    errorToast: name === undefined ? undefined : copy.records.delete.error(name),
+    errorToast,
     cache: (queryClient, record) => dropDeleted(queryClient, type, record.id),
     onSuccess: async (record) => {
-      await onDeleted();
+      await onDeleted?.();
       forgetRecord(queryClient, type, record.id);
       focusMainColumnIfLost();
     },

@@ -38,7 +38,8 @@ export function parseWidgetOptions(kind: string, options: Record<string, unknown
   const read: [string, unknown][] = [];
   for (const [key, value] of Object.entries(options)) {
     const reader = own(readers, key);
-    const parsed = reader ? reader(value) : ok(value);
+    if (!reader) continue;
+    const parsed = reader(value);
     if (!parsed.ok) return parsed;
     read.push([key, parsed.value]);
   }

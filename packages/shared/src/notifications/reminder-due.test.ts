@@ -26,7 +26,7 @@ describe("a Note's reminder", () => {
     const [notification] = shown([reminder(cv, "2026-11-23T09:00:00.000Z")]);
     expect(notification).toMatchObject({
       kind: "reminderDue",
-      key: `reminder:${cv}`,
+      key: `reminderDue:${cv}`,
       cause: "2026-11-23T09:00:00.000Z",
       at: "2026-11-23T09:00:00.000Z",
       record: { type: "notes", id: cv },
@@ -72,7 +72,7 @@ describe("a Note's reminder", () => {
     const again = derive([reminder(cv, "2026-11-22T09:00:00.000Z")]);
     expect(notificationList(again.derived, again.next, dismissed).notifications).toEqual([]);
     const moved = derive([reminder(cv, "2026-11-23T09:00:00.000Z")]);
-    expect(notificationList(moved.derived, moved.next, dismissed).notifications.map((found) => found.key)).toEqual([`reminder:${cv}`]);
+    expect(notificationList(moved.derived, moved.next, dismissed).notifications.map((found) => found.key)).toEqual([`reminderDue:${cv}`]);
   });
 
   test("is left out while its switch is off", () => {

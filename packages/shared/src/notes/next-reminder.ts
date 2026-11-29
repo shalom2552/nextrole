@@ -3,7 +3,7 @@ import type { DayTime } from "../fields/day-time.js";
 import type { Repeat } from "../fixed-lists.js";
 import { localDateTime, zonedInstant } from "../zone.js";
 
-export type RepeatStep = Exclude<Repeat, "never">;
+type RepeatStep = Exclude<Repeat, "never">;
 
 const pad = (part: number) => String(part).padStart(2, "0");
 

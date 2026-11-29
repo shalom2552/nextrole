@@ -232,6 +232,18 @@ test("a refused Sticky Note option is a 400 at the field and writes nothing", as
   expect(await read()).toEqual(saved);
 });
 
+test("a Sticky Note's old text and title options are dropped, and an edit of only those writes nothing", async () => {
+  const id = await saveNote("Ideas");
+  const note = await added({ kind: "stickyNote", span: 1, options: { note: id, text: { type: "doc" }, title: "Call Dana" } });
+  expect(note.options).toEqual({ note: id });
+  const before = await changeCount();
+
+  const response = await edit({ options: { id: note.id, options: { text: { type: "doc" }, title: "Call Dana" } } });
+  expect(response.statusCode).toBe(200);
+  expect(await changeCount()).toBe(before);
+  expect((await read()).widgets.at(-1)?.options).toEqual({ note: id });
+});
+
 test("other kinds' options are stored as sent", async () => {
   const placed = await added({ kind: "quiet", span: 1, options: { text: "Call Dana", color: "red" } });
 

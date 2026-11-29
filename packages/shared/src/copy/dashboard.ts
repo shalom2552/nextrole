@@ -3,7 +3,7 @@ import { common } from "./common.js";
 import { showChoices } from "../dashboard/show.js";
 import { capitalized, count, list as joined, quote } from "./format.js";
 import { lists } from "./lists.js";
-import { terms } from "./terms.js";
+import { type Noun, terms } from "./terms.js";
 
 const { dashboard: place, widget, followUp, interaction, quiet, application, contact, thread, view, note } = terms;
 
@@ -26,6 +26,12 @@ const later = {
 const since = (days: number) => (days === 0 ? app.notifications.when.today : count(days, common.days));
 
 const gone = `This ${widget.sentence.one} doesn’t exist.`;
+
+const shows = (shown: Noun) => ({
+  open: (title: string) => `${common.open} ${title}`,
+  openIn: (where: string) => `${common.open} in ${where}`,
+  gone: { title: `${shown.title.one} Not Found`, description: `This ${shown.sentence.one} doesn’t exist. Choose another one to show here.` },
+});
 
 const full = (max: number) => `The ${place.sentence} holds at most ${max} ${widget.sentence.many}.`;
 
@@ -87,16 +93,14 @@ export const dashboard = {
     stickyNote: {
       title: stickyNote,
       description: `One of your ${note.sentence.many}, to read and edit here, in a color from ${terms.palette.title}.`,
-      options: { note: note.title.one, color: terms.color.title.one },
+      options: { color: terms.color.title.one },
       titleLabel: (title: string) => `${title} Title`,
-      choose: `Choose ${note.title.one}`,
+      choose: `Choose a ${note.title.one}`,
       search: `Search ${note.title.many}`,
       noNotes: `No ${note.sentence.many} yet. Type a title to add one.`,
-      more: (shown: number, total: number) => `Showing the newest ${shown} of ${total}. Search to find others.`,
+      more: (shown: number, total: number) => `${app.notifications.more(shown, total)} Search to find others.`,
       noText: "No text",
-      open: (title: string) => `Open ${title}`,
-      openIn: `Open in ${note.title.many}`,
-      gone: { title: `${note.title.one} Not Found`, description: `This ${note.sentence.one} doesn’t exist. Choose another one to show here.` },
+      ...shows(note),
       loadError: common.loadError(note.title.one),
       choicesError: common.loadError(note.title.many),
       defaultColor: "Default",
@@ -120,10 +124,8 @@ export const dashboard = {
       chooseAnother: `Choose Another ${view.title.one}`,
       search: `Search ${view.title.many}`,
       saveOne: (types: string) => `Save a ${view.title.one} in ${types}`,
-      open: (title: string) => `Open ${title}`,
-      openIn: (types: string) => `Open in ${types}`,
+      ...shows(view),
       noView: { title: `No ${view.title.one} Chosen`, description: `Choose a saved ${view.sentence.one} to show its rows here.` },
-      gone: { title: `${view.title.one} Not Found`, description: `This ${view.sentence.one} doesn’t exist. Choose another one to show here.` },
       noMatches: (types: string, name: string) => ({ title: common.noMatchesTitle, description: `No ${types} match ${quote(name)} right now.` }),
       columnMore: (n: number) => `${n} more`,
       previousColumn: "Previous Column",
