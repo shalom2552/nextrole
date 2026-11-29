@@ -34,7 +34,7 @@ export function ProfileButton({ among }: { among: readonly NavItem[] }) {
               <span data-sidebar-fade className="flex min-w-0 flex-col group-data-[collapsible=icon]:opacity-0">
                 <span className="truncate text-nav text-foreground">{shown}</span>
                 {headline && (
-                  <span id={headlineId} className="truncate text-caption text-muted-foreground">
+                  <span id={headlineId} className="truncate text-caption text-muted-foreground group-data-[active=true]/menu-button:text-sidebar-accent-foreground">
                     {headline}
                   </span>
                 )}

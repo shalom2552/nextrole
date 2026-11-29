@@ -8,7 +8,7 @@ import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from 
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
 import { useCreateCustomField } from "./api";
-import { ChoiceField } from "./ChoiceField";
+import { ChoiceField } from "../components/ChoiceField";
 import { ListPicker } from "./ListPicker";
 import { SwitchRow } from "../components/SwitchRow";
 import { defaultTarget, kindChoices, LinksToRow } from "./KindFields";

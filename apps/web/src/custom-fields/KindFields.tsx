@@ -1,7 +1,7 @@
 import { type CustomFieldKind, customFieldKindLabels, customFieldKinds, type EntitySlug, type EntityType, linkableTypes, customFieldSettingLabels } from "@nextrole/shared";
 import { useId } from "react";
 import { SettingRow } from "../components/SettingRow";
-import { ChoiceField } from "./ChoiceField";
+import { ChoiceField } from "../components/ChoiceField";
 
 const menuKinds = customFieldKinds.flatMap((kind): CustomFieldKind[] => (kind === "salary" ? [] : kind === "number" ? [kind, "salary"] : [kind]));
 export const kindChoices = menuKinds.map((kind) => ({ value: kind, label: customFieldKindLabels[kind] }));

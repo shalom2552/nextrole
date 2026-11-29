@@ -5,7 +5,7 @@ import { InRowsCard } from "./RowsCard";
 
 export const InSettingRow = createContext(false);
 
-export type SettingRowLayout = "inline" | "wrap" | "under-on-phone";
+export type SettingRowLayout = "inline" | "wrap" | "under-on-phone" | "fill" | "under";
 
 const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel: string; control: string; hint: string }> = {
   inline: { row: "", label: "min-w-setting-label", phoneLabel: "max-md:min-w-setting-label max-md:flex-1", control: "", hint: "max-md:order-last max-md:mb-label" },
@@ -18,7 +18,23 @@ const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel
       "max-w-full shrink-0 max-md:my-label max-md:basis-full max-md:items-stretch max-md:**:data-[slot=segmented-choice]:flex-1 max-md:**:data-[slot=segmented-control]:flex",
     hint: "",
   },
+  fill: {
+    row: "max-md:flex-wrap",
+    label: "flex-none min-w-setting-label",
+    phoneLabel: "max-md:basis-full max-md:mt-label",
+    control: "flex-1 items-stretch max-md:my-label max-md:basis-full",
+    hint: "",
+  },
+  under: {
+    row: "flex-wrap md:gap-y-label",
+    label: "basis-full",
+    phoneLabel: "max-md:mt-label",
+    control: "basis-full items-stretch max-md:my-label",
+    hint: "",
+  },
 };
+
+export const filling: ReadonlySet<SettingRowLayout> = new Set(["fill", "under"]);
 
 interface SettingRowProps {
   label: string;
@@ -60,7 +76,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
       </FieldContent>
       <div
         data-setting-control=""
-        data-grow={grow ? "" : undefined}
+        data-grow={grow || filling.has(layout) ? "" : undefined}
         className={cn("flex min-w-0 flex-col items-end *:max-w-full", grow ? "flex-1" : classes.control)}
       >
         <InSettingRow value={true}>{children}</InSettingRow>

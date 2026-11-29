@@ -6,9 +6,8 @@ import {
   type SettingsPatchOf,
 } from "@nextrole/shared";
 import type { ReactElement } from "react";
-import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
-import { SettingRow } from "../components/SettingRow";
+import { SettingField } from "../components/SettingField";
 import { controlByKind, layoutOf, saveOnByKind } from "./controls/controls";
 import type { ControlProps, OptionIcons } from "./controls/types";
 
@@ -57,33 +56,31 @@ interface DefinedRowProps {
 }
 
 function DefinedRow({ settingKey, definition, value, icons, check, onSave }: DefinedRowProps) {
-  const id = `setting-${settingKey}`;
-  const help = definition.description;
-  const descriptionId = help ? `${id}-description` : undefined;
   const Control = controlByKind[definition.kind] as (props: ControlProps<SettingDefinition>) => ReactElement;
 
   return (
-    <SettingRow
+    <SettingField
+      id={`setting-${settingKey}`}
       label={definition.label}
-      htmlFor={id}
-      description={help}
-      descriptionId={descriptionId}
+      description={definition.description}
       layout={layoutOf(definition)}
+      value={value}
+      saveOn={saveOnByKind[definition.kind]}
+      check={check}
+      onSave={onSave}
     >
-      <InlineField id={id} value={value} saveOn={saveOnByKind[definition.kind]} check={check} onSave={onSave} boxed>
-        {(control) => (
-          <Control
-            id={control.id}
-            name={inputName("setting", settingKey)}
-            definition={definition}
-            icons={icons}
-            value={control.value as never}
-            invalid={control.invalid}
-            describedBy={[descriptionId, control.describedBy].filter(Boolean).join(" ") || undefined}
-            onChange={control.onChange}
-          />
-        )}
-      </InlineField>
-    </SettingRow>
+      {(control) => (
+        <Control
+          id={control.id}
+          name={inputName("setting", settingKey)}
+          definition={definition}
+          icons={icons}
+          value={control.value as never}
+          invalid={control.invalid}
+          describedBy={control.describedBy}
+          onChange={control.onChange}
+        />
+      )}
+    </SettingField>
   );
 }

@@ -1067,6 +1067,12 @@
 }
 [data-slot="date-input"][data-worded] > input {
     color: transparent;
+    transition-property: none;
+}
+[data-setting-control][data-grow] [data-slot="date-input"] > input {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
 }
 [data-slot="date-words"] {
     right: 0;

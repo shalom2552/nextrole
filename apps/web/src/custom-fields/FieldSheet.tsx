@@ -11,7 +11,7 @@ import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
 import { previewCustomField, useCustomFields, useDeleteCustomField, useFieldsOnCards, useFilledCounts, usePatchCustomField } from "./api";
-import { ChoiceField } from "./ChoiceField";
+import { ChoiceField } from "../components/ChoiceField";
 import { ConvertView } from "./ConvertView";
 import { FieldGoneView } from "./FieldGoneView";
 import { SwitchRow } from "../components/SwitchRow";

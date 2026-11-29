@@ -2,7 +2,7 @@ import { copy, isNewList, type ListChoice, customFieldSettingLabels } from "@nex
 import { useMemo } from "react";
 import { useListChoices } from "../option-lists/api";
 import { inputName } from "../components/native-input";
-import { ChoiceField } from "./ChoiceField";
+import { ChoiceField } from "../components/ChoiceField";
 
 const newListValue = "new-list";
 const namedListValue = "new-list:";

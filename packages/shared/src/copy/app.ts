@@ -62,6 +62,10 @@ export const app = {
     pipeline: pipeline.title,
     profile: {
       title: profile.title,
+      loadError: common.loadError(profile.title),
+      aboutYou: "About You",
+      links: "Links",
+      lookingFor: "What You’re Looking For",
       fullName: "Full Name",
       headline: "Headline",
       location: location.title.one,

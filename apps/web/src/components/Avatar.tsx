@@ -12,16 +12,16 @@ export function initials(name: string): string {
 
 export function Avatar({ name, icon: Icon, className }: { name: string | null; icon: LucideIcon; className?: string }) {
   const letters = name === null ? "" : initials(name);
-  const disc = cn("flex size-avatar shrink-0 items-center justify-center rounded-full", className);
+  const disc = "flex size-avatar shrink-0 items-center justify-center rounded-full";
   if (letters !== "") {
     return (
-      <span aria-hidden className={cn(disc, "bg-primary-tint text-chip text-primary-ink")}>
+      <span aria-hidden className={cn(disc, "bg-primary-tint text-chip text-primary-ink", className)}>
         {letters}
       </span>
     );
   }
   return (
-    <span aria-hidden className={cn(disc, "border bg-surface-2 text-muted-foreground")}>
+    <span aria-hidden className={cn(disc, "border bg-surface-2 text-muted-foreground", className)}>
       <Icon className="size-icon" />
     </span>
   );

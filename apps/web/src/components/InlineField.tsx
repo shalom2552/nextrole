@@ -13,7 +13,7 @@ const changedSince = copy.common.components.inlineField.changedError;
 
 export type InlineSaveOn = "commit" | "change";
 
-interface InlineFieldControl<T> {
+export interface InlineFieldControl<T> {
   id: string;
   value: T;
   invalid: boolean;
