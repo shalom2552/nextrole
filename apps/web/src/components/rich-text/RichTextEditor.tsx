@@ -22,6 +22,7 @@ interface RichTextEditorProps {
   invalid?: boolean;
   describedBy?: string;
   capped?: boolean;
+  tint?: string;
 }
 
 function contentAttributes(label: string, invalid: boolean, describedBy: string | undefined, focused: boolean): Record<string, string> {
@@ -56,7 +57,7 @@ function webExtensions(recordId: () => string | undefined) {
   );
 }
 
-export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, capped = false }: RichTextEditorProps) {
+export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, capped = false, tint }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const recordIdRef = useRef(recordId);
@@ -77,7 +78,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   }, [editor, value]);
 
   return (
-    <RichTextFrame className={cn("transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive", className)}>
+    <RichTextFrame tint={tint} className={cn("transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive", className)}>
       <RichTextToolbar editor={editor} />
       {capped ? <CappedContent editor={editor} /> : <EditorContent editor={editor} />}
     </RichTextFrame>

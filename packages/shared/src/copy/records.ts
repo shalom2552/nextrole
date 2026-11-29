@@ -113,11 +113,10 @@ export const records = {
     repeat: "Repeat",
     state: "State",
     repeatDay: "Repeat Day",
+    weekdays: "Days",
     pinned: "Pinned",
     color: "Color",
     coloring: {
-      title: `Choose a ${terms.color.title.one}`,
-      none: `No ${terms.color.title.one}`,
       error: `Couldn’t change the ${terms.note.sentence.one}’s ${terms.color.sentence.one}.`,
     },
     show: "Show",
@@ -129,6 +128,7 @@ export const records = {
       noneOpen: `No open ${terms.reminder.sentence.many}.`,
     },
     repeats: (repeat: Repeat) => `Repeats ${optionLists.fixed.repeats[repeat].toLowerCase()}`,
+    repeatsOn: (days: readonly string[]) => `Repeats on ${list(days, "and")}`,
     doneMark: optionLists.fixed.reminderStates.done,
     groups: { pinned: "Pinned", others: "Others", overdue: "Overdue", today: "Today", upcoming, done: optionLists.fixed.reminderStates.done },
     markDone: {

@@ -648,6 +648,9 @@
     background-color: var(--card-fill);
     border-color: color-mix(in oklab, var(--option-color) var(--card-tint-edge), var(--tint-edge, var(--border)));
 }
+[data-slot="rich-text-frame"][data-tint]:focus-within {
+    border-color: var(--ring);
+}
 [data-slot="card"][data-tint] [data-slot="card-icon"] {
     color: color-mix(in oklab, var(--option-color) var(--card-icon-tint), var(--foreground));
 }
@@ -1117,6 +1120,13 @@
 }
 [data-slot="day-time"] {
     display: contents;
+}
+@variant max-md {
+    [data-slot="record-facts"] > [data-slot="facts-after"] {
+        flex-basis: 100%;
+        height: auto;
+        margin-top: calc(var(--spacing-label) - var(--spacing-fact-row-gap));
+    }
 }
 [data-slot="record-facts"] [data-slot="day-time"] {
     display: flex;

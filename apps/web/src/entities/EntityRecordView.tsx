@@ -15,6 +15,7 @@ import { webKindPart } from "./fields/kinds";
 import { listPart } from "./fields/list-parts";
 import { initials } from "../components/Avatar";
 import { showsInitials } from "./look";
+import { usePaletteColor } from "../option-lists/colors";
 import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
 import { usePanelBeside } from "./use-panel-beside";
@@ -137,6 +138,8 @@ export function EntityRecordView({
   const beside = usePanelBeside();
   const draft = draftDirty !== undefined;
   const card = (draft ? all.filter(isStoredField) : all).filter(shown);
+  const tintKey = type.recordPage.notesTint;
+  const notesTint = usePaletteColor(tintKey === undefined ? null : (values[tintKey] as string | null));
 
   const holdsLastLink = (field: FieldDefinition) => !draft && linkRuleErrors(type, { ...values, [field.key]: [] }, { [field.key]: [] })[field.key] !== undefined;
   const controlOf = (field: FieldDefinition) => (field.computed ? controls[field.key] : undefined);
@@ -148,7 +151,7 @@ export function EntityRecordView({
     const given = controlOf(field);
     return given && ("control" in given ? given.control(fieldControlId(idPrefix, field)) : given.shown);
   };
-  const inline = (field: FieldDefinition, placeholder?: string) =>
+  const inline = (field: FieldDefinition, placeholder?: string, tint?: string) =>
     shownOf(field) ??
     (field.computed ? (
       <ComputedValue field={field} value={values[field.key]} values={values} related={relatedRecords} placeholder={placeholder} />
@@ -164,6 +167,8 @@ export function EntityRecordView({
         placeholder={placeholder}
         error={errors[field.key]}
         required={holdsLastLink(field) || undefined}
+        values={values}
+        tint={tint}
         onSave={onSave}
       />
     ));
@@ -220,18 +225,19 @@ export function EntityRecordView({
         icon={icon}
         initials={showsInitials(type) && typeof values[name.key] === "string" ? initials(values[name.key] as string) || undefined : undefined}
         name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
-        facts={
-          shownFacts.length > 0 ? (
-            <>
-              {shownFacts.map((field) => fact(field))}
-              {factsAfter}
-            </>
-          ) : undefined
-        }
+        facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
+        factsAfter={shownFacts.length > 0 && factsAfter}
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} />}
         switches={!beside && switchRow}
-        notes={notes && (type.recordPage.tallNotes ? <div data-slot="tall-notes">{inline(notes, notes.placeholder ?? notes.label)}</div> : inline(notes, notes.placeholder ?? notes.label))}
+        notes={
+          notes &&
+          (type.recordPage.tallNotes ? (
+            <div data-slot="tall-notes">{inline(notes, notes.placeholder ?? notes.label, notesTint)}</div>
+          ) : (
+            inline(notes, notes.placeholder ?? notes.label, notesTint)
+          ))
+        }
       />
       {children}
     </Page>

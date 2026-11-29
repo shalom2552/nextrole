@@ -9,6 +9,7 @@ export * from "./entities/notes.js";
 export * from "./notes/choices.js";
 export * from "./notes/reminders.js";
 export * from "./notes/next-reminder.js";
+export * from "./notes/repeat-words.js";
 export * from "./entities/organizations.js";
 export * from "./entity-types.js";
 export * from "./fields/convert.js";

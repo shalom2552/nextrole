@@ -215,6 +215,7 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
   email: textKind,
   phone: textKind,
   richText: { text: (value) => docText(value), sortKey: null, filter: null, grouping: null, column: false },
+  weekdays: { text: null, sortKey: null, filter: null, grouping: null, column: false },
   number: {
     text: null,
     sortKey: (value) => (typeof value === "number" && Number.isFinite(value) ? value : null),

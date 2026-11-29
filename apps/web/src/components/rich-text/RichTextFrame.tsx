@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { colorStyle } from "../../option-lists/OptionBadge";
 
-export function RichTextFrame({ className, children }: { className?: string; children: ReactNode }) {
+export function RichTextFrame({ tint, className, children }: { tint?: string; className?: string; children: ReactNode }) {
   return (
-    <div data-slot="rich-text-frame" className={cn("flex w-full min-w-0 flex-col rounded-card border border-input bg-transparent", className)}>
+    <div
+      data-slot="rich-text-frame"
+      data-tint={tint === undefined ? undefined : ""}
+      style={tint === undefined ? undefined : colorStyle(tint)}
+      className={cn("flex w-full min-w-0 flex-col rounded-card border border-input bg-transparent", className)}
+    >
       {children}
     </div>
   );

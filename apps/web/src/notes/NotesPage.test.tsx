@@ -1,10 +1,10 @@
-import { copy, dayOf, defaultListState, emptyEntityValues, type EntityRecord, listFieldsOf, nextReminder, noteType, optionLists, resolveEntityType, updatedKey } from "@nextrole/shared";
+import { copy, dayOf, defaultListState, emptyEntityValues, type EntityRecord, formatWeekdayOf, listFieldsOf, nextReminder, noteType, optionLists, repeatWords, resolveEntityType, updatedKey } from "@nextrole/shared";
 import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
 import { api, openAddress, resetPage, serve, toastOf } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
-import { fakeOptionListsApi, testPalette } from "../option-lists/fake-api";
+import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
 import { type NoteSegment, useShownNotes } from "./note-cards";
 
@@ -160,7 +160,7 @@ test("Done on a one-time Reminder writes Done, says so, and hands focus to the n
 test("Done on a repeating Reminder moves it to its next date and keeps it open", async () => {
   await openNotes("/notes?show=reminders");
   fireEvent.click(within(cardOf("Weekly review")).getByRole("button", { name: words.markDone.label("Weekly review") }));
-  const next = nextReminder(weekly.values.reminder as { at: string; timed: boolean }, "weekly", dayOf(new Date()), browserTimeZone(), null);
+  const next = nextReminder(weekly.values.reminder as { at: string; timed: boolean }, { repeat: "weekly", repeatDay: null, weekdays: [] }, dayOf(new Date()), browserTimeZone());
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: next }));
   const toast = toastOf(await screen.findByText(words.markDone.done("Weekly review")));
   await waitFor(() => expect(cardOf("Weekly review").querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("ahead"));
@@ -174,7 +174,7 @@ test("Done on a monthly Reminder sends the day of the month it keeps, so a short
   setup([...seeded, monthly]);
   await openNotes("/notes?show=reminders");
   fireEvent.click(within(cardOf("Pay rent")).getByRole("button", { name: words.markDone.label("Pay rent") }));
-  const next = nextReminder(dayOnly(past(1)), "monthly", dayOf(new Date()), browserTimeZone(), 31);
+  const next = nextReminder(dayOnly(past(1)), { repeat: "monthly", repeatDay: 31, weekdays: [] }, dayOf(new Date()), browserTimeZone());
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${monthly.id}`, body: next }));
   await screen.findByText(words.markDone.done("Pay rent"));
 });
@@ -236,9 +236,9 @@ test("Color in a card's More opens the Colors, and a pick is one write that tint
   expect(cardOf("Update CV").hasAttribute("data-tint")).toBe(false);
   fireEvent.pointerDown(moreOf("Update CV"), { button: 0, ctrlKey: false });
   fireEvent.click(await screen.findByRole("menuitem", { name: words.color }));
-  const dialog = await screen.findByRole("dialog", { name: words.coloring.title });
+  const dialog = await screen.findByRole("dialog", { name: copy.optionLists.colors.choose });
   const swatches = within(await within(dialog).findByRole("radiogroup")).getAllByRole("radio");
-  expect(swatches.filter((swatch) => swatch.getAttribute("aria-checked") === "true").map((swatch) => swatch.getAttribute("aria-label"))).toEqual([words.coloring.none]);
+  expect(swatches.filter((swatch) => swatch.getAttribute("aria-checked") === "true").map((swatch) => swatch.getAttribute("aria-label"))).toEqual([copy.optionLists.colors.none]);
   fireEvent.click(within(dialog).getByRole("radio", { name: red.name }));
 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { color: red.id } }]));
@@ -252,13 +252,13 @@ test("No Color takes a card's color away, and the color it has sends nothing", a
   await openNotes();
   fireEvent.pointerDown(moreOf("Ideas"), { button: 0, ctrlKey: false });
   fireEvent.click(await screen.findByRole("menuitem", { name: words.color }));
-  fireEvent.click(await within(await screen.findByRole("dialog", { name: words.coloring.title })).findByRole("radio", { name: red.name }));
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: words.coloring.title })).toBeNull());
+  fireEvent.click(await within(await screen.findByRole("dialog", { name: copy.optionLists.colors.choose })).findByRole("radio", { name: red.name }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: copy.optionLists.colors.choose })).toBeNull());
   expect(api.writes).toEqual([]);
 
   fireEvent.pointerDown(moreOf("Ideas"), { button: 0, ctrlKey: false });
   fireEvent.click(await screen.findByRole("menuitem", { name: words.color }));
-  fireEvent.click(await within(await screen.findByRole("dialog", { name: words.coloring.title })).findByRole("radio", { name: words.coloring.none }));
+  fireEvent.click(await within(await screen.findByRole("dialog", { name: copy.optionLists.colors.choose })).findByRole("radio", { name: copy.optionLists.colors.none }));
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${ideas.id}`, body: { color: null } }]));
   await waitFor(() => expect(cardOf("Ideas").hasAttribute("data-tint")).toBe(false));
 });
@@ -400,24 +400,63 @@ test("a dated Note's page has a labeled Repeat in Details and no State control; 
   expect(await screen.findByRole("button", { name: words.markDone.tooltip })).toBeDefined();
 });
 
-test("Color in a Note page's More sets the Note's color in one write", async () => {
+test("a Note's Color is a row in its Details that opens the Colors, a pick is one write, and the page's More has no Color", async () => {
   await openAddress(`/notes/${ideas.id}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
-  fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
-  fireEvent.click(await screen.findByRole("menuitem", { name: words.color }));
-  fireEvent.click(await within(await screen.findByRole("dialog", { name: words.coloring.title })).findByRole("radio", { name: red.name }));
-
+  const row = screen.getByRole("combobox", { name: words.color });
+  expect(row.textContent).toBe(copy.common.none);
+  fireEvent.click(row);
+  fireEvent.click(await within(await screen.findByRole("dialog", { name: copy.optionLists.colors.choose })).findByRole("radio", { name: red.name }));
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${ideas.id}`, body: { color: red.id } }]));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: words.color }).textContent).toBe(red.name));
+
+  fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) });
+  expect(screen.queryByRole("menuitem", { name: words.color })).toBeNull();
 });
 
-test("a Note with no date offers Add Reminder in place of a bare date box, and draws no empty Details", async () => {
+test("a colored Note's text box on its page is tinted by its color, as its card is", async () => {
+  setup([note(1, "Ideas", { body: text("Ship the CLI first"), color: red.id }, 9)]);
+  await openAddress(`/notes/${testId(1)}`);
+  await screen.findByRole("heading", { level: 1, name: "Ideas" });
+  const frame = await waitFor(() => document.querySelector("[data-slot=tall-notes] [data-slot=rich-text-frame][data-tint]") as HTMLElement);
+  expect(frame.style.getPropertyValue("--option-color")).toBe(red.color);
+});
+
+test("a Note with no date offers Add Reminder in place of a bare date box, and its Details holds only Color", async () => {
   await openAddress(`/notes/${ideas.id}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
   expect(screen.queryByLabelText(words.reminder)).toBeNull();
-  expect(screen.queryByText(copy.records.page.detailsTitle)).toBeNull();
+  expect(screen.getByText(copy.records.page.detailsTitle)).toBeDefined();
   expect(screen.queryByRole("radiogroup", { name: words.repeat })).toBeNull();
+  expect(screen.queryByRole("toolbar", { name: words.weekdays })).toBeNull();
+  expect(screen.getByRole("combobox", { name: words.color })).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: copy.records.page.addFact(words.reminder) }));
   await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(words.reminder)));
+});
+
+test("a weekly Reminder's Details shows the seven days under Repeat, its date's own day pressed until days are chosen; a pick is one write and does not move the date", async () => {
+  await openAddress(`/notes/${weekly.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Weekly review" });
+  const days = within(screen.getByRole("toolbar", { name: words.weekdays })).getAllByRole("button");
+  expect(days.map((day) => day.getAttribute("aria-label"))).toEqual([0, 1, 2, 3, 4, 5, 6].map((day) => formatWeekdayOf(day, "long")));
+  const own = new Date(past(1)).getDay();
+  expect(days.map((day) => day.getAttribute("aria-pressed") === "true")).toEqual(days.map((_, index) => index === own));
+
+  const other = (own + 2) % 7;
+  fireEvent.click(days[other] as HTMLElement);
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { weekdays: [own, other].toSorted((a, b) => a - b) } }]));
+  await waitFor(() => expect(headerWhen()?.textContent).toContain(repeatWords("weekly", [own, other].toSorted((a, b) => a - b))));
+});
+
+test("pressing the only chosen day sends nothing, and days show only while Repeat is Weekly", async () => {
+  await openAddress(`/notes/${weekly.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Weekly review" });
+  const own = new Date(past(1)).getDay();
+  fireEvent.click(within(screen.getByRole("toolbar", { name: words.weekdays })).getAllByRole("button")[own] as HTMLElement);
+  fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }));
+  await waitFor(() => expect(screen.queryByRole("toolbar", { name: words.weekdays })).toBeNull());
+  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { repeat: "daily" } }]);
 });
 
 test("a Note's page says when it was edited, with the exact time and when it was made in its tooltip; New has none", async () => {

@@ -1,3 +1,4 @@
+import { dayMs } from "../clock.js";
 import type { Forms } from "./terms.js";
 
 const plurals = new Intl.PluralRules("en-US");
@@ -33,6 +34,11 @@ export const article = (word: string, { start = false } = {}) => {
 export const formatTime = (at: string) => new Date(at).toLocaleTimeString(undefined, { timeStyle: "short" });
 
 export const formatWeekday = (at: string) => new Date(at).toLocaleDateString(undefined, { weekday: "long" });
+
+const firstSunday = Date.UTC(2023, 0, 1);
+
+export const formatWeekdayOf = (weekday: number, width: "long" | "short" | "narrow") =>
+  new Date(firstSunday + weekday * dayMs).toLocaleDateString(undefined, { weekday: width, timeZone: "UTC" });
 
 export const formatMonthDay = (at: string) => new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 

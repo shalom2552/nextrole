@@ -19,7 +19,9 @@ import {
   noteText,
   pinnedFirst,
   readDayTime,
+  readWeekdays,
   type Repeat,
+  repeatWords,
 } from "@nextrole/shared";
 import { useMemo } from "react";
 import { dueTone, type WhenTone } from "../components/when-tone";
@@ -115,16 +117,19 @@ export function openLine(reminder: DayTime, today: string, now: Date): WhenLine 
   return { tone: dueTone(at, today), text: timed && daysSince(at, today) === 0 ? copy.app.notifications.followUpDue.dueTodayAt(formatTime(at)) : dueWords(at, today) };
 }
 
+const repeatedAs = (values: EntityValues) => (isRepeating(values) ? repeatWords(values.repeat as Repeat, readWeekdays(values.weekdays)) : null);
+
 export function besideDate(values: EntityValues, today: string, now: Date): WhenLine | null {
   const line = whenLine(values, today, now);
   if (line?.tone !== "ahead") return line;
-  return isRepeating(values) ? { tone: "ahead", text: words.repeats(values.repeat as Repeat) } : null;
+  const repeat = repeatedAs(values);
+  return repeat === null ? null : { tone: "ahead", text: repeat };
 }
 
 export function whenLine(values: EntityValues, today: string, now: Date): WhenLine | null {
   const reminder = readDayTime(values.reminder);
   if (!reminder) return null;
-  const repeat = isRepeating(values) ? words.repeats(values.repeat as Repeat) : null;
+  const repeat = repeatedAs(values);
   const said = (tone: WhenTone, text: string): WhenLine => ({ tone, text: [text, repeat].filter(Boolean).join(copy.common.separator) });
   if (isDoneReminder(values)) return said("done", words.doneMark);
   const open = openLine(reminder, today, now);

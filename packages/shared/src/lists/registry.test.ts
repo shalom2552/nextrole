@@ -73,6 +73,7 @@ const sampleValues: Record<string, [unknown, unknown]> = {
     { at: "2024-01-02T12:00:00.000Z", timed: true },
   ],
   fixedOption: ["", ""],
+  weekdays: [[0, 3], []],
 };
 
 test("the types cover every field kind", () => {

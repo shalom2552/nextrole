@@ -24,8 +24,9 @@ import { MarkDoneButton } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
 import { markableNote, useNoteMenu } from "../notes/use-mark-done";
 import type { NavItem, PageRoute } from "../shell/nav";
-import { EntityDetailPage, type RecordMenu, type Related } from "./EntityDetailPage";
+import { EntityDetailPage, type Related } from "./EntityDetailPage";
 import type { ComputedControls } from "./EntityRecordView";
+import type { Action } from "../components/Actions";
 import { EntityListPage } from "./EntityListPage";
 import { EntityNewPage } from "./EntityNewPage";
 import { entityLooks } from "./look";
@@ -39,7 +40,7 @@ interface WebEntityPart {
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
-  useMenu?: (record: EntityRecord) => RecordMenu;
+  useMenu?: (record: EntityRecord) => readonly Action[];
 }
 
 export const webEntityParts: EntityParts<WebEntityPart> = {

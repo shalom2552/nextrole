@@ -10,7 +10,8 @@ import { RowActionButton, type RowWrite, useRowWrite } from "../components/RowAc
 import { recordPath } from "../entities/paths";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { notePreview, whenLine } from "./note-cards";
-import { noteColorOf, useNoteTint } from "./note-color";
+import { usePaletteColor } from "../option-lists/colors";
+import { noteColorOf } from "./note-color";
 import { type MarkableNote, markableNote } from "./use-mark-done";
 import { WhenText } from "./WhenText";
 
@@ -44,7 +45,7 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
   const line = whenLine(record.values, today, now);
   const open = markableNote(record);
   const pinned = isPinned(record.values);
-  const tint = useNoteTint(noteColorOf(record.values));
+  const tint = usePaletteColor(noteColorOf(record.values));
   const menu: Action[] = [
     { label: pinned ? words.pin.unpin : words.pin.pin, icon: pinned ? PinOffIcon : PinIcon, afterClose: () => actions.pin(record, write) },
     { label: words.color, icon: PaletteIcon, afterClose: (opener) => actions.chooseColor(record, write, opener) },

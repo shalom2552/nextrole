@@ -19,6 +19,7 @@ import {
   SingleOptionControl,
   TextControl,
   UrlControl,
+  WeekdaysControl,
 } from "./controls";
 import { sameIds, sameJson } from "./equals";
 import { RelationControl } from "./relation";
@@ -63,6 +64,7 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   followUp: { Control: FollowUpControl, saveOn: "commit", wide: false, equals: sameJson, loses: losesTimeOrNote },
   dayTime: { Control: DayTimeControl, saveOn: "commit", wide: false, addFirst: reminderIcon, equals: sameJson, loses: losesTime },
   fixedOption: { Control: FixedOptionControl, saveOn: "change", wide: false, stacked: true, equals: Object.is },
+  weekdays: { Control: WeekdaysControl, saveOn: "change", wide: false, stacked: true, equals: sameJson },
 };
 
 export function webKindPart(field: FieldDefinition): WebKindPart<DeclaredFieldKind> {

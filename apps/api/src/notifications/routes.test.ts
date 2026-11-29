@@ -314,7 +314,7 @@ test("a Note's reminder shows once its date arrives, opening the Note, and the a
     cause: iso(23, 15),
     at: iso(23, 15),
     record: { type: "notes", id: cv.id },
-    facts: { title: "Update CV", timed: true, repeat: "never", repeatDay: null },
+    facts: { title: "Update CV", timed: true, repeat: "never", repeatDay: null, weekdays: [] },
     read: false,
   });
 });

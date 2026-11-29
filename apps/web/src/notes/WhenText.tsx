@@ -19,5 +19,5 @@ export function WhenText({ line, id, bell = true, className }: { line: WhenLine;
 
 export function DateWords({ values }: { values: EntityValues }) {
   const line = besideDate(values, useToday(), useMinuteClock());
-  return line && <WhenText line={line} bell={false} className="h-choice" />;
+  return line && <WhenText line={line} bell={false} />;
 }

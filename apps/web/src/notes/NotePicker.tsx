@@ -17,7 +17,7 @@ import { showErrorToast } from "../undo/undo";
 import { useNoteChoices } from "./api";
 import { ColorDot } from "../option-lists/OptionBadge";
 import { whenLine } from "./note-cards";
-import { useNoteTint } from "./note-color";
+import { usePaletteColor } from "../option-lists/colors";
 import { editedText } from "./EditedLine";
 import { WhenText } from "./WhenText";
 
@@ -99,7 +99,7 @@ function NoteRow({ note, checked, className, onSelect }: NoteRowProps) {
   const now = useMinuteClock();
   const line = note.preview ? null : whenOf(note, today, now);
   const second = note.preview !== "" || line !== null;
-  const hex = useNoteTint(note.color);
+  const hex = usePaletteColor(note.color);
   return (
     <CommandItem value={note.id} data-checked={checked} aria-checked={checked} onSelect={onSelect} className={cn(className, "items-start", second && pickerTwoLines)}>
       <span className="flex min-w-0 flex-1 flex-col self-center">
@@ -127,7 +127,7 @@ function NotePreview({ note }: { note: (Pick<NoteChoice, "title" | "preview"> & 
   const record = read.data && read.data.id === note?.id ? read.data : undefined;
   const line = note ? whenOf(note, today, now) : null;
   const body = record ? ((record.values.body as RichTextDoc | null) ?? null) : undefined;
-  const hex = useNoteTint(note?.color);
+  const hex = usePaletteColor(note?.color);
   return (
     <div aria-hidden data-slot="note-picker-preview" className="flex min-h-0 min-w-0 flex-1 flex-col gap-rows overflow-hidden rounded-card bg-surface-2 p-card">
       {note && (

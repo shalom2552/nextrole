@@ -21,7 +21,8 @@ import { useToday } from "../../hooks/use-today";
 import { whenLine } from "../../notes/note-cards";
 import { NotePicker } from "../../notes/NotePicker";
 import { MarkDoneButton } from "../../notes/MarkDoneButton";
-import { noteColorOf, useNoteTint } from "../../notes/note-color";
+import { noteColorOf } from "../../notes/note-color";
+import { usePaletteColor } from "../../option-lists/colors";
 import { markableNote } from "../../notes/use-mark-done";
 import { WhenText } from "../../notes/WhenText";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "../kind";
@@ -195,7 +196,7 @@ function NoteMenu({ touch, close, openMenu }: WidgetMenuProps<NoteOptions>) {
 
 function useTint({ note }: NoteOptions): string | undefined {
   const query = useShownNote(note);
-  return useNoteTint(query?.data ? noteColorOf(query.data.values) : null);
+  return usePaletteColor(query?.data ? noteColorOf(query.data.values) : null);
 }
 
 export default defineWidgetKind<NoteOptions>({

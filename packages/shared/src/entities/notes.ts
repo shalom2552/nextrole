@@ -25,12 +25,15 @@ export const isPinned = (values: Values): boolean => values.pinned === true;
 
 export const pinnedFirst = (a: Values, b: Values): number => Number(isPinned(b)) - Number(isPinned(a));
 
+const weekly: Repeat = "weekly";
+
 const isRepeatDone = (written: Values): boolean => Object.keys(written).length === 2 && written.reminder !== undefined && written.repeatDay !== undefined;
 
 function implied(values: Values): Values {
   const redated = values.reminder !== undefined && values.reminder !== null && values.state === undefined;
   const userDated = (values.reminder !== undefined || values.repeat !== undefined) && values.repeatDay === undefined;
-  return { ...((setsRepeat(values) || redated) && { state: open }), ...(userDated && { repeatDay: null }) };
+  const leavesWeekly = values.repeat !== undefined && values.repeat !== weekly;
+  return { ...((setsRepeat(values) || redated) && { state: open }), ...(userDated && { repeatDay: null }), ...(leavesWeekly && { weekdays: [] }) };
 }
 
 function editLabel(written: Values, name: string): string | undefined {
@@ -52,6 +55,7 @@ export const noteType = defineEntityType({
     { key: "body", label: words.body, kind: "richText", placeholder: words.bodyPlaceholder },
     { key: "reminder", label: words.reminder, kind: "dayTime" },
     { key: "repeat", label: words.repeat, kind: "fixedOption", fixedList: "repeats", required: true },
+    { key: "weekdays", label: words.weekdays, kind: "weekdays", dayOf: "reminder", internal: true },
     { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true, internal: true },
     { key: "repeatDay", label: words.repeatDay, kind: "number", whole: true, min: 1, max: 31, internal: true },
     { key: "pinned", label: words.pinned, kind: "checkbox", internal: true },
@@ -60,10 +64,11 @@ export const noteType = defineEntityType({
   searchable: ["title", "body"],
   recordPage: {
     facts: ["reminder"],
-    hidden: ["state", "repeatDay", "pinned", "color"],
-    shownWhen: { repeat: isDated },
+    hidden: ["state", "repeatDay", "pinned"],
+    shownWhen: { repeat: isDated, weekdays: (values) => isDated(values) && values.repeat === weekly },
     notes: "body",
     tallNotes: true,
+    notesTint: "color",
   },
   capabilities: { taggable: false, linkable: false, inNav: true },
   list: { sort: { field: updatedKey, direction: "desc" } },

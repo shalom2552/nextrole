@@ -34,3 +34,8 @@ export function useSetListColored(definition: OptionListDefinition): (colored: b
     return null;
   };
 }
+
+export function usePaletteColor(id: string | null | undefined): string | undefined {
+  const palette = usePalette();
+  return id ? palette.data?.find((entry) => entry.id === id)?.color : undefined;
+}

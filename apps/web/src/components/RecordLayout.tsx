@@ -11,6 +11,7 @@ interface RecordLayoutProps {
   initials?: string;
   name: ReactNode;
   facts?: ReactNode;
+  factsAfter?: ReactNode;
   action?: ReactNode;
   menu?: ReactNode;
   switches?: ReactNode;
@@ -18,7 +19,7 @@ interface RecordLayoutProps {
   children?: ReactNode;
 }
 
-export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, children }: RecordLayoutProps) {
+export function RecordLayout({ icon: Icon, initials, name, facts, factsAfter, action, menu, switches, notes, children }: RecordLayoutProps) {
   const actions = (action || menu) && (
     <ActionRow className="col-start-3 row-start-1 h-(--record-cell) min-h-0 items-start @max-xl/record-main:contents">
       {action && (
@@ -54,6 +55,11 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
         {facts && (
           <div data-slot="record-facts" className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center">
             {facts}
+            {factsAfter && (
+              <div data-slot="facts-after" className="flex h-choice min-w-0 items-center">
+                {factsAfter}
+              </div>
+            )}
           </div>
         )}
         {switches && (

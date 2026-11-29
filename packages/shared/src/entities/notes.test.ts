@@ -24,13 +24,14 @@ describe("which Notes are Reminders, repeating or done", () => {
 describe("what a Note write implies", () => {
   test("setting Repeat to anything but Never also writes State Open, even beside a sent Done", () => {
     for (const repeat of ["daily", "weekly", "monthly"]) {
-      expect(withImplied(noteType, { repeat })).toEqual({ repeat, state: "open", repeatDay: null });
-      expect(withImplied(noteType, { repeat, state: "done" })).toEqual({ repeat, state: "open", repeatDay: null });
+      const days = repeat === "weekly" ? {} : { weekdays: [] };
+      expect(withImplied(noteType, { repeat })).toEqual({ repeat, state: "open", repeatDay: null, ...days });
+      expect(withImplied(noteType, { repeat, state: "done" })).toEqual({ repeat, state: "open", repeatDay: null, ...days });
     }
   });
 
   test("setting Repeat to Never leaves State alone", () => {
-    expect(withImplied(noteType, { repeat: "never" })).toEqual({ repeat: "never", repeatDay: null });
+    expect(withImplied(noteType, { repeat: "never" })).toEqual({ repeat: "never", repeatDay: null, weekdays: [] });
   });
 
   test("a new Reminder date reopens the Note, unless the same write sets State", () => {
@@ -49,6 +50,13 @@ describe("what a Note write implies", () => {
     expect(withImplied(noteType, { reminder: day }).repeatDay).toBeNull();
     expect(withImplied(noteType, { repeat: "monthly" }).repeatDay).toBeNull();
     expect(withImplied(noteType, { repeat: "weekly" }).repeatDay).toBeNull();
+  });
+
+  test("Repeat leaving Weekly forgets the chosen days; Weekly keeps them; choosing days moves nothing", () => {
+    for (const repeat of ["never", "daily", "monthly"]) expect(withImplied(noteType, { repeat, weekdays: [1, 3] }).weekdays).toEqual([]);
+    expect(withImplied(noteType, { repeat: "weekly", weekdays: [1, 3] }).weekdays).toEqual([1, 3]);
+    expect(withImplied(noteType, { repeat: "weekly" })).not.toHaveProperty("weekdays");
+    expect(withImplied(noteType, { weekdays: [1, 3] })).toEqual({ weekdays: [1, 3] });
   });
 
   test("a repeat Done names the day it keeps, so the write keeps it", () => {

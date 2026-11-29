@@ -16,7 +16,7 @@ export function usePickerSheet() {
   return { touch, sheet: touch && !stack };
 }
 
-interface PickerSurfaceProps {
+export interface PickerSurfaceProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;

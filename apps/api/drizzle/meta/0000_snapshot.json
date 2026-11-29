@@ -1,5 +1,5 @@
 {
-  "id": "70dd7539-37ac-40f2-9ce6-1f5532775e61",
+  "id": "aa45197a-871c-4eab-b006-a3e48c64e53b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2183,6 +2183,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "weekdays": {
+          "name": "weekdays",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "state": {
           "name": "state",
           "type": "text",
@@ -2252,6 +2259,10 @@
         "notes_repeat_known": {
           "name": "notes_repeat_known",
           "value": "\"notes\".\"repeat\" IN ('never', 'daily', 'weekly', 'monthly')"
+        },
+        "notes_weekdays_known": {
+          "name": "notes_weekdays_known",
+          "value": "\"notes\".\"weekdays\" <@ '{0,1,2,3,4,5,6}'::smallint[]"
         },
         "notes_state_known": {
           "name": "notes_state_known",

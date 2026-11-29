@@ -16,6 +16,8 @@ export function isEmptyValue(value: unknown): boolean {
 
 export const fieldTextLimits = { text: 500, longText: 20000, richText: 50000, url: 2000, email: 254, phone: 40 } as const;
 
+const isWeekday = (day: unknown): day is number => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6;
+
 function isBlank(input: unknown): boolean {
   return input === undefined || input === null || (typeof input === "string" && cleanText(input) === "");
 }
@@ -171,6 +173,12 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     const list = fixedListOf(field.fixedList);
     const known = fixedValueOf(list, input);
     return known ? ok(known.value) : fail(copy.fields.value.fixedChoice(field.label, list.values.map((entry) => entry.label)));
+  },
+  weekdays: (field, input) => {
+    if (input === undefined || input === null) return ok([]);
+    if (!Array.isArray(input) || !input.every(isWeekday)) return fail(copy.fields.value.weekdayList(field.label));
+    if (new Set(input).size !== input.length) return fail(copy.fields.value.weekdayTwice(field.label));
+    return ok(input.toSorted((a, b) => a - b));
   },
 };
 

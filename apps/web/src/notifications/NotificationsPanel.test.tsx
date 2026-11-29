@@ -255,7 +255,7 @@ test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a
   expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
 
   fireEvent.click(within(rowOf(panel, "Weekly review")).getByRole("button", { name: done.label("Weekly review") }));
-  const next = nextReminder({ at: dueAt, timed: true }, "weekly", dayOf(new Date()), browserTimeZone(), null);
+  const next = nextReminder({ at: dueAt, timed: true }, { repeat: "weekly", repeatDay: null, weekdays: [] }, dayOf(new Date()), browserTimeZone());
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${review.id}`, body: next }));
   await waitFor(() => expect(within(panel).queryByText("Weekly review")).toBeNull());
 });

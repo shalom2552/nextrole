@@ -31,15 +31,10 @@ interface EntityDetailPageProps {
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
-  useMenu?: (record: EntityRecord) => RecordMenu;
+  useMenu?: (record: EntityRecord) => readonly Action[];
 }
 
-export interface RecordMenu {
-  actions: readonly Action[];
-  dialog?: ReactNode;
-}
-
-const noMenu = (): RecordMenu => ({ actions: [] });
+const noMenu = (): readonly Action[] => [];
 
 export function EntityDetailPage({ type: builtIn, icon, action, factsAfter, cards, related, controls, useMenu }: EntityDetailPageProps) {
   const { type, fields } = useResolvedType(builtIn);
@@ -109,7 +104,7 @@ interface RecordPageProps {
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
-  useMenu: (record: EntityRecord) => RecordMenu;
+  useMenu: (record: EntityRecord) => readonly Action[];
 }
 
 function RecordPage({ type, icon, record, identity: { title, oneLine }, current, action, factsAfter, cards, related, controls, useMenu }: RecordPageProps) {
@@ -125,7 +120,7 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       title={title}
       documentTitle={[oneLine, type.labels.title.many]}
       values={record.values}
-      menu={[...own.actions, ...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
+      menu={[...own, ...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
       fieldsPath={fieldsPagePath(type.slug)}
       headerAction={action?.(record)}
       factsAfter={factsAfter?.(record)}
@@ -144,7 +139,6 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
     >
       {cards?.(record)}
       {remove.confirm}
-      {own.dialog}
     </EntityRecordView>
   );
 }

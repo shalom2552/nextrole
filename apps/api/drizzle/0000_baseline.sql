@@ -209,12 +209,14 @@ CREATE TABLE "notes" (
 	"reminder_at" timestamp with time zone,
 	"reminder_timed" boolean,
 	"repeat" text NOT NULL,
+	"weekdays" smallint[] DEFAULT '{}' NOT NULL,
 	"state" text NOT NULL,
 	"repeat_day" double precision,
 	"pinned" boolean DEFAULT false NOT NULL,
 	"color_id" uuid,
 	CONSTRAINT "notes_reminder_date" CHECK (("notes"."reminder_at" IS NULL) = ("notes"."reminder_timed" IS NULL)),
 	CONSTRAINT "notes_repeat_known" CHECK ("notes"."repeat" IN ('never', 'daily', 'weekly', 'monthly')),
+	CONSTRAINT "notes_weekdays_known" CHECK ("notes"."weekdays" <@ '{0,1,2,3,4,5,6}'::smallint[]),
 	CONSTRAINT "notes_state_known" CHECK ("notes"."state" IN ('open', 'done'))
 );
 --> statement-breakpoint

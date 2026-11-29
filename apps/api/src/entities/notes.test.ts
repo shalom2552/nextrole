@@ -158,6 +158,26 @@ test("a monthly Done keeps the day it names; a date or Repeat the user sets forg
   expect((await get(note.id)).values).toMatchObject({ reminder: { at: "2027-01-31T00:00:00.000Z", timed: false }, repeatDay: null });
 });
 
+test("a weekly Reminder's chosen days are kept in week order, cleared when Repeat leaves Weekly, and undo brings them back", async () => {
+  const note = await create("notes", { title: "Gym", reminder: { at: "2026-11-29T00:00:00.000Z", timed: false }, repeat: "weekly" });
+  expect(note.values.weekdays).toEqual([]);
+
+  const chosen = await request("PATCH", `/api/entities/notes/${note.id}`, { weekdays: [5, 0, 1] });
+  expect(chosen.json().data.values).toMatchObject({ weekdays: [0, 1, 5], reminder: { at: "2026-11-29T00:00:00.000Z", timed: false } });
+  expect(chosen.json().change.label).toBe(copy.changes.changed(copy.records.notes.weekdays, "Gym"));
+
+  expect((await request("PATCH", `/api/entities/notes/${note.id}`, { repeat: "daily" })).json().data.values.weekdays).toEqual([]);
+  await undo();
+  expect((await get(note.id)).values).toMatchObject({ repeat: "weekly", weekdays: [0, 1, 5] });
+  await undo();
+  expect((await get(note.id)).values.weekdays).toEqual([]);
+});
+
+test("chosen days are days of the week, each once", async () => {
+  const note = await create("notes", { title: "Gym", reminder: { at: "2026-11-29T00:00:00.000Z", timed: false }, repeat: "weekly" });
+  for (const weekdays of [[7], [-1], [1.5], [1, 1], "mon"]) expect((await request("PATCH", `/api/entities/notes/${note.id}`, { weekdays })).statusCode).toBe(400);
+});
+
 test("the day kept is a whole day of the month", async () => {
   const note = await create("notes", { title: "Pay rent", reminder: { at: "2027-01-31T00:00:00.000Z", timed: false }, repeat: "monthly" });
   for (const repeatDay of [0, 32, 1.5]) expect((await request("PATCH", `/api/entities/notes/${note.id}`, { reminder: note.values.reminder, repeatDay })).statusCode).toBe(400);

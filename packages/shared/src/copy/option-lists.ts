@@ -62,6 +62,8 @@ export const optionLists = {
     description: `The ${terms.color.sentence.many} ${article(terms.stage.sentence.one)} ${terms.stage.sentence.one} can use.`,
     loadError: common.loadError(terms.color.title.many),
     pickerLabel: terms.palette.title,
+    choose: `Choose a ${terms.color.title.one}`,
+    none: `No ${terms.color.title.one}`,
     colorOf: (name: string) => `Color of ${name}`,
     change: `Change ${terms.color.title.one}`,
   },

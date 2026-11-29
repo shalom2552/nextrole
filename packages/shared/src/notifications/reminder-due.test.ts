@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { type Settings, settingDefinitions } from "../settings/settings.js";
 import { type DerivedNotification, deriveNotifications, type NotificationState, notificationList, notificationOpens, notificationWhen, notificationWords } from "./derive.js";
+import { repeatWords } from "../notes/repeat-words.js";
 import type { NotificationFacts, OpenReminder } from "./facts.js";
 
 const defaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])) as Settings;
@@ -14,7 +15,7 @@ const now = "2026-11-23T12:00:00.000Z";
 
 const facts = (reminders: OpenReminder[]): NotificationFacts => ({ waiting: { subjects: [], messages: {}, next: null }, planned: [], reminders });
 
-const reminder = (id: string, at: string, timed = true, title = "Update CV"): OpenReminder => ({ id, title, at, timed, repeat: "never", repeatDay: null });
+const reminder = (id: string, at: string, timed = true, title = "Update CV"): OpenReminder => ({ id, title, at, timed, repeat: "never", repeatDay: null, weekdays: [] });
 
 const derive = (given: OpenReminder[], settings: Partial<Settings> = {}, at = now) =>
   deriveNotifications(facts(given), { now: new Date(at), zone: "UTC", settings: { ...defaults, notifyDigest: false, ...settings } });
@@ -36,7 +37,7 @@ describe("a Note's reminder", () => {
 
   test("carries the title, whether it is timed and its repeat, so Done can move a repeating one from the inbox", () => {
     const [notification] = shown([{ ...reminder(cv, "2026-11-23T09:00:00.000Z"), repeat: "weekly" }]);
-    expect(notification?.facts).toEqual({ title: "Update CV", timed: true, repeat: "weekly", repeatDay: null });
+    expect(notification?.facts).toEqual({ title: "Update CV", timed: true, repeat: "weekly", repeatDay: null, weekdays: [] });
   });
 
   test("shows at its exact time, and not a moment before; the soonest ahead is when the list changes next", () => {
@@ -64,6 +65,12 @@ describe("a Note's reminder", () => {
     const [weekly] = shown([{ ...reminder(cv, "2026-11-23T09:00:00.000Z"), repeat: "weekly" }]) as DerivedNotification[];
     const detail = notificationWords(weekly as DerivedNotification, { today: "2026-11-23" })?.detail;
     expect(detail).toBe([copy.app.notifications.followUpDue.dueToday, copy.records.notes.repeats("weekly")].join(copy.common.separator));
+  });
+
+  test("a weekly one on chosen days names them, through the words the card uses", () => {
+    const [weekly] = shown([{ ...reminder(cv, "2026-11-23T09:00:00.000Z"), repeat: "weekly", weekdays: [1, 3] }]) as DerivedNotification[];
+    const detail = notificationWords(weekly as DerivedNotification, { today: "2026-11-23" })?.detail;
+    expect(detail).toBe([copy.app.notifications.followUpDue.dueToday, repeatWords("weekly", [1, 3])].join(copy.common.separator));
   });
 
   test("a day with no time reads as a day, a timed one as its time", () => {

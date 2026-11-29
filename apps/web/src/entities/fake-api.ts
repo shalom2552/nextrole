@@ -52,6 +52,7 @@ import {
   isRequiredField,
   noteType,
   readDayTime,
+  readWeekdays,
   type Repeat,
   parseStageHistoryEntry,
   type StageHistoryEntry,
@@ -420,7 +421,7 @@ function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFac
       const when = readDayTime(record.values.reminder);
       if (!when || isDoneReminder(record.values)) return [];
       const repeatDay = typeof record.values.repeatDay === "number" ? record.values.repeatDay : null;
-      return [{ id: record.id, title: titleIn(world, noteType, record), ...when, repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat, repeatDay }];
+      return [{ id: record.id, title: titleIn(world, noteType, record), ...when, repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat, repeatDay, weekdays: readWeekdays(record.values.weekdays) }];
     }),
   };
 }

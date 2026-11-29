@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, type FieldDefinition, isRequiredField, parseEntityValues } from "@nextrole/shared";
+import { type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isRequiredField, parseEntityValues } from "@nextrole/shared";
 import { InlineField } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { useQueryClient } from "@tanstack/react-query";
@@ -35,6 +35,8 @@ interface EntityInlineFieldProps {
   placeholder?: string;
   error?: string;
   required?: boolean;
+  values?: EntityValues;
+  tint?: string;
   onSave: SaveField;
 }
 
@@ -42,7 +44,7 @@ const shapeOf = (field: FieldDefinition) => [field.kind, field.list, field.targe
 
 export const fieldCopyKey = (type: EntityType, recordId: string, field: FieldDefinition) => `${recordCopyPrefix(type, recordId)}${field.key}/${shapeOf(field)}`;
 
-export function EntityInlineField({ type, id, recordId, current = false, related, field, value, placeholder, error, required, onSave }: EntityInlineFieldProps) {
+export function EntityInlineField({ type, id, recordId, current = false, related, field, value, placeholder, error, required, values, tint, onSave }: EntityInlineFieldProps) {
   const { Control, saveOn } = webKindPart(field);
   const shape = shapeOf(field);
   return (
@@ -72,6 +74,8 @@ export function EntityInlineField({ type, id, recordId, current = false, related
           inPlace
           recordId={recordId}
           related={related}
+          values={values}
+          tint={tint}
           onChange={control.onChange}
           onCommit={control.commit}
         />

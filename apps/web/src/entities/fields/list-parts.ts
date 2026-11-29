@@ -11,6 +11,7 @@ const listParts: { [K in DeclaredFieldKind]: ListPart<K> | null } = {
   text: { Cell: TextCell, minWidth: 140 },
   longText: { Cell: TextCell, minWidth: 180 },
   richText: null,
+  weekdays: null,
   number: { Cell: NumberCell, minWidth: 90 },
   date: { Cell: DateCell, minWidth: (field) => (field.time && !field.dayOnly ? 210 : 130) },
   checkbox: { Cell: CheckboxCell, minWidth: 80 },

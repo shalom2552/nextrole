@@ -42,10 +42,10 @@ const titles = async () => (await shown()).reminders.map((one) => one.title);
 const insert = (rows: { title: string; at: Date }[]) =>
   withoutJournal(testApp.database.db, (tx) => tx.insert(notes).values(rows.map(({ title, at }) => ({ title, reminderAt: at, reminderTimed: true, repeat: "never", state: "open" }))));
 
-test("the answer is every open Reminder, the due ones oldest first, then the ones ahead soonest first, and counts them all", async () => {
+test("the answer is every open Reminder, the due ones oldest first, then the ones ahead soonest first, with a weekly one's chosen days, and counts them all", async () => {
   const cv = await note("Update CV", { at: iso(23, 9), timed: true });
   const rent = await note("Pay rent", { at: iso(20, 0), timed: false });
-  const weekly = await note("Weekly review", { at: iso(22, 0), timed: false }, { repeat: "weekly", state: "done" });
+  const weekly = await note("Weekly review", { at: iso(22, 0), timed: false }, { repeat: "weekly", weekdays: [1, 3], state: "done" });
   const domain = await note("Domain", { at: iso(24, 0), timed: false });
   const mock = await note("Mock interview", { at: iso(25, 15), timed: true });
   await note("Ideas");
@@ -53,11 +53,11 @@ test("the answer is every open Reminder, the due ones oldest first, then the one
 
   expect(await shown()).toEqual({
     reminders: [
-      { id: rent.id, title: "Pay rent", at: iso(20, 0), timed: false, repeat: "never", repeatDay: null },
-      { id: weekly.id, title: "Weekly review", at: iso(22, 0), timed: false, repeat: "weekly", repeatDay: null },
-      { id: cv.id, title: "Update CV", at: iso(23, 9), timed: true, repeat: "never", repeatDay: null },
-      { id: domain.id, title: "Domain", at: iso(24, 0), timed: false, repeat: "never", repeatDay: null },
-      { id: mock.id, title: "Mock interview", at: iso(25, 15), timed: true, repeat: "never", repeatDay: null },
+      { id: rent.id, title: "Pay rent", at: iso(20, 0), timed: false, repeat: "never", repeatDay: null, weekdays: [] },
+      { id: weekly.id, title: "Weekly review", at: iso(22, 0), timed: false, repeat: "weekly", repeatDay: null, weekdays: [1, 3] },
+      { id: cv.id, title: "Update CV", at: iso(23, 9), timed: true, repeat: "never", repeatDay: null, weekdays: [] },
+      { id: domain.id, title: "Domain", at: iso(24, 0), timed: false, repeat: "never", repeatDay: null, weekdays: [] },
+      { id: mock.id, title: "Mock interview", at: iso(25, 15), timed: true, repeat: "never", repeatDay: null, weekdays: [] },
     ],
     total: 5,
   });
@@ -79,7 +79,7 @@ test("Done drops a Reminder, a new date moves it to its place, and undo brings e
 test("a monthly Reminder answers with the day of the month it keeps, so a Done from anywhere keeps it", async () => {
   const rent = await note("Pay rent", { at: iso(20, 0), timed: false }, { repeat: "monthly" });
   expect((await inject("PATCH", `/api/entities/notes/${rent.id}`, { reminder: { at: iso(28, 0), timed: false }, repeatDay: 31 })).statusCode).toBe(200);
-  expect((await shown()).reminders).toEqual([{ id: rent.id, title: "Pay rent", at: iso(28, 0), timed: false, repeat: "monthly", repeatDay: 31 }]);
+  expect((await shown()).reminders).toEqual([{ id: rent.id, title: "Pay rent", at: iso(28, 0), timed: false, repeat: "monthly", repeatDay: 31, weekdays: [] }]);
 });
 
 test("the rows are cut to the largest Show choice across due and ahead ones, and the total counts every open Reminder", async () => {

@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { RadioGroup } from "radix-ui";
+import { RadioGroup, ToggleGroup } from "radix-ui";
 import { type ComponentProps, type KeyboardEvent, useLayoutEffect, useRef } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -111,5 +111,46 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
         );
       })}
     </RadioGroup.Root>
+  );
+}
+
+interface SegmentedTogglesProps<V extends string> {
+  id?: string;
+  label: string;
+  options: readonly { value: V; label: string; short: string }[];
+  value: readonly V[];
+  onChange: (value: V[]) => void;
+  invalid?: boolean;
+  describedBy?: string;
+}
+
+export function SegmentedToggles<V extends string>({ id, label, options, value, onChange, invalid, describedBy }: SegmentedTogglesProps<V>) {
+  return (
+    <ToggleGroup.Root
+      id={id}
+      type="multiple"
+      value={[...value]}
+      onValueChange={(next) => onChange(next as V[])}
+      aria-label={label}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      data-slot="segmented-control"
+      className={cn(segmentedTrack, "align-top")}
+    >
+      {options.map((option) => (
+        <Tooltip key={option.value}>
+          <ToggleGroup.Item
+            value={option.value}
+            aria-label={option.label}
+            data-slot="segmented-choice"
+            className={cn(segmentedChoice, "data-[state=on]:bg-segment-thumb data-[state=on]:text-foreground data-[state=on]:shadow-segment-thumb")}
+            asChild
+          >
+            <TooltipTrigger>{option.short}</TooltipTrigger>
+          </ToggleGroup.Item>
+          <TooltipContent>{option.label}</TooltipContent>
+        </Tooltip>
+      ))}
+    </ToggleGroup.Root>
   );
 }

@@ -18,6 +18,7 @@ import {
   doublePrecision,
   type PgColumn,
   type PgColumnBuilderBase,
+  smallint,
   text,
   timestamp,
   uuid,
@@ -231,6 +232,15 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
         columns[field.key] as PgColumn,
         fixedListOf(field.fixedList).values.map((entry) => entry.value),
       ),
+    ],
+  },
+  weekdays: {
+    columns: (field) => ({ [field.key]: smallint(snakeCase(field.key)).array().notNull().default(sql`'{}'`) }),
+    write: asIs.write,
+    read: (field, row) => row[field.key] ?? [],
+    match: null,
+    checks: (field, tableName, columns) => [
+      check(`${tableName}_${snakeCase(field.key)}_known`, sql`${columns[field.key] as PgColumn} <@ '{0,1,2,3,4,5,6}'::smallint[]`),
     ],
   },
 };

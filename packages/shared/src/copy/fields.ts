@@ -33,6 +33,7 @@ export const fields = {
     followUp: "Date and Note",
     dayTime: "Date and Time",
     richText: "Rich Text",
+    weekdays: "Days of the Week",
   },
   settings,
   settingDescriptions: {
@@ -85,6 +86,8 @@ export const fields = {
     oneRecord: (label: string) => `${label} must be ${article(record.sentence.one)} ${record.sentence.one}.`,
     recordList: (label: string) => `${label} must be a list of ${record.sentence.many}.`,
     recordTwice: (label: string) => `${label} has the same ${record.sentence.one} twice.`,
+    weekdayList: (label: string) => `${label} must be a list of days of the week.`,
+    weekdayTwice: (label: string) => `${label} has the same day twice.`,
     fixedChoice: (label: string, choices: readonly string[]) => `${label} must be ${listOf(choices, "or")}.`,
     computed: (label: string) => `${label} can’t be set. It’s worked out from other ${value.sentence.many}.`,
   },

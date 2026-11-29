@@ -18,7 +18,8 @@ export type FieldKind =
   | "salary"
   | "followUp"
   | "dayTime"
-  | "fixedOption";
+  | "fixedOption"
+  | "weekdays";
 
 export type DateRole = "start" | "end" | "due";
 
@@ -47,6 +48,7 @@ interface NoKindSettings {
   holds?: never;
   initial?: never;
   dayOnly?: never;
+  dayOf?: never;
 }
 
 type SettingsFor<Allowed> = Omit<NoKindSettings, keyof Allowed> & Allowed;
@@ -58,8 +60,9 @@ export type FieldDefinition<Key extends string = string, List extends OptionList
   | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "fixedOption"; fixedList: FixedListSlug; holds?: readonly string[] }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "weekdays"; dayOf: Key }>)
   | (FieldBase<Key> &
-      SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption"> }>);
+      SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption" | "weekdays"> }>);
 
 type BuiltInField<Key extends string> = FieldDefinition<Key, OptionListSlug>;
 
@@ -79,6 +82,7 @@ export interface RecordPagePlacement<Key extends string = string> {
   shownWhen?: Partial<Record<Key, (values: Readonly<Record<string, unknown>>) => boolean>>;
   notes?: Key;
   tallNotes?: boolean;
+  notesTint?: Key;
 }
 
 export interface DerivedFrom {

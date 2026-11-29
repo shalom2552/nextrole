@@ -4,14 +4,18 @@ import {
   dayOf,
   localInstant,
   type DeclaredFieldKind,
+  type EntityValues,
   type FieldOfKind,
+  formatWeekdayOf,
   type FollowUp,
   fixedValuesOf,
   isRecord,
   isSalaryPeriod,
+  paletteList,
   parseFieldValue,
   readDayTime,
   readFollowUp,
+  readWeekdays,
   type RelatedRecord,
   type RichTextDoc,
   type SalaryPeriod,
@@ -30,11 +34,12 @@ import { cn } from "@/lib/utils";
 import { DateBox } from "../../components/DateBox";
 import { IconButton } from "../../components/IconButton";
 import { LineInput } from "../../components/LineInput";
-import { SegmentedControl } from "../../components/SegmentedControl";
+import { SegmentedControl, SegmentedToggles } from "../../components/SegmentedControl";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { inputName, nativeInput } from "../../components/native-input";
 import { useListDefinition } from "../../option-lists/api";
 import { OptionPicker } from "../../option-lists/OptionPicker";
+import { PaletteSelect } from "../../option-lists/PalettePicker";
 import { formatDay, formatInstant, formatTime } from "./day";
 import { bareUrl, contactHref, linkText } from "./href";
 
@@ -51,6 +56,8 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
   inPlace?: boolean;
   recordId?: string;
   related?: Record<string, RelatedRecord>;
+  values?: EntityValues;
+  tint?: string;
   onChange: (value: unknown) => void;
   onCommit?: (value: unknown) => Promise<boolean>;
 }
@@ -91,10 +98,11 @@ export function LongTextControl({ id, name, value, invalid, placeholder, describ
   );
 }
 
-export function RichTextControl({ field, value, invalid, describedBy, placeholder, inPlace, recordId, onChange }: FieldControlProps<"richText">) {
+export function RichTextControl({ field, value, invalid, describedBy, placeholder, inPlace, recordId, tint, onChange }: FieldControlProps<"richText">) {
   return (
     <RichTextEditor
       label={field.label}
+      tint={tint}
       invalid={invalid}
       describedBy={describedBy}
       value={(value as RichTextDoc | null) ?? null}
@@ -421,6 +429,32 @@ export function FixedOptionControl({ id, field, value, invalid, describedBy, onC
   );
 }
 
+const weekdayOptions = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ value: String(day), label: formatWeekdayOf(day, "long"), short: formatWeekdayOf(day, "narrow") }));
+
+function ownWeekday(value: unknown): number | null {
+  const at = readDayTime(value)?.at;
+  return at === undefined ? null : new Date(at).getDay();
+}
+
+export function WeekdaysControl({ id, field, value, values, invalid, describedBy, onChange }: FieldControlProps<"weekdays">) {
+  const picked = readWeekdays(value);
+  const own = ownWeekday(values?.[field.dayOf]);
+  const shown = picked.length > 0 || own === null ? picked : [own];
+  return (
+    <SegmentedToggles
+      id={id}
+      label={field.label}
+      options={weekdayOptions}
+      value={shown.map(String)}
+      invalid={invalid}
+      describedBy={describedBy}
+      onChange={(next) => {
+        if (next.length > 0) onChange(next.map(Number).toSorted((a, b) => a - b));
+      }}
+    />
+  );
+}
+
 export function CheckboxControl({ id, value, invalid, describedBy, onChange }: FieldControlProps<"checkbox">) {
   return (
     <Checkbox
@@ -516,7 +550,14 @@ export function PhoneControl(props: FieldControlProps<"phone">) {
   return <ContactInput {...props} native={nativeInput.phone} icon={PhoneIcon} linkName={(_, number) => copy.records.fields.callLink(number)} linkTooltip={copy.records.fields.callLinkTooltip} />;
 }
 
-export function SingleOptionControl({ id, field, value, placeholder, describedBy, required, onChange }: FieldControlProps<"singleOption">) {
+export function SingleOptionControl(props: FieldControlProps<"singleOption">) {
+  const { id, field, value, describedBy, onChange } = props;
+  if (field.list === paletteList.slug)
+    return <PaletteSelect id={id} label={field.label} value={typeof value === "string" ? value : null} describedBy={describedBy} onChange={onChange} />;
+  return <OptionControl {...props} />;
+}
+
+function OptionControl({ id, field, value, placeholder, describedBy, required, onChange }: FieldControlProps<"singleOption">) {
   const definition = useListDefinition(field.list);
   return (
     <OptionPicker

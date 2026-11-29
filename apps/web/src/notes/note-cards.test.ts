@@ -1,4 +1,4 @@
-import { copy, dayOf, emptyEntityValues, type EntityRecord, formatTime, noteType } from "@nextrole/shared";
+import { copy, dayOf, emptyEntityValues, type EntityRecord, formatTime, noteType, repeatWords } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { testRecord } from "../entities/fake-api";
 import { groupNotes, segmentNotes, whenLine } from "./note-cards";
@@ -24,6 +24,12 @@ test("only an overdue Reminder takes the overdue tone; ahead and done keep their
     [due.dueToday, copy.records.notes.repeats("weekly")].join(copy.common.separator),
   );
   expect(whenLine(values(null), today, now)).toBeNull();
+});
+
+test("a weekly Reminder on chosen days names them, through the shared repeat words", () => {
+  expect(whenLine(values({ at: at(29), timed: false }, { repeat: "weekly", weekdays: [0, 3] }), today, now)?.text).toBe(
+    [due.dueToday, repeatWords("weekly", [0, 3])].join(copy.common.separator),
+  );
 });
 
 const note = (n: number, reminder: { at: string; timed: boolean } | null, more: Record<string, unknown> = {}): EntityRecord =>
