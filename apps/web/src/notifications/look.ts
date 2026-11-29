@@ -1,10 +1,12 @@
 import type { Notification, NotificationKindSlug } from "@nextrole/shared";
-import { AlarmClockIcon, BellRingIcon, CalendarCheckIcon, CalendarClockIcon, type LucideIcon, ReplyIcon, StickyNoteIcon, SunIcon } from "lucide-react";
+import { AlarmClockIcon, BellIcon, BellRingIcon, CalendarCheckIcon, CalendarClockIcon, type LucideIcon, ReplyIcon, SunIcon } from "lucide-react";
+
+export const reminderIcon: LucideIcon = BellIcon;
 
 const kindIcons: Record<NotificationKindSlug, LucideIcon> = {
   digest: SunIcon,
   followUpDue: BellRingIcon,
-  reminderDue: StickyNoteIcon,
+  reminderDue: reminderIcon,
   reply: ReplyIcon,
   quiet: AlarmClockIcon,
   planned: CalendarClockIcon,

@@ -121,6 +121,7 @@ test("it lists the Follow-Ups due, most overdue first, each saying how overdue, 
   expect(within(links[1] as HTMLElement).getByText(due.overdue(1))).toBeDefined();
   expect(within(links[2] as HTMLElement).getByText(due.dueToday)).toBeDefined();
   expect(within(links[3] as HTMLElement).getByText(due.dueToday)).toBeDefined();
+  expect(links.map((link) => within(link).getByText(/overdue|today/i).getAttribute("data-tone"))).toEqual(["overdue", "overdue", "due", "due"]);
   expect(box.textContent).not.toContain("Noa Cohen");
   expect(box.textContent).not.toContain(copy.dashboard.more(4, 4));
 });
@@ -163,6 +164,7 @@ test("on a phone how overdue goes on the second line before the note, so the nam
   const daniel = within(box).getByRole("link", { name: /Daniel Ross/ });
   expect([...(secondLine(maya)?.children ?? [])].map((part) => part.textContent)).toEqual([due.overdue(5), "·", "Send her the updated resume."]);
   expect(secondLine(daniel)?.textContent).toBe(due.overdue(1));
+  expect(within(maya).getByText(due.overdue(5)).getAttribute("data-tone")).toBe("overdue");
   for (const row of [maya, daniel]) expect(row.children).toHaveLength(1);
 });
 

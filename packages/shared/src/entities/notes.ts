@@ -32,7 +32,7 @@ export const noteType = defineEntityType({
   titleField: "title",
   fields: [
     { key: "title", label: words.title, kind: "text" },
-    { key: "body", label: words.body, kind: "richText", placeholder: records.fields.notePlaceholder },
+    { key: "body", label: words.body, kind: "richText", placeholder: words.bodyPlaceholder },
     { key: "reminder", label: words.reminder, kind: "dayTime" },
     { key: "repeat", label: words.repeat, kind: "fixedOption", fixedList: "repeats", required: true },
     { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true },
@@ -40,9 +40,10 @@ export const noteType = defineEntityType({
   searchable: ["title", "body"],
   recordPage: {
     facts: ["reminder"],
-    switches: ["repeat", "state"],
-    shownWhen: { repeat: isDated, state: (values) => isDated(values) && !isRepeating(values) },
+    hidden: ["state"],
+    shownWhen: { repeat: isDated },
     notes: "body",
+    tallNotes: true,
   },
   capabilities: { taggable: false, linkable: false, inNav: true },
   list: { sort: { field: updatedKey, direction: "desc" } },

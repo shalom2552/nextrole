@@ -323,6 +323,7 @@ export const spacingTokens = [
   "note",
   "note-preview",
   "note-picker",
+  "note-body",
   "note-picker-rows",
   "checkbox-border",
   "checkbox-check",

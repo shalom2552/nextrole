@@ -1,8 +1,8 @@
 import { applyListState, copy, type EntityRecord, entityTitle, noteType } from "@nextrole/shared";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useVirtualizer, useWindowVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
-import { BellIcon, CheckCheckIcon, PlusIcon, SearchXIcon, StickyNoteIcon } from "lucide-react";
-import { type FocusEvent, type ReactNode, type RefObject, useDeferredValue, useMemo, useRef } from "react";
+import { CheckCheckIcon, type LucideIcon, PlusIcon, SearchXIcon, StickyNoteIcon } from "lucide-react";
+import { type FocusEvent, type ReactNode, type RefObject, useDeferredValue, useId, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -24,8 +24,10 @@ import { useToday } from "../hooks/use-today";
 import { SearchField } from "../lists/SearchField";
 import { useListData } from "../lists/use-list-data";
 import { useListState } from "../lists/use-list-state";
+import { reminderIcon } from "../notifications/look";
+import { GroupName } from "../components/DataTable";
 import { type CardActions, NoteCard } from "./NoteCard";
-import { type NoteSegment, readSegment, segmentNotes, segmentParam } from "./note-cards";
+import { groupReminders, type NoteSegment, notePreview, readSegment, type ReminderGroup, segmentNotes, segmentParam } from "./note-cards";
 import { useMarkDone, useMarkNotDone } from "./use-mark-done";
 
 const words = copy.records.notes;
@@ -33,9 +35,9 @@ const { labels } = noteType;
 
 const noViews = settledQuery([]);
 
-const emptyLooks: Record<NoteSegment, { icon: typeof BellIcon; title: string; description: string }> = {
+const emptyLooks: Record<NoteSegment, { icon: LucideIcon; title: string; description: string }> = {
   all: { icon: StickyNoteIcon, ...words.empty.all },
-  reminders: { icon: BellIcon, ...words.empty.reminders },
+  reminders: { icon: reminderIcon, ...words.empty.reminders },
   done: { icon: CheckCheckIcon, ...words.empty.done },
 };
 
@@ -72,7 +74,7 @@ export function NotesPage() {
   let body: ReactNode;
   if (failure) body = <LoadError title={copy.common.loadError(labels.title.many)} error={failure} onRetry={() => void query.refetch()} />;
   else if (!shown || !data) body = <CardsLoading />;
-  else if (shown.length > 0) body = <NoteCards notes={shown} today={today} now={now} actions={actions} />;
+  else if (shown.length > 0) body = <NoteCards notes={shown} grouped={segment === "reminders"} today={today} now={now} actions={actions} />;
   else if (searched)
     body = (
       <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(labels, "search")}>
@@ -124,7 +126,7 @@ export function NotesPage() {
 
 function CardsLoading() {
   return (
-    <div role="status" aria-label={copy.common.loadingLabel} className="grid grid-cols-1 gap-card px-edge pb-edge @note-columns/main:grid-cols-2">
+    <div role="status" aria-label={copy.common.loadingLabel} className="grid grid-cols-1 gap-card px-edge pb-edge @note-columns/main:grid-cols-2 @note-three/main:grid-cols-3">
       {["a", "b", "c", "d"].map((card) => (
         <div key={card} aria-hidden className={cardFrame}>
           <Skeleton className="h-(--text-row-title--line-height) w-loading-value max-w-full" />
@@ -137,33 +139,55 @@ function CardsLoading() {
 }
 
 const learnedSizes = new Map<string, number>();
-const firstGuess = 150;
+const firstGuess = { heading: 40, short: 80, tall: 150 };
 
-function chunked(notes: readonly EntityRecord[], columns: number): EntityRecord[][] {
-  const rows: EntityRecord[][] = [];
-  for (let at = 0; at < notes.length; at += columns) rows.push(notes.slice(at, at + columns));
+type CardRow =
+  | { kind: "cards"; key: string; notes: readonly EntityRecord[]; first: number; size: "short" | "tall" }
+  | { kind: "heading"; key: string; group: ReminderGroup; count: number };
+
+function cardRows(notes: readonly EntityRecord[], columns: number, groups: ReturnType<typeof groupReminders> | null): CardRow[] {
+  const rows: CardRow[] = [];
+  let first = 0;
+  const chunk = (some: readonly EntityRecord[]) => {
+    for (let at = 0; at < some.length; at += columns) {
+      const row = some.slice(at, at + columns);
+      rows.push({ kind: "cards", key: row.map((record) => record.id).join(" "), notes: row, first, size: row.every((record) => notePreview(record) === "") ? "short" : "tall" });
+      first += row.length;
+    }
+  };
+  if (groups === null) chunk(notes);
+  else
+    for (const { group, notes: some } of groups) {
+      rows.push({ kind: "heading", key: `group:${group}`, group, count: some.length });
+      chunk(some);
+    }
   return rows;
 }
 
+const rowSize = (row: CardRow | undefined) => (row?.kind === "heading" ? "heading" : (row?.size ?? "tall"));
+
 interface CardsProps {
   notes: readonly EntityRecord[];
+  grouped: boolean;
   today: string;
   now: Date;
   actions: CardActions;
 }
 
-function NoteCards({ notes, today, now, actions }: CardsProps) {
-  const columns = useMainReaches("--container-note-columns") ? 2 : 1;
+function NoteCards({ notes, grouped, today, now, actions }: CardsProps) {
+  const two = useMainReaches("--container-note-columns");
+  const three = useMainReaches("--container-note-three");
+  const columns = three ? 3 : two ? 2 : 1;
   const phone = useBelow("md");
-  const rows = useMemo(() => chunked(notes, columns), [notes, columns]);
-  const keys = useMemo(() => rows.map((row) => row.map((record) => record.id).join(" ")), [rows]);
+  const rows = useMemo(() => cardRows(notes, columns, grouped ? groupReminders(notes, today) : null), [notes, columns, grouped, today]);
+  const keys = useMemo(() => rows.map((row) => row.key), [rows]);
   const listRef = useRef<HTMLUListElement>(null);
   const shared = { rows, keys, columns, total: notes.length, today, now, actions, listRef };
   return phone ? <WindowRows {...shared} /> : <PanelRows {...shared} />;
 }
 
 interface RowsProps {
-  rows: readonly EntityRecord[][];
+  rows: readonly CardRow[];
   columns: number;
   total: number;
   today: string;
@@ -173,21 +197,26 @@ interface RowsProps {
   listRef: RefObject<HTMLUListElement | null>;
 }
 
-const useNotesWindow = <Scroller extends Element | Window>(keys: readonly string[], columns: number) =>
-  useFocusKeptWindow<Scroller>({ keys, sizes: learnedSizes, sizeKey: () => `notes:${columns}`, firstGuess: () => firstGuess });
+const useNotesWindow = <Scroller extends Element | Window>({ keys, rows, columns }: RowsProps) =>
+  useFocusKeptWindow<Scroller>({
+    keys,
+    sizes: learnedSizes,
+    sizeKey: (index) => `notes:${columns}:${rowSize(rows[index])}`,
+    firstGuess: (index) => firstGuess[rowSize(rows[index])],
+  });
 
 const useCardGap = () => useMemo(() => tokenWidth("--spacing-card") || 0, []);
 
 const pageScroller = () => document.querySelector("[data-page-scroller]");
 
 function WindowRows(props: RowsProps) {
-  const { options, onFocus } = useNotesWindow<Window>(props.keys, props.columns);
+  const { options, onFocus } = useNotesWindow<Window>(props);
   const virtualizer = useWindowVirtualizer({ ...options, gap: useCardGap(), scrollMargin: useListTop(props.listRef, window, [props.rows]) });
   return <Rows {...props} virtualizer={virtualizer} onFocus={onFocus} />;
 }
 
 function PanelRows(props: RowsProps) {
-  const { options, onFocus } = useNotesWindow<Element>(props.keys, props.columns);
+  const { options, onFocus } = useNotesWindow<Element>(props);
   const virtualizer = useVirtualizer({ ...options, gap: useCardGap(), getScrollElement: pageScroller, scrollMargin: useListTop(props.listRef, pageScroller, [props.rows]) });
   return <Rows {...props} virtualizer={virtualizer} onFocus={onFocus} />;
 }
@@ -197,9 +226,12 @@ interface DrawnRows<Scroller extends Element | Window> extends RowsProps {
   onFocus: (event: FocusEvent<HTMLElement>) => void;
 }
 
+const columnClasses = ["grid-cols-1", "grid-cols-2", "grid-cols-3"];
+
 function Rows<Scroller extends Element | Window>({ rows, columns, total, today, now, actions, listRef, onFocus, virtualizer }: DrawnRows<Scroller>) {
   const { drawn, before, after } = spacers(virtualizer);
   const { gap } = virtualizer.options;
+  const id = useId();
   const spacer = (height: number) => <li aria-hidden className="col-span-full" style={{ height: height - gap }} />;
   return (
     <ul
@@ -207,24 +239,35 @@ function Rows<Scroller extends Element | Window>({ rows, columns, total, today, 
       aria-label={labels.title.many}
       tabIndex={-1}
       onFocus={onFocus}
-      className={cn("grid gap-card px-edge pb-edge outline-none [overflow-anchor:none]", columns === 2 ? "grid-cols-2" : "grid-cols-1")}
+      className={cn("grid gap-card px-edge pb-edge outline-none [overflow-anchor:none]", columnClasses[columns - 1])}
     >
       {before > 0 && spacer(before)}
-      {drawn.flatMap((item) =>
-        (rows[item.index] ?? []).map((record, at) => (
+      {drawn.flatMap((item) => {
+        const row = rows[item.index];
+        if (!row) return [];
+        if (row.kind === "heading") {
+          return (
+            <li key={row.key} ref={virtualizer.measureElement} data-index={item.index} data-slot="note-group" className="col-span-full flex items-end pt-group-gap">
+              <h2 className="flex min-w-0 items-center gap-group-gap">
+                <GroupName id={`${id}${row.group}`} label={words.groups[row.group]} count={row.count} color={undefined} />
+              </h2>
+            </li>
+          );
+        }
+        return row.notes.map((record, at) => (
           <NoteCard
             key={record.id}
             record={record}
             index={item.index}
             measure={at === 0 ? virtualizer.measureElement : undefined}
-            position={item.index * columns + at + 1}
+            position={row.first + at + 1}
             of={total}
             today={today}
             now={now}
             actions={actions}
           />
-        )),
-      )}
+        ));
+      })}
       {after > 0 && spacer(after)}
     </ul>
   );

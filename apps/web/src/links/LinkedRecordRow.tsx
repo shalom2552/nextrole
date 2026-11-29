@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { cn } from "@/lib/utils";
+import { type WhenTone, whenTones } from "../components/when-tone";
 import { EntityAvatar } from "../entities/look";
 import { recordPath } from "../entities/paths";
 
@@ -12,6 +13,7 @@ interface LinkedRecordRowProps {
   title: string;
   emptyTitle?: string;
   subtitle?: string;
+  subtitleTone?: WhenTone;
   note?: string;
   avatar?: boolean;
   trailing?: ReactNode;
@@ -23,7 +25,7 @@ interface LinkedRecordRowProps {
   item?: Omit<ComponentProps<"li">, "className" | "children" | "ref">;
 }
 
-export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, avatar = true, trailing, actions, inCard = false, twoLines = false, icon, ref, item }: LinkedRecordRowProps) {
+export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitleTone, note, avatar = true, trailing, actions, inCard = false, twoLines = false, icon, ref, item }: LinkedRecordRowProps) {
   const second = !!subtitle || !!note;
   return (
     <li
@@ -53,7 +55,7 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, a
           {second && (
             <span className="flex min-h-lh min-w-0 gap-chips text-caption text-muted-foreground">
               {subtitle && (
-                <span data-slot="linked-row-subtitle" className="truncate" title={subtitle}>
+                <span data-slot="linked-row-subtitle" data-tone={subtitleTone} className={cn("truncate", subtitleTone && whenTones[subtitleTone])} title={subtitle}>
                   {subtitle}
                 </span>
               )}
@@ -73,6 +75,10 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, note, a
   );
 }
 
-export function RowWhen({ children }: { children: string }) {
-  return <span className="truncate text-caption text-muted-foreground">{children}</span>;
+export function RowWhen({ tone, children }: { tone?: WhenTone | undefined; children: string }) {
+  return (
+    <span data-tone={tone} className={cn("truncate text-caption", whenTones[tone ?? "due"])}>
+      {children}
+    </span>
+  );
 }

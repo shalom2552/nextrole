@@ -311,6 +311,7 @@
     --container-dashboard-two: 36rem;
     --container-dashboard-three: 60rem;
     --container-note-columns: 36rem;
+    --container-note-three: 60rem;
     --container-widget-table: 30rem;
     --container-widget-rows: 30rem;
     --spacing-record-main: 56rem;
@@ -511,6 +512,7 @@
     --spacing-note-line: 75ch;
     --spacing-note-preview: calc(3 * var(--text-body--line-height));
     --spacing-note-picker: 26rem;
+    --spacing-note-body: 9rem;
     --spacing-note-picker-rows: 18rem;
 
     --duration-quick: 120ms;
@@ -648,6 +650,9 @@
 }
 [data-slot="card"][data-tint] [data-slot="card-icon"] {
     color: color-mix(in oklab, var(--option-color) var(--card-icon-tint), var(--foreground));
+}
+[data-slot="tall-notes"] .rich-text {
+    min-height: var(--spacing-note-body);
 }
 [data-slot="sticky-note"]::after {
     content: "";
@@ -1670,6 +1675,9 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 }
 [data-slot="record-facts"] :is([data-slot="record-fact"], [data-slot="record-fact"] > [data-slot="inline-field"]) {
     display: contents;
+}
+[data-slot="record-facts"] [data-slot="fact-icon"] {
+    margin-inline-end: calc(var(--spacing-icon-label) - var(--spacing-fact-gap));
 }
 [data-slot="record-facts"] [data-slot="computed-value"] {
     flex: none;

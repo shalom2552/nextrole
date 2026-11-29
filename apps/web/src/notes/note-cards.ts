@@ -1,4 +1,5 @@
-import { compactLines, copy, dueWords, type EntityRecord, type EntityValues, isDated, isDoneReminder, isRepeating, noteText, readDayTime, type Repeat } from "@nextrole/shared";
+import { compactLines, copy, dayOf, daysSince, dueWords, type EntityRecord, type EntityValues, formatTime, isDated, isDoneReminder, isRepeating, noteText, readDayTime, type Repeat } from "@nextrole/shared";
+import { dueTone, type WhenTone } from "../components/when-tone";
 import { dayTimeText } from "../entities/fields/cells";
 
 const noteSegments = ["all", "reminders", "done"] as const;
@@ -11,12 +12,32 @@ export const readSegment = (value: unknown): NoteSegment => (noteSegments.includ
 
 const reminderAt = (record: EntityRecord) => Date.parse(readDayTime(record.values.reminder)?.at ?? "");
 
+const doneLast = (records: readonly EntityRecord[]) => [...records.filter((record) => !isDoneReminder(record.values)), ...records.filter((record) => isDoneReminder(record.values))];
+
 export function segmentNotes(records: readonly EntityRecord[], segment: NoteSegment): readonly EntityRecord[] {
-  if (segment === "all") return records;
+  if (segment === "all") return doneLast(records);
   if (segment === "done") return records.filter((record) => isDoneReminder(record.values));
-  const dated = records.filter((record) => isDated(record.values));
-  const open = dated.filter((record) => !isDoneReminder(record.values)).toSorted((a, b) => reminderAt(a) - reminderAt(b));
-  return [...open, ...dated.filter((record) => isDoneReminder(record.values))];
+  return doneLast(records.filter((record) => isDated(record.values)).toSorted((a, b) => reminderAt(a) - reminderAt(b)));
+}
+
+const reminderGroups = ["overdue", "today", "upcoming", "done"] as const;
+
+export type ReminderGroup = (typeof reminderGroups)[number];
+
+function reminderGroup(values: EntityValues, today: string): ReminderGroup {
+  if (isDoneReminder(values)) return "done";
+  const at = readDayTime(values.reminder)?.at ?? "";
+  if (daysSince(at, today) > 0) return "overdue";
+  return dayOf(new Date(at)) === today ? "today" : "upcoming";
+}
+
+export function groupReminders(records: readonly EntityRecord[], today: string): { group: ReminderGroup; notes: EntityRecord[] }[] {
+  const byGroup = new Map<ReminderGroup, EntityRecord[]>(reminderGroups.map((group) => [group, []]));
+  for (const record of records) byGroup.get(reminderGroup(record.values, today))?.push(record);
+  return reminderGroups.flatMap((group) => {
+    const notes = byGroup.get(group) ?? [];
+    return notes.length > 0 ? [{ group, notes }] : [];
+  });
 }
 
 const previews = new WeakMap<EntityRecord, string>();
@@ -30,25 +51,20 @@ export function notePreview(record: EntityRecord): string {
   return preview;
 }
 
-export type NoteTone = "due" | "ahead" | "done";
-
-type NoteWhen = { tone: Exclude<NoteTone, "done">; at: string } | { tone: "done" } | null;
-
-function noteWhen(values: EntityValues, now: Date): NoteWhen {
-  const reminder = readDayTime(values.reminder);
-  if (!reminder) return null;
-  if (isDoneReminder(values)) return { tone: "done" };
-  return { tone: Date.parse(reminder.at) <= now.getTime() ? "due" : "ahead", at: reminder.at };
-}
-
-export type WhenLine = { tone: NoteTone; text: string };
+export type WhenLine = { tone: WhenTone; text: string };
 
 const words = copy.records.notes;
 
+function dueText(at: string, timed: boolean, today: string): string {
+  return timed && daysSince(at, today) === 0 ? copy.app.notifications.followUpDue.dueTodayAt(formatTime(at)) : dueWords(at, today);
+}
+
 export function whenLine(values: EntityValues, today: string, now: Date): WhenLine | null {
-  const when = noteWhen(values, now);
-  if (!when) return null;
-  const said = when.tone === "done" ? words.doneMark : when.tone === "due" ? dueWords(when.at, today) : dayTimeText(values.reminder, today);
-  const repeat = isRepeating(values) ? words.repeats(copy.optionLists.fixed.repeats[values.repeat as Repeat]) : null;
-  return { tone: when.tone, text: [said, repeat].filter(Boolean).join(copy.common.separator) };
+  const reminder = readDayTime(values.reminder);
+  if (!reminder) return null;
+  const repeat = isRepeating(values) ? words.repeats(values.repeat as Repeat) : null;
+  const said = (tone: WhenTone, text: string): WhenLine => ({ tone, text: [text, repeat].filter(Boolean).join(copy.common.separator) });
+  if (isDoneReminder(values)) return said("done", words.doneMark);
+  if (Date.parse(reminder.at) > now.getTime()) return said("ahead", dayTimeText(reminder, today) ?? "");
+  return said(dueTone(reminder.at, today), dueText(reminder.at, reminder.timed, today));
 }

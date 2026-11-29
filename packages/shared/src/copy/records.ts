@@ -1,10 +1,12 @@
 import { common } from "./common.js";
 import { article, capitalized, count, list, plural, quote } from "./format.js";
-import type { InteractionDirection, InteractionKind } from "../fixed-lists.js";
+import type { InteractionDirection, InteractionKind, Repeat } from "../fixed-lists.js";
 import { optionLists } from "./option-lists.js";
 import { type Noun, terms } from "./terms.js";
 
 const { application, stage, record, link, role, mention, field, contact, organization } = terms;
+
+const upcoming = "Upcoming";
 
 const toward = (direction: InteractionDirection) => (direction === "incoming" ? "from" : "to");
 
@@ -59,6 +61,7 @@ export const records = {
     createError: (type: Noun) => `Couldn’t save the ${type.sentence.one}.`,
     new: (type: Noun) => `New ${type.title.one}`,
     detailsTitle: "Details",
+    addFact: (label: string) => `Add ${label}`,
     noRole: `No ${role.title.one}`,
   },
 
@@ -87,7 +90,7 @@ export const records = {
       "or",
     )}.`,
     name: interactionName,
-    upcoming: "Upcoming",
+    upcoming,
     past: "Past",
     empty: `No ${terms.interaction.sentence.many}`,
     logged: (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => `${interactionName(kind, direction, names)} added`,
@@ -103,6 +106,9 @@ export const records = {
   notes: {
     title: "Title",
     body: "Text",
+    bodyPlaceholder: "Write something",
+    edited: (when: string) => `Edited ${when}`,
+    created: (when: string) => `Created ${when}`,
     reminder: terms.reminder.title.one,
     repeat: "Repeat",
     state: "State",
@@ -113,8 +119,9 @@ export const records = {
       reminders: { title: `No ${terms.reminder.title.many}`, description: `${terms.note.title.many} with a date show here.` },
       done: { title: `No Done ${terms.reminder.title.many}`, description: `${terms.reminder.title.many} you mark done show here.` },
     },
-    repeats: (every: string) => `Repeats ${every.toLowerCase()}`,
+    repeats: (repeat: Repeat) => `Repeats ${optionLists.fixed.repeats[repeat].toLowerCase()}`,
     doneMark: optionLists.fixed.reminderStates.done,
+    groups: { overdue: "Overdue", today: "Today", upcoming, done: optionLists.fixed.reminderStates.done },
     markDone: {
       tooltip: "Mark as Done",
       label: (title: string) => `Mark ${title} as Done`,

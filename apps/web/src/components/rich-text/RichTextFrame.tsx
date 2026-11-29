@@ -11,4 +11,4 @@ export function RichTextFrame({ className, children }: { className?: string; chi
 
 export const richTextSize = "text-base md:text-body";
 
-export const richTextEditorContent = `rich-text min-h-rich-text px-card py-rich-text-y outline-none ${richTextSize}`;
+export const richTextEditorContent = `rich-text min-h-rich-text px-card py-rich-text-y normal-nums outline-none ${richTextSize}`;

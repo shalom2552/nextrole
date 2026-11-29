@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 const searchPauseMs = 150;
 
-function useDebounced<T>(value: T, ms: number): T {
+export function useDebounced<T>(value: T, ms: number): T {
   const [settled, setSettled] = useState(value);
   useEffect(() => {
     const timer = setTimeout(() => setSettled(value), ms);

@@ -14,6 +14,8 @@ export function pickerItem(touch: boolean): string {
   return cn(item, touch && "min-h-picker-item-phone");
 }
 
+export const pickerTwoLines = "max-md:min-h-linked-row-min";
+
 export function PickerItemName({ name }: { name: string }) {
   return (
     <span className="min-w-0 truncate max-md:whitespace-normal max-md:wrap-break-word" title={name}>

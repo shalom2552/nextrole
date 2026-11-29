@@ -1,10 +1,12 @@
 import { copy, type DayTime, type EntityRecord, entityTitle, isDoneReminder, isRepeating, nextReminder, noteType, readDayTime, type ReminderState, type Repeat } from "@nextrole/shared";
+import { RotateCcwIcon } from "lucide-react";
 import { useCallback } from "react";
+import type { Action } from "../components/Actions";
+import { useRowWrite } from "../components/RowActions";
 import { browserTimeZone } from "../api/client";
 import { useUpdateEntity } from "../entities/api";
 import { dayTimeText } from "../entities/fields/cells";
 import { useToday } from "../hooks/use-today";
-import { showToast } from "../undo/undo";
 
 const words = copy.records.notes;
 
@@ -26,14 +28,13 @@ export function useMarkDone(): (note: MarkableNote) => Promise<void> {
   const today = useToday();
   return useCallback(
     async ({ id, title, reminder, repeat }: MarkableNote) => {
+      const label = words.markDone.done(title);
       if (repeat === "never") {
-        await mutateAsync({ id, values: { state: "done" satisfies ReminderState } });
-        showToast(words.markDone.done(title));
+        await mutateAsync({ id, values: { state: "done" satisfies ReminderState }, said: { label } });
         return;
       }
       const next = nextReminder(reminder, repeat, today, browserTimeZone());
-      await mutateAsync({ id, values: { reminder: next } });
-      showToast(words.markDone.done(title), { note: words.markDone.next(dayTimeText(next, today) ?? "") });
+      await mutateAsync({ id, values: { reminder: next }, said: { label, note: words.markDone.next(dayTimeText(next, today) ?? "") } });
     },
     [mutateAsync, today],
   );
@@ -43,9 +44,16 @@ export function useMarkNotDone(): (note: Pick<MarkableNote, "id" | "title">) => 
   const { mutateAsync } = useUpdateEntity(noteType);
   return useCallback(
     async ({ id, title }) => {
-      await mutateAsync({ id, values: { state: "open" satisfies ReminderState } });
-      showToast(words.markNotDone.done(title));
+      await mutateAsync({ id, values: { state: "open" satisfies ReminderState }, said: { label: words.markNotDone.done(title) } });
     },
     [mutateAsync],
   );
+}
+
+export function useNoteMenu(record: EntityRecord): readonly Action[] {
+  const markNotDone = useMarkNotDone();
+  const write = useRowWrite();
+  if (!isDoneReminder(record.values)) return [];
+  const reopen = () => write.run(() => markNotDone({ id: record.id, title: entityTitle(noteType, record) }), words.markNotDone.error);
+  return [{ label: words.markNotDone.label, icon: RotateCcwIcon, inMenu: true, afterClose: reopen }];
 }

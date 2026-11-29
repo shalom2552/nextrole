@@ -7,6 +7,7 @@ import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { canMove, type Handoff, type ListRow, moveRows, noMoves, nextRows, type RowMoves, resize } from "./row-motion";
 import { WidgetEmpty } from "./WidgetEmpty";
 import { type RowWrite, useRowWrite } from "../components/RowActions";
+import type { WhenTone } from "../components/when-tone";
 
 interface WidgetListProps<Item> {
   items: readonly Item[];
@@ -121,15 +122,16 @@ export interface WidgetRecordRowProps {
   title: string;
   detail?: string | null;
   when: string;
+  tone?: WhenTone | undefined;
   actions?: ((write: RowWrite) => ReactNode) | undefined;
 }
 
-export function WidgetRecordRow({ record, title, detail, when, actions }: WidgetRecordRowProps) {
+export function WidgetRecordRow({ record, title, detail, when, tone, actions }: WidgetRecordRowProps) {
   const type = entityTypeOf(record.type);
   const narrow = useNarrowRows();
   const write = useRowWrite();
   if (!type) return null;
-  const lines = narrow ? { subtitle: when, note: detail || undefined } : { subtitle: detail || undefined, trailing: <RowWhen>{when}</RowWhen> };
+  const lines = narrow ? { subtitle: when, subtitleTone: tone, note: detail || undefined } : { subtitle: detail || undefined, trailing: <RowWhen tone={tone}>{when}</RowWhen> };
   const whenFirst = { "data-when-first": narrow || undefined };
   return (
     <LinkedRecordRow

@@ -1,5 +1,7 @@
 import { copy, type DeclaredFieldKind, type FieldDefinition, parseFieldValue, readDayTime, readFollowUp } from "@nextrole/shared";
+import type { LucideIcon } from "lucide-react";
 import type { InlineSaveOn } from "../../components/InlineField";
+import { reminderIcon } from "../../notifications/look";
 import {
   CheckboxControl,
   DateControl,
@@ -26,6 +28,8 @@ interface WebKindPart<K extends DeclaredFieldKind> {
   saveOn: InlineSaveOn;
   placeholder?: string;
   wide: boolean;
+  stacked?: boolean;
+  addFirst?: LucideIcon;
   equals: (a: unknown, b: unknown) => boolean;
   loses?: (before: unknown, after: unknown) => boolean;
 }
@@ -57,8 +61,8 @@ const webKindParts: { [K in DeclaredFieldKind]: WebKindPart<K> } = {
   relation: { Control: RelationControl, saveOn: "change", placeholder: noChoice, wide: false, equals: sameIds },
   salary: { Control: SalaryControl, saveOn: "commit", placeholder: copy.records.fields.amountPlaceholder, wide: false, equals: sameJson },
   followUp: { Control: FollowUpControl, saveOn: "commit", wide: false, equals: sameJson, loses: losesTimeOrNote },
-  dayTime: { Control: DayTimeControl, saveOn: "commit", wide: false, equals: sameJson, loses: losesTime },
-  fixedOption: { Control: FixedOptionControl, saveOn: "change", wide: false, equals: Object.is },
+  dayTime: { Control: DayTimeControl, saveOn: "commit", wide: false, addFirst: reminderIcon, equals: sameJson, loses: losesTime },
+  fixedOption: { Control: FixedOptionControl, saveOn: "change", wide: false, stacked: true, equals: Object.is },
 };
 
 export function webKindPart(field: FieldDefinition): WebKindPart<DeclaredFieldKind> {

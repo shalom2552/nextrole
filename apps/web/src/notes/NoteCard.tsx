@@ -62,8 +62,8 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
       <p id={titleId} className="truncate text-row-title">
         {title}
       </p>
-      <p className="line-clamp-3 h-note-preview wrap-break-word whitespace-pre-line text-body text-muted-foreground">{preview}</p>
-      <div className="flex h-control-sm items-center gap-buttons">
+      {preview && <p className="line-clamp-3 h-note-preview wrap-break-word whitespace-pre-line text-body text-muted-foreground">{preview}</p>}
+      <div className="mt-auto flex h-control-sm items-center gap-buttons">
         {line && <WhenText line={line} id={whenId} className="flex-1" />}
         <div data-slot="note-card-actions" className="relative ml-auto flex shrink-0 items-center">
           {open && (

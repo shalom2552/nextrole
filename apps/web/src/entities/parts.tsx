@@ -18,12 +18,14 @@ import { appliedControl } from "../applications/AppliedField";
 import { StageHistorySection } from "../applications/StageHistorySection";
 import { InteractionsSection } from "../interactions/InteractionsSection";
 import { LinksSection } from "../links/LinksSection";
+import { EditedLine } from "../notes/EditedLine";
 import { MarkDoneButton } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
-import { markableNote } from "../notes/use-mark-done";
+import { markableNote, useNoteMenu } from "../notes/use-mark-done";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage, type Related } from "./EntityDetailPage";
 import type { ComputedControls } from "./EntityRecordView";
+import type { Action } from "../components/Actions";
 import { EntityListPage } from "./EntityListPage";
 import { EntityNewPage } from "./EntityNewPage";
 import { entityLooks } from "./look";
@@ -36,6 +38,7 @@ interface WebEntityPart {
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
+  useMenu?: (record: EntityRecord) => readonly Action[];
 }
 
 export const webEntityParts: EntityParts<WebEntityPart> = {
@@ -79,6 +82,8 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
       const note = markableNote(record);
       return note && <MarkDoneButton note={note} />;
     },
+    cards: (record) => <EditedLine record={record} />,
+    useMenu: useNoteMenu,
   },
 };
 

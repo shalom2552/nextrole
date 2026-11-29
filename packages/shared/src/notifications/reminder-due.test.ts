@@ -60,6 +60,12 @@ describe("a Note's reminder", () => {
     expect(notificationWords(overdue as DerivedNotification, { today: "2026-11-23" })?.detail).toBe(due.overdue(3));
   });
 
+  test("a repeating one says it repeats after how due it is, as its card does", () => {
+    const [weekly] = shown([{ ...reminder(cv, "2026-11-23T09:00:00.000Z"), repeat: "weekly" }]) as DerivedNotification[];
+    const detail = notificationWords(weekly as DerivedNotification, { today: "2026-11-23" })?.detail;
+    expect(detail).toBe([copy.app.notifications.followUpDue.dueToday, copy.records.notes.repeats("weekly")].join(copy.common.separator));
+  });
+
   test("a day with no time reads as a day, a timed one as its time", () => {
     const [timed, dayOnly] = shown([reminder(cv, "2026-11-23T09:00:00.000Z"), reminder(rent, "2026-11-22T00:00:00.000Z", false)]) as DerivedNotification[];
     expect(notificationWhen(dayOnly as DerivedNotification, { today: "2026-11-23" })).toBe(copy.app.notifications.when.yesterday);

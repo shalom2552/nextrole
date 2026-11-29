@@ -1,0 +1,51 @@
+import { copy, dayOf, emptyEntityValues, type EntityRecord, formatTime, noteType } from "@nextrole/shared";
+import { expect, test } from "vitest";
+import { testRecord } from "../entities/fake-api";
+import { groupReminders, segmentNotes, whenLine } from "./note-cards";
+
+const now = new Date(2026, 10, 29, 9, 0);
+const today = dayOf(now);
+const at = (day: number, hour = 0, minute = 0) => new Date(2026, 10, day, hour, minute).toISOString();
+const due = copy.app.notifications.followUpDue;
+
+const values = (reminder: { at: string; timed: boolean } | null, more: Record<string, unknown> = {}) => ({ ...emptyEntityValues(noteType), reminder, repeat: "never", state: "open", ...more });
+
+test("a passed timed Reminder due today keeps its time in the words", () => {
+  const sixish = at(29, 6, 23);
+  expect(whenLine(values({ at: sixish, timed: true }), today, now)).toEqual({ tone: "due", text: due.dueTodayAt(formatTime(sixish)) });
+  expect(whenLine(values({ at: at(29), timed: false }), today, now)).toEqual({ tone: "due", text: due.dueToday });
+});
+
+test("only an overdue Reminder takes the overdue tone; ahead and done keep theirs, and a repeat says so", () => {
+  expect(whenLine(values({ at: at(26, 18), timed: true }), today, now)).toEqual({ tone: "overdue", text: due.overdue(3) });
+  expect(whenLine(values({ at: at(30), timed: false }), today, now)?.tone).toBe("ahead");
+  expect(whenLine(values({ at: at(26), timed: false }, { state: "done" }), today, now)).toEqual({ tone: "done", text: copy.records.notes.doneMark });
+  expect(whenLine(values({ at: at(29), timed: false }, { repeat: "weekly" }), today, now)?.text).toBe(
+    [due.dueToday, copy.records.notes.repeats("weekly")].join(copy.common.separator),
+  );
+  expect(whenLine(values(null), today, now)).toBeNull();
+});
+
+const note = (n: number, reminder: { at: string; timed: boolean } | null, more: Record<string, unknown> = {}): EntityRecord =>
+  testRecord(n, { ...values(reminder, more), title: `Note ${n}` });
+
+const plain = note(1, null);
+const done = note(2, { at: at(20), timed: false }, { state: "done" });
+const overdue = note(3, { at: at(27), timed: false });
+const later = note(4, { at: at(29, 15), timed: true });
+const ahead = note(5, { at: at(30), timed: false });
+
+test("All puts done Reminders after the rest, so marking one done does not lift it to the top", () => {
+  expect(segmentNotes([done, plain, overdue], "all")).toEqual([plain, overdue, done]);
+});
+
+test("Reminders group into Overdue, Today, Upcoming and Done, leaving out empty groups", () => {
+  const shown = segmentNotes([ahead, done, later, plain, overdue], "reminders");
+  expect(groupReminders(shown, today).map(({ group, notes }) => [group, notes.map((record) => record.id)])).toEqual([
+    ["overdue", [overdue.id]],
+    ["today", [later.id]],
+    ["upcoming", [ahead.id]],
+    ["done", [done.id]],
+  ]);
+  expect(groupReminders([ahead], today).map(({ group }) => group)).toEqual(["upcoming"]);
+});

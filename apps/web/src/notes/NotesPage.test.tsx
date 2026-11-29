@@ -50,12 +50,13 @@ async function openNotes(path = "/notes") {
 
 const segment = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
 
-test("All lists every Note newest edited first, as cards with a text preview and the reminder line", async () => {
+test("All lists every Note newest edited first, done Reminders last, as cards with a text preview and the reminder line", async () => {
   await openNotes();
-  expect(cardTitles()).toEqual(["Ideas", "Book a mock interview", "Weekly review", "Renew the domain", "Update CV"]);
+  expect(cardTitles()).toEqual(["Ideas", "Weekly review", "Renew the domain", "Update CV", "Book a mock interview"]);
   expect(within(cardOf("Ideas")).getByText("Ship the CLI first")).toBeDefined();
   expect(within(cardOf("Update CV")).getByText(copy.app.notifications.followUpDue.overdue(3))).toBeDefined();
-  expect(cardOf("Weekly review").textContent).toContain(words.repeats(copy.optionLists.fixed.repeats.weekly));
+  expect(cardOf("Update CV").querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("overdue");
+  expect(cardOf("Weekly review").textContent).toContain(words.repeats("weekly"));
   expect(within(cardOf("Book a mock interview")).getByText(words.doneMark)).toBeDefined();
   expect(within(cardOf("Book a mock interview")).queryByRole("button", { name: words.markDone.label("Book a mock interview") })).toBeNull();
   expect(within(cardOf("Ideas")).getByRole("link", { name: "Ideas" }).getAttribute("href")).toBe(`/notes/${ideas.id}`);
@@ -74,6 +75,15 @@ test("Reminders lists the open ones soonest first, then the done ones; Done list
   segment(words.segments.all);
   await waitFor(() => expect(cards()).toHaveLength(5));
   expect(new URLSearchParams(window.location.search).get("show")).toBeNull();
+});
+
+test("Reminders heads each group, Overdue, Upcoming and Done here, with its count", async () => {
+  await openNotes("/notes?show=reminders");
+  const heads = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+  expect(heads).toEqual([`${words.groups.overdue}2`, `${words.groups.upcoming}1`, `${words.groups.done}1`]);
+  segment(words.segments.all);
+  await waitFor(() => expect(cards()).toHaveLength(5));
+  expect(screen.queryAllByRole("heading", { level: 2 })).toEqual([]);
 });
 
 test("a reload on a segment and a search keeps both", async () => {
@@ -131,10 +141,28 @@ test("Done on a repeating Reminder moves it to its next date and keeps it open",
   const next = nextReminder(weekly.values.reminder as { at: string; timed: boolean }, "weekly", dayOf(new Date()), browserTimeZone());
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: next } }));
   const toast = toastOf(await screen.findByText(words.markDone.done("Weekly review")));
-  expect(within(toast).queryByRole("button", { name: copy.common.undo })).toBeNull();
   await waitFor(() => expect(cardOf("Weekly review").querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("ahead"));
   expect(cardTitles()).toEqual(["Update CV", "Weekly review", "Renew the domain", "Book a mock interview"]);
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/changes\/.+\/undo$/), expect.objectContaining({ method: "POST" })));
 });
+
+test("Done and Mark Not Done each toast with Undo, which undoes that one change", async () => {
+  await openNotes("/notes?show=reminders");
+  fireEvent.click(within(cardOf("Update CV")).getByRole("button", { name: words.markDone.label("Update CV") }));
+  const done = toastOf(await screen.findByText(words.markDone.done("Update CV")));
+  fireEvent.click(within(done).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(undoCalls()).toHaveLength(1));
+
+  fireEvent.pointerDown(within(cardOf("Book a mock interview")).getByRole("button", { name: words.more("Book a mock interview") }), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: words.markNotDone.label }));
+  const reopened = toastOf(await screen.findByText(words.markNotDone.done("Book a mock interview")));
+  fireEvent.click(within(reopened).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(undoCalls()).toHaveLength(2));
+  expect(new Set(undoCalls()).size).toBe(2);
+});
+
+const undoCalls = () => api.fetch.mock.calls.map(([url]) => String(url)).filter((url) => /^\/api\/changes\/.+\/undo$/.test(url));
 
 test("a done card's More reopens it, and Delete goes at once with Undo on its toast", async () => {
   await openNotes("/notes?show=done");
@@ -168,12 +196,49 @@ test("a Note's page offers Mark as Done in its header while open and dated, and 
 test("a new date on a done Note shows it open again at once, as the api writes", async () => {
   await openAddress(`/notes/${booked.id}`);
   await screen.findByRole("heading", { level: 1, name: "Book a mock interview" });
-  expect((screen.getByRole("radio", { name: copy.optionLists.fixed.reminderStates.done }) as HTMLElement).getAttribute("aria-checked")).toBe("true");
+  expect(screen.queryByRole("button", { name: words.markDone.tooltip })).toBeNull();
   const day = screen.getByLabelText(words.reminder);
   fireEvent.focus(day);
   fireEvent.change(day, { target: { value: dayOf(new Date(ahead(5))) } });
   fireEvent.blur(day);
-  await waitFor(() => expect(screen.getByRole("radio", { name: copy.optionLists.fixed.reminderStates.open }).getAttribute("aria-checked")).toBe("true"));
+  expect(await screen.findByRole("button", { name: words.markDone.tooltip })).toBeDefined();
+});
+
+test("a dated Note's page has a labeled Repeat in Details and no State control; a done one reopens from More", async () => {
+  await openAddress(`/notes/${booked.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Book a mock interview" });
+  expect(screen.getByRole("radiogroup", { name: words.repeat })).toBeDefined();
+  expect(screen.getByText(words.repeat, { selector: "label span" })).toBeDefined();
+  expect(screen.queryByRole("radiogroup", { name: words.state })).toBeNull();
+  expect(screen.queryByText(copy.common.components.record.noFields)).toBeNull();
+
+  fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: words.markNotDone.label }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${booked.id}`, body: { state: "open" } }));
+  expect(await screen.findByRole("button", { name: words.markDone.tooltip })).toBeDefined();
+});
+
+test("a Note with no date offers Add Reminder in place of a bare date box, and draws no empty Details", async () => {
+  await openAddress(`/notes/${ideas.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Ideas" });
+  expect(screen.queryByLabelText(words.reminder)).toBeNull();
+  expect(screen.queryByText(copy.records.page.detailsTitle)).toBeNull();
+  expect(screen.queryByRole("radiogroup", { name: words.repeat })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: copy.records.page.addFact(words.reminder) }));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(words.reminder)));
+});
+
+test("a Note's page says when it was edited, with the exact time and when it was made in its tooltip; New has none", async () => {
+  await openAddress(`/notes/${ideas.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Ideas" });
+  const line = await waitFor(() => document.querySelector("[data-slot=note-edited]") as HTMLElement);
+  expect(line.textContent).toContain(words.edited(""));
+  expect(line.getAttribute("title")).toContain(words.created(""));
+  expect(screen.getByText(line.getAttribute("title") ?? "")).toBeDefined();
+
+  await openAddress("/notes/new");
+  await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
+  expect(document.querySelector("[data-slot=note-edited]")).toBeNull();
 });
 
 const moreOf = (title: string) => within(cardOf(title)).getByRole("button", { name: words.more(title) });

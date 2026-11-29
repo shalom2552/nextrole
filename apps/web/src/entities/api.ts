@@ -163,10 +163,11 @@ export function useDuplicateEntity(type: EntityType, name: string) {
 
 export function useUpdateEntity(type: EntityType) {
   return useUndoableMutation({
-    mutationFn: ({ id, values }: { id: string; values: EntityValues; undoable?: boolean }) =>
+    mutationFn: ({ id, values }: { id: string; values: EntityValues; undoable?: boolean; said?: { label: string; note?: string } }) =>
       apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
-    undoable: ({ undoable = false }) => undoable,
-    toastLabel: ({ undoable }) => (undoable ? undefined : null),
+    undoable: ({ undoable = false, said }) => undoable || said !== undefined,
+    toastLabel: ({ undoable, said }) => said?.label ?? (undoable ? undefined : null),
+    toastNote: ({ said }) => said?.note,
     cache: (queryClient, record, { values }) => cacheRecord(queryClient, type, record, values),
     refetch: updateWrites(type),
   });

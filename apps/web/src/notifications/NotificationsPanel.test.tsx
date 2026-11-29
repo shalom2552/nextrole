@@ -248,6 +248,8 @@ test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a
   fireEvent.click(within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));
   await waitFor(() => expect(within(panel).queryByText("Update CV")).toBeNull());
+  const toast = (await screen.findByText(done.done("Update CV"))).closest("[data-sonner-toast]") as HTMLElement;
+  expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
 
   fireEvent.click(within(rowOf(panel, "Weekly review")).getByRole("button", { name: done.label("Weekly review") }));
   const next = nextReminder({ at: dueAt, timed: true }, "weekly", dayOf(new Date()), browserTimeZone());

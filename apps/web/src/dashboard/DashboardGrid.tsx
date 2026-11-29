@@ -119,7 +119,7 @@ function WidgetCell({ shown, ids, spans, editing, collapsed, draggable, controls
       tabIndex={-1}
       style={{ "--widget-two": spans.two, "--widget-three": spans.three } as CSSProperties}
       className={cn(
-        "relative grid min-w-0 scroll-mt-bar-clear @dashboard-two/main:col-span-(--widget-two) @dashboard-three/main:col-span-(--widget-three) max-md:scroll-mb-tab-bar-clear",
+        "relative grid min-w-0 scroll-mt-bar-clear rounded-card @dashboard-two/main:col-span-(--widget-two) @dashboard-three/main:col-span-(--widget-three) max-md:scroll-mb-tab-bar-clear",
         drag.dragging && "opacity-idle",
       )}
     >

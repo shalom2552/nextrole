@@ -1,7 +1,7 @@
 import { type EntityRecord, type EntityType, type RecordSubtitle, recordIdentity } from "@nextrole/shared";
 import { CommandItem } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { PickerItemName } from "../components/picker/PickerMenu";
+import { PickerItemName, pickerTwoLines } from "../components/picker/PickerMenu";
 import { listPart } from "../entities/fields/list-parts";
 import { entityIcon } from "../entities/look";
 import type { RecordHit } from "./api";
@@ -23,7 +23,7 @@ export function HitRow({ value, type, record, checked, mixed = true, className, 
   const { title, subtitle } = recordIdentity(type, record);
   const twoLines = subtitle !== null || mixed;
   return (
-    <CommandItem value={value} data-checked={checked} onSelect={onSelect} className={cn(className, twoLines && "max-md:min-h-linked-row-min")}>
+    <CommandItem value={value} data-checked={checked} onSelect={onSelect} className={cn(className, twoLines && pickerTwoLines)}>
       <Icon className="size-icon opacity-menu-icon" aria-hidden />
       <span className="flex min-w-0 flex-1 items-center gap-icon-label max-md:flex-col max-md:items-start max-md:gap-0">
         <PickerItemName name={title} />

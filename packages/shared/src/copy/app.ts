@@ -12,6 +12,8 @@ const quietAfter = `${quiet.title} After`;
 
 const digestTime = "Digest Time";
 
+const dueToday = "Due today";
+
 const currency = "Currency";
 
 export const app = {
@@ -182,7 +184,8 @@ export const app = {
     when: { today: "Today", yesterday: "Yesterday" },
     followUpDue: {
       title: (name: string) => `Follow Up with ${name}`,
-      dueToday: "Due today",
+      dueToday,
+      dueTodayAt: (time: string) => `${dueToday}, ${time}`,
       overdue: (days: number) => `${count(days, common.days)} overdue`,
       kind: followUp.title.one,
       dismissed: (name: string) => `${capitalized(followUp.sentence.one)} for ${quote(name)} dismissed`,

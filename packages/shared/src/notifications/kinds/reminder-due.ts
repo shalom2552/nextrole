@@ -25,7 +25,7 @@ export const reminderDueKind = defineNotificationKind({
   },
   words: ({ at, facts }: { at: string; facts: ReminderDueFacts }, { today }) => ({
     title: facts.title,
-    detail: dueWords(at, today),
+    detail: facts.repeat === "never" ? dueWords(at, today) : [dueWords(at, today), copy.records.notes.repeats(facts.repeat)].join(copy.common.separator),
     kind: words.kind,
     dismissed: words.dismissed(facts.title),
   }),

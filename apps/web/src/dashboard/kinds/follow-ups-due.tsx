@@ -6,6 +6,7 @@ import { showOption } from "../show";
 import { FollowUpDayMenu } from "../FollowUpDayMenu";
 import { WaitingRows } from "../WaitingRows";
 import { RowActionButton } from "../../components/RowActions";
+import { dueTone } from "../../components/when-tone";
 
 const words = copy.dashboard.kinds.followUpsDue;
 
@@ -24,6 +25,7 @@ export default defineWidgetKind({
         show={show}
         words={words}
         when={dueWords}
+        tone={dueTone}
         actions={(row, write) => (
           <>
             <RowActionButton

@@ -170,6 +170,24 @@ test("the header edits the Note's title: Enter saves it with the caret kept, and
   expect((renamed as HTMLInputElement).value).toBe("Salary notes");
 });
 
+test("a dated Note shows its Reminder line under the text, with Done; Done on a repeat moves it to its next date", async () => {
+  const api = await openDashboard([sticky(1, { note: weekly.id }), sticky(2, { note: salary.id })]);
+  const region = await screen.findByRole("region", { name: "Weekly review" });
+  const when = await waitFor(() => region.querySelector("[data-slot=note-when]") as HTMLElement);
+  expect(when.textContent).toContain(copy.records.notes.repeats("weekly"));
+  fireEvent.click(within(region).getByRole("button", { name: copy.records.notes.markDone.label("Weekly review") }));
+  await waitFor(() => expect(noteWrites(api)).toEqual([expect.objectContaining({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: expect.any(Object) } })]));
+  expect((await screen.findByRole("region", { name: "Salary research" })).querySelector("[data-slot=note-when]")).toBeNull();
+});
+
+test("a done Note shows Done under its text and no Done button", async () => {
+  const booked = note(6, { title: "Book a mock interview", reminder: { at: "2026-11-20T00:00:00.000Z", timed: false }, state: "done" });
+  await openDashboard([sticky(1, { note: booked.id })], [booked]);
+  const region = await screen.findByRole("region", { name: "Book a mock interview" });
+  await waitFor(() => expect(region.querySelector("[data-slot=note-when]")?.textContent).toBe(copy.records.notes.doneMark));
+  expect(within(region).queryByRole("button", { name: copy.records.notes.markDone.label("Book a mock interview") })).toBeNull();
+});
+
 test("Open leads to the Note's page", async () => {
   await openDashboard([sticky(1, { note: salary.id })]);
 
@@ -247,14 +265,35 @@ test("Choose Note lists Notes newest edited first with their text, and shows the
   await openDashboard([sticky(1, { note: salary.id })]);
   const dialog = await chooseFromGear("Salary research");
 
-  await waitFor(() => expect(rowsIn(dialog)).toEqual(["Weekly reviewCheck every open application.", "Salary researchBerlin pays 85K.\nRemote pays more.", `Empty one${words.noText}`]));
+  await waitFor(() => expect(rowsIn(dialog)).toEqual(["Weekly reviewCheck every open application.", "Salary researchBerlin pays 85K.\nRemote pays more.", "Empty one"]));
   const current = within(dialog).getByRole("option", { name: /Salary research/ });
   expect(current.getAttribute("aria-checked")).toBe("true");
   const preview = dialog.querySelector<HTMLElement>("[data-slot=note-picker-preview]");
   expect(preview?.textContent).toContain("Salary research");
   fireEvent.keyDown(within(dialog).getByRole("combobox"), { key: "ArrowUp" });
   await waitFor(() => expect(preview?.textContent).toContain("Weekly review"));
-  expect(preview?.querySelector("[data-slot=note-when]")?.textContent).toContain(copy.records.notes.repeats(copy.optionLists.fixed.repeats.weekly));
+  expect(preview?.querySelector("[data-slot=note-when]")?.textContent).toContain(copy.records.notes.repeats("weekly"));
+});
+
+test("a row with no text shows its Reminder line as its second line; the pane reads the Note the focus settles on, once, and shows it as written with when it was last edited", async () => {
+  const callBack = note(4, { title: "Call back", reminder: { at: "2026-11-20T00:00:00.000Z", timed: false } }, "2026-11-10T09:00:00.000Z");
+  const equity = note(5, { title: "Equity", body: bolded("Ask about vesting") }, "2026-11-24T09:00:00.000Z");
+  const api = await openDashboard([sticky(1, { note: salary.id })], [salary, weekly, empty, callBack, equity]);
+  const dialog = await chooseFromGear("Salary research");
+  await waitFor(() => expect(rowsIn(dialog)).toHaveLength(5));
+  expect(within(dialog).getByRole("option", { name: /Call back/ }).querySelector("[data-slot=note-when]")).not.toBeNull();
+  expect(within(dialog).getByRole("option", { name: /Empty one/ }).querySelector("[data-slot=note-when]")).toBeNull();
+
+  const reads = (id: string) => api.fetch.mock.calls.filter(([url]) => url === `/api/entities/notes/${id}`).length;
+  const preview = dialog.querySelector<HTMLElement>("[data-slot=note-picker-preview]") as HTMLElement;
+  const box = within(dialog).getByRole("combobox");
+  fireEvent.keyDown(box, { key: "ArrowUp" });
+  fireEvent.keyDown(box, { key: "ArrowUp" });
+  fireEvent.keyDown(box, { key: "ArrowDown" });
+  await waitFor(() => expect(preview.querySelector(".rich-text strong")?.textContent).toBe("Ask about vesting"));
+  expect(reads(weekly.id)).toBe(0);
+  expect(reads(equity.id)).toBe(1);
+  expect(preview.textContent).toContain(copy.records.notes.edited(""));
 });
 
 test("on a phone Choose Note is rows alone, with no preview beside them", async () => {

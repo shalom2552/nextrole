@@ -154,7 +154,7 @@ export function RecordProperties({ title, fieldsPath, switches, children }: Reco
           {children}
         </div>
       ) : (
-        <RecordSectionEmpty>{copy.common.components.record.noFields}</RecordSectionEmpty>
+        !switches && <RecordSectionEmpty>{copy.common.components.record.noFields}</RecordSectionEmpty>
       )}
     </RecordSection>
   );
@@ -164,12 +164,20 @@ interface RecordPropertyProps {
   label: ReactNode;
   htmlFor?: string;
   wide?: boolean;
+  stacked?: boolean;
   children: ReactNode;
 }
 
-export function RecordProperty({ label, htmlFor, wide = false, children }: RecordPropertyProps) {
+export function RecordProperty({ label, htmlFor, wide = false, stacked = false, children }: RecordPropertyProps) {
   return (
-    <div data-slot="record-property" className={cn("grid min-w-0 break-inside-avoid grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] items-baseline gap-property-gap", wide && "[column-span:all]")}>
+    <div
+      data-slot="record-property"
+      className={cn(
+        "grid min-w-0 break-inside-avoid items-baseline",
+        stacked ? "grid-cols-1 pb-property-label-y [column-span:all]" : "grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] gap-property-gap",
+        wide && "[column-span:all]",
+      )}
+    >
       <label htmlFor={htmlFor} className="flex min-w-0 py-property-label-y text-field-label text-faint">
         <span className="min-w-0 wrap-break-word">{label}</span>
       </label>

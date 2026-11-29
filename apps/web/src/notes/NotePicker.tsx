@@ -1,12 +1,14 @@
-import { copy, type NoteChoice, noteType } from "@nextrole/shared";
-import { useQueryClient } from "@tanstack/react-query";
+import { copy, type NoteChoice, noteType, type RichTextDoc } from "@nextrole/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { canAdd, pickerValues, usePickerHighlight } from "../components/picker/picker-highlight";
 import { CommandItem } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { loadFailure } from "../api/query-client";
 import { inputName } from "../components/native-input";
-import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerItemName, PickerList, PickerLoading, PickerRetry, pickerItem, pickerNote } from "../components/picker/PickerMenu";
+import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerItemName, PickerList, PickerLoading, PickerRetry, pickerItem, pickerNote, pickerTwoLines } from "../components/picker/PickerMenu";
+import { RichTextView } from "../components/rich-text/RichTextView";
+import { useDebounced } from "../hooks/use-debounced";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import { recordQuery, useCreateEntity } from "../entities/api";
 import { useMinuteClock } from "../hooks/use-minute-clock";
@@ -14,6 +16,7 @@ import { useToday } from "../hooks/use-today";
 import { showErrorToast } from "../undo/undo";
 import { useNoteChoices } from "./api";
 import { whenLine } from "./note-cards";
+import { editedText } from "./EditedLine";
 import { WhenText } from "./WhenText";
 
 const words = copy.dashboard.kinds.stickyNote;
@@ -90,27 +93,50 @@ interface NoteRowProps {
 }
 
 function NoteRow({ note, checked, className, onSelect }: NoteRowProps) {
+  const today = useToday();
+  const now = useMinuteClock();
+  const line = note.preview ? null : whenOf(note, today, now);
+  const second = note.preview !== "" || line !== null;
   return (
-    <CommandItem value={note.id} data-checked={checked} aria-checked={checked} onSelect={onSelect} className={cn(className, "items-start")}>
-      <span className="flex min-w-0 flex-1 flex-col">
+    <CommandItem value={note.id} data-checked={checked} aria-checked={checked} onSelect={onSelect} className={cn(className, "items-start", second && pickerTwoLines)}>
+      <span className="flex min-w-0 flex-1 flex-col self-center">
         <PickerItemName name={note.title} />
-        <span className={cn("line-clamp-2 text-caption wrap-break-word whitespace-pre-line", note.preview ? "text-muted-foreground" : "text-faint")}>{note.preview || words.noText}</span>
+        {note.preview && <span className="line-clamp-2 text-caption wrap-break-word whitespace-pre-line text-muted-foreground normal-nums">{note.preview}</span>}
+        {line && <WhenText line={line} />}
       </span>
     </CommandItem>
   );
 }
 
-function NotePreview({ note }: { note: Pick<NoteChoice, "title" | "preview"> & Partial<NoteChoice> | undefined }) {
+const whenOf = (note: Partial<NoteChoice>, today: string, now: Date) =>
+  note.reminder ? whenLine({ reminder: note.reminder, repeat: note.repeat, state: note.state }, today, now) : null;
+
+const previewPauseMs = 200;
+
+function NotePreview({ note }: { note: (Pick<NoteChoice, "title" | "preview"> & Partial<NoteChoice>) | undefined }) {
   const today = useToday();
   const now = useMinuteClock();
-  const line = note?.reminder ? whenLine({ reminder: note.reminder, repeat: note.repeat, state: note.state }, today, now) : null;
+  const settled = useDebounced(note?.id ?? null, previewPauseMs);
+  const read = useQuery({ ...recordQuery(noteType, settled ?? ""), enabled: settled !== null && settled === note?.id, staleTime: Number.POSITIVE_INFINITY });
+  const record = read.data && read.data.id === note?.id ? read.data : undefined;
+  const line = note ? whenOf(note, today, now) : null;
+  const body = record ? ((record.values.body as RichTextDoc | null) ?? null) : undefined;
   return (
     <div aria-hidden data-slot="note-picker-preview" className="flex min-h-0 min-w-0 flex-1 flex-col gap-rows overflow-hidden rounded-card bg-surface-2 p-card">
       {note && (
         <>
           <p className="line-clamp-2 text-section-title wrap-break-word">{note.title}</p>
           {line && <WhenText line={line} />}
-          <p className={cn("min-h-0 flex-1 overflow-hidden wrap-break-word whitespace-pre-line text-body", note.preview ? "text-muted-foreground" : "text-faint")}>{note.preview || words.noText}</p>
+          <div className="min-h-0 flex-1 overflow-hidden wrap-break-word text-body">
+            {body === undefined ? (
+              <p className={cn("whitespace-pre-line normal-nums", note.preview ? "text-muted-foreground" : "text-faint")}>{note.preview || words.noText}</p>
+            ) : body === null ? (
+              <p className="text-faint">{words.noText}</p>
+            ) : (
+              <RichTextView value={body} />
+            )}
+          </div>
+          <p className="text-caption text-faint">{record ? editedText(record, today) : "\u200b"}</p>
         </>
       )}
     </div>

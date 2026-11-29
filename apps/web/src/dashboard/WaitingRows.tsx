@@ -6,6 +6,7 @@ import { useWaitingRows } from "../interactions/api";
 import { WidgetList, WidgetRecordRow } from "./WidgetList";
 import { WidgetLoading } from "./WidgetLoading";
 import type { RowWrite } from "../components/RowActions";
+import type { WhenTone } from "../components/when-tone";
 
 type When = (at: string, today: string) => string;
 
@@ -21,12 +22,13 @@ interface WaitingRowsProps<State extends NoticeState> {
   show: number;
   words: { loadError: string; empty: { title: string; description: string } };
   when: When;
+  tone?: (at: string, today: string) => WhenTone;
   actions?: (row: WaitingRowOf<State>, write: RowWrite) => ReactNode;
 }
 
 const rowKey = ({ record }: WaitingRow) => recordKey(record);
 
-export function WaitingRows<State extends NoticeState>({ state, show, words, when, actions }: WaitingRowsProps<State>) {
+export function WaitingRows<State extends NoticeState>({ state, show, words, when, tone, actions }: WaitingRowsProps<State>) {
   const query = useWaitingRows();
   const today = useToday();
   return (
@@ -42,6 +44,7 @@ export function WaitingRows<State extends NoticeState>({ state, show, words, whe
                 title={row.name}
                 detail={row.detail}
                 when={when(row.at, today)}
+                tone={tone?.(row.at, today)}
                 actions={actions && ((write) => actions(row, write))}
               />
             )}
