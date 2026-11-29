@@ -45,7 +45,7 @@ Traps in the api, the database, shared code and tooling, and why code there that
 - Editors write only what `readsAsFilter` accepts: `readListSetting` drops a refused filter silently.
 - `resolveFilterDay` uses `setUTCFullYear`: `Date.UTC` maps years 0 to 99 to the 1900s.
 - `new Date("YYYY-MM-DD")` is UTC midnight, the day before west of UTC: a local day comes from `dayOf`.
-- A day-only Follow-Up or Reminder (`followUp`, `dayTime`) is local midnight where it was set, so its due test is right only in that zone.
+- A day-only Follow-Up or Reminder (`followUp`, `reminder`) is local midnight where it was set, so its due test is right only in that zone.
 - `lists/fields.ts` importing an entity file is a Biome import cycle: leaf constants such as `updatedKey` live in `lists/keys.ts`.
 - The search text cache is keyed by `context.options` and fields too, since option names live outside the record (`haystacks`).
 - Rich-text search text comes from walking the stored JSON: a ProseMirror node per record is too slow (`docText`).
