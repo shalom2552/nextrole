@@ -1,0 +1,148 @@
+import { copy, type DayTime, dayOf, formatWeekdayOf, type Reminder, readReminder, repeatedAs, repeats, type Repeat, rescheduled } from "@nextrole/shared";
+import { useState } from "react";
+import { flushSync } from "react-dom";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { PickerSurface, usePickerSheet } from "../../components/picker/PickerSurface";
+import { PickerTrigger } from "../../components/picker/PickerTrigger";
+import { SegmentedControl, SegmentedToggles, segmentedFill } from "../../components/SegmentedControl";
+import { whenTones } from "../../components/when-tone";
+import { useMinuteClock } from "../../hooks/use-minute-clock";
+import { useToday } from "../../hooks/use-today";
+import { MarkDoneButton } from "../../notes/MarkDoneButton";
+import { reminderLines } from "../../notes/note-cards";
+import { markableNote } from "../../notes/use-mark-done";
+import { reminderIcon } from "../../notifications/look";
+import { DayTimeBoxes, type FieldControl } from "./controls";
+
+const words = copy.records.notes;
+
+const allDays = [0, 1, 2, 3, 4, 5, 6];
+
+const dayOptions = allDays.map((day) => ({ value: String(day), label: formatWeekdayOf(day, "long"), short: formatWeekdayOf(day, "narrow") }));
+
+const ReminderIcon = reminderIcon;
+
+function shownDays(reminder: Reminder | null): string[] {
+  if (reminder?.repeat === "daily") return allDays.map(String);
+  if (reminder?.repeat !== "weekly") return [];
+  return (reminder.days.length > 0 ? reminder.days : [new Date(reminder.at).getDay()]).map(String);
+}
+
+const localDayOf = (at: string) => dayOf(new Date(at));
+
+function showDatePicker(id: string) {
+  const box = document.getElementById(id);
+  if (!(box instanceof HTMLInputElement)) return;
+  try {
+    box.showPicker();
+  } catch {
+    box.focus();
+  }
+}
+
+export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, value, saved, invalid, describedBy, recordId, values, onChange, onCommit }) => {
+  const reminder = readReminder(value);
+  const [open, setOpen] = useState(false);
+  const { sheet } = usePickerSheet();
+  const today = useToday();
+  const now = useMinuteClock();
+  const lines = reminderLines({ ...values, [field.key]: value }, today, now);
+  const note = recordId && values ? markableNote({ id: recordId, values: { ...values, [field.key]: saved } }) : null;
+  const dateId = `${id}-date`;
+  const save = (next: Reminder | null) => void (onCommit ?? onChange)(next);
+  const fromWhen = (when: DayTime | null) => when && rescheduled(reminder, when, reminder !== null && localDayOf(when.at) === localDayOf(reminder.at));
+
+  function openChange(next: boolean) {
+    if (next && sheet && reminder === null) {
+      flushSync(() => setOpen(true));
+      showDatePicker(dateId);
+      return;
+    }
+    setOpen(next);
+    if (!next) void onCommit?.(value);
+  }
+
+  function remove() {
+    save(null);
+    setOpen(false);
+  }
+
+  return (
+    <div data-slot="reminder" className="flex min-w-0 items-center gap-buttons">
+      <PickerSurface
+        open={open}
+        onOpenChange={openChange}
+        title={field.label}
+        slot="reminder-editor"
+        hold
+        footer={(inSheet) => (
+          <Button variant="outline" className={cn(inSheet && "w-full")} disabled={reminder === null} onClick={remove}>
+            {words.removeReminder}
+          </Button>
+        )}
+        trigger={
+          <PickerTrigger
+            role="combobox"
+            id={id}
+            aria-label={field.label}
+            aria-describedby={describedBy}
+            aria-expanded={open}
+            aria-invalid={invalid || undefined}
+            data-tone={lines?.tone}
+            text={lines?.first}
+            placeholder={copy.records.page.addFact(field.label)}
+            leading={<ReminderIcon aria-hidden data-slot="reminder-icon" className="size-icon shrink-0" />}
+            detail={lines?.second ? { text: lines.second, className: whenTones[lines.tone] } : undefined}
+          />
+        }
+      >
+        {() => (
+          <div data-slot="reminder-fields" className="grid grid-cols-2 gap-x-buttons gap-y-label">
+            <label htmlFor={dateId} className="text-field-label text-faint">
+              {words.date}
+            </label>
+            <span aria-hidden className="text-field-label text-faint">
+              {words.time}
+            </span>
+            <DayTimeBoxes
+              id={dateId}
+              name={name}
+              field={field}
+              value={reminder}
+              invalid={invalid}
+              describedBy={describedBy}
+              required
+              onChange={(when) => (sheet ? save : onChange)(fromWhen(when))}
+              onCommit={async (when) => (onCommit ? onCommit(fromWhen(when)) : true)}
+            />
+            <span aria-hidden className="col-span-full mt-label text-field-label text-faint">
+              {words.repeat}
+            </span>
+            <div className="col-span-full flex min-w-0 flex-col gap-buttons">
+              <SegmentedControl
+                label={words.repeat}
+                className={segmentedFill}
+                options={repeats.values}
+                value={reminder?.repeat ?? "never"}
+                disabled={reminder === null}
+                onChange={(repeat: Repeat) => reminder && save(repeatedAs(reminder, repeat))}
+              />
+              <SegmentedToggles
+                label={words.days}
+                className={segmentedFill}
+                options={dayOptions}
+                value={shownDays(reminder)}
+                disabled={reminder?.repeat !== "weekly"}
+                onChange={(days) => {
+                  if (reminder && days.length > 0) save(repeatedAs(reminder, "weekly", days.map(Number)));
+                }}
+              />
+            </div>
+          </div>
+        )}
+      </PickerSurface>
+      {note && <MarkDoneButton note={note} place="reminder" />}
+    </div>
+  );
+};

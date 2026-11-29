@@ -1,4 +1,4 @@
-import { copy, type DayTime, dayOf, noteType, type OpenReminder, repeatWords } from "@nextrole/shared";
+import { copy, type DayTime, dayOf, noteType, type OpenReminder, repeatWords, rescheduled } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { useCallback } from "react";
 import { Loaded } from "../../components/LoadError";
@@ -21,14 +21,15 @@ const words = copy.dashboard.kinds.reminders;
 
 const rowKey = (reminder: OpenReminder) => reminder.id;
 
-const markable = ({ id, title, at, timed, repeat, repeatDay, weekdays }: OpenReminder): MarkableNote => ({ id, title, reminder: { at, timed }, repeat, repeatDay, weekdays });
+const markable = ({ id, title, ...reminder }: OpenReminder): MarkableNote => ({ id, title, reminder });
 
 function usePushReminder() {
   const { mutateAsync } = useUpdateEntity(noteType);
   const today = useToday();
   return useCallback(
-    async ({ id, title }: OpenReminder, at: DayTime) => {
-      await mutateAsync({ id, values: { reminder: at }, said: { label: words.push.done(title, dayTimeText(at, today) ?? "") } });
+    async ({ id, title, ...reminder }: OpenReminder, at: DayTime) => {
+      const sameDay = dayOf(new Date(at.at)) === dayOf(new Date(reminder.at));
+      await mutateAsync({ id, values: { reminder: rescheduled(reminder, at, sameDay) }, said: { label: words.push.done(title, dayTimeText(at, today) ?? "") } });
     },
     [mutateAsync, today],
   );
@@ -59,7 +60,7 @@ export default defineWidgetKind({
                   key={reminder.id}
                   record={{ type: noteType.slug, id: reminder.id }}
                   title={reminder.title}
-                  detail={repeatWords(reminder.repeat, reminder.weekdays)}
+                  detail={repeatWords(reminder.repeat, reminder.days)}
                   when={when.text}
                   tone={when.tone}
                   actions={(write) => (

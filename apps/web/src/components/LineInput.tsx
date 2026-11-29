@@ -10,9 +10,10 @@ export function isComposing(event: KeyboardEvent): boolean {
 let measure: OffscreenCanvasRenderingContext2D | null = null;
 
 function isCut(box: HTMLTextAreaElement): boolean {
+  const style = getComputedStyle(box);
+  if (style.whiteSpace !== "nowrap") return box.scrollHeight > box.clientHeight + 1;
   if (!measure && typeof OffscreenCanvas !== "undefined") measure = new OffscreenCanvas(0, 0).getContext("2d");
   if (!measure) return box.scrollWidth > box.clientWidth;
-  const style = getComputedStyle(box);
   measure.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   return measure.measureText(box.value).width > box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
 }
@@ -43,6 +44,7 @@ export function LineInput({ className, onKeyDown, onChange, onBlur, onPointerEnt
 
   function blur(event: FocusEvent<HTMLTextAreaElement>) {
     event.currentTarget.scrollLeft = 0;
+    event.currentTarget.scrollTop = 0;
     onBlur?.(event);
   }
 

@@ -1,0 +1,102 @@
+import { expect, test } from "vitest";
+import { copy } from "../copy/index.js";
+import type { FieldOfKind } from "../entity-types.js";
+import { repeats } from "../fixed-lists.js";
+import { holdsDayTime } from "./day-time.js";
+import { readReminder, reminderOf, repeatedAs, rescheduled } from "./reminder.js";
+import { parseFieldValue } from "./values.js";
+
+const label = copy.records.notes.reminder;
+const field: FieldOfKind<"reminder"> = { key: "reminder", label, kind: "reminder" };
+const parse = (input: unknown) => parseFieldValue(field, input);
+const at = "2026-11-26T05:00:00.000Z";
+const once = { at, timed: false, repeat: "never", days: [], anchor: null };
+const words = copy.fields.reminder;
+
+test("Follow-Up and Reminder fields hold a day and time; other kinds do not", () => {
+  expect(holdsDayTime(field)).toBe(true);
+  expect(holdsDayTime({ key: "followUp", label, kind: "followUp" })).toBe(true);
+  expect(holdsDayTime({ key: "applied", label, kind: "date" })).toBe(false);
+  expect(holdsDayTime({ key: "title", label, kind: "text" })).toBe(false);
+});
+
+test("a day alone is a one-time Reminder with no time", () => {
+  expect(parse({ at, timed: false })).toEqual({ ok: true, value: once });
+  expect(parse({ at })).toEqual({ ok: true, value: once });
+});
+
+test("a timed one keeps its instant, read in any offset", () => {
+  expect(parse({ at: "2026-11-26T15:30:00+01:00", timed: true })).toEqual({ ok: true, value: { ...once, at: "2026-11-26T14:30:00.000Z", timed: true } });
+});
+
+test("days are kept only on Weekly, sorted and once each; empty means the date's own weekday", () => {
+  expect(parse({ at, repeat: "weekly", days: [5, 1, 3] })).toEqual({ ok: true, value: { ...once, repeat: "weekly", days: [1, 3, 5] } });
+  expect(parse({ at, repeat: "weekly" })).toEqual({ ok: true, value: { ...once, repeat: "weekly" } });
+  for (const repeat of ["never", "daily", "monthly"]) expect(parse({ at, repeat, days: [1, 3] })).toEqual({ ok: true, value: { ...once, repeat } });
+});
+
+test("the kept day of the month is kept only on Monthly", () => {
+  expect(parse({ at, repeat: "monthly", anchor: 31 })).toEqual({ ok: true, value: { ...once, repeat: "monthly", anchor: 31 } });
+  for (const repeat of ["never", "daily", "weekly"]) expect(parse({ at, repeat, anchor: 31 })).toEqual({ ok: true, value: { ...once, repeat } });
+});
+
+test("nothing, or a date left empty with nothing else, is no value", () => {
+  for (const input of [null, undefined, {}, { at: null, timed: false }, { at: null, repeat: "never", days: [], anchor: null }]) expect(parse(input)).toEqual({ ok: true, value: null });
+});
+
+test("a time, a repeat or days with no date are refused", () => {
+  expect(parse({ at: null, timed: true })).toEqual({ ok: false, message: copy.fields.dayTime.timeNeedsDate(label) });
+  expect(parse({ at: null, repeat: "daily" })).toEqual({ ok: false, message: words.needsDate(label) });
+  expect(parse({ at: null, repeat: "never", days: [1] })).toEqual({ ok: false, message: words.needsDate(label) });
+});
+
+test("a repeat outside the list, a bad day or a bad day of the month is refused by name", () => {
+  expect(parse({ at, repeat: "yearly" })).toEqual({ ok: false, message: copy.fields.value.fixedChoice(words.repeatLabel(label), repeats.values.map((entry) => entry.label)) });
+  expect(parse({ at, repeat: "weekly", days: [7] })).toEqual({ ok: false, message: copy.fields.value.weekdayList(words.daysLabel(label)) });
+  expect(parse({ at, repeat: "weekly", days: "1" })).toEqual({ ok: false, message: copy.fields.value.weekdayList(words.daysLabel(label)) });
+  expect(parse({ at, repeat: "weekly", days: [1, 1] })).toEqual({ ok: false, message: copy.fields.value.weekdayTwice(words.daysLabel(label)) });
+  expect(parse({ at, repeat: "monthly", anchor: 32 })).toEqual({ ok: false, message: copy.fields.value.between(words.anchorLabel(label), 1, 31) });
+  expect(parse({ at, repeat: "monthly", anchor: 1.5 })).toEqual({ ok: false, message: copy.fields.value.between(words.anchorLabel(label), 1, 31) });
+});
+
+test.each([
+  ["a bare date string", "2026-11-26"],
+  ["a list", [at]],
+  ["a note", { at, timed: false, note: "Ask" }],
+])("refuses %s", (_case, input) => {
+  expect(parse(input)).toEqual({ ok: false, message: words.shape(label) });
+});
+
+test("its date must be a date and time, and its time flag on or off", () => {
+  expect(parse({ at: "2026-11-26", timed: false })).toEqual({ ok: false, message: copy.fields.value.dateTime(label) });
+  expect(parse({ at: "soon" })).toEqual({ ok: false, message: copy.fields.value.dateTime(label) });
+  expect(parse({ at, timed: "yes" })).toEqual({ ok: false, message: copy.fields.dayTime.timedOnOff(label) });
+});
+
+test("reads a stored value, and anything else as none", () => {
+  expect(readReminder({ at, timed: true, repeat: "weekly", days: [3, 1], anchor: 4 })).toEqual({ at, timed: true, repeat: "weekly", days: [1, 3], anchor: null });
+  expect(readReminder({ at })).toEqual(once);
+  for (const value of [null, "2026-11-26", { timed: true }]) expect(readReminder(value)).toBeNull();
+});
+
+test("a new time on the same day keeps the kept day of the month; a new day, or none kept before, drops it", () => {
+  const monthly = reminderOf({ at: "2027-02-28T07:00:00.000Z", timed: true }, "monthly", [], 31);
+  const later = { at: "2027-02-28T15:30:00.000Z", timed: true };
+  expect(rescheduled(monthly, later, true)).toEqual({ ...later, repeat: "monthly", days: [], anchor: 31 });
+  expect(rescheduled(monthly, { at: "2027-02-27T07:00:00.000Z", timed: true }, false)).toEqual({ at: "2027-02-27T07:00:00.000Z", timed: true, repeat: "monthly", days: [], anchor: null });
+  expect(rescheduled(null, later, false)).toEqual({ ...later, repeat: "never", days: [], anchor: null });
+});
+
+test("a new day keeps the repeat and its chosen days", () => {
+  const weekly = reminderOf({ at, timed: false }, "weekly", [1, 3]);
+  expect(rescheduled(weekly, { at: "2026-11-27T05:00:00.000Z", timed: false }, false)).toEqual({ ...weekly, at: "2026-11-27T05:00:00.000Z" });
+});
+
+test("a new Repeat drops the kept day of the month and, leaving Weekly, the chosen days", () => {
+  const monthly = reminderOf({ at, timed: false }, "monthly", [], 31);
+  expect(repeatedAs(monthly, "weekly")).toEqual({ ...once, repeat: "weekly" });
+  expect(repeatedAs(monthly, "monthly")).toEqual(monthly);
+  const weekly = reminderOf({ at, timed: false }, "weekly", [1, 3]);
+  expect(repeatedAs(weekly, "daily")).toEqual({ ...once, repeat: "daily" });
+  expect(repeatedAs(weekly, "weekly", [2])).toEqual({ ...weekly, days: [2] });
+});

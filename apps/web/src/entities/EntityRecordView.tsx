@@ -1,13 +1,12 @@
 import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isEmptyValue, isStoredField, linkRuleErrors } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { richTextSize } from "../components/rich-text/RichTextFrame";
 import { type Action, MoreMenu } from "../components/Actions";
 import { Page } from "../components/Page";
-import { RecordFact, RecordLayout, RecordProperties, RecordProperty, RecordSwitch } from "../components/RecordLayout";
+import { RecordFact, RecordFoot, RecordLayout, RecordProperties, RecordProperty, RecordSwitch } from "../components/RecordLayout";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useToday } from "../hooks/use-today";
 import { EntityInlineField, type SaveField } from "./EntityInlineField";
@@ -37,7 +36,7 @@ interface EntityRecordViewProps {
   namePlaceholder?: string;
   related?: ReactNode;
   headerAction?: ReactNode;
-  factsAfter?: ReactNode;
+  stamp?: ReactNode;
   recordId?: string;
   current?: boolean;
   relatedRecords?: EntityRecord["related"];
@@ -52,7 +51,7 @@ export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${i
 const unknownRows = ["a", "b", "c", "d", "e"];
 
 export function EntityRecordSkeleton({ type, icon, menu = false, action = false, cards = false }: { type: EntityType; icon: LucideIcon; menu?: boolean; action?: boolean; cards?: boolean }) {
-  const { facts, switches, notes, card } = recordPageFields(type);
+  const { facts, switches, notes, tint, card } = recordPageFields(type);
   const beside = usePanelBeside();
   const switchRow =
     switches.length > 0 &&
@@ -92,8 +91,8 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
         facts={
           facts.length > 0
             ? facts.map((field) => (
-                <RecordFact key={field.key} label={field.label}>
-                  <Skeleton className="h-choice w-loading-short flex-none" />
+                <RecordFact key={field.key} label={field.label} wide={webKindPart(field).wide}>
+                  <Skeleton className={cn("w-loading-short flex-none", webKindPart(field).wide ? "h-reminder" : "h-choice")} />
                 </RecordFact>
               ))
             : undefined
@@ -102,6 +101,13 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
         menu={menu && <Skeleton className="size-control" />}
         switches={!beside && switchRow}
         notes={notes && <Skeleton className={cn("box-content h-rich-text w-full rounded-card border border-transparent", richTextSize)} />}
+        foot={
+          tint && (
+            <RecordFoot label={tint.label}>
+              <Skeleton className="h-choice w-loading-short" />
+            </RecordFoot>
+          )
+        }
       />
       {cards && <Skeleton className="h-loading-card w-full rounded-card" />}
     </Page>
@@ -121,7 +127,7 @@ export function EntityRecordView({
   namePlaceholder,
   related,
   headerAction,
-  factsAfter,
+  stamp,
   recordId,
   current,
   relatedRecords,
@@ -132,14 +138,12 @@ export function EntityRecordView({
 }: EntityRecordViewProps) {
   const ownPrefix = useId();
   const idPrefix = givenPrefix ?? ownPrefix;
-  const { name, facts, switches: allSwitches, notes, card: all } = recordPageFields(type);
-  const shown = (field: FieldDefinition) => type.recordPage.shownWhen?.[field.key]?.(values) ?? true;
-  const switches = allSwitches.filter(shown);
+  const { name, facts, switches, notes, tint, card: all } = recordPageFields(type);
+  const applies = (field: FieldDefinition) => type.recordPage.appliesWhen?.[field.key]?.(values) ?? true;
   const beside = usePanelBeside();
   const draft = draftDirty !== undefined;
-  const card = (draft ? all.filter(isStoredField) : all).filter(shown);
-  const tintKey = type.recordPage.notesTint;
-  const notesTint = usePaletteHex()(tintKey === undefined ? null : (values[tintKey] as string | null));
+  const card = draft ? all.filter(isStoredField) : all;
+  const notesTint = usePaletteHex()(tint === null ? null : (values[tint.key] as string | null));
 
   const holdsLastLink = (field: FieldDefinition) => !draft && linkRuleErrors(type, { ...values, [field.key]: [] }, { [field.key]: [] })[field.key] !== undefined;
   const controlOf = (field: FieldDefinition) => (field.computed ? controls[field.key] : undefined);
@@ -167,6 +171,7 @@ export function EntityRecordView({
         placeholder={placeholder}
         error={errors[field.key]}
         required={holdsLastLink(field) || undefined}
+        disabled={!applies(field) || undefined}
         values={values}
         tint={tint}
         onSave={onSave}
@@ -174,31 +179,25 @@ export function EntityRecordView({
     ));
   const shownFacts = facts.filter((field) => !field.computed || controlOf(field) || !isEmptyValue(values[field.key]));
   const fact = (field: FieldDefinition, placeholder = field.label) => {
-    const { saveOn, addFirst } = webKindPart(field);
+    const { saveOn, wide } = webKindPart(field);
     return (
-      <RecordFact key={field.key} label={field.label} htmlFor={labelFor(field)} typed={saveOn === "commit"}>
-        {addFirst ? (
-          <AddFirstFact icon={addFirst} label={field.label} id={fieldControlId(idPrefix, field)} empty={isEmptyValue(values[field.key])}>
-            {inline(field, placeholder)}
-          </AddFirstFact>
-        ) : (
-          inline(field, placeholder)
-        )}
+      <RecordFact key={field.key} label={field.label} htmlFor={labelFor(field)} typed={saveOn === "commit" && !wide} wide={wide}>
+        {inline(field, placeholder)}
       </RecordFact>
     );
   };
 
   const switchRow = switches.length > 0 && switches.map((field) => <RecordSwitch key={field.key}>{inline(field)}</RecordSwitch>);
-  const details = (card.length > 0 || (beside && (all.length > 0 || allSwitches.length > 0 || fieldsPath !== undefined))) && (
+  const details = (card.length > 0 || (beside && (all.length > 0 || switches.length > 0 || fieldsPath !== undefined))) && (
     <RecordProperties
       title={copy.records.page.detailsTitle}
       fieldsPath={fieldsPath}
       switches={beside && switchRow}
     >
       {card.map((field) => {
-        const { placeholder = copy.common.none, wide, stacked } = webKindPart(field);
+        const { placeholder = copy.common.none, wide } = webKindPart(field);
         return (
-          <RecordProperty key={field.key} label={field.label} htmlFor={labelFor(field)} wide={wide} stacked={stacked}>
+          <RecordProperty key={field.key} label={field.label} htmlFor={labelFor(field)} wide={wide}>
             {inline(field, placeholder)}
           </RecordProperty>
         );
@@ -226,7 +225,6 @@ export function EntityRecordView({
         initials={showsInitials(type) && typeof values[name.key] === "string" ? initials(values[name.key] as string) || undefined : undefined}
         name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
         facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
-        factsAfter={shownFacts.length > 0 && factsAfter}
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} />}
         switches={!beside && switchRow}
@@ -238,54 +236,18 @@ export function EntityRecordView({
             inline(notes, notes.placeholder ?? notes.label, notesTint)
           ))
         }
+        foot={
+          tint && (
+            <RecordFoot label={tint.label} htmlFor={labelFor(tint)} end={stamp}>
+              {inline(tint, copy.optionLists.colors.none)}
+            </RecordFoot>
+          )
+        }
       />
       {children}
     </Page>
   );
   return draft ? <UnsavedChangesGuard when={draftDirty === true}>{page}</UnsavedChangesGuard> : page;
-}
-
-interface AddFirstFactProps {
-  icon: LucideIcon;
-  label: string;
-  id: string;
-  empty: boolean;
-  children: ReactNode;
-}
-
-function AddFirstFact({ icon: Icon, label, id, empty, children }: AddFirstFactProps) {
-  const [open, setOpen] = useState(!empty);
-  const pressed = useRef(false);
-
-  useEffect(() => {
-    if (open && pressed.current) document.getElementById(id)?.focus();
-  }, [open, id]);
-
-  if (empty && !open) {
-    return (
-      <div className="flex min-h-control items-center">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            pressed.current = true;
-            setOpen(true);
-          }}
-        >
-          <Icon data-icon="inline-start" />
-          {copy.records.page.addFact(label)}
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <>
-      <span data-slot="fact-icon" className="flex h-choice shrink-0 items-center">
-        <Icon aria-hidden className="size-icon text-muted-foreground" />
-      </span>
-      {children}
-    </>
-  );
 }
 
 function ComputedName({ name, placeholder }: { name: unknown; placeholder?: string }) {

@@ -264,3 +264,32 @@ test("a refetch that brings back the value a draft was typed over takes the chan
 
   await waitFor(() => expect(onSave).toHaveBeenCalledWith("Acme Labs"));
 });
+
+test("Enter on a button or link inside the field is left to it, so it acts and keeps focus; Enter in a time box saves and keeps focus", async () => {
+  const onSave = vi.fn();
+  render(
+    <InlineField value="09:00" onSave={onSave}>
+      {(field) => (
+        <>
+          <input aria-label="Time" type="time" value={field.value} onChange={(event) => field.onChange(event.target.value)} />
+          <button type="button">Clear Time</button>
+          <a href="https://example.com">Open Website</a>
+        </>
+      )}
+    </InlineField>,
+    { wrapper: WithQueries },
+  );
+  for (const name of ["Clear Time", "Open Website"]) {
+    const inner = name === "Clear Time" ? screen.getByRole("button", { name }) : screen.getByRole("link", { name });
+    inner.focus();
+    expect(fireEvent.keyDown(inner, { key: "Enter" })).toBe(true);
+    expect(document.activeElement).toBe(inner);
+  }
+
+  const time = screen.getByLabelText("Time");
+  time.focus();
+  fireEvent.change(time, { target: { value: "10:30" } });
+  expect(fireEvent.keyDown(time, { key: "Enter" })).toBe(false);
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith("10:30"));
+  expect(document.activeElement).toBe(time);
+});

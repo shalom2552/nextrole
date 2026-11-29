@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
-import { Children, type ReactNode, useId } from "react";
+import { Children, type ReactNode, useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { ActionRow } from "./Actions";
 import { Button } from "./ui/button";
@@ -11,15 +11,44 @@ interface RecordLayoutProps {
   initials?: string;
   name: ReactNode;
   facts?: ReactNode;
-  factsAfter?: ReactNode;
   action?: ReactNode;
   menu?: ReactNode;
   switches?: ReactNode;
   notes?: ReactNode;
+  foot?: ReactNode;
   children?: ReactNode;
 }
 
-export function RecordLayout({ icon: Icon, initials, name, facts, factsAfter, action, menu, switches, notes, children }: RecordLayoutProps) {
+const clampedName = "[data-slot=line-input], [data-slot=record-name-text]";
+
+function useNameCut() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const slot = ref.current;
+    if (!slot) return;
+    const check = () => {
+      const box = slot.querySelector<HTMLElement>(clampedName);
+      slot.toggleAttribute("data-cut", box !== null && box !== document.activeElement && box.scrollHeight > box.clientHeight + 1);
+    };
+    const later = () => requestAnimationFrame(check);
+    const observer = new ResizeObserver(check);
+    observer.observe(slot);
+    slot.addEventListener("input", check);
+    slot.addEventListener("focusin", check);
+    slot.addEventListener("focusout", later);
+    check();
+    return () => {
+      observer.disconnect();
+      slot.removeEventListener("input", check);
+      slot.removeEventListener("focusin", check);
+      slot.removeEventListener("focusout", later);
+    };
+  }, []);
+  return ref;
+}
+
+export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, foot, children }: RecordLayoutProps) {
+  const nameRef = useNameCut();
   const actions = (action || menu) && (
     <ActionRow className="col-start-3 row-start-1 h-(--record-cell) min-h-0 items-start @max-xl/record-main:contents">
       {action && (
@@ -48,18 +77,13 @@ export function RecordLayout({ icon: Icon, initials, name, facts, factsAfter, ac
             <Icon className="size-tile-icon" />
           </span>
         )}
-        <div data-slot="record-name" className="col-start-2 row-start-1 min-w-0 pt-(--record-name-top)">
+        <div ref={nameRef} data-slot="record-name" className="col-start-2 row-start-1 min-w-0 pt-(--record-name-top)">
           {name}
         </div>
         {!switches && actions}
         {facts && (
           <div data-slot="record-facts" className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center">
             {facts}
-            {factsAfter && (
-              <div data-slot="facts-after" className="flex h-choice min-w-0 items-center">
-                {factsAfter}
-              </div>
-            )}
           </div>
         )}
         {switches && (
@@ -73,7 +97,14 @@ export function RecordLayout({ icon: Icon, initials, name, facts, factsAfter, ac
         )}
         {switches && actions}
       </div>
-      {notes}
+      {foot ? (
+        <div data-slot="record-notes" className="flex min-w-0 flex-col gap-label">
+          {notes}
+          {foot}
+        </div>
+      ) : (
+        notes
+      )}
       {children}
     </div>
   );
@@ -83,16 +114,38 @@ interface RecordFactProps {
   label: string;
   htmlFor?: string;
   typed?: boolean;
+  wide?: boolean;
   children: ReactNode;
 }
 
-export function RecordFact({ label, htmlFor, typed = false, children }: RecordFactProps) {
+export function RecordFact({ label, htmlFor, typed = false, wide = false, children }: RecordFactProps) {
   return (
-    <div data-slot="record-fact" data-typed={typed || undefined} className="flex min-w-0 max-w-full items-start *:last:min-w-0 *:last:flex-1">
+    <div data-slot="record-fact" data-typed={typed || undefined} data-wide={wide || undefined} className="flex min-w-0 max-w-full items-start *:last:min-w-0 *:last:flex-1">
       <label htmlFor={htmlFor} className="sr-only">
         {label}
       </label>
       {children}
+    </div>
+  );
+}
+
+interface RecordFootProps {
+  label: string;
+  htmlFor?: string;
+  end?: ReactNode;
+  children: ReactNode;
+}
+
+export function RecordFoot({ label, htmlFor, end, children }: RecordFootProps) {
+  return (
+    <div data-slot="record-foot" className="flex h-record-foot min-w-0 items-center justify-between gap-buttons">
+      <div data-slot="record-foot-start" className="flex min-w-0 shrink-0 items-center">
+        <label htmlFor={htmlFor} className="sr-only">
+          {label}
+        </label>
+        {children}
+      </div>
+      {end && <div data-slot="record-foot-end" className="flex min-w-0 items-center">{end}</div>}
     </div>
   );
 }
@@ -172,20 +225,15 @@ interface RecordPropertyProps {
   label: ReactNode;
   htmlFor?: string;
   wide?: boolean;
-  stacked?: boolean;
   children: ReactNode;
 }
 
-export function RecordProperty({ label, htmlFor, wide = false, stacked = false, children }: RecordPropertyProps) {
+export function RecordProperty({ label, htmlFor, wide = false, children }: RecordPropertyProps) {
   return (
     <div
       data-slot="record-property"
       data-fill-row=""
-      className={cn(
-        "grid min-w-0 break-inside-avoid items-baseline",
-        stacked ? "grid-cols-1 pb-property-label-y [column-span:all]" : "grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] gap-property-gap",
-        wide && "[column-span:all]",
-      )}
+      className={cn("grid min-w-0 break-inside-avoid grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] items-baseline gap-property-gap", wide && "[column-span:all]")}
     >
       <label htmlFor={htmlFor} className="flex min-w-0 py-property-label-y text-field-label text-faint">
         <span className="min-w-0 wrap-break-word">{label}</span>

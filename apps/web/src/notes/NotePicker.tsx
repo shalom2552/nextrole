@@ -117,7 +117,7 @@ function NoteRow({ note, hex, checked, className, onSelect }: NoteRowProps) {
 }
 
 const whenOf = (note: Partial<NoteChoice>, today: string, now: Date) =>
-  note.reminder ? whenLine({ reminder: note.reminder, repeat: note.repeat, state: note.state }, today, now) : null;
+  note.reminder ? whenLine({ reminder: note.reminder, state: note.state }, today, now) : null;
 
 const previewPauseMs = 200;
 

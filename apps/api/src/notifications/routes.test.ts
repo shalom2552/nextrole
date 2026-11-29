@@ -299,7 +299,7 @@ test("reading and marking take the same statements for one record of each kind a
   expect(await count()).toEqual(one);
 });
 
-const note = (title: string, reminder: { at: string; timed: boolean } | null = null, values: object = {}) => create("notes", { title, reminder, ...values });
+const note = (title: string, reminder: { at: string; timed: boolean; repeat?: string } | null = null, values: object = {}) => create("notes", { title, reminder, ...values });
 
 test("a Note's reminder shows once its date arrives, opening the Note, and the answer says when to look again", async () => {
   const cv = await note("Update CV", { at: iso(23, 15), timed: true });
@@ -314,7 +314,7 @@ test("a Note's reminder shows once its date arrives, opening the Note, and the a
     cause: iso(23, 15),
     at: iso(23, 15),
     record: { type: "notes", id: cv.id },
-    facts: { title: "Update CV", timed: true, repeat: "never", repeatDay: null, weekdays: [] },
+    facts: { title: "Update CV", timed: true, repeat: "never", days: [], anchor: null },
     read: false,
   });
 });
@@ -329,11 +329,11 @@ test("marking a Reminder done drops it, and undo brings it back", async () => {
 });
 
 test("a dismissed Reminder stays gone until its date changes, as a repeat moves it", async () => {
-  const standUp = await note("Stand-up notes", { at: iso(22, 9), timed: true }, { repeat: "daily" });
+  const standUp = await note("Stand-up notes", { at: iso(22, 9), timed: true, repeat: "daily" });
   await post([await only()], { dismissed: true });
   expect(await listed()).toEqual([]);
 
-  expect((await request("PATCH", `/api/entities/notes/${standUp.id}`, { reminder: { at: iso(23, 9), timed: true } })).statusCode).toBe(200);
+  expect((await request("PATCH", `/api/entities/notes/${standUp.id}`, { reminder: { at: iso(23, 9), timed: true, repeat: "daily" } })).statusCode).toBe(200);
   expect(await only()).toMatchObject({ cause: iso(23, 9), read: false });
 });
 
@@ -342,10 +342,10 @@ test("the loader's open Reminders are exactly the dated ones isDoneReminder call
     ["open", "done"].flatMap((state) => [true, false].map((dated) => ({ title: `${repeat} ${state} ${dated}`, repeat, state, dated }))),
   );
   await withoutJournal(testApp.database.db, (tx) =>
-    tx.insert(notes).values(rows.map(({ title, repeat, state, dated }) => ({ title, repeat, state, reminderAt: dated ? new Date(iso(22)) : null, reminderTimed: dated ? false : null }))),
+    tx.insert(notes).values(rows.map(({ title, repeat, state, dated }) => ({ title, state, reminderAt: dated ? new Date(iso(22)) : null, reminderTimed: dated ? false : null, reminderRepeat: dated ? repeat : null }))),
   );
   const shown = (await listed()).map((found) => (found.facts as { title: string }).title).toSorted();
-  const expected = rows.filter(({ dated, repeat, state }) => dated && !isDoneReminder({ reminder: { at: iso(22), timed: false }, repeat, state })).map(({ title }) => title);
+  const expected = rows.filter(({ dated, repeat, state }) => dated && !isDoneReminder({ reminder: { at: iso(22), timed: false, repeat }, state })).map(({ title }) => title);
   expect(shown).toEqual(expected.toSorted());
   expect(shown).toContain("weekly done true");
   expect(shown).not.toContain("never done true");

@@ -62,11 +62,11 @@ test("a day picked west of UTC is saved as that zone's local midnight, not UTC m
   }
 });
 
-test("an empty Follow-Up is one quiet day box, with no time, note or Clear", () => {
+test("an empty Follow-Up is a quiet day box and a time box that waits for a day, with no note or Clear", () => {
   renderFollowUp(null);
 
   expect(day().value).toBe("");
-  expect(screen.queryByLabelText(timeLabel)).toBeNull();
+  expect((screen.getByLabelText(timeLabel) as HTMLInputElement).disabled).toBe(true);
   expect(screen.queryByLabelText(noteLabel)).toBeNull();
   expect(screen.queryByRole("button", { name: copy.records.fields.clear(label) })).toBeNull();
 });
@@ -76,7 +76,7 @@ test("picking a day saves the start of that local day, with no time and no note,
 
   act(() => day().focus());
   fireEvent.change(day(), { target: { value: "2026-11-26" } });
-  expect(screen.getByLabelText(timeLabel)).toBeDefined();
+  expect((screen.getByLabelText(timeLabel) as HTMLInputElement).disabled).toBe(false);
   expect(onSave).not.toHaveBeenCalled();
   leave();
 
@@ -92,8 +92,14 @@ test("adding a time keeps the day and saves the moment, and Clear on the time ta
   leave();
   await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(followUpField, { at: nov26At1530, timed: true, note: "Ask" }));
 
-  fireEvent.click(screen.getByRole("button", { name: copy.records.fields.clear(timeLabel) }));
+  const clearTime = screen.getByRole("button", { name: copy.records.fields.clear(timeLabel) });
+  act(() => clearTime.focus());
+  fireEvent.click(clearTime);
   await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(followUpField, { at: nov26, timed: false, note: "Ask" }));
+  expect(document.activeElement).toBe(clearTime);
+  expect(clearTime.getAttribute("aria-disabled")).toBe("true");
+  leave();
+  expect(screen.queryByRole("button", { name: copy.records.fields.clear(timeLabel) })).toBeNull();
 });
 
 test("a note saves on Enter with the day it belongs to", async () => {
@@ -162,7 +168,7 @@ test("Clear empties the whole Follow-Up at once, its time and note too", async (
   fireEvent.click(screen.getByRole("button", { name: copy.records.fields.clear(label) }));
 
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(followUpField, null));
-  expect(screen.queryByLabelText(timeLabel)).toBeNull();
+  expect((screen.getByLabelText(timeLabel) as HTMLInputElement).disabled).toBe(true);
   expect(document.activeElement).toBe(day());
 });
 

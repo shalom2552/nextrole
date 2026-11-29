@@ -131,9 +131,9 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const { notifications } = (await testApp.app.inject({ url: `/api/notifications?timeZone=${zone}` })).json<{ notifications: { kind: string; record: { type: string; id: string } | null }[] }>();
   const kinds = new Set(notifications.map((notification) => notification.kind));
   for (const kind of ["followUpDue", "reminderDue", "reply", "quiet", "planned"]) expect(kinds.has(kind), kind).toBe(true);
-  type Reminded = { values: { body: unknown; reminder: { at: string; timed: boolean } | null; repeat: string; weekdays: number[]; state: string; pinned: boolean; color: string | null } };
+  type Reminded = { values: { body: unknown; reminder: { at: string; timed: boolean; repeat: string; days: number[] } | null; state: string; pinned: boolean; color: string | null } };
   const ownNotes = (await testApp.app.inject({ url: "/api/entities/notes" })).json<Reminded[]>().map((record) => record.values);
-  const dated = ownNotes.flatMap((values) => (values.reminder ? [{ ...values, at: Date.parse(values.reminder.at), timed: values.reminder.timed }] : []));
+  const dated = ownNotes.flatMap((values) => (values.reminder ? [{ ...values, ...values.reminder, at: Date.parse(values.reminder.at) }] : []));
   const open = dated.filter((values) => values.state === "open");
   expect(ownNotes.some((values) => values.reminder === null && JSON.stringify(values.body).includes('"mention"'))).toBe(true);
   expect(open.some((values) => values.timed && values.at <= Date.now())).toBe(true);
@@ -141,7 +141,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(open.some((values) => values.at < Date.now() - 2 * dayMs)).toBe(true);
   expect(open.some((values) => values.at > Date.now() + 5 * dayMs && values.repeat === "never")).toBe(true);
   expect(open.some((values) => values.repeat === "weekly" && values.at <= Date.now())).toBe(true);
-  expect(open.some((values) => values.repeat === "weekly" && values.weekdays.length > 1)).toBe(true);
+  expect(open.some((values) => values.repeat === "weekly" && values.days.length > 1)).toBe(true);
   expect(open.some((values) => values.repeat === "monthly" && values.at > Date.now())).toBe(true);
   expect(dated.some((values) => values.state === "done")).toBe(true);
   expect(ownNotes.filter((values) => values.pinned)).toHaveLength(2);

@@ -217,7 +217,7 @@ test("a planned Interaction shows before it starts, then asks whether it happene
 });
 
 test("a Note's reminder shows when due with the Note's title and how overdue it is, opens the Note, and a done one does not show", async () => {
-  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, state: "open", ...values });
   const dueAt = new Date(Date.now() - 2 * dayMs).toISOString();
   const cv = note(20, "Update CV", { reminder: { at: dueAt, timed: false } });
   const sent = note(21, "Send the portfolio", { reminder: { at: dueAt, timed: false }, state: "done" });
@@ -236,10 +236,10 @@ test("a Note's reminder shows when due with the Note's title and how overdue it 
 });
 
 test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a repeating one moves to its next date, each row leaves, and focus goes to the next row's Done", async () => {
-  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, state: "open", ...values });
   const dueAt = new Date(Date.now() - 2 * dayMs).toISOString();
   const cv = note(20, "Update CV", { reminder: { at: dueAt, timed: false } });
-  const review = note(21, "Weekly review", { reminder: { at: dueAt, timed: true }, repeat: "weekly" });
+  const review = note(21, "Weekly review", { reminder: { at: dueAt, timed: true, repeat: "weekly", days: [], anchor: null } });
   serveRecords({ notes: [cv, review] });
   const panel = await openInboxOnContacts(2);
   const done = copy.records.notes.markDone;
@@ -255,13 +255,13 @@ test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a
   expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
 
   fireEvent.click(within(rowOf(panel, "Weekly review")).getByRole("button", { name: done.label("Weekly review") }));
-  const next = nextReminder({ at: dueAt, timed: true }, { repeat: "weekly", repeatDay: null, weekdays: [] }, dayOf(new Date()), browserTimeZone());
-  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${review.id}`, body: { ...next, state: "open" } }));
+  const next = nextReminder({ at: dueAt, timed: true, repeat: "weekly", days: [], anchor: null }, dayOf(new Date()), browserTimeZone());
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${review.id}`, body: { reminder: next, state: "open" } }));
   await waitFor(() => expect(within(panel).queryByText("Weekly review")).toBeNull());
 });
 
 test("a failed Done on a Note's row shows one error, and the row and the focus on its Done stay", async () => {
-  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, state: "open", ...values });
   const cv = note(20, "Update CV", { reminder: { at: new Date(Date.now() - 2 * dayMs).toISOString(), timed: false } });
   serveRecords({ notes: [cv] });
   const served = api.fetch.getMockImplementation();
@@ -281,7 +281,7 @@ test("a failed Done on a Note's row shows one error, and the row and the focus o
 });
 
 test("a Note's row toggles read and unread like any other", async () => {
-  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, state: "open", ...values });
   serveRecords({ notes: [note(20, "Update CV", { reminder: { at: new Date(Date.now() - 2 * dayMs).toISOString(), timed: false } })] });
   const panel = await openInboxOnContacts(1);
 

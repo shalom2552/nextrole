@@ -199,7 +199,7 @@ const textKind: ListKind<"text" | "longText" | "url" | "email" | "phone"> = {
   column: true,
 };
 
-const atKind: ListKind<"followUp" | "dayTime"> = {
+const atKind: ListKind<"followUp" | "reminder"> = {
   text: null,
   sortKey: (value) => instantKey(dayTimeAt(value)),
   filter: "date",
@@ -215,7 +215,6 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
   email: textKind,
   phone: textKind,
   richText: { text: (value) => docText(value), sortKey: null, filter: null, grouping: null, column: false },
-  weekdays: { text: null, sortKey: null, filter: null, grouping: null, column: false },
   number: {
     text: null,
     sortKey: (value) => (typeof value === "number" && Number.isFinite(value) ? value : null),
@@ -262,7 +261,7 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
   },
   salary: { text: null, sortKey: yearlySalary, filter: "number", filterValue: yearlySalary, filterHint: lists.filter.salaryHint, grouping: null, column: true },
   followUp: atKind,
-  dayTime: atKind,
+  reminder: atKind,
   fixedOption: {
     text: (value, field) => fixedValueOf(fixedListOf(field.fixedList), value)?.label ?? "",
     sortKey: (value, field) => {

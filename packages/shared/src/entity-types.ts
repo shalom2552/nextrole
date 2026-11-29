@@ -17,9 +17,8 @@ export type FieldKind =
   | "relation"
   | "salary"
   | "followUp"
-  | "dayTime"
-  | "fixedOption"
-  | "weekdays";
+  | "reminder"
+  | "fixedOption";
 
 export type DateRole = "start" | "end" | "due";
 
@@ -48,7 +47,6 @@ interface NoKindSettings {
   holds?: never;
   initial?: never;
   dayOnly?: never;
-  dayOf?: never;
 }
 
 type SettingsFor<Allowed> = Omit<NoKindSettings, keyof Allowed> & Allowed;
@@ -60,9 +58,7 @@ export type FieldDefinition<Key extends string = string, List extends OptionList
   | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "fixedOption"; fixedList: FixedListSlug; holds?: readonly string[] }>)
-  | (FieldBase<Key> & SettingsFor<{ kind: "weekdays"; dayOf: Key }>)
-  | (FieldBase<Key> &
-      SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption" | "weekdays"> }>);
+  | (FieldBase<Key> & SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption"> }>);
 
 type BuiltInField<Key extends string> = FieldDefinition<Key, OptionListSlug>;
 
@@ -79,7 +75,7 @@ export interface RecordPagePlacement<Key extends string = string> {
   facts: readonly Key[];
   switches?: readonly Key[];
   hidden?: readonly Key[];
-  shownWhen?: Partial<Record<Key, (values: Readonly<Record<string, unknown>>) => boolean>>;
+  appliesWhen?: Partial<Record<Key, (values: Readonly<Record<string, unknown>>) => boolean>>;
   notes?: Key;
   tallNotes?: boolean;
   notesTint?: Key;
@@ -111,7 +107,6 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   atLeastOne?: AtLeastOne<NoInfer<Key>>;
   derived?: Readonly<Partial<Record<NoInfer<Key>, Derive>>>;
   implies?: (written: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>;
-  keeps?: (written: Readonly<Record<string, unknown>>, stored: Readonly<Record<string, unknown>>, timeZone: string) => Readonly<Record<string, unknown>>;
   editLabel?: (written: Readonly<Record<string, unknown>>, name: string) => string | undefined;
 }
 

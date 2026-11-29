@@ -63,7 +63,7 @@ export const interactionType = defineEntityType({
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["contacts", "applications", "organizations", "notes"],
-  recordPage: { facts: ["occurredAt"], switches: ["kind", "direction"], shownWhen: { direction: (values) => hasDirection(values.kind) }, notes: "notes" },
+  recordPage: { facts: ["occurredAt"], switches: ["kind", "direction"], appliesWhen: { direction: (values) => hasDirection(values.kind) }, notes: "notes" },
   capabilities: { taggable: true, linkable: false, inNav: true },
   list: { sort: { field: "occurredAt", direction: "desc" }, cardFields: ["medium"] },
   atLeastOne: { keys: ["contacts", "applications", "organizations"], message: records.interactions.linkRequired },

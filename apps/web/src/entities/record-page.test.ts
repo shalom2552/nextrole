@@ -18,10 +18,11 @@ test.each(entityTypes.map((type) => [type.slug, type] as const))("%s places each
   const placed = recordPageFields(type);
   const hiddenKeys: readonly string[] = type.recordPage.hidden ?? [];
   const hidden = type.fields.filter((field) => hiddenKeys.includes(field.key));
-  const all = [placed.name, ...placed.facts, ...placed.switches, ...(placed.notes ? [placed.notes] : []), ...placed.card, ...hidden];
+  const all = [placed.name, ...placed.facts, ...placed.switches, ...(placed.notes ? [placed.notes] : []), ...(placed.tint ? [placed.tint] : []), ...placed.card, ...hidden];
 
   expect(keys(all).sort()).toEqual(keys(type.fields).sort());
   expect(placed.notes === null || placed.notes.kind === "richText").toBe(true);
-  expect(placed.facts.filter((field) => webKindPart(field).wide)).toEqual([]);
+  expect(placed.facts.length === 1 || placed.facts.every((field) => !webKindPart(field).wide)).toBe(true);
+  expect(placed.tint === null || placed.tint.kind === "singleOption").toBe(true);
   expect(placed.switches.every((field) => field.kind === "fixedOption")).toBe(true);
 });

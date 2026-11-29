@@ -1,14 +1,37 @@
 import { copy, dayOf, emptyEntityValues, type EntityRecord, formatTime, noteType, repeatWords } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { testRecord } from "../entities/fake-api";
-import { groupNotes, segmentNotes, whenLine } from "./note-cards";
+import { dayTimeText } from "../entities/fields/cells";
+import { groupNotes, reminderLines, segmentNotes, whenLine } from "./note-cards";
 
 const now = new Date(2026, 10, 29, 9, 0);
 const today = dayOf(now);
 const at = (day: number, hour = 0, minute = 0) => new Date(2026, 10, day, hour, minute).toISOString();
 const due = copy.app.notifications.followUpDue;
 
-const values = (reminder: { at: string; timed: boolean } | null, more: Record<string, unknown> = {}) => ({ ...emptyEntityValues(noteType), reminder, repeat: "never", state: "open", ...more });
+const values = (reminder: { at: string; timed: boolean } | null, { repeat = "never", weekdays = [], ...more }: Record<string, unknown> = {}) => ({
+  ...emptyEntityValues(noteType),
+  reminder: reminder && { ...reminder, repeat, days: weekdays, anchor: null },
+  state: "open",
+  ...more,
+});
+
+test("a Reminder's two lines: its day and time, then whether it is due and how it repeats", () => {
+  const lines = (reminder: { at: string; timed: boolean } | null, more?: Record<string, unknown>) => reminderLines(values(reminder, more), today, now);
+  const joined = (...parts: string[]) => parts.join(copy.common.separator);
+  const words = copy.records.notes;
+  expect(lines(null)).toBeNull();
+  expect(lines({ at: at(30), timed: false })).toEqual({ first: dayTimeText({ at: at(30), timed: false }, today), second: null, tone: "ahead" });
+  expect(lines({ at: at(30, 9, 30), timed: true })).toEqual({ first: dayTimeText({ at: at(30, 9, 30), timed: true }, today), second: null, tone: "ahead" });
+  expect(lines({ at: at(29), timed: false })).toMatchObject({ second: due.dueToday, tone: "due" });
+  expect(lines({ at: at(28), timed: false })).toMatchObject({ second: due.overdue(1), tone: "overdue" });
+  expect(lines({ at: at(26), timed: false }, { repeat: "daily" })).toMatchObject({ second: joined(due.overdue(3), words.repeats("daily")), tone: "overdue" });
+  for (const repeat of ["daily", "weekly", "monthly"]) expect(lines({ at: at(30), timed: false }, { repeat })).toMatchObject({ second: words.repeats(repeat as "daily"), tone: "ahead" });
+  expect(lines({ at: at(30), timed: false }, { repeat: "weekly", weekdays: [1] })?.second).toBe(words.repeats("weekly"));
+  expect(lines({ at: at(30), timed: false }, { repeat: "weekly", weekdays: [1, 3, 5] })?.second).toBe(repeatWords("weekly", [1, 3, 5]));
+  expect(lines({ at: at(30), timed: false }, { repeat: "weekly", weekdays: [0, 1, 2, 3, 4, 5, 6] })?.second).toBe(words.repeats("daily"));
+  expect(lines({ at: at(26), timed: false }, { state: "done" })).toMatchObject({ second: words.doneMark, tone: "done" });
+});
 
 test("a passed timed Reminder due today keeps its time in the words", () => {
   const sixish = at(29, 6, 23);

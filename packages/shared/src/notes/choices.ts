@@ -1,14 +1,13 @@
 import { shortened } from "../copy/format.js";
-import type { DayTime } from "../fields/day-time.js";
-import type { ReminderState, Repeat } from "../fixed-lists.js";
+import type { Reminder } from "../fields/reminder.js";
+import type { ReminderState } from "../fixed-lists.js";
 import { docText } from "../lists/kinds.js";
 
 export interface NoteChoice {
   id: string;
   title: string;
   preview: string;
-  reminder: DayTime | null;
-  repeat: Repeat;
+  reminder: Reminder | null;
   state: ReminderState;
   color: string | null;
 }

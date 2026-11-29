@@ -51,11 +51,8 @@ import {
   isDoneReminder,
   isRequiredField,
   noteType,
-  readDayTime,
   readNoteColor,
-  readRepeatDay,
-  readWeekdays,
-  type Repeat,
+  readReminder,
   parseStageHistoryEntry,
   type StageHistoryEntry,
   type ClearedFollowUp,
@@ -420,9 +417,9 @@ function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFac
     },
     planned: interactions.map((record) => ({ id: record.id, name: titleIn(world, interactionType, record), occurredAt: String(record.values.occurredAt), updatedAt: record.updatedAt })),
     reminders: (world.records[noteType.slug] ?? []).flatMap((record) => {
-      const when = readDayTime(record.values.reminder);
-      if (!when || isDoneReminder(record.values)) return [];
-      return [{ id: record.id, title: titleIn(world, noteType, record), ...when, repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat, repeatDay: readRepeatDay(record.values.repeatDay), weekdays: readWeekdays(record.values.weekdays) }];
+      const reminder = readReminder(record.values.reminder);
+      if (!reminder || isDoneReminder(record.values)) return [];
+      return [{ id: record.id, title: titleIn(world, noteType, record), ...reminder }];
     }),
   };
 }
@@ -529,8 +526,7 @@ function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Resp
     id: record.id,
     title: String(record.values.title),
     preview: notePreviewOf(text),
-    reminder: readDayTime(record.values.reminder),
-    repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat,
+    reminder: readReminder(record.values.reminder),
     state: (record.values.state ?? ("open" satisfies ReminderState)) as ReminderState,
     color: readNoteColor(record.values.color),
   }));

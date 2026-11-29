@@ -25,7 +25,8 @@ const at = (hours: number) => new Date(now.getTime() + hours * hourMs).toISOStri
 const midnight = (days: number) => new Date(2026, 10, 27 + days).toISOString();
 
 const note = (n: number, title: string, values: EntityRecord["values"] = {}) => testRecord(n, { ...emptyEntityValues(noteType), title, ...values });
-const dated = (n: number, title: string, when: string, timed = true, values: EntityRecord["values"] = {}) => note(n, title, { reminder: { at: when, timed }, ...values });
+const dated = (n: number, title: string, when: string, timed = true, { repeat = "never", ...values }: EntityRecord["values"] = {}) =>
+  note(n, title, { reminder: { at: when, timed, repeat, days: [], anchor: null }, ...values });
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 let narrowAgain = () => {};
@@ -149,7 +150,7 @@ test("a timed Reminder due earlier today says its time", async () => {
 });
 
 test("Show 5, 10 and 20 each draw from the one cut answer, and the count line reads the server's total", async () => {
-  const rows = Array.from({ length: showMax }, (_, i) => ({ id: testId(i + 1), title: `Reminder ${i + 1}`, at: at(-(showMax - i)), timed: true, repeat: "never" }));
+  const rows = Array.from({ length: showMax }, (_, i) => ({ id: testId(i + 1), title: `Reminder ${i + 1}`, at: at(-(showMax - i)), timed: true, repeat: "never", days: [], anchor: null }));
   const total = showMax + 9;
   const reads = renderWidgets([], [widget(1), widget(2, { show: 10 }), widget(3, { show: 20 })], () => Response.json({ reminders: rows, total }));
   const [five, ten, twenty] = (await screen.findAllByRole("region", { name: words.title })) as [HTMLElement, HTMLElement, HTMLElement];
@@ -238,8 +239,8 @@ test("Done on a repeating Reminder moves it to its next date, and the row moves 
   fireEvent.click(doneButton(box, "Weekly review"));
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Update CV", "Renew the domain", "Weekly review"]));
-  const next = nextReminder({ at: midnight(-1), timed: false }, { repeat: "weekly", repeatDay: null, weekdays: [] }, dayOf(now), browserTimeZone());
-  expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { ...next, state: "open" } }]);
+  const next = nextReminder({ at: midnight(-1), timed: false, repeat: "weekly", days: [], anchor: null }, dayOf(now), browserTimeZone());
+  expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: next, state: "open" } }]);
   expect(await screen.findByText(notes.markDone.done("Weekly review"))).toBeDefined();
   expect(document.activeElement).toBe(doneButton(box, "Weekly review"));
 });
@@ -257,7 +258,7 @@ test("Push opens the day menu, and a day moves the Reminder there in one write, 
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Pay rent", "Update CV", "Renew the domain"]));
   await waitFor(() => expect(document.activeElement).toBe(pushButton(box, "Update CV")));
-  expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-11-28", 15, 45).toISOString(), timed: true } } }]);
+  expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-11-28", 15, 45).toISOString(), timed: true, repeat: "never", days: [], anchor: null } } }]);
   const toast = (await screen.findByText(new RegExp(`^${copy.terms.reminder.title.one} “Update CV” pushed to`))).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/changes\/.+\/undo$/), expect.objectContaining({ method: "POST" })));
@@ -282,7 +283,7 @@ test("Push on a Reminder ahead offers only days after its own, so it never lands
   expect((within(menu).getByLabelText(days.day) as HTMLInputElement).value).toBe("2026-12-07");
   fireEvent.click(within(menu).getByRole("button", { name: words.push.submit }));
 
-  await waitFor(() => expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-12-07", 9, 3).toISOString(), timed: true } } }]));
+  await waitFor(() => expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-12-07", 9, 3).toISOString(), timed: true, repeat: "never", days: [], anchor: null } } }]));
 });
 
 test("Choose Day takes the day entered, and a day already come keeps the row", async () => {
@@ -297,7 +298,7 @@ test("Choose Day takes the day entered, and a day already come keeps the row", a
   fireEvent.click(within(menu).getByRole("button", { name: words.push.submit }));
 
   await waitFor(() => expect(noteWrites()).toHaveLength(1));
-  expect(noteWrites()[0]?.body).toEqual({ reminder: { at: localInstant("2026-11-26").toISOString(), timed: false } });
+  expect(noteWrites()[0]?.body).toEqual({ reminder: { at: localInstant("2026-11-26").toISOString(), timed: false, repeat: "never", days: [], anchor: null } });
   await waitFor(() => expect(within(box).getByText(due.overdue(1))).toBeDefined());
   expect(rowTitles(box)).toEqual(["Update CV"]);
 });

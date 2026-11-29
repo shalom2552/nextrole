@@ -120,22 +120,25 @@ interface SegmentedTogglesProps<V extends string> {
   options: readonly { value: V; label: string; short: string }[];
   value: readonly V[];
   onChange: (value: V[]) => void;
+  disabled?: boolean;
   invalid?: boolean;
   describedBy?: string;
+  className?: string;
 }
 
-export function SegmentedToggles<V extends string>({ id, label, options, value, onChange, invalid, describedBy }: SegmentedTogglesProps<V>) {
+export function SegmentedToggles<V extends string>({ id, label, options, value, onChange, disabled, invalid, describedBy, className }: SegmentedTogglesProps<V>) {
   return (
     <ToggleGroup.Root
       id={id}
       type="multiple"
       value={[...value]}
       onValueChange={(next) => onChange(next as V[])}
+      disabled={disabled}
       aria-label={label}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       data-slot="segmented-control"
-      className={cn(segmentedTrack, "align-top")}
+      className={cn(segmentedTrack, "align-top", className)}
     >
       {options.map((option) => (
         <Tooltip key={option.value}>
@@ -143,7 +146,7 @@ export function SegmentedToggles<V extends string>({ id, label, options, value, 
             value={option.value}
             aria-label={option.label}
             data-slot="segmented-choice"
-            className={cn(segmentedChoice, "data-[state=on]:bg-segment-thumb data-[state=on]:text-foreground data-[state=on]:shadow-segment-thumb")}
+            className={cn(segmentedChoice, "data-[state=on]:bg-segment-thumb data-[state=on]:text-foreground data-[state=on]:shadow-segment-thumb disabled:opacity-disabled")}
             asChild
           >
             <TooltipTrigger>{option.short}</TooltipTrigger>

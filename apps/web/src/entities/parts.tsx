@@ -19,10 +19,8 @@ import { StageHistorySection } from "../applications/StageHistorySection";
 import { InteractionsSection } from "../interactions/InteractionsSection";
 import { LinksSection } from "../links/LinksSection";
 import { EditedLine } from "../notes/EditedLine";
-import { DateWords } from "../notes/WhenText";
-import { MarkDoneButton } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
-import { markableNote, useNoteMenu } from "../notes/use-mark-done";
+import { useNoteMenu } from "../notes/use-mark-done";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { EntityDetailPage, type Related } from "./EntityDetailPage";
 import type { ComputedControls } from "./EntityRecordView";
@@ -36,7 +34,7 @@ interface WebEntityPart {
   icon: LucideIcon;
   list?: () => ReactElement;
   action?: Related;
-  factsAfter?: Related;
+  stamp?: Related;
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
@@ -80,12 +78,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   notes: {
     icon: entityLooks.notes.icon,
     list: () => <NotesPage />,
-    action: (record) => {
-      const note = markableNote(record);
-      return note && <MarkDoneButton note={note} place="header" />;
-    },
-    factsAfter: (record) => <DateWords values={record.values} />,
-    cards: (record) => <EditedLine record={record} />,
+    stamp: (record) => <EditedLine record={record} />,
     useMenu: useNoteMenu,
   },
 };

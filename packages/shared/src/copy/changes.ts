@@ -18,6 +18,7 @@ export const changes = {
   renamed: (was: string, now: string) => `${quote(was)} renamed to ${quote(now)}`,
   changed: (what: string, of: string) => `${what} of ${quote(of)} changed`,
   partOf: (what: string, of: string, how: "added" | "deleted") => `${what} of ${quote(of)} ${hows[how]}`,
+  removed: (what: string, of: string) => `${what} of ${quote(of)} removed`,
   nowIs: (what: string, of: string, to: string) => `${what} of ${quote(of)} is now ${quote(to)}`,
   set: (what: string, of: string, to: string) => `${quote(of)}: ${what} ${to}`,
   changedWhole: (what: string, how: "changed" | "edited" | "reordered") => `${what} ${hows[how]}`,

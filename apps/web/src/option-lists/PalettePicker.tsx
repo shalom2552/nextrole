@@ -130,11 +130,12 @@ interface PaletteSelectProps {
   id?: string;
   label: string;
   value: string | null;
+  placeholder?: string;
   describedBy?: string;
   onChange: (colorId: string | null) => void;
 }
 
-export function PaletteSelect({ id, label, value, describedBy, onChange }: PaletteSelectProps) {
+export function PaletteSelect({ id, label, value, placeholder = copy.common.none, describedBy, onChange }: PaletteSelectProps) {
   const palette = usePalette();
   const [open, setOpen] = useState(false);
   const current = value === null ? undefined : palette.data?.find((color) => color.id === value);
@@ -155,9 +156,9 @@ export function PaletteSelect({ id, label, value, describedBy, onChange }: Palet
           aria-describedby={describedBy}
           aria-expanded={open}
           text={current?.name}
-          placeholder={unnamed && loadFailure(palette) ? copy.optionLists.picker.notLoaded : copy.common.none}
+          placeholder={unnamed && loadFailure(palette) ? copy.optionLists.picker.notLoaded : placeholder}
           loading={unnamed && !loadFailure(palette)}
-          leading={<ColorDot hex={current?.color} className="size-option-dot" />}
+          leading={current ? <ColorDot hex={current.color} className="size-option-dot" /> : <span aria-hidden data-slot="no-color" className="size-option-dot shrink-0 rounded-chip border-2 border-muted-foreground" />}
         />
       }
     />

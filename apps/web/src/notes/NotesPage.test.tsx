@@ -1,4 +1,21 @@
-import { copy, dayOf, defaultListState, emptyEntityValues, type EntityRecord, formatWeekdayOf, listFieldsOf, nextReminder, noteType, optionLists, repeatWords, resolveEntityType, updatedKey } from "@nextrole/shared";
+import {
+  copy,
+  dayOf,
+  dayTimeAt,
+  defaultListState,
+  emptyEntityValues,
+  type EntityRecord,
+  formatWeekdayOf,
+  listFieldsOf,
+  nextReminder,
+  noteType,
+  optionLists,
+  type Reminder,
+  readReminder,
+  repeatWords,
+  resolveEntityType,
+  updatedKey,
+} from "@nextrole/shared";
 import { act, fireEvent, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
@@ -15,8 +32,10 @@ const dayOnly = (at: string) => ({ at, timed: false });
 
 const text = (said: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: said }] }] });
 
-function note(n: number, title: string, values: Record<string, unknown> = {}, edited = n): EntityRecord {
-  const record = testRecord(n, { ...emptyEntityValues(noteType), title, repeat: "never", state: "open", ...values });
+function note(n: number, title: string, { repeat = "never", days = [], anchor = null, ...values }: Record<string, unknown> = {}, edited = n): EntityRecord {
+  const when = values.reminder as { at: string; timed: boolean } | undefined;
+  const reminder = when ? { ...when, repeat, days, anchor } : null;
+  const record = testRecord(n, { ...emptyEntityValues(noteType), title, state: "open", ...values, reminder });
   return { ...record, createdAt: new Date(Date.UTC(2026, 10, n)).toISOString(), updatedAt: new Date(Date.UTC(2026, 10, edited)).toISOString() };
 }
 
@@ -149,7 +168,7 @@ test("each segment has its own empty state, and New Note from Reminders starts o
   fireEvent.click(fromEmpty);
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
   expect(new URLSearchParams(window.location.search).get("reminder")).toBe(dayOf(new Date()));
-  expect((screen.getByLabelText(words.reminder) as HTMLInputElement).value).toBe(dayOf(new Date()));
+  expect(secondLine()?.textContent).toBe(copy.app.notifications.followUpDue.dueToday);
 });
 
 test("New Note sits in the page's toolbar beside search, as on the other list pages, and not in the top bar", async () => {
@@ -181,8 +200,8 @@ test("Done on a one-time Reminder writes Done, says so, and hands focus to the n
 test("Done on a repeating Reminder moves it to its next date and keeps it open", async () => {
   await openNotes("/notes?show=reminders");
   fireEvent.click(within(cardOf("Weekly review")).getByRole("button", { name: words.markDone.label("Weekly review") }));
-  const next = nextReminder(weekly.values.reminder as { at: string; timed: boolean }, { repeat: "weekly", repeatDay: null, weekdays: [] }, dayOf(new Date()), browserTimeZone());
-  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { ...next, state: "open" } }));
+  const next = nextReminder(readReminder(weekly.values.reminder) as Reminder, dayOf(new Date()), browserTimeZone());
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: next, state: "open" } }));
   const toast = toastOf(await screen.findByText(words.markDone.done("Weekly review")));
   await waitFor(() => expect(cardOf("Weekly review").querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("ahead"));
   expect(cardTitles()).toEqual(["Update CV", "Weekly review", "Renew the domain"]);
@@ -191,12 +210,12 @@ test("Done on a repeating Reminder moves it to its next date and keeps it open",
 });
 
 test("Done on a monthly Reminder sends the day of the month it keeps, so a short month does not move it for good", async () => {
-  const monthly = note(6, "Pay rent", { reminder: dayOnly(past(1)), repeat: "monthly", repeatDay: 31 }, 6);
+  const monthly = note(6, "Pay rent", { reminder: dayOnly(past(1)), repeat: "monthly", anchor: 31 }, 6);
   setup([...seeded, monthly]);
   await openNotes("/notes?show=reminders");
   fireEvent.click(within(cardOf("Pay rent")).getByRole("button", { name: words.markDone.label("Pay rent") }));
-  const next = nextReminder(dayOnly(past(1)), { repeat: "monthly", repeatDay: 31, weekdays: [] }, dayOf(new Date()), browserTimeZone());
-  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${monthly.id}`, body: { ...next, state: "open" } }));
+  const next = nextReminder(readReminder(monthly.values.reminder) as Reminder, dayOf(new Date()), browserTimeZone());
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${monthly.id}`, body: { reminder: next, state: "open" } }));
   await screen.findByText(words.markDone.done("Pay rent"));
 });
 
@@ -360,103 +379,114 @@ test("Mark as Not Done in the Done section moves the card back up among the open
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/changes\/.+\/undo$/), expect.objectContaining({ method: "POST" })));
 });
 
-test("a Note's page offers Mark as Done in its header while open and dated, and has no Mentioned In", async () => {
+const reminderBox = () => screen.getAllByRole("combobox", { name: words.reminder }).at(-1) as HTMLElement;
+const secondLine = () => reminderBox().querySelector("[data-slot=picker-detail]");
+const markDone = (title: string) => screen.queryByRole("button", { name: words.markDone.label(title) });
+const timeLabel = copy.fields.dayTime.timeLabel(words.reminder);
+
+async function openReminder(record: EntityRecord) {
+  await openAddress(`/notes/${record.id}`);
+  await screen.findByRole("heading", { level: 1, name: String(record.values.title) });
+  fireEvent.click(reminderBox());
+  return screen.findByRole("dialog", { name: words.reminder });
+}
+
+const closeEditor = () => fireEvent.keyDown(screen.getByRole("dialog", { name: words.reminder }), { key: "Escape" });
+
+test("a Note's page offers Mark as Done beside its Reminder while open and dated, then hands focus to the Reminder; it has no Mentioned In", async () => {
   await openAddress(`/notes/${cv.id}`);
   await screen.findByRole("heading", { level: 1, name: "Update CV" });
-  fireEvent.click(screen.getByRole("button", { name: words.markDone.tooltip }));
+  const done = markDone("Update CV") as HTMLElement;
+  expect(reminderBox().contains(done)).toBe(false);
+  act(() => done.focus());
+  fireEvent.click(done);
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));
-  await waitFor(() => expect(screen.queryByRole("button", { name: words.markDone.tooltip })).toBeNull());
+  await waitFor(() => expect(markDone("Update CV")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(reminderBox()));
   expect(screen.queryByText(copy.records.mentions.title)).toBeNull();
   expect(api.fetch).not.toHaveBeenCalledWith(expect.stringMatching(/^\/api\/mentions/), expect.anything());
 });
 
-const headerWhen = () => document.querySelector("[data-slot=record-facts] [data-slot=note-when]");
-
-test("a Note's header says what its card says beside the date: overdue in the overdue tone, a repeat, and Done once done", async () => {
+test("a Note's Reminder says on its second line what its card says: overdue in the overdue tone, a repeat, and Done once done", async () => {
   await openAddress(`/notes/${cv.id}`);
   await screen.findByRole("heading", { level: 1, name: "Update CV" });
-  await waitFor(() => expect(headerWhen()?.textContent).toBe(copy.app.notifications.followUpDue.overdue(3)));
-  expect(headerWhen()?.getAttribute("data-tone")).toBe("overdue");
-  fireEvent.click(screen.getByRole("button", { name: words.markDone.tooltip }));
-  await waitFor(() => expect(headerWhen()?.textContent).toBe(words.doneMark));
-  expect(headerWhen()?.getAttribute("data-tone")).toBe("done");
+  await waitFor(() => expect(secondLine()?.textContent).toBe(copy.app.notifications.followUpDue.overdue(3)));
+  expect(reminderBox().getAttribute("data-tone")).toBe("overdue");
+  fireEvent.click(markDone("Update CV") as HTMLElement);
+  await waitFor(() => expect(secondLine()?.textContent).toBe(words.doneMark));
+  expect(reminderBox().getAttribute("data-tone")).toBe("done");
 
   await openAddress(`/notes/${weekly.id}`);
   await screen.findByRole("heading", { level: 1, name: "Weekly review" });
-  await waitFor(() => expect(headerWhen()?.textContent).toBe([copy.app.notifications.followUpDue.overdue(1), words.repeats("weekly")].join(copy.common.separator)));
+  await waitFor(() => expect(secondLine()?.textContent).toBe([copy.app.notifications.followUpDue.overdue(1), words.repeats("weekly")].join(copy.common.separator)));
 });
 
-test("a Reminder ahead has no words beside its date unless it repeats, and a Note with no date has none", async () => {
+test("a Reminder ahead has no second line unless it repeats, and a Note with no date reads Add Reminder", async () => {
   await openAddress(`/notes/${domain.id}`);
   await screen.findByRole("heading", { level: 1, name: "Renew the domain" });
-  expect(headerWhen()).toBeNull();
+  expect(secondLine()).toBeNull();
 
   await openAddress(`/notes/${ideas.id}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
-  expect(headerWhen()).toBeNull();
+  expect(reminderBox().textContent).toBe(copy.records.page.addFact(words.reminder));
+  expect(markDone("Ideas")).toBeNull();
 });
 
 test("a new date on a done Note shows it open again at once, as the api writes", async () => {
-  await openAddress(`/notes/${booked.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Book a mock interview" });
-  expect(screen.queryByRole("button", { name: words.markDone.tooltip })).toBeNull();
-  const day = screen.getByLabelText(words.reminder);
-  fireEvent.focus(day);
-  fireEvent.change(day, { target: { value: dayOf(new Date(ahead(5))) } });
-  fireEvent.blur(day);
-  expect(await screen.findByRole("button", { name: words.markDone.tooltip })).toBeDefined();
+  await openReminder(booked);
+  expect(markDone("Book a mock interview")).toBeNull();
+  fireEvent.change(screen.getByLabelText(words.date), { target: { value: dayOf(new Date(ahead(5))) } });
+  closeEditor();
+  expect(await screen.findByRole("button", { name: words.markDone.label("Book a mock interview") })).toBeDefined();
 });
 
 test("a new time on a monthly Reminder that keeps the 31st sends that day with it, so the next month is the 31st again; a new day does not", async () => {
   const at = new Date(ahead(3));
   at.setHours(9, 0, 0, 0);
-  const rent = note(6, "Pay rent", { reminder: { at: at.toISOString(), timed: true }, repeat: "monthly", repeatDay: 31 }, 6);
+  const rent = note(6, "Pay rent", { reminder: { at: at.toISOString(), timed: true }, repeat: "monthly", anchor: 31 }, 6);
   setup([...seeded, rent]);
-  await openAddress(`/notes/${rent.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Pay rent" });
+  await openReminder(rent);
 
-  const time = screen.getByLabelText(copy.fields.dayTime.timeLabel(words.reminder));
-  act(() => time.focus());
-  fireEvent.change(time, { target: { value: "17:30" } });
-  fireEvent.blur(time);
+  fireEvent.change(screen.getByLabelText(timeLabel), { target: { value: "17:30" } });
+  fireEvent.keyDown(screen.getByLabelText(timeLabel), { key: "Enter" });
   const later = new Date(at);
   later.setHours(17, 30);
-  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${rent.id}`, body: { reminder: { at: later.toISOString(), timed: true }, repeatDay: 31 } }]));
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${rent.id}`, body: { reminder: { at: later.toISOString(), timed: true, repeat: "monthly", days: [], anchor: 31 } } }]));
 
-  const day = screen.getByLabelText(words.reminder);
   const next = new Date(later);
   next.setDate(next.getDate() + 1);
-  fireEvent.focus(day);
-  fireEvent.change(day, { target: { value: dayOf(next) } });
-  fireEvent.blur(day);
+  fireEvent.change(screen.getByLabelText(words.date), { target: { value: dayOf(next) } });
+  fireEvent.keyDown(screen.getByLabelText(words.date), { key: "Enter" });
   await waitFor(() => expect(api.writes).toHaveLength(2));
-  expect(api.writes[1]?.body).toHaveProperty("reminder");
-  expect(api.writes[1]?.body).not.toHaveProperty("repeatDay");
+  expect(api.writes[1]?.body).toMatchObject({ reminder: { repeat: "monthly", anchor: null } });
 });
 
-test("a dated Note's page has a labeled Repeat in Details and no State control; a done one reopens from More", async () => {
-  await openAddress(`/notes/${booked.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Book a mock interview" });
-  expect(screen.getByRole("radiogroup", { name: words.repeat })).toBeDefined();
-  expect(screen.getByText(words.repeat, { selector: "label span" })).toBeDefined();
+test("a Note's Repeat lives in its Reminder, not in Details, beside no State control; a done one reopens from More", async () => {
+  await openReminder(booked);
+  expect(within(screen.getByRole("dialog", { name: words.reminder })).getByRole("radiogroup", { name: words.repeat })).toBeDefined();
+  closeEditor();
   expect(screen.queryByRole("radiogroup", { name: words.state })).toBeNull();
-  expect(screen.queryByText(copy.common.components.record.noFields)).toBeNull();
+  expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
 
   fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
   fireEvent.click(await screen.findByRole("menuitem", { name: words.markNotDone.label }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${booked.id}`, body: { state: "open" } }));
-  expect(await screen.findByRole("button", { name: words.markDone.tooltip })).toBeDefined();
+  expect(await screen.findByRole("button", { name: words.markDone.label("Book a mock interview") })).toBeDefined();
 });
 
-test("a Note's Color is a row in its Details that opens the Colors, a pick is one write, and the page's More has no Color", async () => {
+test("a Note's Color sits under its text box beside the stamp, a pick is one write, and neither Details nor More has a Color", async () => {
   await openAddress(`/notes/${ideas.id}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
   const row = screen.getByRole("combobox", { name: words.color });
-  expect(row.textContent).toBe(copy.common.none);
+  const foot = row.closest("[data-slot=record-foot]");
+  expect(foot?.querySelector("[data-slot=note-edited]")).not.toBeNull();
+  expect(foot?.previousElementSibling?.querySelector("[data-slot=rich-text-frame]")).not.toBeNull();
+  expect(row.textContent).toBe(copy.optionLists.colors.none);
   fireEvent.click(row);
   fireEvent.click(await within(await screen.findByRole("dialog", { name: copy.optionLists.colors.choose })).findByRole("radio", { name: red.name }));
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${ideas.id}`, body: { color: red.id } }]));
   await waitFor(() => expect(screen.getByRole("combobox", { name: words.color }).textContent).toBe(red.name));
+  expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
 
   fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
   await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) });
@@ -471,40 +501,34 @@ test("a colored Note's text box on its page is tinted by its color, as its card 
   expect(frame.style.getPropertyValue("--option-color")).toBe(red.color);
 });
 
-test("a Note with no date offers Add Reminder in place of a bare date box, and its Details holds only Color", async () => {
-  await openAddress(`/notes/${ideas.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Ideas" });
-  expect(screen.queryByLabelText(words.reminder)).toBeNull();
-  expect(screen.getByText(copy.records.page.detailsTitle)).toBeDefined();
-  expect(screen.queryByRole("radiogroup", { name: words.repeat })).toBeNull();
-  expect(screen.queryByRole("toolbar", { name: words.weekdays })).toBeNull();
-  expect(screen.getByRole("combobox", { name: words.color })).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: copy.records.page.addFact(words.reminder) }));
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(words.reminder)));
-});
-
-test("a weekly Reminder's Details shows the seven days under Repeat, its date's own day pressed until days are chosen; a pick is one write and does not move the date", async () => {
-  await openAddress(`/notes/${weekly.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Weekly review" });
-  const days = within(screen.getByRole("toolbar", { name: words.weekdays })).getAllByRole("button");
+test("a weekly Reminder's days sit under Repeat, its date's own day pressed until days are chosen; a pick is one write of the whole Reminder", async () => {
+  await openReminder(weekly);
+  const days = within(screen.getByRole("toolbar", { name: words.days })).getAllByRole("button");
   expect(days.map((day) => day.getAttribute("aria-label"))).toEqual([0, 1, 2, 3, 4, 5, 6].map((day) => formatWeekdayOf(day, "long")));
   const own = new Date(past(1)).getDay();
   expect(days.map((day) => day.getAttribute("aria-pressed") === "true")).toEqual(days.map((_, index) => index === own));
 
   const other = (own + 2) % 7;
+  const chosen = [own, other].toSorted((a, b) => a - b);
   fireEvent.click(days[other] as HTMLElement);
-  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { weekdays: [own, other].toSorted((a, b) => a - b) } }]));
-  await waitFor(() => expect(headerWhen()?.textContent).toContain(repeatWords("weekly", [own, other].toSorted((a, b) => a - b))));
+  await waitFor(() =>
+    expect(api.writes).toEqual([
+      { method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: { at: dayTimeAt(weekly.values.reminder), timed: false, repeat: "weekly", days: chosen, anchor: null } } },
+    ]),
+  );
+  await waitFor(() => expect(secondLine()?.textContent).toContain(repeatWords("weekly", chosen)));
 });
 
-test("pressing the only chosen day sends nothing, and days show only while Repeat is Weekly", async () => {
-  await openAddress(`/notes/${weekly.id}`);
-  await screen.findByRole("heading", { level: 1, name: "Weekly review" });
+test("pressing the only chosen day sends nothing, and the days wait while Repeat is not Weekly, all on for Daily", async () => {
+  await openReminder(weekly);
   const own = new Date(past(1)).getDay();
-  fireEvent.click(within(screen.getByRole("toolbar", { name: words.weekdays })).getAllByRole("button")[own] as HTMLElement);
+  const days = () => within(screen.getByRole("toolbar", { name: words.days })).getAllByRole("button");
+  fireEvent.click(days()[own] as HTMLElement);
   fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }));
-  await waitFor(() => expect(screen.queryByRole("toolbar", { name: words.weekdays })).toBeNull());
-  expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { repeat: "daily" } }]);
+  await waitFor(() => expect(days().every((day) => day.hasAttribute("disabled") && day.getAttribute("aria-pressed") === "true")).toBe(true));
+  expect(api.writes).toEqual([
+    { method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: { at: dayTimeAt(weekly.values.reminder), timed: false, repeat: "daily", days: [], anchor: null } } },
+  ]);
 });
 
 test("a Note's page says when it was edited, with the exact time and when it was made in its tooltip; New has none", async () => {

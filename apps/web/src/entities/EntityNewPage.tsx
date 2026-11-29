@@ -14,6 +14,7 @@ import {
   linkRuleErrors,
   initialOption,
   parseEntityValues,
+  reminderOf,
   type ResolvedEntityType,
   startingValue,
 } from "@nextrole/shared";
@@ -187,7 +188,7 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
   for (const field of type.fields) {
     const value = search[field.key];
     if (field.kind === "checkbox" && typeof value === "boolean") values[field.key] = value;
-    if (field.kind === "dayTime" && isCalendarDay(value)) values[field.key] = { at: placed(value, null), timed: false };
+    if (field.kind === "reminder" && isCalendarDay(value)) values[field.key] = reminderOf({ at: placed(value, null), timed: false }, "never");
   }
   named.forEach(({ field, type: target }, index) => {
     const record = records[index]?.data;

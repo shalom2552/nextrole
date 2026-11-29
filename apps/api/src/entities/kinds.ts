@@ -5,6 +5,8 @@ import {
   type DayTime,
   type FollowUp,
   fixedListOf,
+  type Reminder,
+  repeats,
   isStoredField,
   type RichText,
   type Salary,
@@ -58,6 +60,8 @@ const salaryKeys = (field: FieldDefinition) => ({ amount: `${field.key}Amount`, 
 const dayTimeKeys = (field: FieldDefinition) => ({ at: `${field.key}At`, timed: `${field.key}Timed` });
 
 const followUpKeys = (field: FieldDefinition) => ({ ...dayTimeKeys(field), note: `${field.key}Note` });
+
+const reminderKeys = (field: FieldDefinition) => ({ ...dayTimeKeys(field), repeat: `${field.key}Repeat`, days: `${field.key}Days`, anchor: `${field.key}Anchor` });
 
 const dayTimeColumns = (field: FieldDefinition) => ({
   [dayTimeKeys(field).at]: timestamp(`${snakeCase(field.key)}_at`, { withTimezone: true, mode: "date" }),
@@ -208,15 +212,34 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
       ];
     },
   },
-  dayTime: {
-    columns: dayTimeColumns,
-    write: (field, value) => writeDayTime(field, value as DayTime | null),
-    read: readDayTimeRow,
+  reminder: {
+    columns: (field) => ({
+      ...dayTimeColumns(field),
+      [reminderKeys(field).repeat]: text(`${snakeCase(field.key)}_repeat`),
+      [reminderKeys(field).days]: smallint(`${snakeCase(field.key)}_days`).array().notNull().default(sql`'{}'`),
+      [reminderKeys(field).anchor]: smallint(`${snakeCase(field.key)}_anchor`),
+    }),
+    write: (field, value) => {
+      const reminder = value as Reminder | null;
+      const keys = reminderKeys(field);
+      return { ...writeDayTime(field, reminder), [keys.repeat]: reminder?.repeat ?? null, [keys.days]: reminder?.days ?? [], [keys.anchor]: reminder?.anchor ?? null };
+    },
+    read: (field, row) => {
+      const when = readDayTimeRow(field, row);
+      const keys = reminderKeys(field);
+      return when && { ...when, repeat: row[keys.repeat], days: row[keys.days], anchor: row[keys.anchor] ?? null };
+    },
     match: null,
     checks: (field, tableName, columns) => {
-      const keys = dayTimeKeys(field);
-      const [at, timed] = [columns[keys.at], columns[keys.timed]] as PgColumn[];
-      return [check(`${tableName}_${snakeCase(field.key)}_date`, sql`(${at} IS NULL) = (${timed} IS NULL)`)];
+      const keys = reminderKeys(field);
+      const [at, timed, repeat, days, anchor] = [keys.at, keys.timed, keys.repeat, keys.days, keys.anchor].map((key) => columns[key]) as [PgColumn, PgColumn, PgColumn, PgColumn, PgColumn];
+      const name = `${tableName}_${snakeCase(field.key)}`;
+      return [
+        check(`${name}_date`, sql`CASE WHEN ${at} IS NULL THEN ${timed} IS NULL AND ${repeat} IS NULL AND ${anchor} IS NULL AND cardinality(${days}) = 0 ELSE ${timed} IS NOT NULL AND ${repeat} IS NOT NULL END`),
+        oneOf(tableName, repeat, repeats.values.map((entry) => entry.value)),
+        check(`${name}_days_known`, sql`${days} <@ '{0,1,2,3,4,5,6}'::smallint[] AND (${repeat} = 'weekly' OR cardinality(${days}) = 0)`),
+        check(`${name}_anchor_known`, sql`${anchor} IS NULL OR (${repeat} = 'monthly' AND ${anchor} BETWEEN 1 AND 31)`),
+      ];
     },
   },
   fixedOption: {
@@ -232,15 +255,6 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
         columns[field.key] as PgColumn,
         fixedListOf(field.fixedList).values.map((entry) => entry.value),
       ),
-    ],
-  },
-  weekdays: {
-    columns: (field) => ({ [field.key]: smallint(snakeCase(field.key)).array().notNull().default(sql`'{}'`) }),
-    write: asIs.write,
-    read: (field, row) => row[field.key] ?? [],
-    match: null,
-    checks: (field, tableName, columns) => [
-      check(`${tableName}_${snakeCase(field.key)}_known`, sql`${columns[field.key] as PgColumn} <@ '{0,1,2,3,4,5,6}'::smallint[]`),
     ],
   },
 };

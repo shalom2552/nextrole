@@ -36,13 +36,13 @@ const choices = async (query = ""): Promise<NoteChoices> => {
 
 test("choices are the newest edited Notes first, each with its title, a short preview and its reminder", async () => {
   const older = await create({ title: "Salary research", body: doc("", "  Berlin pays 85K.  ", "", "Remote pays more.") });
-  const dated = await create({ title: "Renew domain", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false }, repeat: "monthly" });
+  const dated = await create({ title: "Renew domain", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false, repeat: "monthly" } });
   expect((await inject("PATCH", `/api/entities/notes/${older.id}`, { title: "Salary notes" })).statusCode).toBe(200);
 
   expect(await choices()).toEqual({
     notes: [
-      { id: older.id, title: "Salary notes", preview: "Berlin pays 85K.\nRemote pays more.", reminder: null, repeat: "never", state: "open", color: null },
-      { id: dated.id, title: "Renew domain", preview: "", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false }, repeat: "monthly", state: "open", color: null },
+      { id: older.id, title: "Salary notes", preview: "Berlin pays 85K.\nRemote pays more.", reminder: null, state: "open", color: null },
+      { id: dated.id, title: "Renew domain", preview: "", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false, repeat: "monthly", days: [], anchor: null }, state: "open", color: null },
     ],
     total: 2,
   });

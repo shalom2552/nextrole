@@ -9,8 +9,8 @@ import {
   notePreviewOf,
   noteType,
   readNoteColor,
+  readReminder,
   type ReminderState,
-  type Repeat,
 } from "@nextrole/shared";
 import { desc, ilike, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
@@ -46,7 +46,9 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
           text: sql<string | null>`left(${text}, ${readAhead})`,
           at: reminderAt,
           timed: notes.reminderTimed as PgColumn,
-          repeat: notes.repeat as PgColumn,
+          repeat: notes.reminderRepeat as PgColumn,
+          days: notes.reminderDays as PgColumn,
+          anchor: notes.reminderAnchor as PgColumn,
           state: notes.state as PgColumn,
           color: notes.color as PgColumn,
           total: sql<number>`count(*) over ()`.mapWith(Number),
@@ -61,8 +63,7 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
             id: row.id as string,
             title: row.title as string,
             preview: notePreviewOf(row.text ?? ""),
-            reminder: row.at instanceof Date ? { at: row.at.toISOString(), timed: row.timed === true } : null,
-            repeat: row.repeat as Repeat,
+            reminder: row.at instanceof Date ? readReminder({ at: row.at.toISOString(), timed: row.timed === true, repeat: row.repeat, days: row.days, anchor: row.anchor }) : null,
             state: row.state as ReminderState,
             color: readNoteColor(row.color),
           }),

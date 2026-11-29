@@ -1,11 +1,12 @@
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import { copy } from "../copy/index.js";
-import { fixedListOf, fixedValueOf } from "../fixed-lists.js";
+import { fixedListOf, fixedValueOf, repeats } from "../fixed-lists.js";
 import { isUuid } from "../ids.js";
 import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../parse.js";
 import { parseRichText } from "../rich-text/rich-text.js";
 import type { DayTime } from "./day-time.js";
 import type { FollowUp } from "./follow-up.js";
+import { isMonthDay, isRepeat, isWeekday, type Reminder, reminderOf } from "./reminder.js";
 import { parseSalary } from "./salary.js";
 
 export const emptyValues: readonly unknown[] = [null, "", false, []];
@@ -15,8 +16,6 @@ export function isEmptyValue(value: unknown): boolean {
 }
 
 export const fieldTextLimits = { text: 500, longText: 20000, richText: 50000, url: 2000, email: 254, phone: 40 } as const;
-
-const isWeekday = (day: unknown): day is number => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6;
 
 function isBlank(input: unknown): boolean {
   return input === undefined || input === null || (typeof input === "string" && cleanText(input) === "");
@@ -75,7 +74,7 @@ function instant(value: string): string | null {
 }
 
 const followUpKeys = new Set(["at", "timed", "note"]);
-const dayTimeKeys = new Set(["at", "timed"]);
+const reminderKeys = new Set(["at", "timed", "repeat", "days", "anchor"]);
 
 const hasOnly = (input: Record<string, unknown>, keys: ReadonlySet<string>) => Object.keys(input).every((key) => keys.has(key));
 
@@ -87,10 +86,26 @@ function parseWhen(label: string, input: Record<string, unknown>): ParseResult<D
   return at === null ? fail(copy.fields.value.dateTime(label)) : ok({ at, timed });
 }
 
-function parseDayTime(label: string, input: unknown): ParseResult<DayTime | null> {
+function parseDays(label: string, input: unknown): ParseResult<readonly number[]> {
+  const days = input ?? [];
+  if (!Array.isArray(days) || !days.every(isWeekday)) return fail(copy.fields.value.weekdayList(label));
+  return new Set(days).size === days.length ? ok(days) : fail(copy.fields.value.weekdayTwice(label));
+}
+
+function parseReminder(label: string, input: unknown): ParseResult<Reminder | null> {
+  const words = copy.fields.reminder;
   if (input === undefined || input === null) return ok(null);
-  if (!isRecord(input) || !hasOnly(input, dayTimeKeys)) return fail(copy.fields.dayTime.shape(label));
-  return parseWhen(label, input);
+  if (!isRecord(input) || !hasOnly(input, reminderKeys)) return fail(words.shape(label));
+  const when = parseWhen(label, input);
+  if (!when.ok) return when;
+  const repeat = input.repeat ?? "never";
+  if (!isRepeat(repeat)) return fail(copy.fields.value.fixedChoice(words.repeatLabel(label), repeats.values.map((entry) => entry.label)));
+  const days = parseDays(words.daysLabel(label), input.days);
+  if (!days.ok) return days;
+  const anchor = input.anchor ?? null;
+  if (anchor !== null && !isMonthDay(anchor)) return fail(copy.fields.value.between(words.anchorLabel(label), 1, 31));
+  if (when.value === null) return repeat === "never" && days.value.length === 0 && anchor === null ? ok(null) : fail(words.needsDate(label));
+  return ok(reminderOf(when.value, repeat, days.value, anchor));
 }
 
 function parseFollowUp(label: string, input: unknown): ParseResult<FollowUp | null> {
@@ -167,18 +182,12 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
   },
   salary: (field, input) => parseSalary(field.label, input),
   followUp: (field, input) => parseFollowUp(field.label, input),
-  dayTime: (field, input) => parseDayTime(field.label, input),
+  reminder: (field, input) => parseReminder(field.label, input),
   fixedOption: (field, input) => {
     if (isBlank(input)) return ok(null);
     const list = fixedListOf(field.fixedList);
     const known = fixedValueOf(list, input);
     return known ? ok(known.value) : fail(copy.fields.value.fixedChoice(field.label, list.values.map((entry) => entry.label)));
-  },
-  weekdays: (field, input) => {
-    if (input === undefined || input === null) return ok([]);
-    if (!Array.isArray(input) || !input.every(isWeekday)) return fail(copy.fields.value.weekdayList(field.label));
-    if (new Set(input).size !== input.length) return fail(copy.fields.value.weekdayTwice(field.label));
-    return ok(input.toSorted((a, b) => a - b));
   },
 };
 

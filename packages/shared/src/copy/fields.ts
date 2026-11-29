@@ -31,9 +31,8 @@ export const fields = {
     relation: record.title.many,
     salary: "Salary",
     followUp: "Date and Note",
-    dayTime: "Date and Time",
+    reminder: "Date, Time, and Repeat",
     richText: "Rich Text",
-    weekdays: "Days of the Week",
   },
   settings,
   settingDescriptions: {
@@ -98,10 +97,17 @@ export const fields = {
   },
 
   dayTime: {
-    shape: (label: string) => `${label} must be a date, with an optional time.`,
     timedOnOff: (label: string) => `${label} must say whether it has a time.`,
     timeNeedsDate: (label: string) => `${label} needs a date for its time.`,
     timeLabel: (label: string) => `${label} Time`,
+  },
+
+  reminder: {
+    shape: (label: string) => `${label} must be a date, with an optional time and repeat.`,
+    needsDate: (label: string) => `${label} needs a date for its repeat.`,
+    repeatLabel: (label: string) => `${label} Repeat`,
+    daysLabel: (label: string) => `${label} Days`,
+    anchorLabel: (label: string) => `${label} Day of the Month`,
   },
 
   followUp: {

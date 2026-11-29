@@ -1,5 +1,5 @@
 {
-  "id": "aa45197a-871c-4eab-b006-a3e48c64e53b",
+  "id": "ea738404-a3bc-4e42-9793-c1f57827608c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2177,30 +2177,30 @@
           "primaryKey": false,
           "notNull": false
         },
-        "repeat": {
-          "name": "repeat",
+        "reminder_repeat": {
+          "name": "reminder_repeat",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
-        "weekdays": {
-          "name": "weekdays",
+        "reminder_days": {
+          "name": "reminder_days",
           "type": "smallint[]",
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'"
+        },
+        "reminder_anchor": {
+          "name": "reminder_anchor",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
         },
         "state": {
           "name": "state",
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "repeat_day": {
-          "name": "repeat_day",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
         },
         "pinned": {
           "name": "pinned",
@@ -2254,15 +2254,19 @@
       "checkConstraints": {
         "notes_reminder_date": {
           "name": "notes_reminder_date",
-          "value": "(\"notes\".\"reminder_at\" IS NULL) = (\"notes\".\"reminder_timed\" IS NULL)"
+          "value": "CASE WHEN \"notes\".\"reminder_at\" IS NULL THEN \"notes\".\"reminder_timed\" IS NULL AND \"notes\".\"reminder_repeat\" IS NULL AND \"notes\".\"reminder_anchor\" IS NULL AND cardinality(\"notes\".\"reminder_days\") = 0 ELSE \"notes\".\"reminder_timed\" IS NOT NULL AND \"notes\".\"reminder_repeat\" IS NOT NULL END"
         },
-        "notes_repeat_known": {
-          "name": "notes_repeat_known",
-          "value": "\"notes\".\"repeat\" IN ('never', 'daily', 'weekly', 'monthly')"
+        "notes_reminder_repeat_known": {
+          "name": "notes_reminder_repeat_known",
+          "value": "\"notes\".\"reminder_repeat\" IN ('never', 'daily', 'weekly', 'monthly')"
         },
-        "notes_weekdays_known": {
-          "name": "notes_weekdays_known",
-          "value": "\"notes\".\"weekdays\" <@ '{0,1,2,3,4,5,6}'::smallint[]"
+        "notes_reminder_days_known": {
+          "name": "notes_reminder_days_known",
+          "value": "\"notes\".\"reminder_days\" <@ '{0,1,2,3,4,5,6}'::smallint[] AND (\"notes\".\"reminder_repeat\" = 'weekly' OR cardinality(\"notes\".\"reminder_days\") = 0)"
+        },
+        "notes_reminder_anchor_known": {
+          "name": "notes_reminder_anchor_known",
+          "value": "\"notes\".\"reminder_anchor\" IS NULL OR (\"notes\".\"reminder_repeat\" = 'monthly' AND \"notes\".\"reminder_anchor\" BETWEEN 1 AND 31)"
         },
         "notes_state_known": {
           "name": "notes_state_known",

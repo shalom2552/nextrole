@@ -98,7 +98,7 @@ test("Enter in an inline field saves it, as it does for an input", async () => {
 });
 
 test("a value cut off at its end shows in full on hover, one that fits shows no tip", () => {
-  render(<LineInput aria-label="Name" value="A very long name" readOnly />);
+  render(<LineInput aria-label="Name" value="A very long name" readOnly style={{ whiteSpace: "nowrap" }} />);
   const field = box();
   Object.defineProperty(field, "clientWidth", { configurable: true, value: 100 });
   Object.defineProperty(field, "scrollWidth", { configurable: true, value: 240 });
@@ -126,7 +126,7 @@ test("a value cut by less than the box's end padding still shows in full on hove
       }
     },
   );
-  render(<LineInput aria-label="Name" value="A long name" readOnly style={{ paddingLeft: "10px", paddingRight: "10px" }} />);
+  render(<LineInput aria-label="Name" value="A long name" readOnly style={{ whiteSpace: "nowrap", paddingLeft: "10px", paddingRight: "10px" }} />);
   const field = box();
   Object.defineProperty(field, "clientWidth", { configurable: true, value: 100 });
   Object.defineProperty(field, "scrollWidth", { configurable: true, value: 100 });
@@ -134,4 +134,17 @@ test("a value cut by less than the box's end padding still shows in full on hove
   vi.unstubAllGlobals();
 
   expect(field.title).toBe("A long name");
+});
+
+test("a wrapping value cut below its last shown line shows in full on hover; one that fits shows no tip", () => {
+  render(<LineInput aria-label="Name" value="A name long enough to wrap past three lines" readOnly style={{ whiteSpace: "pre-wrap" }} />);
+  const field = box();
+  Object.defineProperty(field, "clientHeight", { configurable: true, value: 87 });
+  Object.defineProperty(field, "scrollHeight", { configurable: true, value: 145 });
+  fireEvent.pointerEnter(field);
+  expect(field.title).toBe("A name long enough to wrap past three lines");
+  Object.defineProperty(field, "scrollHeight", { configurable: true, value: 87 });
+  Object.defineProperty(field, "scrollWidth", { configurable: true, value: 900 });
+  fireEvent.pointerEnter(field);
+  expect(field.title).toBe("");
 });

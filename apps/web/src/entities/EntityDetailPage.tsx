@@ -27,7 +27,7 @@ interface EntityDetailPageProps {
   type: EntityType;
   icon: LucideIcon;
   action?: Related;
-  factsAfter?: Related;
+  stamp?: Related;
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
@@ -36,7 +36,7 @@ interface EntityDetailPageProps {
 
 const noMenu = (): readonly Action[] => [];
 
-export function EntityDetailPage({ type: builtIn, icon, action, factsAfter, cards, related, controls, useMenu }: EntityDetailPageProps) {
+export function EntityDetailPage({ type: builtIn, icon, action, stamp, cards, related, controls, useMenu }: EntityDetailPageProps) {
   const { type, fields } = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
   const query = useEntity(type, id);
@@ -67,7 +67,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, factsAfter, card
       identity={identity}
       current={current}
       action={action}
-      factsAfter={factsAfter}
+      stamp={stamp}
       cards={cards}
       related={related}
       controls={controls}
@@ -100,14 +100,14 @@ interface RecordPageProps {
   identity: RecordIdentity;
   current: boolean;
   action?: Related;
-  factsAfter?: Related;
+  stamp?: Related;
   cards?: Related;
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
   useMenu: (record: EntityRecord) => readonly Action[];
 }
 
-function RecordPage({ type, icon, record, identity: { title, oneLine }, current, action, factsAfter, cards, related, controls, useMenu }: RecordPageProps) {
+function RecordPage({ type, icon, record, identity: { title, oneLine }, current, action, stamp, cards, related, controls, useMenu }: RecordPageProps) {
   const own = useMenu(record);
   const remove = useDeleteEntityAction(type, record, oneLine);
   const duplicate = useDuplicateEntityAction(type, record, oneLine);
@@ -123,7 +123,7 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       menu={[...own, ...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
       fieldsPath={fieldsPagePath(type.slug)}
       headerAction={action?.(record)}
-      factsAfter={factsAfter?.(record)}
+      stamp={stamp?.(record)}
       onSave={save}
       errors={errors}
       recordId={record.id}

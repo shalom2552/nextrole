@@ -76,7 +76,7 @@ export function dayTimeText(value: unknown, today?: string): string | null {
   return when && dayTimeWhen(when, today);
 }
 
-export function DayTimeCell({ value }: FieldCellProps<"dayTime">) {
+export function ReminderCell({ value }: FieldCellProps<"reminder">) {
   const shown = dayTimeText(value);
   return shown && <span title={shown}>{shown}</span>;
 }
