@@ -30,13 +30,13 @@ afterEach(() => {
   resetPage();
 });
 
-test("with Details beside the page, a New Note with no custom fields has no Details either side of dating it, so dating it moves nothing; Color sits under the text", async () => {
+test("with Details beside the page, a New Note with no custom fields has no Details either side of dating it, so dating it moves nothing; Color is in the facts row", async () => {
   panelBeside();
   await openAddress("/notes/new");
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
 
   expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
-  expect(screen.getByRole("combobox", { name: words.color }).closest("[data-slot=record-foot]")).not.toBeNull();
+  expect(screen.getByRole("combobox", { name: words.color }).closest("[data-slot=record-facts]")).not.toBeNull();
 
   await pickDay();
   fireEvent.keyDown(screen.getByRole("dialog", { name: words.reminder }), { key: "Escape" });

@@ -337,7 +337,6 @@
     --spacing-record-name: calc(var(--text-record-title) * var(--text-record-title--line-height) + 2 * var(--spacing-hairline));
     --spacing-record-name-max: calc(3 * var(--text-record-title) * var(--text-record-title--line-height) + 2 * var(--spacing-hairline));
     --spacing-reminder: calc(var(--text-body--line-height) + var(--text-caption--line-height) + 0.25rem);
-    --spacing-record-foot: var(--spacing-control);
     --spacing-tile: 3rem;
     --spacing-tile-gap: 0.875rem;
     --spacing-header-action: 1rem;
@@ -555,7 +554,6 @@
         --spacing-property-label: 6.25rem;
         --spacing-fact-row-gap: calc((var(--spacing-button-hit) - var(--spacing-choice)) / 2 + var(--spacing-buttons));
         --spacing-reminder: var(--spacing-button-hit);
-        --spacing-record-foot: var(--spacing-button-hit);
         --spacing-option-name-min: 4.5rem;
         --spacing-setting-row: 3.25rem;
         --spacing-setting-label: 6rem;
@@ -944,11 +942,11 @@
     [data-slot="record-properties"] {
         --spacing-property: var(--spacing-button-hit);
     }
-    :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="record-foot"], [data-slot="option-row"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a),
+    :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="option-row"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a),
     [data-slot="reminder"] > [data-slot="mark-done"] {
         position: relative;
     }
-    :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="record-foot"], [data-slot="option-row"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a, [data-slot="checkbox"])::after,
+    :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="option-row"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a, [data-slot="checkbox"])::after,
     [data-slot="reminder"] > [data-slot="mark-done"]::after {
         content: "";
         position: absolute;
@@ -1717,7 +1715,8 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     display: contents;
 }
 [data-slot="record-facts"] [data-slot="reminder"] {
-    flex: 1 1 100%;
+    flex: 1 1 0;
+    min-width: 0;
     height: var(--spacing-reminder);
 }
 [data-slot="record-facts"] [data-slot="reminder"] > [data-slot="option-picker-trigger"] {
@@ -1726,6 +1725,27 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     max-width: none;
     height: 100%;
     margin-right: 0;
+}
+[data-slot="record-facts"] [data-slot="option-picker-trigger"][data-palette] {
+    flex: none;
+    align-self: center;
+    justify-content: center;
+    width: var(--spacing-control);
+    height: var(--spacing-control);
+    padding: 0;
+    margin: 0;
+}
+[data-slot="record-facts"] [data-slot="option-picker-trigger"][data-palette] > span > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+[data-slot="record-facts"] [data-slot="option-picker-trigger"][data-palette] :is([data-slot="color-dot"], [data-slot="no-color"]) {
+    width: var(--spacing-icon);
+    height: var(--spacing-icon);
 }
 [data-slot="reminder"] [data-slot="option-picker-trigger"] > span {
     gap: var(--spacing-icon-label);
@@ -1745,9 +1765,6 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     [data-slot="reminder-fields"] [data-slot="date-input"] > input {
         height: var(--spacing-button-hit);
     }
-}
-[data-slot="record-foot"] [data-slot="inline-field"] [data-slot="option-picker-trigger"] {
-    max-width: none;
 }
 [data-slot="record-name"] :is([data-slot="line-input"]:not(:focus), [data-slot="record-name-text"]) {
     max-height: calc(var(--spacing-record-name-max) + 2 * var(--spacing-picker-item-y));

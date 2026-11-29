@@ -15,7 +15,6 @@ interface RecordLayoutProps {
   menu?: ReactNode;
   switches?: ReactNode;
   notes?: ReactNode;
-  foot?: ReactNode;
   children?: ReactNode;
 }
 
@@ -47,7 +46,7 @@ function useNameCut() {
   return ref;
 }
 
-export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, foot, children }: RecordLayoutProps) {
+export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, children }: RecordLayoutProps) {
   const nameRef = useNameCut();
   const actions = (action || menu) && (
     <ActionRow className="col-start-3 row-start-1 h-(--record-cell) min-h-0 items-start @max-xl/record-main:contents">
@@ -97,14 +96,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
         )}
         {switches && actions}
       </div>
-      {foot ? (
-        <div data-slot="record-notes" className="flex min-w-0 flex-col gap-label">
-          {notes}
-          {foot}
-        </div>
-      ) : (
-        notes
-      )}
+      {notes}
       {children}
     </div>
   );
@@ -125,27 +117,6 @@ export function RecordFact({ label, htmlFor, typed = false, wide = false, childr
         {label}
       </label>
       {children}
-    </div>
-  );
-}
-
-interface RecordFootProps {
-  label: string;
-  htmlFor?: string;
-  end?: ReactNode;
-  children: ReactNode;
-}
-
-export function RecordFoot({ label, htmlFor, end, children }: RecordFootProps) {
-  return (
-    <div data-slot="record-foot" className="flex h-record-foot min-w-0 items-center justify-between gap-buttons">
-      <div data-slot="record-foot-start" className="flex min-w-0 shrink-0 items-center">
-        <label htmlFor={htmlFor} className="sr-only">
-          {label}
-        </label>
-        {children}
-      </div>
-      {end && <div data-slot="record-foot-end" className="flex min-w-0 items-center">{end}</div>}
     </div>
   );
 }

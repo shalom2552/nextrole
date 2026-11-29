@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type" | "title"> & {
+type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type"> & {
   text: string | undefined;
   placeholder: string;
   loading?: boolean;
@@ -12,7 +12,7 @@ type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type" | "
   detail?: { text: string; className?: string };
 };
 
-export function PickerTrigger({ text, placeholder, loading = false, leading, display, detail, className, ...props }: PickerTriggerProps) {
+export function PickerTrigger({ text, placeholder, loading = false, leading, display, detail, title, className, ...props }: PickerTriggerProps) {
   const shown = (
     <span data-placeholder={!text || undefined} className={cn("min-w-0 truncate", !text && "text-faint")}>
       {text ? (display ?? text) : placeholder}
@@ -24,7 +24,7 @@ export function PickerTrigger({ text, placeholder, loading = false, leading, dis
       type="button"
       data-slot="option-picker-trigger"
       data-detail={detail ? "" : undefined}
-      title={[text, detail?.text].filter(Boolean).join("\n") || undefined}
+      title={title ?? ([text, detail?.text].filter(Boolean).join("\n") || undefined)}
       aria-busy={loading || undefined}
       className={cn(
         "flex h-control w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-ring",

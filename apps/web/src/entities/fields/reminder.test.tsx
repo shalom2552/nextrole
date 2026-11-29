@@ -53,9 +53,10 @@ const date = () => screen.getByLabelText(words.date) as HTMLInputElement;
 const time = () => screen.getByLabelText(timeLabel) as HTMLInputElement;
 const repeat = (name: string) => screen.getByRole("radio", { name });
 const dayToggle = (day: number) => screen.getByRole("button", { name: formatWeekdayOf(day, "long") });
+const noDays = () => expect(screen.queryByRole("toolbar", { name: words.days })).toBeNull();
 const remove = () => screen.getByRole("button", { name: words.removeReminder });
 
-test("an empty one is Add Reminder; its editor has every control, the ones that need a date disabled", async () => {
+test("an empty one is Add Reminder; its editor has date, time and Repeat, the ones that need a date disabled, and no days", async () => {
   renderReminder(null);
   expect(box().textContent).toContain(copy.records.page.addFact(field.label));
 
@@ -64,7 +65,7 @@ test("an empty one is Add Reminder; its editor has every control, the ones that 
   expect(date().value).toBe("");
   expect(time().disabled).toBe(true);
   expect(repeat(copy.optionLists.fixed.repeats.never).hasAttribute("disabled")).toBe(true);
-  expect(dayToggle(1).hasAttribute("disabled")).toBe(true);
+  noDays();
   expect((remove() as HTMLButtonElement).disabled).toBe(true);
   expect(screen.queryByRole("button", { name: words.markDone.label("Pay rent") })).toBeNull();
 });
@@ -80,15 +81,14 @@ test("a day typed saves a one-time Reminder when the editor closes, and the box 
   expect(box().textContent).toContain(formatInstantDay(dec3).replace(/, \d{4}$/, ""));
 });
 
-test("Weekly saves at once, a day toggle saves the days, and the days wait for Weekly; Daily shows every day on", async () => {
+test("Weekly saves at once and brings the days, a day toggle saves them, and another Repeat takes the days away", async () => {
   const onSave = renderReminder(once(dec3));
   openEditor();
   await screen.findByRole("dialog", { name: field.label });
-  expect(dayToggle(1).hasAttribute("disabled")).toBe(true);
+  noDays();
 
   fireEvent.click(repeat(copy.optionLists.fixed.repeats.weekly));
   await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, { ...once(dec3), repeat: "weekly" }));
-  expect(dayToggle(1).hasAttribute("disabled")).toBe(false);
   expect(dayToggle(new Date(dec3).getDay()).getAttribute("aria-pressed")).toBe("true");
 
   fireEvent.click(dayToggle(5));
@@ -96,8 +96,7 @@ test("Weekly saves at once, a day toggle saves the days, and the days wait for W
 
   fireEvent.click(repeat(copy.optionLists.fixed.repeats.daily));
   await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, { ...once(dec3), repeat: "daily" }));
-  for (let day = 0; day < 7; day++) expect(dayToggle(day).getAttribute("aria-pressed")).toBe("true");
-  expect(dayToggle(1).hasAttribute("disabled")).toBe(true);
+  noDays();
 });
 
 test("a new time keeps the repeat, and Clear Time takes it back to the day", async () => {

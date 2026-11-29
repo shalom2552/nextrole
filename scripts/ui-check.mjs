@@ -307,13 +307,11 @@ function measure() {
     probe.remove();
     return px;
   };
-  for (const [selector, token, what] of [["[data-slot=reminder]", "--spacing-reminder", "Reminder row"], ["[data-slot=record-foot]", "--spacing-record-foot", "foot row"]]) {
-    for (const row of document.querySelectorAll(selector)) {
-      if (!visible(row) || !row.closest("[data-slot=record-header], [data-slot=record-notes]")) continue;
-      const height = row.getBoundingClientRect().height;
-      const fixed = tokenPx(token);
-      if (Math.abs(height - fixed) > 0.5) add("fixed-row", `${what} is ${tenths(height)}px tall, not its fixed ${tenths(fixed)}px, so a value change moves what is under it`);
-    }
+  for (const row of document.querySelectorAll("[data-slot=record-header] [data-slot=reminder]")) {
+    if (!visible(row)) continue;
+    const height = row.getBoundingClientRect().height;
+    const fixed = tokenPx("--spacing-reminder");
+    if (Math.abs(height - fixed) > 0.5) add("fixed-row", `Reminder row is ${tenths(height)}px tall, not its fixed ${tenths(fixed)}px, so a value change moves what is under it`);
   }
   for (const name of document.querySelectorAll("[data-slot=record-name] :is([data-slot=line-input], [data-slot=record-name-text])")) {
     if (!visible(name) || name === document.activeElement) continue;

@@ -176,7 +176,6 @@ export const spacingTokens = [
   "record-name",
   "record-name-max",
   "reminder",
-  "record-foot",
   "tile-icon",
   "avatar",
   "gallery-icon",

@@ -24,7 +24,6 @@ const dayOptions = allDays.map((day) => ({ value: String(day), label: formatWeek
 const ReminderIcon = reminderIcon;
 
 function shownDays(reminder: Reminder | null): string[] {
-  if (reminder?.repeat === "daily") return allDays.map(String);
   if (reminder?.repeat !== "weekly") return [];
   return (reminder.days.length > 0 ? reminder.days : [new Date(reminder.at).getDay()]).map(String);
 }
@@ -50,6 +49,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
   const lines = reminderLines({ ...values, [field.key]: value }, today, now);
   const note = recordId && values ? markableNote({ id: recordId, values: { ...values, [field.key]: saved } }) : null;
   const dateId = `${id}-date`;
+  const weekly = reminder?.repeat === "weekly";
   const save = (next: Reminder | null) => void (onCommit ?? onChange)(next);
   const fromWhen = (when: DayTime | null) => when && rescheduled(reminder, when, reminder !== null && localDayOf(when.at) === localDayOf(reminder.at));
 
@@ -128,16 +128,17 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
                 disabled={reminder === null}
                 onChange={(repeat: Repeat) => reminder && save(repeatedAs(reminder, repeat))}
               />
-              <SegmentedToggles
-                label={words.days}
-                className={segmentedFill}
-                options={dayOptions}
-                value={shownDays(reminder)}
-                disabled={reminder?.repeat !== "weekly"}
-                onChange={(days) => {
-                  if (reminder && days.length > 0) save(repeatedAs(reminder, "weekly", days.map(Number)));
-                }}
-              />
+              <div data-slot="reminder-days" inert={!weekly || undefined} aria-hidden={!weekly || undefined} className={cn(!weekly && "invisible")}>
+                <SegmentedToggles
+                  label={words.days}
+                  className={segmentedFill}
+                  options={dayOptions}
+                  value={shownDays(reminder)}
+                  onChange={(days) => {
+                    if (reminder && days.length > 0) save(repeatedAs(reminder, "weekly", days.map(Number)));
+                  }}
+                />
+              </div>
             </div>
           </div>
         )}

@@ -474,18 +474,21 @@ test("a Note's Repeat lives in its Reminder, not in Details, beside no State con
   expect(await screen.findByRole("button", { name: words.markDone.label("Book a mock interview") })).toBeDefined();
 });
 
-test("a Note's Color sits under its text box beside the stamp, a pick is one write, and neither Details nor More has a Color", async () => {
+test("a Note's Color is a dot at the end of its header's facts, named by its color; a pick is one write; the stamp stays under the text; neither Details nor More has a Color", async () => {
   await openAddress(`/notes/${ideas.id}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
   const row = screen.getByRole("combobox", { name: words.color });
-  const foot = row.closest("[data-slot=record-foot]");
-  expect(foot?.querySelector("[data-slot=note-edited]")).not.toBeNull();
-  expect(foot?.previousElementSibling?.querySelector("[data-slot=rich-text-frame]")).not.toBeNull();
+  const facts = row.closest("[data-slot=record-facts]") as HTMLElement;
+  expect([...facts.querySelectorAll("button[aria-haspopup]")].at(-1)).toBe(row);
+  expect(row.getAttribute("title")).toBe(copy.optionLists.colors.none);
   expect(row.textContent).toBe(copy.optionLists.colors.none);
+  const stamp = document.querySelector("[data-slot=note-edited]") as HTMLElement;
+  expect(stamp.compareDocumentPosition(document.querySelector("[data-slot=tall-notes]") as HTMLElement) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   fireEvent.click(row);
   fireEvent.click(await within(await screen.findByRole("dialog", { name: copy.optionLists.colors.choose })).findByRole("radio", { name: red.name }));
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${ideas.id}`, body: { color: red.id } }]));
   await waitFor(() => expect(screen.getByRole("combobox", { name: words.color }).textContent).toBe(red.name));
+  expect(screen.getByRole("combobox", { name: words.color }).getAttribute("title")).toBe(red.name);
   expect(screen.queryByRole("region", { name: copy.records.page.detailsTitle })).toBeNull();
 
   fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
@@ -519,13 +522,13 @@ test("a weekly Reminder's days sit under Repeat, its date's own day pressed unti
   await waitFor(() => expect(secondLine()?.textContent).toContain(repeatWords("weekly", chosen)));
 });
 
-test("pressing the only chosen day sends nothing, and the days wait while Repeat is not Weekly, all on for Daily", async () => {
+test("pressing the only chosen day sends nothing, and Daily takes the days away", async () => {
   await openReminder(weekly);
   const own = new Date(past(1)).getDay();
   const days = () => within(screen.getByRole("toolbar", { name: words.days })).getAllByRole("button");
   fireEvent.click(days()[own] as HTMLElement);
   fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }));
-  await waitFor(() => expect(days().every((day) => day.hasAttribute("disabled") && day.getAttribute("aria-pressed") === "true")).toBe(true));
+  await waitFor(() => expect(screen.queryByRole("toolbar", { name: words.days })).toBeNull());
   expect(api.writes).toEqual([
     { method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: { at: dayTimeAt(weekly.values.reminder), timed: false, repeat: "daily", days: [], anchor: null } } },
   ]);

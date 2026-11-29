@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { richTextSize } from "../components/rich-text/RichTextFrame";
 import { type Action, MoreMenu } from "../components/Actions";
 import { Page } from "../components/Page";
-import { RecordFact, RecordFoot, RecordLayout, RecordProperties, RecordProperty, RecordSwitch } from "../components/RecordLayout";
+import { RecordFact, RecordLayout, RecordProperties, RecordProperty, RecordSwitch } from "../components/RecordLayout";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { useToday } from "../hooks/use-today";
 import { EntityInlineField, type SaveField } from "./EntityInlineField";
@@ -36,7 +36,6 @@ interface EntityRecordViewProps {
   namePlaceholder?: string;
   related?: ReactNode;
   headerAction?: ReactNode;
-  stamp?: ReactNode;
   recordId?: string;
   current?: boolean;
   relatedRecords?: EntityRecord["related"];
@@ -89,25 +88,25 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
         icon={icon}
         name={<Skeleton className="h-record-name w-loading-name max-w-full" />}
         facts={
-          facts.length > 0
-            ? facts.map((field) => (
-                <RecordFact key={field.key} label={field.label} wide={webKindPart(field).wide}>
-                  <Skeleton className={cn("w-loading-short flex-none", webKindPart(field).wide ? "h-reminder" : "h-choice")} />
-                </RecordFact>
-              ))
+          facts.length > 0 || tint
+            ? [
+                ...facts.map((field) => (
+                  <RecordFact key={field.key} label={field.label} wide={webKindPart(field).wide}>
+                    <Skeleton className={cn("w-loading-short flex-none", webKindPart(field).wide ? "h-reminder" : "h-choice")} />
+                  </RecordFact>
+                )),
+                tint && (
+                  <RecordFact key={tint.key} label={tint.label}>
+                    <Skeleton className="size-control flex-none self-center" />
+                  </RecordFact>
+                ),
+              ]
             : undefined
         }
         action={action && <Skeleton className="h-control w-loading-value" />}
         menu={menu && <Skeleton className="size-control" />}
         switches={!beside && switchRow}
         notes={notes && <Skeleton className={cn("box-content h-rich-text w-full rounded-card border border-transparent", richTextSize)} />}
-        foot={
-          tint && (
-            <RecordFoot label={tint.label}>
-              <Skeleton className="h-choice w-loading-short" />
-            </RecordFoot>
-          )
-        }
       />
       {cards && <Skeleton className="h-loading-card w-full rounded-card" />}
     </Page>
@@ -127,7 +126,6 @@ export function EntityRecordView({
   namePlaceholder,
   related,
   headerAction,
-  stamp,
   recordId,
   current,
   relatedRecords,
@@ -224,7 +222,7 @@ export function EntityRecordView({
         icon={icon}
         initials={showsInitials(type) && typeof values[name.key] === "string" ? initials(values[name.key] as string) || undefined : undefined}
         name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
-        facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
+        facts={shownFacts.length > 0 || tint ? [...shownFacts.map((field) => fact(field)), tint && fact(tint, copy.optionLists.colors.none)] : undefined}
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} />}
         switches={!beside && switchRow}
@@ -235,13 +233,6 @@ export function EntityRecordView({
           ) : (
             inline(notes, notes.placeholder ?? notes.label, notesTint)
           ))
-        }
-        foot={
-          tint && (
-            <RecordFoot label={tint.label} htmlFor={labelFor(tint)} end={stamp}>
-              {inline(tint, copy.optionLists.colors.none)}
-            </RecordFoot>
-          )
         }
       />
       {children}
