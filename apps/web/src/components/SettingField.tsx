@@ -1,6 +1,31 @@
+import type { FieldsResult } from "@nextrole/shared";
 import type { ReactNode } from "react";
 import { InlineField, type InlineFieldControl, type InlineSaveOn } from "./InlineField";
-import { filling, SettingRow, type SettingRowLayout } from "./SettingRow";
+import { fillsRow, SettingRow, type SettingRowLayout } from "./SettingRow";
+
+export interface FieldSaver<K extends string> {
+  check: (key: K, value: unknown) => string | null;
+  save: (key: K, value: unknown) => Promise<string | null>;
+}
+
+export function fieldSaver<K extends string, P>(parse: (patch: Record<string, unknown>) => FieldsResult<P>, write: (patch: P) => Promise<unknown>): FieldSaver<K> {
+  function parsed(key: K, value: unknown): { ok: true; value: P } | { ok: false; refusal: string } {
+    const patch = parse({ [key]: value });
+    return patch.ok ? patch : { ok: false, refusal: patch.errors[key] ?? patch.message };
+  }
+  return {
+    check(key, value) {
+      const patch = parsed(key, value);
+      return patch.ok ? null : patch.refusal;
+    },
+    async save(key, value) {
+      const patch = parsed(key, value);
+      if (!patch.ok) return patch.refusal;
+      await write(patch.value);
+      return null;
+    },
+  };
+}
 
 interface SettingFieldProps<T> {
   id: string;
@@ -19,7 +44,7 @@ export function SettingField<T>({ id, label, description, layout, value, saveOn,
   const descriptionId = description ? `${id}-description` : undefined;
   return (
     <SettingRow label={label} htmlFor={id} description={description} descriptionId={descriptionId} layout={layout}>
-      <InlineField id={id} value={value} saveOn={saveOn} equals={equals} check={check} onSave={onSave} boxed className={layout && filling.has(layout) ? "w-full" : undefined}>
+      <InlineField id={id} value={value} saveOn={saveOn} equals={equals} check={check} onSave={onSave} boxed className={layout && fillsRow.has(layout) ? "w-full" : undefined}>
         {(control) => children({ ...control, describedBy: [descriptionId, control.describedBy].filter(Boolean).join(" ") || undefined })}
       </InlineField>
     </SettingRow>

@@ -1,4 +1,4 @@
-import { copy, type Noun, quote } from "./copy/index.js";
+import { copy, list, type Noun, quote } from "./copy/index.js";
 import { type DashboardEdit, widgetOf } from "./dashboard/edit.js";
 import { readDashboard, type StoredDashboard, type Widget } from "./dashboard/layout.js";
 import { parseWidgetOptions, widgetViewId } from "./dashboard/options.js";
@@ -34,6 +34,7 @@ export const changeLabel = {
   nowIs: (what: LabelName, of: string, to: string) => changes.nowIs(named(what), of, to),
   set: (what: LabelName, of: string, to: string) => changes.set(named(what), of, to),
   changedWhole: (what: LabelName, how: "changed" | "edited" | "reordered") => changes.changedWhole(named(what), how),
+  changedFields: (labels: readonly string[]) => changes.changedWhole(list(labels, "and"), "changed"),
   addedTo: (name: string, list: LabelName) => changes.addedTo(name, named(list)),
   isNow: changes.isNow,
   linked: changes.linked,

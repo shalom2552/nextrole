@@ -38,6 +38,7 @@ interface NoKindSettings {
   time?: never;
   min?: never;
   max?: never;
+  whole?: never;
   target?: never;
   several?: never;
   fixedList?: never;
@@ -50,7 +51,7 @@ type SettingsFor<Allowed> = Omit<NoKindSettings, keyof Allowed> & Allowed;
 
 export type FieldDefinition<Key extends string = string, List extends OptionListRef = OptionListRef> =
   | (FieldBase<Key> & SettingsFor<{ kind: "date"; role?: DateRole; time?: boolean; initial?: "now"; dayOnly?: true }>)
-  | (FieldBase<Key> & SettingsFor<{ kind: "number"; min?: number; max?: number }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "number"; min?: number; max?: number; whole?: true }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "singleOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)

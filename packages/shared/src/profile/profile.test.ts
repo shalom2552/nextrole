@@ -54,6 +54,7 @@ test.each([
   ["website", "ftp://example.com", copy.fields.value.url(labels.website)],
   ["salaryMinimum", -1, copy.fields.value.between(labels.salaryMinimum, 0, maxSalaryAmount)],
   ["salaryTarget", "lots", copy.fields.value.mustBeNumber(labels.salaryTarget)],
+  ["salaryTarget", 105000.5, copy.fields.value.wholeNumber(labels.salaryTarget)],
   ["availableFrom", "2027-02-30", copy.fields.value.date(labels.availableFrom)],
   ["targetRoles", [roleId, roleId], copy.fields.value.optionTwice(labels.targetRoles)],
   ["location", "Berlin", copy.fields.value.oneOption(labels.location)],

@@ -1,13 +1,6 @@
-import { common, optionHolders } from "./common.js";
+import { common, type OptionUserCounts as Users, optionHolders, optionUsersParts } from "./common.js";
 import { article, capitalized, count, list, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
-
-interface Users {
-  records: number;
-  links: number;
-  history?: number;
-  profile?: boolean;
-}
 
 const usedOnce = (users: Users) => optionHolders(users) === 1;
 
@@ -28,15 +21,7 @@ const usedBy = (users: Users, then: (subject: string, one: boolean) => string) =
     ? `${historyOnly(users.history)} ${then("it", true)}`
     : `${inUse(users)} ${then(those(users), usedOnce(users))}${users.history ? ` ${historyMoves}` : ""}`;
 
-const usersTitle = ({ records, links, profile = false }: Users) =>
-  list(
-    [
-      ...(records > 0 || (links === 0 && !profile) ? [count(records, terms.record.title)] : []),
-      ...(links > 0 ? [count(links, terms.link.title)] : []),
-      ...(profile ? [terms.profile.title] : []),
-    ],
-    "and",
-  );
+const usersTitle = (users: Users) => list(optionUsersParts(users, "title"), "and");
 
 export const optionLists = {
   name: common.name,

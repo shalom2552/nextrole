@@ -1,23 +1,18 @@
 import { article, capitalized, count, list, plural, quote } from "./format.js";
+import type { OptionUsers } from "../option-lists/parse.js";
 import { type Noun, terms } from "./terms.js";
 
-interface OptionHolders {
-  records: number;
-  links: number;
-  profile?: boolean;
-}
+export type OptionUserCounts = Pick<OptionUsers, "records" | "links"> & Partial<Pick<OptionUsers, "history" | "profile">>;
 
-export const optionHolders = ({ records, links, profile = false }: OptionHolders) => records + links + (profile ? 1 : 0);
+export const optionHolders = ({ records, links, profile = false }: OptionUserCounts) => records + links + (profile ? 1 : 0);
 
-const optionUsers = ({ records, links, profile = false }: OptionHolders) =>
-  list(
-    [
-      ...(records > 0 || (links === 0 && !profile) ? [count(records, terms.record.sentence)] : []),
-      ...(links > 0 ? [count(links, terms.link.sentence)] : []),
-      ...(profile ? [`your ${terms.profile.sentence}`] : []),
-    ],
-    "and",
-  );
+export const optionUsersParts = ({ records, links, profile = false }: OptionUserCounts, form: "sentence" | "title") => [
+  ...(records > 0 || (links === 0 && !profile) ? [count(records, terms.record[form])] : []),
+  ...(links > 0 ? [count(links, terms.link[form])] : []),
+  ...(profile ? [form === "sentence" ? `your ${terms.profile.sentence}` : terms.profile.title] : []),
+];
+
+const optionUsers = (users: OptionUserCounts) => list(optionUsersParts(users, "sentence"), "and");
 
 const checkConnection = "Check your connection.";
 const offline = "You’re offline.";
@@ -64,7 +59,7 @@ export const common = {
   loadError: (what: string) => `Couldn’t Load ${what}`,
   requiredError: (label: string) => `${label} is required.`,
   optionUsers,
-  optionUsersUse: (users: OptionHolders) => `${capitalized(optionUsers(users))} ${plural(optionHolders(users), { one: "uses", many: "use" })}`,
+  optionUsersUse: (users: OptionUserCounts) => `${capitalized(optionUsers(users))} ${plural(optionHolders(users), { one: "uses", many: "use" })}`,
   nameTakenError: (thing: Noun) => `${article(thing.sentence.one, { start: true })} ${thing.sentence.one} with this name already exists.`,
 
   components: {

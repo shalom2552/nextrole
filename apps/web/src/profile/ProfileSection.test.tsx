@@ -124,7 +124,7 @@ test("Currency is chosen from a searchable menu of codes with their names, and N
   await openProfile();
 
   fireEvent.click(screen.getByRole("combobox", { name: labels.currency }));
-  fireEvent.change(await screen.findByPlaceholderText(copy.optionLists.picker.search), { target: { value: "euro" } });
+  fireEvent.change(await screen.findByPlaceholderText(copy.common.search), { target: { value: "euro" } });
   fireEvent.click(await screen.findByRole("option", { name: /^EUR/ }));
   await waitFor(() => expect(api.patches).toEqual([{ currency: "EUR" }]));
   expect(screen.getByRole("combobox", { name: labels.currency }).textContent).toBe("EUR");
@@ -150,4 +150,67 @@ test("Available From saves the day when its box is left, and the Elevator Pitch 
   expect(api.patches).toHaveLength(1);
   fireEvent.blur(pitch);
   await waitFor(() => expect(api.patches).toEqual([{ availableFrom: "2027-01-15" }, { pitch: "First line\nSecond line" }]));
+});
+
+test("a text value is sent as the server will keep it", async () => {
+  await openProfile();
+
+  const box = screen.getByRole("textbox", { name: labels.fullName });
+  box.focus();
+  fireEvent.change(box, { target: { value: "  Ada Lovelace  " } });
+  fireEvent.blur(box);
+
+  await waitFor(() => expect(api.patches).toEqual([{ fullName: "Ada Lovelace" }]));
+});
+
+test("a currency the browser has no name for shows its code once", async () => {
+  const Real = Intl.DisplayNames;
+  class Unnamed extends Real {
+    override of(code: string) {
+      return code === "XCG" ? (this.resolvedOptions().fallback === "none" ? undefined : code) : super.of(code);
+    }
+  }
+  const swap = (to: typeof Real) => Object.defineProperty(Intl, "DisplayNames", { value: to, configurable: true, writable: true });
+  swap(Unnamed);
+  try {
+    await openProfile();
+
+    fireEvent.click(screen.getByRole("combobox", { name: labels.currency }));
+    fireEvent.change(await screen.findByPlaceholderText(copy.common.search), { target: { value: "XCG" } });
+
+    expect((await screen.findByRole("option", { name: /^XCG/ })).textContent).toBe("XCG");
+  } finally {
+    swap(Real);
+  }
+});
+
+test("Tab from a website into its own Open button saves it first, and the button opens the saved address", async () => {
+  stub({ website: "https://old.example.com" });
+  await openProfile();
+
+  const box = screen.getByRole("textbox", { name: labels.website });
+  box.focus();
+  fireEvent.change(box, { target: { value: "https://new.example.com" } });
+  const open = screen.getByRole("link", { name: copy.records.fields.openLink(labels.website) });
+  expect(open.getAttribute("href")).toBe("https://old.example.com");
+  fireEvent.blur(box, { relatedTarget: open });
+  open.focus();
+
+  await waitFor(() => expect(api.patches).toEqual([{ website: "https://new.example.com" }]));
+  await waitFor(() => expect(screen.getByRole("link", { name: copy.records.fields.openLink(labels.website) }).getAttribute("href")).toBe("https://new.example.com"));
+});
+
+test("a salary in part units is refused at the field and not sent", async () => {
+  await openProfile();
+
+  const box = screen.getByLabelText(labels.salaryMinimum);
+  expect(box.getAttribute("inputmode")).toBe("numeric");
+  box.focus();
+  fireEvent.change(box, { target: { value: "85000.5" } });
+  fireEvent.blur(box);
+
+  const reason = parseProfilePatch({ salaryMinimum: 85000.5 });
+  expect(reason.ok).toBe(false);
+  expect((await within(box.closest("[data-setting-row]") as HTMLElement).findByRole("alert")).textContent).toBe(reason.ok ? "" : reason.errors.salaryMinimum);
+  expect(api.patches).toEqual([]);
 });

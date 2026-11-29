@@ -5,7 +5,7 @@ import { parseFields } from "../fields/entity-values.js";
 import { emptyFieldValue } from "../fields/values.js";
 import type { OptionListSlug } from "../option-lists/registry.js";
 import { failFields, type FieldsResult, isRecord } from "../parse.js";
-import { parseCurrency } from "./currency.js";
+import { type CurrencyCode, parseCurrency } from "./currency.js";
 
 const labels = copy.app.settings.profile;
 
@@ -21,8 +21,8 @@ export const profileFields = [
   { key: "website", label: labels.website, kind: "url" },
   { key: "targetRoles", label: labels.targetRoles, kind: "multiOption", list: "roles" },
   { key: "targetLocations", label: labels.targetLocations, kind: "multiOption", list: "locations" },
-  { key: "salaryMinimum", label: labels.salaryMinimum, kind: "number", min: 0, max: maxSalaryAmount },
-  { key: "salaryTarget", label: labels.salaryTarget, kind: "number", min: 0, max: maxSalaryAmount },
+  { key: "salaryMinimum", label: labels.salaryMinimum, kind: "number", min: 0, max: maxSalaryAmount, whole: true },
+  { key: "salaryTarget", label: labels.salaryTarget, kind: "number", min: 0, max: maxSalaryAmount, whole: true },
   { key: "noticePeriod", label: labels.noticePeriod, kind: "text" },
   { key: "availableFrom", label: labels.availableFrom, kind: "date" },
   { key: "workAuthorization", label: labels.workAuthorization, kind: "text" },
@@ -48,7 +48,7 @@ type ProfileValue<Key extends ProfileFieldKey> = ValueOfKind[Extract<ProfileFiel
 
 export const currencyKey = "currency";
 
-export type Profile = { [Key in ProfileFieldKey]: ProfileValue<Key> } & { [currencyKey]: string | null };
+export type Profile = { [Key in ProfileFieldKey]: ProfileValue<Key> } & { [currencyKey]: CurrencyCode | null };
 
 export type ProfilePatch = Partial<Profile>;
 

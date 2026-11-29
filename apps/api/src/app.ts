@@ -25,7 +25,7 @@ import { createRelations } from "./entities/relations.js";
 import { dependentsOf, type EntityRegistration, recordLockOrder, registrationOf } from "./entities/registration.js";
 import { createEntityStore } from "./entities/store.js";
 import { linksTo, sweepsOf } from "./entities/sweeps.js";
-import { createFieldStores } from "./field-stores.js";
+import { createFieldStores, multiPickLinks } from "./field-stores.js";
 import { followUpRoutes } from "./interactions/follow-up-routes.js";
 import { clearFollowUpsOnLog } from "./interactions/follow-ups.js";
 import { recentInteractionRoutes, timelineRoutes } from "./interactions/routes.js";
@@ -59,6 +59,7 @@ export interface AppParts {
   optionLists: readonly OptionListRegistration[];
   entities: readonly EntityRegistration[];
   links: readonly LinkRegistration[];
+  optionLinks: readonly PgTable[];
 }
 
 export const appParts: AppParts = {
@@ -66,6 +67,7 @@ export const appParts: AppParts = {
   optionLists: optionListRegistrations,
   entities: entityRegistrations,
   links: linkRegistrations,
+  optionLinks: multiPickLinks(entityRegistrations),
 };
 
 export function buildApp(database: Database, options: FastifyServerOptions = {}, parts: AppParts = appParts, now: () => Date = () => new Date()) {

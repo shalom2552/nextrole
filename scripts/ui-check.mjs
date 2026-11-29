@@ -263,7 +263,7 @@ function measure() {
     const had = document.activeElement;
     input.focus({ preventScroll: true });
     const [focusEnd, focusClear] = at();
-    if (had instanceof HTMLElement) had.focus({ preventScroll: true });
+    if (had instanceof HTMLElement && had !== document.body) had.focus({ preventScroll: true });
     else input.blur();
     const under = Math.max(restEnd - restClear, focusEnd - focusClear);
     if (under > 0.5) add("date-box", `${desc(clear)}: the date box's content runs ${tenths(under)}px under it`);

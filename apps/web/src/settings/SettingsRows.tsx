@@ -7,7 +7,7 @@ import {
 } from "@nextrole/shared";
 import type { ReactElement } from "react";
 import { inputName } from "../components/native-input";
-import { SettingField } from "../components/SettingField";
+import { fieldSaver, SettingField } from "../components/SettingField";
 import { controlByKind, layoutOf, saveOnByKind } from "./controls/controls";
 import type { ControlProps, OptionIcons } from "./controls/types";
 
@@ -20,18 +20,7 @@ interface SettingsRowsProps<D extends SettingDefinitions> {
 }
 
 export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, values, icons, onSave }: SettingsRowsProps<D>) {
-  const parse = (key: string, value: unknown) => parseSettingsPatch(definitions, { [key]: value });
-  function refusal(key: string, value: unknown) {
-    const patch = parse(key, value);
-    return patch.ok ? null : (patch.errors[key] ?? patch.message);
-  }
-
-  async function save(key: string, value: unknown) {
-    const patch = parse(key, value);
-    if (!patch.ok) return patch.errors[key] ?? patch.message;
-    await onSave(patch.value);
-    return null;
-  }
+  const saver = fieldSaver<string, SettingsPatchOf<D>>((patch) => parseSettingsPatch(definitions, patch), onSave);
 
   return keys.map((key) => (
     <DefinedRow
@@ -40,8 +29,8 @@ export function SettingsRows<D extends SettingDefinitions>({ definitions, keys, 
       definition={definitions[key] as SettingDefinition}
       value={values[key]}
       icons={icons?.[key]}
-      check={(value) => refusal(key, value)}
-      onSave={(value) => save(key, value)}
+      check={(value) => saver.check(key, value)}
+      onSave={(value) => saver.save(key, value)}
     />
   ));
 }

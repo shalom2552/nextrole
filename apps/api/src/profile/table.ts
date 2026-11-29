@@ -24,9 +24,9 @@ export const profile = pgTable(
   },
 );
 
-const profileLinks = new Map<ProfileFieldKey, OptionLinkTable>(
-  profileFields.flatMap((field) => (field.kind === "multiOption" ? [[field.key, optionLinkTable(name, field, profile, apiOptionListParts)] as const] : [])),
-);
+export const profileLinkFields = profileFields.flatMap((field) => (field.kind === "multiOption" ? [field] : []));
+
+const profileLinks = new Map<ProfileFieldKey, OptionLinkTable>(profileLinkFields.map((field) => [field.key, optionLinkTable(name, field, profile, apiOptionListParts)]));
 
 export const profileLinkTables: readonly OptionLinkTable[] = [...profileLinks.values()];
 

@@ -66,6 +66,15 @@ test("a bad value is refused at its key and saves nothing", async () => {
   expect(await read()).toEqual(emptyProfile);
 });
 
+test("a salary in part units is refused, so salaries stay whole amounts", async () => {
+  const response = await patch({ salaryMinimum: 85000.5 });
+
+  expect(response.statusCode).toBe(400);
+  const message = copy.fields.value.wholeNumber(copy.app.settings.profile.salaryMinimum);
+  expect(response.json()).toEqual({ message, errors: { salaryMinimum: message } });
+  expect(await read()).toEqual(emptyProfile);
+});
+
 test("an option that does not exist is refused", async () => {
   const response = await patch({ targetRoles: ["0190a1b2-0000-7000-8000-000000000001"] });
 

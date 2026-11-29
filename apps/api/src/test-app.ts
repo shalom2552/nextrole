@@ -22,6 +22,7 @@ export interface TestFixtures {
   schema?: Record<string, PgTable>;
   optionLists?: readonly OptionListRegistration[];
   links?: readonly LinkRegistration[];
+  optionLinks?: readonly PgTable[];
   now?: () => Date;
 }
 
@@ -40,6 +41,7 @@ export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestAp
     optionLists: [...appParts.optionLists, ...(fixtures.optionLists ?? [])],
     entities: appParts.entities,
     links: [...appParts.links, ...(fixtures.links ?? [])],
+    optionLinks: [...appParts.optionLinks, ...(fixtures.optionLinks ?? [])],
   }, fixtures.now);
 
   return {

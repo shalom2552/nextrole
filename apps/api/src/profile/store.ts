@@ -7,7 +7,7 @@ import { hasColumn, kindPart, type Row } from "../entities/kinds.js";
 import { qualified } from "../entities/table.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { apiOptionListParts as lists, builtInOptions, holdOptions } from "../option-lists/parts.js";
-import { profile, profileLink } from "./table.js";
+import { profile, profileLink, profileLinkFields } from "./table.js";
 
 export interface ProfileStore {
   get: (db: JournalReader) => Promise<Profile>;
@@ -15,9 +15,8 @@ export interface ProfileStore {
 }
 
 const columnFields = profileFields.filter(hasColumn);
-const linkFields = profileFields.flatMap((field) => (field.kind === "multiOption" ? [field] : []));
 
-function pickedIds(field: (typeof linkFields)[number]): SQL<string[]> {
+function pickedIds(field: (typeof profileLinkFields)[number]): SQL<string[]> {
   const link = profileLink(field.key);
   const options = builtInOptions(lists, field.list);
   const [optionId, id] = [qualified(link.optionId), qualified(options.id)];
@@ -50,7 +49,7 @@ async function holdPicked(tx: JournalTx, patch: ProfilePatch) {
 }
 
 async function writeLinks(tx: JournalTx, id: string, patch: ProfilePatch) {
-  for (const field of linkFields) {
+  for (const field of profileLinkFields) {
     if (!Object.hasOwn(patch, field.key)) continue;
     const link = profileLink(field.key);
     const next: readonly string[] = (patch[field.key] as readonly string[] | undefined) ?? [];
@@ -64,7 +63,7 @@ async function writeLinks(tx: JournalTx, id: string, patch: ProfilePatch) {
 
 export function createProfileStore(): ProfileStore {
   async function get(db: JournalReader): Promise<Profile> {
-    const picked = Object.fromEntries(linkFields.map((field) => [field.key, pickedIds(field)]));
+    const picked = Object.fromEntries(profileLinkFields.map((field) => [field.key, pickedIds(field)]));
     const [row] = await db.select({ ...getTableColumns(profile), ...picked }).from(profile);
     return row ? toProfile(row) : emptyProfile;
   }

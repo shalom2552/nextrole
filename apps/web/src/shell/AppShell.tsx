@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useBelow } from "../hooks/use-below";
-import { currentItem, type Nav, type NavItem, type NavSection, navLink } from "./nav";
+import { currentItem, type Nav, type NavItem, type NavSection, navItems, navLink, sidebarButton } from "./nav";
 import { PhoneNav } from "./PhoneNav";
 
 interface AppShellProps {
@@ -78,7 +78,7 @@ export function AppShell({ nav }: AppShellProps) {
   const level = useShellLevel();
   const content = useRef<HTMLElement>(null);
   const full = level === "full";
-  const sidebarItems = useMemo(() => [...nav.sections.flatMap((section) => section.items), ...nav.footer, profileNavItem], [nav]);
+  const sidebarItems = useMemo(() => [...navItems(nav), profileNavItem], [nav]);
   return (
     <TooltipProvider>
       <ShellSidebarProvider full={full}>
@@ -97,12 +97,12 @@ export function AppShell({ nav }: AppShellProps) {
             </SidebarHeader>
             <SidebarContent className="group-data-[collapsible=icon]:overflow-auto">
               {nav.sections.map((section) => (
-                <NavGroup key={section.label} section={section} among={sidebarItems} />
+                <NavGroup key={section.label} section={section} allItems={sidebarItems} />
               ))}
             </SidebarContent>
             <SidebarFooter className="px-sidebar-x">
-              <NavMenu items={nav.footer} among={sidebarItems} />
-              <ProfileButton among={sidebarItems} />
+              <NavMenu items={nav.footer} allItems={sidebarItems} />
+              <ProfileButton allItems={sidebarItems} />
             </SidebarFooter>
           </Sidebar>
         )}
@@ -156,7 +156,7 @@ function Brand() {
   );
 }
 
-function NavGroup({ section, among }: { section: NavSection; among: readonly NavItem[] }) {
+function NavGroup({ section, allItems }: { section: NavSection; allItems: readonly NavItem[] }) {
   const labelId = useId();
   return (
     <SidebarGroup role="group" aria-labelledby={labelId} className="px-sidebar-x pt-nav-group-top pb-nav-group-bottom">
@@ -167,18 +167,17 @@ function NavGroup({ section, among }: { section: NavSection; among: readonly Nav
         {section.label}
       </SidebarGroupLabel>
       <SidebarGroupContent>
-        <NavMenu items={section.items} among={among} />
+        <NavMenu items={section.items} allItems={allItems} />
       </SidebarGroupContent>
     </SidebarGroup>
   );
 }
 
-const navButton =
-  "h-nav-item hover:bg-row-hover data-active:hover:bg-sidebar-accent gap-nav-gap rounded-item px-nav-item-x py-0 text-nav group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:px-nav-item-x!";
+const navButton = cn(sidebarButton, "h-nav-item px-nav-item-x text-nav group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:px-nav-item-x!");
 
-function NavMenu({ items, among }: { items: readonly NavItem[]; among: readonly NavItem[] }) {
+function NavMenu({ items, allItems }: { items: readonly NavItem[]; allItems: readonly NavItem[] }) {
   const { pathname } = useLocation();
-  const current = currentItem(among, pathname);
+  const current = currentItem(allItems, pathname);
   return (
     <SidebarMenu>
       {items.map((item) => (

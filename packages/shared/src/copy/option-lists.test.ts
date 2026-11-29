@@ -31,15 +31,15 @@ test("the api's refusal counts the records that hold the option, as the delete d
   expect([held.includes("1 record"), held.includes(history)]).toEqual([true, false]);
 });
 
-test("a delete names the profile as one holder, apart from records, in the body, the Clear choice and the api's refusal", () => {
+test("a delete names the Profile as one holder, apart from records, in the body, the Clear choice and the api's refusal", () => {
   const { clear } = optionLists.deleteOption;
   const alone = { records: 0, links: 0, history: 0, profile: true };
   const withRecords = { records: 3, links: 0, history: 0, profile: true };
 
-  expect([moveBody(alone).startsWith("Your profile uses it."), moveBody(alone).includes("record")]).toEqual([true, false]);
-  expect(moveBody(withRecords).startsWith("3 records and your profile use it.")).toBe(true);
+  expect([moveBody(alone).startsWith("Your Profile uses it."), moveBody(alone).includes("record")]).toEqual([true, false]);
+  expect(moveBody(withRecords).startsWith("3 records and your Profile use it.")).toBe(true);
   expect([clear(alone), clear(withRecords)]).toEqual(["Clear from Profile", "Clear from 3 Records and Profile"]);
-  expect([inUseError("Berlin", alone).startsWith("Your profile uses “Berlin”."), inUseError("Berlin", alone).includes("record")]).toEqual([true, false]);
+  expect([inUseError("Berlin", alone).startsWith("Your Profile uses “Berlin”."), inUseError("Berlin", alone).includes("record")]).toEqual([true, false]);
 });
 
 test("a delete held by several kinds of holder says they go, and the refusal's verb agrees with one holder", () => {

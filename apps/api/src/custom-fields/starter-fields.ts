@@ -15,7 +15,7 @@ import { journaledTables } from "../db/journaled-tables.js";
 import { entityRegistrations } from "../entities/parts.js";
 import { linkRegistrations } from "../links/parts.js";
 import { Refusal } from "../errors.js";
-import { createFieldStores } from "../field-stores.js";
+import { createFieldStores, multiPickLinks } from "../field-stores.js";
 import { type JournalDb, type JournalTx, withoutJournal } from "../journal/journal.js";
 import { palette } from "../option-lists/palette.js";
 import { apiOptionListParts } from "../option-lists/parts.js";
@@ -40,7 +40,7 @@ async function installStarterOptions(tx: JournalTx) {
 }
 
 export async function installStarterFields(db: JournalDb): Promise<Refusal | null> {
-  const { customFields, userLists: lists } = createFieldStores({ tables: journaledTables, entities: entityRegistrations, links: linkRegistrations });
+  const { customFields, userLists: lists } = createFieldStores({ tables: journaledTables, entities: entityRegistrations, links: linkRegistrations, optionLinks: multiPickLinks(entityRegistrations) });
 
   async function listOf(tx: JournalTx, list: OptionListRef | StarterList): Promise<OptionListRef> {
     if (!isNewList(list)) return list;

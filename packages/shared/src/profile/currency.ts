@@ -13,10 +13,14 @@ export const currencyCodes = [
   "ZAR", "ZMW", "ZWG",
 ] as const;
 
+export type CurrencyCode = (typeof currencyCodes)[number];
+
 const known: ReadonlySet<string> = new Set(currencyCodes);
 
-export function parseCurrency(input: unknown): ParseResult<string | null> {
+const isCurrencyCode = (code: string): code is CurrencyCode => known.has(code);
+
+export function parseCurrency(input: unknown): ParseResult<CurrencyCode | null> {
   if (input === undefined || input === null || input === "") return ok(null);
   const code = typeof input === "string" ? input.trim().toUpperCase() : null;
-  return code !== null && known.has(code) ? ok(code) : fail(copy.app.settings.profile.currencyError);
+  return code !== null && isCurrencyCode(code) ? ok(code) : fail(copy.app.settings.profile.currencyError);
 }

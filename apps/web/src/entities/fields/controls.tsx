@@ -41,6 +41,7 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
   name: string;
   field: FieldOfKind<K>;
   value: unknown;
+  saved?: unknown;
   invalid: boolean;
   placeholder?: string;
   describedBy?: string;
@@ -103,12 +104,12 @@ export function RichTextControl({ field, value, invalid, describedBy, placeholde
   );
 }
 
-export function NumberControl({ id, name, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"number">) {
+export function NumberControl({ id, name, field, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"number">) {
   return (
     <Input
       id={id}
       name={name}
-      {...nativeInput.number}
+      {...(field.whole ? nativeInput.wholeNumber : nativeInput.number)}
       className="w-input-number"
       value={typeof value === "number" && !Number.isNaN(value) ? String(value) : ""}
       placeholder={placeholder}
@@ -398,7 +399,7 @@ function LinkButton({ href, label, tooltip, icon: Icon, newTab, className }: Lin
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button asChild variant="ghost" size="icon-sm" className={cn("shrink-0 text-muted-foreground", className)} aria-label={label}>
+        <Button asChild variant="ghost" size="icon-sm" data-field-action="" className={cn("shrink-0 text-muted-foreground", className)} aria-label={label}>
           <a href={href} target={newTab ? "_blank" : undefined} rel="noreferrer">
             <Icon />
           </a>
@@ -416,10 +417,15 @@ interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone">
   linkTooltip: string;
 }
 
-function ContactInput({ id, name, field, value, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, linkName, linkTooltip }: ContactInputProps) {
+function ContactInput({ id, name, field, value, saved, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, linkName, linkTooltip }: ContactInputProps) {
   const [focused, setFocused] = useState(false);
-  const parsed = parseFieldValue(field, value);
-  const href = parsed.ok && typeof parsed.value === "string" ? contactHref(field.kind, parsed.value) : null;
+  const linkOf = (shown: unknown) => {
+    const parsed = parseFieldValue(field, shown);
+    return parsed.ok && typeof parsed.value === "string" ? { text: parsed.value, href: contactHref(field.kind, parsed.value) } : null;
+  };
+  const typed = linkOf(value);
+  const link = saved === undefined ? typed : linkOf(saved);
+  const href = typed?.href ?? null;
   const short = inPlace && !focused && href !== null && field.kind === "url";
   const inputProps = {
     id,
@@ -446,7 +452,7 @@ function ContactInput({ id, name, field, value, invalid, placeholder, describedB
           short && linkText,
         )}
       />
-      {href && parsed.ok && <LinkButton href={href} label={linkName(field.label, String(parsed.value))} tooltip={linkTooltip} icon={Icon} newTab={field.kind === "url"} />}
+      {link?.href && <LinkButton href={link.href} label={linkName(field.label, link.text)} tooltip={linkTooltip} icon={Icon} newTab={field.kind === "url"} />}
     </div>
   );
 }

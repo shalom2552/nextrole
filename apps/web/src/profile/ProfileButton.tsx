@@ -4,15 +4,15 @@ import { UserIcon } from "lucide-react";
 import { useId } from "react";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { Avatar } from "../components/Avatar";
-import { currentItem, type NavItem } from "../shell/nav";
+import { currentItem, type NavItem, sidebarButton } from "../shell/nav";
 import { useProfile } from "./api";
 import { profileNavItem } from "./nav";
 
-const buttonClasses =
-  "h-profile gap-nav-gap rounded-item px-profile-x py-0 hover:bg-row-hover data-active:hover:bg-sidebar-accent group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-profile! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:px-profile-x!";
+const buttonClasses = cn(sidebarButton, "h-profile px-profile-x group-data-[collapsible=icon]:h-profile! group-data-[collapsible=icon]:px-profile-x!");
 
-export function ProfileButton({ among }: { among: readonly NavItem[] }) {
+export function ProfileButton({ allItems }: { allItems: readonly NavItem[] }) {
   const { data, isPending, failureReason } = useProfile();
   const { pathname } = useLocation();
   const headlineId = useId();
@@ -23,7 +23,7 @@ export function ProfileButton({ among }: { among: readonly NavItem[] }) {
   return (
     <SidebarMenu className="border-t pt-nav-group-top">
       <SidebarMenuItem>
-        <SidebarMenuButton asChild isActive={currentItem(among, pathname) === profileNavItem} tooltip={shown} className={buttonClasses}>
+        <SidebarMenuButton asChild isActive={currentItem(allItems, pathname) === profileNavItem} tooltip={shown} className={buttonClasses}>
           <Link
             to={profileNavItem.path}
             aria-label={name ? copy.app.nav.profileOf(name) : profileNavItem.label}

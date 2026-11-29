@@ -68,6 +68,7 @@ export const fields = {
     required: common.requiredError,
     mustBeText: (label: string) => `${label} must be text.`,
     mustBeNumber: (label: string) => `${label} must be a number.`,
+    wholeNumber: (label: string) => `${label} must be a whole number.`,
     between: (label: string, min: number, max: number) => `${label} must be a number from ${min} to ${max}.`,
     atLeast: (label: string, min: number) => `${label} must be ${min} or more.`,
     atMost: (label: string, max: number | string | undefined) => `${label} must be ${max} or less.`,

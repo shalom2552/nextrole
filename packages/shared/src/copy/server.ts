@@ -1,4 +1,4 @@
-import { common, optionHolders } from "./common.js";
+import { common, type OptionUserCounts, optionHolders } from "./common.js";
 import { fields } from "./fields.js";
 import { article, capitalized, count, list as joined, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
@@ -80,7 +80,7 @@ export const server = {
     paletteEmptyError: `Add ${article(color.sentence.one)} ${color.sentence.one} under ${palette.sentence} in ${terms.fieldsAndLists.title}.`,
     colorGoneError: `A chosen ${color.sentence.one} isn’t in ${palette.sentence}. ${reload}`,
     notClearableError: (name: string) => `${quote(name)} can’t be cleared. Choose what replaces it.`,
-    inUseError: (name: string, users: { records: number; links: number; history?: number; profile?: boolean }) =>
+    inUseError: (name: string, users: OptionUserCounts) =>
       optionHolders(users) > 0 || !users.history
         ? `${common.optionUsersUse(users)} ${quote(name)}. Choose what replaces it.`
         : `${capitalized(terms.stageHistory.sentence)} names ${quote(name)}. Choose what replaces it.`,

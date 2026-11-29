@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactElement } from "react";
+import { cn } from "@/lib/utils";
 
 export interface NavItem {
   path: string;
@@ -30,8 +31,10 @@ export interface PhoneNav {
   more: NavItem[];
 }
 
+export const navItems = (nav: Nav): NavItem[] => [...nav.sections.flatMap((section) => section.items), ...nav.footer];
+
 export function phoneNav(nav: Nav): PhoneNav {
-  const items = [...nav.sections.flatMap((section) => section.items), ...nav.footer];
+  const items = navItems(nav);
   return { tabs: items.filter((item) => item.phoneTab), more: items.filter((item) => !item.phoneTab) };
 }
 
@@ -47,3 +50,7 @@ export function isCurrent(item: NavItem, pathname: string): boolean {
 export function currentItem(items: readonly NavItem[], pathname: string): NavItem | undefined {
   return items.filter((item) => isCurrent(item, pathname)).toSorted((a, b) => b.path.length - a.path.length)[0];
 }
+
+export const sidebarButton = cn(
+  "gap-nav-gap rounded-item py-0 hover:bg-row-hover data-active:hover:bg-sidebar-accent group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:p-0!",
+);

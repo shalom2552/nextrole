@@ -33,7 +33,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
           type="button"
           aria-haspopup="dialog"
           aria-expanded={moreOpen}
-          aria-current={more.some((item) => isCurrent(item, pathname)) ? "page" : undefined}
+          aria-current={currentInSheet ? "page" : undefined}
           className={tabClasses}
           onClick={() => setMoreOpen(true)}
         >

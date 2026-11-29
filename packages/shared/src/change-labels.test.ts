@@ -197,3 +197,8 @@ test("a Sticky Note's change says which option changed, and names the note as it
   expect(dashboardEditLabel(before, { remove: titled.id })).toBe(said.removed(named));
   expect(new Set(Object.values(stickyNote.changed).map((words) => words("x"))).size).toBe(3);
 });
+
+test("a save of several fields names them all in one list", () => {
+  expect(changeLabel.changedFields(["Headline", "Email", "Phone"])).toBe("Headline, Email, and Phone changed");
+  expect(changeLabel.changedFields(["Headline"])).toBe("Headline changed");
+});

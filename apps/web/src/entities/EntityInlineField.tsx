@@ -60,6 +60,7 @@ export function EntityInlineField({ type, id, recordId, current = false, related
           name={inputName(type.slug, field.key)}
           field={field}
           value={control.value}
+          saved={control.saved}
           invalid={control.invalid}
           describedBy={control.describedBy}
           placeholder={placeholder}

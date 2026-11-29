@@ -100,6 +100,7 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
   number: (field, input) => {
     if (input === undefined || input === null) return ok(null);
     if (typeof input !== "number" || !Number.isFinite(input)) return fail(copy.fields.value.mustBeNumber(field.label));
+    if (field.whole && !Number.isInteger(input)) return fail(copy.fields.value.wholeNumber(field.label));
     const { min, max } = field;
     const below = min !== undefined && input < min;
     const above = max !== undefined && input > max;

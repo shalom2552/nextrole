@@ -11,11 +11,14 @@ import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
 const changedSince = copy.common.components.inlineField.changedError;
 
+const fieldAction = "[data-field-action]";
+
 export type InlineSaveOn = "commit" | "change";
 
 export interface InlineFieldControl<T> {
   id: string;
   value: T;
+  saved: T;
   invalid: boolean;
   describedBy: string | undefined;
   onChange: (value: T) => void;
@@ -227,7 +230,8 @@ export function InlineField<T>({
   }
 
   function onBlur(event: FocusEvent<HTMLDivElement>) {
-    if (saveOn === "change" || event.currentTarget.contains(event.relatedTarget)) return;
+    const within = event.relatedTarget instanceof Element && event.currentTarget.contains(event.relatedTarget) && !event.relatedTarget.closest(fieldAction);
+    if (saveOn === "change" || within) return;
     void commit();
   }
 
@@ -243,6 +247,7 @@ export function InlineField<T>({
       {children({
         id: controlId,
         value: draft ? draft.value : value,
+        saved: value,
         invalid: error !== null,
         describedBy: error ? errorId : undefined,
         onChange,

@@ -34,7 +34,7 @@ const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel
   },
 };
 
-export const filling: ReadonlySet<SettingRowLayout> = new Set(["fill", "under"]);
+export const fillsRow: ReadonlySet<SettingRowLayout> = new Set(["fill", "under"]);
 
 interface SettingRowProps {
   label: string;
@@ -76,7 +76,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
       </FieldContent>
       <div
         data-setting-control=""
-        data-grow={grow || filling.has(layout) ? "" : undefined}
+        data-grow={grow || fillsRow.has(layout) ? "" : undefined}
         className={cn("flex min-w-0 flex-col items-end *:max-w-full", grow ? "flex-1" : classes.control)}
       >
         <InSettingRow value={true}>{children}</InSettingRow>
