@@ -1,7 +1,8 @@
 import { copy, emptyProfile, type Option, type Profile } from "@nextrole/shared";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { withoutJournal } from "../journal/journal.js";
-import { countStatements, createTestApp, type TestApp } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp, whileHeld } from "../test-app.js";
 import { profile } from "./table.js";
 
 let testApp: TestApp;
@@ -94,13 +95,23 @@ test("undoing the first save brings back the empty Profile, and undoing a later 
   expect(await read()).toEqual(emptyProfile);
 });
 
-test("deleting a Role or Location the Profile picks moves it to the replacement, and the delete counts the Profile as a user", async () => {
+const usages = async (slug: string, id: string) => (await inject("GET", `/api/option-lists/${slug}/${id}/usages`)).json();
+
+test("an option the Profile picks counts the Profile once, apart from records, even when two of its fields pick it", async () => {
+  const role = await option("roles");
+  const place = await option("locations");
+  await patch({ location: place.id, targetRoles: [role.id], targetLocations: [place.id] });
+
+  expect(await usages("locations", place.id)).toEqual({ records: 0, links: 0, history: 0, profile: true, clearable: true });
+  expect(await usages("roles", role.id)).toEqual({ records: 0, links: 0, history: 0, profile: true, clearable: true });
+  expect(await usages("locations", (await option("locations")).id)).toMatchObject({ profile: false });
+});
+
+test("deleting a Role or Location the Profile picks moves it to the replacement", async () => {
   const [role, replacement] = [await option("roles"), await option("roles")];
   const place = await option("locations");
   const other = await option("locations");
   await patch({ location: place.id, targetRoles: [role.id], targetLocations: [place.id] });
-
-  expect((await inject("GET", `/api/option-lists/roles/${role.id}/usages`)).json()).toMatchObject({ records: 1, clearable: true });
 
   const roles = (await options("roles")).filter((kept) => kept.id !== role.id);
   expect((await inject("PUT", "/api/option-lists/roles", { options: roles, deleted: [role.id], replacements: { [role.id]: replacement.id } })).statusCode).toBe(200);
@@ -121,4 +132,49 @@ test("clearing a picked Role or Location removes it from the Profile", async () 
   expect((await inject("PUT", "/api/option-lists/locations", { options: places, deleted: [place.id], replacements: {}, cleared: [place.id] })).statusCode).toBe(200);
 
   expect(await read()).toMatchObject({ location: null, targetRoles: [], targetLocations: [] });
+});
+
+test("a save that picks two Locations holds them in id order, so a Locations save holding them waits for it instead of deadlocking", async () => {
+  const first = await option("locations");
+  const second = await option("locations");
+
+  const response = await whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.execute(sql`SELECT id FROM locations WHERE id = ${first.id} FOR UPDATE`);
+    },
+    () => patch({ location: second.id, targetLocations: [first.id] }),
+    (tx) => tx.execute(sql`SELECT id FROM locations WHERE id = ${second.id} FOR UPDATE`),
+  );
+
+  expect(response.statusCode, response.body).toBe(200);
+  expect(await read()).toMatchObject({ location: second.id, targetLocations: [first.id] });
+});
+
+test("undoing a Clear of a picked Role and Location brings the Profile's picks back", async () => {
+  const role = await option("roles");
+  const place = await option("locations");
+  await patch({ location: place.id, targetRoles: [role.id], targetLocations: [place.id] });
+
+  const roles = (await options("roles")).filter((kept) => kept.id !== role.id);
+  const clearedRole = await inject("PUT", "/api/option-lists/roles", { options: roles, deleted: [role.id], replacements: {}, cleared: [role.id] });
+  const places = (await options("locations")).filter((kept) => kept.id !== place.id);
+  const clearedPlace = await inject("PUT", "/api/option-lists/locations", { options: places, deleted: [place.id], replacements: {}, cleared: [place.id] });
+  expect(await read()).toMatchObject({ location: null, targetRoles: [], targetLocations: [] });
+
+  expect((await inject("POST", `/api/changes/${clearedPlace.json().change.id}/undo`, {})).statusCode).toBe(200);
+  expect((await inject("POST", `/api/changes/${clearedRole.json().change.id}/undo`, {})).statusCode).toBe(200);
+  expect(await read()).toMatchObject({ location: place.id, targetRoles: [role.id], targetLocations: [place.id] });
+});
+
+test("replacing a picked Role with one the Profile already picks leaves that one pick", async () => {
+  const [role, replacement] = [await option("roles"), await option("roles")];
+  await patch({ targetRoles: [role.id, replacement.id] });
+
+  const roles = (await options("roles")).filter((kept) => kept.id !== role.id);
+  const saved = await inject("PUT", "/api/option-lists/roles", { options: roles, deleted: [role.id], replacements: { [role.id]: replacement.id } });
+
+  expect(saved.statusCode, saved.body).toBe(200);
+  expect((await read()).targetRoles).toEqual([replacement.id]);
 });

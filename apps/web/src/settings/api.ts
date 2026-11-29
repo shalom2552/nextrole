@@ -1,8 +1,7 @@
 import { reminderSettingKeys, type Settings, type SettingsPatch, type Written } from "@nextrole/shared";
-import { useMutationState, useQuery } from "@tanstack/react-query";
-import { useCallback } from "react";
 import { apiRequest } from "../api/client";
 import { entitiesKey, notificationsKey } from "../api/keys";
+import { usePatchedQuery } from "../api/patched-query";
 import { useUndoableMutation } from "../undo/undo";
 
 const settingsKey = ["settings"];
@@ -14,9 +13,7 @@ function refetchAfter(patch: SettingsPatch) {
 }
 
 export function useSettings() {
-  const saving = useMutationState({ filters: { mutationKey: settingsKey, status: "pending" }, select: (mutation) => mutation.state.variables as SettingsPatch });
-  const select = useCallback((settings: Settings): Settings => (saving.length === 0 ? settings : Object.assign({}, settings, ...saving)), [saving]);
-  return useQuery({ queryKey: settingsKey, queryFn: () => apiRequest<Settings>("/api/settings"), select });
+  return usePatchedQuery<Settings>(settingsKey, "/api/settings");
 }
 
 export function useUpdateSettings() {

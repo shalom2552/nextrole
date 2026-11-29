@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { BriefcaseBusinessIcon } from "lucide-react";
-import { type CSSProperties, type ReactNode, useId, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { storedValue, storeValue } from "@/lib/stored";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { PageBarEnd } from "../components/Page";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { NotificationsBell } from "../notifications/NotificationsBell";
 import { ProfileButton } from "../profile/ProfileButton";
+import { profileNavItem } from "../profile/nav";
 import {
   Sidebar,
   SidebarContent,
@@ -28,7 +29,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useBelow } from "../hooks/use-below";
-import { isCurrent, type Nav, type NavItem, type NavSection, navLink } from "./nav";
+import { currentItem, type Nav, type NavItem, type NavSection, navLink } from "./nav";
 import { PhoneNav } from "./PhoneNav";
 
 interface AppShellProps {
@@ -77,6 +78,7 @@ export function AppShell({ nav }: AppShellProps) {
   const level = useShellLevel();
   const content = useRef<HTMLElement>(null);
   const full = level === "full";
+  const sidebarItems = useMemo(() => [...nav.sections.flatMap((section) => section.items), ...nav.footer, profileNavItem], [nav]);
   return (
     <TooltipProvider>
       <ShellSidebarProvider full={full}>
@@ -95,12 +97,12 @@ export function AppShell({ nav }: AppShellProps) {
             </SidebarHeader>
             <SidebarContent className="group-data-[collapsible=icon]:overflow-auto">
               {nav.sections.map((section) => (
-                <NavGroup key={section.label} section={section} />
+                <NavGroup key={section.label} section={section} among={sidebarItems} />
               ))}
             </SidebarContent>
             <SidebarFooter className="px-sidebar-x">
-              <NavMenu items={nav.footer} />
-              <ProfileButton />
+              <NavMenu items={nav.footer} among={sidebarItems} />
+              <ProfileButton among={sidebarItems} />
             </SidebarFooter>
           </Sidebar>
         )}
@@ -154,7 +156,7 @@ function Brand() {
   );
 }
 
-function NavGroup({ section }: { section: NavSection }) {
+function NavGroup({ section, among }: { section: NavSection; among: readonly NavItem[] }) {
   const labelId = useId();
   return (
     <SidebarGroup role="group" aria-labelledby={labelId} className="px-sidebar-x pt-nav-group-top pb-nav-group-bottom">
@@ -165,7 +167,7 @@ function NavGroup({ section }: { section: NavSection }) {
         {section.label}
       </SidebarGroupLabel>
       <SidebarGroupContent>
-        <NavMenu items={section.items} />
+        <NavMenu items={section.items} among={among} />
       </SidebarGroupContent>
     </SidebarGroup>
   );
@@ -174,13 +176,14 @@ function NavGroup({ section }: { section: NavSection }) {
 const navButton =
   "h-nav-item hover:bg-row-hover data-active:hover:bg-sidebar-accent gap-nav-gap rounded-item px-nav-item-x py-0 text-nav group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:px-nav-item-x!";
 
-function NavMenu({ items }: { items: readonly NavItem[] }) {
+function NavMenu({ items, among }: { items: readonly NavItem[]; among: readonly NavItem[] }) {
   const { pathname } = useLocation();
+  const current = currentItem(among, pathname);
   return (
     <SidebarMenu>
       {items.map((item) => (
         <SidebarMenuItem key={item.path}>
-          <SidebarMenuButton asChild isActive={isCurrent(item, pathname)} tooltip={item.label} className={navButton}>
+          <SidebarMenuButton asChild isActive={item === current} tooltip={item.label} className={navButton}>
             <Link {...navLink(item, pathname)}>
               <item.icon />
               <span data-sidebar-fade className="group-data-[collapsible=icon]:text-clip group-data-[collapsible=icon]:opacity-0">

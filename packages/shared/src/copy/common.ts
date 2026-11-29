@@ -1,5 +1,23 @@
-import { article, count, list, quote } from "./format.js";
+import { article, capitalized, count, list, plural, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
+
+interface OptionHolders {
+  records: number;
+  links: number;
+  profile?: boolean;
+}
+
+export const optionHolders = ({ records, links, profile = false }: OptionHolders) => records + links + (profile ? 1 : 0);
+
+const optionUsers = ({ records, links, profile = false }: OptionHolders) =>
+  list(
+    [
+      ...(records > 0 || (links === 0 && !profile) ? [count(records, terms.record.sentence)] : []),
+      ...(links > 0 ? [count(links, terms.link.sentence)] : []),
+      ...(profile ? [`your ${terms.profile.sentence}`] : []),
+    ],
+    "and",
+  );
 
 const checkConnection = "Check your connection.";
 const offline = "You’re offline.";
@@ -45,8 +63,8 @@ export const common = {
   notFoundError: "Not found.",
   loadError: (what: string) => `Couldn’t Load ${what}`,
   requiredError: (label: string) => `${label} is required.`,
-  optionUsers: ({ records, links }: { records: number; links: number }) =>
-    list([...(records > 0 || links === 0 ? [count(records, terms.record.sentence)] : []), ...(links > 0 ? [count(links, terms.link.sentence)] : [])], "and"),
+  optionUsers,
+  optionUsersUse: (users: OptionHolders) => `${capitalized(optionUsers(users))} ${plural(optionHolders(users), { one: "uses", many: "use" })}`,
   nameTakenError: (thing: Noun) => `${article(thing.sentence.one, { start: true })} ${thing.sentence.one} with this name already exists.`,
 
   components: {

@@ -1,36 +1,42 @@
-import { common } from "./common.js";
-import { article, capitalized, count, list, plural, quote } from "./format.js";
+import { common, optionHolders } from "./common.js";
+import { article, capitalized, count, list, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 interface Users {
   records: number;
   links: number;
   history?: number;
+  profile?: boolean;
 }
 
-const holders = ({ records, links }: Users) => records + links;
+const usedOnce = (users: Users) => optionHolders(users) === 1;
 
-const usedOnce = (users: Users) => holders(users) === 1;
-
-const inUse = (users: Users) => `${common.optionUsers(users)} ${plural(holders(users), { one: "uses", many: "use" })} it.`;
+const inUse = (users: Users) => `${common.optionUsersUse(users)} it.`;
 
 const historyOnly = (history: number) => `The ${terms.stageHistory.sentence} of ${count(history, terms.record.sentence)} names it.`;
 
 const historyMoves = `${capitalized(terms.stageHistory.sentence)} that names it moves there too.`;
 
 const those = (users: Users) => {
-  if (usedOnce(users)) return `that ${users.links ? terms.link.sentence.one : terms.record.sentence.one}`;
-  if (users.records && users.links) return "them";
+  if (usedOnce(users)) return users.profile ? "it" : `that ${users.links ? terms.link.sentence.one : terms.record.sentence.one}`;
+  if (users.profile || (users.records && users.links)) return "they";
   return `those ${users.links ? terms.link.sentence.many : terms.record.sentence.many}`;
 };
 
 const usedBy = (users: Users, then: (subject: string, one: boolean) => string) =>
-  holders(users) === 0 && users.history
+  optionHolders(users) === 0 && users.history
     ? `${historyOnly(users.history)} ${then("it", true)}`
     : `${inUse(users)} ${then(those(users), usedOnce(users))}${users.history ? ` ${historyMoves}` : ""}`;
 
-const usersTitle = ({ records, links }: Users) =>
-  list([...(records > 0 || links === 0 ? [count(records, terms.record.title)] : []), ...(links > 0 ? [count(links, terms.link.title)] : [])], "and");
+const usersTitle = ({ records, links, profile = false }: Users) =>
+  list(
+    [
+      ...(records > 0 || (links === 0 && !profile) ? [count(records, terms.record.title)] : []),
+      ...(links > 0 ? [count(links, terms.link.title)] : []),
+      ...(profile ? [terms.profile.title] : []),
+    ],
+    "and",
+  );
 
 export const optionLists = {
   name: common.name,

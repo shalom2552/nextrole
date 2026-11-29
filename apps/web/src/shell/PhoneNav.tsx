@@ -6,7 +6,7 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { useBackCloses } from "../components/history-layers";
 import { useReturnFocus } from "../components/return-focus";
 import { profileNavItem } from "../profile/nav";
-import { isCurrent, type Nav, type NavItem, navLink, phoneNav } from "./nav";
+import { currentItem, isCurrent, type Nav, type NavItem, navLink, phoneNav } from "./nav";
 
 const tabClasses =
   "group flex h-tab-bar min-w-0 flex-1 flex-col items-center justify-center gap-tab-gap rounded-tab text-tab text-muted-foreground outline-none aria-[current=page]:text-foreground aria-[expanded=true]:text-foreground [&_svg]:size-tab-icon";
@@ -16,7 +16,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const { tabs, more } = phoneNav(nav);
   const sheetItems = [...more, profileNavItem];
-  const currentInSheet = sheetItems.filter((item) => isCurrent(item, pathname)).toSorted((a, b) => b.path.length - a.path.length)[0];
+  const currentInSheet = currentItem(sheetItems, pathname);
   const close = () => setMoreOpen(false);
   const focus = useReturnFocus(moreOpen);
   useBackCloses(moreOpen ? 1 : 0, close);

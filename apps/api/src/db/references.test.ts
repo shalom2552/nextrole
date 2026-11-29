@@ -67,7 +67,7 @@ beforeAll(async () => {
   pool = new pg.Pool(testDatabase.config);
   db = drizzle({ client: pool });
   await createSchemaTables((statement) => pool.query(statement), {}, { modes, otherList, jobs, jobModes, people, personModes, jobSteps });
-  usages = createReferences(tables);
+  usages = createReferences(tables, [], [], [jobModes, personModes]);
 });
 
 afterAll(async () => {
@@ -155,10 +155,11 @@ test("columns pointing at other tables are left alone", async () => {
   expect(await usages.count(db, modes, [other.id])).toBe(0);
 });
 
-test("a list is clearable only when every column pointing at it may be empty or sits in a link row its record owns", async () => {
+test("a list is clearable only when every column pointing at it may be empty or sits in a table declared as links its records own", async () => {
   expect(usages.clearable(modes)).toBe(true);
   expect(usages.clearable(otherList)).toBe(true);
-  expect(createReferences([...tables, jobSteps]).clearable(modes)).toBe(false);
+  expect(createReferences([...tables, jobSteps], [], [], [jobModes, personModes]).clearable(modes)).toBe(false);
+  expect(createReferences(tables).clearable(modes)).toBe(false);
 });
 
 test("clearing deletes the link rows that held the option and keeps the rest", async () => {

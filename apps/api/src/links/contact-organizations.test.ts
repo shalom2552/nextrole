@@ -167,7 +167,7 @@ test("a role in use counts as a usage, and deleting it moves its links to the re
   const keep = roles[0] as Option;
   await link({ contactId: dana.id, organizationId: acme.id, roleId: temp.id });
 
-  expect((await request("GET", `/api/option-lists/roles/${temp.id}/usages`)).json()).toEqual({ records: 0, links: 1, history: 0, clearable: true });
+  expect((await request("GET", `/api/option-lists/roles/${temp.id}/usages`)).json()).toEqual({ records: 0, links: 1, history: 0, profile: false, clearable: true });
   const all: Option[] = (await request("GET", "/api/option-lists/roles")).json();
   const kept = all.filter((option) => option.id !== temp.id);
 
@@ -186,7 +186,7 @@ test("a Role an Application and a link both use counts and clears each by what i
   await link({ contactId: dana.id, organizationId: acme.id, roleId: temp.id });
   const kept = ((await request("GET", "/api/option-lists/roles")).json() as Option[]).filter((option) => option.id !== temp.id);
 
-  expect((await request("GET", `/api/option-lists/roles/${temp.id}/usages`)).json()).toEqual({ records: 1, links: 1, history: 0, clearable: true });
+  expect((await request("GET", `/api/option-lists/roles/${temp.id}/usages`)).json()).toEqual({ records: 1, links: 1, history: 0, profile: false, clearable: true });
   const refused = await request("PUT", "/api/option-lists/roles", { options: kept, deleted: [temp.id], replacements: {} });
   expect(refused.json().message).toBe(copy.server.optionLists.inUseError("Shared role", { records: 1, links: 1 }));
 

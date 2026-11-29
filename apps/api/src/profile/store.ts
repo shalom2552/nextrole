@@ -1,5 +1,5 @@
 import { currencyKey, emptyProfile, isEmptyValue, type Profile, type ProfilePatch, profileFields } from "@nextrole/shared";
-import { eq, getTableColumns, inArray, type SQL, sql } from "drizzle-orm";
+import { eq, getTableColumns, getTableName, inArray, type SQL, sql } from "drizzle-orm";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
 import { updateChanged } from "../db/update.js";
 import { OptionGone } from "../entities/store.js";
@@ -38,12 +38,15 @@ function columnValues(patch: ProfilePatch): Row {
 }
 
 async function holdPicked(tx: JournalTx, patch: ProfilePatch) {
+  const picked = new Map<string, string[]>();
   for (const field of profileFields) {
     if (!Object.hasOwn(patch, field.key) || (field.kind !== "singleOption" && field.kind !== "multiOption")) continue;
     const value = patch[field.key];
     const ids = Array.isArray(value) ? (value as string[]) : typeof value === "string" ? [value] : [];
-    if (!(await holdOptions(tx, lists, field.list, ids))) throw new OptionGone();
+    picked.set(field.list, [...(picked.get(field.list) ?? []), ...ids]);
   }
+  const byTable = [...picked].toSorted(([a], [b]) => compareKeys(getTableName(builtInOptions(lists, a)), getTableName(builtInOptions(lists, b))));
+  for (const [list, ids] of byTable) if (!(await holdOptions(tx, lists, list, [...new Set(ids)]))) throw new OptionGone();
 }
 
 async function writeLinks(tx: JournalTx, id: string, patch: ProfilePatch) {

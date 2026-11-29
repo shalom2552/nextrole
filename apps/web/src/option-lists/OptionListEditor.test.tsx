@@ -1,4 +1,4 @@
-import { changeLabel, copy, count, defineOptionList, defineSettings, listName, type Option, type OptionListDefinition, paletteList } from "@nextrole/shared";
+import { changeLabel, copy, count, defineOptionList, defineSettings, listName, type Option, type OptionListDefinition, type OptionUsers, paletteList } from "@nextrole/shared";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -199,7 +199,7 @@ test("a column header is plain text with no tip, its description read with each 
   expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(description);
 });
 
-async function renderPalette(usages: Record<string, number> = {}, clearable = false) {
+async function renderPalette(usages: Record<string, number | OptionUsers> = {}, clearable = false) {
   api = fakeOptionListsApi([paletteList], { palette: structuredClone(testPalette) }, usages, clearable);
   vi.stubGlobal("fetch", api.fetch);
   const card = await renderEditor(createQueryClient(), paletteList);
@@ -374,6 +374,21 @@ test("deleting an option in use on a list that may be empty can clear it instead
 
   await toastOf(changeLabel.deleted(paletteList.labels, "Gray"));
   expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[0]?.id], replacements: {}, cleared: [testPalette[0]?.id] });
+});
+
+test("deleting an option only the Profile picks asks first and offers to clear it from the Profile", async () => {
+  const users = { records: 0, links: 0, history: 0, profile: true };
+  const palette = await renderPalette({ [testPalette[0]?.id as string]: users }, true);
+
+  fireEvent.click(rowDelete(palette, "Gray"));
+  const dialog = await screen.findByRole("alertdialog", { name: copy.optionLists.deleteOption.confirmTitle("Gray") });
+  expect(api.saves).toEqual([]);
+  fireEvent.click(within(dialog).getByRole("combobox", { name: copy.optionLists.deleteOption.replacementLabel }));
+  fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.deleteOption.clear(users) }));
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.delete }));
+
+  await toastOf(changeLabel.deleted(paletteList.labels, "Gray"));
+  expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[0]?.id], cleared: [testPalette[0]?.id] });
 });
 
 test("quick edits save one after another, each on the list the one before left", async () => {

@@ -43,3 +43,7 @@ export function navLink(item: NavItem, pathname: string): { to: string; replace:
 export function isCurrent(item: NavItem, pathname: string): boolean {
   return pathname === item.path || (item.path !== "/" && pathname.startsWith(`${item.path}/`));
 }
+
+export function currentItem(items: readonly NavItem[], pathname: string): NavItem | undefined {
+  return items.filter((item) => isCurrent(item, pathname)).toSorted((a, b) => b.path.length - a.path.length)[0];
+}

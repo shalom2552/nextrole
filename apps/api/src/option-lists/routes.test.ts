@@ -236,7 +236,7 @@ test("usages count the records that use an option", async () => {
 
   const response = await testApp.app.inject({ method: "GET", url: `/api/option-lists/desk-modes/${remote.id}/usages` });
 
-  expect(response.json()).toEqual({ records: 2, links: 0, history: 0, clearable: true });
+  expect(response.json()).toEqual({ records: 2, links: 0, history: 0, profile: false, clearable: true });
 });
 
 test("deleting an option in use needs a replacement, which takes its records", async () => {
@@ -303,7 +303,7 @@ test("custom list usages are counted and a delete needs a replacement", async ()
   await create("A", rome.id);
 
   const usages = await testApp.app.inject({ method: "GET", url: `/api/option-lists/locations/${rome.id}/usages` });
-  expect(usages.json()).toEqual({ records: 1, links: 0, history: 0, clearable: true });
+  expect(usages.json()).toEqual({ records: 1, links: 0, history: 0, profile: false, clearable: true });
 
   const refused = await save("locations", [], { deleted: [rome.id] });
   expect(refused.statusCode).toBe(409);

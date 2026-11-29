@@ -1,6 +1,6 @@
 import { currencyKey, type ProfileFieldKey, profileFields } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
-import { check, type PgColumn, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+import { check, type PgColumn, type PgTable, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { baseColumns } from "../db/columns.js";
 import { fieldColumns, fieldConstraints, noRecords, type OptionLinkTable, optionLinkTable } from "../entities/table.js";
 import { apiOptionListParts } from "../option-lists/parts.js";
@@ -27,6 +27,10 @@ export const profile = pgTable(
 const profileLinks = new Map<ProfileFieldKey, OptionLinkTable>(
   profileFields.flatMap((field) => (field.kind === "multiOption" ? [[field.key, optionLinkTable(name, field, profile, apiOptionListParts)] as const] : [])),
 );
+
+export const profileLinkTables: readonly OptionLinkTable[] = [...profileLinks.values()];
+
+export const profileTables: readonly PgTable[] = [profile, ...profileLinkTables];
 
 export function profileLink(key: ProfileFieldKey) {
   const found = profileLinks.get(key);

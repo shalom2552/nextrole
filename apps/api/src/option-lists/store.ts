@@ -55,6 +55,7 @@ export interface StoreContext {
   references: References;
   entities: readonly EntityRegistration[];
   linkTables: readonly PgTable[];
+  profileTables: readonly PgTable[];
 }
 
 type Row = Record<string, unknown> & { id: string; name: string; position: number; color: string };
@@ -66,7 +67,7 @@ export async function optionRows(db: JournalReader, table: OptionTable, where: S
 
 export function createOptionListStore(
   { definition, table, scope }: OptionListRegistration,
-  { palette, references, entities, linkTables }: StoreContext,
+  { palette, references, entities, linkTables, profileTables }: StoreContext,
 ): OptionListStore {
   const inList = scope ? eq(scope.column, scope.id) : undefined;
 
@@ -155,12 +156,15 @@ export function createOptionListStore(
 
   const links = new Set(linkTables.map(getTableName));
   const isLink = (name: string) => links.has(name);
+  const profileNames = new Set(profileTables.map(getTableName));
+  const isProfile = (name: string) => profileNames.has(name);
 
   async function usersOf(db: JournalReader, optionId: string): Promise<OptionUsers> {
     return {
-      records: (await references.count(db, table, [optionId], (name, owned) => !owned && !isLink(name))) + (await countCustom(db, optionId)),
+      records: (await references.count(db, table, [optionId], (name, owned) => !owned && !isLink(name) && !isProfile(name))) + (await countCustom(db, optionId)),
       links: await references.count(db, table, [optionId], isLink),
       history: await references.count(db, table, [optionId], (_name, owned) => owned),
+      profile: (await references.count(db, table, [optionId], isProfile)) > 0,
     };
   }
 

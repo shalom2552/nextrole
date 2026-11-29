@@ -12,6 +12,8 @@ const quietAfter = `${quiet.title} After`;
 
 const digestTime = "Digest Time";
 
+const currency = "Currency";
+
 export const app = {
   appName,
   tabTitle: (parts: readonly string[]) => [...parts, appName].join(" - "),
@@ -31,6 +33,7 @@ export const app = {
     skipToContent: "Skip to Content",
     hideSidebar: "Hide Sidebar",
     showSidebar: "Show Sidebar",
+    profileOf: (name: string) => `${name}, ${profile.title}`,
   },
 
   notFound: {
@@ -72,11 +75,11 @@ export const app = {
       targetLocations: `Target ${location.title.many}`,
       salaryMinimum: "Minimum Salary",
       salaryTarget: "Target Salary",
-      currency: "Currency",
+      currency,
       noticePeriod: "Notice Period",
       availableFrom: "Available From",
       workAuthorization: "Work Authorization",
-      currencyError: "Currency must be a currency code, like EUR.",
+      currencyError: `${currency} must be a currency code, like EUR.`,
       mustBeObject: `The ${profile.sentence} must be a set of named values.`,
       unknown: (key: string) => `Unknown ${profile.sentence} field ${quote(key)}.`,
     },

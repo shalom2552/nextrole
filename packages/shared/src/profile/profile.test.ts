@@ -78,3 +78,10 @@ test("currency is a standard code, and clearing it is allowed", () => {
   expect(parseProfilePatch({ currency: null })).toEqual({ ok: true, value: { currency: null } });
   expect(parseProfilePatch({ currency: "XYZ" })).toMatchObject({ ok: false, errors: { currency: labels.currencyError } });
 });
+
+test("the currency codes are the app's own fixed list, not the runtime's, so a withdrawn code is refused on every device", () => {
+  expect(parseProfilePatch({ currency: "VED" })).toEqual({ ok: true, value: { currency: "VED" } });
+  for (const withdrawn of ["HRK", "ZWL", "XDR"]) expect(parseProfilePatch({ currency: withdrawn })).toMatchObject({ ok: false });
+  expect(new Set(currencyCodes).size).toBe(currencyCodes.length);
+  expect(currencyCodes.every((code) => /^[A-Z]{3}$/.test(code))).toBe(true);
+});

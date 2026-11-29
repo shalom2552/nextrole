@@ -176,7 +176,7 @@ test("the sidebar footer shows the Profile's initials, name and headline and ope
   serveInbox(0, { ...emptyProfile, fullName: "Sam Okafor", headline: "Senior Backend Engineer" });
   await renderAppAt(1440);
 
-  const button = await footer().findByRole("link", { name: "Sam Okafor", description: "Senior Backend Engineer" });
+  const button = await footer().findByRole("link", { name: copy.app.nav.profileOf("Sam Okafor"), description: "Senior Backend Engineer" });
   expect(button.getAttribute("href")).toBe("/settings/profile");
   expect(button.textContent).toContain("SO");
 
@@ -190,4 +190,43 @@ test("with no name saved the footer button reads Profile, with no headline", asy
   const button = await footer().findByRole("link", { name: copy.app.settings.profile.title });
   expect(button.getAttribute("href")).toBe("/settings/profile");
   expect(button.getAttribute("aria-describedby")).toBeNull();
+});
+
+test("while the Profile loads the footer button keeps its place and shows no name, icon or Profile word that would change", async () => {
+  let answer: (profile: typeof emptyProfile) => void = () => {};
+  const pending = new Promise<typeof emptyProfile>((resolve) => {
+    answer = resolve;
+  });
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.startsWith("/api/notifications?")) return Response.json(inbox(0));
+    if (url === profilePath) return Response.json(await pending);
+    return answerEmpty(url);
+  });
+  await renderAppAt(1440);
+
+  const loading = footer().getByRole("link", { name: copy.app.settings.profile.title });
+  expect([loading.textContent, loading.querySelector("svg")]).toEqual(["", null]);
+
+  answer({ ...emptyProfile, fullName: "Sam Okafor" });
+  const loaded = await footer().findByRole("link", { name: copy.app.nav.profileOf("Sam Okafor") });
+  expect(loaded.textContent).toContain("Sam Okafor");
+});
+
+test("a Profile that fails to load leaves the footer button reading Profile", async () => {
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.startsWith("/api/notifications?")) return Response.json(inbox(0));
+    if (url === profilePath) return Response.json({ message: "Broken." }, { status: 500 });
+    return answerEmpty(url);
+  });
+  await renderAppAt(1440);
+
+  await vi.waitFor(() => expect(footer().getByRole("link", { name: copy.app.settings.profile.title }).textContent).toContain(copy.app.settings.profile.title));
+});
+
+test("on Settings, Profile the footer button is the current item, not Settings too", async () => {
+  await renderAppAt(1440, "/settings/profile", copy.app.nav.settings);
+
+  const settings = footer().getByRole("link", { name: copy.app.nav.settings });
+  const profile = await footer().findByRole("link", { name: copy.app.settings.profile.title });
+  expect([settings.getAttribute("data-active"), profile.getAttribute("data-active")]).toEqual(["false", "true"]);
 });

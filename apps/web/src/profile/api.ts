@@ -1,7 +1,6 @@
 import type { Profile, ProfilePatch, Written } from "@nextrole/shared";
-import { useMutationState, useQuery } from "@tanstack/react-query";
-import { useCallback } from "react";
 import { apiRequest } from "../api/client";
+import { usePatchedQuery } from "../api/patched-query";
 import { useUndoableMutation } from "../undo/undo";
 
 export const profilePath = "/api/profile";
@@ -9,9 +8,7 @@ export const profilePath = "/api/profile";
 const profileKey = ["profile"];
 
 export function useProfile() {
-  const saving = useMutationState({ filters: { mutationKey: profileKey, status: "pending" }, select: (mutation) => mutation.state.variables as ProfilePatch });
-  const select = useCallback((profile: Profile): Profile => (saving.length === 0 ? profile : Object.assign({}, profile, ...saving)), [saving]);
-  return useQuery({ queryKey: profileKey, queryFn: () => apiRequest<Profile>(profilePath), select });
+  return usePatchedQuery<Profile>(profileKey, profilePath);
 }
 
 export function useUpdateProfile() {

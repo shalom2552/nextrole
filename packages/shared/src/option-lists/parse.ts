@@ -150,6 +150,7 @@ export interface OptionUsers {
   records: number;
   links: number;
   history: number;
+  profile: boolean;
 }
 
-export const isInUse = ({ records, links, history }: OptionUsers) => records + links + history > 0;
+export const isInUse = ({ records, links, history, profile }: OptionUsers) => profile || records + links + history > 0;
