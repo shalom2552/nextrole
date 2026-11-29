@@ -17,7 +17,7 @@ import { showErrorToast } from "../undo/undo";
 import { useNoteChoices } from "./api";
 import { ColorDot } from "../option-lists/OptionBadge";
 import { whenLine } from "./note-cards";
-import { usePaletteColor } from "../option-lists/colors";
+import { usePaletteHex } from "../option-lists/colors";
 import { editedText } from "./EditedLine";
 import { WhenText } from "./WhenText";
 
@@ -42,10 +42,12 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
   );
   const failure = loadFailure(found);
   const { highlighted, setActive } = usePickerHighlight({ ids: notes.map((note) => note.id), current: value ?? undefined, canCreate, failure: failure !== null });
-  const shown = notes.find((note) => note.id === highlighted) ?? (highlighted === pickerValues.create ? { title: typed, preview: "" } : undefined);
+  const highlightedNote = notes.find((note) => note.id === highlighted);
+  const shown = highlightedNote ?? (highlighted === pickerValues.create ? { title: typed, preview: "" } : undefined);
   const item = pickerItem(touch);
   const more = found.data !== undefined && found.data.total > notes.length;
   const queryClient = useQueryClient();
+  const tintOf = usePaletteHex();
 
   async function pick(id: string) {
     await queryClient.prefetchQuery(recordQuery(noteType, id));
@@ -74,13 +76,13 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
               {found.data === undefined && !failure && <PickerLoading label={copy.common.loading} />}
               {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
               {notes.map((note) => (
-                <NoteRow key={note.id} note={note} checked={note.id === value} className={item} onSelect={() => void pick(note.id)} />
+                <NoteRow key={note.id} note={note} hex={tintOf(note.color)} checked={note.id === value} className={item} onSelect={() => void pick(note.id)} />
               ))}
               {canCreate && <PickerCreateItem label={relationWords.create(noteType.labels.title.one, typed)} touch={touch} disabled={create.isPending} onSelect={() => void makeNote()} />}
               {more && found.data && <p className={pickerNote}>{words.more(notes.length, found.data.total)}</p>}
             </PickerList>
           </div>
-          {!touch && <NotePreview note={shown} />}
+          {!touch && <NotePreview note={shown} hex={tintOf(highlightedNote?.color ?? null)} />}
         </div>
       </PickerCommand>
     </div>
@@ -89,17 +91,17 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
 
 interface NoteRowProps {
   note: NoteChoice;
+  hex: string | undefined;
   checked: boolean;
   className: string;
   onSelect: () => void;
 }
 
-function NoteRow({ note, checked, className, onSelect }: NoteRowProps) {
+function NoteRow({ note, hex, checked, className, onSelect }: NoteRowProps) {
   const today = useToday();
   const now = useMinuteClock();
   const line = note.preview ? null : whenOf(note, today, now);
   const second = note.preview !== "" || line !== null;
-  const hex = usePaletteColor(note.color);
   return (
     <CommandItem value={note.id} data-checked={checked} aria-checked={checked} onSelect={onSelect} className={cn(className, "items-start", second && pickerTwoLines)}>
       <span className="flex min-w-0 flex-1 flex-col self-center">
@@ -119,7 +121,7 @@ const whenOf = (note: Partial<NoteChoice>, today: string, now: Date) =>
 
 const previewPauseMs = 200;
 
-function NotePreview({ note }: { note: (Pick<NoteChoice, "title" | "preview"> & Partial<NoteChoice>) | undefined }) {
+function NotePreview({ note, hex }: { note: (Pick<NoteChoice, "title" | "preview"> & Partial<NoteChoice>) | undefined; hex: string | undefined }) {
   const today = useToday();
   const now = useMinuteClock();
   const settled = useDebounced(note?.id ?? null, previewPauseMs);
@@ -127,7 +129,6 @@ function NotePreview({ note }: { note: (Pick<NoteChoice, "title" | "preview"> & 
   const record = read.data && read.data.id === note?.id ? read.data : undefined;
   const line = note ? whenOf(note, today, now) : null;
   const body = record ? ((record.values.body as RichTextDoc | null) ?? null) : undefined;
-  const hex = usePaletteColor(note?.color);
   return (
     <div aria-hidden data-slot="note-picker-preview" className="flex min-h-0 min-w-0 flex-1 flex-col gap-rows overflow-hidden rounded-card bg-surface-2 p-card">
       {note && (

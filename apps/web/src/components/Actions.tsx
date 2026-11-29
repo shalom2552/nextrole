@@ -29,11 +29,11 @@ interface ActionLook {
   disabled?: boolean;
   unavailable?: string;
   separated?: boolean;
-  afterClose?: (opener: HTMLElement | null) => void;
+  afterClose?: (opener: HTMLElement) => void;
 }
 
 export type Action = ActionLook &
-  ({ onClick: () => void; to?: never } | { to: string; search?: Record<string, unknown>; onClick?: never } | { afterClose: (opener: HTMLElement | null) => void; onClick?: never; to?: never });
+  ({ onClick: () => void; to?: never } | { to: string; search?: Record<string, unknown>; onClick?: never } | { afterClose: (opener: HTMLElement) => void; onClick?: never; to?: never });
 
 export interface ControlAction {
   key: string;
@@ -94,7 +94,7 @@ interface MoreMenuProps {
 
 export function MoreMenu({ actions, label = copy.common.moreActions, look = "outline", trigger }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
-  const after = useRef<((opener: HTMLElement | null) => void) | null>(null);
+  const after = useRef<((opener: HTMLElement) => void) | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   useBackCloses(open ? 1 : 0, () => setOpen(false));
   const ghost = look === "ghost";
@@ -124,10 +124,11 @@ export function MoreMenu({ actions, label = copy.common.moreActions, look = "out
         collisionPadding={pageGutter()}
         onCloseAutoFocus={(event) => {
           const run = after.current;
-          if (!run) return;
+          const button = opener.current;
+          if (!run || !button) return;
           after.current = null;
           event.preventDefault();
-          run(opener.current);
+          run(button);
         }}
       >
         {actions.map((entry, index) => (

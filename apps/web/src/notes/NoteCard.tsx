@@ -10,8 +10,7 @@ import { RowActionButton, type RowWrite, useRowWrite } from "../components/RowAc
 import { recordPath } from "../entities/paths";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { notePreview, whenLine } from "./note-cards";
-import { usePaletteColor } from "../option-lists/colors";
-import { noteColorOf } from "./note-color";
+import type { ChooseColor } from "./note-color";
 import { type MarkableNote, markableNote } from "./use-mark-done";
 import { WhenText } from "./WhenText";
 
@@ -20,7 +19,7 @@ const words = copy.records.notes;
 export interface CardActions {
   done: (record: EntityRecord, note: MarkableNote, write: RowWrite) => void;
   pin: (record: EntityRecord, write: RowWrite) => void;
-  chooseColor: (record: EntityRecord, write: RowWrite, opener: HTMLElement | null) => void;
+  chooseColor: ChooseColor;
   reopen: (record: EntityRecord, write: RowWrite) => void;
   remove: (record: EntityRecord, write: RowWrite) => void;
 }
@@ -33,10 +32,11 @@ interface NoteCardProps {
   of: number;
   today: string;
   now: Date;
+  tint: string | undefined;
   actions: CardActions;
 }
 
-export const NoteCard = memo(function NoteCard({ record, index, measure, position, of, today, now, actions }: NoteCardProps) {
+export const NoteCard = memo(function NoteCard({ record, index, measure, position, of, today, now, tint, actions }: NoteCardProps) {
   const write = useRowWrite();
   const titleId = useId();
   const whenId = useId();
@@ -45,7 +45,6 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
   const line = whenLine(record.values, today, now);
   const open = markableNote(record);
   const pinned = isPinned(record.values);
-  const tint = usePaletteColor(noteColorOf(record.values));
   const menu: Action[] = [
     { label: pinned ? words.pin.unpin : words.pin.pin, icon: pinned ? PinOffIcon : PinIcon, afterClose: () => actions.pin(record, write) },
     { label: words.color, icon: PaletteIcon, afterClose: (opener) => actions.chooseColor(record, write, opener) },

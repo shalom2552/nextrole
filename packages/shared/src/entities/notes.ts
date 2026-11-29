@@ -1,9 +1,11 @@
+import { changes } from "../copy/changes.js";
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType } from "../entity-types.js";
 import { readDayTime } from "../fields/day-time.js";
 import type { ReminderState, Repeat } from "../fixed-lists.js";
 import { updatedKey } from "../lists/keys.js";
+import { zonedDay } from "../zone.js";
 
 const words = records.notes;
 
@@ -25,9 +27,27 @@ export const isPinned = (values: Values): boolean => values.pinned === true;
 
 export const pinnedFirst = (a: Values, b: Values): number => Number(isPinned(b)) - Number(isPinned(a));
 
+export const readRepeatDay = (value: unknown): number | null => (Number.isInteger(value) ? (value as number) : null);
+
+export const readNoteColor = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
 const weekly: Repeat = "weekly";
 
-const isRepeatDone = (written: Values): boolean => Object.keys(written).length === 2 && written.reminder !== undefined && written.repeatDay !== undefined;
+const writesOnly = (written: Values, keys: readonly string[]): boolean => Object.keys(written).length === keys.length && keys.every((key) => written[key] !== undefined);
+
+const isRepeatDone = (written: Values): boolean => writesOnly(written, ["reminder", "repeatDay", "state"]) && written.state === open;
+
+const localDay = (value: unknown, timeZone: string): string | null => {
+  const when = readDayTime(value);
+  return when && zonedDay(new Date(when.at), timeZone);
+};
+
+function keeps(written: Values, stored: Values, timeZone: string): Values {
+  const repeatDay = readRepeatDay(stored.repeatDay);
+  if (repeatDay === null || written.reminder === undefined || written.repeat !== undefined || written.repeatDay !== undefined) return {};
+  const day = localDay(written.reminder, timeZone);
+  return day !== null && day === localDay(stored.reminder, timeZone) ? { repeatDay } : {};
+}
 
 function implied(values: Values): Values {
   const redated = values.reminder !== undefined && values.reminder !== null && values.state === undefined;
@@ -38,6 +58,7 @@ function implied(values: Values): Values {
 
 function editLabel(written: Values, name: string): string | undefined {
   if (isRepeatDone(written)) return words.markDone.done(name);
+  if (writesOnly(written, ["reminder", "repeatDay"])) return changes.changed(words.reminder, name);
   if (Object.keys(written).length !== 1) return undefined;
   if (written.state === done) return words.markDone.done(name);
   if (written.state === open) return words.markNotDone.done(name);
@@ -73,5 +94,6 @@ export const noteType = defineEntityType({
   capabilities: { taggable: false, linkable: false, inNav: true },
   list: { sort: { field: updatedKey, direction: "desc" } },
   implies: implied,
+  keeps,
   editLabel,
 });

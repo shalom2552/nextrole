@@ -15,7 +15,7 @@ import { webKindPart } from "./fields/kinds";
 import { listPart } from "./fields/list-parts";
 import { initials } from "../components/Avatar";
 import { showsInitials } from "./look";
-import { usePaletteColor } from "../option-lists/colors";
+import { usePaletteHex } from "../option-lists/colors";
 import { listParent } from "./paths";
 import { recordPageFields } from "./record-page";
 import { usePanelBeside } from "./use-panel-beside";
@@ -139,7 +139,7 @@ export function EntityRecordView({
   const draft = draftDirty !== undefined;
   const card = (draft ? all.filter(isStoredField) : all).filter(shown);
   const tintKey = type.recordPage.notesTint;
-  const notesTint = usePaletteColor(tintKey === undefined ? null : (values[tintKey] as string | null));
+  const notesTint = usePaletteHex()(tintKey === undefined ? null : (values[tintKey] as string | null));
 
   const holdsLastLink = (field: FieldDefinition) => !draft && linkRuleErrors(type, { ...values, [field.key]: [] }, { [field.key]: [] })[field.key] !== undefined;
   const controlOf = (field: FieldDefinition) => (field.computed ? controls[field.key] : undefined);

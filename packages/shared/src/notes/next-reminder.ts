@@ -40,14 +40,16 @@ function nextPickedDay(day: string, today: string, weekdays: readonly number[]):
   return next;
 }
 
-function stepped(day: string, repeat: "daily" | "monthly", times: number, anchor: number): string {
-  if (repeat === "daily") return daysAfter(day, times);
+type Step = { repeat: "daily" } | { repeat: "monthly"; anchor: number };
+
+function stepped(day: string, step: Step, times: number): string {
+  if (step.repeat === "daily") return daysAfter(day, times);
   const [year, month] = partsOf(day);
   const last = utcDay(year, month - 1 + times + 1, 0).getUTCDate();
-  return isoDay(utcDay(year, month - 1 + times, Math.min(anchor, last)));
+  return isoDay(utcDay(year, month - 1 + times, Math.min(step.anchor, last)));
 }
 
-function firstTimes(day: string, repeat: "daily" | "monthly", today: string): number {
+function firstTimes(day: string, { repeat }: Step, today: string): number {
   if (repeat === "monthly") {
     const [year, month] = partsOf(day);
     const [nowYear, nowMonth] = partsOf(today);
@@ -62,24 +64,26 @@ export interface RepeatRule {
   weekdays: readonly number[];
 }
 
-export interface RepeatDone {
+interface RepeatDone {
   reminder: DayTime;
   repeatDay: number | null;
 }
 
-function nextDay(day: string, { repeat, weekdays }: RepeatRule, today: string, anchor: number): string {
-  if (repeat === "weekly") return nextPickedDay(day, today, weekdays);
-  let times = firstTimes(day, repeat, today);
-  while (stepped(day, repeat, times, anchor) <= today) times++;
-  return stepped(day, repeat, times, anchor);
+function nextStepped(day: string, step: Step, today: string): string {
+  let times = firstTimes(day, step, today);
+  while (stepped(day, step, times) <= today) times++;
+  return stepped(day, step, times);
+}
+
+function moved(reminder: DayTime, next: string, clock: string, timeZone: string, repeatDay: number | null): RepeatDone {
+  return { reminder: { at: zonedInstant(next, reminder.timed ? clock : "00:00", timeZone), timed: reminder.timed }, repeatDay };
 }
 
 export function nextReminder(reminder: DayTime, rule: RepeatRule, today: string, timeZone: string): RepeatDone {
   const [day, clock] = localDateTime(reminder.at, timeZone).split(" ") as [string, string];
-  const anchor = rule.repeat === "monthly" ? (rule.repeatDay ?? partsOf(day)[2]) : 0;
-  const next = nextDay(day, rule, today, anchor);
-  return {
-    reminder: { at: zonedInstant(next, reminder.timed ? clock : "00:00", timeZone), timed: reminder.timed },
-    repeatDay: rule.repeat === "monthly" && partsOf(next)[2] !== anchor ? anchor : null,
-  };
+  if (rule.repeat === "weekly") return moved(reminder, nextPickedDay(day, today, rule.weekdays), clock, timeZone, null);
+  if (rule.repeat === "daily") return moved(reminder, nextStepped(day, { repeat: "daily" }, today), clock, timeZone, null);
+  const anchor = rule.repeatDay ?? partsOf(day)[2];
+  const next = nextStepped(day, { repeat: "monthly", anchor }, today);
+  return moved(reminder, next, clock, timeZone, partsOf(next)[2] !== anchor ? anchor : null);
 }

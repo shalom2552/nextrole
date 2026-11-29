@@ -256,7 +256,7 @@ test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a
 
   fireEvent.click(within(rowOf(panel, "Weekly review")).getByRole("button", { name: done.label("Weekly review") }));
   const next = nextReminder({ at: dueAt, timed: true }, { repeat: "weekly", repeatDay: null, weekdays: [] }, dayOf(new Date()), browserTimeZone());
-  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${review.id}`, body: next }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${review.id}`, body: { ...next, state: "open" } }));
   await waitFor(() => expect(within(panel).queryByText("Weekly review")).toBeNull());
 });
 

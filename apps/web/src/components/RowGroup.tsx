@@ -15,6 +15,7 @@ interface RowGroupProps {
 export function RowGroup({ title, description, control, foldCount, children }: RowGroupProps) {
   const headingId = useId();
   const descriptionId = useId();
+  const contentId = useId();
   const [open, setOpen] = useState(true);
   const trigger = useRef<HTMLButtonElement>(null);
   const fold = foldCount !== undefined;
@@ -24,7 +25,7 @@ export function RowGroup({ title, description, control, foldCount, children }: R
     <h3 id={headingId} className="text-group-title">
       {fold ? (
         <CollapsibleTrigger asChild>
-          <FoldButton ref={trigger} open={open}>
+          <FoldButton ref={trigger} open={open} controls={contentId}>
             {title}
             <span className="text-count text-faint tabular-nums">{foldCount}</span>
           </FoldButton>
@@ -46,7 +47,7 @@ export function RowGroup({ title, description, control, foldCount, children }: R
         heading
       )}
       {control}
-      {fold ? <CollapsibleContent>{rows}</CollapsibleContent> : rows}
+      {fold ? <CollapsibleContent id={contentId}>{rows}</CollapsibleContent> : rows}
     </Wrapper>
   );
   if (!fold) return group;

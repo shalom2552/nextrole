@@ -16,12 +16,12 @@ export function usePickerSheet() {
   return { touch, sheet: touch && !stack };
 }
 
-export interface PickerSurfaceProps {
+export type PickerOpener = { trigger: ReactElement; anchor?: never } | { anchor: HTMLElement; trigger?: never };
+
+export interface PickerSurfaceBase {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  trigger?: ReactElement;
-  anchor?: HTMLElement | null;
   slot: string;
   align?: "start" | "end";
   className?: string;
@@ -30,6 +30,8 @@ export interface PickerSurfaceProps {
   footer?: (inSheet: boolean) => ReactNode;
   children: (inSheet: boolean) => ReactNode;
 }
+
+export type PickerSurfaceProps = PickerSurfaceBase & PickerOpener;
 
 interface SheetPage {
   title: string;
@@ -91,7 +93,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, anchor, slot
           {trigger}
         </PopoverPrimitive.Trigger>
       ) : (
-        <PopoverPrimitive.Anchor virtualRef={{ current: anchor ?? document.body }} />
+        <PopoverPrimitive.Anchor virtualRef={{ current: anchor }} />
       )}
       <PopoverContent
         ref={setContent}
@@ -158,7 +160,7 @@ function PickerSheetPages({ show, end, children }: Pick<SheetPages, "show" | "en
   return <SheetPagesContext.Provider value={pages}>{children}</SheetPagesContext.Provider>;
 }
 
-type PickerSheetProps = Pick<PickerSurfaceProps, "open" | "onOpenChange" | "title" | "trigger" | "slot" | "afterClose"> & { footer: ReactNode; children: ReactNode };
+type PickerSheetProps = Pick<PickerSurfaceBase, "open" | "onOpenChange" | "title" | "slot" | "afterClose"> & { trigger: ReactElement | undefined; footer: ReactNode; children: ReactNode };
 
 function PickerSheet({ open, onOpenChange, title, trigger, slot, afterClose, footer, children }: PickerSheetProps) {
   const [page, show] = useState<SheetPage | null>(null);

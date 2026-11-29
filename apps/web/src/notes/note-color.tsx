@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, noteType } from "@nextrole/shared";
+import { copy, type EntityRecord, noteType, readNoteColor } from "@nextrole/shared";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import type { RowWrite } from "../components/RowActions";
 import { useUpdateEntity } from "../entities/api";
@@ -6,16 +6,14 @@ import { PaletteSurface } from "../option-lists/PalettePicker";
 
 const words = copy.records.notes.coloring;
 
-export const noteColorOf = (values: Readonly<Record<string, unknown>>): string | null => (typeof values.color === "string" ? values.color : null);
-
 interface Coloring {
   id: string;
   color: string | null;
   write: RowWrite;
-  opener: HTMLElement | null;
+  opener: HTMLElement;
 }
 
-export type ChooseColor = (record: EntityRecord, write: RowWrite, opener: HTMLElement | null) => void;
+export type ChooseColor = (record: EntityRecord, write: RowWrite, opener: HTMLElement) => void;
 
 export function useNoteColoring(): { choose: ChooseColor; picker: ReactNode } {
   const { mutateAsync } = useUpdateEntity(noteType);
@@ -25,7 +23,7 @@ export function useNoteColoring(): { choose: ChooseColor; picker: ReactNode } {
 
   const choose = useCallback<ChooseColor>((record, write, opener) => {
     picked.current = undefined;
-    setNote({ id: record.id, color: noteColorOf(record.values), write, opener });
+    setNote({ id: record.id, color: readNoteColor(record.values.color), write, opener });
     setOpen(true);
   }, []);
 

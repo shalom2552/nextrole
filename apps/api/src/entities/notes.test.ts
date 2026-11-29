@@ -140,9 +140,14 @@ test("a monthly Done keeps the day it names; a date or Repeat the user sets forg
   const note = await create("notes", { title: "Pay rent", reminder: { at: "2027-01-31T00:00:00.000Z", timed: false }, repeat: "monthly" });
   expect(note.values.repeatDay).toBeNull();
 
-  const done = await request("PATCH", `/api/entities/notes/${note.id}`, { reminder: { at: "2027-02-28T00:00:00.000Z", timed: false }, repeatDay: 31 });
+  const done = await request("PATCH", `/api/entities/notes/${note.id}`, { reminder: { at: "2027-02-28T00:00:00.000Z", timed: false }, repeatDay: 31, state: "open" });
   expect(done.json().data.values).toMatchObject({ reminder: { at: "2027-02-28T00:00:00.000Z", timed: false }, repeatDay: 31, state: "open" });
   expect(done.json().change.label).toBe(copy.records.notes.markDone.done("Pay rent"));
+
+  const timed = await request("PATCH", `/api/entities/notes/${note.id}`, { reminder: { at: "2027-02-28T09:30:00.000Z", timed: true }, repeatDay: 31 });
+  expect(timed.json().data.values.repeatDay).toBe(31);
+  expect(timed.json().change.label).toBe(copy.changes.changed(copy.records.notes.reminder, "Pay rent"));
+  await undo();
 
   const moved = await request("PATCH", `/api/entities/notes/${note.id}`, { reminder: { at: "2027-03-10T00:00:00.000Z", timed: false } });
   expect(moved.json().data.values.repeatDay).toBeNull();

@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useBackCloses } from "../components/history-layers";
 import { Loaded } from "../components/LoadError";
-import { PickerSurface, type PickerSurfaceProps } from "../components/picker/PickerSurface";
+import { type PickerOpener, PickerSurface, type PickerSurfaceBase } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
 import { loadFailure } from "../api/query-client";
 import { usePalette } from "./api";
@@ -106,10 +106,7 @@ export function PaletteSwatches({ value, onChange, none, touch = false }: Palett
 
 const colorWords = copy.optionLists.colors;
 
-type PaletteSurfaceProps = Omit<PickerSurfaceProps, "title" | "slot" | "children"> & {
-  value: string | null;
-  onPick: (colorId: string | null) => void;
-};
+type PaletteSurfaceProps = Omit<PickerSurfaceBase, "title" | "slot" | "children"> & PickerOpener & { value: string | null; onPick: (colorId: string | null) => void };
 
 export function PaletteSurface({ value, onPick, onOpenChange, ...surface }: PaletteSurfaceProps) {
   return (

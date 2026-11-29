@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type FieldDefinition, noteType, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
+import { copy, type EntityRecord, type FieldDefinition, noteType, readNoteColor, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRightIcon, StickyNoteIcon } from "lucide-react";
 import type { KeyboardEvent } from "react";
@@ -21,8 +21,7 @@ import { useToday } from "../../hooks/use-today";
 import { whenLine } from "../../notes/note-cards";
 import { NotePicker } from "../../notes/NotePicker";
 import { MarkDoneButton } from "../../notes/MarkDoneButton";
-import { noteColorOf } from "../../notes/note-color";
-import { usePaletteColor } from "../../option-lists/colors";
+import { usePaletteHex } from "../../option-lists/colors";
 import { markableNote } from "../../notes/use-mark-done";
 import { WhenText } from "../../notes/WhenText";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "../kind";
@@ -196,7 +195,7 @@ function NoteMenu({ touch, close, openMenu }: WidgetMenuProps<NoteOptions>) {
 
 function useTint({ note }: NoteOptions): string | undefined {
   const query = useShownNote(note);
-  return usePaletteColor(query?.data ? noteColorOf(query.data.values) : null);
+  return usePaletteHex()(readNoteColor(query?.data?.values.color));
 }
 
 export default defineWidgetKind<NoteOptions>({

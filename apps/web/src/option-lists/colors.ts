@@ -35,7 +35,7 @@ export function useSetListColored(definition: OptionListDefinition): (colored: b
   };
 }
 
-export function usePaletteColor(id: string | null | undefined): string | undefined {
-  const palette = usePalette();
-  return id ? palette.data?.find((entry) => entry.id === id)?.color : undefined;
+export function usePaletteHex(): (id: string | null) => string | undefined {
+  const palette = usePalette().data;
+  return useCallback((id: string | null) => (id === null ? undefined : palette?.find((entry) => entry.id === id)?.color), [palette]);
 }

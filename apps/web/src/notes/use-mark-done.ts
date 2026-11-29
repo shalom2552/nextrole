@@ -1,4 +1,4 @@
-import { copy, type DayTime, type EntityRecord, entityTitle, isDoneReminder, isRepeating, nextReminder, noteType, readDayTime, readWeekdays, type ReminderState, type Repeat } from "@nextrole/shared";
+import { copy, type DayTime, type EntityRecord, entityTitle, isDoneReminder, isRepeating, nextReminder, noteType, readDayTime, readRepeatDay, readWeekdays, type ReminderState, type Repeat } from "@nextrole/shared";
 import { PinIcon, PinOffIcon, RotateCcwIcon } from "lucide-react";
 import { useCallback } from "react";
 import { useRowWrite } from "../components/RowActions";
@@ -29,7 +29,7 @@ export function markableNote(record: EntityRecord): MarkableNote | null {
     title: entityTitle(noteType, record),
     reminder,
     repeat: isRepeating(values) ? (values.repeat as Repeat) : ("never" satisfies Repeat),
-    repeatDay: typeof values.repeatDay === "number" ? values.repeatDay : null,
+    repeatDay: readRepeatDay(values.repeatDay),
     weekdays: readWeekdays(values.weekdays),
   };
 }
@@ -45,7 +45,7 @@ export function useMarkDone(): (note: MarkableNote) => Promise<void> {
         return;
       }
       const next = nextReminder(reminder, { repeat, repeatDay, weekdays }, today, browserTimeZone());
-      await mutateAsync({ id, values: { ...next }, said: { label, note: words.markDone.next(dayTimeText(next.reminder, today) ?? "") } });
+      await mutateAsync({ id, values: { ...next, state: "open" satisfies ReminderState }, said: { label, note: words.markDone.next(dayTimeText(next.reminder, today) ?? "") } });
     },
     [mutateAsync, today],
   );

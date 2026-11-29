@@ -11,12 +11,13 @@ import {
   dayTimeAt,
   followUpField,
   withImplied,
+  withKept,
   type Written,
 } from "@nextrole/shared";
 import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { byTitle, dropRow, putRow } from "../api/cache";
-import { apiRequest } from "../api/client";
+import { apiRequest, browserTimeZone } from "../api/client";
 import { useReadSinceMount } from "../api/query-client";
 import { dropDraftCopies } from "../components/draft-copy";
 import { focusMainColumnIfLost } from "../components/page-scroller";
@@ -93,10 +94,11 @@ export function typeOfSlug(slug: string): EntityType {
   return type;
 }
 
+const cachedRecord = (queryClient: QueryClient, type: EntityType, id: string): EntityRecord | undefined =>
+  queryClient.getQueryData<EntityRecord>(recordKey(type, id)) ?? queryClient.getQueryData<EntityRecord[]>(listKey(type))?.find((row) => row.id === id);
+
 function followUpNow(queryClient: QueryClient, { type, id }: ClearedFollowUp): boolean {
-  const entityType = typeOfSlug(type);
-  const record = queryClient.getQueryData<EntityRecord>(recordKey(entityType, id)) ?? queryClient.getQueryData<EntityRecord[]>(listKey(entityType))?.find((row) => row.id === id);
-  return dayTimeAt(record?.values[followUpField.key]) !== null;
+  return dayTimeAt(cachedRecord(queryClient, typeOfSlug(type), id)?.values[followUpField.key]) !== null;
 }
 
 export function useKeepFollowUps() {
@@ -162,9 +164,13 @@ export function useDuplicateEntity(type: EntityType, name: string) {
 }
 
 export function useUpdateEntity(type: EntityType) {
+  const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: ({ id, values }: { id: string; values: EntityValues; undoable?: boolean; said?: { label: string; note?: string } }) =>
-      apiRequest<Written<EntityRecord>>(recordApiPath(type, id), { method: "PATCH", body: values }),
+      apiRequest<Written<EntityRecord>>(recordApiPath(type, id), {
+        method: "PATCH",
+        body: withKept(type, values, cachedRecord(queryClient, type, id)?.values, browserTimeZone()),
+      }),
     undoable: ({ undoable = false, said }) => undoable || said !== undefined,
     toastLabel: ({ undoable, said }) => said?.label ?? (undoable ? undefined : null),
     toastNote: ({ said }) => said?.note,

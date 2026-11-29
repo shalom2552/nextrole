@@ -176,7 +176,7 @@ test("a dated Note shows its Reminder line under the text, with Done; Done on a 
   const when = await waitFor(() => region.querySelector("[data-slot=note-when]") as HTMLElement);
   expect(when.textContent).toContain(copy.records.notes.repeats("weekly"));
   fireEvent.click(within(region).getByRole("button", { name: copy.records.notes.markDone.label("Weekly review") }));
-  await waitFor(() => expect(noteWrites(api)).toEqual([expect.objectContaining({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: expect.any(Object), repeatDay: null } })]));
+  await waitFor(() => expect(noteWrites(api)).toEqual([expect.objectContaining({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: expect.any(Object), repeatDay: null, state: "open" } })]));
   expect((await screen.findByRole("region", { name: "Salary research" })).querySelector("[data-slot=note-when]")).toBeNull();
 });
 

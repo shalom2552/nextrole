@@ -78,7 +78,7 @@ test("Done drops a Reminder, a new date moves it to its place, and undo brings e
 
 test("a monthly Reminder answers with the day of the month it keeps, so a Done from anywhere keeps it", async () => {
   const rent = await note("Pay rent", { at: iso(20, 0), timed: false }, { repeat: "monthly" });
-  expect((await inject("PATCH", `/api/entities/notes/${rent.id}`, { reminder: { at: iso(28, 0), timed: false }, repeatDay: 31 })).statusCode).toBe(200);
+  expect((await inject("PATCH", `/api/entities/notes/${rent.id}`, { reminder: { at: iso(28, 0), timed: false }, repeatDay: 31, state: "open" })).statusCode).toBe(200);
   expect((await shown()).reminders).toEqual([{ id: rent.id, title: "Pay rent", at: iso(28, 0), timed: false, repeat: "monthly", repeatDay: 31, weekdays: [] }]);
 });
 

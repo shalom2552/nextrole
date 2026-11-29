@@ -7,6 +7,7 @@ import { type Noun, terms } from "./terms.js";
 const { application, stage, record, link, role, mention, field, contact, organization } = terms;
 
 const upcoming = "Upcoming";
+const pinned = "Pinned";
 
 const toward = (direction: InteractionDirection) => (direction === "incoming" ? "from" : "to");
 
@@ -114,8 +115,8 @@ export const records = {
     state: "State",
     repeatDay: "Repeat Day",
     weekdays: "Days",
-    pinned: "Pinned",
-    color: "Color",
+    pinned,
+    color: terms.color.title.one,
     coloring: {
       error: `Couldn’t change the ${terms.note.sentence.one}’s ${terms.color.sentence.one}.`,
     },
@@ -130,7 +131,7 @@ export const records = {
     repeats: (repeat: Repeat) => `Repeats ${optionLists.fixed.repeats[repeat].toLowerCase()}`,
     repeatsOn: (days: readonly string[]) => `Repeats on ${list(days, "and")}`,
     doneMark: optionLists.fixed.reminderStates.done,
-    groups: { pinned: "Pinned", others: "Others", overdue: "Overdue", today: "Today", upcoming, done: optionLists.fixed.reminderStates.done },
+    groups: { pinned, others: "Others", overdue: "Overdue", today: "Today", upcoming, done: optionLists.fixed.reminderStates.done },
     markDone: {
       tooltip: "Mark as Done",
       label: (title: string) => `Mark ${title} as Done`,
@@ -146,7 +147,7 @@ export const records = {
     pin: {
       pin: "Pin",
       unpin: "Unpin",
-      pinned: "Pinned",
+      pinned,
       error: `Couldn’t pin the ${terms.note.sentence.one}.`,
       unpinError: `Couldn’t unpin the ${terms.note.sentence.one}.`,
       done: (title: string) => `${terms.note.title.one} ${quote(title)} pinned`,

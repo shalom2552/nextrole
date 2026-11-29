@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { withImplied } from "../fields/entity-values.js";
+import { withImplied, withKept } from "../fields/entity-values.js";
+import { changes } from "../copy/changes.js";
 import { records } from "../copy/records.js";
-import { isDated, isDoneReminder, isPinned, isRepeating, noteType, pinnedFirst } from "./notes.js";
+import { isDated, isDoneReminder, isPinned, isRepeating, noteType, pinnedFirst, readNoteColor, readRepeatDay } from "./notes.js";
 
 const day = { at: "2026-12-03T00:00:00.000Z", timed: false };
 
@@ -64,17 +65,60 @@ describe("what a Note write implies", () => {
   });
 });
 
+describe("what an edit keeps from the stored Note, where the zone is known", () => {
+  const zone = "Asia/Jerusalem";
+  const at = (iso: string, timed = true) => ({ at: iso, timed });
+  const anchored = { reminder: at("2027-02-28T07:00:00.000Z"), repeat: "monthly", repeatDay: 31, state: "open", weekdays: [] };
+  const sent = (written: Record<string, unknown>, stored: Record<string, unknown> = anchored) => withImplied(noteType, withKept(noteType, written, stored, zone));
+
+  test("a new time on the same day keeps the remembered day, so the next month is the 31st again", () => {
+    expect(sent({ reminder: at("2027-02-28T15:30:00.000Z") }).repeatDay).toBe(31);
+    expect(sent({ reminder: at("2027-02-28T21:30:00.000Z") }).repeatDay).toBe(31);
+  });
+
+  test("the same day entered again, or a time taken off, keeps it too", () => {
+    expect(sent({ reminder: at("2027-02-28T07:00:00.000Z") }).repeatDay).toBe(31);
+    expect(sent({ reminder: at("2027-02-27T22:00:00.000Z", false) }).repeatDay).toBe(31);
+  });
+
+  test("a new day forgets it, even one that is the same day in UTC", () => {
+    expect(sent({ reminder: at("2027-02-27T07:00:00.000Z") }).repeatDay).toBeNull();
+    expect(sent({ reminder: at("2027-02-28T23:30:00.000Z") }).repeatDay).toBeNull();
+  });
+
+  test("a Repeat change or a cleared date forgets it, whatever the day", () => {
+    expect(sent({ repeat: "weekly" }).repeatDay).toBeNull();
+    expect(sent({ reminder: at("2027-02-28T15:30:00.000Z"), repeat: "monthly" }).repeatDay).toBeNull();
+    expect(sent({ reminder: null }).repeatDay).toBeNull();
+  });
+
+  test("a Note with no remembered day sends nothing more", () => {
+    const plain = { ...anchored, repeatDay: null };
+    expect(withKept(noteType, { reminder: at("2027-02-28T15:30:00.000Z") }, plain, zone)).toEqual({ reminder: at("2027-02-28T15:30:00.000Z") });
+  });
+
+  test("a new time on a weekly one clears no chosen day", () => {
+    const weekly = { reminder: at("2027-02-28T07:00:00.000Z"), repeat: "weekly", repeatDay: null, state: "open", weekdays: [1, 3] };
+    expect(sent({ reminder: at("2027-02-28T15:30:00.000Z") }, weekly)).not.toHaveProperty("weekdays");
+  });
+
+  test("a type with no rule, or no stored record, keeps nothing", () => {
+    expect(withKept(noteType, { reminder: at("2027-02-28T15:30:00.000Z") }, undefined, zone)).toEqual({ reminder: at("2027-02-28T15:30:00.000Z") });
+  });
+});
+
 describe("what a Note edit is called", () => {
   const label = (written: Record<string, unknown>) => noteType.editLabel?.(written, "Pay rent");
 
   test("a repeat Done reads as Done, like a one-time Done", () => {
-    expect(label({ reminder: day, repeatDay: 31 })).toBe(records.notes.markDone.done("Pay rent"));
-    expect(label({ reminder: day, repeatDay: null })).toBe(records.notes.markDone.done("Pay rent"));
+    expect(label({ reminder: day, repeatDay: 31, state: "open" })).toBe(records.notes.markDone.done("Pay rent"));
+    expect(label({ reminder: day, repeatDay: null, state: "open" })).toBe(records.notes.markDone.done("Pay rent"));
     expect(label({ state: "done" })).toBe(records.notes.markDone.done("Pay rent"));
   });
 
-  test("a date the user sets keeps the field's own label", () => {
+  test("a date the user sets keeps the field's own label, also when it keeps the remembered day", () => {
     expect(label({ reminder: day })).toBeUndefined();
+    expect(label({ reminder: day, repeatDay: 31 })).toBe(changes.changed(records.notes.reminder, "Pay rent"));
   });
 
   test("Pin and Unpin say so", () => {
@@ -93,5 +137,16 @@ describe("pinned Notes", () => {
   test("pinned sort before the rest and keep the order they had otherwise", () => {
     const notes = [{ id: "a" }, { id: "b", pinned: true }, { id: "c" }, { id: "d", pinned: true }];
     expect(notes.toSorted(pinnedFirst).map((note) => note.id)).toEqual(["b", "d", "a", "c"]);
+  });
+});
+
+describe("a Note's remembered day and color", () => {
+  test("read only from a whole day and a color id", () => {
+    expect(readRepeatDay(31)).toBe(31);
+    expect(readRepeatDay(null)).toBeNull();
+    expect(readRepeatDay("31")).toBeNull();
+    expect(readNoteColor("01a22860-cd55-78cf-9b02-d6f360776549")).toBe("01a22860-cd55-78cf-9b02-d6f360776549");
+    expect(readNoteColor(null)).toBeNull();
+    expect(readNoteColor(3)).toBeNull();
   });
 });

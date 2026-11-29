@@ -52,6 +52,8 @@ import {
   isRequiredField,
   noteType,
   readDayTime,
+  readNoteColor,
+  readRepeatDay,
   readWeekdays,
   type Repeat,
   parseStageHistoryEntry,
@@ -420,8 +422,7 @@ function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFac
     reminders: (world.records[noteType.slug] ?? []).flatMap((record) => {
       const when = readDayTime(record.values.reminder);
       if (!when || isDoneReminder(record.values)) return [];
-      const repeatDay = typeof record.values.repeatDay === "number" ? record.values.repeatDay : null;
-      return [{ id: record.id, title: titleIn(world, noteType, record), ...when, repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat, repeatDay, weekdays: readWeekdays(record.values.weekdays) }];
+      return [{ id: record.id, title: titleIn(world, noteType, record), ...when, repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat, repeatDay: readRepeatDay(record.values.repeatDay), weekdays: readWeekdays(record.values.weekdays) }];
     }),
   };
 }
@@ -531,7 +532,7 @@ function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Resp
     reminder: readDayTime(record.values.reminder),
     repeat: (record.values.repeat ?? ("never" satisfies Repeat)) as Repeat,
     state: (record.values.state ?? ("open" satisfies ReminderState)) as ReminderState,
-    color: typeof record.values.color === "string" ? record.values.color : null,
+    color: readNoteColor(record.values.color),
   }));
   return Response.json({ notes, total: found.length } satisfies NoteChoices);
 }

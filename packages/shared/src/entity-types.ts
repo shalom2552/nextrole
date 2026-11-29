@@ -111,6 +111,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   atLeastOne?: AtLeastOne<NoInfer<Key>>;
   derived?: Readonly<Partial<Record<NoInfer<Key>, Derive>>>;
   implies?: (written: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>;
+  keeps?: (written: Readonly<Record<string, unknown>>, stored: Readonly<Record<string, unknown>>, timeZone: string) => Readonly<Record<string, unknown>>;
   editLabel?: (written: Readonly<Record<string, unknown>>, name: string) => string | undefined;
 }
 

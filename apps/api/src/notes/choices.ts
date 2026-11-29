@@ -8,6 +8,7 @@ import {
   notePreviewLength,
   notePreviewOf,
   noteType,
+  readNoteColor,
   type ReminderState,
   type Repeat,
 } from "@nextrole/shared";
@@ -63,7 +64,7 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
             reminder: row.at instanceof Date ? { at: row.at.toISOString(), timed: row.timed === true } : null,
             repeat: row.repeat as Repeat,
             state: row.state as ReminderState,
-            color: (row.color as string | null) ?? null,
+            color: readNoteColor(row.color),
           }),
         ),
         total: rows[0]?.total ?? 0,

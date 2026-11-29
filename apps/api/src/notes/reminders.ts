@@ -1,4 +1,4 @@
-import { type EntitySlug, noteType, type OpenReminder, readWeekdays, type RemindersCut, type ReminderState, type Repeat, remindersPath, showMax } from "@nextrole/shared";
+import { type EntitySlug, noteType, type OpenReminder, readRepeatDay, readWeekdays, type RemindersCut, type ReminderState, type Repeat, remindersPath, showMax } from "@nextrole/shared";
 import { and, asc, eq, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
@@ -30,7 +30,7 @@ const openReminder = (row: OpenRow): OpenReminder => ({
   at: (row.at as Date).toISOString(),
   timed: row.timed === true,
   repeat: row.repeat as Repeat,
-  repeatDay: (row.repeatDay as number | null) ?? null,
+  repeatDay: readRepeatDay(row.repeatDay),
   weekdays: readWeekdays(row.weekdays),
 });
 

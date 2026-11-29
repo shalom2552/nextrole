@@ -27,6 +27,11 @@ export function withImplied(type: EntityType, values: EntityValues): EntityValue
   return implied && Object.keys(implied).length > 0 ? { ...values, ...implied } : values;
 }
 
+export function withKept(type: EntityType, values: EntityValues, stored: EntityValues | undefined, timeZone: string): EntityValues {
+  const kept = stored && type.keeps?.(values, stored, timeZone);
+  return kept && Object.keys(kept).length > 0 ? { ...values, ...kept } : values;
+}
+
 export function emptyEntityValues(type: EntityType): EntityValues {
   return Object.fromEntries(type.fields.map((field) => [field.key, emptyFieldValue(field)]));
 }

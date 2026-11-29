@@ -84,6 +84,27 @@ test("Reminders lists the open ones soonest first, with the done ones in a Done 
   expect(new URLSearchParams(window.location.search).get("show")).toBeNull();
 });
 
+test("the Done section stays open while the page does, through a segment change and a search with no match, and names the list it opens", async () => {
+  await openNotes("/notes?show=reminders");
+  expect(doneFold().getAttribute("aria-controls")).toBeNull();
+  fireEvent.click(doneFold());
+  await waitFor(() => expect(doneFold().getAttribute("aria-expanded")).toBe("true"));
+  expect(doneFold().getAttribute("aria-controls")).toBe(screen.getByRole("list", { name: noteType.labels.title.many }).id);
+
+  segment(words.segments.all);
+  await waitFor(() => expect(cards()).toHaveLength(5));
+  segment(words.segments.reminders);
+  await waitFor(() => expect(cardTitles()).toContain("Book a mock interview"));
+  expect(doneFold().getAttribute("aria-expanded")).toBe("true");
+
+  const search = screen.getByRole("textbox", { name: copy.lists.search.label });
+  fireEvent.change(search, { target: { value: "no such note" } });
+  expect(await screen.findByText(copy.lists.empty.noMatches)).toBeDefined();
+  fireEvent.change(search, { target: { value: "" } });
+  await waitFor(() => expect(cardTitles()).toContain("Book a mock interview"));
+  expect(doneFold().getAttribute("aria-expanded")).toBe("true");
+});
+
 test("Reminders heads each group, Overdue, Upcoming and Done here, with its count", async () => {
   await openNotes("/notes?show=reminders");
   const heads = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
@@ -161,7 +182,7 @@ test("Done on a repeating Reminder moves it to its next date and keeps it open",
   await openNotes("/notes?show=reminders");
   fireEvent.click(within(cardOf("Weekly review")).getByRole("button", { name: words.markDone.label("Weekly review") }));
   const next = nextReminder(weekly.values.reminder as { at: string; timed: boolean }, { repeat: "weekly", repeatDay: null, weekdays: [] }, dayOf(new Date()), browserTimeZone());
-  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: next }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { ...next, state: "open" } }));
   const toast = toastOf(await screen.findByText(words.markDone.done("Weekly review")));
   await waitFor(() => expect(cardOf("Weekly review").querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("ahead"));
   expect(cardTitles()).toEqual(["Update CV", "Weekly review", "Renew the domain"]);
@@ -175,7 +196,7 @@ test("Done on a monthly Reminder sends the day of the month it keeps, so a short
   await openNotes("/notes?show=reminders");
   fireEvent.click(within(cardOf("Pay rent")).getByRole("button", { name: words.markDone.label("Pay rent") }));
   const next = nextReminder(dayOnly(past(1)), { repeat: "monthly", repeatDay: 31, weekdays: [] }, dayOf(new Date()), browserTimeZone());
-  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${monthly.id}`, body: next }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${monthly.id}`, body: { ...next, state: "open" } }));
   await screen.findByText(words.markDone.done("Pay rent"));
 });
 
@@ -384,6 +405,33 @@ test("a new date on a done Note shows it open again at once, as the api writes",
   fireEvent.change(day, { target: { value: dayOf(new Date(ahead(5))) } });
   fireEvent.blur(day);
   expect(await screen.findByRole("button", { name: words.markDone.tooltip })).toBeDefined();
+});
+
+test("a new time on a monthly Reminder that keeps the 31st sends that day with it, so the next month is the 31st again; a new day does not", async () => {
+  const at = new Date(ahead(3));
+  at.setHours(9, 0, 0, 0);
+  const rent = note(6, "Pay rent", { reminder: { at: at.toISOString(), timed: true }, repeat: "monthly", repeatDay: 31 }, 6);
+  setup([...seeded, rent]);
+  await openAddress(`/notes/${rent.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Pay rent" });
+
+  const time = screen.getByLabelText(copy.fields.dayTime.timeLabel(words.reminder));
+  act(() => time.focus());
+  fireEvent.change(time, { target: { value: "17:30" } });
+  fireEvent.blur(time);
+  const later = new Date(at);
+  later.setHours(17, 30);
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${rent.id}`, body: { reminder: { at: later.toISOString(), timed: true }, repeatDay: 31 } }]));
+
+  const day = screen.getByLabelText(words.reminder);
+  const next = new Date(later);
+  next.setDate(next.getDate() + 1);
+  fireEvent.focus(day);
+  fireEvent.change(day, { target: { value: dayOf(next) } });
+  fireEvent.blur(day);
+  await waitFor(() => expect(api.writes).toHaveLength(2));
+  expect(api.writes[1]?.body).toHaveProperty("reminder");
+  expect(api.writes[1]?.body).not.toHaveProperty("repeatDay");
 });
 
 test("a dated Note's page has a labeled Repeat in Details and no State control; a done one reopens from More", async () => {

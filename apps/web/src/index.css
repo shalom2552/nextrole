@@ -1477,12 +1477,12 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     }
 }
 
-[data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="contact-input"], [data-slot="date-input"], [data-slot="salary-input"]),
-[data-slot="record-properties"] [data-slot="day-time"] > [data-slot="date-input"] {
+[data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="contact-input"], [data-slot="salary-input"]),
+[data-slot="record-properties"] :is([data-slot="inline-field"], [data-slot="day-time"]) > [data-slot="date-input"] {
     margin-left: calc(-1 * var(--spacing-input-x) - var(--spacing-hairline));
 }
-[data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="contact-input"], [data-slot="date-input"]),
-[data-slot="record-properties"] [data-slot="day-time"] > [data-slot="date-input"] {
+[data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="contact-input"]),
+[data-slot="record-properties"] :is([data-slot="inline-field"], [data-slot="day-time"]) > [data-slot="date-input"] {
     width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline));
 }
 [data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="textarea"] {
@@ -1686,8 +1686,8 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
         width: auto;
     }
 }
-[data-slot="record-properties"] [data-slot="inline-field"] > :is([data-slot="contact-input"], [data-slot="date-input"]),
-[data-slot="record-properties"] [data-slot="day-time"] > [data-slot="date-input"] {
+[data-slot="record-properties"] [data-slot="inline-field"] > [data-slot="contact-input"],
+[data-slot="record-properties"] :is([data-slot="inline-field"], [data-slot="day-time"]) > [data-slot="date-input"] {
     width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline) + (var(--spacing-control-sm) - var(--spacing-icon)) / 2);
 }
 [data-slot="record-properties"] [data-slot="date-input"] {

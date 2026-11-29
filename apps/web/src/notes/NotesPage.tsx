@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, entityTitle, noteType } from "@nextrole/shared";
+import { copy, type EntityRecord, entityTitle, noteType, readNoteColor } from "@nextrole/shared";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useVirtualizer, useWindowVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { type LucideIcon, PlusIcon, SearchXIcon, StickyNoteIcon } from "lucide-react";
@@ -14,7 +14,6 @@ import { spacers, useFocusKeptWindow, useListTop } from "../components/list-wind
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { RecordSectionEmpty } from "../components/RecordLayout";
-import { ActionRow } from "../components/Actions";
 import type { RowWrite } from "../components/RowActions";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { useDeleteEntity } from "../entities/api";
@@ -23,13 +22,13 @@ import { useBelow } from "../hooks/use-below";
 import { tokenWidth, useMainReaches } from "../hooks/use-main-reaches";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { useToday } from "../hooks/use-today";
-import { ListNewButton } from "../lists/ListNewButton";
-import { SearchField } from "../lists/SearchField";
+import { ToolbarShell } from "../lists/ToolbarShell";
 import { useListData } from "../lists/use-list-data";
 import { useListState } from "../lists/use-list-state";
 import { reminderIcon } from "../notifications/look";
 import { GroupName } from "../components/DataTable";
 import { FoldButton } from "../components/FoldButton";
+import { usePaletteHex } from "../option-lists/colors";
 import { type CardActions, NoteCard } from "./NoteCard";
 import { groupNotes, type NoteGroup, type NoteGroups, type NoteSegment, notePreview, readSegment, segmentParam, useShownNotes } from "./note-cards";
 import { useMarkDone, useMarkNotDone } from "./use-mark-done";
@@ -62,6 +61,7 @@ export function NotesPage() {
   const region = useRef<HTMLDivElement>(null);
   const shown = useShownNotes(data, state, today, segment);
   const coloring = useNoteColoring();
+  const [foldOpen, setFoldOpen] = useState(false);
   const actions = useCardActions(shown ?? noNotes, region, coloring.choose);
   const newNote = { to: newPath(noteType), search: segment === "reminders" ? { reminder: today } : undefined };
   const create = data?.records.length === 0 ? undefined : { label: newLabel(noteType), ...newNote };
@@ -74,12 +74,25 @@ export function NotesPage() {
     if (!phone) searchBox.current?.focus();
   };
 
+  const segments = (
+    <SegmentedControl<NoteSegment>
+      label={words.show}
+      options={[
+        { value: "all", label: words.segments.all },
+        { value: "notes", label: words.segments.notes },
+        { value: "reminders", label: words.segments.reminders },
+      ]}
+      value={segment}
+      onChange={choose}
+    />
+  );
+
   const failure = loadFailure({ ...query, data });
   const searched = state.search.trim() !== "";
   let body: ReactNode;
   if (failure) body = <LoadError title={copy.common.loadError(labels.title.many)} error={failure} onRetry={() => void query.refetch()} />;
   else if (!shown || !data) body = <CardsLoading />;
-  else if (shown.length > 0) body = <NoteCards notes={shown} segment={segment} today={today} now={now} actions={actions} />;
+  else if (shown.length > 0) body = <NoteCards notes={shown} segment={segment} today={today} now={now} actions={actions} fold={{ open: foldOpen, toggle: () => setFoldOpen((open) => !open) }} />;
   else if (searched)
     body = (
       <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(labels, "search")}>
@@ -106,29 +119,15 @@ export function NotesPage() {
     <Page title={labels.title.many} layout="collection">
       <div ref={region} className="flex flex-col md:flex-1">
         <div className="px-edge">
-        <div data-slot="list-toolbar" data-fill-row="" className="flex flex-col gap-list-toolbar-rows py-list-toolbar-y md:flex-row md:items-center md:gap-buttons">
-          <ActionRow className="md:contents">
-            <div className="min-w-0 flex-1 md:w-list-search md:flex-none">
-              <SearchField ref={searchBox} value={list.state.search} onChange={list.typeSearch} onSettle={list.settleSearch} />
-            </div>
-            {phone && create && <ListNewButton create={create} phone />}
-          </ActionRow>
-          <SegmentedControl<NoteSegment>
-            label={words.show}
-            options={[
-              { value: "all", label: words.segments.all },
-              { value: "notes", label: words.segments.notes },
-              { value: "reminders", label: words.segments.reminders },
-            ]}
-            value={segment}
-            onChange={choose}
+          <ToolbarShell
+            phone={phone}
+            search={list.state.search}
+            searching={list}
+            searchRef={searchBox}
+            create={create}
+            tools={phone ? undefined : segments}
+            below={phone ? <div data-fill-row="">{segments}</div> : undefined}
           />
-          {!phone && create && (
-            <div className="ml-auto shrink-0">
-              <ListNewButton create={create} phone={false} />
-            </div>
-          )}
-        </div>
         </div>
         {body}
       </div>
@@ -184,38 +183,44 @@ function cardRows(notes: readonly EntityRecord[], columns: number, groups: NoteG
 
 const rowSize = (row: CardRow | undefined) => (row?.kind === "cards" || row === undefined ? (row?.size ?? "tall") : row.kind);
 
+interface Fold {
+  open: boolean;
+  toggle: () => void;
+}
+
 interface CardsProps {
   notes: readonly EntityRecord[];
   segment: NoteSegment;
   today: string;
   now: Date;
   actions: CardActions;
+  fold: Fold;
 }
 
-function NoteCards({ notes, segment, today, now, actions }: CardsProps) {
+function NoteCards({ notes, segment, today, now, actions, fold }: CardsProps) {
   const two = useMainReaches("--container-note-columns");
   const three = useMainReaches("--container-note-three");
   const columns = three ? 3 : two ? 2 : 1;
   const phone = useBelow("md");
-  const [foldOpen, setFoldOpen] = useState(false);
+  const tintOf = usePaletteHex();
   const groups = useMemo(() => groupNotes(notes, segment, today), [notes, segment, today]);
-  const rows = useMemo(() => cardRows(notes, columns, groups, foldOpen), [notes, columns, groups, foldOpen]);
+  const rows = useMemo(() => cardRows(notes, columns, groups, fold.open), [notes, columns, groups, fold.open]);
   const keys = useMemo(() => rows.map((row) => row.key), [rows]);
   const listRef = useRef<HTMLUListElement>(null);
   const total = rows.reduce((sum, row) => sum + (row.kind === "cards" ? row.notes.length : 0), 0);
-  const fold = { open: foldOpen, toggle: () => setFoldOpen((open) => !open) };
-  const shared = { rows, keys, columns, total, today, now, actions, listRef, fold };
+  const shared = { rows, keys, columns, total, today, now, actions, tintOf, listRef, fold };
   return phone ? <WindowRows {...shared} /> : <PanelRows {...shared} />;
 }
 
 interface RowsProps {
   rows: readonly CardRow[];
-  fold: { open: boolean; toggle: () => void };
+  fold: Fold;
   columns: number;
   total: number;
   today: string;
   now: Date;
   actions: CardActions;
+  tintOf: (color: string | null) => string | undefined;
   keys: readonly string[];
   listRef: RefObject<HTMLUListElement | null>;
 }
@@ -251,7 +256,7 @@ interface DrawnRows<Scroller extends Element | Window> extends RowsProps {
 
 const columnClasses = ["grid-cols-1", "grid-cols-2", "grid-cols-3"];
 
-function Rows<Scroller extends Element | Window>({ rows, fold, columns, total, today, now, actions, listRef, onFocus, virtualizer }: DrawnRows<Scroller>) {
+function Rows<Scroller extends Element | Window>({ rows, fold, columns, total, today, now, actions, tintOf, listRef, onFocus, virtualizer }: DrawnRows<Scroller>) {
   const { drawn, before, after } = spacers(virtualizer);
   const { gap } = virtualizer.options;
   const id = useId();
@@ -259,6 +264,7 @@ function Rows<Scroller extends Element | Window>({ rows, fold, columns, total, t
   return (
     <ul
       ref={listRef}
+      id={`${id}cards`}
       aria-label={labels.title.many}
       tabIndex={-1}
       onFocus={onFocus}
@@ -280,7 +286,7 @@ function Rows<Scroller extends Element | Window>({ rows, fold, columns, total, t
             <li key={row.key} ref={virtualizer.measureElement} data-index={item.index} className="col-span-full flex items-end pt-group-gap">
               <h2 className="flex min-w-0 items-center gap-group-gap">
                 {row.group === folded ? (
-                  <FoldButton open={fold.open} onClick={fold.toggle} className="min-w-0">
+                  <FoldButton open={fold.open} controls={`${id}cards`} onClick={fold.toggle} className="min-w-0">
                     <GroupName id={`${id}${row.group}`} label={words.groups[row.group]} count={row.count} color={undefined} />
                   </FoldButton>
                 ) : (
@@ -300,6 +306,7 @@ function Rows<Scroller extends Element | Window>({ rows, fold, columns, total, t
             of={total}
             today={today}
             now={now}
+            tint={tintOf(readNoteColor(record.values.color))}
             actions={actions}
           />
         ));
