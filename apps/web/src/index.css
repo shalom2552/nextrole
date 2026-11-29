@@ -943,10 +943,12 @@
         --spacing-property: var(--spacing-button-hit);
     }
     :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="option-row"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a),
+    [data-slot="record-tint"] [data-slot="option-picker-trigger"],
     [data-slot="reminder"] > button + button {
         position: relative;
     }
     :is([data-slot="record-properties"], [data-slot="record-facts"], [data-slot="option-row"]) [data-slot="inline-field"] :is([data-slot="option-picker-trigger"], [data-slot="select-trigger"], [data-slot="contact-input"] > a, [data-slot="checkbox"])::after,
+    [data-slot="record-tint"] [data-slot="option-picker-trigger"]::after,
     [data-slot="reminder"] > button + button::after {
         content: "";
         position: absolute;
@@ -1735,16 +1737,18 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 [data-slot="reminder"] > button + button {
     margin-left: auto;
 }
-[data-slot="record-facts"] [data-slot="option-picker-trigger"][data-palette] {
+[data-slot="record-tint"] [data-slot="option-picker-trigger"][data-palette] {
     flex: none;
-    align-self: center;
     justify-content: center;
     width: var(--spacing-control);
     height: var(--spacing-control);
     padding: 0;
     margin: 0;
 }
-[data-slot="record-facts"] [data-slot="option-picker-trigger"][data-palette] :is([data-slot="color-dot"], [data-slot="no-color"]) {
+[data-slot="record-tint"] [data-slot="picker-chevron"] {
+    display: none;
+}
+[data-slot="record-tint"] [data-slot="option-picker-trigger"][data-palette] :is([data-slot="color-dot"], [data-slot="no-color"]) {
     width: var(--spacing-icon);
     height: var(--spacing-icon);
 }

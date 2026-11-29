@@ -11,6 +11,7 @@ interface RecordLayoutProps {
   initials?: string;
   name: ReactNode;
   facts?: ReactNode;
+  tint?: ReactNode;
   action?: ReactNode;
   menu?: ReactNode;
   switches?: ReactNode;
@@ -18,7 +19,7 @@ interface RecordLayoutProps {
   children?: ReactNode;
 }
 
-export const InRecordFacts = createContext(false);
+export const InRecordTint = createContext(false);
 
 const clampedName = "[data-slot=line-input], [data-slot=record-name-text]";
 
@@ -48,9 +49,9 @@ function useNameCut() {
   return ref;
 }
 
-export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, children }: RecordLayoutProps) {
+export function RecordLayout({ icon: Icon, initials, name, facts, tint, action, menu, switches, notes, children }: RecordLayoutProps) {
   const nameRef = useNameCut();
-  const actions = (action || menu) && (
+  const actions = (action || menu || tint) && (
     <ActionRow className="col-start-3 row-start-1 h-(--record-cell) min-h-0 items-start @max-xl/record-main:contents">
       {action && (
         <div
@@ -63,7 +64,16 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
           {action}
         </div>
       )}
-      {menu && <div className="col-start-3 row-start-1 flex h-(--record-cell) pt-(--record-control-top)">{menu}</div>}
+      {(menu || tint) && (
+        <div className="col-start-3 row-start-1 flex h-(--record-cell) gap-buttons pt-(--record-control-top)">
+          {tint && (
+            <div data-slot="record-tint" className="flex">
+              <InRecordTint value={true}>{tint}</InRecordTint>
+            </div>
+          )}
+          {menu}
+        </div>
+      )}
     </ActionRow>
   );
   return (
@@ -84,7 +94,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
         {!switches && actions}
         {facts && (
           <div data-slot="record-facts" className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center">
-            <InRecordFacts value={true}>{facts}</InRecordFacts>
+            {facts}
           </div>
         )}
         {switches && (

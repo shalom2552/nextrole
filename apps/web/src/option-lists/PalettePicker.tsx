@@ -11,7 +11,7 @@ import { useBackCloses } from "../components/history-layers";
 import { Loaded } from "../components/LoadError";
 import { type PickerOpener, PickerSurface, type PickerSurfaceBase } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
-import { InRecordFacts } from "../components/RecordLayout";
+import { InRecordTint } from "../components/RecordLayout";
 import { loadFailure } from "../api/query-client";
 import { usePalette } from "./api";
 import { ColorDot } from "./OptionBadge";
@@ -144,7 +144,7 @@ interface PaletteSelectProps {
 export function PaletteSelect({ id, label, value, placeholder = copy.common.none, describedBy, onChange }: PaletteSelectProps) {
   const palette = usePalette();
   const [open, setOpen] = useState(false);
-  const dot = useContext(InRecordFacts);
+  const dot = useContext(InRecordTint);
   const current = value === null ? undefined : palette.data?.find((color) => color.id === value);
   const unnamed = value !== null && palette.data === undefined;
   const empty = dot ? colorWords.none : placeholder;

@@ -88,21 +88,15 @@ export function EntityRecordSkeleton({ type, icon, menu = false, action = false,
         icon={icon}
         name={<Skeleton className="h-record-name w-loading-name max-w-full" />}
         facts={
-          facts.length > 0 || tint
-            ? [
-                ...facts.map((field) => (
-                  <RecordFact key={field.key} label={field.label} fills={webKindPart(field).fills}>
-                    <Skeleton className="h-choice w-loading-short flex-none" />
-                  </RecordFact>
-                )),
-                tint && (
-                  <RecordFact key={tint.key} label={tint.label}>
-                    <Skeleton className="size-control flex-none self-center" />
-                  </RecordFact>
-                ),
-              ]
+          facts.length > 0
+            ? facts.map((field) => (
+                <RecordFact key={field.key} label={field.label} fills={webKindPart(field).fills}>
+                  <Skeleton className="h-choice w-loading-short flex-none" />
+                </RecordFact>
+              ))
             : undefined
         }
+        tint={tint && <Skeleton className="size-control" />}
         action={action && <Skeleton className="h-control w-loading-value" />}
         menu={menu && <Skeleton className="size-control" />}
         switches={!beside && switchRow}
@@ -199,7 +193,7 @@ export function EntityRecordView({
   };
 
   const switchRow = switches.length > 0 && switches.map((field) => <RecordSwitch key={field.key}>{inline(field)}</RecordSwitch>);
-  const details = (card.length > 0 || (beside && (all.length > 0 || switches.length > 0 || fieldsPath !== undefined))) && (
+  const details = (card.length > 0 || fieldsPath !== undefined || (beside && (all.length > 0 || switches.length > 0))) && (
     <RecordProperties
       title={copy.records.page.detailsTitle}
       fieldsPath={fieldsPath}
@@ -235,7 +229,8 @@ export function EntityRecordView({
         icon={icon}
         initials={showsInitials(type) && typeof values[name.key] === "string" ? initials(values[name.key] as string) || undefined : undefined}
         name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
-        facts={shownFacts.length > 0 || tint ? [...shownFacts.map((field) => fact(field)), tint && fact(tint)] : undefined}
+        facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
+        tint={tint && inline(tint)}
         action={headerAction}
         menu={menu && <MoreMenu actions={menu} />}
         switches={!beside && switchRow}
