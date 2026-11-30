@@ -13,7 +13,7 @@ export function columnsChanged({ columns }: ListState, fields: readonly ListFiel
   return copy.lists.columns.shown(visibleFields(columns, fields).length, columnFields(fields).length);
 }
 
-export interface CheckRow {
+interface CheckRow {
   key: string;
   label: string;
   checked: boolean;

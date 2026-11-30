@@ -62,7 +62,7 @@ export function countOf<Row>(group: Pick<TableGroup<Row>, "rows" | "count">): nu
   return group.count ?? group.rows.length;
 }
 
-export interface TableSelection<Row> {
+interface TableSelection<Row> {
   has: (id: string) => boolean;
   toggle: (id: string) => void;
   all: boolean | "some";

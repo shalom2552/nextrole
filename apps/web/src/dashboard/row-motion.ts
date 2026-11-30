@@ -60,7 +60,7 @@ function clipWhile(element: HTMLElement, moving: Animation) {
   moving.addEventListener("cancel", done);
 }
 
-export function stopMoving(element: Element) {
+function stopMoving(element: Element) {
   for (const moving of element.getAnimations?.() ?? []) moving.cancel();
 }
 

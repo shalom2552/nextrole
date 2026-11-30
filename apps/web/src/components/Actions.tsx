@@ -37,14 +37,14 @@ interface ActionLook {
 export type Action = ActionLook &
   ({ onClick: () => void; to?: never } | { to: string; search?: Record<string, unknown>; onClick?: never } | { afterClose: (opener: HTMLElement) => void; onClick?: never; to?: never });
 
-export interface ControlAction {
+interface ControlAction {
   key: string;
   control: ReactElement;
 }
 
 export type BarAction = Action | ControlAction;
 
-export interface MenuChoice {
+interface MenuChoice {
   label: string;
   choices: readonly { value: string; label: string }[];
   value: string;

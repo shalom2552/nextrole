@@ -40,7 +40,7 @@ import { kanbanColumnScrollerProps, kanbanColumnSelector } from "./page-scroller
 import { useScrollEdges, useSidewaysWheel } from "./scroll-edges";
 import { type DragWords, mouseDrag, useDragAnnouncements } from "./SortableRows";
 
-export interface KanbanAdd {
+interface KanbanAdd {
   label: string;
   tooltip: string;
   to: string;

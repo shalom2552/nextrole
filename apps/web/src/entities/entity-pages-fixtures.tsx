@@ -28,7 +28,7 @@ export const bootcamp = testRecord(2, { name: "Bootcamp", kind: course.id, locat
 
 export let api: ReturnType<typeof fakeEntitiesApi>;
 
-export const organizationLists = () =>
+const organizationLists = () =>
   fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "organization-kinds": structuredClone(kinds), locations: structuredClone(places) });
 
 export function serve(options: Parameters<typeof fakeEntitiesApi>[0], customFields: CustomFieldDefinition[] = []) {

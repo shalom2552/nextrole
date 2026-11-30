@@ -29,7 +29,7 @@ const sideKey = (link: LinkDefinition, side: string, id: string) => [...linksKey
 
 export type NewLink<Side extends string> = { [S in Side]: LinkSide } & LinkPatch;
 
-export type LinkToAdd<Side extends string> = { body: NewLink<Side>; name: string };
+type LinkToAdd<Side extends string> = { body: NewLink<Side>; name: string };
 
 export function linkedSide<Side extends string>(of: LinkedFrom<Side>): [Side, string] {
   const [entry] = Object.entries(of) as [Side, string][];

@@ -43,7 +43,7 @@ type Read<V> = (text: string) => V | null;
 
 const readBox = <V>(text: string, read: Read<V>): V | null | undefined => (text.trim() === "" ? null : (read(text) ?? undefined));
 
-export type DraftValue<V> = { one: V } | { from: V; to: V | null } | { from: null; to: V };
+type DraftValue<V> = { one: V } | { from: V; to: V | null } | { from: null; to: V };
 
 export function readDraft<Op extends string, V>(draft: ComparisonDraft<Op>, range: Op, read: Read<V>): DraftValue<V> | null {
   const first = readBox(draft.first, read);

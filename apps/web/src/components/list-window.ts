@@ -1,7 +1,7 @@
 import { defaultRangeExtractor, measureElement, type Range, type Virtualizer } from "@tanstack/react-virtual";
 import { type FocusEvent, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 
-export interface ListWindowOptions {
+interface ListWindowOptions {
   keys: readonly string[];
   kept: readonly (string | null)[];
   overscan: number;

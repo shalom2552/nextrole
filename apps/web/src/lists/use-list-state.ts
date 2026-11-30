@@ -117,7 +117,7 @@ function findBuiltIn(type: EntityType, viewKey: string | undefined): BuiltInView
   return view;
 }
 
-export interface ListStateOptions {
+interface ListStateOptions {
   viewKey?: string;
   identify?: Identify;
 }

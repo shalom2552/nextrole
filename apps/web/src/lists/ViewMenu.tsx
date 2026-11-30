@@ -10,7 +10,7 @@ import { pickerBox } from "../components/picker/PickerSearch";
 import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
 import { showErrorToast } from "../undo/undo";
 
-export type ViewTab = Pick<SavedView, "id" | "name">;
+type ViewTab = Pick<SavedView, "id" | "name">;
 
 export interface ViewMenuActions {
   onSaveAsNew: () => Promise<boolean>;

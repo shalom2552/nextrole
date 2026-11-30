@@ -32,7 +32,7 @@ export interface PickerSurfaceBase {
   children: (inSheet: boolean) => ReactNode;
 }
 
-export type PickerSurfaceProps = PickerSurfaceBase & PickerOpener;
+type PickerSurfaceProps = PickerSurfaceBase & PickerOpener;
 
 interface SheetPage {
   title: string;

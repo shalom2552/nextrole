@@ -2,7 +2,7 @@ import { copy, type CustomFieldDefinition, type EntityType, listUsersOutsideFiel
 import { profileNavItem } from "../profile/nav";
 import { fieldPath } from "./paths";
 
-export interface ListUser {
+interface ListUser {
   label: string;
   group: string;
   to?: string;

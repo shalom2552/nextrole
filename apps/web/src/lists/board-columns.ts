@@ -14,7 +14,7 @@ import { countOf, type TableGroup } from "../components/DataTable";
 import type { KanbanColumn } from "../components/Kanban";
 import { newLabel, newPath } from "../entities/paths";
 
-export interface BoardSetup {
+interface BoardSetup {
   type: ResolvedEntityType;
   field: ListField;
   state: ListState;

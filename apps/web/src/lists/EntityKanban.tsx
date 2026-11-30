@@ -27,7 +27,7 @@ interface BoardMenu {
   onToggleHidden: (key: string) => void;
 }
 
-export type EntityKanbanProps = {
+type EntityKanbanProps = {
   type: ResolvedEntityType | undefined;
   field: ListField | undefined;
   columns: LoadingQuery<readonly KanbanColumn<EntityRecord>[]>;

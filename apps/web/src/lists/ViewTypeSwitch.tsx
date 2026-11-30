@@ -9,7 +9,7 @@ const options = viewTypeIds.map((id) => ({ value: id, label: copy.lists.viewType
 
 const textOptions = viewTypeIds.map((id) => ({ value: id, label: copy.lists.viewType[id] }));
 
-export interface ViewTypeSwitchProps extends Pick<ListControls, "state" | "onChange"> {
+interface ViewTypeSwitchProps extends Pick<ListControls, "state" | "onChange"> {
   disabled: boolean;
   text?: boolean;
 }

@@ -63,7 +63,6 @@ export const spacingTokens = [
   "setting-text",
   "option-row-y",
   "option-row-x",
-  "card-text",
   "hairline",
   "no-color-line",
   "bar",

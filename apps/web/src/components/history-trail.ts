@@ -39,7 +39,7 @@ export function useReturnedFrom(): string | undefined {
   return back?.index === index && back.pathname === router.history.location.pathname ? back.from : undefined;
 }
 
-export interface LeftAt {
+interface LeftAt {
   search: Record<string, unknown> | undefined;
   previous: boolean;
 }

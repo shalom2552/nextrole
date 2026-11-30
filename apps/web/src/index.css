@@ -207,7 +207,6 @@
     --spacing-option-row: 2.625rem;
     --spacing-option-row-y: 0.25rem;
     --spacing-option-row-x: calc(var(--spacing-card) - (var(--spacing-option-handle) - var(--spacing-icon)) / 2);
-    --spacing-card-text: calc(var(--spacing-card) + var(--spacing-hairline));
 
     --spacing-hairline: 1px;
     --spacing-no-color-line: 1.5px;
@@ -1480,7 +1479,6 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 [data-slot="record-header"] {
     --record-name-top: max(0px, (var(--spacing-control) - var(--spacing-record-name)) / 2);
     --record-control-top: max(0px, (var(--spacing-record-name) - var(--spacing-control)) / 2);
-    --record-cell: calc(var(--record-name-top) + var(--spacing-record-name));
     --record-switches-top: calc(var(--spacing-cards) - var(--spacing-label));
 }
 [data-slot="record-name"] [data-slot="relation-input"] {
@@ -2223,21 +2221,12 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
     --color-ring: var(--ring);
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
-    --color-success: var(--success);
-    --color-warning: var(--warning);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -2272,9 +2261,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 :root {
@@ -2296,11 +2282,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --warning: oklch(0.64 0.15 65);
     --border: rgba(15, 20, 35, 0.13);
     --input: rgba(15, 20, 35, 0.13);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
     --faint: #646870;
     --card-tint: 16%;
     --card-tint-light-min: 0.95;
@@ -2334,8 +2315,6 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --radius: 0.4375rem;
     --sidebar: #e9ebef;
     --sidebar-foreground: #5d6169;
-    --sidebar-primary: var(--primary);
-    --sidebar-primary-foreground: var(--primary-foreground);
     --sidebar-accent: rgba(15, 20, 35, 0.075);
     --sidebar-accent-foreground: #1b1c1f;
     --sidebar-border: rgba(15, 20, 35, 0.13);

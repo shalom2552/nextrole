@@ -16,7 +16,7 @@ import { showErrorToast, showMessageToast, showToast } from "../undo/undo";
 
 type Column = KanbanColumn<EntityRecord>;
 
-export type MenuKanbanProps = KanbanProps<EntityRecord> & {
+type MenuKanbanProps = KanbanProps<EntityRecord> & {
   list: OptionListDefinition | undefined;
   onToggleHidden: (key: string) => void;
 };
