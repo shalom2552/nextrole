@@ -10,11 +10,13 @@ import {
   parseLinkEdit,
   parseNewLink,
 } from "@nextrole/shared";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { foreignKeyName } from "../db/errors.js";
-import { type EntityStore, noSuchRecord } from "../entities/store.js";
-import { refusingViolations } from "../errors.js";
+import { requireRecord } from "../entities/record-route.js";
+import { type EntityRegistration, registrationOf } from "../entities/registration.js";
+import type { EntityStore } from "../entities/store.js";
+import { Refusal, refusingViolations, accepted } from "../errors.js";
 import type { Journal, JournalTx } from "../journal/journal.js";
 import { queryOf } from "../query.js";
 import { type LinkStore, linkGone } from "./store.js";
@@ -28,7 +30,7 @@ const recordGone = copy.server.links.recordGoneError;
 
 type Titles = readonly [string, string];
 
-export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
+export function linkRoutes(db: Db, store: LinkStore, registrations: readonly EntityRegistration[], journal: Journal) {
   const { link, table, sides } = store;
   const sideNames = linkSideNames(link);
   const url = `/api/links/${link.slug}`;
@@ -47,13 +49,10 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
     return titles.every((title) => title !== undefined) ? (titles as unknown as Titles) : undefined;
   }
 
-  async function findLink(id: string, reply: FastifyReply) {
+  async function findLink(id: string) {
     const found = isUuid(id) ? await store.get(db, id) : undefined;
     const titles = found && (await titlesOf(found));
-    if (!found || !titles) {
-      reply.code(404).send({ message: linkGone });
-      return undefined;
-    }
+    if (!found || !titles) throw new Refusal(404, linkGone);
     return { found, titles };
   }
 
@@ -80,25 +79,20 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
   }
 
   return async (app: FastifyInstance) => {
-    app.get<{ Querystring: Record<string, string | undefined> }>(url, { schema: queryOf(...sideNames) }, async (request, reply) => {
+    app.get<{ Querystring: Record<string, string | undefined> }>(url, { schema: queryOf(...sideNames) }, async (request) => {
       const named = sideNames.filter((side) => request.query[side] !== undefined);
       const [side] = named;
-      if (named.length !== 1 || !side) {
-        return reply.code(400).send({ message: copy.server.links.oneSideError(sideNames) });
-      }
-      const id = request.query[side] as string;
-      const record = isUuid(id) ? await sideStore(side).get(db, id) : undefined;
-      if (!record) return reply.code(404).send({ message: noSuchRecord(sideStore(side).type) });
-      return store.list(db, side, record.id);
+      if (named.length !== 1 || !side) throw new Refusal(400, copy.server.links.oneSideError(sideNames));
+      const id = await requireRecord(db, registrationOf(registrations, sideStore(side).type.slug), request.query[side] as string);
+      return store.list(db, side, id);
     });
 
-    app.post(url, async (request, reply) => {
-      const parsed = parseNewLink(link, request.body);
-      if (!parsed.ok) return reply.code(400).send({ message: parsed.message });
-      const { roleId } = parsed.value;
-      const given = sideNames.map((side) => parsed.value[side] as LinkSide);
+    app.post(url, async (request) => {
+      const parsed = accepted(parseNewLink(link, request.body));
+      const { roleId } = parsed;
+      const given = sideNames.map((side) => parsed[side] as LinkSide);
       const titles = await Promise.all(sideNames.map((side, index) => sideTitle(side, given[index] as LinkSide)));
-      if (titles.some((title) => title === undefined)) return reply.code(409).send({ message: recordGone });
+      if (titles.some((title) => title === undefined)) throw new Refusal(409, recordGone);
       const [first, second] = titles as [string, string];
       return refusingStale(() =>
         journal.record(changeLabel.linked(first, second), async (tx) => {
@@ -109,19 +103,16 @@ export function linkRoutes(db: Db, store: LinkStore, journal: Journal) {
       );
     });
 
-    app.patch<{ Params: LinkParams }>(`${url}/:id`, async (request, reply) => {
-      const found = await findLink(request.params.id, reply);
-      if (!found) return reply;
-      const parsed = parseLinkEdit(link, request.body);
-      if (!parsed.ok) return reply.code(400).send({ message: parsed.message });
+    app.patch<{ Params: LinkParams }>(`${url}/:id`, async (request) => {
+      const found = await findLink(request.params.id);
+      const patch = accepted(parseLinkEdit(link, request.body));
       const [first, second] = found.titles;
       const label = changeLabel.linkChanged(link.roleList.labels, first, second);
-      return refusingStale(() => journal.record(label, (tx) => store.update(tx, found.found.id, parsed.value)));
+      return refusingStale(() => journal.record(label, (tx) => store.update(tx, found.found.id, patch)));
     });
 
-    app.delete<{ Params: LinkParams }>(`${url}/:id`, async (request, reply) => {
-      const found = await findLink(request.params.id, reply);
-      if (!found) return reply;
+    app.delete<{ Params: LinkParams }>(`${url}/:id`, async (request) => {
+      const found = await findLink(request.params.id);
       const [first, second] = found.titles;
       const label = changeLabel.unlinked(first, second);
       return refusingStale(() => journal.record(label, (tx) => store.remove(tx, found.found.id)));

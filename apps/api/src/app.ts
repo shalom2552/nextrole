@@ -133,12 +133,12 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(entityRoutes(database.db, entities, journal, { [interactionType.slug]: clearFollowUps }));
   app.register(followUpRoutes(entities, parts.entities, journal));
   app.register(viewCutRoutes(database.db, { views, stores: entities, registrations: parts.entities, now }));
-  app.register(stageHistoryRoutes(database.db, stageHistory, registrationOf(entities, applicationType.slug), journal));
+  app.register(stageHistoryRoutes(database.db, stageHistory, registrationOf(entities, applicationType.slug), registrationOf(parts.entities, applicationType.slug), journal));
   app.register(timelineRoutes(database.db, parts.entities, entities));
   app.register(dependentRoutes(database.db, parts.entities, entities));
   app.register(recentInteractionRoutes(database.db, parts.entities, entities, now));
   app.register(noteChoiceRoutes(database.db, parts.entities));
-  for (const store of links) app.register(linkRoutes(database.db, store, journal));
+  for (const store of links) app.register(linkRoutes(database.db, store, parts.entities, journal));
   app.register(mentionRoutes(database.db, createMentionStore(entities, relations, createSubtitles({ lists: apiOptionListParts }))));
   app.register(searchRoutes(database.db, createSearchStore(entityParts, { lists: apiOptionListParts })));
   const waiting = waitingLoader({ entities: parts.entities, stores: entities });

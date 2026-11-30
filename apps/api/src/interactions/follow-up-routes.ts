@@ -2,6 +2,7 @@ import { changeLabel, type EntitySlug, followUpField, followUpsPath, type Follow
 import type { FastifyInstance } from "fastify";
 import { type EntityRegistration, recordLockOrder, registrationOf } from "../entities/registration.js";
 import type { EntityStore } from "../entities/store.js";
+import { accepted } from "../errors.js";
 import type { Journal, JournalTx } from "../journal/journal.js";
 
 export function followUpRoutes(stores: readonly EntityStore[], registrations: readonly EntityRegistration[], journal: Journal) {
@@ -22,10 +23,8 @@ export function followUpRoutes(stores: readonly EntityStore[], registrations: re
   }
 
   return async (app: FastifyInstance) => {
-    app.patch(followUpsPath, async (request, reply) => {
-      const parsed = parseFollowUpsSet(request.body);
-      if (!parsed.ok) return reply.code(400).send("errors" in parsed ? { message: parsed.message, errors: parsed.errors } : { message: parsed.message });
-      const { records, followUp } = parsed.value;
+    app.patch(followUpsPath, async (request) => {
+      const { records, followUp } = accepted(parseFollowUpsSet(request.body));
       return journal.record(
         (tx, written: FollowUpWritten[]) => label(tx, records, written, followUp === null),
         async (tx) => {

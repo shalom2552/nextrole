@@ -11,9 +11,9 @@ import {
   type SavedViewPatch,
   viewGone,
 } from "@nextrole/shared";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
-import { refusingViolations } from "../errors.js";
+import { Refusal, refusingViolations, accepted } from "../errors.js";
 import type { Journal } from "../journal/journal.js";
 import { queryOf } from "../query.js";
 import { type ViewStore, viewViolations } from "./store.js";
@@ -32,39 +32,33 @@ function patchLabel(current: SavedView, patch: SavedViewPatch): string {
 }
 
 export function viewRoutes(db: Db, store: ViewStore, journal: Journal) {
-  async function findView(params: IdParams, reply: FastifyReply): Promise<SavedView | undefined> {
+  async function findView(params: IdParams): Promise<SavedView> {
     const found = isUuid(params.id) ? await store.get(db, params.id) : undefined;
-    if (!found) reply.code(404).send({ message: viewGone });
+    if (!found) throw new Refusal(404, viewGone);
     return found;
   }
 
   return async (app: FastifyInstance) => {
-    app.get<{ Querystring: { entityType?: string } }>("/api/views", { schema: queryOf("entityType") }, async (request, reply) => {
+    app.get<{ Querystring: { entityType?: string } }>("/api/views", { schema: queryOf("entityType") }, async (request) => {
       const { entityType } = request.query;
       const type = entityTypeOf(entityType);
-      if (!type) return reply.code(400).send({ message: entityType === undefined ? copy.server.pickRecordTypeError : copy.server.unknownRecordTypeError(entityType) });
+      if (!type) throw new Refusal(400, entityType === undefined ? copy.server.pickRecordTypeError : copy.server.unknownRecordTypeError(entityType));
       return store.list(db, type.slug);
     });
 
-    app.post("/api/views", async (request, reply) => {
-      const parsed = parseViewDraft(request.body);
-      if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      const draft = parsed.value;
+    app.post("/api/views", async (request) => {
+      const draft = accepted(parseViewDraft(request.body));
       return refusing(() => journal.record(changeLabel.added(copy.terms.view, draft.name), (tx) => store.create(tx, draft)));
     });
 
-    app.patch<{ Params: IdParams }>("/api/views/:id", async (request, reply) => {
-      const current = await findView(request.params, reply);
-      if (!current) return reply;
-      const parsed = parseViewPatch(request.body, entityTypeOf(current.entityType) as EntityType);
-      if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      const patch = parsed.value;
+    app.patch<{ Params: IdParams }>("/api/views/:id", async (request) => {
+      const current = await findView(request.params);
+      const patch = accepted(parseViewPatch(request.body, entityTypeOf(current.entityType) as EntityType));
       return refusing(() => journal.record(patchLabel(current, patch), (tx) => store.update(tx, current.id, patch)));
     });
 
-    app.delete<{ Params: IdParams }>("/api/views/:id", async (request, reply) => {
-      const current = await findView(request.params, reply);
-      if (!current) return reply;
+    app.delete<{ Params: IdParams }>("/api/views/:id", async (request) => {
+      const current = await findView(request.params);
       return journal.record(changeLabel.deleted(copy.terms.view, current.name), (tx) => store.remove(tx, current.id));
     });
   };

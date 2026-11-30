@@ -29,11 +29,12 @@ test("a patch updates the settings it names", async () => {
   expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json()).toEqual({ ...defaults, accentColor: "blue" });
 });
 
-test("an invalid patch is rejected with a message", async () => {
+test("an invalid patch is rejected with a message and the error at its key", async () => {
   const response = await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { accentColor: "nope" } });
+  const message = copy.app.settings.mustBeOneOfColors(copy.app.settings.accentColor.label);
 
   expect(response.statusCode).toBe(400);
-  expect(response.json()).toEqual({ message: copy.app.settings.mustBeOneOfColors(copy.app.settings.accentColor.label) });
+  expect(response.json()).toEqual({ message, errors: { accentColor: message } });
 });
 
 test("a patch to the value already set writes no change", async () => {
@@ -64,7 +65,8 @@ test("Digest Time saves a 24-hour time and refuses anything else at its key", as
   for (const value of ["7:45", "24:00", "07:45:00", null]) {
     const refused = await patch(value);
     expect(refused.statusCode).toBe(400);
-    expect(refused.json()).toEqual({ message: copy.app.settings.mustBeTime(copy.app.settings.notifications.digestTime.label) });
+    const message = copy.app.settings.mustBeTime(copy.app.settings.notifications.digestTime.label);
+    expect(refused.json()).toEqual({ message, errors: { digestTime: message } });
   }
   expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json().digestTime).toBe("07:45");
 });
