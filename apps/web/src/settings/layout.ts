@@ -38,7 +38,10 @@ export const settingsLayout = [
     id: "notifications",
     title: copy.app.settings.notifications.title,
     icon: BellIcon,
-    groups: [{ keys: notificationToggleKeys }, { keys: notificationTimeKeys }],
+    groups: [
+      { title: copy.app.settings.notifications.alerts, keys: notificationToggleKeys },
+      { title: copy.app.settings.notifications.timing, keys: notificationTimeKeys },
+    ],
   }),
 ] as const;
 

@@ -11,7 +11,7 @@ On a fresh clone, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a
 ## Modes
 
 - `./start`: the built app. `web-build` builds `apps/web/dist`, `api` serves it beside the api with no file watcher, and the tailnet address points at `api`. Run it again after a change: it rebuilds the web app and restarts `api`.
-- `./start dev`: the same, plus the dev pair under compose profile `dev`: `web-dev` (Vite, hot reload) at `http://127.0.0.1:5173` on the host and at the host's address on its network, and `api-dev` (`tsx watch`) behind it. Both modes use the one database. The tailnet keeps showing the built app.
+- `./start dev`: the same, plus the dev pair under compose profile `dev`: `web-dev` (Vite, hot reload) at `http://127.0.0.1:5173` on the host and at the host's address on its network, and `api-dev` (`tsx watch`) behind it. A `web-dev` already running is restarted so no stale Vite cache survives. Both modes use the one database. The tailnet keeps showing the built app.
 
 ## Services
 
@@ -411,6 +411,7 @@ Every string a user sees or hears, from the web or the api, is in `packages/shar
 - Design tokens: `@theme static` in `apps/web/src/index.css` (type roles `text-<role>`, spacing steps and sizes as `--spacing-*`, opacities as `--opacity-*`). A new token name also goes into the lists in `apps/web/src/lib/utils.ts`, the app's class merger; `utils.test.ts` fails until it does. `tokens.test.ts` fails on a literal size, type step, radius or weight in app code; its short allow-list names the reasons. Generated pieces import the bare `cn`, which `resolve.alias` in `apps/web/vite.config.ts` points at that merger.
 - Themes: the `.dark` class on `<html>` picks the dark tokens, else light. Every color token has a value in both blocks in `index.css` (`:root` light, `.dark` dark), written as hex, rgba or plain oklch so `lib/contrast.test.ts` can parse them.
 - Theme setting: Dark, Light, System; default System. `public/theme.js`, a blocking classic script in `<head>`, sets the class and the `color-scheme` and `theme-color` metas before first paint from localStorage `theme`, else the OS. It is a file, not an inline script: the api's CSP (helmet's `script-src 'self'`, `apps/api/src/security.ts`) blocks inline scripts on the built app, while the dev server sends no `script-src`, so an inline one works only in dev. `theme.test.tsx` runs one table through it and `resolveTheme`, and ties its fallback to the setting's default.
+- Startup failure: `public/startup.js`, a classic script in `<head>` (a file for the same CSP reason), shows "NextRole couldn't start" with Reload and the error when a script fails to load or an error or rejection happens while `#root` is still empty, and removes it once `#root` gets children. Its styles sit in `index.html`. `startup.test.tsx` covers it.
 - After load `ThemeSync` (`apps/web/src/settings/theme.ts`) applies the saved choice through `applyTheme` (`apps/web/src/theme.ts`), caches it for `theme.js`, and on System follows the OS live (`followSystem`, shared with Reduce Motion). `applyTheme` flips the class with transitions off for that frame (`data-theme-switching`). Read the shown theme with `useDocumentTheme`.
 - Status bar: `data-dark` and `data-light` on the `theme-color` meta in `apps/web/index.html` equal each block's `--background`; the PWA manifest's `theme_color` and `background_color` are the dark one (`appBackground`, `vite.config.ts`). `vite.config.test.ts` ties them.
 - Colors: `lib/contrast.test.ts` checks text, control edges, icons, fields, segmented labels, accent swatches and Palette ink on every surface in both themes, from the token blocks. `tokens.test.ts` fails on a color literal, a palette or `-white`/`-black` class or a `dark:` variant in app code outside `components/ui`, and on a color in `index.css` outside the two blocks. Its allow-lists hold a test fake's colors (`option-lists/fake-api.ts`) and the `#000` of masks and `#0000` of empty rings.
@@ -444,10 +445,10 @@ docker compose run --rm deps npm run db:seed -w @nextrole/api
 
 There is one seed, and it is ours to change whenever other sample data helps. A change that adds a kind of data (a field kind, a setting, a view option) adds a sample of it to this seed and its test in the same change, not to a second seed.
 
-`scripts/add-records.mjs` adds thousands of made-up records on top of what is there, for stress checks by hand. It reads the fields from the api as it runs, so fields added or renamed later are filled too; it creates no fields and no list options. `DRY=1` builds every value and writes nothing; `VERBOSE=1` prints samples.
+`scripts/add-records.mjs` adds thousands of made-up records on top of what is there, for stress checks by hand, then Interactions linked to the new Applications (with their Contacts and Organization), Contacts or Organizations (`N_INTERACTIONS`, default 2000; a few are planned ahead). Relation fields that point at records made later in the run are filled once every record exists. It reads the fields from the api as it runs, so fields added or renamed later are filled too; it creates no fields and no list options. `DRY=1` builds every value and writes nothing; `VERBOSE=1` prints samples.
 
 ```sh
-docker compose exec -T -e N_ORGS=1000 -e N_CONTACTS=1000 -e N_APPS=1000 api node --input-type=module - < scripts/add-records.mjs
+docker compose exec -T -e N_ORGS=1000 -e N_CONTACTS=1000 -e N_APPS=1000 -e N_INTERACTIONS=2000 api node --input-type=module - < scripts/add-records.mjs
 ```
 
 ## Schema changes

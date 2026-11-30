@@ -125,6 +125,22 @@ test("an Interaction the server stamped as it was logged is past, even when this
   expect(rowNames(card)).toEqual([made("meeting", "outgoing", []), made("call", "outgoing", [])]);
 });
 
+test("a page refetches as a planned Interaction passes, not up to a minute after", async () => {
+  const soon = { ...interaction(17, { occurredAt: at(1500), kind: "call", contacts: [lena.id] }), createdAt: at(-dayMs) };
+  setup([soon]);
+  const served = globalThis.fetch;
+  let reads = 0;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+    if (url === `/api/entities/contacts/${lena.id}/interactions`) reads++;
+    return served(url, init);
+  });
+  const card = await openCard();
+  await waitFor(() => expect(rowNames(card)).toHaveLength(1));
+  const before = reads;
+
+  await waitFor(() => expect(reads).toBeGreaterThan(before), { timeout: 4000 });
+});
+
 test("with no Interactions the card invites the first log, and its + opens New with this Contact", async () => {
   setup([]);
   const card = await openCard();

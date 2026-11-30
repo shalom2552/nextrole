@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 const env = process.env;
 const num = (key, fallback) => (env[key] === undefined ? fallback : Number(env[key]));
 const base = env.API_URL ?? "http://127.0.0.1:3000";
-const want = { organizations: num("N_ORGS", 1000), contacts: num("N_CONTACTS", 1000), applications: num("N_APPS", 1000) };
+const want = { organizations: num("N_ORGS", 1000), contacts: num("N_CONTACTS", 1000), applications: num("N_APPS", 1000), interactions: num("N_INTERACTIONS", 2000) };
 const concurrency = num("CONC", 4);
 const dry = env.DRY === "1";
 const verbose = env.VERBOSE === "1" || dry;
@@ -92,13 +92,13 @@ const written = async (method, path, body) => (await call(method, path, body)).d
 
 const types = ["organizations", "contacts", "applications"];
 const defs = {};
-for (const type of types) defs[type] = await call("GET", `/api/custom-fields?entityType=${type}`);
+for (const type of [...types, "interactions"]) defs[type] = await call("GET", `/api/custom-fields?entityType=${type}`);
 const lists = new Map();
 async function loadList(id) {
   if (!lists.has(id)) lists.set(id, await call("GET", `/api/option-lists/${id}`));
 }
-for (const id of ["organization-kinds", "contact-kinds", "locations", "roles", "stages", "hiring-roles"]) await loadList(id);
-for (const type of types) for (const def of defs[type]) if (def.kind === "list") await loadList(def.list);
+for (const id of ["organization-kinds", "contact-kinds", "locations", "roles", "stages", "hiring-roles", "mediums"]) await loadList(id);
+for (const type of Object.keys(defs)) for (const def of defs[type]) if (def.kind === "list") await loadList(def.list);
 const options = (id) => lists.get(id) ?? [];
 
 const existing = {};
@@ -119,7 +119,9 @@ const usedNames = {
   organizations: new Set(pools.organizations.map((record) => record.name.toLowerCase())),
   contacts: new Set(pools.contacts.map((record) => record.name.toLowerCase())),
 };
+const counted = [...types, "interactions"];
 const before = Object.fromEntries(types.map((type) => [type, existing[type].length]));
+before.interactions = (await call("GET", "/api/entities/interactions")).length;
 
 const cultures = [
   [{ first: s("James Olivia Liam Emma Noah Ava Ethan Sophia Mason Isabella Lucas Mia Henry Charlotte Jack Amelia Owen Harper Caleb Zoe Declan Siobhan Callum Niamh Rhys Bronwen Graham Fiona Tyrone Jasmine DeShawn Aaliyah Kai Leilani Aroha Tane Moana Nikau"), last: p("Smith|Johnson|Williams|Brown|Jones|Miller|Davis|Wilson|Anderson|Taylor|Thomas|Moore|Clark|Lewis|Walker|Hall|Young|King|Wright|Scott|O'Brien|O'Connor|Fitzgerald|MacDonald|McAllister|Campbell|Stewart|Hughes|Evans|Bennett|St. James|Kealoha|Ngata|Washington|Jefferson|Parata"), double: 0.06, joiner: "-" }, 13],
@@ -799,7 +801,7 @@ function customValues(type, ctx, skip = () => false) {
   return values;
 }
 
-const later = {
+const fillAtEnd = {
   organizations: (def) => def.kind === "relation" && def.target !== "organizations",
   contacts: (def) => def.kind === "relation" && def.target === "applications",
 };
@@ -839,8 +841,8 @@ function historyTimes(count) {
 }
 
 const started = Date.now();
-const done = { organizations: 0, contacts: 0, applications: 0, contactOrganizationLinks: 0, contactApplicationLinks: 0, stageHistoryEntries: 0, laterPatches: 0 };
-const samples = { organizations: [], contacts: [], applications: [] };
+const done = { organizations: 0, contacts: 0, applications: 0, interactions: 0, contactOrganizationLinks: 0, contactApplicationLinks: 0, stageHistoryEntries: 0, organizationsRelationsFilled: 0, contactsRelationsFilled: 0 };
+const samples = { organizations: [], contacts: [], applications: [], interactions: [] };
 const tick = (key, total) => {
   done[key]++;
   if (done[key] % 100 === 0 || done[key] === total) console.log(`${key} ${done[key]}/${total} (${Math.round((Date.now() - started) / 1000)}s)`);
@@ -857,10 +859,10 @@ async function times(count, work) {
   );
 }
 
-console.log(JSON.stringify({ seed, dry, want, before, fields: Object.fromEntries(types.map((type) => [type, defs[type].length])) }));
+console.log(JSON.stringify({ seed, dry, want, before, fields: Object.fromEntries(counted.map((type) => [type, defs[type].length])) }));
 
 const locations = options("locations");
-const fresh = { organizations: [], contacts: [] };
+const fresh = { organizations: [], contacts: [], applications: [] };
 await times(want.organizations, async () => {
   const org = makeOrg();
   const ctx = { type: "organizations", name: org.name, slug: org.slug, domain: org.domain };
@@ -869,7 +871,7 @@ await times(want.organizations, async () => {
     ...(org.kind && { kind: org.kind.id }),
     ...(locations.length && { location: one(locations).id }),
     notes: note("organizations", ctx),
-    ...customValues("organizations", ctx, later.organizations),
+    ...customValues("organizations", ctx, fillAtEnd.organizations),
   };
   if (samples.organizations.length < 2) samples.organizations.push(values);
   const record = await written("POST", "/api/entities/organizations", values);
@@ -897,7 +899,7 @@ await times(want.contacts, async () => {
     email: `${handle}@${personal || !employers.length ? one(personalDomains) : employers[0].domain}`,
     phone: phone(),
     notes: note("contacts", ctx),
-    ...customValues("contacts", ctx, later.contacts),
+    ...customValues("contacts", ctx, fillAtEnd.contacts),
   };
   if (samples.contacts.length < 2) samples.contacts.push(values);
   const record = await written("POST", "/api/entities/contacts", values);
@@ -951,11 +953,12 @@ await times(want.applications, async () => {
     await call("POST", "/api/links/contact-applications", { contactId: person.id, applicationId: record.id, ...(hiringRole && { roleId: hiringRole.id }) });
     done.contactApplicationLinks++;
   }
+  fresh.applications.push({ id: record.id, organization: org, contacts: [...linked] });
   tick("applications", want.applications);
 });
 
 for (const type of ["organizations", "contacts"]) {
-  const waiting = defs[type].filter(later[type]);
+  const waiting = defs[type].filter(fillAtEnd[type]);
   if (!waiting.length || !fresh[type].length) continue;
   const list = fresh[type];
   await times(list.length, async (index) => {
@@ -967,15 +970,55 @@ for (const type of ["organizations", "contacts"]) {
       if (value !== undefined) values[def.id] = value;
     }
     if (Object.keys(values).length) await call("PATCH", `/api/entities/${type}/${record.id}`, values);
-    tick("laterPatches", list.length);
+    tick(`${type}RelationsFilled`, list.length);
   });
 }
+
+const mediums = options("mediums");
+const interactionLinks = () => {
+  const r = random();
+  if (fresh.applications.length && (r < 0.6 || !(fresh.contacts.length + fresh.organizations.length))) {
+    const app = one(fresh.applications);
+    const people = app.contacts.length && chance(0.75) ? some(app.contacts, 1, 2) : [];
+    return { applications: [app.id], ...(people.length && { contacts: people.map((person) => person.id) }), ...(chance(0.3) && { organizations: [app.organization.id] }), ctx: { prefer: { contacts: app.contacts, organizations: [app.organization] } } };
+  }
+  if (fresh.contacts.length && (r < 0.9 || !fresh.organizations.length)) {
+    const person = one(fresh.contacts);
+    return { contacts: [person.id], ctx: { prefer: { contacts: [person] } } };
+  }
+  const org = one(fresh.organizations);
+  return { organizations: [org.id], ctx: { prefer: { organizations: [org] } } };
+};
+const occurredAt = () => {
+  const day = now + (chance(0.08) ? int(1, 20) : -int(0, 400)) * dayMs;
+  const at = new Date(day);
+  at.setUTCHours(int(6, 19), one([0, 0, 15, 30, 45]), 0, 0);
+  return at.toISOString();
+};
+const interactionCount = fresh.applications.length + fresh.contacts.length + fresh.organizations.length ? want.interactions : 0;
+await times(interactionCount, async () => {
+  const { ctx: links, ...linked } = interactionLinks();
+  const kind = weighted([["message", 55], ["call", 25], ["meeting", 20]]);
+  const ctx = { type: "interactions", ...links };
+  const values = {
+    occurredAt: occurredAt(),
+    kind,
+    direction: kind !== "meeting" && chance(0.45) ? "incoming" : "outgoing",
+    ...(mediums.length && chance(0.7) && { medium: one(mediums).id }),
+    ...linked,
+    ...(chance(0.45) && { notes: note(linked.applications ? "applications" : linked.contacts ? "contacts" : "organizations", ctx) }),
+    ...customValues("interactions", ctx),
+  };
+  if (samples.interactions.length < 2) samples.interactions.push(values);
+  await written("POST", "/api/entities/interactions", values);
+  tick("interactions", interactionCount);
+});
 
 if (verbose) {
   console.log("organization names:", fresh.organizations.slice(0, 40).map((record) => record.name).join(" | "));
   console.log("contact names:", fresh.contacts.slice(0, 60).map((record) => record.name).join(" | "));
-  for (const type of types) console.log(`sample ${type}:`, JSON.stringify(samples[type][0]));
+  for (const type of counted) console.log(`sample ${type}:`, JSON.stringify(samples[type][0]));
 }
 const after = {};
-if (!dry) for (const type of types) after[type] = (await call("GET", `/api/entities/${type}`)).length;
+if (!dry) for (const type of counted) after[type] = (await call("GET", `/api/entities/${type}`)).length;
 console.log(JSON.stringify({ seed, dry, created: done, before, after, unknownKinds: [...unknownKinds], stats, seconds: Math.round((Date.now() - started) / 1000) }));

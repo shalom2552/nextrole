@@ -13,7 +13,9 @@ docker volume create nextrole_tailscale_state >/dev/null
 built=$(docker compose build 2>&1) || { printf '%s\n' "$built" >&2; exit 1; }
 docker compose run --rm web-build
 if [ "${1:-}" = dev ]; then
+  running=$(docker compose --profile dev ps -q --status running web-dev)
   docker compose --profile dev up -d
+  if [ -n "$running" ]; then docker compose --profile dev restart web-dev; fi
 else
   docker compose stop web-dev api-dev 2>/dev/null
   docker compose up -d

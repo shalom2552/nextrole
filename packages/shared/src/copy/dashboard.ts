@@ -65,6 +65,8 @@ export const dashboard = {
       shown: (n: number) => count(n, reminder.title),
       empty: records.notes.empty.reminders,
       loadError: common.loadError(reminder.title.many),
+      open: (title: string) => `${common.open} ${title}`,
+      openIn: (where: string) => `${common.open} in ${where}`,
       done: { tooltip: markDone.tooltip, label: (title: string) => `Mark ${reminder.title.one} ${title} as Done`, error: markDone.error },
       push: {
         tooltip: pushTooltip,
