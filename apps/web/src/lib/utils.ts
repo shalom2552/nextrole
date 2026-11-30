@@ -271,7 +271,6 @@ export const spacingTokens = [
   "bulk-bar",
   "toast-over-bar",
   "bulk-bar-clear",
-  "bulk-bar-reach",
   "select-gap",
   "tab-bar",
   "tab-bar-x",

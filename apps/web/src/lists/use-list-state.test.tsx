@@ -119,10 +119,10 @@ test("the URL drops an unreadable filter alone, and a second filter on one field
 
 test("the URL's view gives the state, a param overrides it, and the overridden list has unsaved changes", async () => {
   loaded.current = listData;
-  await openView(near, "&q=beta");
+  await openView(near, "&q=beta&group=kind");
 
   expect(list().viewQuery.data?.id).toBe(near.id);
-  expect(stateOf()).toEqual({ ...near.state, search: "beta" });
+  expect(stateOf()).toEqual({ ...near.state, search: "beta", group: "kind" });
   expect(list().dirty).toBe(true);
 });
 
@@ -172,12 +172,14 @@ test("no unsaved changes are reported before the fields are in to judge them", a
   expect(list().dirty).toBe(false);
 });
 
-test("on All, a change from the default is an unsaved change", async () => {
+test("on All, a search is no unsaved change and another change from the default is", async () => {
   loaded.current = listData;
   renderList("/organizations?q=acme");
   await screen.findByText("list");
 
   expect(list().viewQuery.data).toBeNull();
+  expect(list().dirty).toBe(false);
+  await act(() => list().change({ group: "kind" }));
   expect(list().dirty).toBe(true);
 });
 
@@ -233,13 +235,13 @@ test("deleting the current view shows All from the top, and deleting another vie
   expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
 });
 
-test("reset drops the overrides and keeps the view", async () => {
+test("reset drops the overrides and keeps the view and the search", async () => {
   loaded.current = listData;
   const { router } = await openView(near, `&q=beta&group=kind`);
 
   await act(() => list().reset());
-  expect(router.state.location.search).toEqual({ view: near.id });
-  expect(stateOf()).toEqual(near.state);
+  expect(router.state.location.search).toEqual({ view: near.id, q: "beta" });
+  expect(stateOf()).toEqual({ ...near.state, search: "beta" });
 });
 
 test("an unknown view id reads as All, its overrides too, and the next change drops it", async () => {
@@ -262,7 +264,7 @@ test("while the views load, the list waits for the view the URL names and report
   let answer: () => void = () => {};
   const served = fakeViewsApi([near], noRoute).fetch;
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) => new Promise<Response>((done) => (answer = () => void served(url, init).then(done))));
-  renderList(`/organizations?view=${near.id}&q=beta`);
+  renderList(`/organizations?view=${near.id}&group=kind`);
   await screen.findByText("list");
 
   expect(list().viewQuery.data).toBeUndefined();
@@ -270,7 +272,7 @@ test("while the views load, the list waits for the view the URL names and report
 
   await act(async () => answer());
   await waitFor(() => expect(list().viewQuery.data?.id).toBe(near.id));
-  expect(stateOf()).toEqual({ ...near.state, search: "beta" });
+  expect(stateOf()).toEqual({ ...near.state, group: "kind" });
   expect(list().dirty).toBe(true);
 });
 
@@ -292,7 +294,7 @@ test("views that fail to load fail the list that names one", async () => {
   expect(list().viewQuery.data).toBeUndefined();
 });
 
-test("a search that differs from the view only by spaces at its ends is no unsaved change, and the URL keeps what was typed", async () => {
+test("a search over a view is no unsaved change, and the URL keeps what was typed", async () => {
   loaded.current = listData;
   const { router } = await openView(near);
 
@@ -300,9 +302,6 @@ test("a search that differs from the view only by spaces at its ends is no unsav
   expect(router.state.location.search).toEqual({ view: near.id, q: "acme " });
   expect(stateOf()?.search).toBe("acme ");
   expect(list().dirty).toBe(false);
-
-  await act(() => list().change({ search: "acme corp" }));
-  expect(list().dirty).toBe(true);
 });
 
 test("on All, a search of only spaces is no unsaved change", async () => {
@@ -474,13 +473,14 @@ test("a change made during the pause carries the typed search with it", async ()
   expect(stateOf()).toMatchObject({ search: "beta", sort: { field: "location", direction: "desc" } });
 });
 
-test("a typed search over a view is an unsaved change before it reaches the URL", async () => {
+test("a typed search over a view is no unsaved change", async () => {
   loaded.current = listData;
   const { router } = await openView(near, "");
   typingClock();
 
   act(() => list().typeSearch("zzz"));
-  expect(list().dirty).toBe(true);
+  expect(stateOf()?.search).toBe("zzz");
+  expect(list().dirty).toBe(false);
   expect(router.state.location.search).toEqual({ view: near.id });
 });
 

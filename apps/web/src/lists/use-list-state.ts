@@ -173,7 +173,7 @@ export function useListState(
   );
   const read = useMemo(() => (shown === search ? inUrl : readSearch(shown, views, all, builtIn)), [shown, search, inUrl, views, all, builtIn]);
   const state = useMemo(() => resolve(read.live), [resolve, read]);
-  const saving = useMemo(() => (builtIn ? { ...read.live, search: builtIn.state.search } : read.live), [builtIn, read]);
+  const saving = useMemo(() => asSaved(read.live), [read]);
   const dirty = useMemo(
     () => !!data && read.base !== null && !isSameSetting(asSaved(resolve(saving)), asSaved(resolve(read.base))),
     [data, read, saving, resolve],
@@ -281,10 +281,10 @@ export function useListState(
     () =>
       replace((previous) => {
         const next = withoutSettings(previous);
-        if (builtIn && Object.hasOwn(previous, params.search)) next[params.search] = previous[params.search];
+        if (Object.hasOwn(previous, params.search)) next[params.search] = previous[params.search];
         return next;
       }),
-    [replace, builtIn],
+    [replace],
   );
 
   const settleAfter = useCallback(() => {

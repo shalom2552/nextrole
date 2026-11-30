@@ -446,7 +446,6 @@
     --spacing-bulk-bar: calc(var(--spacing-control) + 2 * var(--spacing-bulk-bar-y));
     --spacing-toast-over-bar: calc(var(--spacing-toast-offset) + var(--spacing-bulk-bar) + var(--spacing-buttons));
     --spacing-bulk-bar-clear: var(--spacing-toast-over-bar);
-    --spacing-bulk-bar-reach: max(0px, (var(--spacing-button-hit) - var(--spacing-control)) / 2);
     --spacing-tab-bar: 3.375rem;
     --radius-tab: 0.5rem;
     --spacing-tab-bar-x: 0.25rem;
@@ -762,9 +761,9 @@
     }
 }
 [data-slot="bulk-bar"] {
-    left: var(--bulk-bar-center, 50%);
+    left: 50%;
     bottom: var(--spacing-toast-offset);
-    max-width: calc(var(--bulk-bar-room, 100vw) - 2 * var(--spacing-edge));
+    max-width: calc(100vw - 2 * var(--spacing-edge));
     translate: -50% 0;
 }
 [data-slot="table-frame"][data-bar-room] {

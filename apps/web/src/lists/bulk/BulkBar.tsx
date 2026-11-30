@@ -1,16 +1,17 @@
 import { bulkLimit, type EntityRecord, type ResolvedEntityType, copy } from "@nextrole/shared";
 import { LoaderCircleIcon, type LucideIcon, XIcon } from "lucide-react";
-import { type ComponentProps, useCallback, useEffect, useRef } from "react";
+import { type ComponentProps, type ReactElement, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { MoreMenu } from "../../components/Actions";
 import { ActionRow } from "../../components/page-parts";
 import { focusSelectAll, SelectBox } from "../../components/DataTable";
 import { IconButton } from "../../components/IconButton";
 import { useMarkBulkBarShown } from "../../components/open-sheets";
-import { useScrollEdges, useSidewaysWheel } from "../../components/scroll-edges";
+import type { PickerOpener } from "../../components/picker/PickerSurface";
 import { useBelow } from "../../hooks/use-below";
 import { isTextEntry } from "../../undo/undo";
-import type { BulkAction } from "./registry";
+import type { BulkAction, BulkLaunch } from "./registry";
 import type { Selection } from "./use-selection";
 
 type BulkButtonProps = Omit<ComponentProps<typeof Button>, "children" | "variant" | "size" | "asChild"> & {
@@ -38,19 +39,28 @@ export function BulkButton({ label, icon: Icon, destructive = false, busy = fals
   );
 }
 
-function placeOnMainPanel(bar: HTMLElement): () => void {
-  const main = document.querySelector("[data-slot=sidebar-inset]");
-  if (!main) return () => {};
-  const place = () => {
-    const panel = main.getBoundingClientRect();
-    bar.style.setProperty("--bulk-bar-center", `${panel.left + panel.width / 2}px`);
-    bar.style.setProperty("--bulk-bar-room", `${panel.width}px`);
-  };
-  place();
-  if (typeof ResizeObserver === "undefined") return () => {};
-  const observer = new ResizeObserver(place);
-  observer.observe(main);
-  return () => observer.disconnect();
+export function useBulkSurface(launch: BulkLaunch | undefined, button: ReactElement): { open: boolean; onOpenChange: (open: boolean) => void; opener: PickerOpener | null } {
+  const [open, setOpen] = useState(false);
+  if (!launch) return { open, onOpenChange: setOpen, opener: { trigger: button } };
+  return { open: launch.open, onOpenChange: (next) => !next && launch.close(), opener: launch.at ? { anchor: launch.at } : null };
+}
+
+export function useBulkStart(launch: BulkLaunch | undefined, start: () => void) {
+  const begin = useRef(start);
+  begin.current = start;
+  const open = launch?.open ?? false;
+  const close = launch?.close;
+  useEffect(() => {
+    if (!open) return;
+    close?.();
+    begin.current();
+  }, [open, close]);
+}
+
+interface Launched {
+  key: string;
+  at: HTMLElement;
+  open: boolean;
 }
 
 interface BulkBarProps {
@@ -68,9 +78,10 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
   const selected = copy.lists.bulk.selected(amount);
   const { clear, setAll, all } = selection;
   const phone = useBelow("md");
-  const row = useRef<HTMLDivElement>(null);
-  const { more, measure } = useScrollEdges(row);
-  useSidewaysWheel(row);
+  const inBar = phone ? actions.slice(0, 1) : actions;
+  const inMenu = actions.slice(inBar.length);
+  const [launched, setLaunched] = useState<Launched | null>(null);
+  const closeLaunched = useCallback(() => setLaunched((current) => current && { ...current, open: false }), []);
   useMarkBulkBarShown(shown);
 
   useEffect(() => {
@@ -85,9 +96,7 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
   const holdsFocus = useRef(false);
   const barRef = useCallback((bar: HTMLDivElement | null) => {
     if (!bar) return;
-    const stopPlacing = placeOnMainPanel(bar);
     return () => {
-      stopPlacing();
       if (!holdsFocus.current && !bar.contains(document.activeElement)) return;
       holdsFocus.current = false;
       setTimeout(() => {
@@ -123,16 +132,31 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
           <span aria-hidden className={cn("shrink-0 whitespace-nowrap text-button text-foreground", !phone && "ps-button-x")}>
             {phone ? amount : selected}
           </span>
-          <ActionRow
-            ref={row}
-            data-more={more}
-            onScroll={measure}
-            className="scroll-fade -mx-bulk-bar-reach -my-bulk-bar-y min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-contain px-bulk-bar-reach py-bulk-bar-y [scrollbar-width:none] empty:hidden"
-          >
-            {actions.map(({ key, Control }) => (
+          <ActionRow className="min-w-0 empty:hidden">
+            {inBar.map(({ key, Control }) => (
               <Control key={key} type={type} records={records} done={clear} />
             ))}
+            {inMenu.length > 0 && (
+              <MoreMenu
+                look="ghost"
+                actions={inMenu.map(({ key, label, icon, destructive }) => ({
+                  label,
+                  icon,
+                  variant: destructive ? "destructive" : "default",
+                  afterClose: (at: HTMLElement) => setLaunched({ key, at, open: true }),
+                }))}
+              />
+            )}
           </ActionRow>
+          {inMenu.map(({ key, Control }) => (
+            <Control
+              key={key}
+              type={type}
+              records={records}
+              done={clear}
+              launch={{ at: launched?.key === key ? launched.at : null, open: launched?.key === key && launched.open, close: closeLaunched }}
+            />
+          ))}
           <IconButton label={copy.lists.bulk.clearSelection} icon={XIcon} size="icon" onClick={clear} />
         </div>
       )}

@@ -34,16 +34,16 @@ beforeEach(() => serveViews([]));
 
 afterEach(resetHarness);
 
-test("save writes the live state into the view and leaves only its id in the URL", async () => {
+test("save writes the live state but not the search into the view, and leaves only its id and the search in the URL", async () => {
   loaded.current = listData;
   const { router } = await openView(near, `&q=beta&group=kind`);
 
   await act(() => views().save());
 
-  const saved = { ...near.state, search: "beta", group: "kind" };
+  const saved = { ...near.state, group: "kind" };
   expect(viewsApi().views.find(({ id }) => id === near.id)?.state).toEqual(saved);
-  expect(router.state.location.search).toEqual({ view: near.id });
-  expect(stateOf()).toEqual(saved);
+  expect(router.state.location.search).toEqual({ view: near.id, q: "beta" });
+  expect(stateOf()).toEqual({ ...saved, search: "beta" });
   expect(list().dirty).toBe(false);
 });
 
@@ -75,7 +75,7 @@ test("a setting changed while the save is out stays as a change", async () => {
     await saving;
   });
 
-  expect(router.state.location.search).toEqual({ view: near.id, group: "kind" });
+  expect(router.state.location.search).toEqual({ view: near.id, q: "beta", group: "kind" });
   expect(list().dirty).toBe(true);
 });
 
@@ -95,8 +95,8 @@ test("save as new names it the lowest free View N of the type, selects it and ke
   });
 
   expect(created?.name).toBe(copy.lists.views.defaultName(2));
-  expect(created?.state).toEqual(before);
-  expect(router.state.location.search).toEqual({ view: created?.id });
+  expect(created?.state).toEqual({ ...before, search: "" });
+  expect(router.state.location.search).toEqual({ view: created?.id, q: "acme" });
   expect(list().viewQuery.data?.id).toBe(created?.id);
   expect(stateOf()).toEqual(before);
   expect(list().dirty).toBe(false);
@@ -104,7 +104,7 @@ test("save as new names it the lowest free View N of the type, selects it and ke
 
 test("save as new from a view starts from that view's live state", async () => {
   loaded.current = listData;
-  const { router } = await openView(near, "&q=beta");
+  const { router } = await openView(near, "&q=beta&group=kind");
 
   let created: SavedView | undefined;
   await act(async () => {
@@ -112,8 +112,8 @@ test("save as new from a view starts from that view's live state", async () => {
   });
 
   expect(created?.name).toBe(copy.lists.views.defaultName(1));
-  expect(created?.state).toEqual({ ...near.state, search: "beta" });
-  expect(router.state.location.search).toEqual({ view: created?.id });
+  expect(created?.state).toEqual({ ...near.state, group: "kind" });
+  expect(router.state.location.search).toEqual({ view: created?.id, q: "beta" });
   expect(viewsApi().views.find(({ id }) => id === near.id)?.state).toEqual(near.state);
 });
 
@@ -156,17 +156,17 @@ test("deleting another view leaves the list alone", async () => {
 
 test("renaming keeps the list as it was", async () => {
   loaded.current = listData;
-  const { router } = await openView(near, "&q=beta");
+  const { router } = await openView(near, "&group=kind");
 
   await act(() => views().rename(near.id, "Close by"));
   await waitFor(() => expect(list().viewQuery.data?.name).toBe("Close by"));
-  expect(router.state.location.search).toEqual({ view: near.id, q: "beta" });
+  expect(router.state.location.search).toEqual({ view: near.id, group: "kind" });
   expect(list().dirty).toBe(true);
 });
 
 test("a save, rename or delete that fails leaves the list as it was and rejects", async () => {
   loaded.current = listData;
-  const { router } = await openView(near, "&q=beta");
+  const { router } = await openView(near, "&group=kind");
   const served = viewsApi().fetch;
   vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
     init?.method && init.method !== "GET" ? Response.json({ message: "The app is busy." }, { status: 503 }) : served(url, init),
@@ -174,7 +174,7 @@ test("a save, rename or delete that fails leaves the list as it was and rejects"
 
   for (const write of [() => views().save(), () => views().saveAsNew(), () => views().remove(near.id)]) {
     expect(await failure(write)).toBeInstanceOf(ApiError);
-    expect(router.state.location.search).toEqual({ view: near.id, q: "beta" });
+    expect(router.state.location.search).toEqual({ view: near.id, group: "kind" });
     expect(list().dirty).toBe(true);
   }
   expect(viewsApi().views).toEqual([near, other]);
@@ -189,13 +189,13 @@ test("a rename to a taken name rejects with the error at the name", async () => 
   expect(list().viewQuery.data?.name).toBe("Near");
 });
 
-test("save stores the search without the spaces at its ends, and the box keeps what was typed", async () => {
+test("save does not store the search, and the box keeps what was typed", async () => {
   loaded.current = listData;
-  const { router } = await openView(near, "&q=%20beta%20");
+  const { router } = await openView(near, "&q=%20beta%20&group=kind");
 
   await act(() => views().save());
 
-  expect(viewsApi().views.find(({ id }) => id === near.id)?.state.search).toBe("beta");
+  expect(viewsApi().views.find(({ id }) => id === near.id)?.state).toEqual({ ...near.state, group: "kind" });
   expect(router.state.location.search).toEqual({ view: near.id, q: " beta " });
   await waitFor(() => expect(views().dirty).toBe(false));
 });
