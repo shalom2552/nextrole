@@ -2,6 +2,7 @@ import { copy } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { PencilIcon, PlusIcon, ShareIcon, StarIcon, Trash2Icon } from "lucide-react";
+import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -204,6 +205,25 @@ test("an action with a step after the menu closes takes focus where that step pu
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Elsewhere" }));
   expect(document.activeElement).not.toBe(trigger);
+});
+
+function Removable({ step }: { step: () => void }) {
+  const [shown, setShown] = useState(true);
+  return shown ? <MoreMenu actions={[{ label: "Hide", icon: PencilIcon, onClick: () => setShown(false), afterClose: step }]} look="ghost" /> : null;
+}
+
+test("an action's step after the menu closes still runs when choosing it takes the menu off the page", async () => {
+  const step = vi.fn();
+  render(
+    <TooltipProvider>
+      <Removable step={step} />
+    </TooltipProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: copy.common.moreActions }));
+
+  fireEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Hide" }));
+
+  await waitFor(() => expect(step).toHaveBeenCalledTimes(1));
 });
 
 test("a touch that starts on the menu button and moves away, as a scroll does, opens nothing; a tap opens the menu", async () => {

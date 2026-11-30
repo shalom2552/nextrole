@@ -83,22 +83,22 @@ interface MoreMenuProps {
 
 export function MoreMenu({ actions, label = copy.common.moreActions, look = "outline", trigger }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
-  const after = useRef<((opener: HTMLElement) => void) | null>(null);
+  const after = useRef<(() => void) | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const ghost = look === "ghost";
 
   function choose(run: (() => void) | undefined, next: ((opener: HTMLElement) => void) | undefined) {
-    after.current = next ?? null;
+    const button = opener.current;
+    after.current = next && button ? () => next(button) : null;
     setOpen(false);
     run?.();
   }
 
   function afterClose() {
     const run = after.current;
-    const button = opener.current;
     after.current = null;
-    if (!run || !button) return false;
-    run(button);
+    if (!run) return false;
+    run();
     return true;
   }
 
