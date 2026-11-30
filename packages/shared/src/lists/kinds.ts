@@ -2,11 +2,11 @@ import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-
 import type { EntityRecord } from "../fields/entity-values.js";
 import { dayTimeAt } from "../fields/day-time.js";
 import { yearlySalary } from "../fields/salary.js";
+import { idsOf } from "../fields/values.js";
 import { fixedListOf, fixedValueOf, fixedValuesOf } from "../fixed-lists.js";
 import type { Option } from "../option-lists/definition.js";
 import type { OptionListRef } from "../option-lists/registry.js";
 import { type FilterType, localDay } from "./filters.js";
-import { idsOf } from "./read.js";
 import type { SortDirection } from "./state.js";
 import { lists } from "../copy/lists.js";
 

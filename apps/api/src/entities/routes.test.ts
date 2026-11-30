@@ -1,9 +1,10 @@
-import { copy, type EntityRecord, type Option, quote } from "@nextrole/shared";
-import { eq, sql } from "drizzle-orm";
+import { copy, type EntityRecord, isRecord, type Option, quote } from "@nextrole/shared";
+import { eq, type SQL, sql } from "drizzle-orm";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { baseColumns } from "../db/columns.js";
-import { customFieldDefinitions, locations, organizations } from "../db/schema.js";
+import { customFieldDefinitions, locations, organizations, userLists } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
@@ -461,5 +462,85 @@ test("a write waiting on a custom field that is deleted meanwhile is refused for
 
     expect(response.statusCode, JSON.stringify(value)).toBe(status);
     expect(await storedCustom(acme.id)).toEqual({});
+  }
+});
+
+async function heldInOrder(first: SQL, second: SQL, racing: () => ReturnType<typeof request>) {
+  return whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.execute(first);
+    },
+    racing,
+    (tx) => tx.execute(second),
+  );
+}
+
+test("a save picking options of two lists holds them in table order, so it waits on an option save instead of deadlocking", async () => {
+  const acme = await create({ name: "Acme" });
+  const course = kindId("Course");
+
+  const response = await heldInOrder(sql`SELECT id FROM locations WHERE id = ${haifa} FOR UPDATE`, sql`SELECT id FROM organization_kinds WHERE id = ${course} FOR UPDATE`, () =>
+    request("PATCH", `/api/entities/organizations/${acme.id}`, { kind: course, location: haifa }),
+  );
+
+  expect(response.statusCode, response.body).toBe(200);
+  expect((await get(acme.id)).json().values).toMatchObject({ kind: course, location: haifa });
+});
+
+test("a save picking options of two user lists holds them in id order across both lists", async () => {
+  try {
+    const field = async (label: string) => (await request("POST", "/api/custom-fields", { entityType: "organizations", label, kind: "list", list: { new: label } })).json().data;
+    const [mode, plan] = [await field("Mode"), await field("Plan")];
+    const option = async (list: string, name: string) => (await request("POST", `/api/option-lists/${list}`, { name })).json().data.id as string;
+    const yearly = await option(plan.list, "Yearly");
+    const remote = await option(mode.list, "Remote");
+    expect(yearly < remote).toBe(true);
+    const acme = await create({ name: "Acme" });
+
+    const response = await heldInOrder(sql`SELECT id FROM user_list_options WHERE id = ${yearly} FOR UPDATE`, sql`SELECT id FROM user_list_options WHERE id = ${remote} FOR UPDATE`, () =>
+      request("PATCH", `/api/entities/organizations/${acme.id}`, { [mode.id]: remote, [plan.id]: yearly }),
+    );
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect((await get(acme.id)).json().values).toMatchObject({ [mode.id]: remote, [plan.id]: yearly });
+  } finally {
+    await withoutJournal(testApp.database.db, async (tx) => {
+      await tx.delete(customFieldDefinitions);
+      await tx.delete(userLists);
+    });
+  }
+});
+
+test("an option of another user list is refused", async () => {
+  try {
+    const field = async (label: string) => (await request("POST", "/api/custom-fields", { entityType: "organizations", label, kind: "list", list: { new: label } })).json().data;
+    const [mode, plan] = [await field("Mode"), await field("Plan")];
+    const yearly = (await request("POST", `/api/option-lists/${plan.list}`, { name: "Yearly" })).json().data.id as string;
+    const acme = await create({ name: "Acme" });
+
+    const response = await request("PATCH", `/api/entities/organizations/${acme.id}`, { [mode.id]: yearly });
+
+    expect(response.statusCode).toBe(409);
+  } finally {
+    await withoutJournal(testApp.database.db, async (tx) => {
+      await tx.delete(customFieldDefinitions);
+      await tx.delete(userLists);
+    });
+  }
+});
+
+test("deleting an Organization reads the custom field definitions once, not once per dependent type", async () => {
+  const acme = await create({ name: "Acme" });
+  const textOf = (query: unknown) => (typeof query === "string" ? query : isRecord(query) && typeof query.text === "string" ? query.text : "");
+  const spy = vi.spyOn(pg.Client.prototype, "query");
+  try {
+    const response = await request("DELETE", `/api/entities/organizations/${acme.id}`);
+    expect(response.statusCode, response.body).toBe(200);
+    const reads = spy.mock.calls.map(([query]) => textOf(query)).filter((text) => text.includes('from "custom_field_definitions"') && /for share/i.test(text));
+    expect(reads).toHaveLength(1);
+  } finally {
+    spy.mockRestore();
   }
 });

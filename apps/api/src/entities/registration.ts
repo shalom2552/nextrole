@@ -1,5 +1,5 @@
 import { type EntityRecord, type EntityType, isRequiredField, type RelatedRecord, relatedRecord, type Settings } from "@nextrole/shared";
-import { asc, inArray, sql } from "drizzle-orm";
+import { asc, sql } from "drizzle-orm";
 import { getTableConfig, type PgColumn } from "drizzle-orm/pg-core";
 import { compareKeys } from "../db/lock-order.js";
 import type { JournalReader } from "../journal/journal.js";
@@ -38,7 +38,7 @@ export async function relatedRecords({ table, type, title: titleOf }: EntityRegi
   const field = type.fields.find((candidate) => candidate.key === type.subtitleField);
   const subtitle = field && keyColumn(field) ? (table[field.key] as PgColumn) : sql`NULL`;
   const query = db.select({ id: table.id, title, subtitle }).from(table);
-  const rows = (await (ids ? query.where(inArray(table.id, [...ids])) : query).orderBy(asc(title), asc(table.id))) as {
+  const rows = (await (ids ? query.where(sql`${table.id} = ANY(${sql.param([...ids])}::uuid[])`) : query).orderBy(asc(title), asc(table.id))) as {
     id: string;
     title: string;
     subtitle: unknown;

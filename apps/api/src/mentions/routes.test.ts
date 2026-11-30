@@ -1,4 +1,5 @@
 import { type CustomFieldDefinition, copy, type EntityRecord, type MentionedBy } from "@nextrole/shared";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, mentions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -162,6 +163,16 @@ test("deleting the target keeps the rows pointing at it", async () => {
   await request("DELETE", `/api/entities/organizations/${acme.id}`);
 
   expect(await testApp.database.db.select().from(mentions)).toHaveLength(1);
+});
+
+test("a record mentioned by more records than one statement can name still lists them all", async () => {
+  const acme = await create("organizations", { name: "Acme" });
+  await create("contacts", { name: "Dana", notes: notes(acme) });
+  await withoutJournal(testApp.database.db, (tx) =>
+    tx.execute(sql`INSERT INTO mentions (from_type, from_id, to_type, to_id) SELECT 'contacts', gen_random_uuid(), 'organizations', ${acme.id} FROM generate_series(1, 70000)`),
+  );
+
+  expect(await titles(acme.id)).toEqual(["Dana"]);
 });
 
 const someId = "33333333-3333-4333-8333-333333333333";

@@ -1,4 +1,4 @@
-import { type CustomFieldDefinition, type EntitySlug, isRecord, type RelatedRecord } from "@nextrole/shared";
+import { type CustomFieldDefinition, type EntitySlug, idsOf, isRecord, type RelatedRecord } from "@nextrole/shared";
 import { asc, inArray, type SQL, sql } from "drizzle-orm";
 import { getTableConfig, type PgColumn } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
@@ -19,7 +19,7 @@ export interface HeldTargets {
 export interface Relations {
   related: (db: JournalReader, target: EntitySlug, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
   hold: (tx: JournalTx, targets: readonly HeldTargets[]) => Promise<boolean>;
-  pointingAt: (tx: JournalTx, target: EntitySlug) => Promise<RelationField[]>;
+  pointingAt: (tx: JournalTx, targets: readonly EntitySlug[]) => Promise<Map<EntitySlug, RelationField[]>>;
   count: (db: JournalReader, target: EntitySlug, ids: readonly string[], going?: readonly PgColumn[]) => Promise<number>;
   holding: (db: JournalReader, target: string, id: string) => Promise<{ type: EntitySlug; id: string; field: string }[]>;
   strip: (tx: JournalTx, fields: readonly RelationField[], ids: readonly string[]) => Promise<void>;
@@ -61,9 +61,9 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
       return true;
     },
 
-    async pointingAt(tx, target) {
-      const definitions = await readDefinitions(tx, undefined, { lock: true });
-      return definitions.filter((field): field is RelationField => field.kind === "relation" && field.target === target);
+    async pointingAt(tx, targets) {
+      const relationFields = (await readDefinitions(tx, undefined, { lock: true })).filter((field): field is RelationField => field.kind === "relation");
+      return new Map(targets.map((target) => [target, relationFields.filter((field) => field.target === target)]));
     },
 
     async count(db, target, ids, going = []) {
@@ -91,8 +91,7 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
         return fields
           .filter((field) => field.entityType === owner.type.slug)
           .flatMap((field) => {
-            const value = custom[field.id];
-            const ids = (Array.isArray(value) ? value : [value]).filter((id): id is string => typeof id === "string");
+            const ids = idsOf(custom[field.id]);
             return ids.length > 0 ? [{ tableName: getTableConfig(registration(field.target).table).name, ids }] : [];
           });
       });

@@ -161,6 +161,23 @@ test("a save that picks two Locations holds them in id order, so a Locations sav
   expect(await read()).toMatchObject({ location: second.id, targetLocations: [first.id] });
 });
 
+test("a save that picks a Role and a Location holds them in the table order record saves use", async () => {
+  const [place, role] = [await option("locations"), await option("roles")];
+
+  const response = await whileHeld(
+    testApp.database.db,
+    async (tx) => {
+      await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
+      await tx.execute(sql`SELECT id FROM locations WHERE id = ${place.id} FOR UPDATE`);
+    },
+    () => patch({ targetRoles: [role.id], location: place.id }),
+    (tx) => tx.execute(sql`SELECT id FROM roles WHERE id = ${role.id} FOR UPDATE`),
+  );
+
+  expect(response.statusCode, response.body).toBe(200);
+  expect(await read()).toMatchObject({ location: place.id, targetRoles: [role.id] });
+});
+
 test("undoing a Clear of a picked Role and Location brings the Profile's picks back", async () => {
   const role = await option("roles");
   const place = await option("locations");
