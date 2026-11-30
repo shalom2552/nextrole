@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Building2 } from "lucide-react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
@@ -88,4 +88,15 @@ test("on Profile, Settings is the entry marked current in the More sheet", async
   const sheet = await screen.findByRole("dialog", { name: copy.app.nav.more });
   const current = within(sheet).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
   expect(current.map((link) => link.textContent)).toEqual([copy.app.nav.settings]);
+});
+
+test("the More sheet shows its title, and Back closes it", async () => {
+  const router = renderApp();
+
+  fireEvent.click(within(await tabBar()).getByRole("button", { name: copy.app.nav.more }));
+  const sheet = await screen.findByRole("dialog", { name: copy.app.nav.moreTitle });
+  expect(within(sheet).getByRole("heading", { name: copy.app.nav.moreTitle }).closest(".sr-only")).toBeNull();
+
+  router.history.back();
+  await waitFor(() => expect(sheet.getAttribute("data-state")).toBe("closed"));
 });

@@ -277,8 +277,10 @@ async function openNotifications() {
   return screen.findByRole("region", { name: copy.app.settings.notifications.title });
 }
 
-test("Notifications comes after General and holds a switch per Notification kind, then Digest Time and Remind Me Before", async () => {
+test("Notifications comes after General and holds a switch per Notification kind under Alerts, then Digest Time and Remind Me Before under Timing", async () => {
   const region = await openNotifications();
+  expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.alerts })).toBeDefined();
+  expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.timing })).toBeDefined();
 
   const sections = within(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).getAllByRole("link");
   expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.notifications.title]);

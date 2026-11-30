@@ -1,18 +1,20 @@
 import { copy, type DayTime, dayOf, noteType, type OpenReminder, repeatWords, rescheduled } from "@nextrole/shared";
-import { CheckIcon } from "lucide-react";
+import { ArrowUpRightIcon, CheckIcon } from "lucide-react";
 import { useCallback } from "react";
+import { IconButton } from "../../components/IconButton";
 import { Loaded } from "../../components/LoadError";
 import { RowActionButton } from "../../components/RowActions";
 import { useUpdateEntity } from "../../entities/api";
 import { dayTimeText } from "../../entities/fields/cells";
 import { useMinuteClock } from "../../hooks/use-minute-clock";
 import { useToday } from "../../hooks/use-today";
+import { listPath } from "../../entities/paths";
 import { useLeavingReminder, useReminders } from "../../notes/api";
-import { openLine } from "../../notes/note-cards";
+import { openLine, segmentParam } from "../../notes/note-cards";
 import { type MarkableNote, useMarkDone } from "../../notes/use-mark-done";
 import { reminderIcon } from "../../notifications/look";
 import { DayMenu } from "../DayMenu";
-import { defineWidgetKind } from "../kind";
+import { defineWidgetKind, type WidgetBodyProps } from "../kind";
 import { showOption } from "../show";
 import { WidgetList, WidgetRecordRow } from "../WidgetList";
 import { WidgetLoading } from "../WidgetLoading";
@@ -35,6 +37,10 @@ function usePushReminder() {
   );
 }
 
+function OpenReminders({ title }: WidgetBodyProps<{ show: number }>) {
+  return <IconButton label={words.open(title)} tooltip={words.openIn(noteType.labels.title.many)} icon={ArrowUpRightIcon} to={listPath(noteType)} search={{ [segmentParam]: "reminders" }} />;
+}
+
 export default defineWidgetKind({
   slug: "reminders",
   icon: reminderIcon,
@@ -42,6 +48,7 @@ export default defineWidgetKind({
   span: 1,
   several: false,
   options: { show: showOption(words.shown) },
+  Action: OpenReminders,
   Body: function Reminders({ options: { show } }) {
     const query = useReminders();
     const today = useToday();

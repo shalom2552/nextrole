@@ -133,6 +133,8 @@ export const app = {
     },
     notifications: {
       title: "Notifications",
+      alerts: "Alerts",
+      timing: "Timing",
       digest: { label: "Daily Digest", description: `A summary of what needs you, from ${digestTime} each day.` },
       followUpDue: { label: `${followUp.title.many} Due`, description: `When a ${followUp.sentence.one} date arrives.` },
       reminderDue: { label: `${note.title.one} ${reminder.title.many}`, description: `When a ${note.sentence.one}’s ${reminder.sentence.one} date arrives.` },

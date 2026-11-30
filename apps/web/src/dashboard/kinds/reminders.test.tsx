@@ -129,7 +129,7 @@ test("it lists the open Reminders, the due ones oldest first in the overdue and 
   const box = await region();
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Update CV", "Weekly review", "Pay rent", "Send thank-you notes", "Renew the domain", "Practice system design"]));
-  const links = within(box).getAllByRole("link");
+  const links = within(box).getAllByRole("link").filter((link) => link.closest("li"));
   expect(links.map((link) => link.getAttribute("href"))).toEqual([1, 4, 2, 3, 6, 5].map((n) => `/notes/${testId(n)}`));
   const whens = links.map((link) => link.querySelector("[data-tone]") as HTMLElement);
   expect(whens.map((when) => when.getAttribute("data-tone"))).toEqual(["overdue", "overdue", "overdue", "due", "ahead", "ahead"]);
@@ -163,6 +163,12 @@ test("Show 5, 10 and 20 each draw from the one cut answer, and the count line re
   expect(reads()).toBe(1);
 });
 
+test("Open leads to the Notes page with Reminders chosen", async () => {
+  renderWidgets([dated(1, "Call back", at(-1))], [widget(1)]);
+  const open = await screen.findByRole("link", { name: words.open(words.title) });
+  expect(open.getAttribute("href")).toBe("/notes?show=reminders");
+});
+
 test("with no open Reminder it says how they get here, and New Note starts on today", async () => {
   renderWidgets([note(1, "Salary research"), dated(2, "Book a mock interview", midnight(-2), false, { state: "done" })], [widget(1)]);
   const box = await region();
@@ -191,7 +197,7 @@ test("each row has Done and Push after its link, so Tab reaches the link and the
   const box = await region();
   await within(box).findByText("Update CV");
 
-  const row = within(box).getByRole("link").closest("li") as HTMLElement;
+  const row = within(box).getByRole("link", { name: /Update CV/ }).closest("li") as HTMLElement;
   expect([...row.querySelectorAll("a, button, [tabindex]")]).toEqual([within(row).getByRole("link"), doneButton(box, "Update CV"), pushButton(box, "Update CV")]);
 });
 

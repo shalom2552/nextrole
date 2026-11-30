@@ -288,7 +288,6 @@ export const spacingTokens = [
   "tab-bar-clear",
   "more-x",
   "more-y",
-  "more-bottom",
   "more-gap",
   "more-item-x",
   "more-item-y",

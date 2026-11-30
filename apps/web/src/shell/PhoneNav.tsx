@@ -2,9 +2,7 @@ import { copy } from "@nextrole/shared";
 import { Link, useLocation } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
-import { useBackCloses } from "../components/history-layers";
-import { useReturnFocus } from "../components/return-focus";
+import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { currentItem, isCurrent, type Nav, type NavItem, navLink, phoneNav } from "./nav";
 
 const tabClasses =
@@ -16,8 +14,6 @@ export function PhoneNav({ nav }: { nav: Nav }) {
   const { tabs, more } = phoneNav(nav);
   const currentInSheet = currentItem(more, pathname);
   const close = () => setMoreOpen(false);
-  const focus = useReturnFocus(moreOpen);
-  useBackCloses(moreOpen ? 1 : 0, close);
 
   return (
     <>
@@ -38,18 +34,15 @@ export function PhoneNav({ nav }: { nav: Nav }) {
           <TabLabel icon={EllipsisIcon} label={copy.app.nav.more} />
         </button>
       </nav>
-      <Drawer open={moreOpen} onOpenChange={setMoreOpen}>
-        <DrawerContent className="px-more-x pt-more-y pb-more-bottom data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onCloseAutoFocus={focus.onCloseAutoFocus}>
-          <DrawerTitle className="sr-only">{copy.app.nav.moreTitle}</DrawerTitle>
-          <ul className="mt-more-y grid min-h-0 grid-cols-3 gap-more-gap overflow-y-auto overscroll-contain">
-            {more.map((item) => (
-              <li key={item.path}>
-                <MoreLink item={item} pathname={pathname} current={item === currentInSheet} onClick={close} />
-              </li>
-            ))}
-          </ul>
-        </DrawerContent>
-      </Drawer>
+      <ResponsiveDialog open={moreOpen} onOpenChange={setMoreOpen} title={copy.app.nav.moreTitle}>
+        <ul className="grid min-h-0 grid-cols-3 gap-more-gap overflow-y-auto overscroll-contain px-more-x py-more-y">
+          {more.map((item) => (
+            <li key={item.path}>
+              <MoreLink item={item} pathname={pathname} current={item === currentInSheet} onClick={close} />
+            </li>
+          ))}
+        </ul>
+      </ResponsiveDialog>
     </>
   );
 }

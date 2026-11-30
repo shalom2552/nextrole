@@ -26,6 +26,7 @@ import { recordKey } from "../entities/api";
 import { EntityInlineField, type SaveField, useSaveEntityField } from "../entities/EntityInlineField";
 import { followUpText } from "../entities/fields/cells";
 import { newLabel, newPath } from "../entities/paths";
+import { useRefetchAt } from "../entities/use-refetch-when-due";
 import { useBelow } from "../hooks/use-below";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { useToday } from "../hooks/use-today";
@@ -134,14 +135,12 @@ function Timeline({ of, id, records, options }: TimelineProps) {
 
 function useRefreshWhenPlannedPass(of: EntityType, id: string, records: readonly EntityRecord[], now: Date) {
   const queryClient = useQueryClient();
-  const seen = useRef(now);
-  useEffect(() => {
-    const before = seen.current.getTime();
-    seen.current = now;
-    if (records.some((record) => isPlanned(record, before) && !isPlanned(record, now.getTime()))) {
-      void queryClient.invalidateQueries({ queryKey: recordKey(of, id) });
-    }
-  }, [queryClient, of, id, records, now]);
+  const next = useMemo(() => {
+    const at = Math.max(now.getTime(), Date.now());
+    const planned = records.filter((record) => isPlanned(record, at)).map(occurredAt);
+    return planned.length > 0 ? Math.min(...planned) : null;
+  }, [records, now]);
+  useRefetchAt(next, () => queryClient.invalidateQueries({ queryKey: recordKey(of, id) }));
 }
 
 interface TimelineRowProps {
