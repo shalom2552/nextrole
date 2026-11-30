@@ -62,7 +62,7 @@ const dayTimeKeys = (field: FieldDefinition) => ({ at: `${field.key}At`, timed: 
 
 const followUpKeys = (field: FieldDefinition) => ({ ...dayTimeKeys(field), note: `${field.key}Note` });
 
-const reminderKeys = (field: FieldDefinition) => ({ ...dayTimeKeys(field), repeat: `${field.key}Repeat`, days: `${field.key}Days`, anchor: `${field.key}Anchor` });
+export const reminderKeys = (field: FieldDefinition) => ({ ...dayTimeKeys(field), repeat: `${field.key}Repeat`, days: `${field.key}Days`, anchor: `${field.key}Anchor` });
 
 const dayTimeColumns = (field: FieldDefinition) => ({
   [dayTimeKeys(field).at]: timestamp(`${snakeCase(field.key)}_at`, { withTimezone: true, mode: "date" }),

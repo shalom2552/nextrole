@@ -7,12 +7,11 @@ import {
   type StageHistoryEntry,
   type StageHistoryWritten,
 } from "@nextrole/shared";
-import { eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
 import { type EntityStore, noSuchRecord } from "../entities/store.js";
 import type { Journal, JournalTx } from "../journal/journal.js";
-import { stages } from "../option-lists/parts.js";
+import { apiOptionListParts, optionNames } from "../option-lists/parts.js";
 import { entryGone, type StageHistoryStore } from "./store.js";
 
 interface HistoryParams {
@@ -48,8 +47,8 @@ export function stageHistoryRoutes(db: Db, store: StageHistoryStore, application
     const label = async (tx: JournalTx, { record }: StageHistoryWritten) => {
       const stageId = record.values[applicationStageField.key];
       if (stageId !== application.values[applicationStageField.key] && typeof stageId === "string") {
-        const [stage] = await tx.select({ name: stages.name }).from(stages).where(eq(stages.id, stageId));
-        if (stage) return changeLabel.nowIs(stageName, name, stage.name);
+        const stage = (await optionNames(tx, apiOptionListParts, applicationStageField.list, [stageId])).get(stageId);
+        if (stage !== undefined) return changeLabel.nowIs(stageName, name, stage);
       }
       return how === "changed" ? changeLabel.changed(entryName, name) : changeLabel.partOf(entryName, name, how);
     };

@@ -34,8 +34,7 @@ export const holds = (fieldId: string, ids: readonly string[]): SQL => sql`custo
 
 export const without = (fieldId: string): SQL => sql`custom - ${key(fieldId)}`;
 
-export const withValue = (fieldId: string, value: unknown): SQL =>
-  sql`jsonb_set(custom, ARRAY[${key(fieldId)}], ${JSON.stringify(value)}::jsonb)`;
+export const withValue = (fieldId: string, value: SQL): SQL => sql`jsonb_set(custom, ARRAY[${key(fieldId)}], ${value})`;
 
 const isArray = (fieldId: string): SQL => sql`jsonb_typeof(custom -> ${key(fieldId)}) = 'array'`;
 

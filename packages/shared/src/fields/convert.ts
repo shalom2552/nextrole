@@ -27,6 +27,10 @@ export interface CustomFieldLoss {
   value: string;
 }
 
+export interface CustomFieldPreview {
+  lost: CustomFieldLoss[];
+}
+
 const orderedOptions = (ids: readonly unknown[], options: readonly ConvertOption[]) => options.filter((option) => ids.includes(option.id));
 
 function relationTitles(value: unknown, options: readonly ConvertOption[]): string[] {

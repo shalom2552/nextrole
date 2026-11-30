@@ -10,7 +10,7 @@ import {
   refusalStatus,
   type SourceNames,
 } from "@nextrole/shared";
-import { inArray } from "drizzle-orm";
+import { inArray, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { updateChanged } from "../db/update.js";
 import { apiEntityParts } from "../entities/parts.js";
@@ -32,9 +32,9 @@ export interface DashboardStore {
 
 const { notes } = apiEntityParts;
 
-const nameColumns: Record<NameSource, { table: typeof savedViews | typeof notes.table; id: PgColumn; name: PgColumn }> = {
+const nameColumns: Record<NameSource, { table: typeof savedViews | typeof notes.table; id: PgColumn; name: PgColumn | SQL }> = {
   views: { table: savedViews, id: savedViews.id, name: savedViews.name },
-  notes: { table: notes.table, id: notes.table.id, name: notes.table.title as PgColumn },
+  notes: { table: notes.table, id: notes.table.id, name: notes.title() },
 };
 
 async function sourceNames(tx: JournalTx, named: Record<NameSource, string[]>): Promise<SourceNames> {

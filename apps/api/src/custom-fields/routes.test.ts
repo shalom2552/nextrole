@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { copy, listTitleTaken } from "@nextrole/shared";
+import { copy, isRecord, listTitleTaken } from "@nextrole/shared";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
 import { customFieldDefinitions, locations, organizations, userLists } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -55,6 +56,8 @@ function whileKindChanges(fieldId: string, settings: { kind: string } & Record<s
     racing,
   );
 }
+
+const textOf = (query: unknown) => (typeof query === "string" ? query : isRecord(query) && typeof query.text === "string" ? query.text : "");
 
 async function customOf(id: string) {
   const [row] = await testApp.database.db.select().from(organizations).where(eq(organizations.id, id));
@@ -192,6 +195,30 @@ test("a kind change converts every value in one change without touching updatedA
   expect((await customOf(one.id)).custom).toEqual({ [size.id]: "12", [keep.id]: "x" });
   expect((await customOf(two.id)).custom).toEqual({ [size.id]: "lots" });
   expect((await inject("GET", "/api/custom-fields")).json()[0]).toMatchObject({ kind: "text" });
+});
+
+test("a kind change takes the same statements however many records hold a value", async () => {
+  const convert = async (count: number) => {
+    const size = await create("organizations", `Headcount ${count}`);
+    for (let n = 0; n < count; n++) await addOrganization(`Org ${count} ${n}`, { [size.id]: String(n) });
+    return countStatements(() => inject("PATCH", `/api/custom-fields/${size.id}`, { kind: "number" }));
+  };
+  const few = await convert(2);
+  expect(await convert(30)).toBe(few);
+});
+
+test("a kind change to a new list reads the stored values once", async () => {
+  const mode = await create("organizations", "Mode");
+  await addOrganization("A", { [mode.id]: "Remote" });
+  const spy = vi.spyOn(pg.Client.prototype, "query");
+  try {
+    const response = await inject("PATCH", `/api/custom-fields/${mode.id}`, { kind: "list", list: { new: "Office Plans" } });
+    expect(response.statusCode, response.body).toBe(200);
+    const reads = spy.mock.calls.map(([query]) => textOf(query)).filter((text) => /^select\b/i.test(text) && text.includes("custom ?"));
+    expect(reads).toHaveLength(1);
+  } finally {
+    spy.mockRestore();
+  }
 });
 
 test("a salary field stores an amount and period in custom, and converts to and from a number", async () => {

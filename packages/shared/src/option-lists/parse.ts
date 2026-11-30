@@ -153,4 +153,8 @@ export interface OptionUsers {
   profile: boolean;
 }
 
+export interface OptionUsages extends OptionUsers {
+  clearable: boolean;
+}
+
 export const isInUse = ({ records, links, history, profile }: OptionUsers) => profile || records + links + history > 0;

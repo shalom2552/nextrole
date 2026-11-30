@@ -9,6 +9,7 @@ import {
   parseUserListCreate,
   named,
   optionNameTaken,
+  type OptionUsages,
   parseUserListPatch,
 } from "@nextrole/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
@@ -103,7 +104,8 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
       const store = await find(request.params.slug, reply);
       if (!store) return reply;
       if (!isUuid(request.params.id)) return reply.code(404).send({ message: copy.server.optionLists.noOptionError });
-      return { ...(await store.usages(db, request.params.id)), clearable: store.clearable() };
+      const usages: OptionUsages = { ...(await store.usages(db, request.params.id)), clearable: store.clearable() };
+      return usages;
     });
   };
 }

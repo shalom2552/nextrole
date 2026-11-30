@@ -16,11 +16,10 @@ import {
   titleFieldOf,
   withImplied,
 } from "@nextrole/shared";
-import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/database.js";
 import type { Journal, JournalReader, JournalTx } from "../journal/journal.js";
-import { apiOptionListParts, optionSource } from "../option-lists/parts.js";
+import { apiOptionListParts, optionNames } from "../option-lists/parts.js";
 import { type EntityStore, FieldGone, noSuchRecord } from "./store.js";
 
 interface TypeParams {
@@ -80,12 +79,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
   async function valueName(db: JournalReader, field: ResolvedField, value: unknown): Promise<string | null | undefined> {
     if (isEmptyValue(value)) return null;
     if (field.kind !== "singleOption" || typeof value !== "string") return undefined;
-    const { table: options, scope } = optionSource(apiOptionListParts, field.list);
-    const [option] = await db
-      .select({ name: options.name })
-      .from(options)
-      .where(and(eq(options.id, value), scope));
-    return option?.name as string | undefined;
+    return (await optionNames(db, apiOptionListParts, field.list, [value])).get(value);
   }
 
   async function setLabel(tx: JournalTx, type: ResolvedEntityType, store: EntityStore, values: EntityValues, written: EntityRecord[]) {

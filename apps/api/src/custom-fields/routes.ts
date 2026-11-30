@@ -2,6 +2,7 @@ import {
   changeLabel,
   copy,
   type CustomFieldDefinition,
+  type CustomFieldPreview,
   type EntitySlug,
   entityTypeOf,
   type FieldErrors,
@@ -131,14 +132,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
           if (!current) throw new CustomFieldGone();
           const parsed = await parsePatch(tx, current, patch);
           if (!parsed.ok) throw invalid(parsed);
-          const value = parsed.value;
-          const next =
-            value.kind === "list"
-              ? { ...value, list: await listRef(tx, value.list, () => store.seedNames(tx, current, value, timeZone)) }
-              : value;
-          const updated = await store.update(tx, next);
-          await store.convert(tx, current, next, timeZone, lost);
-          return updated;
+          return store.update(tx, current, parsed.value, timeZone, lost, (list, seed) => listRef(tx, list, seed));
         });
         return written;
       });
@@ -152,7 +146,8 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
       return refusing(async () => {
         const parsed = await parsePatch(db, current, body.patch);
         if (!parsed.ok) throw invalid(parsed);
-        return { lost: await store.losses(db, current, parsed.value, body.timeZone) };
+        const preview: CustomFieldPreview = { lost: await store.losses(db, current, parsed.value, body.timeZone) };
+        return preview;
       });
     });
 
