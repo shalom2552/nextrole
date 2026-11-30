@@ -2,6 +2,7 @@ import { copy, dashboardWidgetLimit, type Widget, type WidgetDraft } from "@next
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useId, useRef } from "react";
 import { canHover } from "@/lib/can-hover";
+import { SheetBody } from "../components/picker/PickerSurface";
 import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { useBelow } from "../hooks/use-below";
 import { type AskedOption, askedOption, isPickerOption, type WidgetKind } from "./kind";
@@ -129,12 +130,14 @@ function AskStep({ name, option, onPick, onLeave }: AskStepProps) {
     if (!touch && canHover()) root.current?.querySelector<HTMLElement>("[data-picker-search]")?.focus();
   }, [touch]);
   return (
-    <div ref={root} data-slot="widget-ask" className="flex min-h-0 flex-1 flex-col px-dialog-x py-dialog-y">
-      {isPickerOption(option) ? (
-        <option.Picker value={undefined} touch={touch} onPick={onPick} />
-      ) : (
-        <WidgetChoiceList name={name} option={option} value={undefined} touch={touch} onPick={onPick} onLeave={onLeave} />
-      )}
+    <div ref={root} className="contents">
+      <SheetBody slot="widget-ask">
+        {isPickerOption(option) ? (
+          <option.Picker value={undefined} touch={touch} onPick={onPick} />
+        ) : (
+          <WidgetChoiceList name={name} option={option} value={undefined} touch={touch} onPick={onPick} onLeave={onLeave} />
+        )}
+      </SheetBody>
     </div>
   );
 }

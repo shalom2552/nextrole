@@ -15,8 +15,13 @@ interface Coloring {
 
 export type ChooseColor = (record: EntityRecord, write: RowWrite, opener: HTMLElement) => void;
 
-export function useNoteColoring(): { choose: ChooseColor; picker: ReactNode } {
+export function useSetNoteColor() {
   const { mutateAsync } = useUpdateEntity(noteType);
+  return useCallback((id: string, color: string | null, write: RowWrite) => write.run(() => mutateAsync({ id, values: { color } }), words.error), [mutateAsync]);
+}
+
+export function useNoteColoring(): { choose: ChooseColor; picker: ReactNode } {
+  const setColor = useSetNoteColor();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState<Coloring | null>(null);
   const picked = useRef<string | null | undefined>(undefined);
@@ -31,7 +36,7 @@ export function useNoteColoring(): { choose: ChooseColor; picker: ReactNode } {
     const next = picked.current;
     picked.current = undefined;
     if (!note || next === undefined || next === note.color) return;
-    note.write.run(() => mutateAsync({ id: note.id, values: { color: next } }), words.error);
+    setColor(note.id, next, note.write);
   }
 
   const picker = note && (

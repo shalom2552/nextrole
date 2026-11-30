@@ -1,20 +1,19 @@
 import { copy, type EntityRecord, type FieldDefinition, noteType, readNoteColor, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRightIcon, ChevronRightIcon, PaletteIcon, StickyNoteIcon } from "lucide-react";
+import { ArrowUpRightIcon, PaletteIcon, StickyNoteIcon } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import { isGone } from "../../api/query-client";
 import { IconButton } from "../../components/IconButton";
 import { InlineField } from "../../components/InlineField";
 import { isComposing, LineInput } from "../../components/LineInput";
 import { Loaded } from "../../components/LoadError";
 import { inputName, nativeInput } from "../../components/native-input";
-import { PickerAction, pickerRow } from "../../components/picker/PickerMenu";
+import { PickerAction } from "../../components/picker/PickerMenu";
 import { useRowWrite } from "../../components/RowActions";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
-import { recordQuery, useUpdateEntity } from "../../entities/api";
+import { recordQuery } from "../../entities/api";
 import { checkEntityField, fieldCopyKey, useSaveEntityField } from "../../entities/EntityInlineField";
 import { sameFieldValue } from "../../entities/fields/kinds";
 import { recordPath } from "../../entities/paths";
@@ -26,8 +25,9 @@ import { MarkDoneButton } from "../../notes/MarkDoneButton";
 import { usePalette } from "../../option-lists/api";
 import { usePaletteHex } from "../../option-lists/colors";
 import { ColorDot } from "../../option-lists/OptionBadge";
-import { NoColorMark, noColor, PaletteSwatches } from "../../option-lists/PalettePicker";
-import { SubViewHeader, SubViews } from "../../lists/SubViews";
+import { NoColorMark, PaletteColors } from "../../option-lists/PalettePicker";
+import { SubViewHeader, SubViewItem, SubViews } from "../../lists/SubViews";
+import { useSetNoteColor } from "../../notes/note-color";
 import { markableNote } from "../../notes/use-mark-done";
 import { WhenText } from "../../notes/WhenText";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "../kind";
@@ -36,6 +36,8 @@ import { WidgetEmpty } from "../WidgetEmpty";
 const words = copy.dashboard.kinds.stickyNote;
 
 const colorWords = copy.optionLists.colors;
+
+const colorView = "color";
 
 const titleField = titleFieldOf(noteType) as FieldDefinition;
 
@@ -202,12 +204,12 @@ function NoteMenu({ options: { note }, touch, close, openMenu }: WidgetMenuProps
   );
   if (!record) return choose;
   return (
-    <SubViews<"color">
+    <SubViews<typeof colorView>
       touch={touch}
       list={(openView) => (
         <div className="flex flex-col">
           {choose}
-          <NoteColorItem record={record} touch={touch} onOpen={() => openView("color")} />
+          <NoteColorItem record={record} touch={touch} onOpen={() => openView(colorView)} />
         </div>
       )}
     >
@@ -226,32 +228,35 @@ function NoteColorItem({ record, touch, onOpen }: { record: EntityRecord; touch:
   const color = readNoteColor(record.values.color);
   const current = color === null ? undefined : palette.data?.find((one) => one.id === color);
   return (
-    <button type="button" data-slot="picker-action" onClick={onOpen} className={cn(pickerRow(touch), "shrink-0")}>
-      <PaletteIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
-      <span className="min-w-0 flex-1 truncate">{copy.records.notes.color}</span>
-      <span className="flex min-w-0 items-center gap-option-dot-gap text-muted-foreground">
-        {current ? <ColorDot hex={current.color} className="size-option-dot" /> : <NoColorMark className="size-option-dot" />}
-        <span className="min-w-0 truncate">{current?.name ?? colorWords.none}</span>
-      </span>
-      <ChevronRightIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
-    </button>
+    <SubViewItem
+      id={colorView}
+      button
+      icon={PaletteIcon}
+      label={copy.records.notes.color}
+      value={
+        <span className="flex min-w-0 items-center gap-option-dot-gap text-muted-foreground">
+          {current ? <ColorDot hex={current.color} className="size-option-dot" /> : <NoColorMark className="size-option-dot" />}
+          <span className="min-w-0 truncate">{current?.name ?? colorWords.none}</span>
+        </span>
+      }
+      touch={touch}
+      onOpen={onOpen}
+    />
   );
 }
 
 function NoteColorSwatches({ record, touch, onPicked }: { record: EntityRecord; touch: boolean; onPicked: () => void }) {
-  const { mutateAsync } = useUpdateEntity(noteType);
+  const setColor = useSetNoteColor();
   const write = useRowWrite();
   const color = readNoteColor(record.values.color);
   return (
     <div className="p-swatch-gap">
-      <PaletteSwatches
-        value={color ?? noColor}
-        none={colorWords.none}
+      <PaletteColors
+        value={color}
         touch={touch}
-        onChange={(next) => {
-          const picked = next === noColor ? null : next;
+        onPick={(picked) => {
           onPicked();
-          if (picked !== color) write.run(() => mutateAsync({ id: record.id, values: { color: picked } }), copy.records.notes.coloring.error);
+          if (picked !== color) setColor(record.id, picked, write);
         }}
       />
     </div>

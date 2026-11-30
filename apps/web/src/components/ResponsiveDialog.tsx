@@ -76,7 +76,7 @@ export function useDialogDraft(dirty: boolean) {
 export function DialogViewBody({ footer, note, children }: { footer?: ReactNode; note?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto px-dialog-x py-dialog-y">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-dialog-x py-dialog-y">{children}</div>
       {(footer || note) && (
         <ActionRow data-fill-row="" className="shrink-0 justify-end border-t px-dialog-x py-dialog-foot-y">
           {note && <div className="mr-auto min-w-0">{note}</div>}

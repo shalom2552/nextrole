@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
-import { type ComponentProps, Fragment, type ReactElement, type ReactNode, type Ref, useId, useRef, useState } from "react";
+import { type ComponentProps, Fragment, type MouseEvent, type ReactElement, type ReactNode, type Ref, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,10 +13,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { useBackCloses } from "./history-layers";
+import { IconButton } from "./IconButton";
 import { pageGutter } from "./page-gutter";
 
 interface ActionLook {
@@ -102,25 +102,18 @@ export function MoreMenu({ actions, label = copy.common.moreActions, look = "out
   const ghost = look === "ghost";
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <Button
-                ref={opener}
-                variant={look}
-                size={ghost ? "icon-sm" : "icon"}
-                aria-label={label}
-                className={cn(ghost && "shrink-0 text-muted-foreground")}
-                {...trigger}
-              >
-                <EllipsisIcon />
-              </Button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent>{copy.common.moreActions}</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <DropdownMenuTrigger asChild>
+        <IconButton
+          ref={opener}
+          label={label}
+          tooltip={copy.common.moreActions}
+          icon={EllipsisIcon}
+          variant={look}
+          size={ghost ? "icon-sm" : "icon"}
+          tone={ghost ? "muted" : "default"}
+          {...trigger}
+        />
+      </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
         collisionPadding={pageGutter()}
@@ -180,34 +173,26 @@ const linked = (action: Action, content: ReactNode) =>
 
 export function ActionButton({ ref, action, labeled }: { ref?: Ref<HTMLButtonElement>; action: Action; labeled: boolean }) {
   const { id, label, icon: Icon, variant = "default", primary, disabled, busy, pressed } = action;
-  const content = (
-    <>
-      <Icon />
-      {labeled && label}
-    </>
-  );
-  const button = (
-    <Button
-      ref={ref}
-      id={id}
-      variant={primary || variant === "destructive" ? variant : "outline"}
-      size={labeled ? "default" : "icon"}
-      disabled={disabled}
-      aria-disabled={busy || undefined}
-      aria-pressed={pressed}
-      aria-label={labeled ? undefined : label}
-      onClick={action.onClick ?? ((event) => action.afterClose?.(event.currentTarget))}
-      asChild={action.to !== undefined}
-    >
-      {linked(action, content)}
-    </Button>
-  );
-  if (labeled) return button;
+  const look = primary || variant === "destructive" ? variant : "outline";
+  const press = {
+    ref,
+    id,
+    disabled,
+    "aria-disabled": busy || undefined,
+    "aria-pressed": pressed,
+    onClick: action.onClick ?? ((event: MouseEvent<HTMLButtonElement>) => action.afterClose?.(event.currentTarget)),
+  };
+  if (!labeled) return <IconButton {...press} label={label} icon={Icon} variant={look} size="icon" tone="default" to={action.to} search={action.to !== undefined ? action.search : undefined} />;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Button {...press} variant={look} size="default" asChild={action.to !== undefined}>
+      {linked(
+        action,
+        <>
+          <Icon />
+          {label}
+        </>,
+      )}
+    </Button>
   );
 }
 

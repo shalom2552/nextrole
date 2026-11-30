@@ -1,5 +1,5 @@
 import { copy, type DayTime, formatDayDate, localInstant } from "@nextrole/shared";
-import { AlarmClockIcon, ChevronRightIcon } from "lucide-react";
+import { AlarmClockIcon } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CommandItem } from "@/components/ui/command";
@@ -9,7 +9,7 @@ import { inputName } from "../components/native-input";
 import { PickerCommand, PickerList, pickerItem } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { useToday } from "../hooks/use-today";
-import { SubViewHeader, SubViews, subViewRow } from "../lists/SubViews";
+import { SubViewHeader, SubViewItem, SubViews } from "../lists/SubViews";
 import { dayAfter, dayChoices, dayTimeOn, startDay } from "./days";
 import { RowActionButton, type RowWrite } from "../components/RowActions";
 
@@ -70,10 +70,7 @@ export function DayMenu({ write, action, label, tooltip, error, submit, kept, fr
                     <span className="shrink-0 text-menu-note text-faint">{formatDayDate(localInstant(choice.day).toISOString())}</span>
                   </CommandItem>
                 ))}
-                <CommandItem value={chooseView} {...subViewRow(chooseView)} onSelect={() => openView(chooseView)} className={pickerItem(touch)}>
-                  <span className="min-w-0 flex-1 truncate">{words.chooseDay}</span>
-                  <ChevronRightIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
-                </CommandItem>
+                <SubViewItem id={chooseView} label={words.chooseDay} touch={touch} onOpen={() => openView(chooseView)} />
               </PickerList>
             </PickerCommand>
           )}

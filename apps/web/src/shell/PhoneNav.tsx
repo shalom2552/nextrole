@@ -43,7 +43,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
       <Drawer open={moreOpen} onOpenChange={setMoreOpen}>
         <DrawerContent className="px-more-x pt-more-y pb-more-bottom data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onCloseAutoFocus={focus.onCloseAutoFocus}>
           <DrawerTitle className="sr-only">{copy.app.nav.moreTitle}</DrawerTitle>
-          <ul className="mt-more-y grid min-h-0 grid-cols-3 gap-more-gap overflow-y-auto">
+          <ul className="mt-more-y grid min-h-0 grid-cols-3 gap-more-gap overflow-y-auto overscroll-contain">
             {sheetItems.map((item) => (
               <li key={item.path}>
                 <MoreLink item={item} pathname={pathname} current={item === currentInSheet} onClick={close} />

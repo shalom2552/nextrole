@@ -1,13 +1,12 @@
 import { copy } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRightIcon, SettingsIcon } from "lucide-react";
+import { SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { CommandGroup, CommandItem } from "@/components/ui/command";
+import { CommandGroup } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
-import { PickerChoiceItem, PickerCommand, PickerList, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
+import { PickerChoiceItem, PickerCommand, PickerList, pickerGroup } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
-import { cn } from "@/lib/utils";
-import { SubViewHeader, SubViews } from "../lists/SubViews";
+import { SubViewHeader, SubViewItem, SubViews } from "../lists/SubViews";
 import { isPickOption, isQueryOption, type WidgetBodyProps, type WidgetOption, type WidgetOptionValues, type WidgetPickOption, type WidgetQueryOption } from "./kind";
 import type { ShownWidget } from "./kinds";
 import { WidgetChoiceList } from "./WidgetChoiceList";
@@ -113,10 +112,7 @@ function QueryItem({ name, option, value, touch, onOpen }: QueryItemProps) {
   const chosen = query.data?.flatMap((group) => group.choices).find((choice) => choice.value === value);
   return (
     <CommandGroup heading={option.label} className={pickerGroup}>
-      <CommandItem value={queryValue(name)} keywords={[option.label]} onSelect={onOpen} className={pickerItem(touch)}>
-        <span className={cn("min-w-0 flex-1 truncate", !chosen && "text-faint")}>{chosen?.label ?? option.title}</span>
-        <ChevronRightIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
-      </CommandItem>
+      <SubViewItem id={queryValue(name)} label={chosen?.label ?? option.title} faint={!chosen} keywords={[option.label]} touch={touch} onOpen={onOpen} />
     </CommandGroup>
   );
 }

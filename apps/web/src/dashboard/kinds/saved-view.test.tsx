@@ -251,6 +251,21 @@ test("the view picker has a heading for every record type, its views under it, a
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { view: byKind.id } } } }]));
 });
 
+test("Back from the view picker puts the focus back on the View row that opened it", async () => {
+  await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) } });
+
+  fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
+  const menu = await screen.findByRole("dialog", { name: kinds.settings(recruiters.name) });
+  fireEvent.click(await within(menu).findByRole("option", { name: recruiters.name }));
+  await within(menu).findByRole("listbox", { name: words.choose });
+  fireEvent.click(within(menu).getByRole("button", { name: copy.common.back }));
+
+  const row = await within(menu).findByRole("option", { name: recruiters.name });
+  await waitFor(() => expect(document.activeElement).toBe(row.closest("[cmdk-list]")));
+  expect(row.getAttribute("aria-selected")).toBe("true");
+  expect(row.hasAttribute("data-sub-view-row")).toBe(true);
+});
+
 const [recruiterKind, friendKind, mentorKind] = [testId(40), testId(41), testId(42)];
 const dan = contact(4, "Dan Moss");
 const boardCut = cutOf(board, {

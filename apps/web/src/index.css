@@ -361,6 +361,7 @@
     --spacing-swatch: 2rem;
     --spacing-swatch-dot: 1.25rem;
     --spacing-swatch-gap: 0.25rem;
+    --spacing-swatch-cell: 2.5rem;
     --spacing-swatch-check: 0.75rem;
     --spacing-control: 1.875rem;
     --spacing-control-sm: 1.5rem;
@@ -980,6 +981,10 @@
     border-color: var(--border);
     background-color: transparent;
     box-shadow: none;
+}
+
+:is([data-menu-scroll], [data-radix-popper-content-wrapper] > *, [data-slot="dialog-content"], [data-slot="drawer-content"], [data-slot="alert-dialog-content"]) {
+    overscroll-behavior: contain;
 }
 
 @utility scroll-fade {

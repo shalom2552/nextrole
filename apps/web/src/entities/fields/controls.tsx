@@ -22,8 +22,6 @@ import {
 import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { type ChangeEvent, type ComponentProps, type ReactElement, type Ref, useCallback, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -493,30 +491,6 @@ export function CheckboxControl({ id, value, invalid, describedBy, onChange }: F
   );
 }
 
-interface LinkButtonProps {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-  tooltip: string;
-  newTab: boolean;
-  className?: string;
-}
-
-function LinkButton({ href, label, tooltip, icon: Icon, newTab, className }: LinkButtonProps) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button asChild variant="ghost" size="icon-sm" data-field-action="" className={cn("shrink-0 text-muted-foreground", className)} aria-label={label}>
-          <a href={href} target={newTab ? "_blank" : undefined} rel="noreferrer">
-            <Icon />
-          </a>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{tooltip}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone"> {
   native: (typeof nativeInput)["url" | "email" | "phone"];
   icon: LucideIcon;
@@ -559,7 +533,7 @@ function ContactInput({ id, name, field, value, saved, invalid, placeholder, des
           short && linkText,
         )}
       />
-      {link?.href && <LinkButton href={link.href} label={linkName(field.label, link.text)} tooltip={linkTooltip} icon={Icon} newTab={field.kind === "url"} />}
+      {link?.href && <IconButton href={link.href} label={linkName(field.label, link.text)} tooltip={linkTooltip} icon={Icon} newTab={field.kind === "url"} data-field-action="" />}
     </div>
   );
 }

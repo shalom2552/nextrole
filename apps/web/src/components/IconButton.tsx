@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -8,25 +8,32 @@ import { cn } from "@/lib/utils";
 type IconButtonProps = Omit<ComponentProps<typeof Button>, "children" | "aria-label" | "asChild"> & {
   label: string;
   tooltip?: string;
-  icon: LucideIcon;
+  icon: LucideIcon | ReactElement;
   to?: string;
   search?: Record<string, unknown>;
+  href?: string;
+  newTab?: boolean;
   tone?: "muted" | "default";
   badge?: ReactNode;
 };
 
-export function IconButton({ label, tooltip = label, icon: Icon, to, search, tone = "muted", badge, variant = "ghost", size = "icon-sm", className, ...props }: IconButtonProps) {
+export function IconButton({ label, tooltip = label, icon, to, search, href, newTab = false, tone = "muted", badge, variant = "ghost", size = "icon-sm", className, ...props }: IconButtonProps) {
+  const glyph = isValidElement(icon) ? icon : createElement(icon);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant={variant} size={size} aria-label={label} className={cn("shrink-0", tone === "muted" && "text-muted-foreground", className)} asChild={to !== undefined} {...props}>
+        <Button variant={variant} size={size} aria-label={label} className={cn("shrink-0", tone === "muted" && "text-muted-foreground", className)} asChild={to !== undefined || href !== undefined} {...props}>
           {to !== undefined ? (
             <Link to={to} search={search}>
-              <Icon />
+              {glyph}
             </Link>
+          ) : href !== undefined ? (
+            <a href={href} target={newTab ? "_blank" : undefined} rel="noreferrer">
+              {glyph}
+            </a>
           ) : (
             <>
-              <Icon />
+              {glyph}
               {badge}
             </>
           )}
