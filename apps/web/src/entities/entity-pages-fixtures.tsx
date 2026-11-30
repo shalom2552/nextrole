@@ -54,7 +54,7 @@ export function resetPage() {
 }
 
 export function panelBeside() {
-  document.documentElement.style.setProperty("--container-record-panel-beside", "48rem");
+  document.documentElement.style.setProperty("--container-record-panel-beside", "37rem");
   document.documentElement.style.fontSize = "16px";
   Object.defineProperty(HTMLElement.prototype, "clientWidth", {
     configurable: true,

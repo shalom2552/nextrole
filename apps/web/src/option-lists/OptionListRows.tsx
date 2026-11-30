@@ -77,7 +77,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
           ) : (
             <div className="-my-focus-ring overflow-x-auto py-focus-ring">
               <div
-                className="grid min-w-min grid-cols-(--option-grid) gap-x-option-columns"
+                className="grid min-w-min grid-cols-(--option-grid) overflow-x-clip gap-x-option-columns"
                 style={{ "--option-grid": tracks.join(" ") } as CSSProperties}
               >
                 {(extras.length > 0 || readout) && (
