@@ -41,7 +41,7 @@ export interface Database {
   close: () => Promise<void>;
 }
 
-export interface DatabaseOptions {
+interface DatabaseOptions {
   statementTimeoutMillis?: number;
 }
 

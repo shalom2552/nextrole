@@ -33,11 +33,11 @@ type KeysOf<T> = T extends unknown ? keyof T : never;
 type EditKey = KeysOf<DashboardEdit>;
 type EditValue<Key extends EditKey> = Extract<DashboardEdit, Record<Key, unknown>>[Key];
 
-export type WidgetEdit = Exclude<DashboardEdit, { add: WidgetDraft } | { preset: PresetKey }>;
+type WidgetEdit = Exclude<DashboardEdit, { add: WidgetDraft } | { preset: PresetKey }>;
 
 export const refusalStatus = { gone: 404, full: 400, invalid: 400 } as const;
 
-export type EditResult = { ok: true; value: StoredDashboard } | { ok: false; refusal: keyof typeof refusalStatus; message: string };
+type EditResult = { ok: true; value: StoredDashboard } | { ok: false; refusal: keyof typeof refusalStatus; message: string };
 
 const { errors } = words;
 
@@ -100,7 +100,7 @@ function editedWidgetId(edit: WidgetEdit): string {
   return edit.options.id;
 }
 
-export function widgetIndex(widgets: readonly unknown[], id: string): number {
+function widgetIndex(widgets: readonly unknown[], id: string): number {
   return widgets.findIndex((entry) => readWidget(entry)?.id === id);
 }
 

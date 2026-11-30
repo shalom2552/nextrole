@@ -10,7 +10,7 @@ import type { UserOptionList, UserOptionListPatch } from "./option-lists/user-li
 import { isRecord, own } from "./parse.js";
 import { entityTypeOf } from "./registry.js";
 
-export interface LabelName {
+interface LabelName {
   text: string;
   user: boolean;
 }

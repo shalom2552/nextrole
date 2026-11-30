@@ -58,7 +58,6 @@ export const common = {
   notFoundError: "Not found.",
   loadError: (what: string) => `Couldn’t Load ${what}`,
   requiredError: (label: string) => `${label} is required.`,
-  optionUsers,
   optionUsersUse: (users: OptionUserCounts) => `${capitalized(optionUsers(users))} ${plural(optionHolders(users), { one: "uses", many: "use" })}`,
   nameTakenError: (thing: Noun) => `${article(thing.sentence.one, { start: true })} ${thing.sentence.one} with this name already exists.`,
 

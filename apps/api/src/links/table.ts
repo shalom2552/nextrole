@@ -4,7 +4,7 @@ import { baseColumns, foreignKeyIndexes, snakeCase } from "../db/columns.js";
 import { apiEntityParts } from "../entities/parts.js";
 import { apiOptionListParts, builtInOptions } from "../option-lists/parts.js";
 
-export const linkTableName = (link: LinkDefinition) => `${linkSideNames(link).map(snakeCase).join("_")}_links`;
+const linkTableName = (link: LinkDefinition) => `${linkSideNames(link).map(snakeCase).join("_")}_links`;
 
 const sideColumn = (name: string, target: () => PgColumn) => uuid(name).notNull().references(target, { onDelete: "cascade" });
 

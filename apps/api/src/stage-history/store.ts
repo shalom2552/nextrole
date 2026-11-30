@@ -21,7 +21,7 @@ import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { apiOptionListParts, holdOptions } from "../option-lists/parts.js";
 
 export const entryGone = copy.server.stageHistory.entryGoneError;
-export const lastEntry = copy.server.stageHistory.lastEntryError;
+const lastEntry = copy.server.stageHistory.lastEntryError;
 
 const stageKey = applicationStageField.key;
 

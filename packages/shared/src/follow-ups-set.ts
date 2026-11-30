@@ -11,7 +11,7 @@ export const followUpsPath = "/api/follow-ups";
 
 export const followUpTypes: readonly EntitySlug[] = entityTypes.flatMap((type) => (type.fields.some((field) => field.key === followUpField.key) ? [type.slug] : []));
 
-export interface FollowUpsSet {
+interface FollowUpsSet {
   records: RecordRef[];
   followUp: FollowUp | null;
 }

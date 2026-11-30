@@ -18,7 +18,7 @@ export const relativeDaysMax = 9999;
 
 export type FilterDay = string | { days: number };
 
-export type FilterRange<T> = { from: T; to: T | null } | { from: null; to: T };
+type FilterRange<T> = { from: T; to: T | null } | { from: null; to: T };
 
 export type ListFilter =
   | { field: string; type: "number"; op: Exclude<NumberFilterOp, "between">; value: number }

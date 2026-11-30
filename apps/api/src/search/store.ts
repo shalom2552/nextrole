@@ -27,7 +27,7 @@ export interface SearchStore {
   search: (db: JournalDb, query: SearchQuery) => Promise<SearchHit[]>;
 }
 
-export interface EntityPart {
+interface EntityPart {
   registration: EntityRegistration;
   store: EntityStore;
 }

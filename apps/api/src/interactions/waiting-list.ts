@@ -24,7 +24,7 @@ import type { EntityStore } from "../entities/store.js";
 import type { JournalReader } from "../journal/journal.js";
 import { waitingFacts } from "./waiting.js";
 
-export interface WaitingSources {
+interface WaitingSources {
   entities: readonly EntityRegistration[];
   stores: readonly EntityStore[];
 }

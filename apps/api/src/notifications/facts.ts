@@ -7,7 +7,7 @@ import type { LoadWaiting } from "../interactions/waiting-list.js";
 import type { JournalReader } from "../journal/journal.js";
 import type { LoadReminders } from "../notes/reminders.js";
 
-export interface FactsSources {
+interface FactsSources {
   entities: readonly EntityRegistration[];
   waiting: LoadWaiting;
   reminders: LoadReminders;

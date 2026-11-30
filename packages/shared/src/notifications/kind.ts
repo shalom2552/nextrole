@@ -4,7 +4,7 @@ import type { EntitySlug } from "../registry.js";
 import type { KindSettings } from "../settings/settings.js";
 import type { NotificationFacts } from "./facts.js";
 
-export interface NotificationToggle<Key extends string = string> {
+interface NotificationToggle<Key extends string = string> {
   key: Key;
   label: string;
   description: string;
@@ -17,7 +17,7 @@ export interface DeriveContext {
   settings: KindSettings & Readonly<Record<string, unknown>>;
 }
 
-export interface NotificationRecord {
+interface NotificationRecord {
   type: EntitySlug;
   id: string;
 }
@@ -30,7 +30,7 @@ export interface NotificationDraft<Facts = unknown> {
   facts: Facts;
 }
 
-export interface Derived<Facts = unknown> {
+interface Derived<Facts = unknown> {
   drafts: readonly NotificationDraft<Facts>[];
   next: string | null;
 }

@@ -56,7 +56,7 @@ import { viewCutRoutes } from "./views/cut.js";
 import { viewRoutes } from "./views/routes.js";
 import { createViewStore, viewViolations } from "./views/store.js";
 
-export interface AppParts {
+interface AppParts {
   tables: readonly PgTable[];
   optionLists: readonly OptionListRegistration[];
   entities: readonly EntityRegistration[];

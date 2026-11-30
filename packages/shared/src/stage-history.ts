@@ -65,7 +65,7 @@ export function movedToDay(enteredAt: string, day: string, now: Date): string {
   return (moved > now && day === dayOf(now) ? now : moved).toISOString();
 }
 
-export interface OutOfOrder {
+interface OutOfOrder {
   must: "after" | "before";
   neighbor: StageHistoryEntry;
 }

@@ -8,7 +8,7 @@ import { type EntityRegistration, recordLockOrder } from "../entities/registrati
 import type { JournalTx } from "../journal/journal.js";
 import { happened, interactionColumns } from "./happened.js";
 
-export interface FollowUpsCleared {
+interface FollowUpsCleared {
   clearedFollowUps: ClearedFollowUp[];
 }
 

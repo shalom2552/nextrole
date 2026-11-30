@@ -5,11 +5,11 @@ import { type LinkDefinition, linkSideNames, linkSideType } from "./links.js";
 
 export const links = [contactOrganizationsLink, contactApplicationsLink] as const satisfies readonly LinkDefinition[];
 
-export type LinkSlug = (typeof links)[number]["slug"];
+type LinkSlug = (typeof links)[number]["slug"];
 
 export type LinkParts<Part, Slug extends string = LinkSlug> = { readonly [S in Slug]: Part };
 
-export interface ListUserOutsideFields {
+interface ListUserOutsideFields {
   list: string;
   group: string;
   label: string;

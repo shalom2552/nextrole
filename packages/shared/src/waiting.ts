@@ -11,12 +11,12 @@ export interface ThreadInteraction {
   direction: InteractionDirection;
 }
 
-export interface ThreadFacts {
+interface ThreadFacts {
   last: ThreadInteraction | null;
   planned: boolean;
 }
 
-export interface StageFacts {
+interface StageFacts {
   stageId: unknown;
   entries: readonly StageHistoryEntry[];
   stages: readonly StageOption[];

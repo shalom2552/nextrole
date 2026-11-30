@@ -123,7 +123,7 @@ export function parseEntityValues(type: EntityType, input: unknown, mode: Entity
   return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value: parsed.value };
 }
 
-export interface ParsedFields {
+interface ParsedFields {
   value: EntityValues;
   errors: Record<string, string>;
 }

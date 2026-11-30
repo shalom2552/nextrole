@@ -3,7 +3,7 @@ import type { ComputedReader, SharedRead } from "../entities/registration.js";
 import type { StageHistories } from "../stage-history/applied.js";
 import type { Thread } from "./last-contact.js";
 
-export interface WaitingReads {
+interface WaitingReads {
   now: Date;
   quietDays: number;
   threads: ReadonlyMap<string, ThreadOutlook>;

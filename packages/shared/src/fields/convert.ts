@@ -16,7 +16,7 @@ export interface ConvertContext {
   timeZone: string;
 }
 
-export interface Conversion {
+interface Conversion {
   value: unknown;
   lost: string | null;
 }

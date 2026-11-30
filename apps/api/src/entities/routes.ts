@@ -36,7 +36,7 @@ function namesGoneField(type: ResolvedEntityType, body: unknown): boolean {
   return Object.keys(body).some((key) => isUuid(key) && !type.fields.some((field) => field.key === key));
 }
 
-export type AfterCreate = (tx: JournalTx, record: EntityRecord) => Promise<object>;
+type AfterCreate = (tx: JournalTx, record: EntityRecord) => Promise<object>;
 
 export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Journal, afterCreate: Readonly<Record<string, AfterCreate>> = {}) {
   const bySlug = new Map(stores.map((store) => [store.type.slug, store]));

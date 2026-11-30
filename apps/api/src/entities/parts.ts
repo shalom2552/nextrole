@@ -7,7 +7,7 @@ import { stageHistoryTable } from "../stage-history/table.js";
 import type { EntityRegistration } from "./registration.js";
 import { type EntityTables, entityTables } from "./table.js";
 
-export type ApiEntityPart = EntityTables & Pick<EntityRegistration, "computed">;
+type ApiEntityPart = EntityTables & Pick<EntityRegistration, "computed">;
 
 const tablesOf = (slug: string) => apiEntityParts[slug as EntitySlug];
 

@@ -25,7 +25,7 @@ export interface NotificationMarked extends Written<NotificationList> {
   marked: NotificationRef[];
 }
 
-export const notificationListLimit = 100;
+const notificationListLimit = 100;
 
 export interface NotificationState {
   key: string;

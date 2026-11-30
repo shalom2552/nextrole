@@ -2,7 +2,7 @@ import { dashboard } from "../copy/dashboard.js";
 import { own } from "../parse.js";
 import { widgetNamedBy } from "./options.js";
 
-export interface WidgetName {
+interface WidgetName {
   text: string;
   own: boolean;
 }

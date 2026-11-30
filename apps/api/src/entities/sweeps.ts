@@ -3,7 +3,7 @@ import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import type { Dependent, EntityRegistration } from "./registration.js";
 import type { RelationLinkTable } from "./table.js";
 
-export interface SweptLink {
+interface SweptLink {
   link: RelationLinkTable;
   target: string;
 }
