@@ -55,11 +55,12 @@ export type ActionLook = "icon" | "labeled";
 export function EntityRecordSkeleton({
   type,
   icon,
+  saved = false,
   menu = false,
   action,
   caption = false,
   cards = false,
-}: { type: EntityType; icon: LucideIcon; menu?: boolean; action?: ActionLook; caption?: boolean; cards?: boolean }) {
+}: { type: EntityType; icon: LucideIcon; saved?: boolean; menu?: boolean; action?: ActionLook; caption?: boolean; cards?: boolean }) {
   const { facts, switches, notes, fieldCards, card } = recordPageFields(type);
   const beside = usePanelBeside();
   const switchRow =
@@ -96,6 +97,7 @@ export function EntityRecordSkeleton({
       </p>
       <RecordLayout
         icon={icon}
+        initials={saved && showsInitials(type) ? "" : undefined}
         name={<Skeleton className="h-record-name w-loading-name max-w-full" />}
         facts={
           facts.length > 0

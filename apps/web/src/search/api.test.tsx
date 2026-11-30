@@ -1,11 +1,11 @@
-import { copy, organizationType } from "@nextrole/shared";
+import { copy, organizationType, type RecordHit } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
 import { testRecord } from "../entities/fake-api";
-import { type RecordHit, useRecordSearch } from "./api";
+import { useRecordSearch } from "./api";
 
 const acme: RecordHit = { type: "organizations", record: testRecord(1, { name: "Acme" }) };
 const globex: RecordHit = { type: "organizations", record: testRecord(2, { name: "Globex" }) };

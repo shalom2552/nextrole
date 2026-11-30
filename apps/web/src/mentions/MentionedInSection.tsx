@@ -1,5 +1,5 @@
 import { copy, type EntityType, entityTypeOf, subtitleFieldOf } from "@nextrole/shared";
-import { formatDay, formatInstant } from "../entities/fields/day";
+import { dateText } from "../entities/fields/cells";
 import { loadFailure } from "../api/query-client";
 import { LoadError } from "../components/LoadError";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
@@ -11,8 +11,7 @@ const title = copy.records.mentions.title;
 function noteOf(type: EntityType, subtitle: string | null | undefined): string | undefined {
   const field = subtitleFieldOf(type);
   if (!subtitle) return undefined;
-  if (field?.kind === "date") return field.time ? formatInstant(subtitle) : formatDay(subtitle);
-  return subtitle;
+  return field?.kind === "date" ? (dateText(field, subtitle) ?? undefined) : subtitle;
 }
 
 export function MentionedInSection({ id }: { id: string }) {

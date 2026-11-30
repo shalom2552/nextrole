@@ -1,14 +1,9 @@
-import type { EntityRecord, EntityType } from "@nextrole/shared";
+import type { EntityType, RecordHit } from "@nextrole/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { apiRequest } from "../api/client";
 import { entitiesKey } from "../api/keys";
 import { useSettledSearch } from "../hooks/use-debounced";
-
-export interface RecordHit {
-  type: string;
-  record: EntityRecord;
-}
 
 interface RecordSearch {
   q: string;

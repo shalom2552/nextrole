@@ -180,6 +180,21 @@ test("New Note sits in the page's toolbar beside search, as on the other list pa
   await waitFor(() => expect(within(toolbar).getByRole("link", { name: copy.records.page.new(copy.terms.note) }).getAttribute("href")).toBe(`/notes/new?reminder=${dayOf(new Date())}`));
 });
 
+test("on a phone the segments sit above the search row, where other lists keep their view tabs", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 390;
+  try {
+    await openNotes();
+    const toolbar = document.querySelector("[data-slot=list-toolbar]") as HTMLElement;
+    const segments = within(toolbar).getByRole("radiogroup");
+    const search = within(toolbar).getByRole("textbox");
+
+    expect(segments.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  } finally {
+    window.innerWidth = width;
+  }
+});
+
 test("with no Notes, All says so and offers New Note", async () => {
   setup([]);
   await openAddress("/notes");

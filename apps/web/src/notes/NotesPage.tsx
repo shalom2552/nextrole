@@ -125,8 +125,8 @@ export function NotesPage() {
             searching={list}
             searchRef={searchBox}
             create={create}
+            above={phone ? <div data-fill-row="">{segments}</div> : undefined}
             tools={phone ? undefined : segments}
-            below={phone ? <div data-fill-row="">{segments}</div> : undefined}
           />
         </div>
         {body}

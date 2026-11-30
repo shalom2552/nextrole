@@ -298,7 +298,7 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
               aria-label={words.directionLine(from, to)}
               aria-describedby={hint}
               data-slot="direction-line"
-              className="col-span-2 min-w-0 justify-start max-md:h-button-hit"
+              className="col-span-2 min-w-0 shrink justify-start max-md:h-button-hit"
               onClick={() => setDirection(direction === "outgoing" ? "incoming" : "outgoing")}
             >
               {side(from)}

@@ -1,4 +1,4 @@
-import { type EntityType, linkableTypeOf, linkableTypes, copy } from "@nextrole/shared";
+import { type EntityType, linkableTypeOf, linkableTypes, copy, type RecordHit } from "@nextrole/shared";
 import type { MentionNodeAttrs } from "@tiptap/extension-mention";
 import type { SuggestionOptions, SuggestionPositionData, SuggestionProps } from "@tiptap/suggestion";
 import { ReactRenderer } from "@tiptap/react";
@@ -6,7 +6,7 @@ import { type Ref, useImperativeHandle, useState } from "react";
 import { Command, CommandList } from "@/components/ui/command";
 import { useBelow } from "../../hooks/use-below";
 import { useRecordIdentity } from "../../entities/use-record-identity";
-import { type RecordHit, useRecordSearch } from "../../search/api";
+import { useRecordSearch } from "../../search/api";
 import { HitRow, hitValue } from "../../search/HitRow";
 import { loadFailure } from "../../api/query-client";
 import { PickerError, pickerItem } from "../picker/PickerMenu";

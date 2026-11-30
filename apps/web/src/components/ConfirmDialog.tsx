@@ -72,7 +72,7 @@ export function ConfirmDialog({
           {body && <AlertDialogDescription>{body}</AlertDialogDescription>}
           {children}
         </AlertDialogHeader>
-        <AlertDialogFooter>
+        <AlertDialogFooter data-fill-row="">
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"

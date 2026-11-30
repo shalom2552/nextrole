@@ -314,6 +314,26 @@ test("while a record loads its page already has the record's shape: its Details 
 const recruiter: Option = { id: testId(40), name: "Recruiter", position: 0, color: testPalette[0]?.id as string, extras: {} };
 const jane = testRecord(3, { name: "Jane Doe", kind: recruiter.id, email: "jane@example.com", phone: "+1 555 123 4567", notes: null });
 
+test("a Contact's page keeps its round avatar from loading to loaded", async () => {
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "contact-kinds": [structuredClone(recruiter)] });
+  serve({ records: { contacts: [structuredClone(jane)] }, fallback: fakeViewsApi([], lists.fetch).fetch });
+  const fetchRest = globalThis.fetch;
+  const held = hold();
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === `/api/entities/contacts/${jane.id}`) await held.promise;
+    return fetchRest(url, init);
+  });
+  const tile = () => document.querySelector("[data-slot=record-header] > span") as HTMLElement;
+  await openAddress(`/contacts/${jane.id}`);
+
+  await waitFor(() => expect(tile()).not.toBeNull());
+  expect(tile().className).toContain("rounded-full");
+
+  held.release();
+  await screen.findByRole("heading", { level: 1, name: "Jane Doe" });
+  expect(tile().className).toContain("rounded-full");
+});
+
 test("a Contact's page: kind under the name, email and phone in Details with their links, and the Notes box", async () => {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "contact-kinds": [structuredClone(recruiter)] });
   serve({ records: { contacts: [structuredClone(jane)] }, fallback: fakeViewsApi([], lists.fetch).fetch });

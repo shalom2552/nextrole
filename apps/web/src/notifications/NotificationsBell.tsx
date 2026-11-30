@@ -29,7 +29,7 @@ export function NotificationsBell() {
   const said = useUnreadAnnouncement(query.data);
   const close = () => setOpen(false);
   const trigger = (
-    <IconButton label={words.named(unread)} icon={BellIcon} variant="outline" size="icon" className="relative" badge={unread > 0 && <Cue slot="notifications-cue" />} />
+    <IconButton label={words.named(unread)} tooltip={words.title} icon={BellIcon} variant="outline" size="icon" className="relative" badge={unread > 0 && <Cue slot="notifications-cue" />} />
   );
   return (
     <>

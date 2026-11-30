@@ -3,6 +3,7 @@ import {
   type CustomFieldDefinition,
   type CustomFieldDraft,
   type CustomFieldLoss,
+  type CustomFieldPreview,
   type CustomFieldSwitch,
   type EntitySlug,
   type EntityType,
@@ -35,7 +36,7 @@ const customFieldsOptions = (type: EntityType) => ({
 });
 
 export async function previewCustomField(id: string, patch: CustomFieldPatch): Promise<CustomFieldLoss[]> {
-  const { lost } = await apiRequest<{ lost: CustomFieldLoss[] }>(`/api/custom-fields/${id}/preview`, {
+  const { lost } = await apiRequest<CustomFieldPreview>(`/api/custom-fields/${id}/preview`, {
     method: "POST",
     body: { ...patch, timeZone: browserTimeZone() },
   });

@@ -1,4 +1,4 @@
-import { copy, type EntityType, entityTypeOf, namedByText, type RelatedRecord } from "@nextrole/shared";
+import { copy, type EntityType, entityTypeOf, namedByText, type RecordHit, type RelatedRecord } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -9,7 +9,6 @@ import { PickerTrigger } from "../../components/picker/PickerTrigger";
 import { RelationPicker } from "../../components/RelationPicker";
 import { showErrorToast } from "../../undo/undo";
 import { colorStyle } from "../../option-lists/OptionBadge";
-import type { RecordHit } from "../../search/api";
 import { useCreateEntity } from "../api";
 import { recordPath } from "../paths";
 import { useRelatedRecord } from "../use-record-identity";

@@ -59,7 +59,7 @@ export const optionLists = {
 
   colors: {
     title: terms.color.title.many,
-    description: `The ${terms.color.sentence.many} ${article(terms.stage.sentence.one)} ${terms.stage.sentence.one} can use.`,
+    description: `The ${terms.color.sentence.many} ${terms.stage.sentence.many}, ${terms.note.sentence.many} and ${terms.list.sentence.one} ${terms.option.sentence.many} can use.`,
     loadError: common.loadError(terms.color.title.many),
     pickerLabel: terms.palette.title,
     choose: `Choose a ${terms.color.title.one}`,

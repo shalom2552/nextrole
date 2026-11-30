@@ -1,8 +1,8 @@
-import { type EntityType, entityTitle, copy } from "@nextrole/shared";
+import { type EntityType, entityTitle, copy, type RecordHit } from "@nextrole/shared";
 import { type ReactElement, useState } from "react";
 import { canAdd, usePickerHighlight } from "./picker/picker-highlight";
 import { loadFailure } from "../api/query-client";
-import { type RecordHit, useRecordSearch } from "../search/api";
+import { useRecordSearch } from "../search/api";
 import { HitRow, hitValue } from "../search/HitRow";
 import { inputName } from "./native-input";
 import { PickerSearch } from "./picker/PickerSearch";

@@ -1,10 +1,9 @@
-import { type EntityRecord, type EntityType, type RecordSubtitle, recordIdentity } from "@nextrole/shared";
+import { type EntityRecord, type EntityType, type RecordHit, type RecordSubtitle, recordIdentity } from "@nextrole/shared";
 import { CommandItem } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { PickerItemName, pickerTwoLines } from "../components/picker/PickerMenu";
 import { listPart } from "../entities/fields/list-parts";
 import { entityIcon } from "../entities/look";
-import type { RecordHit } from "./api";
 
 export const hitValue = (hit: RecordHit) => `${hit.type}:${hit.record.id}`;
 

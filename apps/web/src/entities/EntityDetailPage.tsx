@@ -56,7 +56,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, actionLook = "la
       </Page>
     );
   }
-  if (!record || !identify) return <EntityRecordSkeleton type={type} icon={icon} menu action={action && actionLook} caption={caption !== undefined} cards={cards !== undefined} />;
+  if (!record || !identify) return <EntityRecordSkeleton type={type} icon={icon} saved menu action={action && actionLook} caption={caption !== undefined} cards={cards !== undefined} />;
 
   const identity = identify(type, record);
   return (

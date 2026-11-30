@@ -1072,12 +1072,18 @@
     [data-slot="date-input"] {
         --date-icon: calc(var(--spacing-icon) + var(--spacing-icon-label));
     }
+    :is([data-slot="date-input"][data-clearable], [data-slot="record-properties"] [data-slot="date-input"]):not(:has(> button)) {
+        --date-clear: 0px;
+    }
+    [data-slot="date-input"] > button {
+        right: calc(var(--field-action-inset) + var(--date-icon));
+    }
     [data-slot="date-input"] > input::-webkit-calendar-picker-indicator {
         display: none;
     }
     [data-slot="date-icon"] {
         display: block;
-        right: calc(var(--spacing-input-x) + var(--spacing-hairline) + var(--date-clear));
+        right: calc(var(--spacing-input-x) + var(--spacing-hairline));
         width: var(--spacing-icon);
         height: var(--spacing-icon);
         color: var(--muted-foreground);
@@ -1513,6 +1519,11 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
         height: var(--record-name-open);
         margin-left: 0;
     }
+    [data-slot="record-name"][data-cut] [data-slot="relation-input"] > a {
+        left: auto;
+        right: 0;
+        top: calc(100% - var(--spacing-hairline) - var(--text-record-title) * var(--text-record-title--line-height) / 2 - var(--record-name-open) / 2);
+    }
 }
 [data-slot="record-name"] [data-slot="option-picker-trigger"] > span > span:last-child {
     white-space: normal;
@@ -1524,6 +1535,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     display: none;
 }
 [data-slot="record-name"] [data-slot="option-picker-trigger"] {
+    align-items: flex-start;
     height: auto;
     padding-block: calc(var(--spacing-picker-item-y) + var(--spacing-hairline));
     margin-block: calc(-1 * var(--spacing-picker-item-y));
@@ -1721,14 +1733,16 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
         height: var(--spacing-button-hit);
     }
 }
-[data-slot="record-name"] :is([data-slot="line-input"]:not(:focus), [data-slot="record-name-text"]) {
-    max-height: calc(var(--spacing-record-name-max) + 2 * var(--spacing-picker-item-y));
+[data-slot="record-name"] :is([data-slot="line-input"]:not(:focus), [data-slot="option-picker-trigger"], [data-slot="record-name-text"]) {
     overflow: hidden;
+}
+[data-slot="record-name"] :is([data-slot="line-input"]:not(:focus), [data-slot="option-picker-trigger"]) {
+    max-height: calc(var(--spacing-record-name-max) + 2 * var(--spacing-picker-item-y));
 }
 [data-slot="record-name"] [data-slot="record-name-text"] {
     max-height: var(--spacing-record-name-max);
 }
-[data-slot="record-name"][data-cut] :is([data-slot="line-input"]:not(:focus), [data-slot="record-name-text"]) {
+[data-slot="record-name"][data-cut] :is([data-slot="line-input"]:not(:focus), [data-slot="option-picker-trigger"], [data-slot="record-name-text"]) {
     --name-last: calc(1lh + var(--spacing-picker-item-y));
     mask-image: linear-gradient(#000, #000), linear-gradient(to right, #000 40%, transparent);
     mask-size:
