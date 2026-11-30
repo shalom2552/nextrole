@@ -171,7 +171,7 @@ test("a record's more menu sits on its name's line, not in the page bar, on a ph
   const bar = (await screen.findByRole("heading", { level: 1, name: "Acme" })).closest("header") as HTMLElement;
   expect(within(bar).queryByRole("button", { name: copy.common.moreActions })).toBeNull();
   const nameLine = document.querySelector("[data-slot=record-name]")?.parentElement as HTMLElement;
-  fireEvent.pointerDown(within(nameLine).getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(within(nameLine).getByRole("button", { name: copy.common.moreActions }));
   expect(within(await screen.findByRole("menu")).getByRole("menuitem", { name: copy.records.delete.action(copy.terms.organization) })).toBeDefined();
 });
 

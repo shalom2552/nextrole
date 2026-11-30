@@ -1,7 +1,7 @@
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FoldButton } from "./FoldButton";
-import { SectionDescription } from "./Page";
+import { SectionDescription } from "./page-parts";
 import { RowsCard } from "./RowsCard";
 
 interface RowGroupProps {

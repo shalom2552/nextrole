@@ -314,7 +314,7 @@ async function openLayout() {
 }
 
 async function openMore() {
-  fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(screen.getByRole("button", { name: copy.common.moreActions }));
   return screen.findByRole("menu");
 }
 

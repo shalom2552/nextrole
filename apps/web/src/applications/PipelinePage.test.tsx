@@ -112,7 +112,7 @@ test("the search row ends with New, then the page menu, which opens Fields & Lis
   const controls = [...row.querySelectorAll("button, a")].map((each) => each.getAttribute("aria-label") ?? each.textContent);
   expect(controls.slice(-2)).toEqual([copy.records.page.new(copy.terms.application), copy.common.moreActions]);
 
-  fireEvent.pointerDown(within(row).getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(within(row).getByRole("button", { name: copy.common.moreActions }));
   const item = within(await screen.findByRole("menu")).getByRole("menuitem", { name: copy.lists.board.editList(copy.optionLists.stages.title) });
   expect(item.getAttribute("href")).toBe("/fields/stages");
 });

@@ -36,7 +36,7 @@ import { recordPageFields } from "./record-page";
 import { useRelatedRecord } from "./use-record-identity";
 import { ApiError } from "../api/client";
 import { loadFailure } from "../api/query-client";
-import { ActionRow } from "../components/Actions";
+import { ActionRow } from "../components/page-parts";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { useListDefinitionOf, useOptionLists } from "../option-lists/api";

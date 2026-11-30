@@ -119,7 +119,7 @@ test("the menu has no Save changes or Reset changes, which the toolbar's second 
   const menu = await openMenu(renderMenu(actions()));
   expect(within(menu).queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
   expect(within(menu).queryByRole("button", { name: copy.lists.views.resetChanges })).toBeNull();
-  expect(within(menu).getByRole("button", { name: copy.lists.views.saveAsNew })).toBeDefined();
+  expect(within(menu).getByRole("menuitem", { name: copy.lists.views.saveAsNew })).toBeDefined();
 });
 
 test("on a phone, a new view's placeholder name is selected when the name is first tapped, to be typed over", async () => {
@@ -140,7 +140,7 @@ test("on a phone, a new view's placeholder name is selected when the name is fir
 test("Save as new view calls back and leaves closing to the caller, whose new view takes over", async () => {
   const props = actions();
   const menu = await openMenu(renderMenu(props));
-  fireEvent.click(within(menu).getByRole("button", { name: copy.lists.views.saveAsNew }));
+  fireEvent.click(within(menu).getByRole("menuitem", { name: copy.lists.views.saveAsNew }));
   expect(props.onSaveAsNew).toHaveBeenCalledOnce();
   await act(async () => {});
   expect(screen.getByRole("dialog", { name: copy.lists.views.options })).toBe(menu);
@@ -149,7 +149,7 @@ test("Save as new view calls back and leaves closing to the caller, whose new vi
 test("Delete view deletes at once with no question, and a delete that failed leaves the menu open", async () => {
   const failing = actions({ onDelete: vi.fn(async () => false) });
   const menu = await openMenu(renderMenu(failing));
-  fireEvent.click(within(menu).getByRole("button", { name: copy.lists.views.delete }));
+  fireEvent.click(within(menu).getByRole("menuitem", { name: copy.lists.views.delete }));
   expect(failing.onDelete).toHaveBeenCalledOnce();
   await act(async () => {});
   expect(screen.getByRole("dialog", { name: copy.lists.views.options })).toBe(menu);
@@ -157,7 +157,7 @@ test("Delete view deletes at once with no question, and a delete that failed lea
   cleanup();
 
   const props = actions();
-  fireEvent.click(within(await openMenu(renderMenu(props))).getByRole("button", { name: copy.lists.views.delete }));
+  fireEvent.click(within(await openMenu(renderMenu(props))).getByRole("menuitem", { name: copy.lists.views.delete }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
@@ -168,6 +168,6 @@ test("on a phone the menu is a sheet that takes no focus into the name, with row
   expect(document.activeElement).not.toBe(name);
   expect(sheet.contains(document.activeElement)).toBe(true);
   for (const label of [copy.lists.views.saveAsNew, copy.lists.views.delete]) {
-    expect(within(sheet).getByRole("button", { name: label }).className).toContain("min-h-picker-item-phone");
+    expect(within(sheet).getByRole("menuitem", { name: label }).className).toContain("min-h-picker-item-phone");
   }
 });

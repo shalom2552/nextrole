@@ -267,7 +267,7 @@ test("the Notes segment has its own empty state", async () => {
 test("Pin in a card's More is one write that moves the card under Pinned with an Undo toast, and Unpin moves it back", async () => {
   await openNotes();
   expect(screen.queryAllByRole("heading", { level: 2 })).toEqual([]);
-  fireEvent.pointerDown(moreOf("Update CV"), { button: 0, ctrlKey: false });
+  fireEvent.click(moreOf("Update CV"));
   fireEvent.click(await screen.findByRole("menuitem", { name: words.pin.pin }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { pinned: true } }));
   await waitFor(() => expect(cardTitles()).toEqual(["Update CV", "Book a mock interview", "Weekly review", "Renew the domain", "Ideas"]));
@@ -277,7 +277,7 @@ test("Pin in a card's More is one write that moves the card under Pinned with an
   expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
   await waitFor(() => expect(document.activeElement).toBe(moreOf("Update CV")));
 
-  fireEvent.pointerDown(moreOf("Update CV"), { button: 0, ctrlKey: false });
+  fireEvent.click(moreOf("Update CV"));
   fireEvent.click(await screen.findByRole("menuitem", { name: words.pin.unpin }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { pinned: false } }));
   await waitFor(() => expect(cardTitles()).toEqual(["Book a mock interview", "Weekly review", "Renew the domain", "Update CV", "Ideas"]));
@@ -290,7 +290,7 @@ const [, red] = testPalette as [(typeof testPalette)[number], (typeof testPalett
 test("Color in a card's More opens the Colors, and a pick is one write that tints the card where it stands", async () => {
   await openNotes();
   expect(cardOf("Update CV").hasAttribute("data-tint")).toBe(false);
-  fireEvent.pointerDown(moreOf("Update CV"), { button: 0, ctrlKey: false });
+  fireEvent.click(moreOf("Update CV"));
   fireEvent.click(await screen.findByRole("menuitem", { name: words.color }));
   const dialog = await screen.findByRole("dialog", { name: copy.optionLists.colors.choose });
   const swatches = within(await within(dialog).findByRole("radiogroup")).getAllByRole("radio");
@@ -306,13 +306,13 @@ test("Color in a card's More opens the Colors, and a pick is one write that tint
 test("No Color takes a card's color away, and the color it has sends nothing", async () => {
   setup([note(1, "Ideas", { color: red.id })]);
   await openNotes();
-  fireEvent.pointerDown(moreOf("Ideas"), { button: 0, ctrlKey: false });
+  fireEvent.click(moreOf("Ideas"));
   fireEvent.click(await screen.findByRole("menuitem", { name: words.color }));
   fireEvent.click(await within(await screen.findByRole("dialog", { name: copy.optionLists.colors.choose })).findByRole("radio", { name: red.name }));
   await waitFor(() => expect(screen.queryByRole("dialog", { name: copy.optionLists.colors.choose })).toBeNull());
   expect(api.writes).toEqual([]);
 
-  fireEvent.pointerDown(moreOf("Ideas"), { button: 0, ctrlKey: false });
+  fireEvent.click(moreOf("Ideas"));
   fireEvent.click(await screen.findByRole("menuitem", { name: words.color }));
   fireEvent.click(await within(await screen.findByRole("dialog", { name: copy.optionLists.colors.choose })).findByRole("radio", { name: copy.optionLists.colors.none }));
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${ideas.id}`, body: { color: null } }]));
@@ -364,7 +364,7 @@ test("Done and Mark Not Done each toast with Undo, which undoes that one change"
   await waitFor(() => expect(undoCalls()).toHaveLength(1));
 
   fireEvent.click(doneFold());
-  fireEvent.pointerDown(within(await waitFor(() => cardOf("Book a mock interview"))).getByRole("button", { name: words.more("Book a mock interview") }), { button: 0, ctrlKey: false });
+  fireEvent.click(within(await waitFor(() => cardOf("Book a mock interview"))).getByRole("button", { name: words.more("Book a mock interview") }));
   fireEvent.click(await screen.findByRole("menuitem", { name: words.markNotDone.label }));
   const reopened = toastOf(await screen.findByText(words.markNotDone.done("Book a mock interview")));
   fireEvent.click(within(reopened).getByRole("button", { name: copy.common.undo }));
@@ -377,7 +377,7 @@ const undoCalls = () => api.fetch.mock.calls.map(([url]) => String(url)).filter(
 test("Mark as Not Done in the Done section moves the card back up among the open ones with focus on its More, and Delete goes at once with Undo on its toast", async () => {
   await openNotes("/notes?show=reminders");
   fireEvent.click(doneFold());
-  fireEvent.pointerDown(await waitFor(() => moreOf("Book a mock interview")), { button: 0, ctrlKey: false });
+  fireEvent.click(await waitFor(() => moreOf("Book a mock interview")));
   fireEvent.click(await screen.findByRole("menuitem", { name: words.markNotDone.label }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${booked.id}`, body: { state: "open" } }));
   await waitFor(() => expect(cardTitles()).toEqual(["Update CV", "Book a mock interview", "Weekly review", "Renew the domain"]));
@@ -386,7 +386,7 @@ test("Mark as Not Done in the Done section moves the card back up among the open
 
   segment(words.segments.all);
   await waitFor(() => expect(cards()).toHaveLength(5));
-  fireEvent.pointerDown(within(cardOf("Ideas")).getByRole("button", { name: words.more("Ideas") }), { button: 0, ctrlKey: false });
+  fireEvent.click(within(cardOf("Ideas")).getByRole("button", { name: words.more("Ideas") }));
   fireEvent.click(await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) }));
   const toast = toastOf(await screen.findByText(copy.changes.deleted(copy.terms.note, "Ideas")));
   expect(api.writes).toContainEqual({ method: "DELETE", url: `/api/entities/notes/${ideas.id}`, body: undefined });
@@ -496,7 +496,7 @@ test("a Note's Repeat lives in its Reminder card, not in Details, beside no Stat
   expect(screen.queryByRole("radiogroup", { name: words.state })).toBeNull();
   expect(within(screen.getByRole("region", { name: copy.records.page.detailsTitle })).queryByRole("radiogroup")).toBeNull();
 
-  fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(screen.getByRole("button", { name: copy.common.moreActions }));
   await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) });
   expect(screen.queryByRole("menuitem", { name: words.markNotDone.label })).toBeNull();
   fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
@@ -521,7 +521,7 @@ test("a Note's Color is the fact under its title, not in Details; a pick is one 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${ideas.id}`, body: { color: red.id } }]));
   await waitFor(() => expect(screen.getByRole("combobox", { name: words.color }).textContent).toBe(red.name));
 
-  fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(screen.getByRole("button", { name: copy.common.moreActions }));
   await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) });
   expect(screen.queryByRole("menuitem", { name: words.color })).toBeNull();
 });
@@ -591,7 +591,7 @@ test("deleting the only Note hands focus to the empty state's New Note", async (
   setup([ideas]);
   await openNotes();
   act(() => moreOf("Ideas").focus());
-  fireEvent.pointerDown(moreOf("Ideas"), { button: 0, ctrlKey: false });
+  fireEvent.click(moreOf("Ideas"));
   fireEvent.click(await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) }));
   expect(await screen.findByText(words.empty.all.title)).toBeDefined();
   const emptyState = screen.getByText(words.empty.all.title).closest("div")?.parentElement as HTMLElement;
@@ -613,7 +613,7 @@ test("Delete from a card's More hands focus to the next card's More, and its toa
     api.records.notes = [...(api.records.notes ?? []), structuredClone(domain)];
   });
   act(() => moreOf("Renew the domain").focus());
-  fireEvent.pointerDown(moreOf("Renew the domain"), { button: 0, ctrlKey: false });
+  fireEvent.click(moreOf("Renew the domain"));
   fireEvent.click(await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) }));
   await waitFor(() => expect(cardTitles()).not.toContain("Renew the domain"));
   await waitFor(() => expect(document.activeElement).toBe(moreOf("Update CV")));
@@ -629,7 +629,7 @@ test("Delete from a card's More hands focus to the next card's More, and its toa
 test("Delete from a card's More asks first when the Note is linked elsewhere, as on its page", async () => {
   setup(seeded, { [ideas.id]: { removedFrom: 2 } });
   await openNotes();
-  fireEvent.pointerDown(moreOf("Ideas"), { button: 0, ctrlKey: false });
+  fireEvent.click(moreOf("Ideas"));
   fireEvent.click(await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) }));
   const dialog = await screen.findByRole("alertdialog", { name: copy.records.delete.confirmTitle("Ideas") });
   expect(within(dialog).getByText(copy.records.delete.removedFromOne(2))).toBeDefined();

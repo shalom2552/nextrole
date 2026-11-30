@@ -496,7 +496,7 @@ test("a list page's board has no page menu", async () => {
 const columnMenuButton = (name: string) => screen.getByRole("button", { name: copy.lists.board.columnActions(name) });
 
 async function openColumnMenu(name: string) {
-  fireEvent.pointerDown(columnMenuButton(name), { button: 0, ctrlKey: false });
+  fireEvent.click(columnMenuButton(name));
   return screen.findByRole("menu");
 }
 

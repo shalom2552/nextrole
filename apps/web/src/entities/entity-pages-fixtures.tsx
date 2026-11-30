@@ -117,7 +117,7 @@ export const pageBarStatus = () => within(screen.getByRole("heading", { level: 1
 export const patchOf = (body: Record<string, unknown>, id = acme.id) => ({ method: "PATCH", url: `/api/entities/organizations/${id}`, body });
 
 export async function openMoreMenu() {
-  fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(screen.getByRole("button", { name: copy.common.moreActions }));
   return screen.findByRole("menu");
 }
 

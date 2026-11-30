@@ -7,6 +7,7 @@ import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
 import { Actions, type BarAction } from "./Actions";
 import { backOr, useLeftAt } from "./history-trail";
+import { SectionDescription, SidePanelContext } from "./page-parts";
 import { IconButton } from "./IconButton";
 import { useBelow } from "../hooks/use-below";
 import { PageNav, type PageNavProps } from "./PageNav";
@@ -33,15 +34,9 @@ type PageProps = PageLayout & {
   children: ReactNode;
 };
 
-const SidePanelContext = createContext<HTMLElement | null>(null);
-
 const PageBarEndContext = createContext<ReactNode>(null);
 
 export const PageBarEnd = PageBarEndContext.Provider;
-
-export function useSidePanelSlot(): HTMLElement | null {
-  return useContext(SidePanelContext);
-}
 
 const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections md:min-h-0 md:flex-1";
 const pageTitle = "min-w-0 truncate text-page-title";
@@ -243,13 +238,5 @@ export function PageSection({ id, title, description, children }: PageSectionPro
       </div>
       {children}
     </section>
-  );
-}
-
-export function SectionDescription({ id, className, children }: { id?: string; className?: string; children: ReactNode }) {
-  return (
-    <p id={id} className={cn("max-w-prose text-help text-muted-foreground", className)}>
-      {children}
-    </p>
   );
 }

@@ -34,12 +34,7 @@ function openerChain(start: Element | null): HTMLElement[] {
 }
 
 function layerTrigger(element: Element): Element | null {
-  const menu = element.closest("[role='menu']");
-  if (menu) {
-    const label = menu.getAttribute("aria-labelledby");
-    if (label) return document.getElementById(label);
-    return menu.closest("[data-slot='context-menu-content']") ? document.querySelector("[data-slot='context-menu-trigger'][data-state='open']") : null;
-  }
+  if (element.closest("[data-slot='context-menu-content']")) return document.querySelector("[data-slot='context-menu-trigger'][data-state='open']");
   const id = element.closest("[data-radix-popper-content-wrapper]")?.firstElementChild?.id;
   return id ? ([...document.querySelectorAll("[aria-controls]")].find((trigger) => trigger.getAttribute("aria-controls") === id) ?? null) : null;
 }

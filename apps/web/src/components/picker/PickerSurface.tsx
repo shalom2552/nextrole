@@ -29,7 +29,7 @@ export interface PickerSurfaceBase {
   className?: string;
   hold?: boolean;
   form?: boolean;
-  afterClose?: () => void;
+  afterClose?: () => unknown;
   footer?: (inSheet: boolean) => ReactNode;
   children: (inSheet: boolean) => ReactNode;
 }
@@ -142,7 +142,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, anchor, slot
             event.preventDefault();
             anchor.focus();
           }
-          afterClose?.();
+          if (afterClose?.() === true) event.preventDefault();
         }}
         collisionPadding={pageGutter()}
         style={belowRoom(open ? (anchor ?? triggerRef.current) : null)}
@@ -221,7 +221,12 @@ function leavesBy(content: HTMLElement, back: boolean): boolean {
 export const pickerStart = "[cmdk-input], input:not([tabindex='-1']), [cmdk-list]";
 
 function focusList(content: HTMLElement) {
-  (content.querySelector<HTMLElement>(pickerStart) ?? content.querySelector<HTMLElement>("[role=radio][aria-checked=true]") ?? content).focus();
+  (
+    content.querySelector<HTMLElement>(pickerStart) ??
+    content.querySelector<HTMLElement>("[role=radio][aria-checked=true]") ??
+    content.querySelector<HTMLElement>("[role=menu] [role^=menuitem]") ??
+    content
+  ).focus();
 }
 
 function useOutsidePressOnlyCloses(open: boolean, close: () => void) {

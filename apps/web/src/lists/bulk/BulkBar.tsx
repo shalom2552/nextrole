@@ -3,7 +3,7 @@ import { LoaderCircleIcon, type LucideIcon, XIcon } from "lucide-react";
 import { type ComponentProps, useCallback, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ActionRow } from "../../components/Actions";
+import { ActionRow } from "../../components/page-parts";
 import { focusSelectAll, SelectBox } from "../../components/DataTable";
 import { IconButton } from "../../components/IconButton";
 import { useMarkBulkBarShown } from "../../components/open-sheets";
