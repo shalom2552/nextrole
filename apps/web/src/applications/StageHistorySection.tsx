@@ -3,6 +3,7 @@ import {
   copy,
   type FieldErrors,
   parseStageHistoryEntry,
+  readDate,
   type StageHistoryEntry,
   type StageHistoryPatch,
   stageHistoryLabels,
@@ -10,12 +11,11 @@ import {
 import { PlusIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, failureMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
 import { IconButton } from "../components/IconButton";
 import { InlineField } from "../components/InlineField";
-import { Loaded } from "../components/LoadError";
+import { Loaded, LoadingBlock } from "../components/LoadError";
 import { inputName } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
 import { SettingRow } from "../components/SettingRow";
@@ -23,8 +23,9 @@ import { TitledCard } from "../components/TitledCard";
 import { DateBox } from "../components/DateBox";
 import { DateTimeInput, fromLocalDateTime, localDateTime } from "../entities/fields/controls";
 import { OptionCell } from "../entities/fields/cells";
-import { formatDuration, formatInstantDay } from "../entities/fields/day";
+import { formatDuration } from "../entities/fields/day";
 import { useMinuteClock } from "../hooks/use-minute-clock";
+import { useToday } from "../hooks/use-today";
 import { useListDefinition, useOptionList } from "../option-lists/api";
 import { OptionPicker } from "../option-lists/OptionPicker";
 import { useAddStageHistoryEntry, useDeleteStageHistoryEntry, useEditStageHistoryEntry, useStageHistory } from "./stage-history-api";
@@ -60,6 +61,7 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
   return (
     <TitledCard
       title={copy.terms.stageHistory.title}
+      count={entries.length || undefined}
       control={<IconButton id={addId} label={addLabel} tooltip={copy.records.stageHistory.addTooltip} icon={PlusIcon} size="icon-sm" data-edge="end" onClick={() => setSheet({ kind: "add" })} />}
       flush={entries.length > 0}
     >
@@ -67,7 +69,7 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
         query={history}
         title={copy.common.loadError(copy.terms.stageHistory.title)}
         inline
-        loading={<Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />}
+        loading={<LoadingBlock size="row" />}
       >
         {() => (
           <ul className="flex flex-col">
@@ -123,7 +125,7 @@ interface EntryRowProps {
 
 function EntryRow({ id, entry, nextEnteredAt, now, onEdit }: EntryRowProps) {
   const name = useStageName(entry.stageId);
-  const day = formatInstantDay(entry.enteredAt);
+  const day = readDate(entry.enteredAt, useToday());
   const length = timeInStage(entry, nextEnteredAt, now);
   return (
     <li data-slot="card-row" className="flex min-h-linked-row-min min-w-0 border-b transition-colors last:border-b-0 hover:bg-row-hover has-[>button:active]:bg-muted">

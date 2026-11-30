@@ -2,7 +2,7 @@ import { applicationStageField } from "../entities/applications.js";
 import type { EntityValues } from "../fields/entity-values.js";
 import type { WaitingState } from "../fixed-lists.js";
 
-export interface StageCount {
+interface StageCount {
   applications: number;
   needing: number;
 }

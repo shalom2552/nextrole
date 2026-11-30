@@ -1,4 +1,4 @@
-import { copy, type DayTime, dayOf, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, isDoneReminder, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readDayTime, readFollowUp, type RelatedRecord, salaryText } from "@nextrole/shared";
+import { copy, type DayTime, dayOf, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, idsOf, isDoneReminder, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readDayTime, readDate, readFollowUp, type RelatedRecord, salaryText } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,8 +10,6 @@ import { FixedValueMark, fixedListMarks } from "../../fixed-lists/marks";
 import { useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
 import { BadgeLine, ColorOption } from "../../option-lists/OptionBadge";
-import { formatDay, formatInstant, formatInstantDay, formatShortDay, formatShortInstant } from "./day";
-import { idsOf } from "./equals";
 import { contactHref, linkLabel, linkText } from "./href";
 
 interface FieldCellProps<K extends DeclaredFieldKind> {
@@ -45,41 +43,39 @@ export function SalaryCell({ field, value }: FieldCellProps<"salary">) {
   return <span title={shown}>{shown}</span>;
 }
 
-export function dateText(field: FieldOfKind<"date">, value: unknown): string | null {
+const shownToday = (today: string | undefined) => today ?? dayOf(new Date());
+
+export function dateText(field: FieldOfKind<"date">, value: unknown, today: string): string | null {
   if (typeof value !== "string") return null;
-  if (field.time) return field.dayOnly ? formatInstantDay(value) : formatInstant(value);
-  return formatDay(value);
+  return readDate(value, today, { time: field.time && !field.dayOnly });
 }
 
-export function DateCell({ field, value }: FieldCellProps<"date">) {
-  return dateText(field, value);
+export function DateCell({ field, value, today }: FieldCellProps<"date">) {
+  return dateText(field, value, shownToday(today));
 }
 
-function dayTimeWhen({ at, timed }: DayTime, today: string | undefined): string {
-  if (today !== undefined) return timed ? formatShortInstant(at, today) : formatShortDay(dayOf(new Date(at)), today);
-  return timed ? formatInstant(at) : formatInstantDay(at);
-}
+const dayTimeWhen = ({ at, timed }: DayTime, today: string) => readDate(at, today, { time: timed });
 
-export function followUpText(value: unknown, today?: string): string | null {
+export function followUpText(value: unknown, today: string): string | null {
   const followUp = readFollowUp(value);
   if (!followUp) return null;
   const when = dayTimeWhen(followUp, today);
   return followUp.note ? copy.records.fields.withNote(when, followUp.note) : when;
 }
 
-export function FollowUpCell({ value }: FieldCellProps<"followUp">) {
-  const shown = followUpText(value);
+export function FollowUpCell({ value, today }: FieldCellProps<"followUp">) {
+  const shown = followUpText(value, shownToday(today));
   return shown && <span title={shown}>{shown}</span>;
 }
 
-export function dayTimeText(value: unknown, today?: string): string | null {
+export function dayTimeText(value: unknown, today: string): string | null {
   const when = readDayTime(value);
   return when && dayTimeWhen(when, today);
 }
 
-export function ReminderCell({ value, values }: FieldCellProps<"reminder">) {
+export function ReminderCell({ value, values, today }: FieldCellProps<"reminder">) {
   if (values && isDoneReminder(values)) return <span className={whenTones.done}>{copy.records.notes.doneMark}</span>;
-  const shown = dayTimeText(value);
+  const shown = dayTimeText(value, shownToday(today));
   return shown && <span title={shown}>{shown}</span>;
 }
 

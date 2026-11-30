@@ -1,6 +1,7 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { copy, customFieldSettingLabels, type CustomFieldDefinition } from "@nextrole/shared";
-import { LineInput, numberBoxSize } from "../components/LineInput";
+import { numberBoxSize } from "../components/LineInput";
+import { NumberBox, parseNumber } from "../components/NumberBox";
 import { InlineField } from "../components/InlineField";
 import { inputName, nativeInput } from "../components/native-input";
 import { SettingRow } from "../components/SettingRow";
@@ -14,14 +15,12 @@ import { SwitchRow } from "../components/SwitchRow";
 type OnSetting = (setting: Record<string, unknown>) => Promise<string | null>;
 
 const notANumber = copy.fields.boundError;
-const parseBound = (text: string) => (text.trim() === "" ? null : Number(text));
 const boundError = (value: number | null) => (value !== null && Number.isNaN(value) ? notANumber : null);
 
 function BoundRow({ field, bound, onSetting }: { field: CustomFieldDefinition & { kind: "number" }; bound: "min" | "max"; onSetting: OnSetting }) {
   const id = useId();
   const descriptionId = `${id}-description`;
   const name = customFieldSettingLabels[bound];
-  const [text, setText] = useState<string | null>(null);
 
   const save = (value: number | null) => boundError(value) ?? onSetting({ [bound]: value });
 
@@ -29,19 +28,17 @@ function BoundRow({ field, bound, onSetting }: { field: CustomFieldDefinition & 
     <SettingRow label={name} htmlFor={id} description={copy.fields.settingDescriptions[bound]} descriptionId={descriptionId}>
       <InlineField id={id} value={field[bound]} check={boundError} onSave={save}>
         {(control) => (
-          <LineInput
+          <NumberBox
             id={control.id}
             name={inputName(field.entityType, `custom-field-${bound}`)}
             {...nativeInput.decimal}
             placeholder={copy.common.none}
             className={numberBoxSize}
-            value={text !== null && Object.is(parseBound(text), control.value) ? text : control.value === null ? "" : String(control.value)}
+            value={control.value}
+            parse={parseNumber}
             aria-invalid={control.invalid || undefined}
             aria-describedby={[descriptionId, control.describedBy].filter(Boolean).join(" ")}
-            onChange={(event) => {
-              setText(event.target.value);
-              control.onChange(parseBound(event.target.value));
-            }}
+            onChange={control.onChange}
           />
         )}
       </InlineField>

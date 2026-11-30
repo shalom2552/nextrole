@@ -1,12 +1,13 @@
 import { copy } from "@nextrole/shared";
-import { ArrowLeftIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronRightIcon, type LucideIcon } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { canHover } from "@/lib/can-hover";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
 import { useBackCloses } from "../components/history-layers";
-import { MenuRule, UncappedLists } from "../components/picker/PickerMenu";
+import { CommandItem } from "@/components/ui/command";
+import { MenuRule, pickerItem, pickerRow, UncappedLists } from "../components/picker/PickerMenu";
 import { pickerStart, useSheetPages } from "../components/picker/PickerSurface";
 
 interface SubViewHeaderProps {
@@ -30,9 +31,9 @@ export function SubViewHeader({ title, onBack, action }: SubViewHeaderProps) {
   if (sheet) return sheet.end && action ? createPortal(action, sheet.end) : null;
   return (
     <>
-      <div className="flex shrink-0 items-center gap-buttons">
+      <div className={cn("flex shrink-0 items-center gap-buttons", !onBack && "px-picker-item-x")}>
         {onBack && <IconButton data-sub-view-back="" label={copy.common.back} icon={ArrowLeftIcon} size="icon" onClick={onBack} />}
-        <span className={cn("min-w-0 flex-1 truncate text-row-title", !onBack && "px-picker-item-x")}>{title}</span>
+        <span className="min-w-0 flex-1 truncate text-row-title">{title}</span>
         {action}
       </div>
       <MenuRule />
@@ -43,6 +44,41 @@ export function SubViewHeader({ title, onBack, action }: SubViewHeaderProps) {
 const viewStart = `${pickerStart}, [data-slot="line-input"]`;
 
 export const subViewRow = (id: string) => ({ "data-sub-view-row": id });
+
+interface SubViewItemProps {
+  id: string;
+  label: string;
+  value?: ReactNode;
+  icon?: LucideIcon;
+  faint?: boolean;
+  keywords?: string[];
+  button?: boolean;
+  touch: boolean;
+  onOpen: () => void;
+}
+
+export function SubViewItem({ id, label, value, icon: Icon, faint = false, keywords, button = false, touch, onOpen }: SubViewItemProps) {
+  const content = (
+    <>
+      {Icon && <Icon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />}
+      <span className={cn("min-w-0 flex-1 truncate", faint && "text-faint")}>{label}</span>
+      {value}
+      <ChevronRightIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
+    </>
+  );
+  if (button) {
+    return (
+      <button type="button" {...subViewRow(id)} onClick={onOpen} className={cn(pickerRow(touch), "shrink-0")}>
+        {content}
+      </button>
+    );
+  }
+  return (
+    <CommandItem value={id} keywords={keywords} {...subViewRow(id)} onSelect={onOpen} className={pickerItem(touch)}>
+      {content}
+    </CommandItem>
+  );
+}
 
 interface SubViewsProps<Id extends string> {
   touch: boolean;

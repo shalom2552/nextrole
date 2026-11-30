@@ -10,16 +10,16 @@ import {
   type InteractionKind,
   interactionType,
   type Option,
+  readDate,
 } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRightIcon, ArrowRightLeftIcon, PlusIcon } from "lucide-react";
 import { type ComponentProps, memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { bothLoaded } from "../api/query-client";
 import { IconButton } from "../components/IconButton";
-import { Loaded } from "../components/LoadError";
+import { Loaded, LoadingBlock } from "../components/LoadError";
 import { RecordProperty, RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
 import { recordKey } from "../entities/api";
@@ -73,14 +73,14 @@ export function InteractionsSection({ of, record }: { of: EntityType; record: En
         className={pad}
         loading={
           <div className={pad}>
-            <Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />
+            <LoadingBlock size="row" />
           </div>
         }
       >
         {(records) =>
           records.length === 0 ? (
             <div className={pad}>
-              <RecordSectionEmpty>{words.empty}</RecordSectionEmpty>
+              <RecordSectionEmpty>{copy.common.components.record.empty(interactionType.labels)}</RecordSectionEmpty>
             </div>
           ) : (
             <Timeline of={of} id={id} records={records} options={mediumOptions.data} />
@@ -120,13 +120,14 @@ interface TimelineProps {
 function Timeline({ of, id, records, options }: TimelineProps) {
   const now = useMinuteClock();
   const phone = useBelow("md");
+  const today = useToday();
   const items = useMemo(() => timelineItems(records, Math.max(now.getTime(), Date.now())), [records, now]);
   useRefreshWhenPlannedPass(of, id, records, now);
   return (
     <TimelineRows
       items={items}
       rowShape={() => (phone ? "phone" : "two")}
-      renderRow={(record, place) => <TimelineRow key={record.id} record={record} pageId={id} options={options} phone={phone} place={place} />}
+      renderRow={(record, place) => <TimelineRow key={record.id} record={record} pageId={id} options={options} phone={phone} today={today} place={place} />}
     />
   );
 }
@@ -148,16 +149,18 @@ interface TimelineRowProps {
   pageId: string;
   options: readonly Option[] | undefined;
   phone: boolean;
+  today: string;
   place: RowPlace;
 }
 
-const TimelineRow = memo(function TimelineRow({ record, pageId, options, phone, place: { index, position, total, measure } }: TimelineRowProps) {
+const TimelineRow = memo(function TimelineRow({ record, pageId, options, phone, today, place: { index, position, total, measure } }: TimelineRowProps) {
   return (
     <InteractionRow
       record={record}
       leaveOut={pageId}
       options={options}
       phone={phone}
+      date={readDate(String(record.values.occurredAt), today, { time: true })}
       ref={measure}
       item={{ "data-index": index, "aria-setsize": total, "aria-posinset": position } as ComponentProps<"li">}
     />
@@ -298,7 +301,7 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
               aria-label={words.directionLine(from, to)}
               aria-describedby={hint}
               data-slot="direction-line"
-              className="col-span-2 min-w-0 justify-start max-md:h-button-hit"
+              className="col-span-2 min-w-0 shrink justify-start max-md:h-button-hit"
               onClick={() => setDirection(direction === "outgoing" ? "incoming" : "outgoing")}
             >
               {side(from)}

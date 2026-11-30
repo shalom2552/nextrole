@@ -4,10 +4,10 @@ import { fetchBulkReferences, useBulkDeleteEntities } from "../../entities/api";
 import { useDeleteConfirm } from "../../entities/use-delete-confirm";
 import { useRecordIdentity } from "../../entities/use-record-identity";
 import { showErrorToast } from "../../undo/undo";
-import { BulkButton } from "./BulkBar";
+import { BulkButton, useBulkStart } from "./BulkBar";
 import type { BulkAction, BulkActionProps } from "./registry";
 
-function DeleteControl({ type, records, done }: BulkActionProps) {
+function DeleteControl({ type, records, done, launch }: BulkActionProps) {
   const remove = useBulkDeleteEntities(type);
   const identify = useRecordIdentity();
   const count = records.length;
@@ -27,12 +27,14 @@ function DeleteControl({ type, records, done }: BulkActionProps) {
     },
   });
 
+  useBulkStart(launch, start);
+
   return (
     <>
-      <BulkButton label={copy.lists.bulk.delete} icon={Trash2Icon} destructive busy={checking || remove.isPending} onClick={start} />
+      {!launch && <BulkButton label={copy.lists.bulk.delete} icon={Trash2Icon} destructive busy={checking || remove.isPending} onClick={start} />}
       {dialog}
     </>
   );
 }
 
-export const deleteAction: BulkAction = { key: "delete", Control: DeleteControl };
+export const deleteAction: BulkAction = { key: "delete", label: copy.lists.bulk.delete, icon: Trash2Icon, destructive: true, Control: DeleteControl };

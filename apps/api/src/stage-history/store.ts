@@ -19,9 +19,10 @@ import { updateChanged, updateChangedMany } from "../db/update.js";
 import { Refusal } from "../errors.js";
 import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { apiOptionListParts, holdOptions } from "../option-lists/parts.js";
+import { toEntry } from "./applied.js";
 
 export const entryGone = copy.server.stageHistory.entryGoneError;
-export const lastEntry = copy.server.stageHistory.lastEntryError;
+const lastEntry = copy.server.stageHistory.lastEntryError;
 
 const stageKey = applicationStageField.key;
 
@@ -45,8 +46,6 @@ interface StoreContext {
 }
 
 type Row = typeof history.$inferSelect;
-
-const toEntry = (row: Row): StageHistoryEntry => ({ id: row.id, stageId: row.stageId, enteredAt: row.enteredAt.toISOString() });
 
 const newestFirst = [desc(history.enteredAt), desc(history.id)];
 

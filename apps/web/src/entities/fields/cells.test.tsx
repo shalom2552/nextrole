@@ -83,11 +83,11 @@ test("a set option whose list failed to load says so, not an empty cell", async 
 const dateField = (key: string) => applicationType.fields.find((field) => field.key === key) as FieldOfKind<"date">;
 
 test("Applied prints its day alone, while another date with a time prints the time too", () => {
-  const { container: applied } = render(<DateCell field={dateField("applied")} value="2026-11-21T12:00:00.000Z" />);
-  const { container: lastContact } = render(<DateCell field={dateField("lastContact")} value="2026-11-21T12:00:00.000Z" />);
+  const { container: applied } = render(<DateCell field={dateField("applied")} value="2026-11-21T12:00:00.000Z" today="2026-12-30" />);
+  const { container: lastContact } = render(<DateCell field={dateField("lastContact")} value="2026-11-21T12:00:00.000Z" today="2026-12-30" />);
 
-  expect(applied.textContent).toBe("Nov 21, 2026");
-  expect(lastContact.textContent).toMatch(/^Nov 21, 2026, \d{1,2}:00/);
+  expect(applied.textContent).toBe("Nov 21");
+  expect(lastContact.textContent).toMatch(/^Nov 21, \d{1,2}:00/);
 });
 
 const salary = { key: "salary", label: "Salary", kind: "salary" } as const;

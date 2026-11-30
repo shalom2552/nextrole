@@ -61,8 +61,8 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - Text inputs take `nativeInput` and a scoped `inputName`, never per field, so autofill stays off. (user)
 - Every visual value is a token in `apps/web/src/index.css`; colors a user picks come from Colors. (user)
 - A new area that scrolls gets its own attribute in `page-scroller.ts`.
-- Pickers: `PickerSurface` and the `PickerMenu` parts; a searchable fixed set of choices: `ChoiceField`. A box with a unit after it: `WithUnit`. Swapped views with Back: `SubViews`. A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`.
-- Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`.
+- Pickers: `PickerSurface` and the `PickerMenu` parts; a searchable fixed set of choices: `ChoiceField`. A box with a unit after it: `WithUnit`. Swapped views with Back: `SubViews`. A dialog with typed text: `useDialogDraft`. Focus back after opening from state: `useReturnFocus`. One choice of a set: `ChoicePicker`. A ⋯ menu: `MoreMenu` (Radix DropdownMenu opened on touch-down, so a scroll opened it).
+- Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`. A date that is read: `readDate`. Loading: `LoadingBlock`, `SkeletonLines`. Empty: `ListEmpty`, `RecordSectionEmpty`.
 - A list screen's search row and New: `ToolbarShell`. A heading that folds: `FoldButton`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
 - Dashboard Widgets: a kind file in `dashboard/kinds/`, framed by `WidgetFrame` (development.md "Dashboard"). Built once, by its issue: generic link display (#28), Calendar component (#29).

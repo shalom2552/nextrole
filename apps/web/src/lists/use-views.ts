@@ -1,4 +1,4 @@
-import { asSaved, type EntityType, type SavedView, copy } from "@nextrole/shared";
+import { type EntityType, type SavedView, copy } from "@nextrole/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import { useCreateView, useDeleteView, useUpdateView } from "../views/api";
@@ -37,14 +37,14 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
   const save = useCallback(async () => {
     if (!view) throw new Error("No view to save into.");
     const settle = settleAfter();
-    const { data: saved } = await update({ id: view.id, patch: { state: asSaved(saving) } });
+    const { data: saved } = await update({ id: view.id, patch: { state: saving } });
     await settle(saved);
   }, [view, saving, update, settleAfter]);
 
   const saveAsNew = useCallback(async () => {
     if (!loaded) throw new Error("The views are not loaded.");
     const settle = settleAfter();
-    const { data: created } = await create({ name: freeViewName(loaded), state: asSaved(saving) });
+    const { data: created } = await create({ name: freeViewName(loaded), state: saving });
     await settle(created);
     return created;
   }, [loaded, saving, create, settleAfter]);

@@ -1,7 +1,7 @@
 import type { Noun } from "../copy/terms.js";
 import type { SettingDefinitions } from "../settings/define.js";
 
-export type ColorSource = "palette" | "own";
+type ColorSource = "palette" | "own";
 
 export interface OptionListDefinition<Slug extends string = string, Color extends ColorSource = ColorSource, Own extends true | undefined = true | undefined> {
   slug: Slug;
@@ -52,7 +52,7 @@ export function initialOption(definition: OptionListDefinition, options: readonl
   return definition.initial?.(options.toSorted(byPosition));
 }
 
-export interface OptionGroup {
+interface OptionGroup {
   value: string;
   label: string;
   options: Option[];

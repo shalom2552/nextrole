@@ -314,6 +314,26 @@ test("while a record loads its page already has the record's shape: its Details 
 const recruiter: Option = { id: testId(40), name: "Recruiter", position: 0, color: testPalette[0]?.id as string, extras: {} };
 const jane = testRecord(3, { name: "Jane Doe", kind: recruiter.id, email: "jane@example.com", phone: "+1 555 123 4567", notes: null });
 
+test("a Contact's page keeps its round avatar from loading to loaded", async () => {
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "contact-kinds": [structuredClone(recruiter)] });
+  serve({ records: { contacts: [structuredClone(jane)] }, fallback: fakeViewsApi([], lists.fetch).fetch });
+  const fetchRest = globalThis.fetch;
+  const held = hold();
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === `/api/entities/contacts/${jane.id}`) await held.promise;
+    return fetchRest(url, init);
+  });
+  const tile = () => document.querySelector("[data-slot=record-header] > span") as HTMLElement;
+  await openAddress(`/contacts/${jane.id}`);
+
+  await waitFor(() => expect(tile()).not.toBeNull());
+  expect(tile().className).toContain("rounded-full");
+
+  held.release();
+  await screen.findByRole("heading", { level: 1, name: "Jane Doe" });
+  expect(tile().className).toContain("rounded-full");
+});
+
 test("a Contact's page: kind under the name, email and phone in Details with their links, and the Notes box", async () => {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "contact-kinds": [structuredClone(recruiter)] });
   serve({ records: { contacts: [structuredClone(jane)] }, fallback: fakeViewsApi([], lists.fetch).fetch });
@@ -339,9 +359,9 @@ test("a record's page shows custom fields in Details after the built-ins, and sa
   await openAcme();
 
   const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
-  expect(within(details).getAllByRole("textbox")).toHaveLength(3);
+  expect(within(details).getAllByRole("textbox")).toHaveLength(4);
   expect(within(details).getByRole("textbox", { name: "Sector" })).toHaveProperty("value", "Software");
-  expect(within(details).getByLabelText("Headcount")).toBeDefined();
+  expect(within(details).getByRole("textbox", { name: "Headcount" })).toHaveProperty("value", "50");
 
   typeInto("Sector", "Fintech");
   act(() => box("Sector").blur());
@@ -355,6 +375,21 @@ function setupRelations(values: Record<string, unknown> = {}) {
   const record: EntityRecord = testRecord(1, { ...acme.values, [partner.id]: bootcamp.id, [peers.id]: [bootcamp.id], ...values });
   setup([record, bootcamp], {}, [partner, peers]);
 }
+
+test("a number field keeps \"2,5\" as typed and marks it wrong instead of saving 25", async () => {
+  setup([testRecord(1, { ...acme.values, [size.id]: 50 })], {}, [size]);
+  await openAcme();
+
+  typeInto("Headcount", "2,5");
+  act(() => box("Headcount").blur());
+  await waitFor(() => expect(box("Headcount").getAttribute("aria-invalid")).toBe("true"));
+  expect(box("Headcount").value).toBe("2,5");
+  expect(api.writes).toEqual([]);
+
+  typeInto("Headcount", "2.5");
+  act(() => box("Headcount").blur());
+  await waitFor(() => expect(api.writes).toEqual([patchOf({ [size.id]: 2.5 })]));
+});
 
 test("a single relation shows its record, picks another by search, and opens it", async () => {
   setupRelations({ [partner.id]: null });

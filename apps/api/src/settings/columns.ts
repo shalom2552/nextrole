@@ -20,7 +20,7 @@ const columnByKind = {
   time: (name: string, definition: TimeSetting) => text(name).notNull().default(definition.default),
 } satisfies { [K in SettingKind]: (name: string, definition: SettingOfKind<K>) => unknown };
 
-export type SettingColumns<D extends SettingDefinitions> = {
+type SettingColumns<D extends SettingDefinitions> = {
   [K in keyof D]: ReturnType<(typeof columnByKind)[D[K]["kind"]]>;
 };
 

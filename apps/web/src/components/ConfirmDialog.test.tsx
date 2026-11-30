@@ -79,3 +79,9 @@ test("Escape cancels", async () => {
   expect(onCancel).toHaveBeenCalledTimes(1);
   expect(onConfirm).not.toHaveBeenCalled();
 });
+
+test("the two buttons share the row on a phone", async () => {
+  const { dialog } = await ask();
+
+  expect(within(dialog).getByRole("button", { name: "Discard" }).parentElement?.hasAttribute("data-fill-row")).toBe(true);
+});

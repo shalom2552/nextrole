@@ -2,7 +2,7 @@ import { applicationType, contactType, copy, defineLink, type EntityRecord, type
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, optionNamed, type TestApp } from "../test-app.js";
+import { countStatements, createTestApp, optionNamed, type TestApp } from "../test-app.js";
 import { linkTable } from "./table.js";
 
 const fixture = defineLink({ slug: "person-openings", sides: { person: contactType, opening: applicationType }, roleList: organizationKindsList });
@@ -113,4 +113,14 @@ test("a pair links once, and deleting either side takes the link in an undoable 
   const removed = await request("DELETE", `${url}/${data.id}`);
   expect(removed.json().change.label).toBe(copy.changes.unlinked("Dana", "Acme · Engineer"));
   expect(await linksOf("opening", opening.id)).toEqual([]);
+});
+
+test("reading a side's links checks the record with one statement, not a whole record read", async () => {
+  const { dana, opening } = await pair();
+  await link({ personId: dana.id, openingId: opening.id });
+
+  const person = await countStatements(() => request("GET", `${url}?person=${dana.id}`));
+  const openingSide = await countStatements(() => request("GET", `${url}?opening=${opening.id}`));
+
+  expect({ person, opening: openingSide }).toEqual({ person: 10, opening: 6 });
 });

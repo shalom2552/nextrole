@@ -56,7 +56,7 @@ export type LinkFields = { roleId: string | null };
 
 export type LinkSide = { id: string } | { name: string };
 
-export type LinkCreateOf<Side extends string = string> = { [S in Side]: LinkSide } & LinkFields;
+type LinkCreateOf<Side extends string = string> = { [S in Side]: LinkSide } & LinkFields;
 
 export type LinkPatch = Partial<LinkFields>;
 

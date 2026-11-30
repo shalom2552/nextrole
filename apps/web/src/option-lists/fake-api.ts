@@ -73,7 +73,7 @@ export function fakeOptionListsApi(
     if (url === "/api/option-lists" && method === "POST") {
       const { title } = JSON.parse(String(init?.body));
       if ([...definitions, ...userLists.map(userListDefinition)].some((list) => list.title.toLowerCase() === title.toLowerCase())) {
-        return Response.json({ message: listTitleTaken }, { status: 409 });
+        return Response.json({ message: listTitleTaken, errors: { title: listTitleTaken } }, { status: 409 });
       }
       const created: UserOptionList = { id: testId(nextId++), title, colored: false };
       userLists.push(created);

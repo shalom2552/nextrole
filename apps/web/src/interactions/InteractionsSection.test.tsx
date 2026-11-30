@@ -1,11 +1,12 @@
-import { contactType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, type Option, organizationType } from "@nextrole/shared";
+import { contactType, copy, dayMs, dayOf, emptyEntityValues, type EntityRecord, interactionType, type Option, organizationType, readDate } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, applicationLists, backend, escapeRegExp, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
-import { formatInstant } from "../entities/fields/day";
 import { testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
+
+const shown = (at: string) => readDate(at, dayOf(new Date()), { time: true });
 
 const lena = testRecord(1, { ...emptyEntityValues(contactType), name: "Lena Hartmann" });
 const acme = testRecord(2, { ...emptyEntityValues(organizationType), name: "Acme" });
@@ -97,7 +98,7 @@ test("a row links to its Interaction and shows its Medium, the first line of its
   expect(row.getAttribute("href")).toBe(`/interactions/${newer.id}`);
   expect(row.textContent).toContain(linkedin.name);
   expect(row.textContent).toContain("Asked about the team");
-  expect(row.textContent).toContain(formatInstant(newer.values.occurredAt as string));
+  expect(row.textContent).toContain(shown(newer.values.occurredAt as string));
 });
 
 test("a row names the other linked records, never the record whose page it is on", async () => {
@@ -128,7 +129,7 @@ test("with no Interactions the card invites the first log, and its + opens New w
   setup([]);
   const card = await openCard();
 
-  expect(await within(card).findByText(quick.empty)).toBeDefined();
+  expect(await within(card).findByText(copy.common.components.record.empty(interactionType.labels))).toBeDefined();
   const add = within(card).getByRole("link", { name: copy.records.page.new(copy.terms.interaction) });
   expect(add.getAttribute("href")).toBe(`/interactions/new?contacts=${lena.id}`);
   expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
@@ -172,7 +173,7 @@ test("one tap logs a message now, linked to this Contact, toasts what it logged 
   const card = await openCard();
   await waitFor(() => expect(rowNames(card)).toHaveLength(1));
   const lastContact = () => (within(details()).getByText(copy.terms.lastContact.title).closest("[data-slot=record-property]") as HTMLElement).textContent;
-  await waitFor(() => expect(lastContact()).toContain(formatInstant(older.values.occurredAt as string)));
+  await waitFor(() => expect(lastContact()).toContain(shown(older.values.occurredAt as string)));
 
   const sent = logButton(card, "message");
   sent.focus();
@@ -183,21 +184,21 @@ test("one tap logs a message now, linked to this Contact, toasts what it logged 
   await waitFor(() => expect(rowNames(card)).toEqual([made("message", "outgoing", []), made("call", "outgoing", [])]));
   expect(within(card).queryByRole("heading", { level: 3 })).toBeNull();
   const logged = api.records.interactions?.at(-1)?.values.occurredAt as string;
-  await waitFor(() => expect(lastContact()).toContain(formatInstant(logged)));
+  await waitFor(() => expect(lastContact()).toContain(shown(logged)));
 
   const undo = within(toast.closest("li") as HTMLElement).getByRole("button", { name: copy.app.undo.button });
   undo.focus();
   fireEvent.click(undo);
   await waitFor(() => expect(rowNames(card)).toHaveLength(1));
   expect(undone).toEqual([`/api/changes/${changes[0]}/undo`]);
-  await waitFor(() => expect(lastContact()).toContain(formatInstant(older.values.occurredAt as string)));
+  await waitFor(() => expect(lastContact()).toContain(shown(older.values.occurredAt as string)));
   await waitFor(() => expect(document.activeElement).toBe(sent));
 });
 
 test("the line reads You to the Contact and a tap swaps it; each kind logs that way, a meeting always outgoing, and the line is back on You after each log", async () => {
   setup([]);
   const card = await openCard();
-  await within(card).findByText(quick.empty);
+  await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
   const outgoing = quick.directionLine(quick.you, "Lena Hartmann");
   const incoming = quick.directionLine("Lena Hartmann", quick.you);
   expect(directionLine(card, outgoing)).toBeDefined();
@@ -227,7 +228,7 @@ test("the line reads You to the Contact and a tap swaps it; each kind logs that 
 test("the toast names the log as its record is titled", async () => {
   setup([]);
   const card = await openCard();
-  await within(card).findByText(quick.empty);
+  await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
 
   for (const way of ["outgoing", "incoming"] as const) {
     if (way === "incoming") await pastCooldown();
@@ -244,7 +245,7 @@ test("the toast names the log as its record is titled", async () => {
 test("the toast names an Application by its Organization, so the verb always shows", async () => {
   setup([]);
   const applicationCard = await openCard(`/applications/${application.id}`);
-  await within(applicationCard).findByText(quick.empty);
+  await within(applicationCard).findByText(copy.common.components.record.empty(interactionType.labels));
   fireEvent.click(logButton(applicationCard, "call"));
   expect(await screen.findByText(quick.logged("call", "outgoing", ["Acme"]))).toBeDefined();
 });
@@ -252,7 +253,7 @@ test("the toast names an Application by its Organization, so the verb always sho
 test("each log button's name starts with the word it shows, and the line's with its first name", async () => {
   setup([]);
   const card = await openCard();
-  await within(card).findByText(quick.empty);
+  await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
 
   for (const kind of kinds) {
     const button = logButton(card, kind);
@@ -277,7 +278,7 @@ test("on an Application the line names its Organization, and on an Organization 
 test("an incoming log leaves the Contact Waiting on Me and an outgoing one Waiting on Them", async () => {
   setup([]);
   const card = await openCard();
-  await within(card).findByText(quick.empty);
+  await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
   const waiting = copy.optionLists.fixed.waitingStates;
 
   fireEvent.click(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann")));
@@ -295,7 +296,7 @@ test("an incoming log leaves the Contact Waiting on Me and an outgoing one Waiti
 test("two fast taps on one button log once, whether the second comes while the first is out or just after it lands", async () => {
   setup([]);
   const card = await openCard();
-  await within(card).findByText(quick.empty);
+  await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
   const button = logButton(card, "call");
 
   fireEvent.click(button);

@@ -16,7 +16,7 @@ export interface ConvertContext {
   timeZone: string;
 }
 
-export interface Conversion {
+interface Conversion {
   value: unknown;
   lost: string | null;
 }
@@ -25,6 +25,10 @@ export interface CustomFieldLoss {
   id: string;
   title: string;
   value: string;
+}
+
+export interface CustomFieldPreview {
+  lost: CustomFieldLoss[];
 }
 
 const orderedOptions = (ids: readonly unknown[], options: readonly ConvertOption[]) => options.filter((option) => ids.includes(option.id));

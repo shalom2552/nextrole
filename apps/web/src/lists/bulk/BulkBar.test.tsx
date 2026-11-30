@@ -1,11 +1,11 @@
 import { bulkLimit, copy, organizationType, resolveEntityType } from "@nextrole/shared";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { StarIcon } from "lucide-react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { BellIcon, StarIcon } from "lucide-react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { testRecord } from "../../entities/fake-api";
-import { BulkBar, BulkButton } from "./BulkBar";
+import { BulkBar, BulkButton, useBulkStart } from "./BulkBar";
 import type { BulkAction } from "./registry";
 
 const type = resolveEntityType(organizationType, []);
@@ -15,6 +15,8 @@ const star = vi.fn();
 
 const fakeAction: BulkAction = {
   key: "star",
+  label: "Star",
+  icon: StarIcon,
   Control: ({ records, done }) => (
     <BulkButton
       label="Star"
@@ -27,15 +29,29 @@ const fakeAction: BulkAction = {
   ),
 };
 
+const ping = vi.fn();
+
+const pingAction: BulkAction = {
+  key: "ping",
+  label: "Ping",
+  icon: BellIcon,
+  Control: function Ping({ records, launch }) {
+    const start = () => ping(records.map((record) => record.id));
+    useBulkStart(launch, start);
+    return !launch && <BulkButton label="Ping" icon={BellIcon} onClick={start} />;
+  },
+};
+
 const desktopWidth = window.innerWidth;
 
 afterEach(() => {
   star.mockClear();
+  ping.mockClear();
   vi.restoreAllMocks();
   window.innerWidth = desktopWidth;
 });
 
-function Harness({ initial = records, total = records.length }: { initial?: typeof records; total?: number }) {
+function Harness({ initial = records, total = records.length, actions = [fakeAction] }: { initial?: typeof records; total?: number; actions?: BulkAction[] }) {
   const [picked, setPicked] = useState(initial);
   return (
     <TooltipProvider>
@@ -51,24 +67,36 @@ function Harness({ initial = records, total = records.length }: { initial?: type
           setAll: (on) => setPicked(on ? records : []),
           clear: () => setPicked([]),
         }}
-        actions={[fakeAction]}
+        actions={actions}
       />
     </TooltipProvider>
   );
 }
 
-test("the bar centers on the main panel, not the window, and sets that on itself rather than the page root", () => {
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ x: 256, y: 0, width: 800, height: 600 }));
-  render(
-    <div data-slot="sidebar-inset">
-      <Harness />
-    </div>,
-  );
+test("on a phone the first action stays in the bar and the rest go under More Actions", async () => {
+  window.innerWidth = 400;
+  render(<Harness actions={[fakeAction, pingAction]} />);
 
   const bar = screen.getByRole("toolbar");
-  expect(bar.style.getPropertyValue("--bulk-bar-center")).toBe("656px");
-  expect(bar.style.getPropertyValue("--bulk-bar-room")).toBe("800px");
-  expect(document.documentElement.style.getPropertyValue("--bulk-bar-center")).toBe("");
+  expect(within(bar).getByRole("button", { name: "Star" })).toBeDefined();
+  expect(within(bar).queryByRole("button", { name: "Ping" })).toBeNull();
+  fireEvent.click(within(bar).getByRole("button", { name: copy.common.moreActions }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Ping" }));
+  await waitFor(() => expect(document.querySelector("[role=dialog][data-state=closed]")).not.toBeNull());
+  const sheet = document.querySelector("[role=dialog][data-state=closed]") as HTMLElement;
+  act(() => {
+    sheet.dispatchEvent(Object.assign(new Event("animationend", { bubbles: true }), { animationName: getComputedStyle(sheet).animationName }));
+  });
+
+  await waitFor(() => expect(ping).toHaveBeenCalledWith(records.map((record) => record.id)));
+});
+
+test("on a desktop every action shows in the bar", () => {
+  render(<Harness actions={[fakeAction, pingAction]} />);
+
+  const bar = screen.getByRole("toolbar");
+  expect(within(bar).getByRole("button", { name: "Ping" })).toBeDefined();
+  expect(within(bar).queryByRole("button", { name: copy.common.moreActions })).toBeNull();
 });
 
 test("nothing picked shows no bar", () => {

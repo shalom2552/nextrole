@@ -85,7 +85,7 @@ export const stale: ListFilter = { field: "deleted-field", type: "checkbox", che
 export const live: ListFilter = { field: "kind", type: "options", ids: [employer] };
 
 const sortedByLocation: ListState = { ...defaultListState(organizationType), sort: { field: "location", direction: "desc" } };
-export const near = testView(1, { name: "Near", entityType: "organizations", state: { ...sortedByLocation, search: "acme", filters: [live] } });
+export const near = testView(1, { name: "Near", entityType: "organizations", state: { ...sortedByLocation, filters: [live] } });
 export const other = testView(2, { name: "Other", entityType: "organizations", state: { ...defaultListState(organizationType), group: "kind" } });
 
 export async function openView(view: SavedView, params = "", saved: SavedView[] = [near, other]) {

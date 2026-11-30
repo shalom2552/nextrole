@@ -12,10 +12,9 @@ import {
 import { ChevronsDownIcon, PlusIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ActionButton } from "../components/Actions";
 import { CardFootRow } from "../components/CardRow";
-import { Loaded } from "../components/LoadError";
+import { Loaded, LoadingBlock } from "../components/LoadError";
 import { RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
 import { useDependents } from "../entities/api";
@@ -50,7 +49,7 @@ export function ApplicationsSection({ id }: { id: string }) {
     flushSync(() => setAllFor(id));
     listRef.current?.children[firstShown]?.querySelector("a")?.focus({ preventScroll: true });
   };
-  const loading = <Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />;
+  const loading = <LoadingBlock size="row" />;
   return (
     <TitledCard title={labels.title.many} count={rows?.length || undefined} flush={(rows?.length ?? 0) > 0}>
       <Loaded query={list} title={copy.common.loadError(labels.title.many)} inline loading={loading}>
@@ -78,7 +77,7 @@ export function ApplicationsSection({ id }: { id: string }) {
               )}
             </Loaded>
           ) : (
-            <RecordSectionEmpty>{copy.records.applications.empty}</RecordSectionEmpty>
+            <RecordSectionEmpty>{copy.common.components.record.empty(labels)}</RecordSectionEmpty>
           )
         }
       </Loaded>

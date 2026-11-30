@@ -120,7 +120,7 @@ export function WidgetMoreSpace() {
   );
 }
 
-export interface WidgetRecordRowProps {
+interface WidgetRecordRowProps {
   record: RecordRef<string>;
   title: string;
   detail?: string | null;

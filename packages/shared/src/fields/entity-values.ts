@@ -22,6 +22,11 @@ export interface EntityRecord {
   related?: Record<string, RelatedRecord>;
 }
 
+export interface RecordHit {
+  type: string;
+  record: EntityRecord;
+}
+
 export function withImplied(type: EntityType, values: EntityValues): EntityValues {
   const implied = type.implies?.(values);
   return implied && Object.keys(implied).length > 0 ? { ...values, ...implied } : values;
@@ -123,7 +128,7 @@ export function parseEntityValues(type: EntityType, input: unknown, mode: Entity
   return Object.keys(errors).length > 0 ? failFields(errors) : { ok: true, value: parsed.value };
 }
 
-export interface ParsedFields {
+interface ParsedFields {
   value: EntityValues;
   errors: Record<string, string>;
 }

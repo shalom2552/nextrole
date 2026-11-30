@@ -6,7 +6,6 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { IconMark } from "../components/IconMark";
 import { CardFootRow } from "../components/CardRow";
 import { focusLost } from "../components/return-focus";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ruledRow, SortableRows, useSortableRow } from "../components/SortableRows";
 import { useCustomFields, useFieldsOnCards, useFilledCounts, useReorderCustomFields } from "./api";
@@ -16,7 +15,7 @@ import { builtInKindText, customKindText } from "./kind-labels";
 import { errorMessage } from "../api/client";
 import { listPart } from "../entities/fields/list-parts";
 import { ErrorText } from "../components/ErrorText";
-import { Loaded, LoadError } from "../components/LoadError";
+import { Loaded, LoadError, LoadingBlock } from "../components/LoadError";
 import { loadFailure } from "../api/query-client";
 
 export type OpenedField = FieldDefinition | CustomFieldDefinition;
@@ -108,7 +107,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
             </li>
           ))}
         </ul>
-        <Loaded query={list} title={copy.fields.rows.loadError} loading={<Skeleton className="col-span-full h-option-row" />} className="col-span-full">
+        <Loaded query={list} title={copy.fields.rows.loadError} loading={<LoadingBlock size="row" className="col-span-full h-option-row" />} className="col-span-full">
           {() => (
             <SortableRows ids={custom.map((field) => field.id)} onMove={move}>
               {custom.map((field) => (

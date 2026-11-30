@@ -37,7 +37,7 @@ export function useListOptions(refs: readonly OptionListRef[], lists: readonly (
 
 const noRecords: readonly EntityRecord[] = [];
 
-export type ListShape = Pick<ListData, "type" | "fields">;
+type ListShape = Pick<ListData, "type" | "fields">;
 
 export function useListData(builtIn: EntityType): LoadingQuery<ListData> & { shape: ListShape | undefined } {
   const { type, fields: definitions } = useResolvedType(builtIn);

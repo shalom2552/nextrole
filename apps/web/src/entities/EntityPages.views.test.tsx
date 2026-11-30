@@ -39,6 +39,7 @@ const records = titledRecords(type, [
 ]);
 const all = ["Alpha Works", "Beta Labs", "Delta Labs", "Gamma Labs"];
 const labs = ["Beta Labs", "Delta Labs", "Gamma Labs"];
+const scored = ["Beta Labs", "Gamma Labs"];
 const builtIns = type.fields.filter((field) => field.kind !== "richText").map((field) => field.label);
 const viewOf = (n: number, name: string, state: Partial<SavedView["state"]> = {}) => testView(n, { name, entityType: "organizations", state: { ...defaultListState(type), ...state } });
 let views: ReturnType<typeof fakeViewsApi>;
@@ -84,23 +85,21 @@ async function openMenu(name: string) {
 }
 
 const settings = {
-  search: "labs",
   filters: [{ field: score.id, type: "number", op: "between", from: 20, to: null }],
   sort: { field: score.id, direction: "desc" },
   group: stage.id,
   columns: [stage.id],
 } as const;
-const settingsParams = `q=labs&filters=${json(settings.filters)}&sort=${json(settings.sort)}&group=${json(settings.group)}&cols=${json(settings.columns)}`;
+const settingsParams = `filters=${json(settings.filters)}&sort=${json(settings.sort)}&group=${json(settings.group)}&cols=${json(settings.columns)}`;
 
 function expectSettingsShown() {
   expect(titles()).toEqual(["Beta Labs", "Gamma Labs"]);
   expect(bands()).toEqual(["Series A1", `${copy.lists.state.noValue("Funding")}1`]);
   expect(headers()).toEqual([titleHeader]);
-  expect(box(copy.lists.search.label).value).toBe("labs");
   expect(screen.getByRole("button", { name: copy.lists.filter.active(copy.lists.filter.title, 1) })).toBeDefined();
 }
 
-test("Save as view keeps search, a one-ended filter, sort, group, view type and columns; All and back restore them", async () => {
+test("Save as view keeps a one-ended filter, sort, group, view type and columns; All and back restore them", async () => {
   await openTypeList(settingsParams);
   expectSettingsShown();
 
@@ -109,7 +108,7 @@ test("Save as view keeps search, a one-ended filter, sort, group, view type and 
   await waitFor(() => expect(selected()).toBe(copy.lists.views.defaultName(1)));
   expect(views.views).toHaveLength(1);
   expect(screen.queryByText(copy.changes.added(copy.terms.view, copy.lists.views.defaultName(1)))).toBeNull();
-  expect(views.views[0]?.state).toEqual({ ...settings, viewType: "table", hiddenColumns: [], hideEmpty: false, cardFields: null });
+  expect(views.views[0]?.state).toEqual({ ...settings, search: "", viewType: "table", hiddenColumns: [], hideEmpty: false, cardFields: null });
   expect(params()).toEqual({ view: views.views[0]?.id });
   expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
 
@@ -132,12 +131,18 @@ test("Save as view keeps search, a one-ended filter, sort, group, view type and 
   expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
 });
 
-test("a change to a view marks it unsaved; Save writes it into the view, and Save as new view makes another", async () => {
-  const mine = viewOf(1, "Mine", { search: "labs", sort: { field: type.titleField, direction: "asc" } });
+test("a change to a view marks it unsaved and a search does not; Save writes it into the view, and Save as new view makes another without the search", async () => {
+  const mine = viewOf(1, "Mine", { sort: { field: type.titleField, direction: "asc" } });
   serveViews([mine]);
   await openTypeList(`view=${mine.id}`);
-  await waitFor(() => expect(titles()).toEqual(labs));
+  await waitFor(() => expect(titles()).toEqual(all));
   expect(unsaved("Mine")).toBe(false);
+
+  typeInto(copy.lists.search.label, "labs");
+  await waitFor(() => expect(titles()).toEqual(labs));
+  await pause();
+  expect(unsaved("Mine")).toBe(false);
+  expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
 
   fireEvent.click(within(screen.getByRole("columnheader", { name: titleHeader })).getByRole("button", { name: titleHeader }));
   await waitFor(() => expect(titles()).toEqual(["Gamma Labs", "Delta Labs", "Beta Labs"]));
@@ -146,26 +151,25 @@ test("a change to a view marks it unsaved; Save writes it into the view, and Sav
   fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveChanges }));
 
   await screen.findByText(copy.changes.edited(copy.terms.view, "Mine"));
-  expect(views.views[0]?.state.sort).toEqual({ field: type.titleField, direction: "desc" });
-  await waitFor(() => expect(params()).toEqual({ view: mine.id }));
+  expect(views.views[0]?.state).toMatchObject({ sort: { field: type.titleField, direction: "desc" }, search: "" });
+  await waitFor(() => expect(params()).toEqual({ view: mine.id, q: "labs" }));
   expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
 
   typeInto(copy.lists.search.label, "gamma");
   await waitFor(() => expect(titles()).toEqual(["Gamma Labs"]));
-  fireEvent.click(within(await openMenu("Mine")).getByRole("button", { name: copy.lists.views.saveAsNew }));
+  fireEvent.click(within(await openMenu("Mine")).getByRole("menuitem", { name: copy.lists.views.saveAsNew }));
 
   await waitFor(() => expect(selected()).toBe(copy.lists.views.defaultName(1)));
   expect(views.views.map((view) => view.name)).toEqual(["Mine", copy.lists.views.defaultName(1)]);
-  expect(views.views[1]?.state.search).toBe("gamma");
-  expect(views.views[0]?.state.search).toBe("labs");
+  expect(views.views[1]?.state.search).toBe("");
   expect((await nameBox()).value).toBe(copy.lists.views.defaultName(1));
 });
 
 test("a reload and Back from a record keep the view and its unsaved change", async () => {
-  const mine = viewOf(1, "Mine", { search: "labs" });
+  const mine = viewOf(1, "Mine");
   serveViews([mine]);
-  await openTypeList(`view=${mine.id}`);
-  await waitFor(() => expect(titles()).toEqual(labs));
+  await openTypeList(`view=${mine.id}&sort=${json({ field: type.titleField, direction: "desc" })}`);
+  await waitFor(() => expect(titles()).toEqual([...all].reverse()));
   typeInto(copy.lists.search.label, "beta");
   await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
 
@@ -186,10 +190,10 @@ test("a reload and Back from a record keep the view and its unsaved change", asy
 });
 
 test("a switch takes the entry's place; a record opened from a view returns to it, and the nav opens the list at All", async () => {
-  const mine = viewOf(1, "Mine", { search: "labs" });
+  const mine = viewOf(1, "Mine", { filters: settings.filters });
   serveViews([mine]);
   await openTypeList(`view=${mine.id}`);
-  await waitFor(() => expect(titles()).toEqual(labs));
+  await waitFor(() => expect(titles()).toEqual(scored));
   typeInto(copy.lists.search.label, "beta");
   await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
   const entries = window.history.length;
@@ -200,11 +204,11 @@ test("a switch takes the entry's place; a record opened from a view returns to i
   expect(window.history.length).toBe(entries);
 
   fireEvent.click(tab("Mine"));
-  await waitFor(() => expect(titles()).toEqual(labs));
+  await waitFor(() => expect(titles()).toEqual(scored));
   fireEvent.click(screen.getByRole("link", { name: "Gamma Labs" }));
   await screen.findByRole("heading", { level: 1, name: "Gamma Labs" });
   fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
-  await waitFor(() => expect(titles()).toEqual(labs));
+  await waitFor(() => expect(titles()).toEqual(scored));
   expect(selected()).toBe("Mine");
 
   fireEvent.click(within(screen.getByRole("group", { name: copy.app.nav.collections })).getByRole("link", { name: organizationsTitle }));
@@ -214,7 +218,7 @@ test("a switch takes the entry's place; a record opened from a view returns to i
 });
 
 test("while the views load, the list waits for the view the URL names instead of showing All first", async () => {
-  const mine = viewOf(1, "Mine", { search: "beta" });
+  const mine = viewOf(1, "Mine", { filters: [{ field: score.id, type: "number", op: "between", from: 40, to: 60 }] });
   serveViews([mine]);
   const held = hold();
   const served = fetchViews;
@@ -266,16 +270,17 @@ test("a failed save or delete says why once", async () => {
   const served = fetchViews;
   fetchViews = async (url, init) =>
     url.startsWith("/api/views/") && init?.method !== undefined ? Response.json({ message: `Refused ${init.method}.` }, { status: 409 }) : served(url, init);
-  await openTypeList(`view=${mine.id}&q=beta`);
+  const sort = { field: type.titleField, direction: "desc" };
+  await openTypeList(`view=${mine.id}&q=beta&sort=${json(sort)}`);
   await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
 
   fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveChanges }));
   await screen.findByText(/Refused PATCH\./, spoken);
   await pause();
   expect(screen.getAllByText(/Refused PATCH/, spoken)).toHaveLength(1);
-  expect(params()).toEqual({ view: mine.id, q: "beta" });
+  expect(params()).toEqual({ view: mine.id, q: "beta", sort: JSON.stringify(sort) });
 
-  fireEvent.click(within(await openMenu("Mine")).getByRole("button", { name: copy.lists.views.delete }));
+  fireEvent.click(within(await openMenu("Mine")).getByRole("menuitem", { name: copy.lists.views.delete }));
   await screen.findByText(/Refused DELETE\./, spoken);
   await pause();
   expect(screen.getAllByText(/Refused DELETE\./, spoken)).toHaveLength(1);

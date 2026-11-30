@@ -6,7 +6,7 @@ import { IconButton } from "../components/IconButton";
 import { mouseDrag, ownRow, sortableWords, useDragAnnouncements } from "../components/SortableRows";
 import type { SendEdit } from "./WidgetEditControls";
 
-export type InsertSide = "before" | "after";
+type InsertSide = "before" | "after";
 
 export function dropMove(ids: readonly string[], dragged: string, over: string | null | undefined): { edit: DashboardEdit; side: InsertSide } | null {
   if (over == null) return null;

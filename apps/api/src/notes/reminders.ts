@@ -3,52 +3,54 @@ import { and, asc, eq, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
+import { kindPart, type Row, reminderKeys } from "../entities/kinds.js";
 import { type EntityRegistration, registrationOf } from "../entities/registration.js";
 import type { JournalReader } from "../journal/journal.js";
 import { dueOrNext } from "../notifications/facts.js";
 
 export type LoadReminders = (db: JournalReader, now: Date) => Promise<OpenReminder[]>;
 
-function openReminders(registrations: readonly EntityRegistration[]) {
+export function noteReminder(registrations: readonly EntityRegistration[]) {
   const notes = registrationOf(registrations, noteType.slug as EntitySlug).table;
-  const at = notes.reminderAt as PgColumn;
+  const field = noteType.fields.find((candidate) => candidate.kind === "reminder");
+  if (!field) throw new Error("notes have no reminder field");
+  const keys = reminderKeys(field);
+  const column = (key: string) => notes[key] as PgColumn;
+  return {
+    notes,
+    at: column(keys.at),
+    repeat: column(keys.repeat),
+    columns: Object.fromEntries(Object.values(keys).map((key) => [key, column(key)])),
+    read: (row: Row): Reminder | null => readReminder(kindPart(field).read(field, row)),
+  };
+}
+
+function openReminders(registrations: readonly EntityRegistration[]) {
+  const { notes, at, repeat, columns, read } = noteReminder(registrations);
   const title = notes.title as PgColumn;
   return {
     notes,
     at,
     title,
-    open: and(isNotNull(at), or(eq(notes.state as PgColumn, "open" satisfies ReminderState), ne(notes.reminderRepeat as PgColumn, "never" satisfies Repeat))),
-    fields: {
-      id: notes.id,
-      title,
-      at,
-      timed: notes.reminderTimed as PgColumn,
-      repeat: notes.reminderRepeat as PgColumn,
-      days: notes.reminderDays as PgColumn,
-      anchor: notes.reminderAnchor as PgColumn,
-    },
+    open: and(isNotNull(at), or(eq(notes.state as PgColumn, "open" satisfies ReminderState), ne(repeat, "never" satisfies Repeat))),
+    fields: { id: notes.id, title, ...columns },
+    toOpen: (row: Row): OpenReminder => ({ id: row.id as string, title: row.title as string, ...(read(row) as Reminder) }),
   };
 }
 
-type OpenRow = { id: unknown; title: unknown; at: unknown; timed: unknown; repeat: unknown; days: unknown; anchor: unknown };
-
-function openReminder({ id, title, at, ...rest }: OpenRow): OpenReminder {
-  return { id: id as string, title: title as string, ...(readReminder({ ...rest, at: (at as Date).toISOString() }) as Reminder) };
-}
-
 export function reminderLoader(registrations: readonly EntityRegistration[]): LoadReminders {
-  const { notes, at, open, fields } = openReminders(registrations);
+  const { notes, at, open, fields, toOpen } = openReminders(registrations);
   return async (db, now) => {
     const rows = await db
       .select(fields)
       .from(notes)
       .where(and(open, dueOrNext(notes, at, open, now.toISOString())));
-    return rows.map(openReminder);
+    return rows.map(toOpen);
   };
 }
 
 export function reminderRoutes(db: Db, registrations: readonly EntityRegistration[]) {
-  const { notes, at, title, open, fields } = openReminders(registrations);
+  const { notes, at, title, open, fields, toOpen } = openReminders(registrations);
   return async (app: FastifyInstance) => {
     app.get(remindersPath, async (): Promise<RemindersCut> => {
       const rows = await db
@@ -57,7 +59,7 @@ export function reminderRoutes(db: Db, registrations: readonly EntityRegistratio
         .where(open)
         .orderBy(asc(at), asc(title), asc(notes.id))
         .limit(showMax);
-      return { reminders: rows.map(openReminder), total: rows[0]?.total ?? 0 };
+      return { reminders: rows.map(toOpen), total: rows[0]?.total ?? 0 };
     });
   };
 }

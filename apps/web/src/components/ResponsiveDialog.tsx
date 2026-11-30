@@ -7,13 +7,12 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/u
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
-import { ActionRow } from "./Actions";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { useBackCloses } from "./history-layers";
 import { IconButton } from "./IconButton";
 import { type Turn, useHeldSheetHeight } from "./held-height";
 import { focusFirst, pressedOpener, useReturnFocus } from "./return-focus";
-import { SectionDescription, useSidePanelSlot } from "./Page";
+import { ActionRow, SectionDescription, useSidePanelSlot } from "./page-parts";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
 interface DialogViewContent {
@@ -76,7 +75,7 @@ export function useDialogDraft(dirty: boolean) {
 export function DialogViewBody({ footer, note, children }: { footer?: ReactNode; note?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto px-dialog-x py-dialog-y">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-dialog-x py-dialog-y">{children}</div>
       {(footer || note) && (
         <ActionRow data-fill-row="" className="shrink-0 justify-end border-t px-dialog-x py-dialog-foot-y">
           {note && <div className="mr-auto min-w-0">{note}</div>}

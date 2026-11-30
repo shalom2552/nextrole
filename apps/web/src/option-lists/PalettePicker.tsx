@@ -2,11 +2,9 @@ import { copy } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { ToggleGroup } from "radix-ui";
 import { type Ref, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { useBackCloses } from "../components/history-layers";
+import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
 import { type PickerOpener, PickerSurface, type PickerSurfaceBase } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
@@ -16,7 +14,7 @@ import { ColorDot } from "./OptionBadge";
 
 const loadingSwatches = ["a", "b", "c", "d", "e", "f"];
 
-export const noColor = "none";
+const noColor = "none";
 
 export function NoColorMark({ className }: { className: string }) {
   return (
@@ -38,24 +36,17 @@ export function PalettePicker({ value, label, disabled, onChange, ref }: Palette
   const palette = usePalette();
   const [open, setOpen] = useState(false);
   const current = palette.data?.find((color) => color.id === value);
-  useBackCloses(open ? 1 : 0, () => setOpen(false));
-
-  function choose(colorId: string) {
-    if (colorId && colorId !== value) onChange(colorId);
-    setOpen(false);
-  }
-
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button ref={ref} variant="ghost" size="icon-sm" aria-label={label} title={current?.name} disabled={disabled}>
-          <ColorDot hex={current?.color} className="size-dot" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent aria-label={label} align="start" className="w-auto p-swatch-gap">
-        <PaletteSwatches value={value} onChange={choose} />
-      </PopoverContent>
-    </Popover>
+    <PaletteSurface
+      open={open}
+      onOpenChange={setOpen}
+      value={value}
+      withNone={false}
+      onPick={(next) => {
+        if (next && next !== value) onChange(next);
+      }}
+      trigger={<IconButton ref={ref} label={label} tooltip={current?.name ?? label} icon={<ColorDot hex={current?.color} className="size-dot" />} disabled={disabled} />}
+    />
   );
 }
 
@@ -72,28 +63,27 @@ function focusIfSurfaceHas(root: HTMLDivElement | null) {
   (root.querySelector<HTMLElement>('[data-state="on"]') ?? root.querySelector<HTMLElement>("button"))?.focus();
 }
 
-export function PaletteSwatches({ value, onChange, none, touch = false }: PaletteSwatchesProps) {
+function PaletteSwatches({ value, onChange, none, touch = false }: PaletteSwatchesProps) {
   const palette = usePalette();
-  const swatch = cn(
-    "relative flex items-center justify-center rounded-control hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-    touch ? "size-button-hit" : "size-swatch",
-  );
+  const cell = touch ? "h-button-hit w-full" : "size-swatch";
+  const grid = touch ? "grid w-full grid-cols-[repeat(auto-fit,minmax(var(--spacing-button-hit),1fr))]" : "grid w-fit grid-cols-6 gap-swatch-gap";
+  const swatch = cn("relative flex items-center justify-center rounded-control hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", cell);
   return (
     <Loaded
       query={palette}
       title={copy.optionLists.colors.loadError}
       inline
-      className="w-relation-picker"
+      className={touch ? "w-full" : "w-relation-picker"}
       loading={
-        <div role="status" aria-label={copy.common.loadingLabel} className="grid grid-cols-6 gap-swatch-gap">
+        <div role="status" aria-label={copy.common.loadingLabel} className={grid}>
           {loadingSwatches.map((key) => (
-            <Skeleton key={key} className={touch ? "size-button-hit" : "size-swatch"} />
+            <Skeleton key={key} className={cell} />
           ))}
         </div>
       }
     >
       {(colors) => (
-        <ToggleGroup.Root ref={focusIfSurfaceHas} type="single" value={value} onValueChange={(next) => onChange(next || value)} aria-label={copy.optionLists.colors.pickerLabel} className="grid w-fit grid-cols-6 gap-swatch-gap">
+        <ToggleGroup.Root ref={focusIfSurfaceHas} type="single" value={value} onValueChange={(next) => onChange(next || value)} aria-label={copy.optionLists.colors.pickerLabel} className={grid}>
           {none !== undefined && (
             <ToggleGroup.Item value={noColor} aria-label={none} title={none} className={swatch}>
               <NoColorMark className="size-swatch-dot" />
@@ -114,24 +104,35 @@ export function PaletteSwatches({ value, onChange, none, touch = false }: Palett
 
 const colorWords = copy.optionLists.colors;
 
-type PaletteSurfaceProps = Omit<PickerSurfaceBase, "title" | "slot" | "children"> & PickerOpener & { value: string | null; onPick: (colorId: string | null) => void };
+type PaletteSurfaceProps = Omit<PickerSurfaceBase, "title" | "slot" | "children"> & PickerOpener & { value: string | null; withNone?: boolean; onPick: (colorId: string | null) => void };
 
-export function PaletteSurface({ value, onPick, onOpenChange, ...surface }: PaletteSurfaceProps) {
+export function PaletteSurface({ value, withNone = true, onPick, onOpenChange, ...surface }: PaletteSurfaceProps) {
   return (
     <PickerSurface {...surface} onOpenChange={onOpenChange} title={colorWords.choose} slot="palette-surface">
       {(inSheet) => (
-        <PaletteSwatches
-          value={value ?? noColor}
-          none={colorWords.none}
+        <PaletteColors
+          value={value}
+          withNone={withNone}
           touch={inSheet}
-          onChange={(next) => {
-            onPick(next === noColor ? null : next);
+          onPick={(next) => {
+            onPick(next);
             onOpenChange(false);
           }}
         />
       )}
     </PickerSurface>
   );
+}
+
+interface PaletteColorsProps {
+  value: string | null;
+  withNone?: boolean;
+  touch: boolean;
+  onPick: (colorId: string | null) => void;
+}
+
+export function PaletteColors({ value, withNone = true, touch, onPick }: PaletteColorsProps) {
+  return <PaletteSwatches value={value ?? noColor} none={withNone ? colorWords.none : undefined} touch={touch} onChange={(next) => onPick(next === noColor ? null : next)} />;
 }
 
 interface PaletteSelectProps {

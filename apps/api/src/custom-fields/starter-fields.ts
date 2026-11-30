@@ -20,7 +20,6 @@ import { type JournalDb, type JournalTx, withoutJournal } from "../journal/journ
 import { palette } from "../option-lists/palette.js";
 import { apiOptionListParts } from "../option-lists/parts.js";
 import type { OptionTable } from "../option-lists/store.js";
-import { userLists } from "../option-lists/user-tables.js";
 import { readDefinitions } from "./store.js";
 import { installedStarterFields } from "./table.js";
 
@@ -44,10 +43,7 @@ export async function installStarterFields(db: JournalDb): Promise<Refusal | nul
 
   async function listOf(tx: JournalTx, list: OptionListRef | StarterList): Promise<OptionListRef> {
     if (!isNewList(list)) return list;
-    const [existing] = await tx
-      .select({ id: userLists.id })
-      .from(userLists)
-      .where(sql`lower(${userLists.title}) = lower(${list.new})`);
+    const existing = await lists.byTitle(tx, list.new);
     if (existing) return existing.id;
     const made = await lists.create(tx, { title: list.new });
     await lists.options(made).seed(tx, list.options);

@@ -63,6 +63,17 @@ export function optionSource(lists: Lists, ref: string): { table: OptionTable; s
   return part ? { table: part.table, scope: undefined } : { table: userListOptions, scope: eq(userListOptions.listId, ref) };
 }
 
+export async function optionNames(db: JournalReader, lists: Lists, ref: string, ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const { table, scope } = optionSource(lists, ref);
+  const rows = await db
+    .select({ id: table.id, name: table.name })
+    .from(table)
+    .where(and(inArray(table.id, [...new Set(ids)]), scope))
+    .orderBy(asc(table.position), asc(table.name));
+  return new Map(rows.map((row) => [row.id as string, row.name as string]));
+}
+
 export async function holdOptions(tx: JournalTx, lists: Lists, ref: string, ids: readonly string[], hold: "picked" | "all" = "picked"): Promise<boolean> {
   if (ids.length === 0 && hold === "picked") return true;
   const { table, scope } = optionSource(lists, ref);

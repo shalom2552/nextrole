@@ -1,9 +1,11 @@
 import { copy } from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { expect, test } from "vitest";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { MoreMenu } from "./Actions";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ResponsiveDialog } from "./ResponsiveDialog";
 
@@ -26,16 +28,13 @@ function FromButton() {
 function FromMenu() {
   const [open, setOpen] = useState(false);
   return (
-    <main>
-      <input aria-label="Search" />
-      <DropdownMenu>
-        <DropdownMenuTrigger>More actions</DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuItem onSelect={() => setOpen(true)}>Delete</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Confirm open={open} onClose={() => setOpen(false)} />
-    </main>
+    <TooltipProvider>
+      <main>
+        <input aria-label="Search" />
+        <MoreMenu actions={[{ label: "Delete", icon: Trash2Icon, onClick: () => setOpen(true) }]} label="More actions" />
+        <Confirm open={open} onClose={() => setOpen(false)} />
+      </main>
+    </TooltipProvider>
   );
 }
 
@@ -70,10 +69,10 @@ test("closing a dialog opened from a menu item by keyboard puts focus on the but
   render(<FromMenu />);
   const trigger = screen.getByRole("button", { name: "More actions" });
   trigger.focus();
-  fireEvent.keyDown(trigger, { key: "Enter" });
+  fireEvent.click(trigger);
   const item = await screen.findByRole("menuitem", { name: "Delete" });
   item.focus();
-  fireEvent.keyDown(item, { key: "Enter" });
+  fireEvent.click(item);
   await screen.findByRole("alertdialog");
   await closeWithEscape("alertdialog");
   await waitFor(() => expect(document.activeElement).toBe(trigger));
@@ -84,7 +83,7 @@ test("a menu opened and chosen from by pointer returns focus to its button, not 
   const search = screen.getByRole("textbox", { name: "Search" });
   search.focus();
   const trigger = screen.getByRole("button", { name: "More actions" });
-  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
+  press(trigger);
   press(await screen.findByRole("menuitem", { name: "Delete" }));
   await screen.findByRole("alertdialog");
   await closeWithEscape("alertdialog");

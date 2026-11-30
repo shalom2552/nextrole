@@ -1,8 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { copy, type EntityRecord } from "@nextrole/shared";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import pg from "pg";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { appParts } from "../app.js";
 import { contacts, customFieldDefinitions, notes, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
+import { createRelations } from "./relations.js";
 import { createTestApp, optionNamed, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
@@ -373,4 +377,24 @@ test("a relation to another type clears, and Allow multiple off keeps the first 
   expect(elsewhere.lost).toEqual([{ id: acme.id, title: "Acme", value: "Grace" }]);
   expect(elsewhere.response.statusCode).toBe(200);
   expect((await stored(organizations, acme.id)).custom).toEqual({});
+});
+
+test("naming more records than one statement takes parameters for is one read, in title order", async () => {
+  const grace = await create("contacts", { name: "Grace" });
+  const ada = await create("contacts", { name: "Ada" });
+  const { related } = createRelations(appParts.entities);
+  const read = async (ids: string[]) => {
+    const spy = vi.spyOn(pg.Client.prototype, "query");
+    try {
+      return { named: [...(await related(testApp.database.db, "contacts", ids)).keys()], statements: spy.mock.calls.length };
+    } finally {
+      spy.mockRestore();
+    }
+  };
+
+  const few = await read([grace.id, ada.id]);
+  const many = await read([grace.id, ...Array.from({ length: 70_000 }, () => randomUUID()), ada.id]);
+
+  expect(few.named).toEqual([ada.id, grace.id]);
+  expect(many).toEqual(few);
 });

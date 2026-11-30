@@ -1,4 +1,4 @@
-import { contactType, copy, followUpField } from "@nextrole/shared";
+import { contactType, copy, dayOf, followUpField, readDate } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { EntityInlineField } from "../EntityInlineField";
 import { WithQueries } from "../../test-queries";
 import { FollowUpCell } from "./cells";
-import { formatInstant, formatInstantDay, formatTime } from "./day";
+import { formatTime } from "./day";
 
 const label = followUpField.label;
 const timeLabel = copy.fields.dayTime.timeLabel(label);
@@ -176,15 +176,15 @@ test("a day and its time read in words at rest", () => {
   renderFollowUp({ at: nov26At1530, timed: true, note: null });
 
   const words = [...document.querySelectorAll("[data-slot=date-words]")].map((span) => span.textContent);
-  expect(words).toEqual([formatInstantDay(nov26At1530), formatTime(nov26At1530)]);
+  expect(words).toEqual([readDate("2026-11-26", dayOf(new Date())), formatTime(nov26At1530)]);
 });
 
 test("a list shows the day, the time when it has one, and the note after it", () => {
-  const { rerender, container } = render(<FollowUpCell field={followUpField} value={{ at: nov26, timed: false, note: null }} />);
-  expect(container.textContent).toBe(formatInstantDay(nov26));
+  const { rerender, container } = render(<FollowUpCell field={followUpField} value={{ at: nov26, timed: false, note: null }} today="2026-11-30" />);
+  expect(container.textContent).toBe("Thursday");
 
-  rerender(<FollowUpCell field={followUpField} value={{ at: nov26At1530, timed: true, note: "Ask" }} />);
-  expect(container.textContent).toContain(formatInstant(nov26At1530));
+  rerender(<FollowUpCell field={followUpField} value={{ at: nov26At1530, timed: true, note: "Ask" }} today="2026-11-30" />);
+  expect(container.textContent).toContain(readDate(nov26At1530, "2026-11-30", { time: true }));
   expect(container.textContent).toContain("Ask");
 
   rerender(<FollowUpCell field={followUpField} value={null} />);

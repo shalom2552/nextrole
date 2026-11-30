@@ -36,7 +36,7 @@ function useViews() {
 
 const names = (views: { name: string }[] | undefined) => views?.map((view) => view.name);
 
-const sorted = { ...defaultListState(contactType), search: "ada" };
+const sorted = { ...defaultListState(contactType), sort: { field: "name", direction: "desc" } as const };
 
 test("lists the views of one record type", async () => {
   const { result } = renderHook(() => useViews(), { wrapper });

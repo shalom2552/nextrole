@@ -1,8 +1,5 @@
 import type { SwatchSetting } from "@nextrole/shared";
-import { useState } from "react";
-import { CommandItem } from "@/components/ui/command";
-import { PickerCommand, PickerList, pickerItem } from "../../components/picker/PickerMenu";
-import { PickerSurface, usePickerSheet } from "../../components/picker/PickerSurface";
+import { ChoicePicker } from "../../components/ChoiceField";
 import { PickerTrigger } from "../../components/picker/PickerTrigger";
 import { ColorDot } from "../../option-lists/OptionBadge";
 import { useDocumentTheme } from "../../theme";
@@ -10,19 +7,24 @@ import { swatchColor } from "../accent";
 import type { ControlProps } from "./types";
 
 export function SwatchControl({ id, definition, value, invalid, describedBy, onChange }: ControlProps<SwatchSetting>) {
-  const [open, setOpen] = useState(false);
-  const { touch } = usePickerSheet();
   const theme = useDocumentTheme();
   const current = definition.swatches.find((swatch) => swatch.value === value);
+  const choices = definition.swatches.map((swatch) => ({
+    value: swatch.value,
+    label: swatch.label,
+    lead: <ColorDot hex={swatchColor(swatch, theme)} className="size-dot" />,
+  }));
 
   return (
-    <PickerSurface
-      open={open}
-      onOpenChange={setOpen}
-      title={definition.label}
-      slot="option-picker"
+    <ChoicePicker
+      label={definition.label}
+      value={value}
+      choices={choices}
       align="end"
-      trigger={
+      onPick={(next) => {
+        if (next !== null) onChange(next);
+      }}
+      trigger={(open) => (
         <PickerTrigger
           role="combobox"
           id={id}
@@ -35,29 +37,7 @@ export function SwatchControl({ id, definition, value, invalid, describedBy, onC
           leading={current && <ColorDot hex={swatchColor(current, theme)} className="size-dot" />}
           className="w-auto"
         />
-      }
-    >
-      {() => (
-        <PickerCommand defaultValue={value}>
-          <PickerList label={definition.label} touch={touch}>
-            {definition.swatches.map((swatch) => (
-              <CommandItem
-                key={swatch.value}
-                value={swatch.value}
-                data-checked={swatch.value === value}
-                onSelect={() => {
-                  setOpen(false);
-                  onChange(swatch.value);
-                }}
-                className={pickerItem(touch)}
-              >
-                <ColorDot hex={swatchColor(swatch, theme)} className="size-dot" />
-                <span className="min-w-0 truncate">{swatch.label}</span>
-              </CommandItem>
-            ))}
-          </PickerList>
-        </PickerCommand>
       )}
-    </PickerSurface>
+    />
   );
 }

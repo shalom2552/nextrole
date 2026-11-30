@@ -1,6 +1,6 @@
 import { isRecord } from "@nextrole/shared";
 
-export interface DraftCopy<T> {
+interface DraftCopy<T> {
   value: T;
   base: T;
 }

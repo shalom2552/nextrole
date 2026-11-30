@@ -35,7 +35,7 @@ export type NamedRows = (
   rows: readonly { tableName: string; rowId: string; state: Record<string, unknown> | null }[],
 ) => Promise<{ tableName: string; ids: string[] }[]>;
 
-export interface JournalOptions {
+interface JournalOptions {
   tables: readonly PgTable[];
   named?: NamedRows;
   lockRank?: LockRank;

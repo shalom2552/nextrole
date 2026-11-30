@@ -1,12 +1,12 @@
 import { copy } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { Slot } from "radix-ui";
-import { useState } from "react";
-import { CommandItem } from "@/components/ui/command";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { InlineField } from "./InlineField";
 import { useDialogStack, useDialogView } from "./ResponsiveDialog";
 import {
   matchesName,
+  PickerChoiceItem,
   PickerCommand,
   PickerCreateItem,
   PickerEmpty,
@@ -16,17 +16,17 @@ import {
   PickerLoading,
   PickerNoneItem,
   PickerRetry,
-  pickerItem,
 } from "./picker/PickerMenu";
 import { PickerSearch } from "./picker/PickerSearch";
 import { PickerSurface, SheetBody, usePickerSheet } from "./picker/PickerSurface";
 import { PickerTrigger } from "./picker/PickerTrigger";
 import { type LoadingQuery, loadFailure } from "../api/query-client";
 
-interface Choice<V extends string> {
+export interface Choice<V extends string> {
   value: V;
   label: string;
   detail?: string;
+  lead?: ReactNode;
 }
 
 interface ChoiceFooter {
@@ -71,9 +71,6 @@ export function ChoiceField<V extends string>({
   more,
   className,
 }: ChoiceFieldProps<V>) {
-  const [open, setOpen] = useState(false);
-  const { touch } = usePickerSheet();
-  const stack = useDialogStack();
   const failure = more ? loadFailure(more.load) : null;
   const pending = more !== undefined && more.load.data === undefined && !failure;
 
@@ -82,53 +79,61 @@ export function ChoiceField<V extends string>({
       {(control) => {
         const shown = display ?? choices.find((choice) => choice.value === control.value)?.label;
         const unnamed = shown === undefined && control.value !== null;
-        const trigger = (
-          <PickerTrigger
-            role="combobox"
-            id={control.id}
-            aria-label={label}
-            aria-expanded={open}
-            aria-invalid={control.invalid || undefined}
-            aria-describedby={control.describedBy}
-            text={shown}
-            placeholder={unnamed && failure ? copy.optionLists.picker.notLoaded : placeholder}
-            loading={unnamed && pending}
-          />
-        );
-        if (touch && stack && !pending && !failure) {
-          return (
-            <Slot.Root
-              onClick={() =>
-                stack.push({
-                  title: label,
-                  content: <ChoiceView label={label} value={control.value} choices={choices} footer={footer} search={search} clearable={onClear !== undefined} onPick={control.onChange} />,
-                })
-              }
-            >
-              {trigger}
-            </Slot.Root>
-          );
-        }
         return (
-          <PickerSurface open={open} onOpenChange={setOpen} title={label} slot="option-picker" trigger={trigger}>
-            {() => (
-              <ChoiceMenu
-                label={label}
-                value={control.value}
-                choices={choices}
-                footer={footer}
-                search={search}
-                clearable={onClear !== undefined}
-                touch={touch}
-                load={more && { pending, failure, failed: more.failed, retry: () => void more.load.refetch() }}
-                close={() => setOpen(false)}
-                onPick={control.onChange}
+          <ChoicePicker
+            label={label}
+            value={control.value}
+            choices={choices}
+            footer={footer}
+            search={search}
+            clearable={onClear !== undefined}
+            load={more && { pending, failure, failed: more.failed, retry: () => void more.load.refetch() }}
+            onPick={control.onChange}
+            trigger={(open) => (
+              <PickerTrigger
+                role="combobox"
+                id={control.id}
+                aria-label={label}
+                aria-expanded={open}
+                aria-invalid={control.invalid || undefined}
+                aria-describedby={control.describedBy}
+                text={shown}
+                placeholder={unnamed && failure ? copy.optionLists.picker.notLoaded : placeholder}
+                loading={unnamed && pending}
               />
             )}
-          </PickerSurface>
+          />
         );
       }}
     </InlineField>
+  );
+}
+
+interface ChoiceLoad {
+  pending: boolean;
+  failure: unknown;
+  failed: string;
+  retry: () => void;
+}
+
+interface ChoicePickerProps<V extends string> extends ChoiceViewProps<V> {
+  trigger: (open: boolean) => ReactElement;
+  load?: ChoiceLoad | undefined;
+  align?: "start" | "end";
+}
+
+export function ChoicePicker<V extends string>({ trigger, load, align, ...view }: ChoicePickerProps<V>) {
+  const [open, setOpen] = useState(false);
+  const { touch } = usePickerSheet();
+  const stack = useDialogStack();
+
+  if (touch && stack && !load?.pending && !load?.failure) {
+    return <Slot.Root onClick={() => stack.push({ title: view.label, content: <ChoiceView {...view} /> })}>{trigger(false)}</Slot.Root>;
+  }
+  return (
+    <PickerSurface open={open} onOpenChange={setOpen} title={view.label} slot="option-picker" align={align} trigger={trigger(open)}>
+      {() => <ChoiceMenu {...view} touch={touch} load={load} close={() => setOpen(false)} />}
+    </PickerSurface>
   );
 }
 
@@ -136,8 +141,8 @@ interface ChoiceViewProps<V extends string> {
   label: string;
   value: V | null;
   choices: readonly Choice<V>[];
-  footer?: ChoiceFooter;
-  search?: ChoiceSearch<V>;
+  footer?: ChoiceFooter | undefined;
+  search?: ChoiceSearch<V> | undefined;
   clearable?: boolean;
   onPick: (value: V | null) => void;
 }
@@ -153,13 +158,12 @@ function ChoiceView<V extends string>(props: ChoiceViewProps<V>) {
 
 interface ChoiceMenuProps<V extends string> extends ChoiceViewProps<V> {
   touch: boolean;
-  load?: { pending: boolean; failure: unknown; failed: string; retry: () => void };
+  load?: ChoiceLoad | undefined;
   close: () => void;
 }
 
 function ChoiceMenu<V extends string>({ label, value, choices, footer, search, clearable, touch, load, close, onPick }: ChoiceMenuProps<V>) {
   const [typed, setTyped] = useState("");
-  const item = pickerItem(touch);
   const name = typed.trim();
   const known = !load?.pending && !load?.failure;
   const create = search?.create;
@@ -180,18 +184,23 @@ function ChoiceMenu<V extends string>({ label, value, choices, footer, search, c
         {load?.failure ? <PickerRetry touch={touch} onRetry={load.retry} /> : null}
         {clearable && typed === "" && <PickerNoneItem touch={touch} checked={value === null} onSelect={() => pick(null)} />}
         {choices.map((choice) => (
-          <CommandItem
+          <PickerChoiceItem
             key={choice.value}
             value={choice.value}
             keywords={choice.detail ? [choice.label, choice.detail] : [choice.label]}
-            data-checked={choice.value === value}
+            checked={choice.value === value}
+            lead={choice.lead}
+            name={choice.detail ? undefined : choice.label}
+            touch={touch}
             onSelect={() => pick(choice.value)}
-            className={item}
           >
-            <span className={choice.detail ? "shrink-0" : "min-w-0 truncate"}>{choice.label}</span>
-            {choice.detail && " "}
-            {choice.detail && <span className="min-w-0 truncate text-muted-foreground">{choice.detail}</span>}
-          </CommandItem>
+            {choice.detail && (
+              <>
+                <span className="shrink-0">{choice.label}</span>{" "}
+                <span className="min-w-0 truncate text-muted-foreground">{choice.detail}</span>
+              </>
+            )}
+          </PickerChoiceItem>
         ))}
         {canCreate && <PickerCreateItem label={create.label(name)} touch={touch} onSelect={() => pick(create.value(name))} />}
       </PickerList>

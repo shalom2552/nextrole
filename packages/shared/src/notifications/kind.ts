@@ -1,10 +1,8 @@
-import { formatMonthDay, formatWeekday } from "../copy/format.js";
-import { daysSince } from "../lists/filters.js";
 import type { EntitySlug } from "../registry.js";
 import type { KindSettings } from "../settings/settings.js";
 import type { NotificationFacts } from "./facts.js";
 
-export interface NotificationToggle<Key extends string = string> {
+interface NotificationToggle<Key extends string = string> {
   key: Key;
   label: string;
   description: string;
@@ -17,7 +15,7 @@ export interface DeriveContext {
   settings: KindSettings & Readonly<Record<string, unknown>>;
 }
 
-export interface NotificationRecord {
+interface NotificationRecord {
   type: EntitySlug;
   id: string;
 }
@@ -30,7 +28,7 @@ export interface NotificationDraft<Facts = unknown> {
   facts: Facts;
 }
 
-export interface Derived<Facts = unknown> {
+interface Derived<Facts = unknown> {
   drafts: readonly NotificationDraft<Facts>[];
   next: string | null;
 }
@@ -64,10 +62,3 @@ export interface NotificationKind<Slug extends string = string, Key extends stri
 export const defineNotificationKind = <const Slug extends string, const Key extends string, Facts>(kind: NotificationKind<Slug, Key, Facts>) => kind;
 
 export const opensRecord = <Facts>({ record }: NotificationDraft<Facts>): { to: string } | null => (record ? { to: `/${record.type}/${record.id}` } : null);
-
-export function dayWords(at: string, today: string, near: { today: string; yesterday: string }): string {
-  const days = daysSince(at, today);
-  if (days === 0) return near.today;
-  if (days === 1) return near.yesterday;
-  return days < 7 ? formatWeekday(at) : formatMonthDay(at);
-}

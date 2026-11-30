@@ -1,4 +1,4 @@
-import { article, capitalized, count, list, plural, quote } from "./format.js";
+import { article, capitalized, count, dayForms, list, plural, quote } from "./format.js";
 import type { OptionUsers } from "../option-lists/parse.js";
 import { type Noun, terms } from "./terms.js";
 
@@ -39,7 +39,8 @@ export const common = {
   phone: "Phone",
   date: "Date",
   separator: " · ",
-  days: { one: "day", many: "days" },
+  days: dayForms,
+  when: { today: "Today", yesterday: "Yesterday", tomorrow: "Tomorrow" },
   noMatches: "No results",
   noMatchesTitle: "No Results",
   loading: "Loading…",
@@ -58,7 +59,6 @@ export const common = {
   notFoundError: "Not found.",
   loadError: (what: string) => `Couldn’t Load ${what}`,
   requiredError: (label: string) => `${label} is required.`,
-  optionUsers,
   optionUsersUse: (users: OptionUserCounts) => `${capitalized(optionUsers(users))} ${plural(optionHolders(users), { one: "uses", many: "use" })}`,
   nameTakenError: (thing: Noun) => `${article(thing.sentence.one, { start: true })} ${thing.sentence.one} with this name already exists.`,
 
@@ -74,7 +74,7 @@ export const common = {
     selectRow: (name: string) => `Select ${name}`,
     overflowList: { hidden: (joined: string) => `and ${joined}` },
     pageStatus: { saving: "Saving…", refreshError: "Couldn’t refresh", offline: "Offline" },
-    record: { noFields: `No ${terms.field.sentence.many}` },
+    record: { empty: (things: Noun) => `No ${things.title.many}` },
     relationPicker: {
       searchOrCreate: "Search or add",
       searchError: "Couldn’t search.",

@@ -51,6 +51,8 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - An empty date input fires no change for a partly typed day, so the filter's date box is read again on blur.
 - `SegmentedControl`'s `getBoundingClientRect()` call looks like a no-op but stops the thumb jumping.
 - With mandatory snapping Chrome re-snaps after a layout change, so the phone board stops snapping during a drag.
+- Chrome stops a fling at the next snap point under any `scroll-snap-type`: a swipe across several Stages needs JS, not CSS (as of 2026-11-30).
+- The desktop root font is 112.5%, so a rem threshold on the main width counts 18px rems.
 - Chrome drops focus to `body` when a focused element's row is moved in the DOM; jsdom keeps it, so a test of a moved row blurs as Chrome does (`blurIfMoved`, `kinds/reminders.test.tsx`). React then refocuses it after its commit.
 - `[data-tint]` clamps lightness with `oklab(from …)`: Chrome read `oklch(from …)` at chroma near 0.02 as hue `none` and drew it red (as of 2026-11-29).
 - In forced colors only borders draw: the thumb's transparent border marks the chosen choice.

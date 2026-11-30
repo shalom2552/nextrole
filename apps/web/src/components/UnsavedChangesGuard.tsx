@@ -2,7 +2,7 @@ import { type RegisteredRouter, type ShouldBlockFn, useBlocker } from "@tanstack
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 
-export interface UnsavedDraft {
+interface UnsavedDraft {
   unsaved: () => boolean;
   save: () => Promise<boolean>;
 }

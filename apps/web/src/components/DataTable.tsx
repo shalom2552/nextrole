@@ -26,11 +26,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
-import { ColorDot } from "../option-lists/OptionBadge";
 import type { LoadingQuery } from "../api/query-client";
 import { useReturnedFrom } from "./history-trail";
 import { useFocusKeptWindow, useListTop } from "./list-window";
 import { Loaded } from "./LoadError";
+import { SkeletonLines } from "./SkeletonLines";
+import { bandFill, GroupBand, GroupName, groupName } from "./GroupBand";
 import { focusLost } from "./return-focus";
 import { scrollEdges } from "./scroll-edges";
 
@@ -62,7 +63,7 @@ export function countOf<Row>(group: Pick<TableGroup<Row>, "rows" | "count">): nu
   return group.count ?? group.rows.length;
 }
 
-export interface TableSelection<Row> {
+interface TableSelection<Row> {
   has: (id: string) => boolean;
   toggle: (id: string) => void;
   all: boolean | "some";
@@ -108,6 +109,8 @@ function useFits(table: RefObject<HTMLTableElement | null>, widths: number) {
 }
 
 const stackedSecondary = 3;
+
+const stackedRow = "flex items-start gap-x-stacked-gap border-b px-edge py-stacked-y";
 
 const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 
@@ -254,11 +257,7 @@ export function DataTable<Row extends RowData>({
           title={errorTitle}
           loading={
             stacked || columns.length === 0 ? (
-              <div role="status" aria-label={copy.common.loadingLabel} className="flex flex-col gap-rows px-edge py-rows">
-                <Skeleton className="h-loading-row w-full" />
-                <Skeleton className="h-loading-row w-full" />
-                <Skeleton className="h-loading-row w-full" />
-              </div>
+              <StackedLoading boxed={selection !== undefined} />
             ) : (
               <TableRows groups={[]} primary={primary} columns={columns} rowId={rowId} rowLink={rowLink} groupedBy={null} sort={sort} onSort={onSort} selection={selection} loading />
             )
@@ -408,27 +407,7 @@ function RowBox<Row>({ picking, row, id, checked, className }: { picking: RowPic
 
 const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
 
-const band = "h-table-head bg-panel-tint";
-
 const pinned = "sticky left-0 z-1";
-
-export function groupName(id: string) {
-  return `${id}-label ${id}-count`;
-}
-
-export function GroupName({ id, label, count, color }: { id: string; label: string; count: number; color: string | undefined }) {
-  return (
-    <>
-      {color !== undefined && <ColorDot hex={color} className="size-group-dot" />}
-      <span id={`${id}-label`} className="truncate text-group">
-        {label}
-      </span>
-      <span id={`${id}-count`} className="shrink-0 text-count text-faint">
-        {count}
-      </span>
-    </>
-  );
-}
 
 interface TableRowsProps<Row> extends RowsProps<Row> {
   sort: ListSort | undefined;
@@ -610,7 +589,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
             {before > 0 && <tbody aria-hidden>{spacer(before, "before")}</tbody>}
             <TableBody>
               {bandItem && group.label !== null ? (
-                <tr ref={virtualizer.measureElement} data-index={bandItem.index} data-kind="band" aria-rowindex={bandItem.index + 2} className={cn(index > 0 ? "border-y" : "border-b", band)}>
+                <tr ref={virtualizer.measureElement} data-index={bandItem.index} data-kind="band" aria-rowindex={bandItem.index + 2} className={cn(index > 0 ? "border-y" : "border-b", bandFill)}>
                   <th colSpan={columns.length} scope="rowgroup" aria-labelledby={groupName(`${id}${index}`)} className={cn("py-0 text-start", cellPadding)}>
                     <div className="sticky left-edge flex w-fit max-w-full min-w-0 items-center gap-group-gap">
                       <GroupName id={`${id}${index}`} label={group.label} count={countOf(group)} color={group.color} />
@@ -738,7 +717,7 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
       aria-setsize={of}
       data-slot="stacked-row"
       data-state={selected ? "selected" : undefined}
-      className="flex cursor-pointer items-start gap-x-stacked-gap border-b px-edge py-stacked-y transition-colors hover:bg-row-hover active:bg-muted data-[state=selected]:bg-primary-tint"
+      className={cn(stackedRow, "cursor-pointer transition-colors hover:bg-row-hover active:bg-muted data-[state=selected]:bg-primary-tint")}
       {...openRow(row)}
       onClickCapture={picking ? pickOnTap : undefined}
     >
@@ -780,6 +759,23 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
   );
 }) as <Row>(props: StackedRowProps<Row>) => ReactNode;
 
+function StackedLoading({ boxed }: { boxed: boolean }) {
+  return (
+    <ul role="status" aria-label={copy.common.loadingLabel} data-slot="stacked-loading">
+      {loadingRows.map((row) => (
+        <li key={row} aria-hidden className={stackedRow}>
+          {boxed && (
+            <div className="flex h-stacked-line shrink-0 items-center">
+              <Checkbox disabled />
+            </div>
+          )}
+          <SkeletonLines stacked className="flex-auto" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, groupedBy, days, selection, bar, windowed = true }: RowsProps<Row>) {
   const parts = useMemo(() => {
     const others = columns.filter((column) => column !== primary);
@@ -817,9 +813,9 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
             <Fragment key={group.key ?? ""}>
               {before > 0 && spacer(before)}
               {bandItem && named ? (
-                <div ref={virtualizer.measureElement} data-index={bandItem.index} data-kind="band" className={cn("flex items-center gap-group-gap border-b px-edge", band)}>
+                <GroupBand ref={virtualizer.measureElement} data-index={bandItem.index} data-kind="band" className="px-edge">
                   <GroupName id={`${id}${index}`} label={group.label ?? ""} count={countOf(group)} color={group.color} />
-                </div>
+                </GroupBand>
               ) : (
                 bandGap > 0 && spacer(bandGap)
               )}

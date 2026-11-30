@@ -1,7 +1,7 @@
 import { contactApplicationsLink, copy, type LinkedFrom, type Noun, type LinkOf, type Option, optionListColorKey, optionLists } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
@@ -75,6 +75,31 @@ test("a Contact's section names each Application by its Organization, with its r
   const row = await within(region).findByRole("link", { name: /Halcyon Payments/ });
   const line = within(row).getByText("Senior Backend Engineer").parentElement;
   expect(line?.textContent).toMatch(/^Senior Backend Engineer.*Recruiter$/);
+});
+
+test("a section counts its rows, and with none says so by name", async () => {
+  renderSection({ application: backend.id }, { noun: copy.terms.person });
+  const region = await section(copy.terms.person.title.many);
+  await within(region).findByRole("link", { name: /Lena Hartmann/ });
+  expect(region.querySelector("h2")?.nextElementSibling?.textContent).toBe("1");
+  expect(within(region).queryByText(copy.common.components.record.empty(copy.terms.person))).toBeNull();
+  cleanup();
+
+  vi.stubGlobal(
+    "fetch",
+    fakeEntitiesApi({
+      records: { contacts: [lena], organizations: [halcyon], applications: [backend] },
+      fallback: lists.fetch,
+      lists: lists.lists,
+      link: contactApplicationsLink,
+      links: [],
+      roles: [],
+    }).fetch,
+  );
+  renderSection({ contact: lena.id });
+  const empty = await section(copy.terms.application.title.many);
+  expect(await within(empty).findByText(copy.common.components.record.empty(copy.terms.application))).toBeDefined();
+  expect(empty.querySelector("h2")?.nextElementSibling).toBeNull();
 });
 
 test("adding a Contact by name on an Application links it with the link's own keys, then offers its role", async () => {

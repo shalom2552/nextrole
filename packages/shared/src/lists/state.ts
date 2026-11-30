@@ -4,7 +4,7 @@ import { type ListFilter, readFilter } from "./filters.js";
 import { isKey, isOneOf } from "./read.js";
 import { lists } from "../copy/lists.js";
 
-export const sortDirections = ["asc", "desc"] as const;
+const sortDirections = ["asc", "desc"] as const;
 
 export type SortDirection = (typeof sortDirections)[number];
 

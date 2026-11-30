@@ -33,7 +33,6 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 
 const filtered = {
   ...defaultListState(organizationType),
-  search: "acme",
   filters: [
     { field: "kind", type: "options", ids: [uuid(1)] },
     { field: uuid(2), type: "number", op: "between", from: null, to: 5 },
@@ -194,9 +193,9 @@ test("a name typed in either Unicode form is stored in one, and taken once", asy
   expect((await create("\u0421af\u00e9")).statusCode).toBe(200);
 });
 
-test("a saved search keeps no spaces at its ends", async () => {
+test("a view keeps no search", async () => {
   const view = (await create("Mine", organizationType.slug, { ...filtered, search: " acme corp  " })).json().data;
-  expect(view.state.search).toBe("acme corp");
+  expect(view.state.search).toBe("");
 });
 
 test("a patch that renames and saves a state is labeled as an edit of the view by its new name", async () => {
@@ -292,7 +291,7 @@ test("the Pipeline can't be renamed, in any case, and a patch keeping its name i
 
 test("saving into the Pipeline is one change, and its undo puts the state back", async () => {
   const view = await pipelineView();
-  const state = { ...view.state, search: "acme", sort: { field: "role", direction: "asc" } };
+  const state = { ...view.state, sort: { field: "role", direction: "asc" } };
   const saved = await inject("PATCH", `/api/views/${view.id}`, { state });
   expect(saved.statusCode).toBe(200);
   expect(saved.json().data).toMatchObject({ key: "pipeline", name: view.name, state });
@@ -333,7 +332,7 @@ test("a user view may take the Pipeline's name, once, and the Pipeline still sav
   const view = await pipelineView();
   const saved = await inject("PATCH", `/api/views/${view.id}`, { name: view.name, state: { ...view.state, search: "acme" } });
   expect(saved.statusCode).toBe(200);
-  expect(saved.json().data.state.search).toBe("acme");
+  expect(saved.json().data.state.search).toBe("");
 });
 
 test("the Pipeline installs beside a user view of its name, and only once", async () => {

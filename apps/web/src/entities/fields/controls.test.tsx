@@ -1,12 +1,13 @@
-import { applicationType, copy, type EntityType, resolveEntityType } from "@nextrole/shared";
+import { applicationType, copy, dayOf, type EntityType, readDate, resolveEntityType } from "@nextrole/shared";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { installLayers } from "../../components/history-layers";
 import { EntityInlineField } from "../EntityInlineField";
 import { DateControl, EmailControl, PhoneControl, TextControl, UrlControl } from "./controls";
 import { WithQueries } from "../../test-queries";
-import { formatDay, formatInstant } from "./day";
 
 const noop = () => {};
 const saved = async () => null;
@@ -157,12 +158,12 @@ test("a date in place reads in words at rest, as lists show it, and its box take
   );
   const day = document.getElementById("applied") as HTMLInputElement;
   const words = () => [...document.querySelectorAll("[data-worded] > [data-slot=date-words]")].map((span) => span.textContent);
-  expect(words()).toEqual([formatDay("2026-11-01"), formatInstant("2026-11-01T09:30:00.000Z")]);
+  expect(words()).toEqual([readDate("2026-11-01", dayOf(new Date())), readDate("2026-11-01T09:30:00.000Z", dayOf(new Date()), { time: true })]);
   expect(day.value).toBe("2026-11-01");
 
   fireEvent.focus(day);
 
-  expect(words()).toEqual([formatInstant("2026-11-01T09:30:00.000Z")]);
+  expect(words()).toEqual([readDate("2026-11-01T09:30:00.000Z", dayOf(new Date()), { time: true })]);
   expect(day.parentElement?.querySelector("[data-slot=date-words]")?.className).toContain("invisible");
   fireEvent.blur(day);
   expect(words()).toHaveLength(2);
@@ -217,6 +218,36 @@ test("a salary's period saves as it is picked", async () => {
   fireEvent.click(await screen.findByRole("option", { name: copy.optionLists.fixed.salaryPeriods.month }));
 
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(salary, { amount: 7000, period: "month" }));
+});
+
+test("on a phone a salary's period opens a sheet, and Back closes it", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 500;
+  try {
+    const onSave = vi.fn(async () => null);
+    const root = createRootRoute({
+      component: () => (
+        <TooltipProvider>
+          <label htmlFor="salary">Salary</label>
+          <EntityInlineField type={salaryType} id="salary" field={salary} value={{ amount: 7000, period: "year" }} onSave={onSave} />
+        </TooltipProvider>
+      ),
+    });
+    const router = createRouter({ routeTree: root, history: createMemoryHistory() });
+    installLayers(router);
+    render(<RouterProvider router={router} />, { wrapper: WithQueries });
+    const periodLabel = copy.records.fields.salaryPeriod("Salary");
+
+    fireEvent.click(await screen.findByRole("combobox", { name: periodLabel }));
+
+    const sheet = await screen.findByRole("dialog", { name: periodLabel });
+    expect(sheet.getAttribute("data-slot")).toBe("drawer-content");
+    await waitFor(() => expect(router.history.location.state.__TSR_index).toBe(1));
+    act(() => router.history.go(-1));
+    await waitFor(() => expect(sheet.getAttribute("data-state")).toBe("closed"));
+  } finally {
+    window.innerWidth = width;
+  }
 });
 
 test("an empty salary keeps the period picked for the amount typed next, and saves nothing until then", async () => {

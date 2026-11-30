@@ -1,11 +1,12 @@
-import { contactType, copy, emptyEntityValues, type EntityRecord, interactionType, type Option, optionLists, organizationType } from "@nextrole/shared";
+import { contactType, copy, dayOf, emptyEntityValues, type EntityRecord, interactionType, type Option, optionLists, organizationType, readDate } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
 import { api, backend, json, loadedRows, openAddress, openMoreMenu, panelBeside, resetPage, resetPanelBeside, serve, setupApplications, titles } from "./entity-pages-fixtures";
-import { formatInstant } from "./fields/day";
 import { testRecord } from "./fake-api";
+
+const shown = (at: string) => readDate(at, dayOf(new Date()), { time: true });
 
 const contact = (n: number, name: string) => testRecord(n, { ...emptyEntityValues(contactType), name });
 const lena = contact(1, "Lena Hartmann");
@@ -289,7 +290,7 @@ test("a Contact's page shows Last Contact as plain text, and the New Contact pag
   await screen.findByRole("heading", { level: 1, name: "Lena Hartmann" });
 
   const row = (await within(details()).findByText(copy.terms.lastContact.title)).closest("[data-slot=record-property]") as HTMLElement;
-  expect(within(row).getByText(formatInstant(call.values.occurredAt as string))).toBeDefined();
+  expect(within(row).getByText(shown(call.values.occurredAt as string))).toBeDefined();
   expect(within(row).queryByRole("textbox")).toBeNull();
   expect(within(row).queryByRole("button")).toBeNull();
   expect(row.querySelector("input")).toBeNull();
@@ -307,7 +308,7 @@ test("an Application's page shows Last Contact read-only too", async () => {
   await screen.findByRole("heading", { level: 1, name: /Acme/ });
 
   const row = within(details()).getByText(copy.terms.lastContact.title).closest("[data-slot=record-property]") as HTMLElement;
-  expect(await within(row).findByText(formatInstant("2026-11-05T08:00:00.000Z"))).toBeDefined();
+  expect(await within(row).findByText(shown("2026-11-05T08:00:00.000Z"))).toBeDefined();
   expect(row.querySelector("input, button, textarea")).toBeNull();
 });
 
@@ -318,7 +319,7 @@ test("the Contacts list has a Last Contact column, and its header sorts by it ei
   await openAddress("/contacts");
   const rows = await loadedRows();
   const header = within(rows[0] as HTMLElement).getByRole("columnheader", { name: copy.terms.lastContact.title });
-  await waitFor(() => expect(screen.getByText(formatInstant(call.values.occurredAt as string))).toBeDefined());
+  await waitFor(() => expect(screen.getByText(shown(call.values.occurredAt as string))).toBeDefined());
 
   fireEvent.click(within(header).getByRole("button", { name: copy.terms.lastContact.title }));
   await waitFor(() => expect(titles()).toEqual(["Lena Hartmann", "Amit Levi", "Noa Cohen"]));

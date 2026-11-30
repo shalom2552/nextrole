@@ -2,7 +2,6 @@ import { copy, type OptionListDefinition, type SettingDefinition } from "@nextro
 import { ListIcon, type LucideIcon, PaletteIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
 import { CardRowLead } from "../components/CardRow";
@@ -20,7 +19,7 @@ import { ColorInput } from "./ColorInput";
 import { PalettePicker } from "./PalettePicker";
 import type { OptionListDraft, OptionRow as OptionRowData } from "./use-option-list-draft";
 import { ErrorText } from "../components/ErrorText";
-import { Loaded } from "../components/LoadError";
+import { Loaded, LoadingBlock } from "../components/LoadError";
 
 const tracksAfterExtras = (readout: boolean) => (readout ? ["auto", "auto"] : ["auto"]);
 
@@ -70,7 +69,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
   }, [draft.error]);
 
   return (
-    <Loaded query={list} title={copy.optionLists.options.loadError(definition.labels)} loading={<Skeleton className="h-loading-list" />}>
+    <Loaded query={list} title={copy.optionLists.options.loadError(definition.labels)} loading={<LoadingBlock size="list" />}>
       {() => (
         <div ref={root} data-slot="option-rows" tabIndex={-1} className="flex flex-col outline-none">
           {rows.length === 0 ? (
@@ -78,7 +77,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
           ) : (
             <div className="-my-focus-ring overflow-x-auto py-focus-ring">
               <div
-                className="grid min-w-min grid-cols-(--option-grid) gap-x-option-columns"
+                className="grid min-w-min grid-cols-(--option-grid) overflow-x-clip gap-x-option-columns"
                 style={{ "--option-grid": tracks.join(" ") } as CSSProperties}
               >
                 {(extras.length > 0 || readout) && (

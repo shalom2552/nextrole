@@ -28,7 +28,7 @@ Traps in the api, the database, shared code and tooling, and why code there that
 - SQL on custom values reads each row's `jsonb_typeof`, not the field: an undo can leave either shape.
 - An undo can restore a custom option id the list no longer has: `readCustomOptions` and `isFilled` skip it.
 - `holdsRecord` looks each held id up by index: `?| ARRAY(every record id)` cost rows times records (1.5 s per type at 50,000, as of 2026-11-28). `id::text = held` keeps `?|`'s exact match.
-- The filled count (`filled` in `custom-fields/store.ts`) sets `jit = off`: the planner guesses 100 elements per value, and JIT compiling took longer than the count (as of 2026-11-28).
+- The pool sets `jit = off` (`apps/api/src/db/database.ts`): the planner guesses 100 elements per jsonb value, and JIT compiling took longer than the reads (as of 2026-11-30).
 - Postgres checks a unique index row by row in one UPDATE, so undo writes such a table a row at a time (`writeRows`).
 - The journal trigger costs batch size times change size, so undo shrinks its batch as a change grows (`rowsPerWrite`).
 - An option move sees only plain unique column sets: a partial or expression unique index breaks it (`uniqueKeys`).

@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Command as CommandPrimitive } from "cmdk";
 import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
-import { type ComponentProps, createContext, type ReactNode, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../../api/client";
@@ -120,7 +120,9 @@ export function MenuScroller({ className, children }: { className?: string; chil
   );
 }
 
-export const bleed = "[--bleed:var(--picker-x,var(--spacing-menu-pad))] -mx-(--bleed) px-(--bleed)";
+export const bleedVar = "[--bleed:var(--picker-x,var(--spacing-menu-pad))]";
+
+export const bleed = cn(bleedVar, "-mx-(--bleed) px-(--bleed)");
 
 export const sheetRules = "**:data-[slot=menu-rule]:-mx-display-x";
 
@@ -164,11 +166,42 @@ export function PickerMore({ touch, loading, onMore }: { touch: boolean; loading
   );
 }
 
+interface PickerChoiceItemProps {
+  value: string;
+  checked?: boolean | undefined;
+  box?: boolean;
+  keywords?: string[];
+  lead?: ReactNode;
+  name?: string;
+  touch: boolean;
+  className?: string;
+  onSelect: () => void;
+  children?: ReactNode;
+}
+
+export function PickerChoiceItem({ value, checked, box = false, keywords, lead, name, touch, className, onSelect, children }: PickerChoiceItemProps) {
+  return (
+    <CommandItem
+      value={value}
+      keywords={keywords}
+      data-checked={!box && checked}
+      aria-checked={checked}
+      onSelect={onSelect}
+      className={cn(pickerItem(touch), className)}
+    >
+      {box && <PickerCheckBox checked={checked === true} />}
+      {lead}
+      {name !== undefined && <PickerItemName name={name} />}
+      {children}
+    </CommandItem>
+  );
+}
+
 export function PickerNoneItem({ touch, checked, onSelect }: { touch: boolean; checked: boolean; onSelect: () => void }) {
   return (
-    <CommandItem value={pickerValues.none} data-checked={checked} onSelect={onSelect} className={pickerItem(touch)}>
+    <PickerChoiceItem value={pickerValues.none} checked={checked} touch={touch} onSelect={onSelect}>
       <span className="min-w-0 truncate text-faint">{copy.common.none}</span>
-    </CommandItem>
+    </PickerChoiceItem>
   );
 }
 
@@ -188,23 +221,64 @@ export function PickerCreateItem({ label, touch, disabled, onSelect }: PickerCre
   );
 }
 
+const InMenu = createContext(false);
+
+const menuItems = "[role=menuitem], [role=menuitemradio]";
+
+function moveInMenu(event: KeyboardEvent<HTMLDivElement>) {
+  const items = [...event.currentTarget.querySelectorAll<HTMLElement>(menuItems)];
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  const last = items.length - 1;
+  const steps: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at < 0 ? last : at - 1, Home: 0, End: last };
+  const next = steps[event.key];
+  if (next === undefined || items.length === 0) return;
+  event.preventDefault();
+  items[(next + items.length) % items.length]?.focus();
+}
+
+export function MenuRows({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="menu" aria-label={label} onKeyDown={moveInMenu} className="flex min-h-0 flex-col">
+      <InMenu.Provider value>{children}</InMenu.Provider>
+    </div>
+  );
+}
+
+export function menuRow(touch: boolean): string {
+  return cn(pickerRow(touch), "shrink-0");
+}
+
+export const menuHeading = "px-picker-item-x pt-picker-item-y text-menu-note text-faint";
+
+export function MenuRowIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return <Icon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />;
+}
+
 interface PickerActionProps {
   label: string;
   icon: LucideIcon;
   touch: boolean;
   disabled?: boolean;
   destructive?: boolean;
+  note?: string | undefined;
   className?: string;
   onSelect: (pressed: HTMLButtonElement) => unknown;
 }
 
-export function PickerAction({ label, icon: Icon, touch, disabled = false, destructive = false, className, onSelect }: PickerActionProps) {
+export function PickerAction({ label, icon, touch, disabled = false, destructive = false, note, className, onSelect }: PickerActionProps) {
   const running = useRef(false);
+  const inMenu = useContext(InMenu);
+  const labelId = useId();
+  const noteId = useId();
+  const dim = disabled && "opacity-disabled";
   return (
     <button
       type="button"
+      role={inMenu ? "menuitem" : undefined}
       data-slot="picker-action"
       aria-disabled={disabled || undefined}
+      aria-labelledby={note ? labelId : undefined}
+      aria-describedby={note ? noteId : undefined}
       onClick={(event) => {
         if (disabled || running.current) return;
         const ran = onSelect(event.currentTarget);
@@ -215,21 +289,29 @@ export function PickerAction({ label, icon: Icon, touch, disabled = false, destr
         };
         ran.then(release, release);
       }}
-      className={cn(
-        pickerRow(touch),
-        "shrink-0 aria-disabled:cursor-default aria-disabled:opacity-disabled aria-disabled:hover:bg-transparent",
-        destructive && "text-destructive",
-        className,
-      )}
+      className={cn(menuRow(touch), "aria-disabled:cursor-default aria-disabled:hover:bg-transparent", destructive && "text-destructive", className)}
     >
-      <Icon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
-      <span className="min-w-0 truncate">{label}</span>
+      <span className={cn("flex shrink-0", dim)}>
+        <MenuRowIcon icon={icon} />
+      </span>
+      {note ? (
+        <span className="flex min-w-0 flex-col">
+          <span id={labelId} className={cn("min-w-0 truncate", dim)}>
+            {label}
+          </span>
+          <span id={noteId} className="text-menu-note text-faint">
+            {note}
+          </span>
+        </span>
+      ) : (
+        <span className={cn("min-w-0 truncate", dim)}>{label}</span>
+      )}
     </button>
   );
 }
 
 export function MenuRule() {
-  return <div data-slot="menu-rule" className="-mx-menu-pad my-menu-pad h-px shrink-0 bg-border" />;
+  return <hr data-slot="menu-rule" className="-mx-menu-pad my-menu-pad h-px shrink-0 border-0 bg-border" />;
 }
 
 export function PickerFooterAction(props: PickerActionProps) {

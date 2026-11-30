@@ -4,7 +4,8 @@ import { eq, sql } from "drizzle-orm";
 import { applicationStageHistory, applications, organizations, settings, stages as stageTable } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { stageHistories } from "./applied.js";
-import { createTestApp, optionNamed, type TestApp, whileHeld } from "../test-app.js";
+import { countStatements, createTestApp, optionNamed, type TestApp, whileHeld } from "../test-app.js";
+import { entryGone } from "./store.js";
 
 let testApp: TestApp;
 let stages: Option[];
@@ -409,7 +410,10 @@ test("an entry of another Application, or one gone, is not found", async () => {
   if (!entry) throw new Error("no entry");
   const response = await request("PATCH", `/api/entities/applications/${one.id}/stage-history/${entry.id}`, { stageId: stage("Applied") });
   expect(response.statusCode).toBe(404);
-  expect((await request("DELETE", `/api/entities/applications/${one.id}/stage-history/not-an-id`)).statusCode).toBe(404);
+  expect(response.json()).toEqual({ message: entryGone });
+  const notAnId = await request("DELETE", `/api/entities/applications/${one.id}/stage-history/not-an-id`);
+  expect(notAnId.statusCode).toBe(404);
+  expect(notAnId.json()).toEqual({ message: entryGone });
 });
 
 test("an entry write waits for a Stage save that holds the Stages, instead of deadlocking with it", async () => {
@@ -520,4 +524,10 @@ test("the shared history read names each Stage once, however many entries hold i
   expect(entries.get(first.id)).toHaveLength(4);
   const ids = named.map((option) => option.id);
   expect(ids.toSorted()).toEqual([stage("Wishlist"), stage("Applied")].toSorted());
+});
+
+test("reading the history checks the Application with one statement, not a whole record read", async () => {
+  const { id } = await application("Applied");
+
+  expect(await countStatements(() => request("GET", `/api/entities/applications/${id}/stage-history`))).toBe(2);
 });

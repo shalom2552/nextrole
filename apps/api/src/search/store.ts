@@ -1,4 +1,4 @@
-import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, resolveEntityType } from "@nextrole/shared";
+import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, type RecordHit, resolveEntityType } from "@nextrole/shared";
 import { and, ilike, or, type SQL, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { kindPart } from "../entities/kinds.js";
@@ -10,11 +10,6 @@ import { type ListsContext, optionSource } from "../option-lists/parts.js";
 export const defaultLimit = 20;
 export const maxLimit = 50;
 
-interface SearchHit {
-  type: string;
-  record: EntityRecord;
-}
-
 interface SearchQuery {
   term: string;
   types: readonly string[];
@@ -24,10 +19,10 @@ interface SearchQuery {
 
 export interface SearchStore {
   types: readonly string[];
-  search: (db: JournalDb, query: SearchQuery) => Promise<SearchHit[]>;
+  search: (db: JournalDb, query: SearchQuery) => Promise<RecordHit[]>;
 }
 
-export interface EntityPart {
+interface EntityPart {
   registration: EntityRegistration;
   store: EntityStore;
 }

@@ -1,13 +1,13 @@
 import { copy, list as listOf, type Option, type OptionListDefinition, optionGroups } from "@nextrole/shared";
 import { SlidersHorizontalIcon } from "lucide-react";
 import { type ReactElement, useState } from "react";
-import { CommandGroup, CommandItem } from "@/components/ui/command";
+import { CommandGroup } from "@/components/ui/command";
 import { showErrorToast } from "../undo/undo";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import {
   matchesName,
-  PickerCheckBox,
+  PickerChoiceItem,
   PickerCommand,
   PickerCreateItem,
   PickerEmpty,
@@ -15,11 +15,9 @@ import {
   PickerRetry,
   PickerFooterAction,
   pickerGroup,
-  PickerItemName,
   PickerList,
   PickerLoading,
   PickerNoneItem,
-  pickerItem,
 } from "../components/picker/PickerMenu";
 import { PickerSurface, usePickerSheet } from "../components/picker/PickerSurface";
 import { PickerTrigger } from "../components/picker/PickerTrigger";
@@ -145,7 +143,6 @@ function PickerMenu(props: PickerMenuProps) {
   const addOption = useAddOption(definition);
   const stack = useDialogStack();
   const [search, setSearch] = useState("");
-  const item = pickerItem(touch);
 
   const selected = props.multiple ? props.value : props.value ? [props.value] : [];
   const typed = search.trim();
@@ -158,19 +155,17 @@ function PickerMenu(props: PickerMenuProps) {
   const optionItem = (option: Option) => {
     const hex = hexOf(option.color);
     return (
-    <CommandItem
-      key={option.id}
-      value={option.id}
-      keywords={[option.name]}
-      data-checked={!props.multiple && selected.includes(option.id)}
-      aria-checked={props.multiple ? selected.includes(option.id) : undefined}
-      onSelect={() => choose(option.id)}
-      className={item}
-    >
-      {props.multiple && <PickerCheckBox checked={selected.includes(option.id)} />}
-      {hex && <ColorDot hex={hex} className="size-option-dot" />}
-      <PickerItemName name={option.name} />
-    </CommandItem>
+      <PickerChoiceItem
+        key={option.id}
+        value={option.id}
+        keywords={[option.name]}
+        checked={selected.includes(option.id)}
+        box={props.multiple}
+        lead={hex && <ColorDot hex={hex} className="size-option-dot" />}
+        name={option.name}
+        touch={touch}
+        onSelect={() => choose(option.id)}
+      />
     );
   };
 

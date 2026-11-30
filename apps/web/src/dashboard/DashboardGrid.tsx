@@ -63,7 +63,7 @@ export function DashboardGrid({ preset, widgets, editing, onEdit }: DashboardGri
       <div
         data-slot="dashboard-grid"
         style={columns}
-        className="grid grid-cols-1 items-start gap-card p-edge @dashboard-two/main:grid-cols-(--dashboard-two) @dashboard-three/main:grid-cols-(--dashboard-three)"
+        className="grid grid-cols-1 gap-card p-edge @dashboard-two/main:grid-cols-(--dashboard-two) @dashboard-three/main:grid-cols-(--dashboard-three)"
       >
         {widgets.map((shownWidget, index) => (
           <WidgetCell

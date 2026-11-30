@@ -13,7 +13,7 @@ export interface WaitingRow {
   followUp: FollowUp | null;
 }
 
-export interface DueRow extends WaitingRow {
+interface DueRow extends WaitingRow {
   followUp: FollowUp;
 }
 

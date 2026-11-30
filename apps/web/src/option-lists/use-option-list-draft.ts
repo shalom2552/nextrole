@@ -24,7 +24,7 @@ function toSave(options: readonly Option[], deleted: string[] = [], replacements
   return cleared.length > 0 ? { options: kept, deleted, replacements, cleared } : { options: kept, deleted, replacements };
 }
 
-export type RemoveOutcome = "deleted" | "asked" | "failed";
+type RemoveOutcome = "deleted" | "asked" | "failed";
 
 interface DraftOptions extends OptionListRead {
   onError?: (message: string) => void;

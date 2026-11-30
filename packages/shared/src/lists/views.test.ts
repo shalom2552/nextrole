@@ -7,7 +7,7 @@ import { asSaved, parseViewDraft, parseViewPatch, readStoredState, viewNameLimit
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 const fullState = {
-  search: "acme",
+  search: "",
   filters: [
     { field: "kind", type: "options", ids: [uuid(1)] },
     { field: uuid(9), type: "number", op: "between", from: 5, to: null },
@@ -35,14 +35,11 @@ test("a name typed in either Unicode form reads as one name", () => {
   expect(parseViewDraft({ entityType: "contacts", name: decomposed, state: {} })).toMatchObject({ ok: true, value: { name: composed } });
 });
 
-test("a view stores its search without the spaces at its ends, and keeps those between words", () => {
-  expect(parseViewPatch({ state: { ...fullState, search: "  acme  corp " } }, organizationType)).toEqual({
-    ok: true,
-    value: { state: { ...fullState, search: "acme  corp" } },
-  });
-  expect(asSaved({ ...defaultListState(contactType), search: "   " }).search).toBe("");
+test("a view never stores a search, and an older view's stored search reads as none", () => {
+  expect(parseViewPatch({ state: { ...fullState, search: "acme" } }, organizationType)).toEqual({ ok: true, value: { state: fullState } });
   const plain = defaultListState(contactType);
   expect(asSaved(plain)).toBe(plain);
+  expect(readStoredState({ ...fullState, search: "acme" }, organizationType)).toEqual(fullState);
 });
 
 test("a state over a limit is refused at the state", () => {

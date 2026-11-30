@@ -2,6 +2,7 @@ import { copy } from "@nextrole/shared";
 import { TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../api/client";
 import { type LoadingQuery, loadFailure } from "../api/query-client";
@@ -20,6 +21,12 @@ export function Loaded<T>({ query, title, loading, inline, className, children }
   const failure = loadFailure(query);
   if (failure) return <LoadError title={title} error={failure} onRetry={() => void query.refetch()} inline={inline} className={className} />;
   return query.data === undefined ? loading : children(query.data);
+}
+
+const blockSizes = { row: "h-loading-row w-full", list: "h-loading-list", card: "h-loading-card" };
+
+export function LoadingBlock({ size, className }: { size: keyof typeof blockSizes; className?: string }) {
+  return <Skeleton role="status" aria-label={copy.common.loadingLabel} className={cn(blockSizes[size], className)} />;
 }
 
 interface LoadErrorProps {

@@ -1,4 +1,4 @@
-import { copy, type FieldErrors } from "@nextrole/shared";
+import { copy, type FieldErrors, type FieldsResult, type ParseResult } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import { busyErrors, pgErrorCode, pgErrorConstraint } from "./db/errors.js";
 
@@ -10,6 +10,11 @@ export class Refusal extends Error {
   ) {
     super(message);
   }
+}
+
+export function accepted<T>(parsed: ParseResult<T> | FieldsResult<T>): T {
+  if (parsed.ok) return parsed.value;
+  throw new Refusal(400, parsed.message, "errors" in parsed ? parsed.errors : undefined);
 }
 
 export type Violations = Readonly<Record<string, string | Refusal>>;

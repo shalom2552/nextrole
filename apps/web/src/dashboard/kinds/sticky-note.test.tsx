@@ -262,6 +262,18 @@ test("Color in the gear opens the swatches and a pick is one write of the Note's
   expect(api.writes.filter((write) => write.url.startsWith("/api/dashboard"))).toEqual([]);
 });
 
+test("Back from the Color view puts the focus back on the Color row that opened it", async () => {
+  await openDashboard([sticky(1, { note: salary.id })]);
+  const menu = await openGear("Salary research");
+  const colorRow = () => within(menu).getByRole("button", { name: new RegExp(`${copy.records.notes.color}.*${copy.optionLists.colors.none}`) });
+  fireEvent.click(colorRow());
+  await within(menu).findByRole("radiogroup");
+
+  fireEvent.click(within(menu).getByRole("button", { name: copy.common.back }));
+
+  await waitFor(() => expect(document.activeElement).toBe(colorRow()));
+});
+
 test("with no Note chosen the gear offers no Color", async () => {
   await openDashboard([sticky(1, { note: null })]);
   const menu = await openGear(words.title);

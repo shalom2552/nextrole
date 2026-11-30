@@ -28,6 +28,11 @@ import { hasValue, isFilled, type KnownIds, storedValue, withValue, without } fr
 
 type Row = typeof table.$inferSelect;
 
+interface Stored {
+  rows: { id: string; title: string; value: unknown }[];
+  from: ConvertOption[];
+}
+
 export class CustomFieldGone extends Refusal {
   constructor() {
     super(404, copy.server.fields.goneError);
@@ -59,26 +64,20 @@ export interface CustomFieldStore {
     draft: CustomFieldDraft<List>,
     listRef: (list: List) => Promise<OptionListRef>,
   ) => Promise<CustomFieldDefinition>;
-  update: (tx: JournalTx, next: CustomFieldDefinition) => Promise<CustomFieldDefinition>;
   losses: (
     db: JournalReader,
     current: CustomFieldDefinition,
     next: CustomFieldDefinition<ListChoice>,
     timeZone: string,
   ) => Promise<CustomFieldLoss[]>;
-  seedNames: (
-    db: JournalReader,
-    current: CustomFieldDefinition,
-    next: CustomFieldDefinition<ListChoice> & { kind: "list" },
-    timeZone: string,
-  ) => Promise<string[]>;
-  convert: (
+  update: (
     tx: JournalTx,
     current: CustomFieldDefinition,
-    next: CustomFieldDefinition,
+    next: CustomFieldDefinition<ListChoice>,
     timeZone: string,
     expected: readonly ExpectedLoss[],
-  ) => Promise<void>;
+    listRef: (list: ListChoice, seed: () => Promise<string[]>) => Promise<OptionListRef>,
+  ) => Promise<CustomFieldDefinition>;
   reorder: (tx: JournalTx, entityType: EntitySlug, ids: readonly string[]) => Promise<CustomFieldDefinition[]>;
   remove: (tx: JournalTx, id: string) => Promise<void>;
 }
@@ -156,42 +155,33 @@ export function createCustomFieldStore(
     return { options: sql`SELECT ${options.id}::text FROM ${options} WHERE ${scope ?? sql`true`}` };
   }
 
-  async function stored(db: JournalReader, current: CustomFieldDefinition) {
+  async function stored(db: JournalReader, current: CustomFieldDefinition): Promise<Stored> {
     const owner = registration(current.entityType);
     const records = owner.table;
     const title = owner.title();
-    return (await db
+    const rows = (await db
       .select({ id: records.id, title, value: storedValue(current.id) })
       .from(records)
       .where(hasValue(current.id))
-      .orderBy(asc(title), asc(records.id))) as { id: string; title: string; value: unknown }[];
+      .orderBy(asc(title), asc(records.id))) as Stored["rows"];
+    return { rows, from: await optionsOf(db, current) };
   }
 
-  async function seedNames(
-    db: JournalReader,
-    current: CustomFieldDefinition,
-    next: CustomFieldDefinition<ListChoice> & { kind: "list" },
-    timeZone: string,
-  ) {
-    const rows = await stored(db, current);
-    return seedOptionNames(
+  const seedNames = ({ rows, from }: Stored, current: CustomFieldDefinition, several: boolean, timeZone: string) =>
+    seedOptionNames(
       rows.map((row) => row.value),
       current,
-      next.several,
-      { from: await optionsOf(db, current), timeZone },
+      several,
+      { from, timeZone },
     );
-  }
 
-  async function plan(db: JournalReader, current: CustomFieldDefinition, next: CustomFieldDefinition<ListChoice>, timeZone: string) {
-    if (sameSettings(current, next)) return [];
-    const rows = await stored(db, current);
-    const from = await optionsOf(db, current);
+  async function plan(db: JournalReader, read: Stored, current: CustomFieldDefinition, next: CustomFieldDefinition<ListChoice>, timeZone: string) {
     const to =
       next.kind === "list" && isNewList(next.list)
-        ? (await seedNames(db, current, next, timeZone)).map((name, index) => ({ id: `new:${index}`, name }))
+        ? seedNames(read, current, next.several, timeZone).map((name, index) => ({ id: `new:${index}`, name }))
         : await optionsOf(db, next);
-    const context = { from, to, timeZone };
-    return rows.map(({ id, title, value }) => ({ id, title, stored: value, ...convertValue(value, current, next, context) }));
+    const context = { from: read.from, to, timeZone };
+    return read.rows.map(({ id, title, value }) => ({ id, title, stored: value, ...convertValue(value, current, next, context) }));
   }
 
   const list = (db: JournalReader, entityType?: EntitySlug) => readDefinitions(db, entityType);
@@ -217,10 +207,7 @@ export function createCustomFieldStore(
       const counts = fields.map(
         (field, index) => sql`count(*) FILTER (WHERE ${isFilled(owner, field.id, knownIds(field))})::int AS ${sql.identifier(`f${index}`)}`,
       );
-      const result = await db.transaction(async (tx) => {
-        await tx.execute(sql`SET LOCAL jit = off`);
-        return tx.execute(sql`SELECT ${sql.join(counts, sql`, `)} FROM ${recordTable(entityType)} AS ${owner}`);
-      });
+      const result = await db.execute(sql`SELECT ${sql.join(counts, sql`, `)} FROM ${recordTable(entityType)} AS ${owner}`);
       const row = result.rows[0] as Record<string, number>;
       return Object.fromEntries(fields.map((field, index) => [field.id, row[`f${index}`] ?? 0]));
     },
@@ -237,28 +224,34 @@ export function createCustomFieldStore(
       return toDefinition(row as Row);
     },
 
-    async update(tx, next) {
-      await updateChanged(tx, table, next.id, toRow(next));
-      const found = await get(tx, next.id);
-      if (!found) throw new CustomFieldGone();
-      return found;
-    },
-
-    seedNames,
-
     async losses(db, current, next, timeZone) {
-      return (await plan(db, current, next, timeZone)).flatMap(({ id, title, lost }) => (lost === null ? [] : [{ id, title, value: lost }]));
+      if (sameSettings(current, next)) return [];
+      return (await plan(db, await stored(db, current), current, next, timeZone)).flatMap(({ id, title, lost }) =>
+        lost === null ? [] : [{ id, title, value: lost }],
+      );
     },
 
-    async convert(tx, current, next, timeZone, expected) {
-      const target = recordTable(current.entityType);
-      const planned = await plan(tx, current, next, timeZone);
+    async update(tx, current, value, timeZone, expected, listRef) {
+      const converts = !sameSettings(current, value);
+      const read = converts ? await stored(tx, current) : { rows: [], from: [] };
+      const next: CustomFieldDefinition =
+        value.kind === "list" ? { ...value, list: await listRef(value.list, async () => seedNames(read, current, value.several, timeZone)) } : value;
+      await updateChanged(tx, table, next.id, toRow(next));
+      const updated = await get(tx, next.id);
+      if (!updated) throw new CustomFieldGone();
+      const planned = converts ? await plan(tx, read, current, next, timeZone) : [];
       const lost = planned.flatMap(({ id, lost }) => (lost === null ? [] : [{ id, value: lost }]));
       if (!sameLosses(lost, expected)) throw new LossesChanged(lost.length);
-      for (const { id, stored, value } of planned.toSorted((a, b) => compareKeys(a.id, b.id))) {
-        if (JSON.stringify(value) === JSON.stringify(stored)) continue;
-        await tx.execute(sql`UPDATE ${target} SET custom = ${value === null ? without(current.id) : withValue(current.id, value)} WHERE id = ${id}`);
-      }
+      const changed = planned.filter(({ stored, value }) => JSON.stringify(value) !== JSON.stringify(stored));
+      if (changed.length === 0) return updated;
+      const target = recordTable(current.entityType);
+      const want = JSON.stringify(Object.fromEntries(changed.map(({ id, value }) => [id, value])));
+      await tx.execute(
+        sql`UPDATE ${target} SET custom = CASE WHEN want.next = 'null'::jsonb THEN ${without(current.id)} ELSE ${withValue(current.id, sql`want.next`)} END
+            FROM jsonb_each(${want}::jsonb) AS want(record, next)
+            WHERE ${target}.id = want.record::uuid AND ${inIdOrder(target, sql`id IN (SELECT jsonb_object_keys(${want}::jsonb)::uuid)`)}`,
+      );
+      return updated;
     },
 
     async reorder(tx, entityType, ids) {

@@ -47,7 +47,7 @@ test("with Details beside the page, a New Note has Color under its title, the Re
   expect(header().color.textContent).toBe(copy.optionLists.colors.none);
   const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
   expect(within(details).getByRole("link", { name: copy.terms.field.title.many })).toBeDefined();
-  expect(within(details).getByText(copy.common.components.record.noFields)).toBeDefined();
+  expect(within(details).getByText(copy.common.components.record.empty(copy.terms.field))).toBeDefined();
 
   await pickDay();
   header();
@@ -65,7 +65,7 @@ test("on a phone a Note shows Details with its Fields link and No fields, Color 
   header();
   const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
   expect(within(details).getByRole("link", { name: copy.terms.field.title.many })).toBeDefined();
-  expect(within(details).getByText(copy.common.components.record.noFields)).toBeDefined();
+  expect(within(details).getByText(copy.common.components.record.empty(copy.terms.field))).toBeDefined();
 });
 
 test("on a phone a New Note shows Color under its title, the Reminder card, and Details with No fields and the Fields link, as its record page", async () => {
@@ -74,7 +74,7 @@ test("on a phone a New Note shows Color under its title, the Reminder card, and 
   header();
   const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
   expect(within(details).getByRole("link", { name: copy.terms.field.title.many })).toBeDefined();
-  expect(within(details).getByText(copy.common.components.record.noFields)).toBeDefined();
+  expect(within(details).getByText(copy.common.components.record.empty(copy.terms.field))).toBeDefined();
 });
 
 test("Save on New Note sends the title, the day and time, and the text with its @ mention in one write", async () => {
@@ -109,11 +109,11 @@ test("a Note's page has Pin and Unpin in its actions menu, each one write with a
   serve({ records: { contacts: [], organizations: [], applications: [], interactions: [], notes: [idea] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
   await openAddress(`/notes/${idea.id}`);
   const more = await screen.findByRole("button", { name: copy.common.moreActions });
-  fireEvent.pointerDown(more, { button: 0, ctrlKey: false });
+  fireEvent.click(more);
   fireEvent.click(await screen.findByRole("menuitem", { name: words.pin.pin }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${idea.id}`, body: { pinned: true } }));
   expect(await screen.findByText(words.pin.done("Ideas"))).toBeDefined();
-  fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(screen.getByRole("button", { name: copy.common.moreActions }));
   fireEvent.click(await screen.findByRole("menuitem", { name: words.pin.unpin }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${idea.id}`, body: { pinned: false } }));
   expect(screen.queryByRole("checkbox", { name: words.pinned })).toBeNull();

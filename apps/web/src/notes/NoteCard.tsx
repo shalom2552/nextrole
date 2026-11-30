@@ -7,7 +7,9 @@ import { type Action, MoreMenu } from "../components/Actions";
 import { cardFrame } from "../components/card-frame";
 import { IconMark } from "../components/IconMark";
 import { RowActionButton, type RowWrite, useRowWrite } from "../components/RowActions";
+import { fetchEntityReferences } from "../entities/api";
 import { recordPath } from "../entities/paths";
+import { useDeleteConfirm } from "../entities/use-delete-confirm";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { notePreview, whenLine } from "./note-cards";
 import type { ChooseColor } from "./note-color";
@@ -45,11 +47,21 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
   const line = whenLine(record.values, today, now);
   const open = markableNote(record);
   const pinned = isPinned(record.values);
+  const remove = useDeleteConfirm({
+    references: () => fetchEntityReferences(noteType, record.id),
+    alwaysAsk: false,
+    count: 1,
+    subject: record.id,
+    title: copy.records.delete.confirmTitle(title),
+    confirmLabel: copy.common.delete,
+    failed: copy.records.delete.error(title),
+    deleteNow: () => actions.remove(record, write),
+  });
   const menu: Action[] = [
     { label: pinned ? words.pin.unpin : words.pin.pin, icon: pinned ? PinOffIcon : PinIcon, afterClose: () => actions.pin(record, write) },
     { label: words.color, icon: PaletteIcon, afterClose: (opener) => actions.chooseColor(record, write, opener) },
     ...(line?.tone === "done" ? [{ label: words.markNotDone.label, icon: RotateCcwIcon, afterClose: () => actions.reopen(record, write) }] : []),
-    { label: copy.records.delete.action(noteType.labels), icon: Trash2Icon, variant: "destructive", afterClose: () => actions.remove(record, write) },
+    { label: copy.records.delete.action(noteType.labels), icon: Trash2Icon, variant: "destructive", disabled: remove.checking, afterClose: remove.start },
   ];
   return (
     <li
@@ -93,6 +105,7 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
           <MoreMenu actions={menu} look="ghost" label={words.more(title)} trigger={{ "data-row-action": "more" }} />
         </div>
       </div>
+      {remove.dialog}
     </li>
   );
 });

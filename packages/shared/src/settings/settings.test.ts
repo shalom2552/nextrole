@@ -172,3 +172,12 @@ test("each palette list outside its own section has a Color setting, off by defa
   for (const slug of ["palette", "stages", "0190a1b2-0000-7000-8000-0000000000ff"]) expect(optionListColorKey(slug)).toBeUndefined();
   expect(optionLists.map((list) => optionListColorKey(list.slug)).filter(Boolean)).toEqual(Object.keys(optionListColorSettings));
 });
+
+test("every setting that can follow the system lists System last", () => {
+  const following = Object.values(settingDefinitions).flatMap((definition) =>
+    definition.kind === "select" && definition.options.some((option) => option.value === "system") ? [definition.options.map((option) => option.value)] : [],
+  );
+
+  expect(following.length).toBeGreaterThanOrEqual(2);
+  for (const values of following) expect(values.at(-1)).toBe("system");
+});

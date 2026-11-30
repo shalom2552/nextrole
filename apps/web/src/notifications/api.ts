@@ -19,7 +19,7 @@ export function useUnreadNotifications() {
 
 type Flags = { read: boolean; dismissed?: never } | { dismissed: boolean; read?: never };
 
-export type NotificationStateChange = Flags & ({ items: readonly NotificationRef[]; all?: never; undo?: boolean } | { all: true; items?: never; undo?: never });
+type NotificationStateChange = Flags & ({ items: readonly NotificationRef[]; all?: never; undo?: boolean } | { all: true; items?: never; undo?: never });
 
 const words = copy.app.notifications;
 

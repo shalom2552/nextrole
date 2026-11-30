@@ -1,4 +1,4 @@
-import { type EntityType, linkableTypeOf, linkableTypes, copy } from "@nextrole/shared";
+import { type EntityType, linkableTypeOf, linkableTypes, copy, type RecordHit } from "@nextrole/shared";
 import type { MentionNodeAttrs } from "@tiptap/extension-mention";
 import type { SuggestionOptions, SuggestionPositionData, SuggestionProps } from "@tiptap/suggestion";
 import { ReactRenderer } from "@tiptap/react";
@@ -6,10 +6,10 @@ import { type Ref, useImperativeHandle, useState } from "react";
 import { Command, CommandList } from "@/components/ui/command";
 import { useBelow } from "../../hooks/use-below";
 import { useRecordIdentity } from "../../entities/use-record-identity";
-import { type RecordHit, useRecordSearch } from "../../search/api";
+import { useRecordSearch } from "../../search/api";
 import { HitRow, hitValue } from "../../search/HitRow";
 import { loadFailure } from "../../api/query-client";
-import { PickerError, pickerItem } from "../picker/PickerMenu";
+import { PickerError } from "../picker/PickerMenu";
 import { pageGutter } from "../page-gutter";
 
 
@@ -73,7 +73,7 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
       {failure && <PickerError error={failure} fallback={copy.common.components.relationPicker.searchError} />}
       <CommandList className="max-h-picker-list scroll-py-0">
         {hits.map((hit) => (
-          <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} className={pickerItem(touch)} onSelect={() => pick(hit)} />
+          <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} touch={touch} onSelect={() => pick(hit)} />
         ))}
       </CommandList>
     </Command>

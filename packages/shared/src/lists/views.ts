@@ -47,8 +47,7 @@ function readBody(input: unknown, keys: readonly string[]): FieldsResult<Record<
 }
 
 export function asSaved(state: ListState): ListState {
-  const search = state.search.trim();
-  return search === state.search ? state : { ...state, search };
+  return state.search === "" ? state : { ...state, search: "" };
 }
 
 export function parseViewPatch(input: unknown, type: EntityType): FieldsResult<SavedViewPatch> {
@@ -84,7 +83,7 @@ export function readStoredState(input: unknown, type: EntityType): ListState {
   const state: Record<string, unknown> = { ...defaultListState(type) };
   if (!isRecord(input)) return state as unknown as ListState;
   for (const key of listStateKeys) {
-    if (!Object.hasOwn(input, key)) continue;
+    if (key === "search" || !Object.hasOwn(input, key)) continue;
     const read = readListSetting(key, input[key]);
     if (read.ok) state[key] = read.value;
   }

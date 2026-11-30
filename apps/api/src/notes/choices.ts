@@ -1,24 +1,22 @@
 import {
   cleanText,
-  type EntitySlug,
   type NoteChoice,
   type NoteChoices,
   noteChoicesMax,
   noteChoicesShown,
   notePreviewLength,
   notePreviewOf,
-  noteType,
   readNoteColor,
-  readReminder,
   type ReminderState,
 } from "@nextrole/shared";
 import { desc, ilike, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
-import { type EntityRegistration, registrationOf } from "../entities/registration.js";
+import type { EntityRegistration } from "../entities/registration.js";
 import { queryOf, readLimit } from "../query.js";
 import { likePattern } from "../search/store.js";
+import { noteReminder } from "./reminders.js";
 
 interface ChoicesParams {
   search?: string;
@@ -28,10 +26,9 @@ interface ChoicesParams {
 const readAhead = notePreviewLength * 2;
 
 export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistration[]) {
-  const notes = registrationOf(registrations, noteType.slug as EntitySlug).table;
+  const { notes, columns, read } = noteReminder(registrations);
   const title = notes.title as PgColumn;
   const text = notes.bodyText as PgColumn;
-  const reminderAt = notes.reminderAt as PgColumn;
 
   return async (app: FastifyInstance) => {
     app.get<{ Querystring: ChoicesParams }>("/api/notes/choices", { schema: queryOf("search", "limit") }, async (request): Promise<NoteChoices> => {
@@ -44,11 +41,7 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
           id: notes.id,
           title,
           text: sql<string | null>`left(${text}, ${readAhead})`,
-          at: reminderAt,
-          timed: notes.reminderTimed as PgColumn,
-          repeat: notes.reminderRepeat as PgColumn,
-          days: notes.reminderDays as PgColumn,
-          anchor: notes.reminderAnchor as PgColumn,
+          ...columns,
           state: notes.state as PgColumn,
           color: notes.color as PgColumn,
           total: sql<number>`count(*) over ()`.mapWith(Number),
@@ -63,7 +56,7 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
             id: row.id as string,
             title: row.title as string,
             preview: notePreviewOf(row.text ?? ""),
-            reminder: row.at instanceof Date ? readReminder({ at: row.at.toISOString(), timed: row.timed === true, repeat: row.repeat, days: row.days, anchor: row.anchor }) : null,
+            reminder: read(row),
             state: row.state as ReminderState,
             color: readNoteColor(row.color),
           }),

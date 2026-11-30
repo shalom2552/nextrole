@@ -14,11 +14,10 @@ import {
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { IconButton } from "../components/IconButton";
 import { InlineField } from "../components/InlineField";
-import { Loaded } from "../components/LoadError";
-import { RecordSection } from "../components/RecordLayout";
+import { Loaded, LoadingBlock } from "../components/LoadError";
+import { RecordSection, RecordSectionEmpty } from "../components/RecordLayout";
 import { RelationPicker } from "../components/RelationPicker";
 import { SettingRow } from "../components/SettingRow";
 import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
@@ -56,6 +55,7 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
   return (
     <RecordSection
       title={names.title.many}
+      count={rows.length || undefined}
       control={
         <RelationPicker
           types={[type]}
@@ -71,15 +71,17 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
         query={links}
         title={copy.common.loadError(names.title.many)}
         inline
-        loading={<Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />}
+        loading={<LoadingBlock size="row" />}
       >
         {() =>
-          rows.length > 0 && (
+          rows.length > 0 ? (
             <ul className="flex flex-col">
               {rows.map((row) => (
                 <LinkedRow key={row.id} type={type} row={row} detail={detail} trailing={trailing?.(row as LinkRowOf<Side>)} onEdit={() => setEditingId(row.id)} />
               ))}
             </ul>
+          ) : (
+            <RecordSectionEmpty>{copy.common.components.record.empty(names)}</RecordSectionEmpty>
           )
         }
       </Loaded>

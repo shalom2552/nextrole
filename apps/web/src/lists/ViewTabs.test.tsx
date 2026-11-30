@@ -291,7 +291,7 @@ test("Save as view on All makes a view and opens its name for editing, selected,
 test("Save as new view from a view's menu opens the new view's menu in its place", async () => {
   render(<Stateful initial={[remote, berlin]} current="v1" dirty />, { wrapper: WithQueries });
   fireEvent.click(tab("Remote roles"));
-  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("button", { name: copy.lists.views.saveAsNew }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("menuitem", { name: copy.lists.views.saveAsNew }));
 
   await waitFor(() => expect(within(screen.getByRole("dialog", { name: copy.lists.views.options })).getByRole("textbox", { name: copy.lists.views.name })).toHaveProperty("value", madeName));
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
@@ -345,7 +345,7 @@ test("a failed save says that the save failed, then why, and leaves Save to try 
 test("deleting the current view from its menu leaves focus on All", async () => {
   render(<Stateful initial={[remote, berlin]} current="v2" />, { wrapper: WithQueries });
   fireEvent.click(tab("Berlin"));
-  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("button", { name: copy.lists.views.delete }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("menuitem", { name: copy.lists.views.delete }));
 
   await waitFor(() => expect(screen.queryByRole("tab", { name: "Berlin" })).toBeNull());
   expect(screen.queryByRole("dialog")).toBeNull();

@@ -166,6 +166,7 @@ function measure() {
       if (a === b) continue;
       const actionRow = a.closest("[data-action-row]");
       if (actionRow && actionRow === b.closest("[data-action-row]")) continue;
+      if (a.closest("[data-slot=record-name]") && b.closest("[data-slot=record-name]")) continue;
       const rb = b.getBoundingClientRect();
       if (Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) < Math.min(ra.height, rb.height) * 0.5) continue;
       const p = nearestCommon(a, b);
@@ -222,7 +223,7 @@ function measure() {
     "[data-slot=page-nav-link]", "[data-slot=table-head]", "[data-slot=table-cell]", "[data-slot=stacked-row]", "[data-slot=card-row]",
     "[data-slot=option-row]", "[data-slot=kanban-head]", "[data-slot=kanban-card]", "[data-slot=card-header]",
   ].join(", ");
-  const MAY_WRAP = "[data-slot=record-properties], [data-slot$=-title]:not([data-slot=card-title]), [data-slot$=-description], [data-slot=command-item]";
+  const MAY_WRAP = "[data-slot=record-properties], [data-slot=record-name], [data-slot$=-title]:not([data-slot=card-title]), [data-slot$=-description], [data-slot=command-item]";
   const lineOwner = (n) => {
     let p = n.parentElement;
     while (p.parentElement && getComputedStyle(p).display === "inline") p = p.parentElement;
@@ -299,7 +300,7 @@ function measure() {
     }
   }
 
-  for (const name of document.querySelectorAll("[data-slot=record-name] :is([data-slot=line-input], [data-slot=record-name-text])")) {
+  for (const name of document.querySelectorAll("[data-slot=record-name] :is([data-slot=line-input], [data-slot=option-picker-trigger], [data-slot=record-name-text])")) {
     if (!visible(name) || name === document.activeElement) continue;
     const s = getComputedStyle(name);
     const lines = (name.clientHeight - Number.parseFloat(s.paddingTop) - Number.parseFloat(s.paddingBottom)) / Number.parseFloat(s.lineHeight);
@@ -514,7 +515,12 @@ async function walkMenu(page, { menu, select }, contrast) {
     await search.fill("");
   };
   if (select) await page.locator("[data-select=row]").filter({ visible: true }).first().click();
-  await page.getByRole("button", { name: new RegExp(`^${menu}`) }).filter({ visible: true }).first().click();
+  const trigger = page.getByRole("button", { name: new RegExp(`^${menu}`) }).filter({ visible: true });
+  if (select && !(await trigger.count())) {
+    await page.locator("[data-slot=bulk-bar]").getByRole("button", { name: "More Actions" }).click();
+    await page.locator("[role=dialog]").getByText(menu, { exact: true }).click();
+    await page.locator("[role=dialog]").getByText("More Actions").waitFor({ state: "detached" });
+  } else await trigger.first().click();
   await page.locator("[role=dialog]").first().waitFor();
   await check("main page");
   if (contrast) issues.push(...(await page.evaluate(measureContrast)));

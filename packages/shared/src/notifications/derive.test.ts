@@ -77,7 +77,7 @@ describe("Follow-Up due", () => {
 describe("when a Notification happened", () => {
   const dueAt = (at: string, timed: boolean) =>
     one(facts([subject({ type: "contacts", id: lena, name: "Lena Hartmann", state: "followUpDue", cause: { at, interaction: null }, followUp: { at, timed, note: null } })]));
-  const { when } = copy.app.notifications;
+  const { when } = copy.common;
 
   test("is the time for a moment today, and Today for a Follow-Up on a day with no time", () => {
     expect(notificationWhen(dueAt("2026-11-23T09:30:00.000Z", true), { today })).toBe(formatTime("2026-11-23T09:30:00.000Z"));

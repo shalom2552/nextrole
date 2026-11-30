@@ -8,12 +8,14 @@ import { useBackCloses } from "../history-layers";
 import { pageGutter } from "../page-gutter";
 import { useHeldHeight } from "../held-height";
 import { keepForToast, ResponsiveDialog, useDialogStack, useSheetTurn } from "../ResponsiveDialog";
-import { sheetRules, UncappedLists } from "./PickerMenu";
+import { InDialog } from "./in-dialog";
+import { bleedVar, sheetRules, UncappedLists } from "./PickerMenu";
 
 export function usePickerSheet() {
   const stack = useDialogStack();
+  const inDialog = useContext(InDialog);
   const touch = useBelow("md");
-  return { touch, sheet: touch && !stack };
+  return { touch, sheet: touch && !stack && !inDialog };
 }
 
 export type PickerOpener = { trigger: ReactElement; anchor?: never } | { anchor: HTMLElement; trigger?: never };
@@ -22,17 +24,18 @@ export interface PickerSurfaceBase {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  shortTitle?: string;
   slot: string;
   align?: "start" | "end";
   className?: string;
   hold?: boolean;
   form?: boolean;
-  afterClose?: () => void;
+  afterClose?: () => unknown;
   footer?: (inSheet: boolean) => ReactNode;
   children: (inSheet: boolean) => ReactNode;
 }
 
-export type PickerSurfaceProps = PickerSurfaceBase & PickerOpener;
+type PickerSurfaceProps = PickerSurfaceBase & PickerOpener;
 
 interface SheetPage {
   title: string;
@@ -56,7 +59,9 @@ interface SheetBodyProps {
   children: ReactNode;
 }
 
-const surfaceFoot = "flex shrink-0 items-center border-t px-dialog-x py-dialog-foot-y";
+const sheetPickerX = "[--picker-x:var(--spacing-display-x)]";
+
+const surfaceFoot = cn("flex shrink-0 items-center border-t px-(--bleed) py-dialog-foot-y", bleedVar);
 
 export function SheetBody({ slot, form = false, footer, children }: SheetBodyProps) {
   return (
@@ -65,18 +70,18 @@ export function SheetBody({ slot, form = false, footer, children }: SheetBodyPro
         data-slot={slot}
         className={cn(
           "flex min-h-0 flex-1 flex-col",
-          form ? "px-dialog-x py-dialog-y" : cn("px-display-x pt-menu-pad [--picker-x:var(--spacing-display-x)]", footer ? "pb-menu-pad" : "pb-dialog-y"),
+          form ? "px-dialog-x py-dialog-y" : cn("px-display-x pt-menu-pad", sheetPickerX, footer ? "pb-menu-pad" : "pb-dialog-y"),
           sheetRules,
         )}
       >
         <UncappedLists value>{children}</UncappedLists>
       </div>
-      {footer && <div className={surfaceFoot}>{footer}</div>}
+      {footer && <div className={cn(surfaceFoot, sheetPickerX)}>{footer}</div>}
     </>
   );
 }
 
-export function PickerSurface({ open, onOpenChange, title, trigger, anchor, slot, align = "start", className, hold = false, form = false, afterClose, footer, children }: PickerSurfaceProps) {
+export function PickerSurface({ open, onOpenChange, title, shortTitle, trigger, anchor, slot, align = "start", className, hold = false, form = false, afterClose, footer, children }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
@@ -91,7 +96,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, anchor, slot
       afterClose?.();
     };
     return (
-      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} trigger={trigger} slot={slot} form={form} afterClose={closed} footer={footer?.(true)}>
+      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} shortTitle={shortTitle} trigger={trigger} slot={slot} form={form} afterClose={closed} footer={footer?.(true)}>
         {children(true)}
       </PickerSheet>
     );
@@ -138,7 +143,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, anchor, slot
             event.preventDefault();
             anchor.focus();
           }
-          afterClose?.();
+          if (afterClose?.() === true) event.preventDefault();
         }}
         collisionPadding={pageGutter()}
         style={belowRoom(open ? (anchor ?? triggerRef.current) : null)}
@@ -172,9 +177,9 @@ function PickerSheetPages({ show, end, children }: Pick<SheetPages, "show" | "en
   return <SheetPagesContext.Provider value={pages}>{children}</SheetPagesContext.Provider>;
 }
 
-type PickerSheetProps = Pick<PickerSurfaceBase, "open" | "onOpenChange" | "title" | "slot" | "form" | "afterClose"> & { trigger: ReactElement | undefined; footer: ReactNode; children: ReactNode };
+type PickerSheetProps = Pick<PickerSurfaceBase, "open" | "onOpenChange" | "title" | "shortTitle" | "slot" | "form" | "afterClose"> & { trigger: ReactElement | undefined; footer: ReactNode; children: ReactNode };
 
-function PickerSheet({ open, onOpenChange, title, trigger, slot, form, afterClose, footer, children }: PickerSheetProps) {
+function PickerSheet({ open, onOpenChange, title, shortTitle, trigger, slot, form, afterClose, footer, children }: PickerSheetProps) {
   const [page, show] = useState<SheetPage | null>(null);
   const [end, setEnd] = useState<HTMLElement | null>(null);
 
@@ -185,8 +190,9 @@ function PickerSheet({ open, onOpenChange, title, trigger, slot, form, afterClos
         open={open}
         onOpenChange={onOpenChange}
         title={page?.title ?? title}
+        heading={!page && shortTitle !== undefined && shortTitle !== title ? <span aria-hidden className="min-w-0 truncate font-heading text-dialog-title text-foreground">{shortTitle}</span> : undefined}
         onBack={page?.back}
-        headEnd={<div ref={setEnd} className="-me-button-x ml-auto flex shrink-0 items-center" />}
+        headEnd={<div ref={setEnd} className="ml-auto flex shrink-0 items-center *:data-[variant=ghost]:-me-button-x" />}
         autoFocus={false}
         afterClose={afterClose}
       >
@@ -217,7 +223,12 @@ function leavesBy(content: HTMLElement, back: boolean): boolean {
 export const pickerStart = "[cmdk-input], input:not([tabindex='-1']), [cmdk-list]";
 
 function focusList(content: HTMLElement) {
-  (content.querySelector<HTMLElement>(pickerStart) ?? content.querySelector<HTMLElement>("[role=radio][aria-checked=true]") ?? content).focus();
+  (
+    content.querySelector<HTMLElement>(pickerStart) ??
+    content.querySelector<HTMLElement>("[role=radio][aria-checked=true]") ??
+    content.querySelector<HTMLElement>("[role=menu] [role^=menuitem]") ??
+    content
+  ).focus();
 }
 
 function useOutsidePressOnlyCloses(open: boolean, close: () => void) {

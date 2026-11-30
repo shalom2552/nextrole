@@ -16,7 +16,7 @@ import { testId } from "../option-lists/fake-api";
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
-export type TestCustomField = CustomFieldDefinition & { filled?: number };
+type TestCustomField = CustomFieldDefinition & { filled?: number };
 
 const definitionOf = ({ filled: _, ...definition }: TestCustomField): CustomFieldDefinition => definition as CustomFieldDefinition;
 

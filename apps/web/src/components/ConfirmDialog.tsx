@@ -12,6 +12,7 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { InDialog } from "./picker/in-dialog";
 import { useReturnFocus } from "./return-focus";
 
 const icons = { delete: Trash2Icon, discard: TriangleAlertIcon };
@@ -70,9 +71,9 @@ export function ConfirmDialog({
           </AlertDialogMedia>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {body && <AlertDialogDescription>{body}</AlertDialogDescription>}
-          {children}
+          <InDialog value>{children}</InDialog>
         </AlertDialogHeader>
-        <AlertDialogFooter>
+        <AlertDialogFooter data-fill-row="">
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"

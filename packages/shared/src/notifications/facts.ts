@@ -15,7 +15,7 @@ export interface WaitingInput {
   nextPlanned: string | null;
 }
 
-export interface WaitingNotice {
+interface WaitingNotice {
   type: WaitingSubjectType;
   id: string;
   state: NoticeState;
@@ -24,7 +24,7 @@ export interface WaitingNotice {
   followUp: FollowUp | null;
 }
 
-export interface WaitingNotices {
+interface WaitingNotices {
   notices: WaitingNotice[];
   next: string | null;
 }

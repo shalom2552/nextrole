@@ -20,7 +20,7 @@ export type FieldKind =
   | "reminder"
   | "fixedOption";
 
-export type DateRole = "start" | "end" | "due";
+type DateRole = "start" | "end" | "due";
 
 interface FieldBase<Key extends string> {
   key: Key;
@@ -65,13 +65,13 @@ type BuiltInField<Key extends string> = FieldDefinition<Key, OptionListSlug>;
 export type DeclaredFieldKind = FieldDefinition["kind"];
 export type FieldOfKind<K extends DeclaredFieldKind> = FieldDefinition & { kind: K };
 
-export interface EntityCapabilities {
+interface EntityCapabilities {
   taggable: boolean;
   linkable: boolean;
   inNav: boolean;
 }
 
-export interface RecordPagePlacement<Key extends string = string> {
+interface RecordPagePlacement<Key extends string = string> {
   facts: readonly Key[];
   switches?: readonly Key[];
   hidden?: readonly Key[];
@@ -87,9 +87,9 @@ export interface DerivedFrom {
   related?: Readonly<Record<string, { title: string; oneLine: string }>>;
 }
 
-export type Derive = (record: DerivedFrom) => unknown;
+type Derive = (record: DerivedFrom) => unknown;
 
-export interface AtLeastOne<Key extends string = string> {
+interface AtLeastOne<Key extends string = string> {
   keys: readonly Key[];
   message: string;
 }

@@ -17,6 +17,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { dropRow, patchRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
+import { sectionRead } from "../api/query-client";
 import { entitiesKey } from "../api/keys";
 import { entityWrites } from "../entities/api";
 import { useUndoableMutation } from "../undo/undo";
@@ -29,7 +30,7 @@ const sideKey = (link: LinkDefinition, side: string, id: string) => [...linksKey
 
 export type NewLink<Side extends string> = { [S in Side]: LinkSide } & LinkPatch;
 
-export type LinkToAdd<Side extends string> = { body: NewLink<Side>; name: string };
+type LinkToAdd<Side extends string> = { body: NewLink<Side>; name: string };
 
 export function linkedSide<Side extends string>(of: LinkedFrom<Side>): [Side, string] {
   const [entry] = Object.entries(of) as [Side, string][];
@@ -37,12 +38,17 @@ export function linkedSide<Side extends string>(of: LinkedFrom<Side>): [Side, st
   return entry;
 }
 
-export function useLinks<Side extends string>(link: LinkDefinition<string, Side>, of: LinkedFrom<Side>) {
+export function linksQuery<Side extends string>(link: LinkDefinition<string, Side>, of: LinkedFrom<Side>) {
   const [side, id] = linkedSide(of);
-  return useQuery({
+  return {
     queryKey: sideKey(link, side, id),
     queryFn: () => apiRequest<LinkRowOf<Side>[]>(`${urlOf(link)}?${new URLSearchParams({ [side]: id })}`),
-  });
+    ...sectionRead,
+  };
+}
+
+export function useLinks<Side extends string>(link: LinkDefinition<string, Side>, of: LinkedFrom<Side>) {
+  return useQuery(linksQuery(link, of));
 }
 
 function sideEntry(side: string, given: LinkSide): [string, unknown] {

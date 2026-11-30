@@ -6,7 +6,7 @@ import {
   type OptionListDefinition,
   type OptionListRef,
   type OptionListSave,
-  type OptionUsers,
+  type OptionUsages,
   optionListColorKey,
   optionListDefinition,
   type OptionListSlug,
@@ -108,10 +108,6 @@ export function useSaveOptionList(definition: OptionListDefinition) {
     },
     refetch: (save) => (onlyReorders(queryClient.getQueryData<Option[]>(optionListKey(definition)), save) ? [optionListKey(definition)] : "all"),
   });
-}
-
-export interface OptionUsages extends OptionUsers {
-  clearable: boolean;
 }
 
 export function fetchOptionUsages(definition: OptionListDefinition, optionId: string): Promise<OptionUsages> {

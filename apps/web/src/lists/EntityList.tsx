@@ -12,13 +12,13 @@ import {
   type ListContext,
   type ListField,
 } from "@nextrole/shared";
-import { Link } from "@tanstack/react-router";
-import { EyeOffIcon, PlusIcon, SearchXIcon } from "lucide-react";
+import { EyeOffIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { loadFailure } from "../api/query-client";
 import { DataTable } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
+import { ListEmpty } from "./ListEmpty";
 import { OptionSources } from "../entities/fields/cells";
 import { entityLooks } from "../entities/look";
 import { useBelow } from "../hooks/use-below";
@@ -176,23 +176,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
       create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
     />
   );
-  const empty =
-    result && result.total > 0 ? (
-      <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(labels, hiding)}>
-        <Button variant="outline" onClick={clearFilters}>
-          {copy.lists.empty.clear(hiding)}
-        </Button>
-      </EmptyState>
-    ) : (
-      <EmptyState icon={PlusIcon} title={copy.lists.empty.none(labels.title.many)} description={copy.lists.empty.noneBody(labels.title.many)}>
-        <Button asChild>
-          <Link to={newPath(builtIn)}>
-            <PlusIcon />
-            {newLabel(builtIn)}
-          </Link>
-        </Button>
-      </EmptyState>
-    );
+  const empty = <ListEmpty type={builtIn} hiding={result && result.total > 0 ? hiding : null} onClear={clearFilters} />;
 
   const allHidden = (
     <EmptyState icon={EyeOffIcon} title={copy.lists.board.allHidden(boardTitle ?? "")} description={copy.lists.board.allHiddenBody}>

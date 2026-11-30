@@ -1,4 +1,4 @@
-import { copy, dayMs, dayOf, type StageHistoryEntry } from "@nextrole/shared";
+import { copy, dayMs, dayOf, readDate, type StageHistoryEntry } from "@nextrole/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, applied, backend, elsewhere, openAddress, pickOption, rejected, resetPage, setupApplications, wishlist } from "../entities/entity-pages-fixtures";
@@ -41,17 +41,17 @@ test("Applied is a day box on the record, showing the day of the Stage history e
   await openBackend();
 
   expect(box().getAttribute("type")).toBe("date");
-  expect(box().closest("[data-slot=record-property]")?.textContent).toContain("Nov 5, 2026");
+  expect(box().closest("[data-slot=record-property]")?.textContent).toContain(readDate("2026-11-05", dayOf(new Date())));
 });
 
 test("picking a day moves that entry to it, keeping its time of day, and Stage history follows with no reload", async () => {
   await openBackend();
-  await within(historyRegion()).findByText("Nov 5, 2026");
+  await within(historyRegion()).findByText(readDate(sent.enteredAt, dayOf(new Date())));
 
   pick("2026-11-03");
 
   await waitFor(() => expect(historyWrites()).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}/stage-history/${sent.id}`, body: { enteredAt: "2026-11-03T15:30:00.000Z" } }]));
-  await within(historyRegion()).findByText("Nov 3, 2026");
+  await within(historyRegion()).findByText(readDate("2026-11-03T15:30:00.000Z", dayOf(new Date())));
   expect(box().value).toBe("2026-11-03");
   expect(toasts()).toEqual([]);
 });

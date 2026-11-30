@@ -28,7 +28,7 @@ export const bootcamp = testRecord(2, { name: "Bootcamp", kind: course.id, locat
 
 export let api: ReturnType<typeof fakeEntitiesApi>;
 
-export const organizationLists = () =>
+const organizationLists = () =>
   fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "organization-kinds": structuredClone(kinds), locations: structuredClone(places) });
 
 export function serve(options: Parameters<typeof fakeEntitiesApi>[0], customFields: CustomFieldDefinition[] = []) {
@@ -54,7 +54,7 @@ export function resetPage() {
 }
 
 export function panelBeside() {
-  document.documentElement.style.setProperty("--container-record-panel-beside", "48rem");
+  document.documentElement.style.setProperty("--container-record-panel-beside", "37rem");
   document.documentElement.style.fontSize = "16px";
   Object.defineProperty(HTMLElement.prototype, "clientWidth", {
     configurable: true,
@@ -117,7 +117,7 @@ export const pageBarStatus = () => within(screen.getByRole("heading", { level: 1
 export const patchOf = (body: Record<string, unknown>, id = acme.id) => ({ method: "PATCH", url: `/api/entities/organizations/${id}`, body });
 
 export async function openMoreMenu() {
-  fireEvent.pointerDown(screen.getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(screen.getByRole("button", { name: copy.common.moreActions }));
   return screen.findByRole("menu");
 }
 

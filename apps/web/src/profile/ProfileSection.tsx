@@ -1,10 +1,9 @@
 import { copy, type CurrencyCode, currencyCodes, currencyKey, type Profile, type ProfileField, type ProfilePatch, type ProfileFieldKey, parseProfilePatch, profileFields } from "@nextrole/shared";
 import { UserIcon } from "lucide-react";
 import { useMemo } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar } from "../components/Avatar";
 import { ChoiceField } from "../components/ChoiceField";
-import { Loaded } from "../components/LoadError";
+import { Loaded, LoadingBlock } from "../components/LoadError";
 import { inputName } from "../components/native-input";
 import { RowGroup } from "../components/RowGroup";
 import { type FieldSaver, fieldSaver, SettingField } from "../components/SettingField";
@@ -40,7 +39,7 @@ export function ProfileSection() {
   const saver = fieldSaver<ProfileKey, ProfilePatch>(parseProfilePatch, update.mutateAsync);
 
   return (
-    <Loaded query={profile} title={labels.loadError} loading={<Skeleton className="h-loading-card" />}>
+    <Loaded query={profile} title={labels.loadError} loading={<LoadingBlock size="card" />}>
       {(values) => (
         <>
           <Avatar name={values.fullName} icon={UserIcon} className="size-tile text-page-title *:size-tile-icon" />

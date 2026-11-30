@@ -6,6 +6,10 @@ afterEach(cleanup);
 afterEach(() => {
   toast.dismiss();
 });
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+  Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+});
 
 function matchesWidth(query: string): boolean {
   if (query === "(any-hover: hover)") return true;

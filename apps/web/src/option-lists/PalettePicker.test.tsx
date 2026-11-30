@@ -1,7 +1,10 @@
 import { copy, paletteList } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { installLayers } from "../components/history-layers";
 import { createQueryClient } from "../api/query-client";
 import { fakeOptionListsApi, testPalette } from "./fake-api";
 import { PalettePicker } from "./PalettePicker";
@@ -18,17 +21,26 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 function renderPicker(onChange = vi.fn()) {
+  const router = createRouter({ routeTree: createRootRoute({ component: () => <PalettePicker value={gray} label="Color" onChange={onChange} /> }), history: createMemoryHistory() });
+  installLayers(router);
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <PalettePicker value={gray} label="Color" onChange={onChange} />
+      <TooltipProvider>
+        <RouterProvider router={router} />
+      </TooltipProvider>
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Color" }));
-  return onChange;
+  return { onChange, router };
+}
+
+async function openPicker(onChange = vi.fn()) {
+  const rendered = renderPicker(onChange);
+  fireEvent.click(await screen.findByRole("button", { name: "Color" }));
+  return rendered;
 }
 
 test("the colors are a radio group: the current one is checked and a pick saves it", async () => {
-  const onChange = renderPicker();
+  const { onChange } = await openPicker();
 
   const group = await screen.findByRole("radiogroup", { name: copy.optionLists.colors.pickerLabel });
   expect(within(group).getByRole("radio", { name: "Gray" }).getAttribute("aria-checked")).toBe("true");
@@ -38,7 +50,7 @@ test("the colors are a radio group: the current one is checked and a pick saves 
 });
 
 test("pressing the current color keeps it", async () => {
-  const onChange = renderPicker();
+  const { onChange } = await openPicker();
 
   fireEvent.click(within(await screen.findByRole("radiogroup")).getByRole("radio", { name: "Gray" }));
 
@@ -51,14 +63,14 @@ function paletteAnswers(answer: () => Promise<Response>) {
 
 test("while the colors load, it says so", async () => {
   paletteAnswers(() => new Promise(() => {}));
-  renderPicker();
+  await openPicker();
 
   expect(await screen.findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
 });
 
 test("colors that failed to load say why, with Retry", async () => {
   paletteAnswers(async () => Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
-  renderPicker();
+  await openPicker();
 
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain(copy.common.unexpectedError);
@@ -68,12 +80,35 @@ test("colors that failed to load say why, with Retry", async () => {
 test("colors that arrive after the picker opened take the focus to the checked color", async () => {
   let answer: (response: Response) => void = () => {};
   paletteAnswers(() => new Promise((resolve) => (answer = resolve)));
-  renderPicker();
-  const surface = await screen.findByRole("dialog", { name: "Color" });
+  await openPicker();
+  const surface = await screen.findByRole("dialog", { name: copy.optionLists.colors.choose });
   surface.focus();
 
   answer(Response.json(testPalette));
 
   const gray = await within(await screen.findByRole("radiogroup")).findByRole("radio", { name: "Gray" });
   expect(document.activeElement).toBe(gray);
+});
+
+test("an option's color offers no No Color: an option always has one", async () => {
+  await openPicker();
+
+  const group = await screen.findByRole("radiogroup");
+  expect(within(group).queryByRole("radio", { name: copy.optionLists.colors.none })).toBeNull();
+});
+
+test("on a phone an option's color opens a sheet, and Back closes it", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 500;
+  try {
+    const { router } = await openPicker();
+
+    const sheet = await screen.findByRole("dialog", { name: copy.optionLists.colors.choose });
+    expect(sheet.getAttribute("data-slot")).toBe("drawer-content");
+    await waitFor(() => expect(router.history.location.state.__TSR_index).toBe(1));
+    act(() => router.history.go(-1));
+    await waitFor(() => expect(sheet.getAttribute("data-state")).toBe("closed"));
+  } finally {
+    window.innerWidth = width;
+  }
 });

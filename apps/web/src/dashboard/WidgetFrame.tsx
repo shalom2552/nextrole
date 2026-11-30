@@ -1,6 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { type ReactNode, useRef, useState } from "react";
-import { UncappedLists } from "../components/picker/PickerMenu";
+import { SheetBody } from "../components/picker/PickerSurface";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
 import { useBelow } from "../hooks/use-below";
@@ -117,18 +117,16 @@ function PickerDialog({ widgetId, name, option, value, save, open, onOpenChange 
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={option.title} wide afterClose={afterClose}>
-      <div className="flex min-h-0 flex-1 flex-col px-dialog-x py-dialog-y">
-        <UncappedLists value={touch}>
-          <Picker
-            value={value}
-            touch={touch}
-            onPick={(next, made = false) => {
-              picked.current = { value: next, made };
-              onOpenChange(false);
-            }}
-          />
-        </UncappedLists>
-      </div>
+      <SheetBody slot="widget-picker">
+        <Picker
+          value={value}
+          touch={touch}
+          onPick={(next, made = false) => {
+            picked.current = { value: next, made };
+            onOpenChange(false);
+          }}
+        />
+      </SheetBody>
     </ResponsiveDialog>
   );
 }

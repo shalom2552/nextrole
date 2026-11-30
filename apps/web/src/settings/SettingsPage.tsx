@@ -1,11 +1,10 @@
 import { copy, settingDefinitions } from "@nextrole/shared";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Page, PageSection } from "../components/Page";
 import { RowGroup } from "../components/RowGroup";
 import { useSettings, useUpdateSettings } from "./api";
 import { type SettingsGroupLayout, type SettingsSectionLayout, settingIcons, settingsLayout } from "./layout";
 import { SettingsRows } from "./SettingsRows";
-import { Loaded } from "../components/LoadError";
+import { Loaded, LoadingBlock } from "../components/LoadError";
 
 export const settingsBasePath = "/settings";
 
@@ -32,7 +31,7 @@ function SettingGroups({ groups }: { groups: readonly SettingsGroupLayout[] }) {
   const settings = useSettings();
   const update = useUpdateSettings();
   return (
-    <Loaded query={settings} title={copy.app.settings.loadError} loading={<Skeleton className="h-loading-card" />}>
+    <Loaded query={settings} title={copy.app.settings.loadError} loading={<LoadingBlock size="card" />}>
       {(values) =>
         groups.map((group, index) => (
           <RowGroup key={group.title ?? index} title={group.title} description={group.description}>

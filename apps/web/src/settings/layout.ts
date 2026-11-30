@@ -44,6 +44,6 @@ export const settingsLayout = [
 
 export const settingIcons: Partial<Record<SettingKey, OptionIcons>> = { theme: themeIcons };
 
-export type SettingsSectionId = (typeof settingsLayout)[number]["id"];
+type SettingsSectionId = (typeof settingsLayout)[number]["id"];
 
 export const settingsSections = Object.fromEntries(settingsLayout.map((layout) => [layout.id, layout])) as Record<SettingsSectionId, SettingsSectionLayout>;

@@ -16,12 +16,12 @@ import {
   titleFieldOf,
   withImplied,
 } from "@nextrole/shared";
-import { and, eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
+import { Refusal, accepted } from "../errors.js";
 import type { Journal, JournalReader, JournalTx } from "../journal/journal.js";
-import { apiOptionListParts, optionSource } from "../option-lists/parts.js";
-import { type EntityStore, FieldGone, noSuchRecord } from "./store.js";
+import { apiOptionListParts, optionNames } from "../option-lists/parts.js";
+import { type EntityStore, FieldGone, noSuchRecord, RecordGone } from "./store.js";
 
 interface TypeParams {
   slug: string;
@@ -36,25 +36,21 @@ function namesGoneField(type: ResolvedEntityType, body: unknown): boolean {
   return Object.keys(body).some((key) => isUuid(key) && !type.fields.some((field) => field.key === key));
 }
 
-export type AfterCreate = (tx: JournalTx, record: EntityRecord) => Promise<object>;
+type AfterCreate = (tx: JournalTx, record: EntityRecord) => Promise<object>;
 
 export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Journal, afterCreate: Readonly<Record<string, AfterCreate>> = {}) {
   const bySlug = new Map(stores.map((store) => [store.type.slug, store]));
 
-  function find(slug: string, reply: FastifyReply): EntityStore | undefined {
+  function find(slug: string): EntityStore {
     const store = bySlug.get(slug);
-    if (!store) reply.code(404).send({ message: copy.server.records.noTypeError(slug) });
+    if (!store) throw new Refusal(404, copy.server.records.noTypeError(slug));
     return store;
   }
 
-  async function findRecord(params: RecordParams, reply: FastifyReply, type?: ResolvedEntityType) {
-    const store = find(params.slug, reply);
-    if (!store) return undefined;
+  async function findRecord(params: RecordParams, type?: ResolvedEntityType) {
+    const store = find(params.slug);
     const record = isUuid(params.id) ? await store.get(db, params.id, type) : undefined;
-    if (!record) {
-      reply.code(404).send({ message: noSuchRecord(store.type) });
-      return undefined;
-    }
+    if (!record) throw new RecordGone(noSuchRecord(store.type));
     return { store, record };
   }
 
@@ -80,12 +76,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
   async function valueName(db: JournalReader, field: ResolvedField, value: unknown): Promise<string | null | undefined> {
     if (isEmptyValue(value)) return null;
     if (field.kind !== "singleOption" || typeof value !== "string") return undefined;
-    const { table: options, scope } = optionSource(apiOptionListParts, field.list);
-    const [option] = await db
-      .select({ name: options.name })
-      .from(options)
-      .where(and(eq(options.id, value), scope));
-    return option?.name as string | undefined;
+    return (await optionNames(db, apiOptionListParts, field.list, [value])).get(value);
   }
 
   async function setLabel(tx: JournalTx, type: ResolvedEntityType, store: EntityStore, values: EntityValues, written: EntityRecord[]) {
@@ -114,106 +105,79 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
   }
 
   return async (app: FastifyInstance) => {
-    app.get<{ Params: TypeParams }>("/api/entities/:slug", async (request, reply) => {
-      const store = find(request.params.slug, reply);
-      return store ? store.list(db) : reply;
-    });
+    app.get<{ Params: TypeParams }>("/api/entities/:slug", async (request) => find(request.params.slug).list(db));
 
-    app.post<{ Params: TypeParams }>("/api/entities/:slug", async (request, reply) => {
-      const store = find(request.params.slug, reply);
-      if (!store) return reply;
+    app.post<{ Params: TypeParams }>("/api/entities/:slug", async (request) => {
+      const store = find(request.params.slug);
       const type = await store.resolve(db);
       if (namesGoneField(type, request.body)) throw new FieldGone();
-      const parsed = parseEntityValues(type, request.body, "create");
-      if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      return create(store, withImplied(type, parsed.value));
+      return create(store, withImplied(type, accepted(parseEntityValues(type, request.body, "create"))));
     });
 
-    app.patch<{ Params: TypeParams }>("/api/entities/:slug", async (request, reply) => {
-      const store = find(request.params.slug, reply);
-      if (!store) return reply;
-      const ids = parseBulkIds(request.body);
-      if (!ids.ok) return reply.code(400).send({ message: ids.message });
+    app.patch<{ Params: TypeParams }>("/api/entities/:slug", async (request) => {
+      const store = find(request.params.slug);
+      const ids = accepted(parseBulkIds(request.body));
       const type = await store.resolve(db);
       const given = (request.body as { values?: unknown }).values;
       if (namesGoneField(type, given)) throw new FieldGone();
-      const parsed = parseEntityValues(type, given, "update");
-      if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      const values = parsed.value;
+      const values = accepted(parseEntityValues(type, given, "update"));
       return journal.record(
         (tx, written: EntityRecord[]) => setLabel(tx, type, store, values, written),
-        (tx) => store.updateMany(tx, ids.value, withImplied(type, values)),
+        (tx) => store.updateMany(tx, ids, withImplied(type, values)),
       );
     });
 
-    app.post<{ Params: TypeParams }>("/api/entities/:slug/delete", async (request, reply) => {
-      const store = find(request.params.slug, reply);
-      if (!store) return reply;
-      const ids = parseBulkIds(request.body);
-      if (!ids.ok) return reply.code(400).send({ message: ids.message });
+    app.post<{ Params: TypeParams }>("/api/entities/:slug/delete", async (request) => {
+      const store = find(request.params.slug);
+      const ids = accepted(parseBulkIds(request.body));
       return journal.record(
         async (tx, removed: EntityRecord[]) =>
           removed.length === 1 && removed[0]
             ? changeLabel.deleted(store.type.labels, await store.oneLine(tx, removed[0]))
             : changeLabel.deletedCount(removed.length, store.type.labels),
         async (tx) => {
-          const records = await store.getMany(tx, ids.value);
-          const removed = new Set(await store.remove(tx, ids.value));
+          const records = await store.getMany(tx, ids);
+          const removed = new Set(await store.remove(tx, ids));
           return records.filter((record) => removed.has(record.id));
         },
       );
     });
 
-    app.post<{ Params: TypeParams }>("/api/entities/:slug/references", async (request, reply) => {
-      const store = find(request.params.slug, reply);
-      if (!store) return reply;
-      const ids = parseBulkIds(request.body);
-      return ids.ok ? store.references(db, ids.value) : reply.code(400).send({ message: ids.message });
+    app.post<{ Params: TypeParams }>("/api/entities/:slug/references", async (request) => {
+      const store = find(request.params.slug);
+      return store.references(db, accepted(parseBulkIds(request.body)));
     });
 
-    app.get<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {
-      const found = await findRecord(request.params, reply);
-      return found ? found.record : reply;
-    });
+    app.get<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request) => (await findRecord(request.params)).record);
 
-    app.patch<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {
-      const type = await bySlug.get(request.params.slug)?.resolve(db);
-      const found = await findRecord(request.params, reply, type);
-      if (!found || !type) return reply;
-      const { store, record } = found;
+    app.patch<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request) => {
+      const type = await find(request.params.slug).resolve(db);
+      const { store, record } = await findRecord(request.params, type);
       if (namesGoneField(type, request.body)) throw new FieldGone();
-      const parsed = parseEntityValues(type, request.body, "update");
-      if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      const values = parsed.value;
+      const values = accepted(parseEntityValues(type, request.body, "update"));
       const written = withImplied(type, values);
       const next = await store.describe(db, { ...record.values, ...written }, type);
       return journal.record(await editLabel(type, store, record, next, values), (tx) => store.update(tx, record.id, written));
     });
 
-    app.delete<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request, reply) => {
-      const found = await findRecord(request.params, reply);
-      if (!found) return reply;
-      const { store, record } = found;
+    app.delete<{ Params: RecordParams }>("/api/entities/:slug/:id", async (request) => {
+      const { store, record } = await findRecord(request.params);
       return journal.record(await label("deleted", store, record), async (tx) => {
         await store.remove(tx, [record.id]);
         return record;
       });
     });
 
-    app.get<{ Params: RecordParams }>("/api/entities/:slug/:id/references", async (request, reply) => {
-      const found = await findRecord(request.params, reply);
-      return found ? found.store.references(db, [found.record.id]) : reply;
+    app.get<{ Params: RecordParams }>("/api/entities/:slug/:id/references", async (request) => {
+      const { store, record } = await findRecord(request.params);
+      return store.references(db, [record.id]);
     });
 
-    app.post<{ Params: RecordParams }>("/api/entities/:slug/:id/duplicate", async (request, reply) => {
-      const found = await findRecord(request.params, reply);
-      if (!found) return reply;
-      const { store, record } = found;
-      if (!store.type.duplicate) return reply.code(404).send({ message: copy.server.records.noDuplicateError(store.type.labels) });
+    app.post<{ Params: RecordParams }>("/api/entities/:slug/:id/duplicate", async (request) => {
+      const { store, record } = await findRecord(request.params);
+      if (!store.type.duplicate) throw new Refusal(404, copy.server.records.noDuplicateError(store.type.labels));
       const type = await store.resolve(db);
-      const parsed = parseEntityValues(type, duplicateValues(type, record.values), "create");
-      if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      return create(store, parsed.value, "duplicated");
+      return create(store, accepted(parseEntityValues(type, duplicateValues(type, record.values), "create")), "duplicated");
     });
   };
 }

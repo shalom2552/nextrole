@@ -33,6 +33,8 @@ import { cn } from "@/lib/utils";
 import { allLoaded, isGone, type LoadingQuery, settledQuery } from "../../api/query-client";
 import { pipelinePath } from "../../applications/PipelinePage";
 import { DataTable } from "../../components/DataTable";
+import { GroupBand } from "../../components/GroupBand";
+import { SkeletonLines } from "../../components/SkeletonLines";
 import { IconButton } from "../../components/IconButton";
 import { BoardLoading, type KanbanCut } from "../../components/Kanban";
 import { Loaded } from "../../components/LoadError";
@@ -382,18 +384,11 @@ function RowsLoading({ show, narrow, banded }: { show: number; narrow: boolean; 
   return (
     <div role="status" aria-label={copy.common.loadingLabel} className="flex flex-col">
       {!narrow && <div className="h-table-head shadow-rule-under" />}
-      {banded && <div className="h-table-head border-b bg-panel-tint" />}
+      {banded && <GroupBand />}
       {rows.map((row) => (
         <div key={row} className={cn("flex items-center gap-stacked-gap border-b px-card last:border-b-0", narrow ? "py-stacked-y" : "h-table-row")}>
           {narrow ? (
-            <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex h-stacked-line items-center">
-                <Skeleton className="h-inbox-skeleton-title w-loading-name max-w-full" />
-              </div>
-              <div className="flex h-stacked-line items-center">
-                <Skeleton className="h-inbox-skeleton-detail w-loading-short" />
-              </div>
-            </div>
+            <SkeletonLines stacked className="flex-1" />
           ) : (
             <Skeleton className="h-loading-line w-loading-name max-w-full" />
           )}

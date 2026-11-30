@@ -2,7 +2,7 @@ import type { RichText, RichTextDoc } from "@nextrole/shared";
 import { jsonb, text } from "drizzle-orm/pg-core";
 import { snakeCase } from "../db/columns.js";
 
-export type RichTextTextKey<Key extends string> = `${Key}Text`;
+type RichTextTextKey<Key extends string> = `${Key}Text`;
 
 export function richTextTextKey<const Key extends string>(key: Key): RichTextTextKey<Key> {
   return `${key}Text`;
@@ -11,7 +11,7 @@ export function richTextTextKey<const Key extends string>(key: Key): RichTextTex
 const docColumn = (name: string) => jsonb(name).$type<RichTextDoc>();
 const textColumn = (name: string) => text(name);
 
-export type RichTextColumns<Key extends string> = Record<Key, ReturnType<typeof docColumn>> &
+type RichTextColumns<Key extends string> = Record<Key, ReturnType<typeof docColumn>> &
   Record<RichTextTextKey<Key>, ReturnType<typeof textColumn>>;
 
 export function richTextColumns<const Key extends string>(key: Key): RichTextColumns<Key> {
@@ -19,7 +19,7 @@ export function richTextColumns<const Key extends string>(key: Key): RichTextCol
   return { [key]: docColumn(name), [richTextTextKey(key)]: textColumn(`${name}_text`) } as RichTextColumns<Key>;
 }
 
-export type RichTextValues<Key extends string> = Record<Key, RichTextDoc | null> & Record<RichTextTextKey<Key>, string | null>;
+type RichTextValues<Key extends string> = Record<Key, RichTextDoc | null> & Record<RichTextTextKey<Key>, string | null>;
 
 export function richTextValues<const Key extends string>(key: Key, value: RichText | null): RichTextValues<Key> {
   return { [key]: value?.doc ?? null, [richTextTextKey(key)]: value?.text ?? null } as RichTextValues<Key>;

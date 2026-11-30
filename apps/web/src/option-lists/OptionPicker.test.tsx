@@ -347,6 +347,19 @@ test("a single picker offers None first, checked while nothing is chosen, and ch
   expect(screen.getByRole("combobox", { name: "Work mode" }).textContent).toBe(copy.common.none);
 });
 
+test("a single picker's rows, None too, say which one is chosen to a screen reader", async () => {
+  renderInApp(SinglePicker);
+
+  let list = await open("Work mode");
+  expect(within(list).getByRole("option", { name: copy.common.none }).getAttribute("aria-checked")).toBe("true");
+  expect(within(list).getByRole("option", { name: "Office" }).getAttribute("aria-checked")).toBe("false");
+  fireEvent.click(within(list).getByRole("option", { name: "Office" }));
+
+  list = await open("Work mode");
+  expect(within(list).getByRole("option", { name: copy.common.none }).getAttribute("aria-checked")).toBe("false");
+  expect(within(list).getByRole("option", { name: "Office" }).getAttribute("aria-checked")).toBe("true");
+});
+
 test("None hides while a search has text", async () => {
   renderInApp(LongPicker);
 

@@ -20,7 +20,7 @@ export const notificationKinds = [digestKind, followUpDueKind, reminderDueKind, 
 type Kind = (typeof notificationKinds)[number];
 
 export type NotificationKindSlug = Kind["slug"];
-export type NotificationToggleKey = Kind["setting"]["key"];
+type NotificationToggleKey = Kind["setting"]["key"];
 
 export const notificationToggleKeys = notificationKinds.map((kind) => kind.setting.key) as [NotificationToggleKey, ...NotificationToggleKey[]];
 

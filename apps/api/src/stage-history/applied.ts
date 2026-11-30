@@ -11,6 +11,10 @@ export interface StageHistories {
   stages: StageOption[];
 }
 
+type EntryRow = Pick<ReturnType<typeof stageHistoryTable>["$inferSelect"], "id" | "stageId" | "enteredAt">;
+
+export const toEntry = ({ id, stageId, enteredAt }: EntryRow): StageHistoryEntry => ({ id, stageId, enteredAt: enteredAt.toISOString() });
+
 export function stageHistories(history: ReturnType<typeof stageHistoryTable>): SharedRead<StageHistories> {
   return async (db, ids) => {
     const rows = await inBatches(ids, 1, (batch) =>
@@ -21,7 +25,7 @@ export function stageHistories(history: ReturnType<typeof stageHistoryTable>): S
     );
     const entries = new Map<string, StageHistoryEntry[]>();
     for (const row of rows) {
-      const entry = { id: row.id, stageId: row.stageId, enteredAt: row.enteredAt.toISOString() };
+      const entry = toEntry(row);
       const found = entries.get(row.applicationId);
       if (found) found.push(entry);
       else entries.set(row.applicationId, [entry]);

@@ -1,7 +1,7 @@
 import type { EntityRecord } from "@nextrole/shared";
 import { useVirtualizer, useWindowVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 import { type FocusEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { GroupName } from "../components/DataTable";
+import { GroupBand, GroupName } from "../components/GroupBand";
 import { spacers, useFocusKeptWindow, useListTop } from "../components/list-window";
 
 export type TimelineItem = { kind: "band"; key: string; label: string; count: number } | { kind: "row"; record: EntityRecord };
@@ -102,10 +102,12 @@ function Rows<S extends Scroller>({ items, renderRow, list, virtualizer, onFocus
         if (!item) return null;
         if (item.kind === "band") {
           return (
-            <li key={`band:${item.key}`} ref={measure} data-index={index} className="flex h-table-head items-center gap-group-gap border-b bg-panel-tint px-card">
-              <h3 className="flex min-w-0 items-center gap-group-gap">
-                <GroupName id={`${id}${item.key}`} label={item.label} count={item.count} color={undefined} />
-              </h3>
+            <li key={`band:${item.key}`} ref={measure} data-index={index}>
+              <GroupBand className="px-card">
+                <h3 className="flex min-w-0 items-center gap-group-gap">
+                  <GroupName id={`${id}${item.key}`} label={item.label} count={item.count} color={undefined} />
+                </h3>
+              </GroupBand>
             </li>
           );
         }

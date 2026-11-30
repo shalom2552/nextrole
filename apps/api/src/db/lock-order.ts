@@ -5,7 +5,7 @@ export type LockRank = (tableName: string, held: boolean) => number;
 
 export const compareKeys = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-export interface LockTiers {
+interface LockTiers {
   definitions: PgTable;
   userLists: PgTable;
   palette: PgTable;

@@ -5,7 +5,7 @@ import type { LoadingQuery } from "../api/query-client";
 
 export type WidgetOptionValues = Readonly<Record<string, unknown>>;
 
-export interface WidgetChoice<Value> {
+interface WidgetChoice<Value> {
   value: Value;
   label: string;
   icon?: LucideIcon;
@@ -26,7 +26,7 @@ export interface WidgetPickOption<Value> {
   useWords?(options: WidgetOptionValues): ((value: unknown) => string) | undefined;
 }
 
-export interface WidgetValueOption<Value> {
+interface WidgetValueOption<Value> {
   read(stored: unknown): Value;
 }
 
@@ -67,7 +67,7 @@ export function askedOption(kind: WidgetKind): AskedOption | undefined {
   return undefined;
 }
 
-export interface WidgetWords {
+interface WidgetWords {
   readonly title: string;
   readonly description: string;
 }

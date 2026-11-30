@@ -13,6 +13,7 @@ import {
   isSalaryPeriod,
   paletteList,
   parseFieldValue,
+  readDate,
   readFollowUp,
   type RelatedRecord,
   type RichTextDoc,
@@ -22,23 +23,24 @@ import {
 import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { type ChangeEvent, type ComponentProps, type ReactElement, type Ref, useCallback, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { ChoicePicker } from "../../components/ChoiceField";
 import { DateBox } from "../../components/DateBox";
+import { NumberBox, parseNumber } from "../../components/NumberBox";
 import { IconButton } from "../../components/IconButton";
 import { LineInput } from "../../components/LineInput";
 import { SegmentedControl } from "../../components/SegmentedControl";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { inputName, nativeInput } from "../../components/native-input";
+import { PickerTrigger } from "../../components/picker/PickerTrigger";
 import { useListDefinition } from "../../option-lists/api";
 import { OptionPicker } from "../../option-lists/OptionPicker";
 import { PaletteSelect } from "../../option-lists/PalettePicker";
-import { formatDay, formatInstant, formatTime } from "./day";
+import { useToday } from "../../hooks/use-today";
+import { formatTime } from "./day";
 import { bareUrl, contactHref, linkText } from "./href";
 
 interface FieldControlProps<K extends DeclaredFieldKind> {
@@ -112,38 +114,26 @@ export function RichTextControl({ field, value, invalid, describedBy, placeholde
   );
 }
 
-interface AmountInputProps extends Omit<ComponentProps<typeof Input>, "value" | "onFocus" | "onBlur"> {
-  amount: number | null;
-}
+const numberOf = (value: unknown) => (typeof value === "number" ? value : null);
 
-function AmountInput({ amount, ...props }: AmountInputProps) {
-  const [focused, setFocused] = useState(false);
-  return (
-    <Input
-      {...props}
-      type={focused ? "number" : "text"}
-      value={amount === null ? "" : focused ? String(amount) : amount.toLocaleString()}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-    />
-  );
-}
-
-const numberOf = (value: unknown) => (typeof value === "number" && !Number.isNaN(value) ? value : null);
+const localNumber = (value: number) => value.toLocaleString();
 
 export function NumberControl({ id, name, field, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"number">) {
-  const shared = {
-    id,
-    name,
-    className: "w-input-number",
-    placeholder,
-    "aria-invalid": invalid || undefined,
-    "aria-describedby": describedBy,
-    onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value === "" ? null : Number(event.target.value)),
-  };
-  if (field.whole) return <AmountInput {...shared} {...nativeInput.wholeNumber} amount={numberOf(value)} />;
-  const number = numberOf(value);
-  return <Input {...shared} {...nativeInput.number} value={number === null ? "" : String(number)} />;
+  return (
+    <NumberBox
+      id={id}
+      name={name}
+      {...(field.whole ? nativeInput.integer : nativeInput.decimal)}
+      className="w-input-number"
+      placeholder={placeholder}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      value={numberOf(value)}
+      parse={parseNumber}
+      display={field.whole ? localNumber : undefined}
+      onChange={onChange}
+    />
+  );
 }
 
 const firstPeriod = salaryPeriods.values[0]?.value as SalaryPeriod;
@@ -154,10 +144,12 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
   const [waiting, setWaiting] = useState<SalaryPeriod>(() => (isSalaryPeriod(salary.period) ? salary.period : firstPeriod));
   const period = isSalaryPeriod(salary.period) ? salary.period : waiting;
 
-  function typeAmount(text: string) {
+  function typeAmount(typed: number | null) {
     setWaiting(period);
-    onChange(text === "" ? null : { amount: Number(text), period });
+    onChange(typed === null ? null : { amount: typed, period });
   }
+
+  const periodLabel = copy.records.fields.salaryPeriod(field.label);
 
   function pickPeriod(next: SalaryPeriod) {
     setWaiting(next);
@@ -166,29 +158,28 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
 
   return (
     <div data-slot="salary-input" data-empty={amount === null || undefined} className="flex min-w-0 items-center gap-inline">
-      <AmountInput
+      <NumberBox
         id={id}
         name={name}
-        {...nativeInput.number}
+        {...nativeInput.decimal}
         className="w-auto min-w-0 field-sizing-content"
-        amount={amount}
+        value={amount}
+        parse={parseNumber}
+        display={localNumber}
         placeholder={placeholder}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        onChange={(event) => typeAmount(event.target.value)}
+        onChange={typeAmount}
       />
-      <Select value={period} onValueChange={(next) => pickPeriod(next as SalaryPeriod)}>
-        <SelectTrigger aria-label={copy.records.fields.salaryPeriod(field.label)} className="shrink-0">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent position="popper" align="start">
-          {salaryPeriods.values.map((entry) => (
-            <SelectItem key={entry.value} value={entry.value}>
-              {entry.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <ChoicePicker
+        label={periodLabel}
+        value={period}
+        choices={salaryPeriods.values}
+        onPick={(next) => {
+          if (next !== null && next !== period) pickPeriod(next);
+        }}
+        trigger={(open) => <PickerTrigger role="combobox" aria-label={periodLabel} aria-expanded={open} text={salaryPeriods.values.find((entry) => entry.value === period)?.label} placeholder={periodLabel} className="w-auto shrink-0" />}
+      />
     </div>
   );
 }
@@ -278,6 +269,7 @@ interface DateControlProps extends FieldControlProps<"date"> {
 
 export function DateControl({ id, name, field, value, invalid, describedBy, required, inPlace, max, picksSave, onChange, onCommit, onLeave }: DateControlProps) {
   const [focused, setFocused] = useState(false);
+  const today = useToday();
   const shown = field.time ? localDateTime(value) : asText(value);
   const fromBox = (text: string) => (field.time ? fromLocalDateTime(text) : fromText(text));
   const picks = usePicks(picksSave ? (text) => void (onCommit ?? onChange)(fromBox(text)) : undefined);
@@ -290,7 +282,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
     },
     onKeyDown: picks.onKeyDown,
   };
-  const text = inPlace && shown !== "" && !invalid ? (field.time ? formatInstant(String(value)) : formatDay(shown)) : null;
+  const text = inPlace && shown !== "" && !invalid ? readDate(field.time ? String(value) : shown, today, { time: field.time }) : null;
   const words = focused ? null : text;
   function clear() {
     void (onCommit ?? onChange)(null);
@@ -493,30 +485,6 @@ export function CheckboxControl({ id, value, invalid, describedBy, onChange }: F
   );
 }
 
-interface LinkButtonProps {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-  tooltip: string;
-  newTab: boolean;
-  className?: string;
-}
-
-function LinkButton({ href, label, tooltip, icon: Icon, newTab, className }: LinkButtonProps) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button asChild variant="ghost" size="icon-sm" data-field-action="" className={cn("shrink-0 text-muted-foreground", className)} aria-label={label}>
-          <a href={href} target={newTab ? "_blank" : undefined} rel="noreferrer">
-            <Icon />
-          </a>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{tooltip}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone"> {
   native: (typeof nativeInput)["url" | "email" | "phone"];
   icon: LucideIcon;
@@ -559,7 +527,7 @@ function ContactInput({ id, name, field, value, saved, invalid, placeholder, des
           short && linkText,
         )}
       />
-      {link?.href && <LinkButton href={link.href} label={linkName(field.label, link.text)} tooltip={linkTooltip} icon={Icon} newTab={field.kind === "url"} />}
+      {link?.href && <IconButton href={link.href} label={linkName(field.label, link.text)} tooltip={linkTooltip} icon={Icon} newTab={field.kind === "url"} data-field-action="" />}
     </div>
   );
 }

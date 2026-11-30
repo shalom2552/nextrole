@@ -18,7 +18,7 @@ export interface TestApp {
   close: () => Promise<void>;
 }
 
-export interface TestFixtures {
+interface TestFixtures {
   schema?: Record<string, PgTable>;
   optionLists?: readonly OptionListRegistration[];
   links?: readonly LinkRegistration[];

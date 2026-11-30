@@ -15,8 +15,7 @@ import { listUsage } from "./usage";
 import { useOptionListDraft } from "./use-option-list-draft";
 import { failureMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
-import { Loaded } from "../components/LoadError";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Loaded, LoadingBlock } from "../components/LoadError";
 
 interface ListSheetProps {
   listRef: OptionListRef | null;
@@ -82,7 +81,7 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
             title={copy.optionLists.sheet.fieldsLoadError}
             inline
             className="px-card py-option-row-y"
-            loading={<Skeleton role="status" aria-label={copy.common.loadingLabel} className="mx-card my-option-row-y h-loading-row" />}
+            loading={<LoadingBlock size="row" className="mx-card my-option-row-y w-auto" />}
           >
             {() =>
               users && users.length > 0 ? (

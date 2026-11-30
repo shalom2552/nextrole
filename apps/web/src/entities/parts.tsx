@@ -16,14 +16,18 @@ import type { ReactElement } from "react";
 import { ApplicationsSection, ApplicationStage, NewApplicationButton } from "../applications/ApplicationsSection";
 import { appliedControl } from "../applications/AppliedField";
 import { StageHistorySection } from "../applications/StageHistorySection";
+import { stageHistoryQuery } from "../applications/stage-history-api";
+import { timelineQuery } from "../interactions/api";
 import { InteractionsSection } from "../interactions/InteractionsSection";
+import { linksQuery } from "../links/api";
 import { LinksSection } from "../links/LinksSection";
 import { EditedLine } from "../notes/EditedLine";
 import { RecordMarkDone } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
 import { useNoteMenu } from "../notes/use-mark-done";
 import type { NavItem, PageRoute } from "../shell/nav";
-import { EntityDetailPage, type Related } from "./EntityDetailPage";
+import { dependentsQuery } from "./api";
+import { EntityDetailPage, type Related, type SectionRead } from "./EntityDetailPage";
 import type { ActionLook, ComputedControls } from "./EntityRecordView";
 import type { Action } from "../components/Actions";
 import { EntityListPage } from "./EntityListPage";
@@ -41,6 +45,7 @@ interface WebEntityPart {
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
   useMenu?: (record: EntityRecord) => readonly Action[];
+  reads?: (id: string) => readonly SectionRead[];
 }
 
 export const webEntityParts: EntityParts<WebEntityPart> = {
@@ -54,6 +59,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
       </>
     ),
     related: (record) => <LinksSection link={contactOrganizationsLink} of={{ organization: record.id }} noun={copy.terms.person} />,
+    reads: (id) => [dependentsQuery(organizationType, id, applicationType), timelineQuery(organizationType, id), linksQuery(contactOrganizationsLink, { organization: id })],
   },
   contacts: {
     icon: entityLooks.contacts.icon,
@@ -64,6 +70,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
         <LinksSection link={contactApplicationsLink} of={{ contact: record.id }} detail="record" trailing={(row) => <ApplicationStage values={row.other.values} />} />
       </>
     ),
+    reads: (id) => [timelineQuery(contactType, id), linksQuery(contactOrganizationsLink, { contact: id }), linksQuery(contactApplicationsLink, { contact: id })],
   },
   applications: {
     icon: entityLooks.applications.icon,
@@ -75,6 +82,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     ),
     related: (record) => <LinksSection link={contactApplicationsLink} of={{ application: record.id }} noun={copy.terms.person} />,
     controls: (record) => ({ [applicationAppliedField.key]: appliedControl(record) }),
+    reads: (id) => [timelineQuery(applicationType, id), stageHistoryQuery(id), linksQuery(contactApplicationsLink, { application: id })],
   },
   interactions: { icon: entityLooks.interactions.icon },
   notes: {

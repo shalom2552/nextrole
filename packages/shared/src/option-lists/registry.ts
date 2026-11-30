@@ -51,7 +51,7 @@ export const rolesList = defineOptionList({
   extras: {},
 });
 
-export const openStageCategory: StageCategory = "open";
+const openStageCategory: StageCategory = "open";
 
 export const isOpenStage = (option: { extras: Record<string, unknown> }) => option.extras.category === openStageCategory;
 

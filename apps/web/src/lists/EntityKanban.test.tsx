@@ -3,12 +3,14 @@ import {
   builtInViews,
   copy,
   dayMs,
+  dayOf,
   defaultListState,
   emptyEntityValues,
   type EntityRecord,
   type Option,
   optionLists,
   organizationType,
+  readDate,
   type SavedView,
   waitingStates,
 } from "@nextrole/shared";
@@ -468,7 +470,7 @@ test("a date on a card's fields line is led by its field's name, so it cannot be
   setup([due, data], [deadline]);
   await openBoard(`&card=${encodeURIComponent(JSON.stringify(["role", deadline.id]))}`);
 
-  await waitFor(() => expect(document.querySelector("[data-slot=card-fields]")?.textContent).toBe("Deadline Nov 21, 2026"));
+  await waitFor(() => expect(document.querySelector("[data-slot=card-fields]")?.textContent).toBe(`Deadline ${readDate("2026-11-21", dayOf(new Date()))}`));
 });
 
 test("a number on a card's fields line is led by its field's name, alone or joined with other fields", async () => {
@@ -496,7 +498,7 @@ test("a list page's board has no page menu", async () => {
 const columnMenuButton = (name: string) => screen.getByRole("button", { name: copy.lists.board.columnActions(name) });
 
 async function openColumnMenu(name: string) {
-  fireEvent.pointerDown(columnMenuButton(name), { button: 0, ctrlKey: false });
+  fireEvent.click(columnMenuButton(name));
   return screen.findByRole("menu");
 }
 

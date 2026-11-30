@@ -1,6 +1,5 @@
 import { type EntityRecord, interactionName, interactionType, type Option, richTextFirstLine } from "@nextrole/shared";
 import type { ComponentProps, Ref } from "react";
-import { formatInstant } from "../entities/fields/day";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { interactionIcon } from "./look";
 
@@ -17,12 +16,12 @@ interface InteractionRowProps {
   leaveOut?: string;
   options: readonly Option[] | undefined;
   phone: boolean;
-  date?: string;
+  date: string;
   ref?: Ref<HTMLLIElement>;
   item?: ComponentProps<typeof LinkedRecordRow>["item"];
 }
 
-export function InteractionRow({ record, leaveOut, options, phone, date = formatInstant(String(record.values.occurredAt)), ref, item }: InteractionRowProps) {
+export function InteractionRow({ record, leaveOut, options, phone, date, ref, item }: InteractionRowProps) {
   const { values } = record;
   const medium = options?.find((option) => option.id === values.medium)?.name;
   return (

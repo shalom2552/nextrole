@@ -15,6 +15,8 @@ export function isEmptyValue(value: unknown): boolean {
   return value === undefined || emptyValues.some((empty) => (Array.isArray(empty) ? Array.isArray(value) && value.length === 0 : value === empty));
 }
 
+export const idsOf = (value: unknown): string[] => (isEmptyValue(value) ? [] : Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string");
+
 export const fieldTextLimits = { text: 500, longText: 20000, richText: 50000, url: 2000, email: 254, phone: 40 } as const;
 
 function isBlank(input: unknown): boolean {

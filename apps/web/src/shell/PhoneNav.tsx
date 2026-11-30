@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { useBackCloses } from "../components/history-layers";
 import { useReturnFocus } from "../components/return-focus";
-import { profileNavItem } from "../profile/nav";
 import { currentItem, isCurrent, type Nav, type NavItem, navLink, phoneNav } from "./nav";
 
 const tabClasses =
@@ -15,8 +14,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const { tabs, more } = phoneNav(nav);
-  const sheetItems = [...more, profileNavItem];
-  const currentInSheet = currentItem(sheetItems, pathname);
+  const currentInSheet = currentItem(more, pathname);
   const close = () => setMoreOpen(false);
   const focus = useReturnFocus(moreOpen);
   useBackCloses(moreOpen ? 1 : 0, close);
@@ -43,8 +41,8 @@ export function PhoneNav({ nav }: { nav: Nav }) {
       <Drawer open={moreOpen} onOpenChange={setMoreOpen}>
         <DrawerContent className="px-more-x pt-more-y pb-more-bottom data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onCloseAutoFocus={focus.onCloseAutoFocus}>
           <DrawerTitle className="sr-only">{copy.app.nav.moreTitle}</DrawerTitle>
-          <ul className="mt-more-y grid min-h-0 grid-cols-3 gap-more-gap overflow-y-auto">
-            {sheetItems.map((item) => (
+          <ul className="mt-more-y grid min-h-0 grid-cols-3 gap-more-gap overflow-y-auto overscroll-contain">
+            {more.map((item) => (
               <li key={item.path}>
                 <MoreLink item={item} pathname={pathname} current={item === currentInSheet} onClick={close} />
               </li>

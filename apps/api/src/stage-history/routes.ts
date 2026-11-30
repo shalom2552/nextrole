@@ -7,12 +7,14 @@ import {
   type StageHistoryEntry,
   type StageHistoryWritten,
 } from "@nextrole/shared";
-import { eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
-import { type EntityStore, noSuchRecord } from "../entities/store.js";
+import { recordRoute } from "../entities/record-route.js";
+import type { EntityRegistration } from "../entities/registration.js";
+import { type EntityStore, noSuchRecord, RecordGone } from "../entities/store.js";
+import { Refusal, accepted } from "../errors.js";
 import type { Journal, JournalTx } from "../journal/journal.js";
-import { stages } from "../option-lists/parts.js";
+import { apiOptionListParts, optionNames } from "../option-lists/parts.js";
 import { entryGone, type StageHistoryStore } from "./store.js";
 
 interface HistoryParams {
@@ -23,21 +25,19 @@ interface EntryParams extends HistoryParams {
   entryId: string;
 }
 
-export function stageHistoryRoutes(db: Db, store: StageHistoryStore, applications: EntityStore, journal: Journal) {
+export function stageHistoryRoutes(db: Db, store: StageHistoryStore, applications: EntityStore, registration: EntityRegistration, journal: Journal) {
   const url = `/api/entities/${applications.type.slug}/:id/stage-history`;
 
-  async function findApplication(id: string, reply: FastifyReply): Promise<EntityRecord | undefined> {
+  async function findApplication(id: string): Promise<EntityRecord> {
     const record = isUuid(id) ? await applications.get(db, id) : undefined;
-    if (!record) reply.code(404).send({ message: noSuchRecord(applications.type) });
+    if (!record) throw new RecordGone(noSuchRecord(applications.type));
     return record;
   }
 
-  async function findEntry(params: EntryParams, reply: FastifyReply): Promise<EntityRecord | undefined> {
-    const application = await findApplication(params.id, reply);
-    if (!application) return undefined;
-    if (isUuid(params.entryId)) return application;
-    reply.code(404).send({ message: entryGone });
-    return undefined;
+  async function findEntry(params: EntryParams): Promise<EntityRecord> {
+    const application = await findApplication(params.id);
+    if (!isUuid(params.entryId)) throw new Refusal(404, entryGone);
+    return application;
   }
 
   const entryName = { text: copy.terms.stageHistoryEntry.title.one, user: false };
@@ -48,8 +48,8 @@ export function stageHistoryRoutes(db: Db, store: StageHistoryStore, application
     const label = async (tx: JournalTx, { record }: StageHistoryWritten) => {
       const stageId = record.values[applicationStageField.key];
       if (stageId !== application.values[applicationStageField.key] && typeof stageId === "string") {
-        const [stage] = await tx.select({ name: stages.name }).from(stages).where(eq(stages.id, stageId));
-        if (stage) return changeLabel.nowIs(stageName, name, stage.name);
+        const stage = (await optionNames(tx, apiOptionListParts, applicationStageField.list, [stageId])).get(stageId);
+        if (stage !== undefined) return changeLabel.nowIs(stageName, name, stage);
       }
       return how === "changed" ? changeLabel.changed(entryName, name) : changeLabel.partOf(entryName, name, how);
     };
@@ -62,30 +62,22 @@ export function stageHistoryRoutes(db: Db, store: StageHistoryStore, application
   }
 
   return async (app: FastifyInstance) => {
-    app.get<{ Params: HistoryParams }>(url, async (request, reply) => {
-      const application = await findApplication(request.params.id, reply);
-      return application ? store.list(db, application.id) : reply;
+    recordRoute(app, db, registration, "stage-history", (id) => store.list(db, id));
+
+    app.post<{ Params: HistoryParams }>(url, async (request) => {
+      const application = await findApplication(request.params.id);
+      const draft = accepted(store.parse(request.body, "create"));
+      return write(application, "added", (tx) => store.add(tx, application.id, draft));
     });
 
-    app.post<{ Params: HistoryParams }>(url, async (request, reply) => {
-      const application = await findApplication(request.params.id, reply);
-      if (!application) return reply;
-      const parsed = store.parse(request.body, "create");
-      if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      return write(application, "added", (tx) => store.add(tx, application.id, parsed.value));
+    app.patch<{ Params: EntryParams }>(`${url}/:entryId`, async (request) => {
+      const application = await findEntry(request.params);
+      const patch = accepted(store.parse(request.body, "update"));
+      return write(application, "changed", (tx) => store.edit(tx, application.id, request.params.entryId, patch));
     });
 
-    app.patch<{ Params: EntryParams }>(`${url}/:entryId`, async (request, reply) => {
-      const application = await findEntry(request.params, reply);
-      if (!application) return reply;
-      const parsed = store.parse(request.body, "update");
-      if (!parsed.ok) return reply.code(400).send({ message: parsed.message, errors: parsed.errors });
-      return write(application, "changed", (tx) => store.edit(tx, application.id, request.params.entryId, parsed.value));
-    });
-
-    app.delete<{ Params: EntryParams }>(`${url}/:entryId`, async (request, reply) => {
-      const application = await findEntry(request.params, reply);
-      if (!application) return reply;
+    app.delete<{ Params: EntryParams }>(`${url}/:entryId`, async (request) => {
+      const application = await findEntry(request.params);
       return write(application, "deleted", (tx) => store.remove(tx, application.id, request.params.entryId));
     });
   };

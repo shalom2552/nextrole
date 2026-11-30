@@ -4,7 +4,7 @@ import { useUpdateEntity } from "../entities/api";
 
 const words = copy.records.notes.pin;
 
-export interface PinnableNote {
+interface PinnableNote {
   id: string;
   title: string;
   pinned: boolean;

@@ -1,7 +1,7 @@
 import { copy, emptyProfile } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../api/query-client";
 import { answerEmpty } from "../notifications/fake-api";
@@ -168,6 +168,16 @@ test("every page shows the bell in its page bar, named and marked with the unrea
   await renderAppAt(390, "/settings", copy.app.nav.settings);
   const quiet = await bellIn(copy.app.notifications.named(0));
   expect(quiet.querySelector('[data-slot="notifications-cue"]')).toBeNull();
+});
+
+test("the bell's tip reads its title alone, while its name keeps the unread count", async () => {
+  serveInbox(3);
+  await renderAppAt(1440);
+  const bell = await bellIn(copy.app.notifications.named(3));
+
+  act(() => bell.focus());
+
+  expect(screen.getByRole("tooltip").textContent).toBe(copy.app.notifications.title);
 });
 
 const footer = () => within(document.querySelector('[data-slot="sidebar-footer"]') as HTMLElement);

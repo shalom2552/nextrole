@@ -11,9 +11,9 @@ const noRows = { rows: [], total: 0 };
 
 export const noWaiting: WaitingRows = { states: { followUpDue: noRows, waitingOnMe: noRows, quiet: noRows }, next: null };
 
-export const noStageCounts: StageCounts = { counts: {}, next: null };
+const noStageCounts: StageCounts = { counts: {}, next: null };
 
-export const noRecentInteractions: RecentInteractions = { interactions: [], next: null };
+const noRecentInteractions: RecentInteractions = { interactions: [], next: null };
 
 export const answerEmpty = async (url: string) => {
   if (url.startsWith("/api/notifications?")) return Response.json(noNotifications);

@@ -90,7 +90,7 @@ test("past three actions the rest go into the more menu", async () => {
     "Share",
     copy.common.moreActions,
   ]);
-  fireEvent.pointerDown(within(bar).getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(within(bar).getByRole("button", { name: copy.common.moreActions }));
   const menu = await screen.findByRole("menu");
   expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Star", copy.common.delete]);
   fireEvent.click(within(menu).getByRole("menuitem", { name: copy.common.delete }));
@@ -126,7 +126,7 @@ test("below sm the primary action and every control stay in the bar, and only th
   ]);
 
   expect(names(bar)).toEqual(["Add thing", "Own Control", "Finish", copy.common.moreActions]);
-  fireEvent.pointerDown(within(bar).getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(within(bar).getByRole("button", { name: copy.common.moreActions }));
   const menu = await screen.findByRole("menu");
   expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Share", copy.common.delete]);
 });
@@ -139,7 +139,7 @@ test("an action marked for the menu sits in the more menu at every width, even a
   ]);
 
   expect(names(bar)).toEqual(["New thing", copy.common.moreActions]);
-  fireEvent.pointerDown(within(bar).getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(within(bar).getByRole("button", { name: copy.common.moreActions }));
   const menu = await screen.findByRole("menu");
   expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([copy.common.delete]);
   fireEvent.click(within(menu).getByRole("menuitem", { name: copy.common.delete }));
@@ -151,7 +151,7 @@ test("the menu keeps the actions' order, marked and overflowing alike", async ()
   const bar = renderPage([...actions.slice(0, 4), { ...(actions[4] as Action), inMenu: true }]);
 
   expect(names(bar)).toEqual(["New thing", copy.common.edit, "Share", copy.common.moreActions]);
-  fireEvent.pointerDown(within(bar).getByRole("button", { name: copy.common.moreActions }), { button: 0, ctrlKey: false });
+  fireEvent.click(within(bar).getByRole("button", { name: copy.common.moreActions }));
   const menu = await screen.findByRole("menu");
   expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Star", copy.common.delete]);
 });
@@ -164,7 +164,7 @@ function renderMenu(entries: MenuEntry[], label?: string) {
     </TooltipProvider>,
   );
   const trigger = screen.getByRole("button", { name: label ?? copy.common.moreActions });
-  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+  fireEvent.click(trigger);
   return trigger;
 }
 
@@ -204,4 +204,52 @@ test("an action with a step after the menu closes takes focus where that step pu
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Elsewhere" }));
   expect(document.activeElement).not.toBe(trigger);
+});
+
+test("a touch that starts on the menu button and moves away, as a scroll does, opens nothing; a tap opens the menu", async () => {
+  const trigger = renderMenu([{ label: "Rename", icon: PencilIcon, onClick: () => {} }]);
+  fireEvent.keyDown(trigger, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "touch" });
+  fireEvent.pointerMove(trigger, { pointerType: "touch" });
+  fireEvent.pointerCancel(trigger, { pointerType: "touch" });
+  expect(screen.queryByRole("menu")).toBeNull();
+
+  fireEvent.click(trigger);
+  expect(await screen.findByRole("menu")).toBeDefined();
+});
+
+test("arrow keys, Home and End move between the menu's rows, disabled rows included, and a disabled row does nothing", async () => {
+  const onClick = vi.fn();
+  renderMenu([
+    { label: "Rename", icon: PencilIcon, onClick },
+    { label: "Share", icon: ShareIcon, onClick, disabled: true },
+    { label: copy.common.delete, icon: Trash2Icon, onClick, variant: "destructive" },
+  ]);
+  const menu = await screen.findByRole("menu");
+  const [rename, share, remove] = within(menu).getAllByRole("menuitem") as HTMLElement[];
+  rename?.focus();
+
+  fireEvent.keyDown(rename as HTMLElement, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(share);
+  fireEvent.click(share as HTMLElement);
+  expect(onClick).not.toHaveBeenCalled();
+  expect(share?.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.keyDown(share as HTMLElement, { key: "End" });
+  expect(document.activeElement).toBe(remove);
+  fireEvent.keyDown(remove as HTMLElement, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(rename);
+  fireEvent.keyDown(rename as HTMLElement, { key: "ArrowUp" });
+  expect(document.activeElement).toBe(remove);
+});
+
+test("on a phone the menu is a bottom sheet named for its button, shows a short whole title, and has rows a finger tall", async () => {
+  window.innerWidth = 500;
+  renderMenu([{ label: "Rename", icon: PencilIcon, onClick: () => {} }], "More Actions for Box");
+
+  const sheet = await screen.findByRole("dialog", { name: "More Actions for Box" });
+  expect(within(sheet).getByText(copy.common.moreActions).className).not.toContain("sr-only");
+  expect(within(sheet).getByText("More Actions for Box").className).toContain("sr-only");
+  expect(within(sheet).getByRole("menuitem", { name: "Rename" }).className).toContain("min-h-picker-item-phone");
 });

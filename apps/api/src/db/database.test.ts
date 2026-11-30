@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { sql } from "drizzle-orm";
 import pg from "pg";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createDatabase, type Database } from "./database.js";
@@ -38,4 +39,9 @@ test("migrate applies each migration once, even when run again", async () => {
   await database.migrate();
 
   expect(await appliedMigrationCount()).toBe(await migrationFileCount());
+});
+
+test("app connections run with JIT off", async () => {
+  const result = await database.db.execute(sql`SHOW jit`);
+  expect(result.rows).toEqual([{ jit: "off" }]);
 });

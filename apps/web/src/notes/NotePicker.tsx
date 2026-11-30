@@ -2,11 +2,10 @@ import { copy, type NoteChoice, noteType, type RichTextDoc } from "@nextrole/sha
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { canAdd, pickerValues, usePickerHighlight } from "../components/picker/picker-highlight";
-import { CommandItem } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { loadFailure } from "../api/query-client";
 import { inputName } from "../components/native-input";
-import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerItemName, PickerList, PickerLoading, PickerRetry, pickerItem, pickerNote, pickerTwoLines } from "../components/picker/PickerMenu";
+import { PickerChoiceItem, PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerItemName, PickerList, PickerLoading, PickerRetry, pickerNote, pickerTwoLines } from "../components/picker/PickerMenu";
 import { RichTextView } from "../components/rich-text/RichTextView";
 import { useDebounced } from "../hooks/use-debounced";
 import { PickerSearch } from "../components/picker/PickerSearch";
@@ -44,7 +43,6 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
   const { highlighted, setActive } = usePickerHighlight({ ids: notes.map((note) => note.id), current: value ?? undefined, canCreate, failure: failure !== null });
   const highlightedNote = notes.find((note) => note.id === highlighted);
   const shown = highlightedNote ?? (highlighted === pickerValues.create ? { title: typed, preview: "" } : undefined);
-  const item = pickerItem(touch);
   const more = found.data !== undefined && found.data.total > notes.length;
   const queryClient = useQueryClient();
   const tintOf = usePaletteHex();
@@ -76,7 +74,7 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
               {found.data === undefined && !failure && <PickerLoading label={copy.common.loading} />}
               {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
               {notes.map((note) => (
-                <NoteRow key={note.id} note={note} hex={tintOf(note.color)} checked={note.id === value} className={item} onSelect={() => void pick(note.id)} />
+                <NoteRow key={note.id} note={note} hex={tintOf(note.color)} checked={note.id === value} touch={touch} onSelect={() => void pick(note.id)} />
               ))}
               {canCreate && <PickerCreateItem label={relationWords.create(noteType.labels.title.one, typed)} touch={touch} disabled={create.isPending} onSelect={() => void makeNote()} />}
               {more && found.data && <p className={pickerNote}>{words.more(notes.length, found.data.total)}</p>}
@@ -93,17 +91,17 @@ interface NoteRowProps {
   note: NoteChoice;
   hex: string | undefined;
   checked: boolean;
-  className: string;
+  touch: boolean;
   onSelect: () => void;
 }
 
-function NoteRow({ note, hex, checked, className, onSelect }: NoteRowProps) {
+function NoteRow({ note, hex, checked, touch, onSelect }: NoteRowProps) {
   const today = useToday();
   const now = useMinuteClock();
   const line = note.preview ? null : whenOf(note, today, now);
   const second = note.preview !== "" || line !== null;
   return (
-    <CommandItem value={note.id} data-checked={checked} aria-checked={checked} onSelect={onSelect} className={cn(className, "items-start", second && pickerTwoLines)}>
+    <PickerChoiceItem value={note.id} checked={checked} touch={touch} className={cn("items-start", second && pickerTwoLines)} onSelect={onSelect}>
       <span className="flex min-w-0 flex-1 flex-col self-center">
         <span className="flex min-w-0 items-center gap-option-dot-gap">
           {hex && <ColorDot hex={hex} className="size-option-dot" />}
@@ -112,7 +110,7 @@ function NoteRow({ note, hex, checked, className, onSelect }: NoteRowProps) {
         {note.preview && <span className="line-clamp-2 text-caption wrap-break-word whitespace-pre-line text-muted-foreground normal-nums">{note.preview}</span>}
         {line && <WhenText line={line} />}
       </span>
-    </CommandItem>
+    </PickerChoiceItem>
   );
 }
 

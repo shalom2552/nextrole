@@ -71,7 +71,7 @@ test("Details is a region named by its small label, with a link to the type's fi
 test("Details with no fields says so", () => {
   render(<RecordProperties title="Details">{[]}</RecordProperties>);
 
-  expect(within(screen.getByRole("region", { name: "Details" })).getByText(copy.common.components.record.noFields)).toBeDefined();
+  expect(within(screen.getByRole("region", { name: "Details" })).getByText(copy.common.components.record.empty(copy.terms.field))).toBeDefined();
 });
 
 test("a panel section is a region named by its title, with its control beside it", () => {

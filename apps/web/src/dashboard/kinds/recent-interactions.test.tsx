@@ -123,7 +123,7 @@ test("each row opens its Interaction, with the notes' first line and the Medium 
   expect(row.getAttribute("href")).toBe(`/interactions/${logged.id}`);
   expect(within(row).getByText("Asked about the team")).toBeDefined();
   expect(await within(row).findByText(linkedin.name)).toBeDefined();
-  expect(within(row).getByText(copy.app.notifications.when.yesterday)).toBeDefined();
+  expect(within(row).getByText(copy.common.when.yesterday)).toBeDefined();
 });
 
 test("on a phone the date takes the notes' place under the name", async () => {
@@ -133,7 +133,7 @@ test("on a phone the date takes the notes' place under the name", async () => {
 
   const row = await within(box).findByRole("link", { name: /Lena Hartmann/ });
   const second = row.querySelector("[data-slot=linked-row-title]")?.nextElementSibling;
-  expect(second?.textContent).toContain(copy.app.notifications.when.yesterday);
+  expect(second?.textContent).toContain(copy.common.when.yesterday);
   expect(row.textContent).not.toContain("Asked about the team");
 });
 

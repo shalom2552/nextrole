@@ -4,7 +4,7 @@ import { type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
 import { CardFootRow, CardRowLead, cardRow, cardRowLed, cardRowText } from "./CardRow";
 
-export interface LinkRow {
+interface LinkRow {
   key: string;
   to?: string;
   label: string;

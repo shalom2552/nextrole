@@ -9,7 +9,7 @@ export interface LinkRegistration {
   table: LinkTable;
 }
 
-export const apiLinkParts: LinkParts<LinkTable> = {
+const apiLinkParts: LinkParts<LinkTable> = {
   "contact-organizations": contactOrganizationLinks,
   "contact-applications": contactApplicationLinks,
 };

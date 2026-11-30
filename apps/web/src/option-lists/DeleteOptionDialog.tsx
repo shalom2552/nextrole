@@ -1,8 +1,9 @@
 import { copy, type OptionListDefinition, type OptionUsers } from "@nextrole/shared";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ColorOption } from "./OptionBadge";
+import { ChoicePicker } from "../components/ChoiceField";
+import { PickerTrigger } from "../components/picker/PickerTrigger";
+import { ColorDot } from "./OptionBadge";
 import type { OptionListDraft } from "./use-option-list-draft";
 
 export interface ReplacementCandidate {
@@ -26,9 +27,14 @@ interface DeleteOptionDialogProps {
 const clearValue = "clear";
 
 export function DeleteOptionDialog({ definition, name, users, clearable, candidates, onConfirm, onCancel }: DeleteOptionDialogProps) {
-  const [chosen, setChosen] = useState("");
+  const [chosen, setChosen] = useState<string | null>(null);
   const hasChoice = candidates.length > 0 || clearable;
   const text = copy.optionLists.deleteOption;
+  const choices = [
+    ...(clearable ? [{ value: clearValue, label: text.clear(users) }] : []),
+    ...candidates.map((candidate) => ({ value: candidate.id, label: candidate.name, lead: candidate.hex && <ColorDot hex={candidate.hex} className="size-option-dot" /> })),
+  ];
+  const chosenHex = candidates.find((candidate) => candidate.id === chosen)?.hex;
 
   return (
     <ConfirmDialog
@@ -41,24 +47,23 @@ export function DeleteOptionDialog({ definition, name, users, clearable, candida
       onCancel={onCancel}
     >
       {hasChoice && (
-        <Select value={chosen} onValueChange={setChosen}>
-          <SelectTrigger aria-label={text.replacementLabel} className="mt-confirm-gap w-full">
-            <SelectValue placeholder={text.replacementPlaceholder} />
-          </SelectTrigger>
-          <SelectContent position="popper" align="start">
-            {clearable && (
-              <>
-                <SelectItem value={clearValue}>{text.clear(users)}</SelectItem>
-                {candidates.length > 0 && <SelectSeparator />}
-              </>
-            )}
-            {candidates.map((candidate) => (
-              <SelectItem key={candidate.id} value={candidate.id}>
-                <ColorOption name={candidate.name} hex={candidate.hex} />
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <ChoicePicker
+          label={text.replacementLabel}
+          value={chosen}
+          choices={choices}
+          onPick={setChosen}
+          trigger={(open) => (
+            <PickerTrigger
+              role="combobox"
+              aria-label={text.replacementLabel}
+              aria-expanded={open}
+              text={choices.find((choice) => choice.value === chosen)?.label}
+              placeholder={text.replacementPlaceholder}
+              leading={chosenHex && <ColorDot hex={chosenHex} className="size-option-dot" />}
+              className="mt-confirm-gap"
+            />
+          )}
+        />
       )}
     </ConfirmDialog>
   );

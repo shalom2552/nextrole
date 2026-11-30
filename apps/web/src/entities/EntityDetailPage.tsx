@@ -2,12 +2,14 @@ import { copy, type EntityRecord, type EntityType, type FieldErrors, linkRuleErr
 import { Link, useParams } from "@tanstack/react-router";
 import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { type ReactNode, useMemo, useState } from "react";
+import { type QueryKey, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { ApiError } from "../api/client";
 import type { Action } from "../components/Actions";
 import { EmptyState } from "../components/EmptyState";
 import { Page } from "../components/Page";
 import { bothLoaded, isGone, loadFailure } from "../api/query-client";
+import { mentionedInQuery } from "../mentions/api";
 import { MentionedInSection } from "../mentions/MentionedInSection";
 import { fieldsPagePath } from "../option-lists/paths";
 import { useResolvedType } from "../custom-fields/api";
@@ -23,6 +25,13 @@ import { LoadError } from "../components/LoadError";
 
 export type Related = (record: EntityRecord) => ReactNode;
 
+export interface SectionRead {
+  queryKey: QueryKey;
+  queryFn: () => Promise<unknown>;
+  staleTime: number;
+  refetchOnReconnect: "always";
+}
+
 interface EntityDetailPageProps {
   type: EntityType;
   icon: LucideIcon;
@@ -33,14 +42,16 @@ interface EntityDetailPageProps {
   related?: Related;
   controls?: (record: EntityRecord) => ComputedControls;
   useMenu?: (record: EntityRecord) => readonly Action[];
+  reads?: (id: string) => readonly SectionRead[];
 }
 
 const noMenu = (): readonly Action[] => [];
 
-export function EntityDetailPage({ type: builtIn, icon, action, actionLook = "labeled", caption, cards, related, controls, useMenu }: EntityDetailPageProps) {
+export function EntityDetailPage({ type: builtIn, icon, action, actionLook = "labeled", caption, cards, related, controls, useMenu, reads }: EntityDetailPageProps) {
   const { type, fields } = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
   const query = useEntity(type, id);
+  usePrefetch(id, builtIn.capabilities.linkable, reads);
   const current = useEntityReadSincePageOpened(type, id);
   const entity = bothLoaded(query, fields);
   const failure = loadFailure(entity);
@@ -56,7 +67,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, actionLook = "la
       </Page>
     );
   }
-  if (!record || !identify) return <EntityRecordSkeleton type={type} icon={icon} menu action={action && actionLook} caption={caption !== undefined} cards={cards !== undefined} />;
+  if (!record || !identify) return <EntityRecordSkeleton type={type} icon={icon} saved menu action={action && actionLook} caption={caption !== undefined} cards={cards !== undefined} />;
 
   const identity = identify(type, record);
   return (
@@ -75,6 +86,14 @@ export function EntityDetailPage({ type: builtIn, icon, action, actionLook = "la
       useMenu={useMenu ?? noMenu}
     />
   );
+}
+
+function usePrefetch(id: string, linkable: boolean, reads: ((id: string) => readonly SectionRead[]) | undefined) {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const all = [...(reads?.(id) ?? []), ...(linkable ? [mentionedInQuery(id)] : [])];
+    for (const read of all) void queryClient.prefetchQuery(read);
+  }, [queryClient, id, linkable, reads]);
 }
 
 function missingTitle(type: EntityType, error: Error) {

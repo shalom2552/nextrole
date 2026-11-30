@@ -14,7 +14,7 @@ export interface FixedList<V extends string = string, S extends string = string>
   values: readonly FixedValue<V>[];
 }
 
-export function defineFixedList<const V extends string, const S extends string>(list: FixedList<V, S>): FixedList<V, S> {
+function defineFixedList<const V extends string, const S extends string>(list: FixedList<V, S>): FixedList<V, S> {
   return list;
 }
 

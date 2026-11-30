@@ -9,7 +9,7 @@ import { palette } from "./option-lists/palette.js";
 import { createUserListStore } from "./option-lists/user-lists.js";
 import { profileLinkTables, profileTables } from "./profile/table.js";
 
-export interface FieldStoreParts {
+interface FieldStoreParts {
   tables: readonly PgTable[];
   entities: readonly EntityRegistration[];
   links: readonly LinkRegistration[];

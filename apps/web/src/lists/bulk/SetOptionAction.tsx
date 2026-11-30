@@ -8,11 +8,11 @@ import { PickerSearch } from "../../components/picker/PickerSearch";
 import { PickerSurface, pickerStart } from "../../components/picker/PickerSurface";
 import { useBulkUpdateEntities } from "../../entities/api";
 import { useListDefinition } from "../../option-lists/api";
-import { OptionPicker, OptionPickerMenu } from "../../option-lists/OptionPicker";
+import { OptionPickerMenu } from "../../option-lists/OptionPicker";
 import { showErrorToast } from "../../undo/undo";
 import { searchPast } from "../filter-editors/filter-change";
 import { SubViewHeader, SubViews } from "../SubViews";
-import { BulkButton } from "./BulkBar";
+import { BulkButton, useBulkSurface } from "./BulkBar";
 import type { BulkAction, BulkActionProps } from "./registry";
 
 type OptionField = ResolvedField & Extract<FieldDefinition, { kind: "singleOption" }>;
@@ -46,16 +46,26 @@ interface OneFieldProps extends BulkActionProps {
 function OneField({ field, label, icon, ...props }: OneFieldProps) {
   const definition = useListDefinition(field.list);
   const set = useSetOption(props);
+  const { open, onOpenChange, opener } = useBulkSurface(props.launch, <BulkButton label={label} icon={icon} />);
   return (
-    <OptionPicker
-      definition={definition}
-      label={field.label}
-      pickOnly
-      required={field.required}
-      value={sharedValue(props.records, field.key)}
-      onChange={(value) => void set(field, value)}
-      trigger={<BulkButton label={label} icon={icon} />}
-    />
+    opener && (
+      <PickerSurface open={open} onOpenChange={onOpenChange} title={field.label} slot="option-picker" {...opener}>
+        {(touch) => (
+          <OptionPickerMenu
+            definition={definition}
+            label={field.label}
+            pickOnly
+            required={field.required}
+            value={sharedValue(props.records, field.key)}
+            onChange={(value) => {
+              onOpenChange(false);
+              void set(field, value);
+            }}
+            touch={touch}
+          />
+        )}
+      </PickerSurface>
+    )
   );
 }
 
@@ -67,7 +77,7 @@ function MoveToStage(props: BulkActionProps) {
   return field && <OneField {...props} field={field} label={copy.lists.bulk.moveToStage} icon={KanbanIcon} />;
 }
 
-export const moveToStage: BulkAction = { key: "move-to-stage", available: (type) => stageField(type) !== undefined, Control: MoveToStage };
+export const moveToStage: BulkAction = { key: "move-to-stage", label: copy.lists.bulk.moveToStage, icon: KanbanIcon, available: (type) => stageField(type) !== undefined, Control: MoveToStage };
 
 const setFieldLabel = copy.lists.bulk.setField;
 
@@ -80,25 +90,27 @@ function SetField(props: BulkActionProps) {
   return <FieldsMenu {...props} fields={fields} />;
 }
 
-export const setField: BulkAction = { key: "set-field", available: (type) => settable(type).length > 0, Control: SetField };
+export const setField: BulkAction = { key: "set-field", label: setFieldLabel, icon: PencilLineIcon, available: (type) => settable(type).length > 0, Control: SetField };
 
 function FieldsMenu({ fields, ...props }: BulkActionProps & { fields: readonly OptionField[] }) {
-  const [open, setOpen] = useState(false);
+  const { open, onOpenChange, opener } = useBulkSurface(props.launch, <BulkButton label={setFieldLabel} icon={PencilLineIcon} />);
   const set = useSetOption(props);
   return (
-    <PickerSurface open={open} onOpenChange={setOpen} title={setFieldLabel} slot="option-picker" trigger={<BulkButton label={setFieldLabel} icon={PencilLineIcon} />}>
-      {(inSheet) => (
-        <FieldList
-          fields={fields}
-          records={props.records}
-          touch={inSheet}
-          onPick={(field, value) => {
-            setOpen(false);
-            void set(field, value);
-          }}
-        />
-      )}
-    </PickerSurface>
+    opener && (
+      <PickerSurface open={open} onOpenChange={onOpenChange} title={setFieldLabel} slot="option-picker" {...opener}>
+        {(inSheet) => (
+          <FieldList
+            fields={fields}
+            records={props.records}
+            touch={inSheet}
+            onPick={(field, value) => {
+              onOpenChange(false);
+              void set(field, value);
+            }}
+          />
+        )}
+      </PickerSurface>
+    )
   );
 }
 

@@ -8,7 +8,7 @@ import {
   type UserOptionListPatch,
   userListDefinition,
 } from "@nextrole/shared";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { updateChanged } from "../db/update.js";
 import { Refusal } from "../errors.js";
@@ -19,14 +19,17 @@ import { userListOptions, userLists } from "./user-tables.js";
 export interface UserListStore {
   all: (db: JournalReader) => Promise<UserOptionList[]>;
   get: (db: JournalReader, id: string) => Promise<UserOptionList | undefined>;
+  byTitle: (db: JournalReader, title: string) => Promise<UserOptionList | undefined>;
   hold: (tx: JournalTx, id: string) => Promise<UserOptionList | undefined>;
   options: (list: UserOptionList) => OptionListStore;
-  create: (tx: JournalTx, draft: UserOptionListDraft) => Promise<UserOptionList>;
+  create: (tx: JournalTx, draft: UserOptionListDraft, errorKey?: string) => Promise<UserOptionList>;
   update: (tx: JournalTx, id: string, patch: UserOptionListPatch) => Promise<UserOptionList>;
   remove: (tx: JournalTx, id: string) => Promise<UserOptionList>;
 }
 
 const gone = () => new Refusal(404, listGone);
+
+export const titleTaken = (errorKey = "title") => new Refusal(409, listTitleTaken, { [errorKey]: listTitleTaken });
 
 const toList = ({ id, title, colored }: typeof userLists.$inferSelect): UserOptionList => ({ id, title, colored });
 
@@ -36,12 +39,14 @@ export function createUserListStore(context: StoreContext): UserListStore {
     return row && toList(row);
   }
 
-  async function checkTitleFree(tx: JournalTx, title: string, ownId?: string) {
-    const [taken] = await tx
-      .select({ id: userLists.id })
-      .from(userLists)
-      .where(and(sql`lower(${userLists.title}) = lower(${title})`, ownId ? ne(userLists.id, ownId) : undefined));
-    if (taken) throw new Refusal(409, listTitleTaken);
+  async function byTitle(db: JournalReader, title: string) {
+    const [row] = await db.select().from(userLists).where(sql`lower(${userLists.title}) = lower(${title})`);
+    return row && toList(row);
+  }
+
+  async function checkTitleFree(tx: JournalTx, title: string, errorKey: string, ownId?: string) {
+    const taken = await byTitle(tx, title);
+    if (taken && taken.id !== ownId) throw titleTaken(errorKey);
   }
 
   return {
@@ -53,6 +58,8 @@ export function createUserListStore(context: StoreContext): UserListStore {
       const [row] = await db.select().from(userLists).where(eq(userLists.id, id));
       return row && toList(row);
     },
+
+    byTitle,
 
     hold: (tx, id) => lockRow(tx, id, "key share"),
 
@@ -72,8 +79,8 @@ export function createUserListStore(context: StoreContext): UserListStore {
       );
     },
 
-    async create(tx, draft) {
-      await checkTitleFree(tx, draft.title);
+    async create(tx, draft, errorKey = "title") {
+      await checkTitleFree(tx, draft.title, errorKey);
       const [row] = await tx.insert(userLists).values(draft).returning();
       return toList(row as typeof userLists.$inferSelect);
     },
@@ -81,7 +88,7 @@ export function createUserListStore(context: StoreContext): UserListStore {
     async update(tx, id, patch) {
       const current = await lockRow(tx, id, "update");
       if (!current) throw gone();
-      if (patch.title !== undefined) await checkTitleFree(tx, patch.title, id);
+      if (patch.title !== undefined) await checkTitleFree(tx, patch.title, "title", id);
       await updateChanged(tx, userLists, id, patch);
       return (await lockRow(tx, id, "update")) as UserOptionList;
     },
