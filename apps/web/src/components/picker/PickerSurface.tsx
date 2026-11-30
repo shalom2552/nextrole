@@ -24,6 +24,7 @@ export interface PickerSurfaceBase {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  shortTitle?: string;
   slot: string;
   align?: "start" | "end";
   className?: string;
@@ -80,7 +81,7 @@ export function SheetBody({ slot, form = false, footer, children }: SheetBodyPro
   );
 }
 
-export function PickerSurface({ open, onOpenChange, title, trigger, anchor, slot, align = "start", className, hold = false, form = false, afterClose, footer, children }: PickerSurfaceProps) {
+export function PickerSurface({ open, onOpenChange, title, shortTitle, trigger, anchor, slot, align = "start", className, hold = false, form = false, afterClose, footer, children }: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
@@ -95,7 +96,7 @@ export function PickerSurface({ open, onOpenChange, title, trigger, anchor, slot
       afterClose?.();
     };
     return (
-      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} trigger={trigger} slot={slot} form={form} afterClose={closed} footer={footer?.(true)}>
+      <PickerSheet open={open} onOpenChange={onOpenChange} title={title} shortTitle={shortTitle} trigger={trigger} slot={slot} form={form} afterClose={closed} footer={footer?.(true)}>
         {children(true)}
       </PickerSheet>
     );
@@ -176,9 +177,9 @@ function PickerSheetPages({ show, end, children }: Pick<SheetPages, "show" | "en
   return <SheetPagesContext.Provider value={pages}>{children}</SheetPagesContext.Provider>;
 }
 
-type PickerSheetProps = Pick<PickerSurfaceBase, "open" | "onOpenChange" | "title" | "slot" | "form" | "afterClose"> & { trigger: ReactElement | undefined; footer: ReactNode; children: ReactNode };
+type PickerSheetProps = Pick<PickerSurfaceBase, "open" | "onOpenChange" | "title" | "shortTitle" | "slot" | "form" | "afterClose"> & { trigger: ReactElement | undefined; footer: ReactNode; children: ReactNode };
 
-function PickerSheet({ open, onOpenChange, title, trigger, slot, form, afterClose, footer, children }: PickerSheetProps) {
+function PickerSheet({ open, onOpenChange, title, shortTitle, trigger, slot, form, afterClose, footer, children }: PickerSheetProps) {
   const [page, show] = useState<SheetPage | null>(null);
   const [end, setEnd] = useState<HTMLElement | null>(null);
 
@@ -189,6 +190,7 @@ function PickerSheet({ open, onOpenChange, title, trigger, slot, form, afterClos
         open={open}
         onOpenChange={onOpenChange}
         title={page?.title ?? title}
+        heading={!page && shortTitle !== undefined && shortTitle !== title ? <span aria-hidden className="min-w-0 truncate font-heading text-dialog-title text-foreground">{shortTitle}</span> : undefined}
         onBack={page?.back}
         headEnd={<div ref={setEnd} className="ml-auto flex shrink-0 items-center *:data-[variant=ghost]:-me-button-x" />}
         autoFocus={false}

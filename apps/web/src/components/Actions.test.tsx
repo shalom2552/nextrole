@@ -244,10 +244,12 @@ test("arrow keys, Home and End move between the menu's rows, disabled rows inclu
   expect(document.activeElement).toBe(remove);
 });
 
-test("on a phone the menu is a bottom sheet named for its button, with rows a finger tall", async () => {
+test("on a phone the menu is a bottom sheet named for its button, shows a short whole title, and has rows a finger tall", async () => {
   window.innerWidth = 500;
   renderMenu([{ label: "Rename", icon: PencilIcon, onClick: () => {} }], "More Actions for Box");
 
   const sheet = await screen.findByRole("dialog", { name: "More Actions for Box" });
+  expect(within(sheet).getByText(copy.common.moreActions).className).not.toContain("sr-only");
+  expect(within(sheet).getByText("More Actions for Box").className).toContain("sr-only");
   expect(within(sheet).getByRole("menuitem", { name: "Rename" }).className).toContain("min-h-picker-item-phone");
 });

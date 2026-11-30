@@ -107,6 +107,7 @@ export function MoreMenu({ actions, label = copy.common.moreActions, look = "out
       open={open}
       onOpenChange={setOpen}
       title={label}
+      shortTitle={copy.common.moreActions}
       slot="more-menu"
       align="end"
       afterClose={afterClose}

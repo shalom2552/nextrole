@@ -10,7 +10,7 @@ import {
   type OptionListDefinition,
   type ResolvedEntityType,
 } from "@nextrole/shared";
-import { Fragment, type ReactNode, useCallback, useMemo } from "react";
+import { type ReactNode, useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import { Kanban, type KanbanColumn, type KanbanCut } from "../components/Kanban";
 import { dateText, numberText } from "../entities/fields/cells";
@@ -101,15 +101,17 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
                 </div>
               ))}
               {extra.length > 0 && (
-                <div data-slot="card-fields" className="min-h-lh truncate text-caption text-muted-foreground">
-                  {extra
-                    .filter(({ field: one }) => !isEmptyValue(record.values[one.key]) && record.values[one.key] !== false)
-                    .map((one, index) => (
-                      <Fragment key={one.field.key}>
-                        {index > 0 && copy.lists.board.cardJoin}
-                        <LabeledValue field={one} record={record} today={today} />
-                      </Fragment>
-                    ))}
+                <div className="min-h-lh overflow-hidden text-caption text-muted-foreground">
+                  <div data-slot="card-fields" className="-ms-card-join flex flex-wrap">
+                    {extra
+                      .filter(({ field: one }) => !isEmptyValue(record.values[one.key]) && record.values[one.key] !== false)
+                      .map((one, index) => (
+                        <span key={one.field.key} className="max-w-full truncate first:ps-card-join">
+                          {index > 0 && <span className="inline-block w-card-join whitespace-pre text-center">{copy.lists.board.cardJoin}</span>}
+                          <LabeledValue field={one} record={record} today={today} />
+                        </span>
+                      ))}
+                  </div>
                 </div>
               )}
             </>
