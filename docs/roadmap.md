@@ -146,4 +146,5 @@ Touch gestures on the phone, a first run that guides an empty workspace, and a p
 - [ ] #103 Help page and an API reference for agents
 - [x] #91 Serve the built app by default, dev server on its own command
 - [ ] #89 Static demo on GitHub Pages
+- [ ] #104 Language setting, Hebrew and right-to-left layout
 - [ ] #102 Lists answered by the server, for very many records (optional)
