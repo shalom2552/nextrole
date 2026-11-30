@@ -40,6 +40,7 @@ export { type ChosenRecords, type FilterChoice, type ListContext, linkedRecordsO
 export * from "./lists/state.js";
 export * from "./lists/views.js";
 export * from "./registry.js";
+export * from "./read-date.js";
 export * from "./notifications/registry.js";
 export * from "./notifications/derive.js";
 export * from "./notifications/facts.js";

@@ -1,8 +1,9 @@
 import { clockSkewMs, dayMs } from "../../clock.js";
 import { copy, formatTime } from "../../copy/index.js";
 import { localDay } from "../../lists/filters.js";
+import { readDate } from "../../read-date.js";
 import type { KindSettings } from "../../settings/settings.js";
-import { dayWords, defineNotificationKind, type NotificationDraft, opensRecord } from "../kind.js";
+import { defineNotificationKind, type NotificationDraft, opensRecord } from "../kind.js";
 
 export interface PlannedFacts {
   name: string;
@@ -46,7 +47,7 @@ export const plannedKind = defineNotificationKind({
   tally: ({ facts }) => (facts.passed ? "plannedPassed" : "planned"),
   words: ({ facts }: { facts: PlannedFacts }, { today }) => {
     const time = formatTime(facts.startsAt);
-    if (facts.passed) return { title: words.happened(facts.name), detail: words.plannedFor(dayWords(facts.startsAt, today, words.plannedDay), time), kind: words.kind, dismissed: words.markedHappened(facts.name) };
+    if (facts.passed) return { title: words.happened(facts.name), detail: words.plannedFor(readDate(facts.startsAt, today, { near: words.plannedDay }), time), kind: words.kind, dismissed: words.markedHappened(facts.name) };
     return { title: facts.name, detail: localDay(facts.startsAt) === today ? words.startsAt(time) : words.startsTomorrow(time), kind: words.kind, dismissed: words.dismissed(facts.name) };
   },
   opens: opensRecord,

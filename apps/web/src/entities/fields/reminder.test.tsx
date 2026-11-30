@@ -1,4 +1,4 @@
-import { copy, type FieldOfKind, formatWeekdayOf, noteType } from "@nextrole/shared";
+import { copy, type FieldOfKind, formatTime, formatWeekdayOf, noteType } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
@@ -6,7 +6,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { EntityInlineField } from "../EntityInlineField";
 import { WithQueries } from "../../test-queries";
 import { ReminderCell } from "./cells";
-import { formatInstant, formatInstantDay } from "./day";
 import { webKindPart } from "./kinds";
 
 const field = noteType.fields.find((candidate) => candidate.kind === "reminder") as FieldOfKind<"reminder">;
@@ -129,10 +128,10 @@ test("a new time keeps the repeat, and Clear Time takes it back to the day", asy
 });
 
 test("a list shows the day, and the time when it has one", () => {
-  const { rerender, container } = render(<ReminderCell field={field} value={once(dec3)} />);
-  expect(container.textContent).toBe(formatInstantDay(dec3));
-  rerender(<ReminderCell field={field} value={once(dec3At0930, true)} />);
-  expect(container.textContent).toBe(formatInstant(dec3At0930));
+  const { rerender, container } = render(<ReminderCell field={field} value={once(dec3)} today="2026-11-23" />);
+  expect(container.textContent).toBe("Dec 3");
+  rerender(<ReminderCell field={field} value={once(dec3At0930, true)} today="2026-11-23" />);
+  expect(container.textContent).toBe(`Dec 3, ${formatTime(dec3At0930)}`);
   rerender(<ReminderCell field={field} value={null} />);
   expect(container.textContent).toBe("");
 });

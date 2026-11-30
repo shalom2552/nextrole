@@ -75,8 +75,8 @@ describe("a Note's reminder", () => {
 
   test("a day with no time reads as a day, a timed one as its time", () => {
     const [timed, dayOnly] = shown([reminder(cv, "2026-11-23T09:00:00.000Z"), reminder(rent, "2026-11-22T00:00:00.000Z", false)]) as DerivedNotification[];
-    expect(notificationWhen(dayOnly as DerivedNotification, { today: "2026-11-23" })).toBe(copy.app.notifications.when.yesterday);
-    expect(notificationWhen(timed as DerivedNotification, { today: "2026-11-23" })).not.toBe(copy.app.notifications.when.today);
+    expect(notificationWhen(dayOnly as DerivedNotification, { today: "2026-11-23" })).toBe(copy.common.when.yesterday);
+    expect(notificationWhen(timed as DerivedNotification, { today: "2026-11-23" })).not.toBe(copy.common.when.today);
   });
 
   test("comes back after a dismiss once its date moves, as a repeat does", () => {

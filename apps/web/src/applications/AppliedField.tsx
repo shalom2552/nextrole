@@ -11,6 +11,7 @@ import {
   type Option,
   parseStageHistoryEntry,
   placedAt,
+  readDate,
   type StageHistoryEntry,
 } from "@nextrole/shared";
 import { InlineField } from "../components/InlineField";
@@ -18,7 +19,6 @@ import { Loaded } from "../components/LoadError";
 import { inputName } from "../components/native-input";
 import type { ComputedControl } from "../entities/EntityRecordView";
 import { DateControl } from "../entities/fields/controls";
-import { formatInstantDay } from "../entities/fields/day";
 import { useToday } from "../hooks/use-today";
 import { useListDefinition, useOptionList } from "../option-lists/api";
 import { useEditStageHistoryEntry, useStageHistory } from "./stage-history-api";
@@ -49,9 +49,10 @@ interface Move {
 function AppliedDay({ id, record, at }: { id: string; record: EntityRecord; at: string }) {
   const history = useStageHistory(record.id);
   const stages = useOptionList(useListDefinition(stageField.list));
+  const today = useToday();
   const day = (
     <span data-slot="computed-value" className="min-w-0 truncate text-body">
-      {formatInstantDay(at)}
+      {readDate(at, today)}
     </span>
   );
   return (

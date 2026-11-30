@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { capitalized, count, list, quote } from "./format.js";
+import { capitalized, count, formatDays, list, quote } from "./format.js";
 import { terms } from "./terms.js";
 
 const { color, followUp, interaction, location, note, pipeline, profile, quiet, reminder, role, stage, thread } = terms;
@@ -181,12 +181,11 @@ export const app = {
     dismissError: "Couldn’t dismiss the notification.",
     markAllReadError: "Couldn’t mark all notifications as read.",
     dismissAllError: "Couldn’t dismiss all notifications.",
-    when: { today: "Today", yesterday: "Yesterday" },
     followUpDue: {
       title: (name: string) => `Follow Up with ${name}`,
       dueToday,
       dueTodayAt: (time: string) => `${dueToday}, ${time}`,
-      overdue: (days: number) => `${count(days, common.days)} overdue`,
+      overdue: (days: number) => `${formatDays(days)} overdue`,
       kind: followUp.title.one,
       dismissed: (name: string) => `${capitalized(followUp.sentence.one)} for ${quote(name)} dismissed`,
     },
@@ -201,7 +200,7 @@ export const app = {
     },
     quiet: {
       title: (names: readonly string[]) => `${list(names, "and")} Went ${quiet.title}`,
-      detail: (days: number) => `No reply in ${count(days, common.days)}`,
+      detail: (days: number) => `No reply in ${formatDays(days)}`,
       kind: quiet.title,
       dismissed: (names: readonly string[]) => `${capitalized(quiet.sentence)} ${thread.sentence.one} with ${quote(list(names, "and"))} dismissed`,
     },
@@ -210,7 +209,7 @@ export const app = {
       startsTomorrow: (time: string) => `Starts tomorrow at ${time}`,
       happened: (name: string) => `Did the ${name} Happen?`,
       plannedFor: (day: string, time: string) => `Planned for ${day} at ${time}`,
-      plannedDay: { today: "today", yesterday: "yesterday" },
+      plannedDay: { today: "today", yesterday: "yesterday", tomorrow: "tomorrow" },
       kind: "Planned",
       dismissed: (name: string) => `Planned ${interaction.sentence.one} ${quote(name)} dismissed`,
       markedHappened: (name: string) => `${capitalized(interaction.sentence.one)} ${quote(name)} marked as happened`,

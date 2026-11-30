@@ -33,13 +33,13 @@ export const article = (word: string, { start = false } = {}) => {
 
 export const formatTime = (at: string) => new Date(at).toLocaleTimeString(undefined, { timeStyle: "short" });
 
-export const formatWeekday = (at: string) => new Date(at).toLocaleDateString(undefined, { weekday: "long" });
-
 const firstSunday = Date.UTC(2023, 0, 1);
 
 export const formatWeekdayOf = (weekday: number, width: "long" | "short" | "narrow") =>
   new Date(firstSunday + weekday * dayMs).toLocaleDateString(undefined, { weekday: width, timeZone: "UTC" });
 
-export const formatMonthDay = (at: string) => new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-
 export const formatDayDate = (at: string) => new Date(at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+
+export const dayForms: Forms = { one: "day", many: "days" };
+
+export const formatDays = (days: number, length: "long" | "short" = "long") => (length === "short" ? `${days}d` : count(days, dayForms));

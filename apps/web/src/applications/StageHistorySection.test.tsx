@@ -1,4 +1,4 @@
-import { applicationType, copy, emptyEntityValues, type Option, optionLists, organizationType, type StageHistoryEntry } from "@nextrole/shared";
+import { applicationType, copy, dayOf, emptyEntityValues, type Option, optionLists, organizationType, readDate, type StageHistoryEntry } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -94,7 +94,7 @@ test("lists each entry newest first with its Stage and day, how long it lasted a
   const [newest, older] = rows(region) as [HTMLElement, HTMLElement];
   expect(older.lastElementChild?.textContent).toMatch(/^4 days$/);
   expect(newest.lastElementChild?.textContent).toMatch(new RegExp(`${escapeRegExp(copy.records.stageHistory.soFar("").trim())}$`));
-  expect(newest.textContent).toMatch(/2026/);
+  expect(newest.textContent).toContain(readDate("2026-11-05T10:00:00.000Z", dayOf(new Date())));
   expect(newest.textContent).not.toMatch(/\d:\d\d/);
 });
 

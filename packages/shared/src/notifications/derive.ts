@@ -1,7 +1,8 @@
 import type { Written } from "../changes.js";
 import { copy, formatTime } from "../copy/index.js";
+import { readDate } from "../read-date.js";
 import type { NotificationFacts } from "./facts.js";
-import { type DeriveContext, dayWords, type NotificationDraft, type NotificationKind, type NotificationWords, type Tallied, type WordsContext } from "./kind.js";
+import type { DeriveContext, NotificationDraft, NotificationKind, NotificationWords, Tallied, WordsContext } from "./kind.js";
 import { type NotificationKindSlug, notificationKinds } from "./registry.js";
 
 type DerivedBy<Kind> = Kind extends NotificationKind<infer Slug, string, infer Facts> ? NotificationDraft<Facts> & { kind: Slug } : never;
@@ -97,9 +98,9 @@ export function notificationOpens(notification: DerivedNotification): { to: stri
   return kindOf(notification.kind)?.opens(notification) ?? null;
 }
 
-export const momentWords = (at: string, today: string) => dayWords(at, today, { ...copy.app.notifications.when, today: formatTime(at) });
+export const momentWords = (at: string, today: string) => readDate(at, today, { near: { ...copy.common.when, today: formatTime(at) } });
 
 export function notificationWhen(notification: DerivedNotification, { today }: WordsContext): string {
   const dayOnly = kindOf(notification.kind)?.dayOnly?.(notification);
-  return dayOnly ? dayWords(notification.at, today, copy.app.notifications.when) : momentWords(notification.at, today);
+  return dayOnly ? readDate(notification.at, today) : momentWords(notification.at, today);
 }

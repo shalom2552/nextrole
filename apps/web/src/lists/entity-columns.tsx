@@ -7,13 +7,13 @@ import {
   localDay,
   type OptionListDefinition,
   type OptionListRef,
+  readDate,
   type ResolvedEntityType,
   recordIdentity,
 } from "@nextrole/shared";
 import { settledQuery } from "../api/query-client";
 import type { DataTableColumn, RowDay, TableGroup } from "../components/DataTable";
 import type { OptionSource } from "../entities/fields/cells";
-import { formatShortDay } from "../entities/fields/day";
 import { blankWhenEmpty, listedFields } from "../entities/fields/list-parts";
 import { entityLooks } from "../entities/look";
 import { leftOffCards } from "../fixed-lists/marks";
@@ -51,7 +51,7 @@ export function rowDays(fields: readonly ListField[], keys: readonly (string | n
       label: field.label,
       text: (record: EntityRecord) => {
         const day = localDay(field.filterValue(record, context));
-        return day && formatShortDay(day, today);
+        return day && readDate(day, today);
       },
     };
   });

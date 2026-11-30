@@ -1,7 +1,7 @@
 import { app } from "./app.js";
 import { common } from "./common.js";
 import { showChoices } from "../dashboard/show.js";
-import { capitalized, count, list as joined, quote } from "./format.js";
+import { capitalized, count, formatDays, list as joined, quote } from "./format.js";
 import { lists } from "./lists.js";
 import { records } from "./records.js";
 import { type Noun, terms } from "./terms.js";
@@ -28,7 +28,7 @@ const later = {
   error: `Couldn’t set the ${followUp.sentence.one}.`,
 };
 
-const since = (days: number) => (days === 0 ? app.notifications.when.today : count(days, common.days));
+const since = (days: number) => (days === 0 ? common.when.today : formatDays(days));
 
 const gone = `This ${widget.sentence.one} doesn’t exist.`;
 

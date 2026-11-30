@@ -3,6 +3,7 @@ import {
   copy,
   type FieldErrors,
   parseStageHistoryEntry,
+  readDate,
   type StageHistoryEntry,
   type StageHistoryPatch,
   stageHistoryLabels,
@@ -22,8 +23,9 @@ import { TitledCard } from "../components/TitledCard";
 import { DateBox } from "../components/DateBox";
 import { DateTimeInput, fromLocalDateTime, localDateTime } from "../entities/fields/controls";
 import { OptionCell } from "../entities/fields/cells";
-import { formatDuration, formatInstantDay } from "../entities/fields/day";
+import { formatDuration } from "../entities/fields/day";
 import { useMinuteClock } from "../hooks/use-minute-clock";
+import { useToday } from "../hooks/use-today";
 import { useListDefinition, useOptionList } from "../option-lists/api";
 import { OptionPicker } from "../option-lists/OptionPicker";
 import { useAddStageHistoryEntry, useDeleteStageHistoryEntry, useEditStageHistoryEntry, useStageHistory } from "./stage-history-api";
@@ -123,7 +125,7 @@ interface EntryRowProps {
 
 function EntryRow({ id, entry, nextEnteredAt, now, onEdit }: EntryRowProps) {
   const name = useStageName(entry.stageId);
-  const day = formatInstantDay(entry.enteredAt);
+  const day = readDate(entry.enteredAt, useToday());
   const length = timeInStage(entry, nextEnteredAt, now);
   return (
     <li data-slot="card-row" className="flex min-h-linked-row-min min-w-0 border-b transition-colors last:border-b-0 hover:bg-row-hover has-[>button:active]:bg-muted">

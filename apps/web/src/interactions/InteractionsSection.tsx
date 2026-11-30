@@ -10,6 +10,7 @@ import {
   type InteractionKind,
   interactionType,
   type Option,
+  readDate,
 } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRightIcon, ArrowRightLeftIcon, PlusIcon } from "lucide-react";
@@ -119,13 +120,14 @@ interface TimelineProps {
 function Timeline({ of, id, records, options }: TimelineProps) {
   const now = useMinuteClock();
   const phone = useBelow("md");
+  const today = useToday();
   const items = useMemo(() => timelineItems(records, Math.max(now.getTime(), Date.now())), [records, now]);
   useRefreshWhenPlannedPass(of, id, records, now);
   return (
     <TimelineRows
       items={items}
       rowShape={() => (phone ? "phone" : "two")}
-      renderRow={(record, place) => <TimelineRow key={record.id} record={record} pageId={id} options={options} phone={phone} place={place} />}
+      renderRow={(record, place) => <TimelineRow key={record.id} record={record} pageId={id} options={options} phone={phone} today={today} place={place} />}
     />
   );
 }
@@ -147,16 +149,18 @@ interface TimelineRowProps {
   pageId: string;
   options: readonly Option[] | undefined;
   phone: boolean;
+  today: string;
   place: RowPlace;
 }
 
-const TimelineRow = memo(function TimelineRow({ record, pageId, options, phone, place: { index, position, total, measure } }: TimelineRowProps) {
+const TimelineRow = memo(function TimelineRow({ record, pageId, options, phone, today, place: { index, position, total, measure } }: TimelineRowProps) {
   return (
     <InteractionRow
       record={record}
       leaveOut={pageId}
       options={options}
       phone={phone}
+      date={readDate(String(record.values.occurredAt), today, { time: true })}
       ref={measure}
       item={{ "data-index": index, "aria-setsize": total, "aria-posinset": position } as ComponentProps<"li">}
     />

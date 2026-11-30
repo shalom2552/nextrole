@@ -1,5 +1,6 @@
 import {
   copy,
+  formatDays,
   daysSince,
   type EntityRecord,
   type EntitySlug,
@@ -14,7 +15,6 @@ import { type ReactNode, useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import { Kanban, type KanbanColumn, type KanbanCut } from "../components/Kanban";
 import { dateText, numberText } from "../entities/fields/cells";
-import { formatDays } from "../entities/fields/day";
 import { listedFields } from "../entities/fields/list-parts";
 import { useToday } from "../hooks/use-today";
 import { entityLooks } from "../entities/look";
@@ -43,8 +43,8 @@ type EntityKanbanProps = {
 
 const rowId = (record: EntityRecord) => record.id;
 
-const labeledText: Partial<Record<FieldDefinition["kind"], (field: FieldDefinition, value: unknown) => string | null>> = {
-  date: (field, value) => (field.kind === "date" ? dateText(field, value) : null),
+const labeledText: Partial<Record<FieldDefinition["kind"], (field: FieldDefinition, value: unknown, today: string) => string | null>> = {
+  date: (field, value, today) => (field.kind === "date" ? dateText(field, value, today) : null),
   number: (_field, value) => numberText(value),
 };
 
@@ -58,7 +58,7 @@ function LabeledValue({ field, record, today }: { field: Listed; record: EntityR
   const { field: one, list: { Cell } } = field;
   if (one.kind === "checkbox") return one.label;
   const text = labeledText[one.kind];
-  if (text) return copy.lists.board.cardLabeled(one.label, text(one, record.values[one.key]) ?? "");
+  if (text) return copy.lists.board.cardLabeled(one.label, text(one, record.values[one.key], today) ?? "");
   return <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} today={today} />;
 }
 
@@ -139,8 +139,8 @@ function CardAge({ at, today }: { at: unknown; today: string }) {
   const days = daysSince(at, today);
   return (
     <span className="shrink-0 text-caption text-muted-foreground">
-      <span aria-hidden>{formatDays(days, "narrow")}</span>
-      <span className="sr-only">{copy.records.interactions.sinceLastContact(formatDays(days, "long"))}</span>
+      <span aria-hidden>{formatDays(days, "short")}</span>
+      <span className="sr-only">{copy.records.interactions.sinceLastContact(formatDays(days))}</span>
     </span>
   );
 }

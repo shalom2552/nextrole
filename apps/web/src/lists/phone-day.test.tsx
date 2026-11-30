@@ -1,10 +1,9 @@
-import { contactType, copy, emptyEntityValues, type EntityRecord, followUpField, interactionType, lastContactField, optionLists } from "@nextrole/shared";
+import { contactType, copy, emptyEntityValues, type EntityRecord, followUpField, interactionType, lastContactField, optionLists, readDate } from "@nextrole/shared";
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
 import { testCustomField } from "../custom-fields/fake-api";
 import { testRecord } from "../entities/fake-api";
-import { formatShortDay } from "../entities/fields/day";
 import { fakeOptionListsApi, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
 
@@ -50,7 +49,7 @@ async function rowOf(name: string) {
 const today = "2026-11-23";
 const dayOf = (row: HTMLElement, label: string, day: string) => {
   within(row).getByText(label);
-  return within(row).queryByText(formatShortDay(day, today));
+  return within(row).queryByText(readDate(day, today));
 };
 
 test("a phone row shows the day of the date field the list is sorted by, named by that field, this year's without the year", async () => {
@@ -77,21 +76,21 @@ test("when the sort and the group both name a date, the sort's day shows, and a 
 
   expect(dayOf(await rowOf("Amit Levi"), lastContactField.label, "2026-11-20")).not.toBeNull();
   const aaronRow = await rowOf("Aaron Abel");
-  expect(within(aaronRow).queryByText(formatShortDay("2026-11-26", today))).toBeNull();
+  expect(within(aaronRow).queryByText(readDate("2026-11-26", today))).toBeNull();
   expect(within(aaronRow).queryByText(lastContactField.label)).toBeNull();
 });
 
 test("a phone row shows no day when the list is not sorted or grouped by a date", async () => {
   await openAddress(`/contacts?${sorted("name")}`);
 
-  expect(within(await rowOf("Aaron Abel")).queryByText(formatShortDay("2026-11-26", today))).toBeNull();
-  expect(within(await rowOf("Amit Levi")).queryByText(formatShortDay("2026-11-20", today))).toBeNull();
+  expect(within(await rowOf("Aaron Abel")).queryByText(readDate("2026-11-26", today))).toBeNull();
+  expect(within(await rowOf("Amit Levi")).queryByText(readDate("2026-11-20", today))).toBeNull();
 });
 
 test("when the row already shows the date it is sorted by, the group's date shows instead", async () => {
   await openAddress(`/interactions?${sorted("occurredAt")}&${grouped("updatedAt")}`);
 
   const row = await rowOf("Call with Amit Levi");
-  expect(within(row).queryByText(formatShortDay("2026-11-20", today))).toBeNull();
+  expect(within(row).queryByText(readDate("2026-11-20", today))).toBeNull();
   expect(dayOf(row, copy.lists.state.updated, "2026-11-21")).not.toBeNull();
 });
