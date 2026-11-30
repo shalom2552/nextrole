@@ -359,9 +359,9 @@ test("a record's page shows custom fields in Details after the built-ins, and sa
   await openAcme();
 
   const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
-  expect(within(details).getAllByRole("textbox")).toHaveLength(3);
+  expect(within(details).getAllByRole("textbox")).toHaveLength(4);
   expect(within(details).getByRole("textbox", { name: "Sector" })).toHaveProperty("value", "Software");
-  expect(within(details).getByLabelText("Headcount")).toBeDefined();
+  expect(within(details).getByRole("textbox", { name: "Headcount" })).toHaveProperty("value", "50");
 
   typeInto("Sector", "Fintech");
   act(() => box("Sector").blur());
@@ -375,6 +375,21 @@ function setupRelations(values: Record<string, unknown> = {}) {
   const record: EntityRecord = testRecord(1, { ...acme.values, [partner.id]: bootcamp.id, [peers.id]: [bootcamp.id], ...values });
   setup([record, bootcamp], {}, [partner, peers]);
 }
+
+test("a number field keeps \"2,5\" as typed and marks it wrong instead of saving 25", async () => {
+  setup([testRecord(1, { ...acme.values, [size.id]: 50 })], {}, [size]);
+  await openAcme();
+
+  typeInto("Headcount", "2,5");
+  act(() => box("Headcount").blur());
+  await waitFor(() => expect(box("Headcount").getAttribute("aria-invalid")).toBe("true"));
+  expect(box("Headcount").value).toBe("2,5");
+  expect(api.writes).toEqual([]);
+
+  typeInto("Headcount", "2.5");
+  act(() => box("Headcount").blur());
+  await waitFor(() => expect(api.writes).toEqual([patchOf({ [size.id]: 2.5 })]));
+});
 
 test("a single relation shows its record, picks another by search, and opens it", async () => {
   setupRelations({ [partner.id]: null });

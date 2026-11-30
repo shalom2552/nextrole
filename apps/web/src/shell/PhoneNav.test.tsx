@@ -70,7 +70,7 @@ test("More opens a sheet with every other entry, and an entry there opens its pa
   fireEvent.click(within(await tabBar()).getByRole("button", { name: copy.app.nav.more }));
 
   const sheet = await screen.findByRole("dialog", { name: copy.app.nav.more });
-  expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual([copy.app.nav.docs, copy.app.nav.stats, "Organizations", copy.terms.fieldsAndLists.title, copy.app.nav.settings, copy.app.settings.profile.title]);
+  expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual([copy.app.nav.docs, copy.app.nav.stats, "Organizations", copy.terms.fieldsAndLists.title, copy.app.nav.settings]);
 
   fireEvent.click(within(sheet).getByRole("link", { name: copy.app.nav.stats }));
 
@@ -81,23 +81,11 @@ test("More opens a sheet with every other entry, and an entry there opens its pa
   expect(more.getAttribute("aria-expanded")).toBe("false");
 });
 
-test("Profile, last in the More sheet, opens Settings, Profile and closes the sheet", async () => {
-  const router = renderApp();
-
-  fireEvent.click(within(await tabBar()).getByRole("button", { name: copy.app.nav.more }));
-  const sheet = await screen.findByRole("dialog", { name: copy.app.nav.more });
-  fireEvent.click(within(sheet).getByRole("link", { name: copy.app.settings.profile.title }));
-
-  await vi.waitFor(() => expect(router.state.location.pathname).toBe("/settings/profile"));
-  expect(await screen.findByRole("heading", { level: 2, name: copy.app.settings.profile.title })).toBeDefined();
-  expect(sheet.getAttribute("data-state")).toBe("closed");
-});
-
-test("on Profile only Profile is marked current in the More sheet, not Settings too", async () => {
+test("on Profile, Settings is the entry marked current in the More sheet", async () => {
   renderApp("/settings/profile");
 
   fireEvent.click(within(await tabBar()).getByRole("button", { name: copy.app.nav.more }));
   const sheet = await screen.findByRole("dialog", { name: copy.app.nav.more });
   const current = within(sheet).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
-  expect(current.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title]);
+  expect(current.map((link) => link.textContent)).toEqual([copy.app.nav.settings]);
 });

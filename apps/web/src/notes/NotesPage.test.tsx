@@ -5,6 +5,7 @@ import {
   defaultListState,
   emptyEntityValues,
   type EntityRecord,
+  type EntityReferences,
   formatWeekdayOf,
   listFieldsOf,
   nextReminder,
@@ -46,9 +47,9 @@ const weekly = note(4, "Weekly review", { reminder: dayOnly(past(1)), repeat: "w
 const booked = note(5, "Book a mock interview", { reminder: dayOnly(past(2)), state: "done" }, 5);
 const seeded = [ideas, cv, domain, weekly, booked];
 
-function setup(notes: EntityRecord[] = seeded) {
+function setup(notes: EntityRecord[] = seeded, references: Record<string, Partial<EntityReferences>> = {}) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
-  serve({ records: { notes: structuredClone(notes), contacts: [], organizations: [], applications: [], interactions: [] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+  serve({ records: { notes: structuredClone(notes), contacts: [], organizations: [], applications: [], interactions: [] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists, references });
 }
 
 beforeEach(() => setup());
@@ -432,7 +433,7 @@ test("a Note's Reminder card heads its state as its card says it, in the same to
   expect(reminderCard().querySelector("[data-slot=reminder-state]")?.className).toContain(whenTones.done);
 });
 
-test("a Reminder ahead heads no state, and a Note with no date has its switch off and only the card's head", async () => {
+test("a Reminder ahead heads no state, and a Note with no date has its switch off, only the card's head and no Done", async () => {
   await openAddress(`/notes/${domain.id}`);
   await screen.findByRole("heading", { level: 1, name: "Renew the domain" });
   expect(stateWords()).toBeNull();
@@ -442,7 +443,7 @@ test("a Reminder ahead heads no state, and a Note with no date has its switch of
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
   expect(reminderSwitch().getAttribute("aria-checked")).toBe("false");
   expect(within(reminderCard()).queryByLabelText(words.date)).toBeNull();
-  expect(markDone()?.hasAttribute("disabled")).toBe(true);
+  expect(markDone()).toBeNull();
 });
 
 test("the Reminder switch off is one write of none with Undo, and on again is one write of today with no time", async () => {
@@ -623,6 +624,18 @@ test("Delete from a card's More hands focus to the next card's More, and its toa
   fireEvent.click(undo);
   await waitFor(() => expect(cardTitles()).toContain("Renew the domain"));
   await waitFor(() => expect(document.activeElement).toBe(moreOf("Renew the domain")));
+});
+
+test("Delete from a card's More asks first when the Note is linked elsewhere, as on its page", async () => {
+  setup(seeded, { [ideas.id]: { removedFrom: 2 } });
+  await openNotes();
+  fireEvent.pointerDown(moreOf("Ideas"), { button: 0, ctrlKey: false });
+  fireEvent.click(await screen.findByRole("menuitem", { name: copy.records.delete.action(noteType.labels) }));
+  const dialog = await screen.findByRole("alertdialog", { name: copy.records.delete.confirmTitle("Ideas") });
+  expect(within(dialog).getByText(copy.records.delete.removedFromOne(2))).toBeDefined();
+  expect(api.writes).toEqual([]);
+  fireEvent.click(within(dialog).getByRole("button", { name: copy.common.delete }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "DELETE", url: `/api/entities/notes/${ideas.id}`, body: undefined }));
 });
 
 test("focus moved elsewhere while Done is on its way drops the hand-off, so a later change pulls nothing", async () => {

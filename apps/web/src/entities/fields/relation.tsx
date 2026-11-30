@@ -1,4 +1,4 @@
-import { copy, type EntityType, entityTypeOf, namedByText, type RecordHit, type RelatedRecord } from "@nextrole/shared";
+import { copy, type EntityType, entityTypeOf, idsOf, namedByText, type RecordHit, type RelatedRecord } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -13,7 +13,6 @@ import { useCreateEntity } from "../api";
 import { recordPath } from "../paths";
 import { useRelatedRecord } from "../use-record-identity";
 import type { FieldControl } from "./controls";
-import { idsOf } from "./equals";
 
 const targetOf = (slug: string) => entityTypeOf(slug) as EntityType;
 

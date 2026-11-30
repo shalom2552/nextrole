@@ -14,8 +14,6 @@ export const nativeInput = {
   url: { ...verbatim, inputMode: "url" },
   email: { ...verbatim, inputMode: "email" },
   phone: { ...typed, inputMode: "tel" },
-  number: { ...typed, type: "number", inputMode: "decimal" },
-  wholeNumber: { ...typed, type: "number", inputMode: "numeric" },
   decimal: { ...typed, inputMode: "decimal" },
   integer: { ...typed, inputMode: "numeric" },
   search: { ...typed, enterKeyHint: "search" },

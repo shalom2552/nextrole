@@ -28,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { ChoicePicker } from "../../components/ChoiceField";
 import { DateBox } from "../../components/DateBox";
+import { NumberBox, parseNumber } from "../../components/NumberBox";
 import { IconButton } from "../../components/IconButton";
 import { LineInput } from "../../components/LineInput";
 import { SegmentedControl } from "../../components/SegmentedControl";
@@ -111,38 +112,26 @@ export function RichTextControl({ field, value, invalid, describedBy, placeholde
   );
 }
 
-interface AmountInputProps extends Omit<ComponentProps<typeof Input>, "value" | "onFocus" | "onBlur"> {
-  amount: number | null;
-}
+const numberOf = (value: unknown) => (typeof value === "number" ? value : null);
 
-function AmountInput({ amount, ...props }: AmountInputProps) {
-  const [focused, setFocused] = useState(false);
-  return (
-    <Input
-      {...props}
-      type={focused ? "number" : "text"}
-      value={amount === null ? "" : focused ? String(amount) : amount.toLocaleString()}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-    />
-  );
-}
-
-const numberOf = (value: unknown) => (typeof value === "number" && !Number.isNaN(value) ? value : null);
+const localNumber = (value: number) => value.toLocaleString();
 
 export function NumberControl({ id, name, field, value, invalid, placeholder, describedBy, onChange }: FieldControlProps<"number">) {
-  const shared = {
-    id,
-    name,
-    className: "w-input-number",
-    placeholder,
-    "aria-invalid": invalid || undefined,
-    "aria-describedby": describedBy,
-    onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value === "" ? null : Number(event.target.value)),
-  };
-  if (field.whole) return <AmountInput {...shared} {...nativeInput.wholeNumber} amount={numberOf(value)} />;
-  const number = numberOf(value);
-  return <Input {...shared} {...nativeInput.number} value={number === null ? "" : String(number)} />;
+  return (
+    <NumberBox
+      id={id}
+      name={name}
+      {...(field.whole ? nativeInput.integer : nativeInput.decimal)}
+      className="w-input-number"
+      placeholder={placeholder}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      value={numberOf(value)}
+      parse={parseNumber}
+      display={field.whole ? localNumber : undefined}
+      onChange={onChange}
+    />
+  );
 }
 
 const firstPeriod = salaryPeriods.values[0]?.value as SalaryPeriod;
@@ -153,9 +142,9 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
   const [waiting, setWaiting] = useState<SalaryPeriod>(() => (isSalaryPeriod(salary.period) ? salary.period : firstPeriod));
   const period = isSalaryPeriod(salary.period) ? salary.period : waiting;
 
-  function typeAmount(text: string) {
+  function typeAmount(typed: number | null) {
     setWaiting(period);
-    onChange(text === "" ? null : { amount: Number(text), period });
+    onChange(typed === null ? null : { amount: typed, period });
   }
 
   const periodLabel = copy.records.fields.salaryPeriod(field.label);
@@ -167,16 +156,18 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
 
   return (
     <div data-slot="salary-input" data-empty={amount === null || undefined} className="flex min-w-0 items-center gap-inline">
-      <AmountInput
+      <NumberBox
         id={id}
         name={name}
-        {...nativeInput.number}
+        {...nativeInput.decimal}
         className="w-auto min-w-0 field-sizing-content"
-        amount={amount}
+        value={amount}
+        parse={parseNumber}
+        display={localNumber}
         placeholder={placeholder}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        onChange={(event) => typeAmount(event.target.value)}
+        onChange={typeAmount}
       />
       <ChoicePicker
         label={periodLabel}

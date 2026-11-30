@@ -41,9 +41,10 @@ export function RecordMarkDone({ record }: { record: EntityRecord }) {
   const write = useRowWrite();
   const note = markableNote(record);
   const done = isDoneReminder(record.values);
+  if (!done && note === null) return null;
   function press() {
     if (done) write.run(() => markNotDone({ id: record.id, title: entityTitle(noteType, record) }), words.markNotDone.error);
     else if (note) write.run(() => markDone(note), words.markDone.error);
   }
-  return <ActionButton action={{ label: words.markDone.tooltip, icon: CheckIcon, pressed: done, disabled: !done && note === null, busy: write.busy, onClick: press }} labeled={false} />;
+  return <ActionButton action={{ label: words.markDone.tooltip, icon: CheckIcon, pressed: done, busy: write.busy, onClick: press }} labeled={false} />;
 }
