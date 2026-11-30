@@ -3,7 +3,7 @@ import { ArrowUpRightIcon } from "lucide-react";
 import { useState } from "react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { inputName } from "../components/native-input";
-import { matchesName, PickerCommand, PickerEmpty, PickerError, PickerItemName, PickerList, PickerLoading, PickerRetry, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
+import { matchesName, PickerChoiceItem, PickerCommand, PickerEmpty, PickerError, PickerList, PickerLoading, PickerRetry, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import type { WidgetChoiceGroup, WidgetQueryOption } from "./kind";
 
@@ -52,21 +52,18 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
               className={pickerGroup}
             >
               {group.choices.map((choice) => {
-                const checked = choice.value === value;
                 const { icon: ChoiceIcon } = choice;
                 return (
-                  <CommandItem
+                  <PickerChoiceItem
                     key={itemValue(group, choice.value)}
                     value={itemValue(group, choice.value)}
                     keywords={[choice.label, group.heading]}
-                    data-checked={checked}
-                    aria-checked={checked}
+                    checked={choice.value === value}
+                    lead={ChoiceIcon && <ChoiceIcon aria-hidden className="size-icon opacity-menu-icon" />}
+                    name={choice.label}
+                    touch={touch}
                     onSelect={() => onPick(choice.value)}
-                    className={item}
-                  >
-                    {ChoiceIcon && <ChoiceIcon aria-hidden className="size-icon opacity-menu-icon" />}
-                    <PickerItemName name={choice.label} />
-                  </CommandItem>
+                  />
                 );
               })}
               {group.choices.length === 0 && group.empty && (

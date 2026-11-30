@@ -26,15 +26,16 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { ChoicePicker } from "../../components/ChoiceField";
 import { DateBox } from "../../components/DateBox";
 import { IconButton } from "../../components/IconButton";
 import { LineInput } from "../../components/LineInput";
 import { SegmentedControl } from "../../components/SegmentedControl";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { inputName, nativeInput } from "../../components/native-input";
+import { PickerTrigger } from "../../components/picker/PickerTrigger";
 import { useListDefinition } from "../../option-lists/api";
 import { OptionPicker } from "../../option-lists/OptionPicker";
 import { PaletteSelect } from "../../option-lists/PalettePicker";
@@ -159,6 +160,8 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
     onChange(text === "" ? null : { amount: Number(text), period });
   }
 
+  const periodLabel = copy.records.fields.salaryPeriod(field.label);
+
   function pickPeriod(next: SalaryPeriod) {
     setWaiting(next);
     if (amount !== null) void (onCommit ?? onChange)({ amount, period: next });
@@ -177,18 +180,15 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
         aria-describedby={describedBy}
         onChange={(event) => typeAmount(event.target.value)}
       />
-      <Select value={period} onValueChange={(next) => pickPeriod(next as SalaryPeriod)}>
-        <SelectTrigger aria-label={copy.records.fields.salaryPeriod(field.label)} className="shrink-0">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent position="popper" align="start">
-          {salaryPeriods.values.map((entry) => (
-            <SelectItem key={entry.value} value={entry.value}>
-              {entry.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <ChoicePicker
+        label={periodLabel}
+        value={period}
+        choices={salaryPeriods.values}
+        onPick={(next) => {
+          if (next !== null && next !== period) pickPeriod(next);
+        }}
+        trigger={(open) => <PickerTrigger role="combobox" aria-label={periodLabel} aria-expanded={open} text={salaryPeriods.values.find((entry) => entry.value === period)?.label} placeholder={periodLabel} className="w-auto shrink-0" />}
+      />
     </div>
   );
 }

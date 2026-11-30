@@ -4,7 +4,7 @@ import { ChevronRightIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
-import { PickerCommand, PickerList, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
+import { PickerChoiceItem, PickerCommand, PickerList, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { cn } from "@/lib/utils";
 import { SubViewHeader, SubViews } from "../lists/SubViews";
@@ -161,18 +161,15 @@ function PickGroup({ name, option, options, touch, onPick }: PickGroupProps) {
   return (
     <CommandGroup heading={option.label} className={pickerGroup}>
       {option.choices.map((choice) => {
-        const checked = choice.value === options[name];
         return (
-          <CommandItem
+          <PickerChoiceItem
             key={itemValue(name, choice.value)}
             value={itemValue(name, choice.value)}
-            data-checked={checked}
-            aria-checked={checked}
+            checked={choice.value === options[name]}
+            name={wordOf ? wordOf(choice.value) : choice.label}
+            touch={touch}
             onSelect={() => onPick(name, choice.value)}
-            className={pickerItem(touch)}
-          >
-            <span className="min-w-0 truncate">{wordOf ? wordOf(choice.value) : choice.label}</span>
-          </CommandItem>
+          />
         );
       })}
     </CommandGroup>

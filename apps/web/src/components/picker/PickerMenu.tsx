@@ -164,11 +164,42 @@ export function PickerMore({ touch, loading, onMore }: { touch: boolean; loading
   );
 }
 
+interface PickerChoiceItemProps {
+  value: string;
+  checked?: boolean | undefined;
+  box?: boolean;
+  keywords?: string[];
+  lead?: ReactNode;
+  name?: string;
+  touch: boolean;
+  className?: string;
+  onSelect: () => void;
+  children?: ReactNode;
+}
+
+export function PickerChoiceItem({ value, checked, box = false, keywords, lead, name, touch, className, onSelect, children }: PickerChoiceItemProps) {
+  return (
+    <CommandItem
+      value={value}
+      keywords={keywords}
+      data-checked={!box && checked}
+      aria-checked={checked}
+      onSelect={onSelect}
+      className={cn(pickerItem(touch), className)}
+    >
+      {box && <PickerCheckBox checked={checked === true} />}
+      {lead}
+      {name !== undefined && <PickerItemName name={name} />}
+      {children}
+    </CommandItem>
+  );
+}
+
 export function PickerNoneItem({ touch, checked, onSelect }: { touch: boolean; checked: boolean; onSelect: () => void }) {
   return (
-    <CommandItem value={pickerValues.none} data-checked={checked} onSelect={onSelect} className={pickerItem(touch)}>
+    <PickerChoiceItem value={pickerValues.none} checked={checked} touch={touch} onSelect={onSelect}>
       <span className="min-w-0 truncate text-faint">{copy.common.none}</span>
-    </CommandItem>
+    </PickerChoiceItem>
   );
 }
 

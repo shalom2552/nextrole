@@ -1,9 +1,8 @@
 import { copy, dashboardPresets, type PresetKey } from "@nextrole/shared";
 import { Columns3Icon } from "lucide-react";
 import { useState } from "react";
-import { CommandItem } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
-import { PickerCommand, PickerList, pickerItem, pickerNote } from "../components/picker/PickerMenu";
+import { PickerChoiceItem, PickerCommand, PickerList, pickerNote } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 
 const words = copy.dashboard.edit;
@@ -32,20 +31,18 @@ export function PresetMenu({ preset, shown, onPick }: PresetMenuProps) {
             {dashboardPresets.map(({ key, name, columns }) => {
               const checked = key === preset;
               return (
-                <CommandItem
+                <PickerChoiceItem
                   key={key}
                   value={key}
-                  data-checked={checked}
-                  aria-checked={checked}
+                  checked={checked}
+                  lead={<PresetPicture columns={columns} />}
+                  name={name}
+                  touch={touch}
                   onSelect={() => {
                     setOpen(false);
                     if (!checked) onPick(key);
                   }}
-                  className={pickerItem(touch)}
-                >
-                  <PresetPicture columns={columns} />
-                  <span className="min-w-0 truncate">{name}</span>
-                </CommandItem>
+                />
               );
             })}
           </PickerList>

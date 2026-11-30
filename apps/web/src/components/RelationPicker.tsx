@@ -6,7 +6,7 @@ import { useRecordSearch } from "../search/api";
 import { HitRow, hitValue } from "../search/HitRow";
 import { inputName } from "./native-input";
 import { PickerSearch } from "./picker/PickerSearch";
-import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerList, PickerLoading, PickerMore, PickerNoneItem, PickerRetry, pickerItem } from "./picker/PickerMenu";
+import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerList, PickerLoading, PickerMore, PickerNoneItem, PickerRetry } from "./picker/PickerMenu";
 import { PickerSurface, usePickerSheet } from "./picker/PickerSurface";
 
 interface RelationPickerProps {
@@ -39,7 +39,6 @@ interface RelationMenuProps extends Omit<RelationPickerProps, "trigger"> {
 function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCreate, onClear, close }: RelationMenuProps) {
   const [search, setSearch] = useState("");
   const found = useRecordSearch({ q: search, types });
-  const item = pickerItem(touch);
 
   const allHits = found.data ?? [];
   const hits = allHits.filter((hit) => !exclude.includes(hit.record.id));
@@ -98,7 +97,7 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
             mixed={types.length > 1}
             record={hit.record}
             checked={current === undefined ? undefined : hit.record.id === current}
-            className={item}
+            touch={touch}
             onSelect={() => pick(hit)}
           />
         ))}

@@ -1,32 +1,22 @@
 import { copy } from "@nextrole/shared";
-import { CommandItem } from "@/components/ui/command";
-import { PickerCommand, PickerList, pickerItem } from "../../components/picker/PickerMenu";
+import { CheckList } from "../CheckList";
 import { type FilterEditorProps, type FilterUi, putFilter } from "./filter-change";
 
 const choices = [
-  { checked: true, label: copy.lists.filter.checked, condition: copy.lists.filter.checkedCondition },
-  { checked: false, label: copy.lists.filter.notChecked, condition: copy.lists.filter.notCheckedCondition },
+  { value: "checked", checked: true, label: copy.lists.filter.checked, condition: copy.lists.filter.checkedCondition },
+  { value: "notChecked", checked: false, label: copy.lists.filter.notChecked, condition: copy.lists.filter.notCheckedCondition },
 ];
 
 function CheckboxFilter({ field, filter, touch, onChange }: FilterEditorProps<"checkbox">) {
-  const item = pickerItem(touch);
   return (
-    <PickerCommand>
-      <PickerList label={field.label} touch={touch}>
-        {choices.map(({ checked, label }) => (
-          <CommandItem
-            key={label}
-            value={label}
-            data-checked={filter?.checked === checked}
-            aria-checked={filter?.checked === checked}
-            onSelect={() => onChange(putFilter({ field: field.key, type: "checkbox", checked }))}
-            className={item}
-          >
-            <span className="min-w-0 truncate">{label}</span>
-          </CommandItem>
-        ))}
-      </PickerList>
-    </PickerCommand>
+    <CheckList
+      label={field.label}
+      name={`filter-${field.key}`}
+      choices={choices}
+      checked={choices.find(({ checked }) => checked === filter?.checked)?.value ?? ""}
+      touch={touch}
+      onSelect={(value) => onChange(putFilter({ field: field.key, type: "checkbox", checked: value === "checked" }))}
+    />
   );
 }
 

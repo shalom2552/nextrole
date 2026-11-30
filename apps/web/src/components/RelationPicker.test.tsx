@@ -139,6 +139,8 @@ test("a single picker opens on the current record, checked", async () => {
   await waitFor(() => expect(row.getAttribute("aria-selected")).toBe("true"));
   expect(row.getAttribute("data-checked")).toBe("true");
   expect(within(list).getByRole("option", { name: /Acme/ }).getAttribute("data-checked")).toBe("false");
+  expect(row.getAttribute("aria-checked")).toBe("true");
+  expect(within(list).getByRole("option", { name: /Acme/ }).getAttribute("aria-checked")).toBe("false");
 });
 
 test("without onCreate there is no Create row", async () => {

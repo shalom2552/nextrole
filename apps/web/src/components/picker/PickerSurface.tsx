@@ -8,12 +8,14 @@ import { useBackCloses } from "../history-layers";
 import { pageGutter } from "../page-gutter";
 import { useHeldHeight } from "../held-height";
 import { keepForToast, ResponsiveDialog, useDialogStack, useSheetTurn } from "../ResponsiveDialog";
+import { InDialog } from "./in-dialog";
 import { sheetRules, UncappedLists } from "./PickerMenu";
 
 export function usePickerSheet() {
   const stack = useDialogStack();
+  const inDialog = useContext(InDialog);
   const touch = useBelow("md");
-  return { touch, sheet: touch && !stack };
+  return { touch, sheet: touch && !stack && !inDialog };
 }
 
 export type PickerOpener = { trigger: ReactElement; anchor?: never } | { anchor: HTMLElement; trigger?: never };

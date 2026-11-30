@@ -1,9 +1,8 @@
 import { copy } from "@nextrole/shared";
 import { useState } from "react";
-import { CommandItem } from "@/components/ui/command";
 import { inputName } from "../components/native-input";
 import { PickerSearch } from "../components/picker/PickerSearch";
-import { matchesName, PickerCommand, PickerEmpty, PickerList, pickerItem } from "../components/picker/PickerMenu";
+import { matchesName, PickerChoiceItem, PickerCommand, PickerEmpty, PickerList } from "../components/picker/PickerMenu";
 import { searchPast } from "./filter-editors/filter-change";
 
 interface CheckListProps {
@@ -17,7 +16,6 @@ interface CheckListProps {
 
 export function CheckList({ label, name, choices, checked, onSelect, touch }: CheckListProps) {
   const [query, setQuery] = useState("");
-  const item = pickerItem(touch);
   return (
     <PickerCommand defaultValue={checked} filter={matchesName}>
       {choices.length > searchPast && (
@@ -26,17 +24,15 @@ export function CheckList({ label, name, choices, checked, onSelect, touch }: Ch
       <PickerList label={label} touch={touch}>
         <PickerEmpty />
         {choices.map((choice) => (
-          <CommandItem
+          <PickerChoiceItem
             key={choice.value}
             value={choice.value}
             keywords={[choice.label]}
-            data-checked={choice.value === checked}
-            aria-checked={choice.value === checked}
+            checked={choice.value === checked}
+            name={choice.label}
+            touch={touch}
             onSelect={() => onSelect(choice.value)}
-            className={item}
-          >
-            <span className="min-w-0 truncate">{choice.label}</span>
-          </CommandItem>
+          />
         ))}
       </PickerList>
     </PickerCommand>
