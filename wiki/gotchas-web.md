@@ -39,7 +39,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - A color input's `onChange` fires per picker move and only native `change` is final; a date or time box fires `change` per typed segment, so `usePicks` (`controls.tsx`) also wants no key press.
 - `onWheel` is passive, so `preventDefault` there does nothing: add the listener by hand (`useSidewaysWheel`).
 - Log buttons use `aria-disabled` and a ref guard: `disabled` drops focus, and state is too late for a double tap; Playwright's `click()` waits it out, so use `touchscreen.tap` or `mouse`.
-- Dom test files share modules (`isolate: false`), so a file's first app mount is slow: `EntityKanban.test.tsx` warms up in `beforeAll`.
+- Dom test files share modules (`isolate: false`), so a file's first app mount is slow: `EntityKanban.test.tsx` warms up in `beforeAll`. They share `window` too: `test-setup.ts` resets the address and `scrollY` after each test.
 - `isPlanned` also needs `occurredAt` over 60 s after `createdAt`, so a log stamped now never reads planned on a slow clock.
 - A test whose fixtures sit hours before now and that checks "today" fails after local midnight: pin the clock.
 - Sidebar open state stays inside `SidebarProvider`: state held in `AppShell` re-renders the routed page on every change and stalls the animation.
