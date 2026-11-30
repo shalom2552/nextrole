@@ -51,6 +51,8 @@ export const settledQuery = <T>(data: T, refetch: () => Promise<unknown> = () =>
   refetch,
 });
 
+export const sectionRead = { staleTime: 5000, refetchOnReconnect: "always" } as const;
+
 export const isGone = (error: unknown): boolean => error instanceof ApiError && error.status === 404;
 
 export function loadFailure(query: Omit<LoadingQuery, "refetch">): Error | null {

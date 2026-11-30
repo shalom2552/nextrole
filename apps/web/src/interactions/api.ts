@@ -21,6 +21,7 @@ import {
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
+import { sectionRead } from "../api/query-client";
 import { entitiesKey } from "../api/keys";
 import { type Created, cacheRecord, typeOfSlug, useKeepFollowUps } from "../entities/api";
 import { losesTimeOrNote } from "../entities/fields/kinds";
@@ -34,11 +35,14 @@ const at = (record: EntityRecord) => String(record.values.occurredAt ?? "");
 
 export const newestFirst = (a: EntityRecord, b: EntityRecord) => at(b).localeCompare(at(a)) || (a.id < b.id ? -1 : 1);
 
+export const timelineQuery = (of: EntityType, id: string) => ({
+  queryKey: timelineKey(of.slug, id),
+  queryFn: () => apiRequest<EntityRecord[]>(`/api/entities/${of.slug}/${id}/interactions`),
+  ...sectionRead,
+});
+
 export function useTimeline(of: EntityType, id: string) {
-  return useQuery({
-    queryKey: timelineKey(of.slug, id),
-    queryFn: () => apiRequest<EntityRecord[]>(`/api/entities/${of.slug}/${id}/interactions`),
-  });
+  return useQuery(timelineQuery(of, id));
 }
 
 export const recentInteractionsPath = "/api/interactions/recent";

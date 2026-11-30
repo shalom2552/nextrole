@@ -17,7 +17,7 @@ import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstac
 import { useCallback } from "react";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
-import { useReadSinceMount } from "../api/query-client";
+import { sectionRead, useReadSinceMount } from "../api/query-client";
 import { dropDraftCopies } from "../components/draft-copy";
 import { focusMainColumnIfLost } from "../components/page-scroller";
 import { entitiesKey, filledCountsKey } from "../api/keys";
@@ -50,11 +50,14 @@ export function useEntity(type: EntityType, id: string) {
   return useQuery(recordQuery(type, id));
 }
 
+export const dependentsQuery = (type: EntityType, id: string, dependent: EntityType) => ({
+  queryKey: [...recordKey(type, id), dependent.slug],
+  queryFn: () => apiRequest<EntityRecord[]>(`${recordApiPath(type, id)}/${dependent.slug}`),
+  ...sectionRead,
+});
+
 export function useDependents(type: EntityType, id: string, dependent: EntityType) {
-  return useQuery({
-    queryKey: [...recordKey(type, id), dependent.slug],
-    queryFn: () => apiRequest<EntityRecord[]>(`${recordApiPath(type, id)}/${dependent.slug}`),
-  });
+  return useQuery(dependentsQuery(type, id, dependent));
 }
 
 export function useEntities(records: readonly { type: EntityType; id: string }[]) {

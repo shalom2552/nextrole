@@ -10,6 +10,7 @@ import {
 } from "@nextrole/shared";
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "../api/client";
+import { sectionRead } from "../api/query-client";
 import { entitiesKey } from "../api/keys";
 import { cacheRecord, entityWrites } from "../entities/api";
 import { useUndoableMutation } from "../undo/undo";
@@ -18,11 +19,14 @@ const historyUrl = (applicationId: string) => `/api/entities/${applicationType.s
 
 const historyKey = (applicationId: string) => [...entitiesKey, applicationType.slug, applicationId, "stage-history"];
 
+export const stageHistoryQuery = (applicationId: string) => ({
+  queryKey: historyKey(applicationId),
+  queryFn: () => apiRequest<StageHistoryEntry[]>(historyUrl(applicationId)),
+  ...sectionRead,
+});
+
 export function useStageHistory(applicationId: string) {
-  return useQuery({
-    queryKey: historyKey(applicationId),
-    queryFn: () => apiRequest<StageHistoryEntry[]>(historyUrl(applicationId)),
-  });
+  return useQuery(stageHistoryQuery(applicationId));
 }
 
 function cacheWritten(queryClient: QueryClient, applicationId: string, written: StageHistoryWritten) {
