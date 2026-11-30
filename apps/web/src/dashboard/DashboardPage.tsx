@@ -2,11 +2,10 @@ import { copy, type Dashboard, presetOf, type SourceNames, type Widget, widgetNa
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { Action, BarAction } from "../components/Actions";
 import { EmptyState } from "../components/EmptyState";
 import { useBackCloses } from "../components/history-layers";
-import { Loaded } from "../components/LoadError";
+import { Loaded, LoadingBlock } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { useDashboard, useDashboardEdit, useResetDashboard } from "./api";
 import { DashboardGrid, useColumnsShown } from "./DashboardGrid";
@@ -51,7 +50,7 @@ export function DashboardPage() {
   );
 }
 
-const dashboardLoading = <Skeleton role="status" aria-label={copy.common.loadingLabel} className="m-edge h-loading-card" />;
+const dashboardLoading = <LoadingBlock size="card" className="m-edge" />;
 
 function useLayoutActions(dashboard: Dashboard | undefined, toggleId: string) {
   const columns = useColumnsShown();

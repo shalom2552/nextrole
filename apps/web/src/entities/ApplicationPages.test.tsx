@@ -265,7 +265,7 @@ test("an Organization with no Applications says so", async () => {
   await openAddress(`/organizations/${bootcamp.id}`);
 
   const section = await screen.findByRole("region", { name: copy.terms.application.title.many });
-  expect(await within(section).findByText(copy.records.applications.empty)).toBeDefined();
+  expect(await within(section).findByText(copy.common.components.record.empty(applicationType.labels))).toBeDefined();
   expect(within(section).queryByText("0")).toBeNull();
 });
 

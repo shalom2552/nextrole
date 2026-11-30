@@ -8,7 +8,8 @@ import { EmptyState } from "../components/EmptyState";
 import { useFocusHandoff } from "../components/focus-handoff";
 import { IconButton } from "../components/IconButton";
 import { Loaded } from "../components/LoadError";
-import { MenuScroller, PickerAction, pickerNote } from "../components/picker/PickerMenu";
+import { SkeletonLines } from "../components/SkeletonLines";
+import { bleedVar, MenuScroller, PickerAction, pickerNote } from "../components/picker/PickerMenu";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { useToday } from "../hooks/use-today";
 import { SubViewHeader } from "../lists/SubViews";
@@ -210,7 +211,7 @@ const iconOnlyTouch = "@max-inbox-labels/inbox-footer:size-button-hit @max-inbox
 
 const iconOnlyPointer = "@max-inbox-labels/inbox-footer:size-control-sm @max-inbox-labels/inbox-footer:min-h-control-sm";
 
-const listBleed = "[--bleed:var(--picker-x,var(--spacing-menu-pad))] -mx-(--bleed) -mt-menu-pad";
+const listBleed = cn(bleedVar, "-mx-(--bleed) -mt-menu-pad");
 
 const loadingRows = ["first", "second", "third", "fourth", "fifth", "sixth"];
 
@@ -226,17 +227,7 @@ function Loading({ touch }: { touch: boolean }) {
           )}
         >
           <Skeleton className="size-avatar rounded-full" />
-          <div className="flex flex-col">
-            <div className="flex h-(--text-row-title--line-height) items-center">
-              <Skeleton className="h-inbox-skeleton-title w-loading-name max-w-full" />
-            </div>
-            <div className="flex h-(--text-caption--line-height) items-center">
-              <Skeleton className="h-inbox-skeleton-detail w-full" />
-            </div>
-            <div className="flex h-(--text-caption--line-height) items-center">
-              <Skeleton className="h-inbox-skeleton-detail w-loading-short" />
-            </div>
-          </div>
+          <SkeletonLines captions={2} />
         </div>
       ))}
     </div>

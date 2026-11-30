@@ -128,7 +128,7 @@ test("with no Interactions the card invites the first log, and its + opens New w
   setup([]);
   const card = await openCard();
 
-  expect(await within(card).findByText(quick.empty)).toBeDefined();
+  expect(await within(card).findByText(copy.common.components.record.empty(interactionType.labels))).toBeDefined();
   const add = within(card).getByRole("link", { name: copy.records.page.new(copy.terms.interaction) });
   expect(add.getAttribute("href")).toBe(`/interactions/new?contacts=${lena.id}`);
   expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
@@ -197,7 +197,7 @@ test("one tap logs a message now, linked to this Contact, toasts what it logged 
 test("the line reads You to the Contact and a tap swaps it; each kind logs that way, a meeting always outgoing, and the line is back on You after each log", async () => {
   setup([]);
   const card = await openCard();
-  await within(card).findByText(quick.empty);
+  await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
   const outgoing = quick.directionLine(quick.you, "Lena Hartmann");
   const incoming = quick.directionLine("Lena Hartmann", quick.you);
   expect(directionLine(card, outgoing)).toBeDefined();
@@ -227,7 +227,7 @@ test("the line reads You to the Contact and a tap swaps it; each kind logs that 
 test("the toast names the log as its record is titled", async () => {
   setup([]);
   const card = await openCard();
-  await within(card).findByText(quick.empty);
+  await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
 
   for (const way of ["outgoing", "incoming"] as const) {
     if (way === "incoming") await pastCooldown();
@@ -244,7 +244,7 @@ test("the toast names the log as its record is titled", async () => {
 test("the toast names an Application by its Organization, so the verb always shows", async () => {
   setup([]);
   const applicationCard = await openCard(`/applications/${application.id}`);
-  await within(applicationCard).findByText(quick.empty);
+  await within(applicationCard).findByText(copy.common.components.record.empty(interactionType.labels));
   fireEvent.click(logButton(applicationCard, "call"));
   expect(await screen.findByText(quick.logged("call", "outgoing", ["Acme"]))).toBeDefined();
 });
@@ -252,7 +252,7 @@ test("the toast names an Application by its Organization, so the verb always sho
 test("each log button's name starts with the word it shows, and the line's with its first name", async () => {
   setup([]);
   const card = await openCard();
-  await within(card).findByText(quick.empty);
+  await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
 
   for (const kind of kinds) {
     const button = logButton(card, kind);
@@ -277,7 +277,7 @@ test("on an Application the line names its Organization, and on an Organization 
 test("an incoming log leaves the Contact Waiting on Me and an outgoing one Waiting on Them", async () => {
   setup([]);
   const card = await openCard();
-  await within(card).findByText(quick.empty);
+  await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
   const waiting = copy.optionLists.fixed.waitingStates;
 
   fireEvent.click(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann")));
@@ -295,7 +295,7 @@ test("an incoming log leaves the Contact Waiting on Me and an outgoing one Waiti
 test("two fast taps on one button log once, whether the second comes while the first is out or just after it lands", async () => {
   setup([]);
   const card = await openCard();
-  await within(card).findByText(quick.empty);
+  await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
   const button = logButton(card, "call");
 
   fireEvent.click(button);

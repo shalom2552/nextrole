@@ -31,11 +31,13 @@ import { cn } from "@/lib/utils";
 import type { LoadingQuery } from "../api/query-client";
 import { useBelow } from "../hooks/use-below";
 import { motionIsReduced } from "../settings/motion";
-import { countOf, GroupName, groupName, type TableGroup } from "./DataTable";
+import { countOf, type TableGroup } from "./DataTable";
+import { GroupName, groupName } from "./GroupBand";
 import { IconButton } from "./IconButton";
 import { cardFrame } from "./card-frame";
 import { useListWindow } from "./list-window";
 import { Loaded } from "./LoadError";
+import { SkeletonLines } from "./SkeletonLines";
 import { kanbanColumnScrollerProps, kanbanColumnSelector } from "./page-scroller";
 import { useScrollEdges, useSidewaysWheel } from "./scroll-edges";
 import { type DragWords, mouseDrag, useDragAnnouncements } from "./SortableRows";
@@ -188,8 +190,7 @@ export function BoardLoading({ cards = loadingCards, fitted = true }: BoardLoadi
           <div className="flex flex-col gap-kanban-cards px-kanban-list-x pb-kanban-list-bottom">
             {Array.from({ length: cards }, (_, at) => at).map((card) => (
               <div key={card} className={cardFrame}>
-                <Skeleton className="h-(--text-row-title--line-height) w-loading-value max-w-full" />
-                <Skeleton className="h-(--text-caption--line-height) w-loading-short" />
+                <SkeletonLines className="gap-kanban-card-gap" />
               </div>
             ))}
           </div>

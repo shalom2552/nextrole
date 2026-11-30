@@ -54,6 +54,14 @@ async function openProfile() {
   return screen.findByRole("region", { name: labels.aboutYou });
 }
 
+test("the Profile says it is loading to a screen reader", async () => {
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (url === profilePath ? new Promise(() => {}) : api.fetch(url, init)));
+  window.history.replaceState(null, "", "/settings/profile");
+  render(<App />);
+
+  expect(await within(await screen.findByRole("main")).findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
+});
+
 test("the Profile holds every field once, in About You, Links and What You’re Looking For", async () => {
   await openProfile();
 

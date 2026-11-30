@@ -120,7 +120,9 @@ export function MenuScroller({ className, children }: { className?: string; chil
   );
 }
 
-export const bleed = "[--bleed:var(--picker-x,var(--spacing-menu-pad))] -mx-(--bleed) px-(--bleed)";
+export const bleedVar = "[--bleed:var(--picker-x,var(--spacing-menu-pad))]";
+
+export const bleed = cn(bleedVar, "-mx-(--bleed) px-(--bleed)");
 
 export const sheetRules = "**:data-[slot=menu-rule]:-mx-display-x";
 

@@ -1,13 +1,12 @@
 import { copy, type EntityRecord, entityTitle, noteType, readNoteColor } from "@nextrole/shared";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useVirtualizer, useWindowVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
-import { type LucideIcon, PlusIcon, SearchXIcon, StickyNoteIcon } from "lucide-react";
+import { type LucideIcon, StickyNoteIcon } from "lucide-react";
 import { type FocusEvent, type ReactNode, type RefObject, useDeferredValue, useId, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { loadFailure, settledQuery } from "../api/query-client";
-import { EmptyState } from "../components/EmptyState";
+import { ListEmpty } from "../lists/ListEmpty";
 import { useFocusHandoff } from "../components/focus-handoff";
 import { cardFrame } from "../components/card-frame";
 import { spacers, useFocusKeptWindow, useListTop } from "../components/list-window";
@@ -26,7 +25,7 @@ import { ToolbarShell } from "../lists/ToolbarShell";
 import { useListData } from "../lists/use-list-data";
 import { useListState } from "../lists/use-list-state";
 import { reminderIcon } from "../notifications/look";
-import { GroupName } from "../components/DataTable";
+import { GroupName } from "../components/GroupBand";
 import { FoldButton } from "../components/FoldButton";
 import { usePaletteHex } from "../option-lists/colors";
 import { type CardActions, NoteCard } from "./NoteCard";
@@ -93,27 +92,7 @@ export function NotesPage() {
   if (failure) body = <LoadError title={copy.common.loadError(labels.title.many)} error={failure} onRetry={() => void query.refetch()} />;
   else if (!shown || !data) body = <CardsLoading />;
   else if (shown.length > 0) body = <NoteCards notes={shown} segment={segment} today={today} now={now} actions={actions} fold={{ open: foldOpen, toggle: () => setFoldOpen((open) => !open) }} />;
-  else if (searched)
-    body = (
-      <EmptyState icon={SearchXIcon} title={copy.lists.empty.noMatches} description={copy.lists.empty.noMatchesBody(labels, "search")}>
-        <Button variant="outline" onClick={clearSearch}>
-          {copy.lists.empty.clear("search")}
-        </Button>
-      </EmptyState>
-    );
-  else {
-    const look = emptyLooks[segment];
-    body = (
-      <EmptyState icon={look.icon} title={look.title} description={look.description}>
-        <Button asChild>
-          <Link to={newNote.to} search={newNote.search}>
-            <PlusIcon />
-            {newLabel(noteType)}
-          </Link>
-        </Button>
-      </EmptyState>
-    );
-  }
+  else body = <ListEmpty type={noteType} hiding={searched ? "search" : null} onClear={clearSearch} newSearch={newNote.search} none={emptyLooks[segment]} />;
 
   return (
     <Page title={labels.title.many} layout="collection">

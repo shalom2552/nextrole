@@ -9,7 +9,7 @@ import { pageGutter } from "../page-gutter";
 import { useHeldHeight } from "../held-height";
 import { keepForToast, ResponsiveDialog, useDialogStack, useSheetTurn } from "../ResponsiveDialog";
 import { InDialog } from "./in-dialog";
-import { sheetRules, UncappedLists } from "./PickerMenu";
+import { bleedVar, sheetRules, UncappedLists } from "./PickerMenu";
 
 export function usePickerSheet() {
   const stack = useDialogStack();
@@ -58,7 +58,9 @@ interface SheetBodyProps {
   children: ReactNode;
 }
 
-const surfaceFoot = "flex shrink-0 items-center border-t px-dialog-x py-dialog-foot-y";
+const sheetPickerX = "[--picker-x:var(--spacing-display-x)]";
+
+const surfaceFoot = cn("flex shrink-0 items-center border-t px-(--bleed) py-dialog-foot-y", bleedVar);
 
 export function SheetBody({ slot, form = false, footer, children }: SheetBodyProps) {
   return (
@@ -67,13 +69,13 @@ export function SheetBody({ slot, form = false, footer, children }: SheetBodyPro
         data-slot={slot}
         className={cn(
           "flex min-h-0 flex-1 flex-col",
-          form ? "px-dialog-x py-dialog-y" : cn("px-display-x pt-menu-pad [--picker-x:var(--spacing-display-x)]", footer ? "pb-menu-pad" : "pb-dialog-y"),
+          form ? "px-dialog-x py-dialog-y" : cn("px-display-x pt-menu-pad", sheetPickerX, footer ? "pb-menu-pad" : "pb-dialog-y"),
           sheetRules,
         )}
       >
         <UncappedLists value>{children}</UncappedLists>
       </div>
-      {footer && <div className={surfaceFoot}>{footer}</div>}
+      {footer && <div className={cn(surfaceFoot, sheetPickerX)}>{footer}</div>}
     </>
   );
 }
@@ -188,7 +190,7 @@ function PickerSheet({ open, onOpenChange, title, trigger, slot, form, afterClos
         onOpenChange={onOpenChange}
         title={page?.title ?? title}
         onBack={page?.back}
-        headEnd={<div ref={setEnd} className="-me-button-x ml-auto flex shrink-0 items-center" />}
+        headEnd={<div ref={setEnd} className="ml-auto flex shrink-0 items-center *:data-[variant=ghost]:-me-button-x" />}
         autoFocus={false}
         afterClose={afterClose}
       >

@@ -77,7 +77,6 @@ export const records = {
   },
 
   applications: {
-    empty: `No ${application.sentence.many}`,
     showAll: (n: number) => `Show All (${n})`,
   },
 
@@ -92,7 +91,6 @@ export const records = {
     name: interactionName,
     upcoming,
     past: "Past",
-    empty: `No ${terms.interaction.sentence.many}`,
     logged: (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => `${interactionName(kind, direction, names)} added`,
     logError: `Couldn’t log the ${terms.interaction.sentence.one}.`,
     sinceLastContact: (days: string) => `${days} since ${terms.lastContact.sentence}`,

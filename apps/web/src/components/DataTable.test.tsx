@@ -159,6 +159,18 @@ test("loading on a desktop keeps the column headers over placeholder rows, with 
   expect(screen.queryByText("No people yet")).toBeNull();
 });
 
+test("loading stacked draws row-shaped placeholders, each with the checkbox slot when rows can be selected", async () => {
+  renderTable({ stacked: true, groups: { data: undefined, error: null, failureReason: null, isFetching: true, refetch: onRetry } }, { selectable: true });
+
+  const status = await screen.findByRole("status", { name: copy.common.loadingLabel });
+  const rows = [...status.querySelectorAll("li")];
+  expect(rows.length).toBeGreaterThan(1);
+  for (const row of rows) {
+    expect(row.querySelector("[role=checkbox]")).not.toBeNull();
+    expect(row.querySelectorAll("[data-slot=skeleton]")).toHaveLength(2);
+  }
+});
+
 test("the title column's header and cells are pinned, in groups too; no other cell is", async () => {
   renderTable({ groups: loaded(teams) });
 

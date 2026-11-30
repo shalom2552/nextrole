@@ -3,11 +3,10 @@ import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-
 import { ListIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "../components/EmptyState";
 import { IconMark } from "../components/IconMark";
 import { LinkRows } from "../components/LinkRows";
-import { LoadError } from "../components/LoadError";
+import { LoadError, LoadingBlock } from "../components/LoadError";
 import { loadFailure } from "../api/query-client";
 import { PageSection } from "../components/Page";
 import { useHeldWhileDocked } from "../components/ResponsiveDialog";
@@ -79,7 +78,7 @@ export function ListsIndex() {
           />
         ) : rows.length === 0 ? (
           lists.some((list) => list.isPending) || userLists.data === undefined ? (
-            <Skeleton className="h-loading-list" />
+            <LoadingBlock size="list" />
           ) : (
             <EmptyState
               icon={ListIcon}

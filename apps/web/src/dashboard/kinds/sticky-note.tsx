@@ -89,8 +89,8 @@ function NoteGone({ openMenu }: Pick<WidgetBodyProps, "openMenu">) {
 function NoteLoading() {
   return (
     <div role="status" aria-label={copy.common.loadingLabel} className="flex flex-col gap-rows p-card">
-      <Skeleton className="h-loading-name w-full" />
-      <Skeleton className="h-loading-name w-loading-short" />
+      <Skeleton className="h-loading-line w-full" />
+      <Skeleton className="h-loading-line w-loading-short" />
     </div>
   );
 }
@@ -145,7 +145,7 @@ function NoteWhen({ record }: { record: EntityRecord }) {
 function NoteHeading({ title, options: { note } }: WidgetBodyProps<NoteOptions>) {
   const query = useShownNote(note);
   if (query?.data) return <NoteTitle key={query.data.id} record={query.data} name={title} />;
-  if (query && !query.error) return <Skeleton aria-hidden className="h-loading-name w-loading-short" />;
+  if (query && !query.error) return <Skeleton aria-hidden className="h-loading-line w-loading-short" />;
   return (
     <span aria-hidden className="min-w-0 truncate text-card-title">
       {title}

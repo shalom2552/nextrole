@@ -97,6 +97,14 @@ test("the Accent Color menu says which color is chosen to a screen reader", asyn
   expect(within(list).getByRole("option", { name: copy.app.settings.accentColor.blue }).getAttribute("aria-checked")).toBe("false");
 });
 
+test("Settings say they are loading to a screen reader", async () => {
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (url === "/api/settings" ? new Promise(() => {}) : api.fetch(url, init)));
+  window.history.replaceState(null, "", `/settings/${settingsSections.general.id}`);
+  render(<App />);
+
+  expect(await within(await screen.findByRole("main")).findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
+});
+
 test("Settings opens from the sidebar on General, one section per view", async () => {
   render(<App />);
 

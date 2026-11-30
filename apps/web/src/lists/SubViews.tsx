@@ -31,9 +31,9 @@ export function SubViewHeader({ title, onBack, action }: SubViewHeaderProps) {
   if (sheet) return sheet.end && action ? createPortal(action, sheet.end) : null;
   return (
     <>
-      <div className="flex shrink-0 items-center gap-buttons">
+      <div className={cn("flex shrink-0 items-center gap-buttons", !onBack && "px-picker-item-x")}>
         {onBack && <IconButton data-sub-view-back="" label={copy.common.back} icon={ArrowLeftIcon} size="icon" onClick={onBack} />}
-        <span className={cn("min-w-0 flex-1 truncate text-row-title", !onBack && "px-picker-item-x")}>{title}</span>
+        <span className="min-w-0 flex-1 truncate text-row-title">{title}</span>
         {action}
       </div>
       <MenuRule />

@@ -31,7 +31,7 @@ export function MentionedInSection({ id }: { id: string }) {
   if (rows.length === 0) return null;
 
   return (
-    <RecordSection title={title}>
+    <RecordSection title={title} count={rows.length}>
       <ul className="flex flex-col">
         {rows.map((row) => (
           <LinkedRecordRow

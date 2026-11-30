@@ -73,7 +73,7 @@ export const common = {
     selectRow: (name: string) => `Select ${name}`,
     overflowList: { hidden: (joined: string) => `and ${joined}` },
     pageStatus: { saving: "Saving…", refreshError: "Couldn’t refresh", offline: "Offline" },
-    record: { noFields: `No ${terms.field.sentence.many}` },
+    record: { empty: (things: Noun) => `No ${things.title.many}` },
     relationPicker: {
       searchOrCreate: "Search or add",
       searchError: "Couldn’t search.",

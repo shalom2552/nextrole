@@ -131,18 +131,20 @@ export function RecordSwitch({ children }: { children: ReactNode }) {
 
 interface RecordSectionProps {
   title: string;
+  count?: number;
   control?: ReactNode;
   children: ReactNode;
 }
 
-export function RecordSection({ title, control, children }: RecordSectionProps) {
+export function RecordSection({ title, count, control, children }: RecordSectionProps) {
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className="flex min-w-0 flex-col gap-label">
       <div className="flex min-h-control items-center justify-between gap-buttons">
-        <h2 id={titleId} className="text-field-label text-faint">
-          {title}
-        </h2>
+        <div className="flex min-w-0 items-baseline gap-card-hint text-field-label text-faint">
+          <h2 id={titleId}>{title}</h2>
+          {count !== undefined && <span>{count}</span>}
+        </div>
         {control}
       </div>
       {children}
@@ -186,7 +188,7 @@ export function RecordProperties({ title, fieldsPath, switches, children }: Reco
           {children}
         </div>
       ) : (
-        !switches && <RecordSectionEmpty>{copy.common.components.record.noFields}</RecordSectionEmpty>
+        !switches && <RecordSectionEmpty>{copy.common.components.record.empty(copy.terms.field)}</RecordSectionEmpty>
       )}
     </RecordSection>
   );

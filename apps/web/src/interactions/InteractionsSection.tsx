@@ -15,11 +15,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRightIcon, ArrowRightLeftIcon, PlusIcon } from "lucide-react";
 import { type ComponentProps, memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { bothLoaded } from "../api/query-client";
 import { IconButton } from "../components/IconButton";
-import { Loaded } from "../components/LoadError";
+import { Loaded, LoadingBlock } from "../components/LoadError";
 import { RecordProperty, RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
 import { recordKey } from "../entities/api";
@@ -73,14 +72,14 @@ export function InteractionsSection({ of, record }: { of: EntityType; record: En
         className={pad}
         loading={
           <div className={pad}>
-            <Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />
+            <LoadingBlock size="row" />
           </div>
         }
       >
         {(records) =>
           records.length === 0 ? (
             <div className={pad}>
-              <RecordSectionEmpty>{words.empty}</RecordSectionEmpty>
+              <RecordSectionEmpty>{copy.common.components.record.empty(interactionType.labels)}</RecordSectionEmpty>
             </div>
           ) : (
             <Timeline of={of} id={id} records={records} options={mediumOptions.data} />

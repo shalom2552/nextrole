@@ -10,12 +10,11 @@ import {
 import { PlusIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, failureMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
 import { IconButton } from "../components/IconButton";
 import { InlineField } from "../components/InlineField";
-import { Loaded } from "../components/LoadError";
+import { Loaded, LoadingBlock } from "../components/LoadError";
 import { inputName } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
 import { SettingRow } from "../components/SettingRow";
@@ -60,6 +59,7 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
   return (
     <TitledCard
       title={copy.terms.stageHistory.title}
+      count={entries.length || undefined}
       control={<IconButton id={addId} label={addLabel} tooltip={copy.records.stageHistory.addTooltip} icon={PlusIcon} size="icon-sm" data-edge="end" onClick={() => setSheet({ kind: "add" })} />}
       flush={entries.length > 0}
     >
@@ -67,7 +67,7 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
         query={history}
         title={copy.common.loadError(copy.terms.stageHistory.title)}
         inline
-        loading={<Skeleton role="status" aria-label={copy.common.loadingLabel} className="h-loading-row w-full" />}
+        loading={<LoadingBlock size="row" />}
       >
         {() => (
           <ul className="flex flex-col">
