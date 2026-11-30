@@ -515,7 +515,12 @@ async function walkMenu(page, { menu, select }, contrast) {
     await search.fill("");
   };
   if (select) await page.locator("[data-select=row]").filter({ visible: true }).first().click();
-  await page.getByRole("button", { name: new RegExp(`^${menu}`) }).filter({ visible: true }).first().click();
+  const trigger = page.getByRole("button", { name: new RegExp(`^${menu}`) }).filter({ visible: true });
+  if (select && !(await trigger.count())) {
+    await page.locator("[data-slot=bulk-bar]").getByRole("button", { name: "More Actions" }).click();
+    await page.locator("[role=dialog]").getByText(menu, { exact: true }).click();
+    await page.locator("[role=dialog]").getByText("More Actions").waitFor({ state: "detached" });
+  } else await trigger.first().click();
   await page.locator("[role=dialog]").first().waitFor();
   await check("main page");
   if (contrast) issues.push(...(await page.evaluate(measureContrast)));

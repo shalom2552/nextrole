@@ -66,7 +66,7 @@ function focusIfSurfaceHas(root: HTMLDivElement | null) {
 function PaletteSwatches({ value, onChange, none, touch = false }: PaletteSwatchesProps) {
   const palette = usePalette();
   const cell = touch ? "h-button-hit w-full" : "size-swatch";
-  const grid = touch ? "grid w-full grid-cols-[repeat(auto-fit,minmax(var(--spacing-swatch-cell),1fr))]" : "grid w-fit grid-cols-6 gap-swatch-gap";
+  const grid = touch ? "grid w-full grid-cols-[repeat(auto-fit,minmax(var(--spacing-button-hit),1fr))]" : "grid w-fit grid-cols-6 gap-swatch-gap";
   const swatch = cn("relative flex items-center justify-center rounded-control hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", cell);
   return (
     <Loaded

@@ -99,7 +99,7 @@ export function localDay(value: unknown, timeZone?: string): string | null {
   return Number.isNaN(time) ? null : dayOf(new Date(time), timeZone);
 }
 
-const dayNumber = (day: string) => {
+export const dayNumber = (day: string) => {
   const [year, month, date] = day.split("-").map(Number) as [number, number, number];
   return Date.UTC(year, month - 1, date) / dayMs;
 };

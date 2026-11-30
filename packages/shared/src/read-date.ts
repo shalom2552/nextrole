@@ -1,6 +1,5 @@
-import { dayMs } from "./clock.js";
 import { copy, formatTime } from "./copy/index.js";
-import { localDay } from "./lists/filters.js";
+import { dayNumber, localDay } from "./lists/filters.js";
 
 export interface NearDays {
   today: string;
@@ -8,20 +7,14 @@ export interface NearDays {
   tomorrow: string;
 }
 
-const parts = (day: string) => day.split("-").map(Number) as [number, number, number];
-
-const dayNumber = (day: string) => {
-  const [year, month, date] = parts(day);
-  return Date.UTC(year, month - 1, date) / dayMs;
-};
-
-const localDate = (day: string) => {
-  const [year, month, date] = parts(day);
+export function localDate(day: string): Date {
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
   return new Date(year, month - 1, date);
-};
+}
 
 export function readDate(at: string, today: string, { near = copy.common.when, time = false }: { near?: NearDays; time?: boolean } = {}): string {
-  const day = localDay(at) ?? today;
+  const day = localDay(at);
+  if (day === null) return "";
   const ago = dayNumber(today) - dayNumber(day);
   const words = ago === 0 ? near.today : ago === 1 ? near.yesterday : ago === -1 ? near.tomorrow : null;
   const date =

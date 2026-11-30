@@ -1,11 +1,6 @@
-import { copy, dayMs, formatDays } from "@nextrole/shared";
+import { copy, dayMs, formatDays, localDate } from "@nextrole/shared";
 
 export { formatTime } from "@nextrole/shared";
-
-function localDate(day: string): Date {
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
-  return new Date(year, month - 1, date);
-}
 
 export function formatDay(day: string): string {
   return localDate(day).toLocaleDateString(undefined, { dateStyle: "medium" });

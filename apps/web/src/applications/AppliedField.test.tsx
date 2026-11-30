@@ -41,7 +41,7 @@ test("Applied is a day box on the record, showing the day of the Stage history e
   await openBackend();
 
   expect(box().getAttribute("type")).toBe("date");
-  expect(box().closest("[data-slot=record-property]")?.textContent).toContain("Nov 5, 2026");
+  expect(box().closest("[data-slot=record-property]")?.textContent).toContain(readDate("2026-11-05", dayOf(new Date())));
 });
 
 test("picking a day moves that entry to it, keeping its time of day, and Stage history follows with no reload", async () => {

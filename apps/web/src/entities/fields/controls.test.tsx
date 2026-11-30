@@ -1,4 +1,4 @@
-import { applicationType, copy, type EntityType, resolveEntityType } from "@nextrole/shared";
+import { applicationType, copy, dayOf, type EntityType, readDate, resolveEntityType } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
@@ -8,7 +8,6 @@ import { installLayers } from "../../components/history-layers";
 import { EntityInlineField } from "../EntityInlineField";
 import { DateControl, EmailControl, PhoneControl, TextControl, UrlControl } from "./controls";
 import { WithQueries } from "../../test-queries";
-import { formatDay, formatInstant } from "./day";
 
 const noop = () => {};
 const saved = async () => null;
@@ -159,12 +158,12 @@ test("a date in place reads in words at rest, as lists show it, and its box take
   );
   const day = document.getElementById("applied") as HTMLInputElement;
   const words = () => [...document.querySelectorAll("[data-worded] > [data-slot=date-words]")].map((span) => span.textContent);
-  expect(words()).toEqual([formatDay("2026-11-01"), formatInstant("2026-11-01T09:30:00.000Z")]);
+  expect(words()).toEqual([readDate("2026-11-01", dayOf(new Date())), readDate("2026-11-01T09:30:00.000Z", dayOf(new Date()), { time: true })]);
   expect(day.value).toBe("2026-11-01");
 
   fireEvent.focus(day);
 
-  expect(words()).toEqual([formatInstant("2026-11-01T09:30:00.000Z")]);
+  expect(words()).toEqual([readDate("2026-11-01T09:30:00.000Z", dayOf(new Date()), { time: true })]);
   expect(day.parentElement?.querySelector("[data-slot=date-words]")?.className).toContain("invisible");
   fireEvent.blur(day);
   expect(words()).toHaveLength(2);

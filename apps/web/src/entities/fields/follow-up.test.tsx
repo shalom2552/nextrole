@@ -1,4 +1,4 @@
-import { contactType, copy, followUpField, readDate } from "@nextrole/shared";
+import { contactType, copy, dayOf, followUpField, readDate } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { EntityInlineField } from "../EntityInlineField";
 import { WithQueries } from "../../test-queries";
 import { FollowUpCell } from "./cells";
-import { formatDay, formatTime } from "./day";
+import { formatTime } from "./day";
 
 const label = followUpField.label;
 const timeLabel = copy.fields.dayTime.timeLabel(label);
@@ -176,7 +176,7 @@ test("a day and its time read in words at rest", () => {
   renderFollowUp({ at: nov26At1530, timed: true, note: null });
 
   const words = [...document.querySelectorAll("[data-slot=date-words]")].map((span) => span.textContent);
-  expect(words).toEqual([formatDay("2026-11-26"), formatTime(nov26At1530)]);
+  expect(words).toEqual([readDate("2026-11-26", dayOf(new Date())), formatTime(nov26At1530)]);
 });
 
 test("a list shows the day, the time when it has one, and the note after it", () => {

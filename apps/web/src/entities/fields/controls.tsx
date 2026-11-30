@@ -13,6 +13,7 @@ import {
   isSalaryPeriod,
   paletteList,
   parseFieldValue,
+  readDate,
   readFollowUp,
   type RelatedRecord,
   type RichTextDoc,
@@ -38,7 +39,8 @@ import { PickerTrigger } from "../../components/picker/PickerTrigger";
 import { useListDefinition } from "../../option-lists/api";
 import { OptionPicker } from "../../option-lists/OptionPicker";
 import { PaletteSelect } from "../../option-lists/PalettePicker";
-import { formatDay, formatInstant, formatTime } from "./day";
+import { useToday } from "../../hooks/use-today";
+import { formatTime } from "./day";
 import { bareUrl, contactHref, linkText } from "./href";
 
 interface FieldControlProps<K extends DeclaredFieldKind> {
@@ -267,6 +269,7 @@ interface DateControlProps extends FieldControlProps<"date"> {
 
 export function DateControl({ id, name, field, value, invalid, describedBy, required, inPlace, max, picksSave, onChange, onCommit, onLeave }: DateControlProps) {
   const [focused, setFocused] = useState(false);
+  const today = useToday();
   const shown = field.time ? localDateTime(value) : asText(value);
   const fromBox = (text: string) => (field.time ? fromLocalDateTime(text) : fromText(text));
   const picks = usePicks(picksSave ? (text) => void (onCommit ?? onChange)(fromBox(text)) : undefined);
@@ -279,7 +282,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
     },
     onKeyDown: picks.onKeyDown,
   };
-  const text = inPlace && shown !== "" && !invalid ? (field.time ? formatInstant(String(value)) : formatDay(shown)) : null;
+  const text = inPlace && shown !== "" && !invalid ? readDate(field.time ? String(value) : shown, today, { time: field.time }) : null;
   const words = focused ? null : text;
   function clear() {
     void (onCommit ?? onChange)(null);
