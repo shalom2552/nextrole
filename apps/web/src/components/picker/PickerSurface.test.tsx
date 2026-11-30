@@ -165,44 +165,6 @@ test(
   }),
 );
 
-function BesidePicker() {
-  const [open, setOpen] = useState(false);
-  const [presses, setPresses] = useState(0);
-  return (
-    <>
-      <PickerSurface open={open} onOpenChange={setOpen} title="City" slot="test-picker" trigger={<button type="button">Pick</button>}>
-        {() => <button type="button">Inside</button>}
-      </PickerSurface>
-      <button type="button" onClick={() => setPresses((count) => count + 1)}>{`Pressed ${presses}`}</button>
-    </>
-  );
-}
-
-function press(target: HTMLElement) {
-  fireEvent.pointerDown(target, { button: 0 });
-  fireEvent.mouseDown(target, { button: 0 });
-  fireEvent.pointerUp(target, { button: 0 });
-  fireEvent.mouseUp(target, { button: 0 });
-  fireEvent.click(target, { button: 0 });
-}
-
-test(
-  "the press that closes the popover does nothing else, and the next press acts",
-  withWidth(1024, async () => {
-    renderIn(BesidePicker);
-    fireEvent.click(await screen.findByRole("button", { name: "Pick" }));
-    press(await screen.findByRole("button", { name: "Inside" }));
-    expect(screen.getByRole("dialog", { name: "City" })).toBeDefined();
-
-    press(screen.getByRole("button", { name: "Pressed 0" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "City" })).toBeNull());
-    expect(screen.getByRole("button", { name: "Pressed 0" })).toBeDefined();
-
-    press(screen.getByRole("button", { name: "Pressed 0" }));
-    expect(screen.getByRole("button", { name: "Pressed 1" })).toBeDefined();
-  }),
-);
-
 function Pages() {
   const pages = useSheetPages();
   const [second, setSecond] = useState(false);

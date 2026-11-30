@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive, Slot } from "radix-ui";
-import { type CSSProperties, createContext, type KeyboardEvent, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, createContext, type KeyboardEvent, type ReactElement, type ReactNode, useContext, useMemo, useRef, useState } from "react";
 import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent } from "@/components/ui/popover";
@@ -88,7 +88,6 @@ export function PickerSurface({ open, onOpenChange, title, shortTitle, trigger, 
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   useHeldHeight(hold && !sheet ? content : null);
   useBackCloses(open && !sheet ? 1 : 0, () => onOpenChange(false));
-  const pressedInside = useOutsidePressOnlyCloses(open && !sheet, () => onOpenChange(false));
 
   if (sheet) {
     const closed = () => {
@@ -122,7 +121,6 @@ export function PickerSurface({ open, onOpenChange, title, shortTitle, trigger, 
           if (canHover()) focusList(event.currentTarget);
           else event.currentTarget.focus();
         }}
-        onPointerDownCapture={pressedInside}
         onInteractOutside={keepForToast}
         onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
           if (event.key !== "Tab" || event.defaultPrevented || !leavesBy(event.currentTarget, event.shiftKey)) return;
@@ -229,38 +227,6 @@ function focusList(content: HTMLElement) {
     content.querySelector<HTMLElement>("[role=menu] [role^=menuitem]") ??
     content
   ).focus();
-}
-
-function useOutsidePressOnlyCloses(open: boolean, close: () => void) {
-  const outside = useRef(false);
-  const closes = useRef(close);
-  closes.current = close;
-
-  useEffect(() => {
-    if (!open) return;
-    const start = (event: Event) => {
-      outside.current = event.type === "pointerdown" && !(event.target instanceof Element && event.target.closest("[data-sonner-toast]"));
-    };
-    const swallow = (event: MouseEvent) => {
-      if (!outside.current) return;
-      outside.current = false;
-      event.preventDefault();
-      event.stopPropagation();
-      closes.current();
-    };
-    window.addEventListener("pointerdown", start, true);
-    window.addEventListener("keydown", start, true);
-    window.addEventListener("click", swallow, true);
-    return () => {
-      window.removeEventListener("pointerdown", start, true);
-      window.removeEventListener("keydown", start, true);
-      window.removeEventListener("click", swallow, true);
-    };
-  }, [open]);
-
-  return useCallback(() => {
-    outside.current = false;
-  }, []);
 }
 
 const popoverOffset = 4;

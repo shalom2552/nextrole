@@ -12,7 +12,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Build pickers on `PickerSurface`: it fixes Tab out of a portaled popover and cmdk lists that hear no arrows.
 - cmdk forces `tabIndex` -1 on its list, so `PickerList` sets it by hand: with no Search box the list is the Tab stop after the picker's controls.
 - `PickerSurface` keeps a popover below its trigger while there is room: Radix flips it over what it picks for.
-- Radix closes a popover on the `document` click, after the page's handlers ran: `useOutsidePressOnlyCloses` swallows that click.
+- A `PickerSurface` popover lets the click that closes it also act on what it hit: swallowing it made the next menu need a second click. (user)
 - Radix modals set `pointer-events: none` on `body`: a toast over a sheet needs `pointer-events-auto`.
 - Radix closes on Escape from a `document` capture listener, so `SubViews` goes back a view from a `window` one.
 - A `SubViews` sheet shows its list again while it closes (history unwinds through `useBackCloses`), so a quick second tap picks a list item: `DayMenu` takes the first pick only.
