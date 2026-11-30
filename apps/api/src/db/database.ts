@@ -53,6 +53,7 @@ export function createDatabase(
     ...config,
     connectionTimeoutMillis: connectTimeoutMillis,
     statement_timeout: statementTimeout,
+    options: "-c jit=off",
   });
   const db = drizzle({ client: pool, schema });
 

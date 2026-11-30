@@ -207,10 +207,7 @@ export function createCustomFieldStore(
       const counts = fields.map(
         (field, index) => sql`count(*) FILTER (WHERE ${isFilled(owner, field.id, knownIds(field))})::int AS ${sql.identifier(`f${index}`)}`,
       );
-      const result = await db.transaction(async (tx) => {
-        await tx.execute(sql`SET LOCAL jit = off`);
-        return tx.execute(sql`SELECT ${sql.join(counts, sql`, `)} FROM ${recordTable(entityType)} AS ${owner}`);
-      });
+      const result = await db.execute(sql`SELECT ${sql.join(counts, sql`, `)} FROM ${recordTable(entityType)} AS ${owner}`);
       const row = result.rows[0] as Record<string, number>;
       return Object.fromEntries(fields.map((field, index) => [field.id, row[`f${index}`] ?? 0]));
     },

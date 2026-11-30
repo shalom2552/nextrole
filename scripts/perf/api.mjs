@@ -132,7 +132,7 @@ const picks = await withClient(measuredName(size), async (client) => {
     timelineOrg: (await one("SELECT target_id AS id FROM interactions_organizations_links GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
     timelineApp: (await one("SELECT target_id AS id FROM interactions_applications_links GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
     mentioningNote: (await one("SELECT from_id AS id FROM mentions WHERE from_type = 'notes' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1")).id,
-    openNote: (await one("SELECT id FROM notes WHERE reminder_at IS NOT NULL AND repeat = 'never' AND state = 'open' ORDER BY id LIMIT 1")).id,
+    openNote: (await one("SELECT id FROM notes WHERE reminder_at IS NOT NULL AND reminder_repeat = 'never' AND state = 'open' ORDER BY id LIMIT 1")).id,
   };
 });
 const expected = { s: 300, l: 3000, xl: 50000 }[size];
