@@ -242,7 +242,7 @@
     --spacing-segment: 0.125rem;
     --spacing-segment-choice: calc(var(--spacing-control) - 2 * var(--spacing-segment) - 2 * var(--spacing-hairline));
     --spacing-segment-x: 0.5rem;
-    --spacing-panel-margin: var(--spacing-inset);
+    --spacing-panel-margin: var(--spacing-edge);
     --spacing-panel-x: 2rem;
     --spacing-panel-y: 1.5rem;
     --spacing-panel: 47.5rem;

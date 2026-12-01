@@ -10,7 +10,7 @@ import { currentItem, type NavItem, sidebarButton } from "../shell/nav";
 import { useProfile } from "./api";
 import { profileNavItem } from "./nav";
 
-const buttonClasses = cn(sidebarButton, "h-profile px-profile-x group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:px-profile-x!");
+const buttonClasses = cn(sidebarButton, "h-profile px-profile-x group-data-[collapsible=icon]:h-profile! group-data-[collapsible=icon]:px-profile-x!");
 
 export function ProfileButton({ allItems }: { allItems: readonly NavItem[] }) {
   const { data, isPending, failureReason } = useProfile();
