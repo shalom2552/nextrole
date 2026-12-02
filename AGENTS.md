@@ -2,7 +2,7 @@
 
 ## Working with the user
 
-The user is not a web designer or developer, and often names a solution when they mean a result. (user)
+The user often names a solution when they mean a result. (user)
 
 - If a request has a clearly better way or a real downside (phone use, accessibility, existing patterns), say so before building: the problem, the alternative, why. Once, in plain words, then build what the user decides. (user)
 - Taste calls with no downside: just build them.

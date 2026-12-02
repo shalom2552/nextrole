@@ -64,3 +64,5 @@ docker compose up -d
 > `docker volume rm` deletes current data. Skip it on a new machine.
 
 ## License
+
+MIT. See [LICENSE](LICENSE).
