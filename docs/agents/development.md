@@ -4,7 +4,7 @@ The host has only Docker. Node, npm and every dependency live in the containers.
 
 ## First-time setup
 
-On a fresh clone, copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a random value. Without it, compose stops with a missing `.env` error.
+On a fresh clone, copy `.env.example` to `.env`. It carries a default `POSTGRES_PASSWORD`; change it before the first start, since Postgres sets it only when the volume is new.
 
 `./start` creates the external volumes `nextrole_db_data` (decisions D6) and `nextrole_tailscale_state` (decisions D4) if missing, builds the `nextrole` image (so a changed `Dockerfile` applies), builds the web app, stops the dev pair (unless `dev`), runs `docker compose up -d`, then restarts `api` so it serves the current code. Compose recreates a container only when its own settings change, never for bind-mounted source or a config's content, so a plain `up -d` left `api` on old code. `tailscale` is left running: it reaches `api` by name, so it follows a restarted `api`. Then it prints the Tailscale login link while the node needs one, and the app's tailnet address once it is up. The login is a human step, once per state volume. The tailnet needs MagicDNS and HTTPS certificates enabled.
 

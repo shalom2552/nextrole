@@ -14,7 +14,7 @@ Needs Docker with Docker Compose.
 cp .env.example .env
 ```
 
-> Set `POSTGRES_PASSWORD` in `.env` before the first start.
+> Change `POSTGRES_PASSWORD` in `.env` before the first start.
 
 ### Start
 
@@ -30,7 +30,7 @@ Builds the app and prints its address.
 ./start dev
 ```
 
-Hot reload at http://127.0.0.1:5173.
+Starts the app too, plus hot reload at http://127.0.0.1:5173.
 
 ### Stop
 
