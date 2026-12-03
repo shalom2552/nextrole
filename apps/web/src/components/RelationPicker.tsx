@@ -57,7 +57,7 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
   const more = found.current && found.hasNextPage;
   const none = onClear !== undefined && search === "";
   const currentHit = hits.find((hit) => hit.record.id === current);
-  const { highlighted, setActive } = usePickerHighlight({ ids: hits.map(hitValue), current: currentHit && hitValue(currentHit), none, more, canCreate, failure: failure !== null });
+  const { highlighted, setActive } = usePickerHighlight({ ids: hits.map(hitValue), waiting: !found.current, current: currentHit && hitValue(currentHit), none, more, canCreate, failure: failure !== null });
 
   function pick(hit: RecordHit) {
     onPick(hit);
@@ -86,7 +86,7 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
       {failure && <PickerError error={failure} fallback={copy.common.components.relationPicker.searchError} />}
       <PickerList label={label} touch={touch}>
         {!canCreate && found.current && <PickerEmpty />}
-        {hits.length === 0 && !found.current && !failure && <PickerLoading label={copy.common.components.relationPicker.searching} />}
+        {!found.current && !failure && <PickerLoading label={copy.common.components.relationPicker.searching} />}
         {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
         {none && <PickerNoneItem touch={touch} checked={current === undefined} onSelect={clear} />}
         {hits.map((hit) => (
@@ -95,6 +95,7 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
             value={hitValue(hit)}
             type={typeOf(hit)}
             mixed={types.length > 1}
+            old={!found.current}
             record={hit.record}
             checked={current === undefined ? undefined : hit.record.id === current}
             touch={touch}

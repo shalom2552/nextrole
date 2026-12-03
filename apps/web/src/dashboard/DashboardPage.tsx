@@ -1,6 +1,7 @@
 import { copy, type Dashboard, presetOf, type SourceNames, type Widget, widgetNamedBy } from "@nextrole/shared";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { layerOpen } from "@/lib/key-target";
 import { useTakeRequest } from "@/lib/shared-value";
@@ -11,7 +12,7 @@ import { Loaded, LoadingBlock } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { useDashboard, useDashboardEdit, useResetDashboard } from "./api";
 import { DashboardGrid, useColumnsShown } from "./DashboardGrid";
-import { editRequested } from "./edit-mode";
+import { editRequest, takeArrival } from "./edit-mode";
 import { useNoteTitles } from "../notes/api";
 import { useViewNames } from "../views/api";
 import { opensOnAdd, shownWidgets, widgetKinds } from "./kinds";
@@ -23,8 +24,12 @@ const words = copy.dashboard;
 
 export function DashboardPage() {
   const query = useDashboard();
-  const [editing, setEditing] = useState(editRequested.get);
-  useTakeRequest(editRequested, () => setEditing(true));
+  const [editing, setEditing] = useState(false);
+  const arrived = useLocation({ select: (location) => location.state.editDashboard });
+  useLayoutEffect(() => {
+    if (takeArrival(arrived)) setEditing(true);
+  }, [arrived]);
+  useTakeRequest(editRequest, () => setEditing(true));
   const [adding, setAdding] = useState(false);
   const toggleId = useId();
   useBackCloses(editing ? 1 : 0, () => setEditing(false));

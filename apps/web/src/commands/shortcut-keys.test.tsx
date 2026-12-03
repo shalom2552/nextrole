@@ -147,3 +147,36 @@ test("? opens Settings, Help", async () => {
   expect(await screen.findByRole("heading", { level: 2, name: copy.app.settings.help })).toBeDefined();
   expect(path()).toBe("/settings/help");
 });
+
+test("Shift with a letter does nothing", async () => {
+  await openAddress("/organizations");
+  await pageTitle(copy.terms.organization.title.many);
+
+  press("C", { code: "KeyC", shiftKey: true });
+  press("T", { code: "KeyT", shiftKey: true });
+  await settle();
+
+  expect(path()).toBe("/organizations");
+  expect(settings.theme).toBe("dark");
+});
+
+test("on a Hebrew layout a letter, Ctrl+K and Ctrl+Z act by the key's place", async () => {
+  await openAddress("/organizations");
+  await pageTitle(copy.terms.organization.title.many);
+  const sent: string[] = [];
+  const answer = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    sent.push(url);
+    if (url === "/api/changes/undo-latest") return Response.json({ undone: { id: "change-1", label: "Renamed “Lena” to “Lena Hartmann”" } });
+    return answer(url, init);
+  });
+
+  press("ב", { code: "KeyC" });
+  await pageTitle(contactsTitle);
+
+  press("ז", { code: "KeyZ", ctrlKey: true });
+  await waitFor(() => expect(sent).toContain("/api/changes/undo-latest"));
+
+  press("ל", { code: "KeyK", ctrlKey: true });
+  expect(await screen.findByRole("dialog", { name: copy.app.commands.title })).toBeDefined();
+});

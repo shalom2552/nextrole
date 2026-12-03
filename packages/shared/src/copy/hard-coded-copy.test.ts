@@ -7,7 +7,7 @@ const allowed: { file: string; text: string; why: string }[] = [
   { file: "packages/shared/src/lists/filters.ts", text: "Date", why: "a field definition that only parses a filter day; its label is never shown" },
   { file: "apps/web/src/option-lists/PalettePicker.test.tsx", text: "Red", why: "a stored color name from the fake api's palette, not the accent color setting" },
   { file: "apps/web/src/applications/AppliedField.test.tsx", text: "Notifications", why: "Sonner's own label for its toast region, not the inbox title" },
-  ...["Meta", "Control", "Shift"].map((text) => ({ file: "apps/web/src/commands/keys.ts", text, why: "aria-keyshortcuts key names from the ARIA spec, read by assistive tech, never shown" })),
+  ...["Meta", "Control", "Shift"].map((text) => ({ file: "apps/web/src/lib/chord.ts", text, why: "aria-keyshortcuts key names from the ARIA spec, read by assistive tech, never shown" })),
 ];
 const isAllowed = (hit: Hit) => allowed.some((entry) => entry.file === hit.file && entry.text === hit.text);
 

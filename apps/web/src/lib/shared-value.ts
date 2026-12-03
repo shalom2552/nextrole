@@ -19,13 +19,23 @@ export function useSharedValue<T>(of: SharedValue<T>): T {
   return useSyncExternalStore(of.subscribe, of.get);
 }
 
-export function useTakeRequest(request: SharedValue<boolean>, take: () => void) {
-  const asked = useSharedValue(request);
+export class Request {
+  private readonly takers = new Set<() => void>();
+  readonly listen = (take: () => void) => {
+    this.takers.add(take);
+    return () => {
+      this.takers.delete(take);
+    };
+  };
+  readonly ask = (): boolean => {
+    const taker = [...this.takers].at(-1);
+    taker?.();
+    return taker !== undefined;
+  };
+}
+
+export function useTakeRequest(request: Request, take: () => void) {
   const latest = useRef(take);
   latest.current = take;
-  useEffect(() => {
-    if (!asked) return;
-    request.set(false);
-    latest.current();
-  }, [asked, request]);
+  useEffect(() => request.listen(() => latest.current()), [request]);
 }

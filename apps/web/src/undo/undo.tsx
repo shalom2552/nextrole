@@ -8,7 +8,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { isTextEntry } from "@/lib/key-target";
 import { ApiError, apiRequest, failureMessage } from "../api/client";
-import { matchesChord, ownChords } from "../commands/keys";
+import { matchesChord } from "@/lib/chord";
+import { ownChords } from "../commands/keys";
 
 type UndoTarget = { kind: "change"; id: string } | { kind: "latest" };
 

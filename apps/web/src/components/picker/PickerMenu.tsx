@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Command as CommandPrimitive } from "cmdk";
 import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } from "lucide-react";
-import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../../api/client";
@@ -77,12 +77,26 @@ export function useSearchBox() {
   }, [setShown]);
 }
 
+function useActiveDescendant(root: RefObject<HTMLDivElement | null>, value: string | undefined) {
+  useLayoutEffect(() => {
+    const box = root.current;
+    if (!box) return;
+    const row = [...box.querySelectorAll("[cmdk-item]")].find((item) => item.getAttribute("data-value") === value);
+    for (const owner of box.querySelectorAll("[cmdk-input], [cmdk-list]")) {
+      if (row?.id) owner.setAttribute("aria-activedescendant", row.id);
+      else owner.removeAttribute("aria-activedescendant");
+    }
+  });
+}
+
 export function PickerCommand({ className, ...props }: ComponentProps<typeof Command>) {
   const [shown, setShown] = useState(false);
   const searchBox = useMemo(() => ({ shown, setShown }), [shown]);
+  const root = useRef<HTMLDivElement>(null);
+  useActiveDescendant(root, props.value);
   return (
     <SearchBox.Provider value={searchBox}>
-      <Command className={cn("min-h-0 overflow-visible rounded-none! bg-transparent p-0", className)} {...props} />
+      <Command ref={root} className={cn("min-h-0 overflow-visible rounded-none! bg-transparent p-0", className)} {...props} />
     </SearchBox.Provider>
   );
 }
@@ -184,6 +198,7 @@ export function PickerMore({ touch, loading, onMore }: { touch: boolean; loading
 interface PickerChoiceItemProps {
   value: string;
   checked?: boolean | undefined;
+  disabled?: boolean;
   box?: boolean;
   keywords?: string[];
   lead?: ReactNode;
@@ -194,10 +209,11 @@ interface PickerChoiceItemProps {
   children?: ReactNode;
 }
 
-export function PickerChoiceItem({ value, checked, box = false, keywords, lead, name, touch, className, onSelect, children }: PickerChoiceItemProps) {
+export function PickerChoiceItem({ value, checked, disabled, box = false, keywords, lead, name, touch, className, onSelect, children }: PickerChoiceItemProps) {
   return (
     <CommandItem
       value={value}
+      disabled={disabled}
       keywords={keywords}
       data-checked={!box && checked}
       aria-checked={checked}

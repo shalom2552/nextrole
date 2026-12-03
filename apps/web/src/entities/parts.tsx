@@ -36,11 +36,13 @@ import { EntityNewPage } from "./EntityNewPage";
 import { entityLooks } from "./look";
 import { listPath, newPath, recordPath } from "./paths";
 
+export type PrefillFrom = (at: RecordRef) => Record<string, string> | undefined;
+
 export interface WebEntityPart {
   icon: LucideIcon;
-  key: string;
-  newKey?: string;
-  newFrom?: (at: RecordRef) => Record<string, string> | undefined;
+  shortcut: string;
+  newShortcut?: string;
+  newFrom?: PrefillFrom;
   list?: () => ReactElement;
   action?: Related;
   actionLook?: ActionLook;
@@ -55,7 +57,7 @@ export interface WebEntityPart {
 export const webEntityParts: EntityParts<WebEntityPart> = {
   organizations: {
     icon: entityLooks.organizations.icon,
-    key: "o",
+    shortcut: "o",
     action: (record) => <NewApplicationButton id={record.id} />,
     cards: (record) => (
       <>
@@ -68,7 +70,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   },
   contacts: {
     icon: entityLooks.contacts.icon,
-    key: "c",
+    shortcut: "c",
     cards: (record) => <InteractionsSection of={contactType} record={record} />,
     related: (record) => (
       <>
@@ -80,7 +82,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   },
   applications: {
     icon: entityLooks.applications.icon,
-    key: "a",
+    shortcut: "a",
     cards: (record) => (
       <>
         <InteractionsSection of={applicationType} record={record} />
@@ -93,8 +95,8 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   },
   interactions: {
     icon: entityLooks.interactions.icon,
-    key: "i",
-    newKey: "l",
+    shortcut: "i",
+    newShortcut: "l",
     newFrom: (at) => {
       const key = interactionLinkKey(at.type);
       return key === undefined ? undefined : { [key]: at.id };
@@ -102,7 +104,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   },
   notes: {
     icon: entityLooks.notes.icon,
-    key: "n",
+    shortcut: "n",
     list: () => <NotesPage />,
     action: (record) => <RecordMarkDone record={record} />,
     actionLook: "icon",
@@ -117,7 +119,7 @@ export function entityNavItems<Slug extends string>(
 ): NavItem[] {
   return types
     .filter((type) => type.capabilities.inNav)
-    .map((type) => ({ path: listPath(type), label: type.labels.title.many, icon: parts[type.slug].icon, key: parts[type.slug].key }));
+    .map((type) => ({ path: listPath(type), label: type.labels.title.many, icon: parts[type.slug].icon, shortcut: parts[type.slug].shortcut }));
 }
 
 export function entityPageRoutes<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): PageRoute[] {
@@ -126,10 +128,7 @@ export function entityPageRoutes<Slug extends string>(types: readonly EntityType
     { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} caption={parts[type.slug].caption !== undefined} /> },
     {
       path: recordPath(type, "$id"),
-      page: () => {
-        const { key: _key, ...part } = parts[type.slug];
-        return <EntityDetailPage type={type} {...part} />;
-      },
+      page: () => <EntityDetailPage type={type} {...parts[type.slug]} />,
     },
   ]);
 }

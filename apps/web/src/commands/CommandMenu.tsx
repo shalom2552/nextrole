@@ -19,7 +19,7 @@ import {
   pickerItem,
   pickerNote,
 } from "../components/picker/PickerMenu";
-import { pickerValues, usePickerHighlight } from "../components/picker/picker-highlight";
+import { usePickerHighlight } from "../components/picker/picker-highlight";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import { SheetBody } from "../components/picker/PickerSurface";
 import { inputName } from "../components/native-input";
@@ -30,7 +30,8 @@ import { useRecordSearch } from "../search/api";
 import { HitRow, hitValue } from "../search/HitRow";
 import { type Command, type CommandGroup as Group, type CommandRun, commandGroups, readPrefix } from "./commands";
 import { useCommands } from "./context";
-import { ariaKeys, matchesChord, menuChord, menuKeys, onMac } from "./keys";
+import { ariaKeys, matchesChord, onMac } from "@/lib/chord";
+import { menuChord, menuKeys } from "./keys";
 import { menuOpen } from "./open";
 import { useRunCommand } from "./run";
 
@@ -50,20 +51,25 @@ function withName(command: MenuCommand, typed: string): MenuCommand[] {
   return [{ ...command, id: `${command.id}:named`, label: copy.common.newNamed(named.thing, typed), run: { ...run, search: () => ({ [named.field]: typed }) } }];
 }
 
-function shownGroups(commands: readonly Command[], typed: string, only: Group | undefined): ShownGroup[] {
+function shownGroups(commands: readonly Command[], typed: string, only: Group | undefined, settled: boolean): ShownGroup[] {
   const runnable = commands.filter((command): command is MenuCommand => command.run !== undefined);
-  return commandGroups
+  const groups = commandGroups
     .filter(({ id }) => only === undefined || id === only)
     .map(({ id, heading }) => {
       const rows = runnable.filter((command) => command.group === id);
-      if (typed === "") return { group: id, heading, rows };
+      const namesLast = typed !== "" && rows.some((command) => command.named);
+      if (typed === "") return { group: id, heading, rows, namesLast };
       const ranked = rows.flatMap((command) => {
-        const rank = command.named ? null : wordsRank(command.label, typed);
+        const rank = wordsRank(command.label, typed);
         return rank === null ? [] : [{ command, rank }];
       });
       const sorted = ranked.sort((a, b) => a.rank - b.rank).map(({ command }) => command);
-      return { group: id, heading, rows: [...rows.flatMap((command) => withName(command, typed)), ...sorted] };
-    })
+      const named = settled ? rows.flatMap((command) => withName(command, typed)) : [];
+      return { group: id, heading, rows: [...sorted, ...named], namesLast };
+    });
+  return groups
+    .toSorted((a, b) => Number(a.namesLast) - Number(b.namesLast))
+    .map(({ group, heading, rows }) => ({ group, heading, rows }))
     .filter(({ rows }) => rows.length > 0);
 }
 
@@ -104,7 +110,7 @@ export function CommandMenu() {
 
   return (
     <ResponsiveDialog open={open} onOpenChange={menuOpen.set} title={words.title} bare backToField focusFirstOnPhone afterClose={afterClose}>
-      <div className="flex min-h-0 flex-1 flex-col md:h-command-menu md:flex-none">
+      <div className="flex min-h-0 flex-1 flex-col md:h-command-menu md:flex-initial">
         <SheetBody slot="command-menu" footer={<Hints touch={touch} />}>
           <CommandRows touch={touch} onChoose={choose} />
         </SheetBody>
@@ -124,9 +130,19 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
   const hits = searching ? (found.data ?? []) : [];
   const failure = searching ? loadFailure(found) : null;
   const more = searching && found.current && found.hasNextPage;
-  const groups = useMemo(() => shownGroups(commands, typed, only), [commands, typed, only]);
-  const ids = [...(failure ? [pickerValues.retry] : []), ...hits.map(hitValue), ...(more ? [pickerValues.more] : []), ...groups.flatMap(({ rows }) => rows.map((command) => command.id))];
-  const { highlighted, setActive } = usePickerHighlight({ ids, current: undefined, canCreate: false, failure: false, rowsFor: `${typed}\n${found.current}` });
+  const waiting = searching && !found.current;
+  const groups = useMemo(() => shownGroups(commands, typed, only, !waiting), [commands, typed, only, waiting]);
+  const rest = groups.flatMap(({ rows }) => rows.map((command) => command.id));
+  const { highlighted, setActive } = usePickerHighlight({
+    ids: hits.map(hitValue),
+    waiting,
+    current: undefined,
+    more,
+    canCreate: false,
+    failure: failure !== null,
+    rest,
+    rowsFor: `${typed}\n${found.current}`,
+  });
   const mac = onMac();
   return (
     <PickerCommand label={words.title} shouldFilter={false} vimBindings={false} value={highlighted} onValueChange={setActive}>
@@ -140,14 +156,14 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
       </div>
       {failure && <PickerError error={failure} fallback={copy.common.components.relationPicker.searchError} />}
       <PickerList label={words.title} touch={touch}>
-        <PickerEmpty />
+        {!waiting && <PickerEmpty />}
         {searching && (
           <CommandGroup heading={words.groups.records} className={pickerGroup}>
-            {hits.length === 0 && !found.current && !failure && <PickerLoading label={copy.common.components.relationPicker.searching} />}
+            {waiting && !failure && <PickerLoading label={copy.common.components.relationPicker.searching} />}
             {hits.length === 0 && found.current && <p className={pickerNote}>{copy.common.noMatches}</p>}
             {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
             {hits.map((hit) => (
-              <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} touch={touch} onSelect={() => onChoose({ to: recordPath(typeOf(hit), hit.record.id) })} />
+              <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} old={waiting} touch={touch} onSelect={() => onChoose({ to: recordPath(typeOf(hit), hit.record.id) })} />
             ))}
             {more && <PickerMore touch={touch} loading={found.isFetchingNextPage} onMore={() => void found.fetchNextPage()} />}
           </CommandGroup>

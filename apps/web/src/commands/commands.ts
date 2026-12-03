@@ -1,11 +1,12 @@
-import { copy, type EntityParts, type EntityType, entityTypes, namedByText, noteType, type RecordRef } from "@nextrole/shared";
-import { BellIcon, type LucideIcon, PanelLeftIcon, PencilIcon, Redo2Icon, SearchIcon, SunMoonIcon, Undo2Icon } from "lucide-react";
-import { isCurrentItem } from "../components/PageNav";
-import { type WebEntityPart, webEntityParts } from "../entities/parts";
+import { copy, type EntityParts, type EntityType, entityTypes, namedByText, noteType, type Settings, settingDefinitions } from "@nextrole/shared";
+import { BellIcon, CornerDownLeftIcon, type LucideIcon, PanelLeftIcon, PencilIcon, Redo2Icon, SearchIcon, SunMoonIcon, Undo2Icon } from "lucide-react";
+import { type PrefillFrom, type WebEntityPart, webEntityParts } from "../entities/parts";
 import { newLabel, newPath } from "../entities/paths";
 import { reminderIcon } from "../notifications/look";
 import { landingPath, type Nav, navItems } from "../shell/nav";
-import { type Chord, menuChord, ownChords, singleKey } from "./keys";
+import { themeIcons } from "../theme";
+import type { Chord } from "@/lib/chord";
+import { menuChord, ownChords, singleKey } from "./keys";
 
 const words = copy.app.commands;
 
@@ -25,6 +26,7 @@ export function readPrefix(typed: string): { group?: CommandGroup; term: string 
 
 export interface CommandContext {
   switchTheme: () => void;
+  setTheme: (theme: Settings["theme"]) => void;
   undo: () => void;
   redo: () => void;
   editDashboard: () => void;
@@ -32,7 +34,7 @@ export interface CommandContext {
 }
 
 export type CommandRun =
-  | { to: string; from?: (at: RecordRef) => Record<string, string> | undefined; search?: (today: string) => Record<string, string> }
+  | { to: string; hash?: string; from?: PrefillFrom; search?: (today: string) => Record<string, string> }
   | { act: (context: CommandContext) => void };
 
 interface CommandBase {
@@ -47,21 +49,27 @@ interface CommandBase {
 export type Command = CommandBase & ({ run: CommandRun; heard?: "own"; listed?: never } | { listed: "keys"; chord: Chord; run?: never; heard?: never });
 
 function goToCommands(nav: Nav): Command[] {
-  return navItems(nav).flatMap((item) => {
-    const landing = landingPath(item);
-    const sections = (item.sections ?? []).filter((section) => !isCurrentItem(landing, section));
-    return [
-      { id: `goTo:${item.path}`, group: "goTo", label: copy.common.goTo(item.label), icon: item.icon, chord: singleKey(item.key), run: { to: landing } },
-      ...sections.map((section): Command => ({
+  return navItems(nav).flatMap((item) => [
+    { id: `goTo:${item.path}`, group: "goTo", label: copy.common.goTo(item.label), icon: item.icon, chord: singleKey(item.shortcut), run: { to: landingPath(item) } },
+    ...(item.sections ?? []).flatMap((section): Command[] => [
+      {
         id: `goTo:${section.to}`,
         group: "goTo",
         label: copy.common.goTo(copy.common.sectionOf(item.label, section.label)),
         icon: section.icon ?? item.icon,
-        chord: singleKey(section.key),
+        chord: singleKey(section.shortcut),
         run: { to: section.to },
+      },
+      ...(section.parts ?? []).map((part): Command => ({
+        id: `goTo:${section.to}#${part.id}`,
+        group: "goTo",
+        label: copy.common.goTo(part.label),
+        icon: part.icon,
+        chord: singleKey(part.shortcut),
+        run: { to: section.to, hash: part.id },
       })),
-    ];
-  });
+    ]),
+  ]);
 }
 
 const openNotifications: Command = { id: "openNotifications", group: "goTo", label: words.openNotifications, icon: BellIcon, run: { act: (context) => context.openNotifications() } };
@@ -71,7 +79,7 @@ function newCommands<Slug extends string>(types: readonly EntityType<Slug>[], pa
     ...types.map((type): Command => {
       const part = parts[type.slug];
       const named = namedByText(type) ? { named: { field: type.titleField, thing: type.labels.title.one } } : {};
-      return { id: `new:${type.slug}`, group: "new", label: newLabel(type), icon: part.icon, chord: singleKey(part.newKey), run: { to: newPath(type), from: part.newFrom }, ...named };
+      return { id: `new:${type.slug}`, group: "new", label: newLabel(type), icon: part.icon, chord: singleKey(part.newShortcut), run: { to: newPath(type), from: part.newFrom }, ...named };
     }),
     {
       id: "new:reminder",
@@ -86,11 +94,15 @@ function newCommands<Slug extends string>(types: readonly EntityType<Slug>[], pa
 const actionCommands: readonly Command[] = [
   { id: "menu", group: "actions", label: words.title, icon: SearchIcon, chord: menuChord, listed: "keys" },
   { id: "switchTheme", group: "actions", label: words.switchTheme, icon: SunMoonIcon, chord: { key: "t" }, run: { act: (context) => context.switchTheme() } },
+  ...settingDefinitions.theme.options.map(
+    ({ value, label }): Command => ({ id: `theme:${value}`, group: "actions", label: words.setTheme(label), icon: themeIcons[value], run: { act: (context) => context.setTheme(value) } }),
+  ),
   { id: "undo", group: "actions", label: copy.common.undo, icon: Undo2Icon, chord: ownChords.undo, heard: "own", run: { act: (context) => context.undo() } },
   { id: "redo", group: "actions", label: copy.common.redo, icon: Redo2Icon, chord: ownChords.redo, heard: "own", run: { act: (context) => context.redo() } },
   { id: "editDashboard", group: "actions", label: copy.dashboard.edit.editDashboard, icon: PencilIcon, run: { act: (context) => context.editDashboard() } },
   { id: "searchList", group: "actions", label: words.searchList, icon: SearchIcon, chord: ownChords.searchList, listed: "keys" },
   { id: "sidebar", group: "actions", label: words.sidebar, icon: PanelLeftIcon, chord: ownChords.sidebar, listed: "keys" },
+  { id: "saveText", group: "actions", label: words.saveText, icon: CornerDownLeftIcon, chord: ownChords.saveText, listed: "keys" },
 ];
 
 export function commandsFor<Slug extends string>(nav: Nav, types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): Command[] {

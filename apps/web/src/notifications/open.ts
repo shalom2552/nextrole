@@ -1,3 +1,3 @@
-import { SharedValue } from "@/lib/shared-value";
+import { Request } from "@/lib/shared-value";
 
-export const inboxRequested = new SharedValue(false);
+export const inboxRequest = new Request();

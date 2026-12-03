@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { entityNavItems } from "../entities/parts";
 import { appNav } from "../router";
 import { appCommands, commandsFor } from "./commands";
-import { chordParts } from "./keys";
+import { chordParts } from "@/lib/chord";
 
 const goTo = copy.common.goTo;
 
@@ -23,7 +23,7 @@ test("every Workspace page and every entity list has a key", () => {
     [goTo(interactionType.labels.title.many)]: "i",
     [goTo(noteType.labels.title.many)]: "n",
     [goTo(copy.app.nav.settings)]: ",",
-    [goTo(copy.common.sectionOf(copy.app.nav.settings, copy.app.settings.help))]: "?",
+    [goTo(copy.app.settings.keyboardShortcuts)]: "?",
   });
 });
 
@@ -44,7 +44,7 @@ test("a type added to the registry gets a New row and a Go To row", () => {
     capabilities: { taggable: true, linkable: true, inNav: true },
   });
   const types = [venture];
-  const parts = { ventures: { icon: RocketIcon, key: "v" } };
+  const parts = { ventures: { icon: RocketIcon, shortcut: "v" } };
 
   const commands = commandsFor(appNav(entityNavItems(types, parts)), types, parts);
 
@@ -52,14 +52,14 @@ test("a type added to the registry gets a New row and a Go To row", () => {
   expect(commands.find((command) => command.label === goTo("Ventures"))).toMatchObject({ chord: { key: "v" }, run: { to: "/ventures" } });
 });
 
-test("a section a page lands on has no row of its own", () => {
+test("every section has its own row, the one a page lands on too", () => {
   const labels = appCommands(appNav()).map((command) => command.label);
   const inPage = (page: string, section: string) => goTo(copy.common.sectionOf(page, section));
 
   expect(labels).toContain(inPage(copy.app.nav.settings, copy.app.settings.notifications.title));
   expect(labels).toContain(inPage(copy.optionLists.page.title, copy.optionLists.sections.lists));
-  expect(labels).not.toContain(inPage(copy.app.nav.settings, copy.app.settings.general));
-  expect(labels).not.toContain(inPage(copy.optionLists.page.title, copy.optionLists.sections.fields));
+  expect(labels).toContain(inPage(copy.app.nav.settings, copy.app.settings.general));
+  expect(labels).toContain(inPage(copy.optionLists.page.title, copy.optionLists.sections.fields));
 });
 
 test("New Interaction fills in the Contact, Application or Organization it starts from, and nothing from a Note", () => {

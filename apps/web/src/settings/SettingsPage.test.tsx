@@ -340,11 +340,13 @@ test("Settings, Help lists each shortcut with its keys", async () => {
 
   expect(shortcut(shortcuts, copy.common.goTo(contactType.labels.title.many))).toBe("C");
   expect(shortcut(shortcuts, copy.common.goTo(copy.app.nav.settings))).toBe(",");
-  expect(shortcut(shortcuts, copy.common.goTo(copy.common.sectionOf(copy.app.nav.settings, copy.app.settings.help)))).toBe("?");
+  expect(shortcut(shortcuts, copy.common.goTo(copy.app.settings.keyboardShortcuts))).toBe("?");
   expect(shortcut(shortcuts, copy.records.page.new(interactionType.labels))).toBe("L");
   expect(shortcut(shortcuts, copy.app.commands.title)).toBe("Ctrl K");
   expect(shortcut(shortcuts, copy.common.redo)).toBe("Ctrl Shift Z");
   expect(shortcut(shortcuts, copy.app.commands.searchList)).toBe("/");
+  expect(shortcut(shortcuts, copy.app.commands.sidebar)).toBe("Ctrl B");
+  expect(shortcut(shortcuts, copy.app.commands.saveText)).toBe("Ctrl Enter");
   expect(within(shortcuts).queryByRole("group", { name: copy.app.commands.openNotifications })).toBeNull();
 });
 
@@ -355,6 +357,7 @@ test("on a Mac the shortcut keys read ⌘", async () => {
 
     expect(shortcut(shortcuts, copy.app.commands.title)).toBe("⌘K");
     expect(shortcut(shortcuts, copy.common.redo)).toBe("⇧⌘Z");
+    expect(shortcut(shortcuts, copy.app.commands.saveText)).toBe("⌘Enter");
   } finally {
     Reflect.deleteProperty(navigator, "platform");
   }

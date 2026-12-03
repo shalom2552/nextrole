@@ -1,9 +1,9 @@
 import { dayOf, entityTypes, type RecordRef } from "@nextrole/shared";
 import { type AnyRouter, useRouter } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
-import { editRequested } from "../dashboard/edit-mode";
+import { editOnArrival, editRequest } from "../dashboard/edit-mode";
 import { recordPath } from "../entities/paths";
-import { inboxRequested } from "../notifications/open";
+import { inboxRequest } from "../notifications/open";
 import { useUpdateSettings } from "../settings/api";
 import { documentTheme } from "../theme";
 import { useUndoActions } from "../undo/undo";
@@ -24,13 +24,13 @@ function useCommandContext(router: AnyRouter): CommandContext {
   return useMemo(
     () => ({
       switchTheme: () => updateSettings({ theme: documentTheme() === "dark" ? "light" : "dark" }),
+      setTheme: (theme) => updateSettings({ theme }),
       undo,
       redo,
       editDashboard: () => {
-        editRequested.set(true);
-        void router.navigate({ to: "/" });
+        if (!editRequest.ask()) void router.navigate({ to: "/", state: editOnArrival() });
       },
-      openNotifications: () => inboxRequested.set(true),
+      openNotifications: () => void inboxRequest.ask(),
     }),
     [updateSettings, undo, redo, router],
   );
@@ -43,7 +43,7 @@ export function useRunCommand(): (run: CommandRun) => void {
     (run: CommandRun) => {
       if ("act" in run) return run.act(context);
       const at = recordHere(router);
-      void router.navigate({ to: run.to, search: { ...run.search?.(dayOf(new Date())), ...(at && run.from?.(at)) } });
+      void router.navigate({ to: run.to, hash: run.hash, search: { ...run.search?.(dayOf(new Date())), ...(at && run.from?.(at)) } });
     },
     [router, context],
   );

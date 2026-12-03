@@ -194,6 +194,23 @@ test("while a search loads, it says so and offers no Create and no No matches", 
   expect(within(list).queryByText(copy.common.noMatches)).toBeNull();
 });
 
+test("once the text changes, records found for the old text stay unhighlighted and Enter picks none of them", async () => {
+  renderPicker();
+  const list = await open();
+  search("acm");
+  await waitFor(() => expect(within(list).getAllByRole("option").map((row) => row.textContent?.startsWith("Acme"))).toEqual([true, false]));
+  const input = screen.getByPlaceholderText(copy.common.components.relationPicker.searchOrCreate);
+
+  search("acmex");
+  fireEvent.keyDown(input, { key: "Enter" });
+
+  expect(within(list).getByRole("option", { name: /Acme/ }).getAttribute("aria-selected")).toBe("false");
+  expect(within(list).getByText(copy.common.components.relationPicker.searching)).toBeDefined();
+  expect(onPick).not.toHaveBeenCalled();
+  expect(await within(list).findByRole("option", { name: copy.common.components.relationPicker.create(organizationType.labels.title.one, "acmex") })).toBeDefined();
+  expect(within(list).queryByRole("option", { name: /^Acme/ })).toBeNull();
+});
+
 test("a failed search says why and offers Retry, never Create; Retry searches again", async () => {
   let fail = true;
   searchAnswers(async () => {

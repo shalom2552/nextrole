@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import type { Command, CommandRun } from "./commands";
 import { useCommands } from "./context";
-import { type Chord, matchesChord, singleKeyAllowed } from "./keys";
+import { type Chord, matchesChord } from "@/lib/chord";
+import { singleKeyAllowed } from "./keys";
 import { useRunCommand } from "./run";
 
 type KeyedCommand = Command & { run: CommandRun; chord: Chord };

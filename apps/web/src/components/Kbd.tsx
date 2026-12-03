@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
-import { type Chord, chordParts, onMac } from "../commands/keys";
+import { type Chord, chordParts, onMac } from "@/lib/chord";
 
 type KbdProps = Omit<ComponentProps<"kbd">, "children"> & ({ chord: Chord; typed?: never } | { typed: string; chord?: never });
 

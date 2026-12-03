@@ -10,7 +10,7 @@ export interface NavItem {
   page?: () => ReactElement;
   pages?: readonly [PageRoute, ...PageRoute[]];
   phoneTab?: boolean;
-  key?: string;
+  shortcut?: string;
   sections?: readonly PageNavItem[];
 }
 

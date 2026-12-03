@@ -5,6 +5,8 @@ import { SettingRow } from "../components/SettingRow";
 import { commandGroups } from "./commands";
 import { useCommands } from "./context";
 
+export const shortcutsPart = "keyboard-shortcuts";
+
 export function HelpSection() {
   const commands = useCommands();
   return (
@@ -16,7 +18,7 @@ export function HelpSection() {
           </SettingRow>
         ))}
       </RowGroup>
-      <RowGroup title={copy.app.settings.keyboardShortcuts}>
+      <RowGroup id={shortcutsPart} title={copy.app.settings.keyboardShortcuts}>
         {commands.map(
           (command) =>
             command.chord && (

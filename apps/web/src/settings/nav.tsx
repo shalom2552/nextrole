@@ -6,7 +6,7 @@ import { SettingsPage, settingsBasePath, settingsSectionPath } from "./SettingsP
 
 const settingsNav = {
   label: copy.app.settings.sectionsLabel,
-  items: settingsLayout.map((section) => ({ label: section.title, icon: section.icon, to: settingsSectionPath(section), key: section.key })),
+  items: settingsLayout.map((section) => ({ label: section.title, icon: section.icon, to: settingsSectionPath(section), shortcut: section.shortcut, parts: section.parts })),
 };
 
 const sectionPage = (section: SettingsSectionLayout): PageRoute => ({
@@ -19,7 +19,7 @@ export const settingsNavItem: NavItem = {
   path: settingsBasePath,
   label: copy.app.nav.settings,
   icon: Settings,
-  key: ",",
+  shortcut: ",",
   sections: settingsNav.items,
   pages: [sectionPage(opensOn), ...settingsLayout.filter((section) => section.id !== opensOn.id).map(sectionPage)],
 };

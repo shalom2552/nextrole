@@ -5,9 +5,9 @@ import { DashboardPage } from "./dashboard/DashboardPage";
 import type { NavItem } from "./shell/nav";
 
 export const workspacePages: readonly NavItem[] = [
-  { path: "/", key: "d", label: copy.app.nav.dashboard, icon: LayoutDashboard, phoneTab: true, page: DashboardPage },
-  { path: "/calendar", key: "w", label: copy.app.nav.calendar, icon: CalendarDays, phoneTab: true },
-  { path: pipelinePath, key: "p", label: copy.app.nav.pipeline, icon: KanbanSquare, phoneTab: true, page: PipelinePage },
-  { path: "/docs", key: "f", label: copy.app.nav.docs, icon: FileText },
-  { path: "/stats", key: "s", label: copy.app.nav.stats, icon: BarChart3 },
+  { path: "/", shortcut: "d", label: copy.app.nav.dashboard, icon: LayoutDashboard, phoneTab: true, page: DashboardPage },
+  { path: "/calendar", shortcut: "w", label: copy.app.nav.calendar, icon: CalendarDays, phoneTab: true },
+  { path: pipelinePath, shortcut: "p", label: copy.app.nav.pipeline, icon: KanbanSquare, phoneTab: true, page: PipelinePage },
+  { path: "/docs", shortcut: "f", label: copy.app.nav.docs, icon: FileText },
+  { path: "/stats", shortcut: "s", label: copy.app.nav.stats, icon: BarChart3 },
 ];

@@ -63,7 +63,13 @@ async function addButton(noun: Noun) {
 async function pick(noun: Noun, placeholder: string, text: string, option: RegExp | string) {
   fireEvent.click(await addButton(noun));
   fireEvent.change(await screen.findByPlaceholderText(placeholder), { target: { value: text } });
-  fireEvent.click(await within(await screen.findByRole("listbox")).findByRole("option", { name: option }));
+  const list = await screen.findByRole("listbox");
+  const row = await waitFor(() => {
+    const found = within(list).getByRole("option", { name: option });
+    expect(found.getAttribute("aria-disabled")).toBe("false");
+    return found;
+  });
+  fireEvent.click(row);
 }
 
 async function openEdit(title: string) {

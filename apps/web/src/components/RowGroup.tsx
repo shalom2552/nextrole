@@ -5,6 +5,7 @@ import { SectionDescription } from "./page-parts";
 import { RowsCard } from "./RowsCard";
 
 interface RowGroupProps {
+  id?: string;
   title?: string;
   description?: string;
   control?: ReactNode;
@@ -12,7 +13,7 @@ interface RowGroupProps {
   children: ReactNode;
 }
 
-export function RowGroup({ title, description, control, foldCount, children }: RowGroupProps) {
+export function RowGroup({ id, title, description, control, foldCount, children }: RowGroupProps) {
   const headingId = useId();
   const descriptionId = useId();
   const contentId = useId();
@@ -37,7 +38,7 @@ export function RowGroup({ title, description, control, foldCount, children }: R
   );
   const rows = <RowsCard>{children}</RowsCard>;
   const group = (
-    <Wrapper aria-labelledby={title ? headingId : undefined} aria-describedby={description ? descriptionId : undefined} className="flex flex-col gap-label">
+    <Wrapper id={id} aria-labelledby={title ? headingId : undefined} aria-describedby={description ? descriptionId : undefined} className="flex flex-col gap-label">
       {description ? (
         <div className="flex flex-col gap-chips">
           {heading}

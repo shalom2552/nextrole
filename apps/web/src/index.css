@@ -987,8 +987,10 @@
     --line-box: calc(var(--spacing-picker-item) + 2 * var(--spacing-menu-pad));
     width: auto;
     margin: calc(-1 * var(--spacing-menu-pad)) calc(-1 * var(--picker-inset)) var(--spacing-menu-pad);
-    padding-inline: calc(var(--picker-inset) + var(--spacing-picker-item-x));
+    --line-end: calc(var(--picker-inset) + var(--spacing-picker-item-x));
+    padding-inline: calc(var(--picker-inset) + var(--spacing-picker-item-x)) 0;
     border-width: 0 0 var(--spacing-hairline);
+    border-inline-end-width: var(--line-end);
     border-radius: 0;
     line-height: calc(var(--line-box) - var(--spacing-hairline));
     @variant max-md {
@@ -997,12 +999,12 @@
 }
 [data-slot="command-search"] [data-picker-search] {
     @variant md {
-        padding-inline-end: calc(var(--picker-inset) + var(--spacing-picker-item-x) + var(--spacing-command-esc));
+        --line-end: calc(var(--picker-inset) + var(--spacing-picker-item-x) + var(--spacing-command-esc));
     }
 }
 [data-slot="line-input"][data-picker-search]:is(*, :hover, :focus-within):not([aria-invalid="true"]) {
-    border-color: var(--border);
-    background-color: transparent;
+    border-color: transparent;
+    background: linear-gradient(var(--border), var(--border)) bottom / 100% var(--spacing-hairline) no-repeat border-box;
     box-shadow: none;
 }
 

@@ -5,12 +5,20 @@ import { cn } from "@/lib/utils";
 import { focusMainColumnIfLost } from "./page-scroller";
 import { useScrollEdges } from "./scroll-edges";
 
+export interface PagePart {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  shortcut?: string;
+}
+
 export interface PageNavItem {
   label: string;
   icon?: LucideIcon;
   to: string;
   under?: readonly string[];
-  key?: string;
+  shortcut?: string;
+  parts?: readonly PagePart[];
 }
 
 export const isCurrentItem = (pathname: string, item: PageNavItem) =>

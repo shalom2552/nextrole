@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
 import { Kbd } from "../components/Kbd";
 import { navButton } from "../shell/nav";
-import { ariaKeys, menuChord, onMac } from "./keys";
+import { ariaKeys, onMac } from "@/lib/chord";
+import { menuChord } from "./keys";
 import { menuOpen } from "./open";
 
 const title = copy.app.commands.title;
