@@ -1,5 +1,6 @@
 import { common } from "./common.js";
 import { capitalized, count, formatDays, list, quote } from "./format.js";
+import { lists } from "./lists.js";
 import { terms } from "./terms.js";
 
 const { color, followUp, interaction, location, note, pipeline, profile, quiet, reminder, role, stage, thread } = terms;
@@ -42,7 +43,7 @@ export const app = {
     pageTitle: "Page Not Found",
     title: "Page Not Found",
     description: "The link may be old or mistyped.",
-    goTo: (label: string) => `Go to ${label}`,
+    goTo: common.goTo,
   },
 
   placeholder: { title: "Coming Soon", description: "This page isn’t built yet." },
@@ -55,9 +56,20 @@ export const app = {
 
   undo: { error: "Couldn’t undo.", redoError: "Couldn’t redo.", button: common.undo },
 
+  commands: {
+    title: "Search or Create",
+    groups: { new: lists.toolbar.new, goTo: "Go to", actions: "Actions" },
+    switchTheme: "Switch Theme",
+    openNotifications: "Open Notifications",
+    searchList: "Search This List",
+    sidebar: "Show or Hide Sidebar",
+    keys: { ctrl: "Ctrl", shift: "Shift", command: "⌘", macShift: "⇧" },
+  },
+
   settings: {
     title: "Settings",
     sectionsLabel: "Settings Sections",
+    keyboardShortcuts: "Keyboard Shortcuts",
     loadError: "Couldn’t Load Settings",
     general: "General",
     appearance: "Appearance",

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { copy, emptyProfile, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
+import { contactType, copy, emptyProfile, interactionType, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
 import { App } from "../App";
 import { dashboardPath } from "../dashboard/api";
 import { defaultRead } from "../dashboard/fake-api";
@@ -283,7 +283,7 @@ test("Notifications comes after General and holds a switch per Notification kind
   expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.timing })).toBeDefined();
 
   const sections = within(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).getAllByRole("link");
-  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.notifications.title]);
+  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.notifications.title, copy.app.settings.keyboardShortcuts]);
   const switches = await within(region).findAllByRole("switch");
   expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
   expect(within(region).getByRole("switch", { name: copy.app.settings.notifications.reminderDue.label })).toBeDefined();
@@ -313,4 +313,51 @@ test("Digest Time saves when the box is left, and Remind Me Before saves on choo
 
   fireEvent.click(within(region).getByRole("radio", { name: copy.app.settings.notifications.reminderLead.day1 }));
   await waitFor(() => expect(api.patches).toContainEqual({ reminderLead: "1440" }));
+});
+
+async function openShortcuts() {
+  window.history.replaceState(null, "", `/settings/${settingsSections["keyboard-shortcuts"].id}`);
+  render(<App />);
+  return screen.findByRole("region", { name: copy.app.settings.keyboardShortcuts });
+}
+
+const shortcut = (group: HTMLElement, name: string) => within(group).getByRole("group", { name }).textContent?.replace(name, "");
+
+test("Settings, Keyboard Shortcuts lists each shortcut with its keys, by group", async () => {
+  const section = await openShortcuts();
+
+  const groups = copy.app.commands.groups;
+  expect(within(section).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([groups.new, groups.goTo, groups.actions]);
+  const goTo = within(section).getByRole("region", { name: groups.goTo });
+  expect(shortcut(goTo, copy.common.goTo(contactType.labels.title.many))).toBe("C");
+  expect(shortcut(goTo, copy.common.goTo(copy.app.nav.settings))).toBe(",");
+  expect(shortcut(goTo, copy.common.goTo(copy.app.settings.keyboardShortcuts))).toBe("?");
+  expect(shortcut(within(section).getByRole("region", { name: groups.new }), copy.records.page.new(interactionType.labels))).toBe("L");
+  const actions = within(section).getByRole("region", { name: groups.actions });
+  expect(shortcut(actions, copy.app.commands.title)).toBe("Ctrl K");
+  expect(shortcut(actions, copy.common.redo)).toBe("Ctrl Shift Z");
+  expect(shortcut(actions, copy.app.commands.searchList)).toBe("/");
+  expect(within(section).queryByRole("group", { name: copy.app.commands.openNotifications })).toBeNull();
+});
+
+test("on a Mac the shortcut keys read ⌘", async () => {
+  Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
+  try {
+    const section = await openShortcuts();
+
+    const actions = within(section).getByRole("region", { name: copy.app.commands.groups.actions });
+    expect(shortcut(actions, copy.app.commands.title)).toBe("⌘K");
+    expect(shortcut(actions, copy.common.redo)).toBe("⇧⌘Z");
+  } finally {
+    Reflect.deleteProperty(navigator, "platform");
+  }
+});
+
+test("Keyboard Shortcuts is in the section tabs on a phone", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  const section = await openShortcuts();
+
+  const tabs = screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel });
+  expect(within(tabs).getByRole("link", { name: copy.app.settings.keyboardShortcuts }).getAttribute("aria-current")).toBe("page");
+  expect(shortcut(within(section).getByRole("region", { name: copy.app.commands.groups.goTo }), copy.common.goTo(contactType.labels.title.many))).toBe("C");
 });

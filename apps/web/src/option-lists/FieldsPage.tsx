@@ -1,17 +1,17 @@
 import { copy, type EntityType, entityTypes, managedFields, paletteList } from "@nextrole/shared";
 import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
-import { KanbanSquare, ListIcon, LockIcon, type LucideIcon, PaletteIcon, SlidersHorizontalIcon } from "lucide-react";
+import { KanbanSquare, ListIcon, LockIcon, type LucideIcon, PaletteIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { FieldRows, type OpenedField } from "../custom-fields/FieldRows";
 import { BuiltInFieldSheet, CustomFieldSheet } from "../custom-fields/FieldSheet";
-import { Page, PageSection } from "../components/Page";
+import { Page, PageSection, type SectionsNav } from "../components/Page";
 import { useHeldWhileDocked } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
 import { SegmentedNav } from "../components/SegmentedNav";
 import { FixedListsSection } from "../fixed-lists/FixedListsSection";
 import { OptionListEditor } from "./OptionListEditor";
 import { ListsIndex } from "./ListsIndex";
-import { builtInSlug, colorsSlug, fieldPath, fieldsBasePath, fieldsPagePath, fieldsSectionPath, listsSlug, stagesSlug } from "./paths";
+import { builtInSlug, colorsSlug, fieldPath, fieldsPagePath, listsSlug, stagesSlug } from "./paths";
 import { StagesSection } from "./StagesSection";
 
 const text = copy.optionLists;
@@ -57,7 +57,7 @@ function TypeSection({ type }: { type: EntityType }) {
   );
 }
 
-const typeLinks = entityTypes.map((type) => ({ label: type.labels.title.many, to: fieldsPagePath(type.slug) }));
+export const typeLinks = entityTypes.map((type) => ({ label: type.labels.title.many, to: fieldsPagePath(type.slug) }));
 
 export const fieldsSections: readonly FieldsSection[] = [
   { slug: listsSlug, label: text.sections.lists, icon: ListIcon, content: () => <ListsIndex /> },
@@ -66,25 +66,17 @@ export const fieldsSections: readonly FieldsSection[] = [
   { slug: builtInSlug, label: text.sections.builtIn, icon: LockIcon, content: () => <FixedListsSection /> },
 ];
 
-const fieldsNav = {
-  label: text.page.navLabel,
-  items: [
-    { label: text.sections.fields, icon: SlidersHorizontalIcon, to: typeLinks[0]?.to ?? fieldsBasePath, under: typeLinks.map((link) => link.to) },
-    ...fieldsSections.map((section) => ({ label: section.label, icon: section.icon, to: fieldsSectionPath(section.slug) })),
-  ],
-};
-
-export function TypeFieldsPage({ type }: { type: EntityType }) {
+export function TypeFieldsPage({ type, nav }: { type: EntityType; nav: SectionsNav }) {
   return (
-    <Page title={text.page.title} layout="config" nav={fieldsNav}>
+    <Page title={text.page.title} layout="config" nav={nav}>
       <TypeSection type={type} />
     </Page>
   );
 }
 
-export function FieldsPage({ section }: { section: FieldsSection }) {
+export function FieldsPage({ section, nav }: { section: FieldsSection; nav: SectionsNav }) {
   return (
-    <Page title={text.page.title} layout="config" nav={fieldsNav}>
+    <Page title={text.page.title} layout="config" nav={nav}>
       {section.content()}
     </Page>
   );

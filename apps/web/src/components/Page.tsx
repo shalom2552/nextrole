@@ -16,10 +16,12 @@ import { configScrollerProps, recordMainScrollerProps, recordPanelScrollerProps 
 import { sectionAnchor } from "./section-anchor";
 import { useSavingToLeave } from "./UnsavedChangesGuard";
 
+export type SectionsNav = Omit<PageNavProps, "className">;
+
 type PageLayout =
   | { layout: "collection"; nav?: never; panel?: never }
   | { layout: "record"; nav?: never; panel?: ReactNode }
-  | { layout: "config"; nav: Omit<PageNavProps, "className">; panel?: never };
+  | { layout: "config"; nav: SectionsNav; panel?: never };
 
 export interface PageParent {
   to: string;
@@ -104,7 +106,7 @@ function RecordColumns({ panel, children }: { panel?: ReactNode; children: React
   );
 }
 
-function ConfigPage({ nav, children }: { nav: Omit<PageNavProps, "className">; children: ReactNode }) {
+function ConfigPage({ nav, children }: { nav: SectionsNav; children: ReactNode }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <div data-slot="config-page" className="flex w-full flex-1 md:min-h-0">
@@ -121,7 +123,7 @@ function ConfigPage({ nav, children }: { nav: Omit<PageNavProps, "className">; c
   );
 }
 
-function ConfigNav({ nav }: { nav: Omit<PageNavProps, "className"> }) {
+function ConfigNav({ nav }: { nav: SectionsNav }) {
   const phone = useBelow("md");
   if (phone) {
     return (

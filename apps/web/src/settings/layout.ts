@@ -1,6 +1,7 @@
 import { copy, notificationToggleKeys, notificationTimeKeys, type SettingKey } from "@nextrole/shared";
-import { BellIcon, type LucideIcon, SettingsIcon, UserIcon } from "lucide-react";
+import { BellIcon, KeyboardIcon, type LucideIcon, SettingsIcon, UserIcon } from "lucide-react";
 import type { ComponentType } from "react";
+import { ShortcutsSection } from "../commands/ShortcutsSection";
 import { ProfileSection } from "../profile/ProfileSection";
 import { themeIcons } from "../theme";
 import type { OptionIcons } from "./controls/types";
@@ -16,6 +17,7 @@ interface SectionBase<Id extends string> {
   title: string;
   description?: string;
   icon: LucideIcon;
+  key?: string;
 }
 
 export type SettingsSectionLayout<Id extends string = string> = SectionBase<Id> &
@@ -43,6 +45,7 @@ export const settingsLayout = [
       { title: copy.app.settings.notifications.timing, keys: notificationTimeKeys },
     ],
   }),
+  section({ id: "keyboard-shortcuts", title: copy.app.settings.keyboardShortcuts, icon: KeyboardIcon, key: "?", Body: ShortcutsSection }),
 ] as const;
 
 export const settingIcons: Partial<Record<SettingKey, OptionIcons>> = { theme: themeIcons };

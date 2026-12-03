@@ -1,8 +1,8 @@
 import { copy, settingDefinitions } from "@nextrole/shared";
-import { Page, PageSection } from "../components/Page";
+import { Page, PageSection, type SectionsNav } from "../components/Page";
 import { RowGroup } from "../components/RowGroup";
 import { useSettings, useUpdateSettings } from "./api";
-import { type SettingsGroupLayout, type SettingsSectionLayout, settingIcons, settingsLayout } from "./layout";
+import { type SettingsGroupLayout, type SettingsSectionLayout, settingIcons } from "./layout";
 import { SettingsRows } from "./SettingsRows";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 
@@ -12,14 +12,9 @@ export function settingsSectionPath(section: SettingsSectionLayout): string {
   return `${settingsBasePath}/${section.id}`;
 }
 
-const settingsNav = {
-  label: copy.app.settings.sectionsLabel,
-  items: settingsLayout.map((section) => ({ label: section.title, icon: section.icon, to: settingsSectionPath(section) })),
-};
-
-export function SettingsPage({ section }: { section: SettingsSectionLayout }) {
+export function SettingsPage({ section, nav }: { section: SettingsSectionLayout; nav: SectionsNav }) {
   return (
-    <Page title={copy.app.settings.title} layout="config" nav={settingsNav}>
+    <Page title={copy.app.settings.title} layout="config" nav={nav}>
       <PageSection id={section.id} title={section.title} description={section.description}>
         {section.Body ? <section.Body /> : <SettingGroups groups={section.groups} />}
       </PageSection>

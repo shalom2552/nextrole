@@ -2,7 +2,9 @@ import { listStateLimits, copy } from "@nextrole/shared";
 import { SearchIcon, XIcon } from "lucide-react";
 import { type KeyboardEvent, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useBelow } from "../hooks/use-below";
+import { ownChords } from "../commands/keys";
 import { IconButton } from "../components/IconButton";
+import { Kbd } from "../components/Kbd";
 import { isComposing, LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 
@@ -91,9 +93,7 @@ export function SearchField({ value, onChange, onSettle, ref }: SearchFieldProps
           <IconButton label={copy.lists.search.clear} tooltip={copy.common.clear} icon={XIcon} onMouseDown={(event) => event.preventDefault()} onClick={clear} />
         ) : (
           !touch && (
-            <kbd aria-hidden className="rounded-key border bg-muted px-key-x font-sans text-key text-faint">
-              /
-            </kbd>
+            <Kbd aria-hidden chord={ownChords.searchList} />
           )
         )}
       </div>

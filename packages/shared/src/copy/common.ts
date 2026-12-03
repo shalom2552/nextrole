@@ -29,6 +29,8 @@ export const common = {
   back: "Back",
   retry: "Retry",
   undo: "Undo",
+  redo: "Redo",
+  goTo: (label: string) => `Go to ${label}`,
   search: "Search",
   clear: "Clear",
   reset: "Reset",

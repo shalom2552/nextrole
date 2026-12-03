@@ -6,6 +6,8 @@ import { storedValue, storeValue } from "@/lib/stored";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { mainColumnSelector, pageScrollerProps } from "@/components/page-scroller";
+import { appCommands } from "../commands/commands";
+import { CommandsProvider } from "../commands/context";
 import { PageBarEnd } from "../components/Page";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { NotificationsBell } from "../notifications/NotificationsBell";
@@ -79,43 +81,46 @@ export function AppShell({ nav }: AppShellProps) {
   const content = useRef<HTMLElement>(null);
   const full = level === "full";
   const sidebarItems = useMemo(() => [...navItems(nav), profileNavItem], [nav]);
+  const commands = useMemo(() => appCommands(nav), [nav]);
   return (
-    <TooltipProvider>
-      <ShellSidebarProvider full={full}>
-        <Button
-          variant="outline"
-          className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-inset focus-visible:left-inset focus-visible:z-50"
-          onClick={() => (content.current?.querySelector<HTMLElement>(mainColumnSelector) ?? content.current)?.focus()}
-        >
-          {copy.app.nav.skipToContent}
-        </Button>
-        {level !== "phone" && (
-          <Sidebar variant="inset" collapsible="icon" className="data-[side=left]:left-safe-left p-0 group-data-[collapsible=icon]:w-sidebar-icon">
-            <SidebarHeader className={cn("relative h-sidebar-header flex-row items-center px-sidebar-x pt-inset pb-0", full && "group/toggle")}>
-              <Brand />
-              {full && <SidebarToggle />}
-            </SidebarHeader>
-            <SidebarContent className="group-data-[collapsible=icon]:overflow-auto">
-              {nav.sections.map((section) => (
-                <NavGroup key={section.label} section={section} allItems={sidebarItems} />
-              ))}
-            </SidebarContent>
-            <SidebarFooter className="px-sidebar-x">
-              <NavMenu items={nav.footer} allItems={sidebarItems} />
-              <ProfileButton allItems={sidebarItems} />
-            </SidebarFooter>
-          </Sidebar>
-        )}
-        <SidebarInset ref={content} tabIndex={-1} {...pageScrollerProps} className={panelClasses}>
-          <PageBarEnd value={bell}>
-            <UnsavedChangesGuard saveOnLeave>
-              <Outlet />
-            </UnsavedChangesGuard>
-          </PageBarEnd>
-        </SidebarInset>
-        {level === "phone" && <PhoneNav nav={nav} />}
-      </ShellSidebarProvider>
-    </TooltipProvider>
+    <CommandsProvider commands={commands}>
+      <TooltipProvider>
+        <ShellSidebarProvider full={full}>
+          <Button
+            variant="outline"
+            className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-inset focus-visible:left-inset focus-visible:z-50"
+            onClick={() => (content.current?.querySelector<HTMLElement>(mainColumnSelector) ?? content.current)?.focus()}
+          >
+            {copy.app.nav.skipToContent}
+          </Button>
+          {level !== "phone" && (
+            <Sidebar variant="inset" collapsible="icon" className="data-[side=left]:left-safe-left p-0 group-data-[collapsible=icon]:w-sidebar-icon">
+              <SidebarHeader className={cn("relative h-sidebar-header flex-row items-center px-sidebar-x pt-inset pb-0", full && "group/toggle")}>
+                <Brand />
+                {full && <SidebarToggle />}
+              </SidebarHeader>
+              <SidebarContent className="group-data-[collapsible=icon]:overflow-auto">
+                {nav.sections.map((section) => (
+                  <NavGroup key={section.label} section={section} allItems={sidebarItems} />
+                ))}
+              </SidebarContent>
+              <SidebarFooter className="px-sidebar-x">
+                <NavMenu items={nav.footer} allItems={sidebarItems} />
+                <ProfileButton allItems={sidebarItems} />
+              </SidebarFooter>
+            </Sidebar>
+          )}
+          <SidebarInset ref={content} tabIndex={-1} {...pageScrollerProps} className={panelClasses}>
+            <PageBarEnd value={bell}>
+              <UnsavedChangesGuard saveOnLeave>
+                <Outlet />
+              </UnsavedChangesGuard>
+            </PageBarEnd>
+          </SidebarInset>
+          {level === "phone" && <PhoneNav nav={nav} />}
+        </ShellSidebarProvider>
+      </TooltipProvider>
+    </CommandsProvider>
   );
 }
 

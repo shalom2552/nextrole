@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useId } from "react";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import { InRowsCard } from "./RowsCard";
@@ -50,9 +50,11 @@ interface SettingRowProps {
 export function SettingRow({ label, htmlFor, description, descriptionId, layout = "inline", grow, error, className, children }: SettingRowProps) {
   const inCard = useContext(InRowsCard);
   const classes = layouts[layout];
+  const labelId = useId();
   return (
     <Field
       orientation="horizontal"
+      aria-labelledby={htmlFor ? undefined : labelId}
       data-setting-row=""
       className={cn(
         "min-h-setting-row items-center gap-x-setting-columns gap-y-0 border-b py-setting-row-y last:border-b-0 has-[>[data-slot=field-content]]:items-center",
@@ -64,7 +66,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
       )}
     >
       <FieldContent className={cn("min-w-0 max-md:contents", grow && "flex-none", classes.label)}>
-        <FieldLabel htmlFor={htmlFor} className={cn("max-w-full text-setting-title max-md:min-w-0", grow ? "max-md:flex-none" : classes.phoneLabel)}>
+        <FieldLabel id={labelId} htmlFor={htmlFor} className={cn("max-w-full text-setting-title max-md:min-w-0", grow ? "max-md:flex-none" : classes.phoneLabel)}>
           <span className="min-w-0 wrap-break-word">{label}</span>
         </FieldLabel>
         {description && (

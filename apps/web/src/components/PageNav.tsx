@@ -10,6 +10,7 @@ export interface PageNavItem {
   icon?: LucideIcon;
   to: string;
   under?: readonly string[];
+  key?: string;
 }
 
 export const isCurrentItem = (pathname: string, item: PageNavItem) =>
