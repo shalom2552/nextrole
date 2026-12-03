@@ -3,7 +3,7 @@ import { RocketIcon } from "lucide-react";
 import { expect, test } from "vitest";
 import { entityNavItems } from "../entities/parts";
 import { appNav } from "../router";
-import { appCommands, commandsFor } from "./commands";
+import { appCommands, type Command, commandsFor } from "./commands";
 import { chordParts } from "@/lib/chord";
 
 const goTo = copy.common.goTo;
@@ -27,10 +27,14 @@ test("every Workspace page and every entity list has a key", () => {
   });
 });
 
-test("no two commands share a key", () => {
-  const keys = appCommands(appNav()).flatMap((command) => (command.chord ? [chordParts(command.chord, false).join(" ")] : []));
+test("no two commands share a key, while keys that act only in their own place may", () => {
+  const keyOf = (command: Command) => (command.chord ? [chordParts(command.chord, false).join(" ")] : []);
+  const commands = appCommands(appNav());
+  const runKeys = commands.flatMap((command) => (command.run ? keyOf(command) : []));
+  const ownPlaceKeys = commands.flatMap((command) => (command.listed ? keyOf(command) : []));
 
-  expect(keys.filter((key, index) => keys.indexOf(key) !== index)).toEqual([]);
+  expect(runKeys.filter((key, index) => runKeys.indexOf(key) !== index)).toEqual([]);
+  expect(ownPlaceKeys.filter((key) => runKeys.includes(key))).toEqual([]);
 });
 
 test("a type added to the registry gets a New row and a Go To row", () => {

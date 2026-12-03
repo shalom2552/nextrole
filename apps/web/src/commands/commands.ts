@@ -1,5 +1,5 @@
-import { copy, type EntityParts, type EntityType, entityTypes, namedByText, noteType, type Settings, settingDefinitions } from "@nextrole/shared";
-import { BellIcon, CornerDownLeftIcon, type LucideIcon, PanelLeftIcon, PencilIcon, Redo2Icon, SearchIcon, SunMoonIcon, Undo2Icon } from "lucide-react";
+import { contactType, copy, type EntityParts, type EntityType, entityTypes, namedByText, noteType, type Settings, settingDefinitions } from "@nextrole/shared";
+import { BellIcon, CornerDownLeftIcon, type LucideIcon, PanelLeftIcon, PencilIcon, Redo2Icon, SearchIcon, SunMoonIcon, Undo2Icon, XIcon } from "lucide-react";
 import { type PrefillFrom, type WebEntityPart, webEntityParts } from "../entities/parts";
 import { newLabel, newPath } from "../entities/paths";
 import { reminderIcon } from "../notifications/look";
@@ -11,9 +11,15 @@ import { menuChord, ownChords, singleKey } from "./keys";
 const words = copy.app.commands;
 
 export const commandGroups = [
-  { id: "new", heading: words.groups.new, prefix: words.prefixes.new, lists: words.lists.new },
-  { id: "goTo", heading: words.groups.goTo, prefix: words.prefixes.goTo, lists: words.lists.goTo },
-  { id: "actions", heading: words.groups.actions, prefix: words.prefixes.actions, lists: words.lists.actions },
+  { id: "new", heading: words.groups.new, prefix: words.prefixes.new, lists: words.lists.new, example: { typed: words.examples.new, finds: newLabel(contactType) } },
+  {
+    id: "goTo",
+    heading: words.groups.goTo,
+    prefix: words.prefixes.goTo,
+    lists: words.lists.goTo,
+    example: { typed: words.examples.goTo, finds: copy.common.goTo(copy.common.sectionOf(copy.app.nav.settings, copy.app.settings.profile.title)) },
+  },
+  { id: "actions", heading: words.groups.actions, prefix: words.prefixes.actions, lists: words.lists.actions, example: { typed: words.examples.actions, finds: words.setTheme(copy.app.settings.theme.dark) } },
 ] as const;
 
 export type CommandGroup = (typeof commandGroups)[number]["id"];
@@ -103,6 +109,9 @@ const actionCommands: readonly Command[] = [
   { id: "searchList", group: "actions", label: words.searchList, icon: SearchIcon, chord: ownChords.searchList, listed: "keys" },
   { id: "sidebar", group: "actions", label: words.sidebar, icon: PanelLeftIcon, chord: ownChords.sidebar, listed: "keys" },
   { id: "saveText", group: "actions", label: words.saveText, icon: CornerDownLeftIcon, chord: ownChords.saveText, listed: "keys" },
+  { id: "cancelEdit", group: "actions", label: words.cancelEdit, icon: XIcon, chord: ownChords.cancelEdit, listed: "keys" },
+  { id: "clearSelection", group: "actions", label: words.clearSelection, icon: XIcon, chord: ownChords.clearSelection, listed: "keys" },
+  { id: "stopEditing", group: "actions", label: words.stopEditing, icon: XIcon, chord: ownChords.stopEditing, listed: "keys" },
 ];
 
 export function commandsFor<Slug extends string>(nav: Nav, types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): Command[] {

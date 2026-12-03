@@ -17,6 +17,9 @@ export const ownChords = {
   sidebar: sidebarChord,
   searchList: { key: "/" },
   saveText: { key: "enter", mod: true },
+  cancelEdit: { key: "escape" },
+  clearSelection: { key: "escape" },
+  stopEditing: { key: "escape" },
 } as const satisfies Record<string, Chord>;
 
 export const singleKey = (key: string | undefined): Chord | undefined => (key === undefined ? undefined : { key });

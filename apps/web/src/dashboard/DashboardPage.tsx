@@ -3,8 +3,10 @@ import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon, RotateCcwIcon } f
 import { useLocation } from "@tanstack/react-router";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { matchesChord } from "@/lib/chord";
 import { layerOpen } from "@/lib/key-target";
 import { useTakeRequest } from "@/lib/shared-value";
+import { ownChords } from "../commands/keys";
 import type { Action, BarAction } from "../components/Actions";
 import { EmptyState } from "../components/EmptyState";
 import { useBackCloses } from "../components/history-layers";
@@ -85,7 +87,7 @@ function useEscapeLeaves(editing: boolean, leave: () => void) {
   useEffect(() => {
     if (!editing) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || layerOpen()) return;
+      if (!matchesChord(event, ownChords.stopEditing) || event.defaultPrevented || layerOpen()) return;
       latest.current();
     };
     window.addEventListener("keydown", onKeyDown, true);

@@ -217,7 +217,7 @@ export function InlineField<T>({
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (saveOn === "change" || isComposing(event)) return;
-    if (event.key === "Escape" && latest.current) {
+    if (matchesChord(event.nativeEvent, ownChords.cancelEdit) && latest.current) {
       setDraft(null);
       setOwn(null);
       return;

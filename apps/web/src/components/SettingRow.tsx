@@ -38,13 +38,13 @@ export const fillsRow: ReadonlySet<SettingRowLayout> = new Set(["fill", "under"]
 interface SettingRowProps {
   label: string;
   htmlFor?: string;
-  description?: string;
+  description?: ReactNode;
   descriptionId?: string;
   layout?: SettingRowLayout;
   grow?: boolean;
   error?: ReactNode;
   className?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function SettingRow({ label, htmlFor, description, descriptionId, layout = "inline", grow, error, className, children }: SettingRowProps) {
@@ -75,14 +75,16 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
           </FieldDescription>
         )}
       </FieldContent>
-      <div
-        data-setting-control=""
-        data-grow={grow || fillsRow.has(layout) ? "" : undefined}
-        data-fill-row={layout === "under-on-phone" ? "" : undefined}
-        className={cn("flex min-w-0 flex-col items-end *:max-w-full", grow ? "flex-1" : classes.control)}
-      >
-        <InSettingRow value={true}>{children}</InSettingRow>
-      </div>
+      {children !== undefined && (
+        <div
+          data-setting-control=""
+          data-grow={grow || fillsRow.has(layout) ? "" : undefined}
+          data-fill-row={layout === "under-on-phone" ? "" : undefined}
+          className={cn("flex min-w-0 flex-col items-end *:max-w-full", grow ? "flex-1" : classes.control)}
+        >
+          <InSettingRow value={true}>{children}</InSettingRow>
+        </div>
+      )}
       {error && <div className="basis-full text-left">{error}</div>}
     </Field>
   );

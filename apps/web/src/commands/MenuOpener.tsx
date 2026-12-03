@@ -1,10 +1,10 @@
 import { copy } from "@nextrole/shared";
 import { SearchIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
 import { Kbd } from "../components/Kbd";
+import { fieldButton } from "../components/picker/PickerTrigger";
 import { navButton } from "../shell/nav";
 import { ariaKeys, onMac } from "@/lib/chord";
 import { menuChord } from "./keys";
@@ -19,11 +19,11 @@ export function MenuOpener({ look, className }: { look: "sidebar" | "bar" | "ico
   if (look === "icon") return <IconButton label={title} icon={SearchIcon} variant="outline" size="icon" aria-keyshortcuts={keys} onClick={open} className={className} />;
   if (look === "bar") {
     return (
-      <Button variant="outline" aria-label={title} aria-keyshortcuts={keys} onClick={open} className={cn("@container/bar-search w-full min-w-0 justify-start gap-icon-label px-input-x text-nav", className)}>
-        <SearchIcon aria-hidden className="size-icon text-faint" />
-        <span className="min-w-0 flex-1 truncate text-start text-muted-foreground">{title}</span>
+      <button type="button" aria-label={title} aria-keyshortcuts={keys} onClick={open} className={cn(fieldButton, "@container/bar-search px-field-icon-x text-faint", className)}>
+        <SearchIcon aria-hidden className="size-icon shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{title}</span>
         <Kbd aria-hidden chord={menuChord} className="@max-bar-search-key/bar-search:hidden" />
-      </Button>
+      </button>
     );
   }
   return (

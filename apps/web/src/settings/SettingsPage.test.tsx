@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { contactType, copy, emptyProfile, interactionType, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
+import { applicationType, contactType, copy, organizationType, emptyProfile, interactionType, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
 import { App } from "../App";
 import { dashboardPath } from "../dashboard/api";
 import { defaultRead } from "../dashboard/fake-api";
@@ -321,18 +321,60 @@ async function openHelp() {
   return screen.findByRole("region", { name: copy.app.settings.help });
 }
 
-const shortcut = (group: HTMLElement, name: string) => within(group).getByRole("group", { name }).textContent?.replace(name, "");
+const rowIn = (group: HTMLElement, name: string) => within(group).getByRole("group", { name });
+const keysOf = (row: HTMLElement) => [...row.querySelectorAll("kbd")].at(-1)?.textContent;
+const shortcut = (group: HTMLElement, name: string) => keysOf(rowIn(group, name));
 const shortcutsOf = (section: HTMLElement) => within(section).getByRole("region", { name: copy.app.settings.keyboardShortcuts });
+const help = copy.app.settings.helpPage;
+const words = copy.app.commands;
 
-test("Settings, Help holds Search, which lists each prefix, then Keyboard Shortcuts", async () => {
+test("Settings, Help holds Search, Tips, then Keyboard Shortcuts", async () => {
   const section = await openHelp();
 
-  expect(within(section).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([copy.app.settings.search, copy.app.settings.keyboardShortcuts]);
-  const search = within(section).getByRole("region", { name: copy.app.settings.search });
-  const { prefixes, lists } = copy.app.commands;
-  expect(shortcut(search, lists.new)).toBe(prefixes.new);
-  expect(shortcut(search, lists.goTo)).toBe(prefixes.goTo);
-  expect(shortcut(search, lists.actions)).toBe(prefixes.actions);
+  expect(within(section).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([copy.app.settings.search, help.tips, copy.app.settings.keyboardShortcuts]);
+});
+
+test("each prefix on Help shows its key, one example and what that example finds", async () => {
+  const search = within(await openHelp()).getByRole("region", { name: copy.app.settings.search });
+  const { prefixes, lists, examples } = words;
+  const finds = [
+    [lists.new, prefixes.new, examples.new, copy.records.page.new(contactType.labels)],
+    [lists.goTo, prefixes.goTo, examples.goTo, copy.common.goTo(copy.common.sectionOf(copy.app.nav.settings, copy.app.settings.profile.title))],
+    [lists.actions, prefixes.actions, examples.actions, words.setTheme(copy.app.settings.theme.dark)],
+  ] as const;
+
+  for (const [name, prefix, example, found] of finds) {
+    const row = rowIn(search, name);
+    expect(keysOf(row)).toBe(prefix);
+    expect(row.textContent).toContain(`${example} ${help.finds(found)}`);
+  }
+});
+
+test("Tips name what a user would not guess, with the New Interaction key on its tip", async () => {
+  const tips = within(await openHelp()).getByRole("region", { name: help.tips });
+  const newInteraction = copy.records.page.new(interactionType.labels);
+  const fromRecord = help.fromRecord([organizationType.labels.title.one, contactType.labels.title.one, applicationType.labels.title.one], newInteraction);
+
+  const names = [help.words, help.named(copy.common.newNamed(organizationType.labels.title.one, help.typedName)), fromRecord, help.singleKeys];
+
+  expect(within(tips).getAllByRole("group")).toEqual(names.map((name) => rowIn(tips, name)));
+  expect(shortcut(tips, fromRecord)).toBe("L");
+});
+
+test("Keyboard Shortcuts groups its keys under New, Go to, Actions and General", async () => {
+  const shortcuts = shortcutsOf(await openHelp());
+  const band = (name: string) => within(shortcuts).getByRole("region", { name });
+
+  expect(within(shortcuts).getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual([words.groups.new, words.groups.goTo, words.groups.actions, help.otherKeys]);
+  expect(shortcut(band(words.groups.new), copy.records.page.new(interactionType.labels))).toBe("L");
+  expect(shortcut(band(words.groups.goTo), copy.common.goTo(contactType.labels.title.many))).toBe("C");
+  expect(shortcut(band(words.groups.actions), words.switchTheme)).toBe("T");
+  expect(shortcut(band(words.groups.actions), copy.common.redo)).toBe("Ctrl Shift Z");
+  expect(shortcut(band(help.otherKeys), words.title)).toBe("Ctrl K");
+  expect(shortcut(band(help.otherKeys), words.saveText)).toBe("Ctrl Enter");
+  expect(shortcut(band(help.otherKeys), words.cancelEdit)).toBe("Esc");
+  expect(shortcut(band(help.otherKeys), words.clearSelection)).toBe("Esc");
+  expect(shortcut(band(help.otherKeys), words.stopEditing)).toBe("Esc");
 });
 
 test("Settings, Help lists each shortcut with its keys", async () => {
@@ -342,12 +384,12 @@ test("Settings, Help lists each shortcut with its keys", async () => {
   expect(shortcut(shortcuts, copy.common.goTo(copy.app.nav.settings))).toBe(",");
   expect(shortcut(shortcuts, copy.common.goTo(copy.app.settings.keyboardShortcuts))).toBe("?");
   expect(shortcut(shortcuts, copy.records.page.new(interactionType.labels))).toBe("L");
-  expect(shortcut(shortcuts, copy.app.commands.title)).toBe("Ctrl K");
+  expect(shortcut(shortcuts, words.title)).toBe("Ctrl K");
   expect(shortcut(shortcuts, copy.common.redo)).toBe("Ctrl Shift Z");
-  expect(shortcut(shortcuts, copy.app.commands.searchList)).toBe("/");
-  expect(shortcut(shortcuts, copy.app.commands.sidebar)).toBe("Ctrl B");
-  expect(shortcut(shortcuts, copy.app.commands.saveText)).toBe("Ctrl Enter");
-  expect(within(shortcuts).queryByRole("group", { name: copy.app.commands.openNotifications })).toBeNull();
+  expect(shortcut(shortcuts, words.searchList)).toBe("/");
+  expect(shortcut(shortcuts, words.sidebar)).toBe("Ctrl B");
+  expect(shortcut(shortcuts, words.saveText)).toBe("Ctrl Enter");
+  expect(within(shortcuts).queryByRole("group", { name: words.openNotifications })).toBeNull();
 });
 
 test("on a Mac the shortcut keys read ⌘", async () => {

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { acme, backend, openAddress, resetPage, setupApplications } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
+import { commandGroups } from "./commands";
 
 const lena = testRecord(5, { ...emptyEntityValues(contactType), name: "Lena Hartmann" });
 const mara = testRecord(6, { ...emptyEntityValues(contactType), name: "Mara Acosta" });
@@ -637,6 +638,15 @@ test("set: dark finds the row that sets the theme to Dark, and each theme value 
   );
   fireEvent.click(groupRows(dialog, words.groups.actions)[3] as HTMLElement);
   await waitFor(() => expect(settings.theme).toBe("system"));
+});
+
+test("each example Help shows for a prefix highlights the row Help says it finds", async () => {
+  await openContacts();
+  const { dialog, search } = await typeInMenu("");
+  for (const { example } of commandGroups) {
+    fireEvent.change(search, { target: { value: example.typed } });
+    await waitFor(() => expect(highlighted(dialog)).toBe(example.finds));
+  }
 });
 
 test("Open Notifications is a Go to row", async () => {

@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { capitalized, count, formatDays, list, quote } from "./format.js";
+import { article, capitalized, count, formatDays, list, quote } from "./format.js";
 import { lists } from "./lists.js";
 import { terms } from "./terms.js";
 
@@ -69,6 +69,10 @@ export const app = {
     searchList: "Search This List",
     sidebar: "Show or Hide Sidebar",
     saveText: "Save Long Text",
+    cancelEdit: "Cancel Editing a Field",
+    clearSelection: lists.bulk.clearSelection,
+    stopEditing: "Stop Editing Dashboard",
+    examples: { new: "new: con", goTo: "go: set pro", actions: "set: dark" },
     keys: { ctrl: "Ctrl", shift: "Shift", command: "⌘", macShift: "⇧", up: "↑", down: "↓", enter: "Enter", escape: "Esc" },
   },
 
@@ -78,6 +82,16 @@ export const app = {
     help: "Help",
     search: common.search,
     keyboardShortcuts: "Keyboard Shortcuts",
+    helpPage: {
+      finds: (label: string) => `finds ${label}.`,
+      tips: "Tips",
+      words: "Several words each match the start of a word.",
+      typedName: "name",
+      named: (row: string) => `Type a name, then choose ${row} to start it filled in.`,
+      fromRecord: (things: readonly string[], command: string) => `On ${article(things[0] ?? "")} ${list(things, "or")} page, ${command} fills in that record.`,
+      singleKeys: "Single keys work only outside text fields.",
+      otherKeys: "General",
+    },
     loadError: "Couldn’t Load Settings",
     general: "General",
     appearance: "Appearance",

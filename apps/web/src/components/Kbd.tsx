@@ -7,7 +7,7 @@ type KbdProps = Omit<ComponentProps<"kbd">, "children"> & ({ chord: Chord; typed
 export function Kbd({ chord, typed, className, ...props }: KbdProps) {
   const mac = onMac();
   return (
-    <kbd className={cn("whitespace-nowrap rounded-key border bg-muted px-key-x font-sans text-key text-muted-foreground", className)} {...props}>
+    <kbd className={cn("inline-block min-w-key whitespace-nowrap rounded-key border bg-muted px-key-x text-center font-sans text-key text-muted-foreground", className)} {...props}>
       {chord ? chordParts(chord, mac).join(mac ? "" : " ") : typed}
     </kbd>
   );

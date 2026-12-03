@@ -11,16 +11,16 @@ type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type"> & 
   display?: ReactNode;
 };
 
+export const fieldButton =
+  "flex h-control w-full min-w-0 items-center gap-icon-label rounded-item border border-input bg-background text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-ring";
+
 export function PickerTrigger({ text, placeholder, loading = false, leading, display, className, ...props }: PickerTriggerProps) {
   return (
     <button
       type="button"
       title={text || undefined}
       aria-busy={loading || undefined}
-      className={cn(
-        "flex h-control w-full min-w-0 items-center justify-between gap-icon-label rounded-item border border-input bg-background px-picker-x text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-ring",
-        className,
-      )}
+      className={cn(fieldButton, "justify-between px-picker-x", className)}
       {...props}
       data-slot="option-picker-trigger"
     >
