@@ -2,6 +2,7 @@ import { bulkLimit, type EntityRecord, type ResolvedEntityType, copy } from "@ne
 import { LoaderCircleIcon, type LucideIcon, XIcon } from "lucide-react";
 import { type ComponentProps, type ReactElement, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { isTextEntry } from "@/lib/key-target";
 import { cn } from "@/lib/utils";
 import { MoreMenu } from "../../components/Actions";
 import { ActionRow } from "../../components/page-parts";
@@ -10,7 +11,6 @@ import { IconButton } from "../../components/IconButton";
 import { useMarkBulkBarShown } from "../../components/open-sheets";
 import type { PickerOpener } from "../../components/picker/PickerSurface";
 import { useBelow } from "../../hooks/use-below";
-import { isTextEntry } from "../../undo/undo";
 import type { BulkAction, BulkLaunch } from "./registry";
 import type { Selection } from "./use-selection";
 

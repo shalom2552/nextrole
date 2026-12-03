@@ -2,7 +2,7 @@ import { listStateLimits, copy } from "@nextrole/shared";
 import { SearchIcon, XIcon } from "lucide-react";
 import { type KeyboardEvent, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useBelow } from "../hooks/use-below";
-import { ownChords } from "../commands/keys";
+import { matchesChord, ownChords, singleKeyAllowed } from "../commands/keys";
 import { IconButton } from "../components/IconButton";
 import { Kbd } from "../components/Kbd";
 import { isComposing, LineInput } from "../components/LineInput";
@@ -14,8 +14,6 @@ interface SearchFieldProps {
   onSettle?: () => void;
   ref?: Ref<HTMLTextAreaElement>;
 }
-
-const keepsSlash = 'input, textarea, select, [contenteditable="true"], [role="dialog"]';
 
 export function SearchField({ value, onChange, onSettle, ref }: SearchFieldProps) {
   const touch = useBelow("md");
@@ -33,8 +31,7 @@ export function SearchField({ value, onChange, onSettle, ref }: SearchFieldProps
   useEffect(() => {
     if (touch) return;
     function focusOnSlash(event: globalThis.KeyboardEvent) {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
-      if (event.target instanceof Element && event.target.closest(keepsSlash)) return;
+      if (!matchesChord(event, ownChords.searchList) || !singleKeyAllowed(event)) return;
       event.preventDefault();
       box.current?.focus();
     }

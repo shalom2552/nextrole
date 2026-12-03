@@ -50,6 +50,14 @@ window.ResizeObserver = class {
   disconnect() {}
 };
 
+Object.defineProperty(HTMLElement.prototype, "isContentEditable", {
+  configurable: true,
+  get(this: HTMLElement) {
+    const host = this.closest("[contenteditable]");
+    return host !== null && host.getAttribute("contenteditable") !== "false";
+  },
+});
+
 const rowHeight = 40;
 const offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
 Object.defineProperty(HTMLElement.prototype, "offsetHeight", {

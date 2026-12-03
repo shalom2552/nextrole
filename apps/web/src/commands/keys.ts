@@ -1,4 +1,5 @@
 import { copy } from "@nextrole/shared";
+import { isComposingKey, isTextEntry, layerOpen } from "@/lib/key-target";
 
 export interface Chord {
   key: string;
@@ -24,4 +25,15 @@ export function chordParts(chord: Chord, mac: boolean): string[] {
   const key = chord.key.toUpperCase();
   if (mac) return [...(chord.shift ? [words.macShift] : []), ...(chord.mod ? [words.command] : []), key];
   return [...(chord.mod ? [words.ctrl] : []), ...(chord.shift ? [words.shift] : []), key];
+}
+
+export function matchesChord(event: KeyboardEvent, chord: Chord): boolean {
+  if (event.altKey || event.key.toLowerCase() !== chord.key) return false;
+  if (!chord.mod) return !event.ctrlKey && !event.metaKey;
+  return (event.ctrlKey || event.metaKey) && event.shiftKey === Boolean(chord.shift);
+}
+
+export function singleKeyAllowed(event: KeyboardEvent): boolean {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.defaultPrevented || isComposingKey(event)) return false;
+  return !isTextEntry(event.target) && !(event.target instanceof HTMLSelectElement) && !layerOpen();
 }

@@ -124,7 +124,13 @@ export function entityPageRoutes<Slug extends string>(types: readonly EntityType
   return types.flatMap((type) => [
     { path: listPath(type), page: () => parts[type.slug].list?.() ?? <EntityListPage type={type} /> },
     { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} caption={parts[type.slug].caption !== undefined} /> },
-    { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} {...parts[type.slug]} /> },
+    {
+      path: recordPath(type, "$id"),
+      page: () => {
+        const { key: _key, ...part } = parts[type.slug];
+        return <EntityDetailPage type={type} {...part} />;
+      },
+    },
   ]);
 }
 

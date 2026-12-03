@@ -113,6 +113,18 @@ test("on a desktop / focuses the box, but not while typing elsewhere", () => {
   expect(document.activeElement).toBe(box);
 });
 
+test("/ does nothing while a menu is open", () => {
+  const { box } = renderSearch();
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "menu");
+  document.body.append(menu);
+
+  fireEvent.keyDown(document.body, { key: "/" });
+
+  expect(document.activeElement).not.toBe(box);
+  menu.remove();
+});
+
 test("on a phone / does nothing and no key hint shows", () => {
   window.innerWidth = 400;
   const { box } = renderSearch();

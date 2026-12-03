@@ -1,12 +1,14 @@
 import { type ChangeSummary, copy, moveLabel, type Written } from "@nextrole/shared";
 import { type MutationKey, type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useBulkBarShown, useSheetOpen } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
+import { isTextEntry } from "@/lib/key-target";
 import { ApiError, apiRequest, failureMessage } from "../api/client";
+import { matchesChord, ownChords } from "../commands/keys";
 
 type UndoTarget = { kind: "change"; id: string } | { kind: "latest" };
 
@@ -284,28 +286,33 @@ export function useUndoableMutation<Data, Variables>({
   return { ...mutation, mutate, mutateAsync };
 }
 
-const nonTextInputs = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"]);
-
-export function isTextEntry(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
-  return target instanceof HTMLInputElement && !nonTextInputs.has(target.type);
+export function useUndoActions() {
+  const { mutate } = useUndo();
+  return useMemo(
+    () => ({
+      undo: () => {
+        if (!runToastUndo()) mutate({ kind: "latest" });
+      },
+      redo: () => mutate({ kind: "redo" }),
+    }),
+    [mutate],
+  );
 }
 
 function UndoShortcut() {
-  const { mutate } = useUndo();
+  const { undo, redo } = useUndoActions();
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      const isUndoKey = event.key.toLowerCase() === "z" && (event.ctrlKey || event.metaKey) && !event.altKey;
-      if (!isUndoKey || event.repeat || isTextEntry(event.target)) return;
+      const redoKey = matchesChord(event, ownChords.redo);
+      if (!(redoKey || matchesChord(event, ownChords.undo)) || event.repeat || isTextEntry(event.target)) return;
       event.preventDefault();
-      if (!event.shiftKey && runToastUndo()) return;
-      mutate(event.shiftKey ? { kind: "redo" } : { kind: "latest" });
+      if (redoKey) redo();
+      else undo();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mutate]);
+  }, [undo, redo]);
 
   return null;
 }

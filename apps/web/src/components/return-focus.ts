@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { isTextEntry } from "@/lib/key-target";
 
 const control =
   "button, a[href], input, textarea, select, [contenteditable], [tabindex], [role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], [role='option'], [role='combobox'], [role='tab']";
@@ -46,14 +47,8 @@ function findHolder(element: HTMLElement | undefined): HTMLElement | null {
   return null;
 }
 
-function takesText(element: HTMLElement): boolean {
-  if (element.isContentEditable || element instanceof HTMLTextAreaElement) return true;
-  if (element instanceof HTMLInputElement) return !["button", "checkbox", "radio", "submit", "reset", "range", "color", "file", "image"].includes(element.type);
-  return false;
-}
-
 function textField(element: Element | null): HTMLElement | null {
-  return element instanceof HTMLElement && takesText(element) ? element : null;
+  return element instanceof HTMLElement && isTextEntry(element) ? element : null;
 }
 
 function focusAtEnd(field: HTMLElement): boolean {
@@ -78,7 +73,7 @@ export function focusLost(element: EventTarget | null): boolean {
 
 export function focusFirst(candidates: readonly (Element | null | undefined)[]): boolean {
   for (const candidate of candidates) {
-    if (!(candidate instanceof HTMLElement) || candidate === document.body || !candidate.isConnected || takesText(candidate)) continue;
+    if (!(candidate instanceof HTMLElement) || candidate === document.body || !candidate.isConnected || isTextEntry(candidate)) continue;
     candidate.focus({ preventScroll: true });
     if (document.activeElement === candidate) return true;
   }
@@ -108,7 +103,7 @@ export function useReturnFocus(open: boolean) {
       opener.current = latest;
       return;
     }
-    opener.current = active instanceof HTMLElement && active !== document.body && !takesText(active) ? openerChain(active) : [];
+    opener.current = active instanceof HTMLElement && active !== document.body && !isTextEntry(active) ? openerChain(active) : [];
   }, [open]);
 
   const restore = useCallback((toField = false) => {

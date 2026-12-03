@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { mainColumnSelector, pageScrollerProps } from "@/components/page-scroller";
 import { appCommands } from "../commands/commands";
 import { CommandsProvider } from "../commands/context";
+import { ShortcutKeys } from "../commands/ShortcutKeys";
 import { PageBarEnd } from "../components/Page";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { NotificationsBell } from "../notifications/NotificationsBell";
@@ -118,6 +119,7 @@ export function AppShell({ nav }: AppShellProps) {
             </PageBarEnd>
           </SidebarInset>
           {level === "phone" && <PhoneNav nav={nav} />}
+          <ShortcutKeys />
         </ShellSidebarProvider>
       </TooltipProvider>
     </CommandsProvider>
