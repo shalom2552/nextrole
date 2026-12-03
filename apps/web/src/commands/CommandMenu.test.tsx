@@ -175,7 +175,6 @@ test("with nothing typed it lists New, Go to and Actions, with keys on desktop a
     copy.common.undo,
     copy.common.redo,
     copy.dashboard.edit.editDashboard,
-    words.openNotifications,
   ]);
   expect(within(dialog).getByText(words.hints.run)).toBeDefined();
 
@@ -184,7 +183,7 @@ test("with nothing typed it lists New, Go to and Actions, with keys on desktop a
   await openContacts();
   pressMenuKey();
   dialog = await menu();
-  expect(dialog.querySelector("kbd")).toBeNull();
+  expect(dialog.querySelector("[data-slot=command-shortcut]")).toBeNull();
   expect(groupRows(dialog, words.groups.goTo).find((row) => row.textContent === copy.common.goTo(contactsTitle))?.getAttribute("aria-keyshortcuts")).toBe("C");
   expect(within(dialog).queryByText(words.hints.run)).toBeNull();
 });
@@ -196,11 +195,11 @@ test("typing keeps the rows whose label has the term, a start first, then a word
 
   fireEvent.change(within(dialog).getByRole("combobox", { name: words.title }), { target: { value: "o" } });
 
-  await waitFor(() => expect(groupRows(dialog, words.groups.actions).map((row) => labelOf(row))).toEqual([words.openNotifications, copy.common.undo, copy.common.redo, copy.dashboard.edit.editDashboard]));
+  await waitFor(() => expect(groupRows(dialog, words.groups.actions).map((row) => labelOf(row))).toEqual([copy.common.undo, copy.common.redo, copy.dashboard.edit.editDashboard]));
   const newLabels = groupRows(dialog, words.groups.new).map((row) => labelOf(row));
   expect(newLabels[0]).toBe(copy.common.newNamed(copy.terms.organization.title.one, "o"));
   expect(newLabels).not.toContain(copy.records.page.new(copy.terms.reminder));
-  expect(groupRows(dialog, words.groups.goTo)[0]?.textContent).toBe(`${copy.common.goTo(copy.terms.organization.title.many)}O`);
+  expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row)).slice(0, 2)).toEqual([words.openNotifications, copy.common.goTo(copy.terms.organization.title.many)]);
 });
 
 async function runRow(name: string) {
@@ -234,7 +233,7 @@ test("Go to Contacts opens Contacts, by click or by arrows and Enter", async () 
 test("Go to Notifications opens Settings, Notifications", async () => {
   await openContacts();
 
-  await runRow(copy.common.goTo(copy.app.settings.notifications.title));
+  await runRow(copy.common.goTo(copy.common.sectionOf(copy.app.nav.settings, copy.app.settings.notifications.title)));
 
   expect(await screen.findByRole("heading", { name: copy.app.settings.notifications.title })).toBeDefined();
   expect(path()).toBe("/settings/notifications");
@@ -417,4 +416,92 @@ test("records that arrive after typing take the highlight, even after arrows mov
   press("ArrowDown", {}, search);
   await settle();
   expect(labelOf(selected() as HTMLElement)).toBe(copy.common.newNamed(copy.terms.organization.title.one, "app"));
+});
+
+const settingsTitle = copy.app.nav.settings;
+const inSettings = (section: string) => copy.common.goTo(copy.common.sectionOf(settingsTitle, section));
+const searches = () => sent.filter((url) => url.startsWith("/api/search?"));
+
+test("go: lists only Go to rows, Settings first and its sections below, and searches no records", async () => {
+  await openContacts();
+
+  const { dialog } = await typeInMenu("go: set");
+
+  await waitFor(() =>
+    expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row))).toEqual([
+      copy.common.goTo(settingsTitle),
+      inSettings(copy.app.settings.profile.title),
+      inSettings(copy.app.settings.notifications.title),
+      inSettings(copy.app.settings.help),
+    ]),
+  );
+  expect(within(dialog).getAllByRole("group")).toEqual([within(dialog).getByRole("group", { name: words.groups.goTo })]);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  expect(searches()).toEqual([]);
+});
+
+test("a prefix takes any case, with or without a space after its colon, and the words after it narrow the rows", async () => {
+  await openContacts();
+
+  const { dialog, search } = await typeInMenu("GO:settings pro");
+  await waitFor(() => expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row))).toEqual([inSettings(copy.app.settings.profile.title)]));
+
+  fireEvent.change(search, { target: { value: "Set: " } });
+  await waitFor(() =>
+    expect(groupRows(dialog, words.groups.actions).map((row) => labelOf(row))).toEqual([words.switchTheme, copy.common.undo, copy.common.redo, copy.dashboard.edit.editDashboard]),
+  );
+
+  fireEvent.change(search, { target: { value: "new:hal" } });
+  await waitFor(() => expect(groupRows(dialog, words.groups.new).map((row) => labelOf(row))).toContain(copy.common.newNamed(copy.terms.contact.title.one, "hal")));
+  expect(within(dialog).getAllByRole("group")).toEqual([within(dialog).getByRole("group", { name: words.groups.new })]);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  expect(searches()).toEqual([]);
+});
+
+test("a word that is not a prefix, or a prefix without its colon, searches as usual", async () => {
+  await openContacts();
+
+  const { dialog, search } = await typeInMenu("go set");
+  await waitFor(() => expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row))).toContain(copy.common.goTo(settingsTitle)));
+  await within(dialog).findByText(copy.common.noMatches);
+
+  fireEvent.change(search, { target: { value: "mara: x" } });
+  await within(dialog).findByText(copy.common.noMatches);
+
+  const asked = searches().map((url) => new URLSearchParams(url.slice("/api/search?".length)).get("q"));
+  expect(asked).toEqual(["go set", "mara: x"]);
+});
+
+test("several words find a row when each starts a word of its name", async () => {
+  await openContacts();
+
+  const { dialog, search } = await typeInMenu("go con");
+  await waitFor(() => expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row))[0]).toBe(copy.common.goTo(contactsTitle)));
+
+  fireEvent.change(search, { target: { value: "set not" } });
+  await waitFor(() => expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row))).toEqual([inSettings(copy.app.settings.notifications.title)]));
+});
+
+test("Open Notifications is a Go to row", async () => {
+  await openContacts();
+  pressMenuKey();
+  const dialog = await menu();
+
+  expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row))).toContain(words.openNotifications);
+  expect(groupRows(dialog, words.groups.actions).map((row) => labelOf(row))).not.toContain(words.openNotifications);
+});
+
+test("the hint line names the prefixes, on desktop and on a phone", async () => {
+  await openContacts();
+  pressMenuKey();
+  let dialog = await menu();
+  const prefixes = () => [...dialog.querySelectorAll("kbd")].map((cap) => cap.textContent).filter((text) => text?.endsWith(":"));
+  expect(prefixes()).toEqual([words.prefixes.new, words.prefixes.goTo, words.prefixes.actions]);
+
+  cleanup();
+  vi.stubGlobal("innerWidth", 400);
+  await openContacts();
+  pressMenuKey();
+  dialog = await menu();
+  expect(prefixes()).toEqual([words.prefixes.new, words.prefixes.goTo, words.prefixes.actions]);
 });

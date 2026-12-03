@@ -138,12 +138,12 @@ test("T switches between light and dark", async () => {
   expect(settings.theme).toBe("dark");
 });
 
-test("? opens Settings, Keyboard Shortcuts", async () => {
+test("? opens Settings, Help", async () => {
   await openAddress("/contacts");
   await pageTitle(contactsTitle);
 
   press("?", { shiftKey: true });
 
-  expect(await screen.findByRole("heading", { name: copy.app.settings.keyboardShortcuts })).toBeDefined();
-  expect(path()).toBe("/settings/keyboard-shortcuts");
+  expect(await screen.findByRole("heading", { level: 2, name: copy.app.settings.help })).toBeDefined();
+  expect(path()).toBe("/settings/help");
 });

@@ -13,3 +13,12 @@ export function nameRank(name: string, term: string): number | null {
   if (lowerName.includes(lowerTerm)) return nameRanks.contains;
   return null;
 }
+
+export function wordsRank(name: string, term: string): number | null {
+  const words = term.trim().split(/\s+/);
+  const [first = "", ...rest] = words;
+  if (rest.length === 0) return nameRank(name, first);
+  if (!words.every((word) => new RegExp(wordStartPattern(word), "i").test(name))) return null;
+  if (name.toLowerCase() === words.join(" ").toLowerCase()) return nameRanks.exact;
+  return name.toLowerCase().startsWith(first.toLowerCase()) ? nameRanks.prefix : nameRanks.wordStart;
+}

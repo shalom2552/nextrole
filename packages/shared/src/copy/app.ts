@@ -61,6 +61,8 @@ export const app = {
     placeholder: "Search or create",
     hints: { move: "Move", run: "Run" },
     groups: { records: "Records", new: lists.toolbar.new, goTo: "Go to", actions: "Actions" },
+    prefixes: { new: "new:", goTo: "go:", actions: "set:" },
+    lists: { new: "New Records and Reminders", goTo: "Pages, Sections and Notifications", actions: "Theme, Undo, Redo and Edit Dashboard" },
     switchTheme: "Switch Theme",
     openNotifications: "Open Notifications",
     searchList: "Search This List",
@@ -71,6 +73,8 @@ export const app = {
   settings: {
     title: "Settings",
     sectionsLabel: "Settings Sections",
+    help: "Help",
+    search: common.search,
     keyboardShortcuts: "Keyboard Shortcuts",
     loadError: "Couldn’t Load Settings",
     general: "General",

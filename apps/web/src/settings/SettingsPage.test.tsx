@@ -283,7 +283,7 @@ test("Notifications comes after General and holds a switch per Notification kind
   expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.timing })).toBeDefined();
 
   const sections = within(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).getAllByRole("link");
-  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.notifications.title, copy.app.settings.keyboardShortcuts]);
+  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.notifications.title, copy.app.settings.help]);
   const switches = await within(region).findAllByRole("switch");
   expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
   expect(within(region).getByRole("switch", { name: copy.app.settings.notifications.reminderDue.label })).toBeDefined();
@@ -315,49 +315,56 @@ test("Digest Time saves when the box is left, and Remind Me Before saves on choo
   await waitFor(() => expect(api.patches).toContainEqual({ reminderLead: "1440" }));
 });
 
-async function openShortcuts() {
-  window.history.replaceState(null, "", `/settings/${settingsSections["keyboard-shortcuts"].id}`);
+async function openHelp() {
+  window.history.replaceState(null, "", `/settings/${settingsSections.help.id}`);
   render(<App />);
-  return screen.findByRole("region", { name: copy.app.settings.keyboardShortcuts });
+  return screen.findByRole("region", { name: copy.app.settings.help });
 }
 
 const shortcut = (group: HTMLElement, name: string) => within(group).getByRole("group", { name }).textContent?.replace(name, "");
+const shortcutsOf = (section: HTMLElement) => within(section).getByRole("region", { name: copy.app.settings.keyboardShortcuts });
 
-test("Settings, Keyboard Shortcuts lists each shortcut with its keys, by group", async () => {
-  const section = await openShortcuts();
+test("Settings, Help holds Search, which lists each prefix, then Keyboard Shortcuts", async () => {
+  const section = await openHelp();
 
-  const groups = copy.app.commands.groups;
-  expect(within(section).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([groups.new, groups.goTo, groups.actions]);
-  const goTo = within(section).getByRole("region", { name: groups.goTo });
-  expect(shortcut(goTo, copy.common.goTo(contactType.labels.title.many))).toBe("C");
-  expect(shortcut(goTo, copy.common.goTo(copy.app.nav.settings))).toBe(",");
-  expect(shortcut(goTo, copy.common.goTo(copy.app.settings.keyboardShortcuts))).toBe("?");
-  expect(shortcut(within(section).getByRole("region", { name: groups.new }), copy.records.page.new(interactionType.labels))).toBe("L");
-  const actions = within(section).getByRole("region", { name: groups.actions });
-  expect(shortcut(actions, copy.app.commands.title)).toBe("Ctrl K");
-  expect(shortcut(actions, copy.common.redo)).toBe("Ctrl Shift Z");
-  expect(shortcut(actions, copy.app.commands.searchList)).toBe("/");
-  expect(within(section).queryByRole("group", { name: copy.app.commands.openNotifications })).toBeNull();
+  expect(within(section).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([copy.app.settings.search, copy.app.settings.keyboardShortcuts]);
+  const search = within(section).getByRole("region", { name: copy.app.settings.search });
+  const { prefixes, lists } = copy.app.commands;
+  expect(shortcut(search, lists.new)).toBe(prefixes.new);
+  expect(shortcut(search, lists.goTo)).toBe(prefixes.goTo);
+  expect(shortcut(search, lists.actions)).toBe(prefixes.actions);
+});
+
+test("Settings, Help lists each shortcut with its keys", async () => {
+  const shortcuts = shortcutsOf(await openHelp());
+
+  expect(shortcut(shortcuts, copy.common.goTo(contactType.labels.title.many))).toBe("C");
+  expect(shortcut(shortcuts, copy.common.goTo(copy.app.nav.settings))).toBe(",");
+  expect(shortcut(shortcuts, copy.common.goTo(copy.common.sectionOf(copy.app.nav.settings, copy.app.settings.help)))).toBe("?");
+  expect(shortcut(shortcuts, copy.records.page.new(interactionType.labels))).toBe("L");
+  expect(shortcut(shortcuts, copy.app.commands.title)).toBe("Ctrl K");
+  expect(shortcut(shortcuts, copy.common.redo)).toBe("Ctrl Shift Z");
+  expect(shortcut(shortcuts, copy.app.commands.searchList)).toBe("/");
+  expect(within(shortcuts).queryByRole("group", { name: copy.app.commands.openNotifications })).toBeNull();
 });
 
 test("on a Mac the shortcut keys read ⌘", async () => {
   Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
   try {
-    const section = await openShortcuts();
+    const shortcuts = shortcutsOf(await openHelp());
 
-    const actions = within(section).getByRole("region", { name: copy.app.commands.groups.actions });
-    expect(shortcut(actions, copy.app.commands.title)).toBe("⌘K");
-    expect(shortcut(actions, copy.common.redo)).toBe("⇧⌘Z");
+    expect(shortcut(shortcuts, copy.app.commands.title)).toBe("⌘K");
+    expect(shortcut(shortcuts, copy.common.redo)).toBe("⇧⌘Z");
   } finally {
     Reflect.deleteProperty(navigator, "platform");
   }
 });
 
-test("Keyboard Shortcuts is in the section tabs on a phone", async () => {
+test("Help is in the section tabs on a phone", async () => {
   vi.stubGlobal("innerWidth", 400);
-  const section = await openShortcuts();
+  const section = await openHelp();
 
   const tabs = screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel });
-  expect(within(tabs).getByRole("link", { name: copy.app.settings.keyboardShortcuts }).getAttribute("aria-current")).toBe("page");
-  expect(shortcut(within(section).getByRole("region", { name: copy.app.commands.groups.goTo }), copy.common.goTo(contactType.labels.title.many))).toBe("C");
+  expect(within(tabs).getByRole("link", { name: copy.app.settings.help }).getAttribute("aria-current")).toBe("page");
+  expect(shortcut(shortcutsOf(section), copy.common.goTo(contactType.labels.title.many))).toBe("C");
 });

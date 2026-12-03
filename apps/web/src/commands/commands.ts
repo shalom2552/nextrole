@@ -7,9 +7,21 @@ import { reminderIcon } from "../notifications/look";
 import { landingPath, type Nav, navItems } from "../shell/nav";
 import { type Chord, menuChord, ownChords, singleKey } from "./keys";
 
-export type CommandGroup = "new" | "goTo" | "actions";
+const words = copy.app.commands;
 
-export const commandGroups: readonly CommandGroup[] = ["new", "goTo", "actions"];
+export const commandGroups = [
+  { id: "new", heading: words.groups.new, prefix: words.prefixes.new, lists: words.lists.new },
+  { id: "goTo", heading: words.groups.goTo, prefix: words.prefixes.goTo, lists: words.lists.goTo },
+  { id: "actions", heading: words.groups.actions, prefix: words.prefixes.actions, lists: words.lists.actions },
+] as const;
+
+export type CommandGroup = (typeof commandGroups)[number]["id"];
+
+export function readPrefix(typed: string): { group?: CommandGroup; term: string } {
+  const lower = typed.trimStart().toLowerCase();
+  const found = commandGroups.find(({ prefix }) => lower.startsWith(prefix));
+  return found ? { group: found.id, term: typed.trimStart().slice(found.prefix.length).trim() } : { term: typed.trim() };
+}
 
 export interface CommandContext {
   switchTheme: () => void;
@@ -27,15 +39,12 @@ interface CommandBase {
   id: string;
   group: CommandGroup;
   label: string;
-  detail?: string;
   icon: LucideIcon;
   chord?: Chord;
   named?: { field: string; thing: string };
 }
 
 export type Command = CommandBase & ({ run: CommandRun; heard?: "own"; listed?: never } | { listed: "keys"; chord: Chord; run?: never; heard?: never });
-
-const words = copy.app.commands;
 
 function goToCommands(nav: Nav): Command[] {
   return navItems(nav).flatMap((item) => {
@@ -46,8 +55,7 @@ function goToCommands(nav: Nav): Command[] {
       ...sections.map((section): Command => ({
         id: `goTo:${section.to}`,
         group: "goTo",
-        label: copy.common.goTo(section.label),
-        detail: item.label,
+        label: copy.common.goTo(copy.common.sectionOf(item.label, section.label)),
         icon: section.icon ?? item.icon,
         chord: singleKey(section.key),
         run: { to: section.to },
@@ -55,6 +63,8 @@ function goToCommands(nav: Nav): Command[] {
     ];
   });
 }
+
+const openNotifications: Command = { id: "openNotifications", group: "goTo", label: words.openNotifications, icon: BellIcon, run: { act: (context) => context.openNotifications() } };
 
 function newCommands<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): Command[] {
   return [
@@ -79,13 +89,12 @@ const actionCommands: readonly Command[] = [
   { id: "undo", group: "actions", label: copy.common.undo, icon: Undo2Icon, chord: ownChords.undo, heard: "own", run: { act: (context) => context.undo() } },
   { id: "redo", group: "actions", label: copy.common.redo, icon: Redo2Icon, chord: ownChords.redo, heard: "own", run: { act: (context) => context.redo() } },
   { id: "editDashboard", group: "actions", label: copy.dashboard.edit.editDashboard, icon: PencilIcon, run: { act: (context) => context.editDashboard() } },
-  { id: "openNotifications", group: "actions", label: words.openNotifications, icon: BellIcon, run: { act: (context) => context.openNotifications() } },
   { id: "searchList", group: "actions", label: words.searchList, icon: SearchIcon, chord: ownChords.searchList, listed: "keys" },
   { id: "sidebar", group: "actions", label: words.sidebar, icon: PanelLeftIcon, chord: ownChords.sidebar, listed: "keys" },
 ];
 
 export function commandsFor<Slug extends string>(nav: Nav, types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): Command[] {
-  return [...newCommands(types, parts), ...goToCommands(nav), ...actionCommands];
+  return [...newCommands(types, parts), ...goToCommands(nav), openNotifications, ...actionCommands];
 }
 
 export const appCommands = (nav: Nav): Command[] => commandsFor(nav, entityTypes, webEntityParts);

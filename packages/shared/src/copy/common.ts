@@ -33,6 +33,7 @@ export const common = {
   undo: "Undo",
   redo: "Redo",
   goTo: (label: string) => `Go to ${label}`,
+  sectionOf: (parent: string, section: string) => `${parent}, ${section}`,
   newNamed,
   search: "Search",
   clear: "Clear",

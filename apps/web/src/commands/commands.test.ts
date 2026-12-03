@@ -23,7 +23,7 @@ test("every Workspace page and every entity list has a key", () => {
     [goTo(interactionType.labels.title.many)]: "i",
     [goTo(noteType.labels.title.many)]: "n",
     [goTo(copy.app.nav.settings)]: ",",
-    [goTo(copy.app.settings.keyboardShortcuts)]: "?",
+    [goTo(copy.common.sectionOf(copy.app.nav.settings, copy.app.settings.help))]: "?",
   });
 });
 
@@ -53,12 +53,13 @@ test("a type added to the registry gets a New row and a Go To row", () => {
 });
 
 test("a section a page lands on has no row of its own", () => {
-  const labels = appCommands(appNav()).map((command) => [command.label, command.detail]);
+  const labels = appCommands(appNav()).map((command) => command.label);
+  const inPage = (page: string, section: string) => goTo(copy.common.sectionOf(page, section));
 
-  expect(labels).toContainEqual([goTo(copy.app.settings.notifications.title), copy.app.nav.settings]);
-  expect(labels).toContainEqual([goTo(copy.optionLists.sections.lists), copy.optionLists.page.title]);
-  expect(labels.map(([label]) => label)).not.toContain(goTo(copy.app.settings.general));
-  expect(labels.map(([label]) => label)).not.toContain(goTo(copy.optionLists.sections.fields));
+  expect(labels).toContain(inPage(copy.app.nav.settings, copy.app.settings.notifications.title));
+  expect(labels).toContain(inPage(copy.optionLists.page.title, copy.optionLists.sections.lists));
+  expect(labels).not.toContain(inPage(copy.app.nav.settings, copy.app.settings.general));
+  expect(labels).not.toContain(inPage(copy.optionLists.page.title, copy.optionLists.sections.fields));
 });
 
 test("New Interaction fills in the Contact, Application or Organization it starts from, and nothing from a Note", () => {

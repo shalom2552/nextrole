@@ -1,9 +1,8 @@
-import { copy, type EntityType, linkableTypeOf, linkableTypes, nameRank, type RecordHit } from "@nextrole/shared";
+import { copy, type EntityType, linkableTypeOf, linkableTypes, type RecordHit, wordsRank } from "@nextrole/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { isComposingKey, layerOpen } from "@/lib/key-target";
 import { useSharedValue } from "@/lib/shared-value";
-import { cn } from "@/lib/utils";
 import { Kbd } from "../components/Kbd";
 import { loadFailure } from "../api/query-client";
 import {
@@ -11,7 +10,7 @@ import {
   PickerCommand,
   PickerEmpty,
   PickerError,
-  PickerItemLines,
+  PickerItemName,
   PickerList,
   PickerLoading,
   PickerMore,
@@ -19,7 +18,6 @@ import {
   pickerGroup,
   pickerItem,
   pickerNote,
-  pickerTwoLines,
 } from "../components/picker/PickerMenu";
 import { pickerValues, usePickerHighlight } from "../components/picker/picker-highlight";
 import { PickerSearch } from "../components/picker/PickerSearch";
@@ -30,7 +28,7 @@ import { recordPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
 import { useRecordSearch } from "../search/api";
 import { HitRow, hitValue } from "../search/HitRow";
-import { type Command, type CommandGroup as Group, type CommandRun, commandGroups } from "./commands";
+import { type Command, type CommandGroup as Group, type CommandRun, commandGroups, readPrefix } from "./commands";
 import { useCommands } from "./context";
 import { ariaKeys, matchesChord, menuChord, menuKeys, onMac } from "./keys";
 import { menuOpen } from "./open";
@@ -42,6 +40,7 @@ type MenuCommand = Command & { run: CommandRun };
 
 interface ShownGroup {
   group: Group;
+  heading: string;
   rows: MenuCommand[];
 }
 
@@ -51,18 +50,19 @@ function withName(command: MenuCommand, typed: string): MenuCommand[] {
   return [{ ...command, id: `${command.id}:named`, label: copy.common.newNamed(named.thing, typed), run: { ...run, search: () => ({ [named.field]: typed }) } }];
 }
 
-function shownGroups(commands: readonly Command[], typed: string): ShownGroup[] {
+function shownGroups(commands: readonly Command[], typed: string, only: Group | undefined): ShownGroup[] {
   const runnable = commands.filter((command): command is MenuCommand => command.run !== undefined);
   return commandGroups
-    .map((group) => {
-      const rows = runnable.filter((command) => command.group === group);
-      if (typed === "") return { group, rows };
+    .filter(({ id }) => only === undefined || id === only)
+    .map(({ id, heading }) => {
+      const rows = runnable.filter((command) => command.group === id);
+      if (typed === "") return { group: id, heading, rows };
       const ranked = rows.flatMap((command) => {
-        const rank = command.named ? null : nameRank(command.label, typed);
+        const rank = command.named ? null : wordsRank(command.label, typed);
         return rank === null ? [] : [{ command, rank }];
       });
       const sorted = ranked.sort((a, b) => a.rank - b.rank).map(({ command }) => command);
-      return { group, rows: [...rows.flatMap((command) => withName(command, typed)), ...sorted] };
+      return { group: id, heading, rows: [...rows.flatMap((command) => withName(command, typed)), ...sorted] };
     })
     .filter(({ rows }) => rows.length > 0);
 }
@@ -105,7 +105,7 @@ export function CommandMenu() {
   return (
     <ResponsiveDialog open={open} onOpenChange={menuOpen.set} title={words.title} bare backToField focusFirstOnPhone afterClose={afterClose}>
       <div className="flex min-h-0 flex-1 flex-col md:h-command-menu md:flex-none">
-        <SheetBody slot="command-menu" footer={!touch && <Hints />}>
+        <SheetBody slot="command-menu" footer={<Hints touch={touch} />}>
           <CommandRows touch={touch} onChoose={choose} />
         </SheetBody>
       </div>
@@ -113,20 +113,18 @@ export function CommandMenu() {
   );
 }
 
-const groupLabels: Record<Group, string> = words.groups;
-
 const typeOf = (hit: RecordHit) => linkableTypeOf(hit.type) as EntityType;
 
 function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: CommandRun) => void }) {
   const commands = useCommands();
   const [search, setSearch] = useState("");
-  const typed = search.trim();
-  const found = useRecordSearch({ q: search, types: linkableTypes, needsTerm: true });
-  const searching = typed !== "";
+  const { group: only, term: typed } = readPrefix(search);
+  const found = useRecordSearch({ q: only ? "" : search, types: linkableTypes, needsTerm: true });
+  const searching = !only && typed !== "";
   const hits = searching ? (found.data ?? []) : [];
   const failure = searching ? loadFailure(found) : null;
   const more = searching && found.current && found.hasNextPage;
-  const groups = useMemo(() => shownGroups(commands, typed), [commands, typed]);
+  const groups = useMemo(() => shownGroups(commands, typed, only), [commands, typed, only]);
   const ids = [...(failure ? [pickerValues.retry] : []), ...hits.map(hitValue), ...(more ? [pickerValues.more] : []), ...groups.flatMap(({ rows }) => rows.map((command) => command.id))];
   const { highlighted, setActive } = usePickerHighlight({ ids, current: undefined, canCreate: false, failure: false, rowsFor: `${typed}\n${found.current}` });
   const mac = onMac();
@@ -154,19 +152,19 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
             {more && <PickerMore touch={touch} loading={found.isFetchingNextPage} onMore={() => void found.fetchNextPage()} />}
           </CommandGroup>
         )}
-        {groups.map(({ group, rows }) => (
-          <CommandGroup key={group} heading={groupLabels[group]} className={pickerGroup}>
+        {groups.map(({ group, heading, rows }) => (
+          <CommandGroup key={group} heading={heading} className={pickerGroup}>
             {rows.map((command) => (
               <CommandItem
                 key={command.id}
                 value={command.id}
                 aria-keyshortcuts={command.chord && ariaKeys(command.chord, mac)}
                 onSelect={() => onChoose(command.run)}
-                className={cn(pickerItem(touch), command.detail !== undefined && pickerTwoLines)}
+                className={pickerItem(touch)}
               >
                 <MenuRowIcon icon={command.icon} />
-                <PickerItemLines name={command.label} detail={command.detail} />
-                {!touch && command.chord && <Kbd aria-hidden data-slot="command-shortcut" chord={command.chord} />}
+                <PickerItemName name={command.label} />
+                {!touch && command.chord && <Kbd aria-hidden data-slot="command-shortcut" chord={command.chord} className="ms-auto" />}
               </CommandItem>
             ))}
           </CommandGroup>
@@ -176,24 +174,33 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
   );
 }
 
-function Hints() {
+function Hints({ touch }: { touch: boolean }) {
   return (
     <div className="flex items-center gap-command-hints text-menu-note text-muted-foreground">
-      <span className="flex items-center gap-icon-label">
-        <span className="flex gap-keys">
-          <Kbd chord={menuKeys.up} />
-          <Kbd chord={menuKeys.down} />
-        </span>
-        {words.hints.move}
+      <span className="flex gap-keys">
+        {commandGroups.map(({ id, prefix }) => (
+          <Kbd key={id} typed={prefix} />
+        ))}
       </span>
-      <span className="flex items-center gap-icon-label">
-        <Kbd chord={menuKeys.run} />
-        {words.hints.run}
-      </span>
-      <span className="flex items-center gap-icon-label">
-        <Kbd chord={menuChord} />
-        {copy.common.close}
-      </span>
+      {!touch && (
+        <>
+          <span className="flex items-center gap-icon-label">
+            <span className="flex gap-keys">
+              <Kbd chord={menuKeys.up} />
+              <Kbd chord={menuKeys.down} />
+            </span>
+            {words.hints.move}
+          </span>
+          <span className="flex items-center gap-icon-label">
+            <Kbd chord={menuKeys.run} />
+            {words.hints.run}
+          </span>
+          <span className="flex items-center gap-icon-label">
+            <Kbd chord={menuChord} />
+            {copy.common.close}
+          </span>
+        </>
+      )}
     </div>
   );
 }
