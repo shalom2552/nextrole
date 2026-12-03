@@ -58,12 +58,14 @@ export const app = {
 
   commands: {
     title: "Search or Create",
+    placeholder: "Search or create",
+    hints: { move: "Move", run: "Run" },
     groups: { new: lists.toolbar.new, goTo: "Go to", actions: "Actions" },
     switchTheme: "Switch Theme",
     openNotifications: "Open Notifications",
     searchList: "Search This List",
     sidebar: "Show or Hide Sidebar",
-    keys: { ctrl: "Ctrl", shift: "Shift", command: "⌘", macShift: "⇧" },
+    keys: { ctrl: "Ctrl", shift: "Shift", command: "⌘", macShift: "⇧", up: "↑", down: "↓", enter: "Enter", escape: "Esc" },
   },
 
   settings: {

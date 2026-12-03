@@ -61,7 +61,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
         <div className="ml-auto flex shrink-0 items-center">
           <PageStatus />
           {actions.length > 0 && <Actions actions={actions} />}
-          {end && <span className={cn("flex shrink-0", actions.length > 0 && "ms-buttons")}>{end}</span>}
+          {end && <span className={cn("flex shrink-0 gap-buttons", actions.length > 0 && "ms-buttons")}>{end}</span>}
         </div>
       </header>
       {layout.layout === "config" ? (

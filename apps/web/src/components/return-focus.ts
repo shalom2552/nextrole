@@ -122,15 +122,5 @@ export function useReturnFocus(open: boolean) {
     }
   }, []);
 
-  return useMemo(
-    () => ({
-      restore,
-      ref: content,
-      onCloseAutoFocus: (event: Event) => {
-        event.preventDefault();
-        restore();
-      },
-    }),
-    [restore, content],
-  );
+  return useMemo(() => ({ restore, ref: content }), [restore, content]);
 }

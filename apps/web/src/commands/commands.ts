@@ -15,8 +15,8 @@ export interface CommandContext {
   switchTheme: () => void;
   undo: () => void;
   redo: () => void;
-  editDashboard?: () => void;
-  openNotifications?: () => void;
+  editDashboard: () => void;
+  openNotifications: () => void;
 }
 
 export type CommandRun =
@@ -76,8 +76,8 @@ const actionCommands: readonly Command[] = [
   { id: "switchTheme", group: "actions", label: words.switchTheme, icon: SunMoonIcon, chord: { key: "t" }, run: { act: (context) => context.switchTheme() } },
   { id: "undo", group: "actions", label: copy.common.undo, icon: Undo2Icon, chord: ownChords.undo, heard: "own", run: { act: (context) => context.undo() } },
   { id: "redo", group: "actions", label: copy.common.redo, icon: Redo2Icon, chord: ownChords.redo, heard: "own", run: { act: (context) => context.redo() } },
-  { id: "editDashboard", group: "actions", label: copy.dashboard.edit.editDashboard, icon: PencilIcon, run: { act: (context) => context.editDashboard?.() } },
-  { id: "openNotifications", group: "actions", label: words.openNotifications, icon: BellIcon, run: { act: (context) => context.openNotifications?.() } },
+  { id: "editDashboard", group: "actions", label: copy.dashboard.edit.editDashboard, icon: PencilIcon, run: { act: (context) => context.editDashboard() } },
+  { id: "openNotifications", group: "actions", label: words.openNotifications, icon: BellIcon, run: { act: (context) => context.openNotifications() } },
   { id: "searchList", group: "actions", label: words.searchList, icon: SearchIcon, chord: ownChords.searchList, listed: "keys" },
   { id: "sidebar", group: "actions", label: words.sidebar, icon: PanelLeftIcon, chord: ownChords.sidebar, listed: "keys" },
 ];

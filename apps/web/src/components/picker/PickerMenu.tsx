@@ -24,6 +24,15 @@ export function PickerItemName({ name }: { name: string }) {
   );
 }
 
+export function PickerItemLines({ name, detail }: { name: string; detail: ReactNode }) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-icon-label max-md:flex-col max-md:items-start max-md:gap-0">
+      <PickerItemName name={name} />
+      <span className="min-w-0 max-w-full flex-1 truncate text-muted-foreground max-md:text-caption">{detail}</span>
+    </span>
+  );
+}
+
 export function PickerCheckBox({ checked }: { checked: boolean }) {
   return (
     <span

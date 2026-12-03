@@ -280,6 +280,10 @@
     --spacing-display-x: calc(var(--spacing-dialog-x) - var(--spacing-picker-item-x));
     --spacing-key-x: 0.3125rem;
     --radius-key: 0.25rem;
+    --spacing-keys: 0.25rem;
+    --spacing-command-menu: 32rem;
+    --spacing-command-esc: 3rem;
+    --spacing-command-hints: 1rem;
     --spacing-filter-menu: 17.5rem;
     --spacing-inbox: 25rem;
     --spacing-inbox-height: 35rem;
@@ -978,6 +982,11 @@
     line-height: calc(var(--line-box) - var(--spacing-hairline));
     @variant max-md {
         --line-box: var(--spacing-picker-item-phone);
+    }
+}
+[data-slot="command-search"] [data-picker-search] {
+    @variant md {
+        padding-inline-end: calc(var(--picker-inset) + var(--spacing-picker-item-x) + var(--spacing-command-esc));
     }
 }
 [data-slot="line-input"][data-picker-search]:is(*, :hover, :focus-within):not([aria-invalid="true"]) {

@@ -1,14 +1,19 @@
 import { copy } from "@nextrole/shared";
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
-import { BriefcaseBusinessIcon } from "lucide-react";
+import { BriefcaseBusinessIcon, SearchIcon } from "lucide-react";
 import { type CSSProperties, type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { storedValue, storeValue } from "@/lib/stored";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { mainColumnSelector, pageScrollerProps } from "@/components/page-scroller";
+import { CommandMenu } from "../commands/CommandMenu";
 import { appCommands } from "../commands/commands";
 import { CommandsProvider } from "../commands/context";
+import { ariaKeys, menuChord, onMac } from "../commands/keys";
+import { menuOpen } from "../commands/open";
 import { ShortcutKeys } from "../commands/ShortcutKeys";
+import { IconButton } from "../components/IconButton";
+import { Kbd } from "../components/Kbd";
 import { PageBarEnd } from "../components/Page";
 import { UnsavedChangesGuard } from "../components/UnsavedChangesGuard";
 import { NotificationsBell } from "../notifications/NotificationsBell";
@@ -57,7 +62,16 @@ const sidebarWidths = {
 
 const collapsedKey = "sidebarCollapsed";
 
+const openMenu = () => menuOpen.set(true);
+
 const bell = <NotificationsBell />;
+
+const phoneBarEnd = (
+  <>
+    <IconButton label={copy.app.commands.title} icon={SearchIcon} variant="outline" size="icon" onClick={openMenu} />
+    {bell}
+  </>
+);
 
 function ShellSidebarProvider({ full, children }: { full: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(() => storedValue(collapsedKey) !== "true");
@@ -100,6 +114,7 @@ export function AppShell({ nav }: AppShellProps) {
                 <Brand />
                 {full && <SidebarToggle />}
               </SidebarHeader>
+              <MenuBox />
               <SidebarContent className="group-data-[collapsible=icon]:overflow-auto">
                 {nav.sections.map((section) => (
                   <NavGroup key={section.label} section={section} allItems={sidebarItems} />
@@ -112,13 +127,14 @@ export function AppShell({ nav }: AppShellProps) {
             </Sidebar>
           )}
           <SidebarInset ref={content} tabIndex={-1} {...pageScrollerProps} className={panelClasses}>
-            <PageBarEnd value={bell}>
+            <PageBarEnd value={level === "phone" ? phoneBarEnd : bell}>
               <UnsavedChangesGuard saveOnLeave>
                 <Outlet />
               </UnsavedChangesGuard>
             </PageBarEnd>
           </SidebarInset>
           {level === "phone" && <PhoneNav nav={nav} />}
+          <CommandMenu />
           <ShortcutKeys />
         </ShellSidebarProvider>
       </TooltipProvider>
@@ -177,6 +193,22 @@ function NavGroup({ section, allItems }: { section: NavSection; allItems: readon
         <NavMenu items={section.items} allItems={allItems} />
       </SidebarGroupContent>
     </SidebarGroup>
+  );
+}
+
+function MenuBox() {
+  return (
+    <SidebarMenu className="px-sidebar-x">
+      <SidebarMenuItem>
+        <SidebarMenuButton variant="outline" tooltip={copy.app.commands.title} aria-keyshortcuts={ariaKeys(menuChord, onMac())} onClick={openMenu} className={cn(navButton, "text-muted-foreground group-data-[collapsible=icon]:w-full!")}>
+          <SearchIcon />
+          <span data-sidebar-fade className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:text-clip group-data-[collapsible=icon]:opacity-0">
+            {copy.app.commands.title}
+          </span>
+          <Kbd aria-hidden data-sidebar-fade chord={menuChord} className="group-data-[collapsible=icon]:opacity-0" />
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 }
 

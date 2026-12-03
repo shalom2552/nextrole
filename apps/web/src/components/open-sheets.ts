@@ -1,36 +1,25 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { SharedValue } from "@/lib/shared-value";
 
-class Shown {
-  private count = 0;
-  private readonly listeners = new Set<() => void>();
-  readonly subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-  readonly any = () => this.count > 0;
-  change(by: number) {
-    this.count += by;
-    for (const listener of this.listeners) listener();
-  }
-}
+const sheets = new SharedValue(0);
+const bulkBars = new SharedValue(0);
 
-const sheets = new Shown();
-const bulkBars = new Shown();
-
-function useMarkShown(of: Shown, shown: boolean) {
+function useMarkShown(of: SharedValue<number>, shown: boolean) {
   useEffect(() => {
     if (!shown) return;
-    of.change(1);
-    return () => of.change(-1);
+    of.set(of.get() + 1);
+    return () => of.set(of.get() - 1);
   }, [of, shown]);
 }
+
+const useAnyShown = (of: SharedValue<number>): boolean => useSyncExternalStore(of.subscribe, () => of.get() > 0);
 
 export function useMarkSheetOpen(open: boolean) {
   useMarkShown(sheets, open);
 }
 
 export function useSheetOpen(): boolean {
-  return useSyncExternalStore(sheets.subscribe, sheets.any);
+  return useAnyShown(sheets);
 }
 
 export function useMarkBulkBarShown(shown: boolean) {
@@ -38,5 +27,5 @@ export function useMarkBulkBarShown(shown: boolean) {
 }
 
 export function useBulkBarShown(): boolean {
-  return useSyncExternalStore(bulkBars.subscribe, bulkBars.any);
+  return useAnyShown(bulkBars);
 }

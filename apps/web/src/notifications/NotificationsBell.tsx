@@ -1,10 +1,12 @@
 import { copy, type NotificationList, type NotificationRef, sameNotification } from "@nextrole/shared";
 import { BellIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useTakeRequest } from "@/lib/shared-value";
 import { Cue, IconButton } from "../components/IconButton";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { useNotifications } from "./api";
 import { NotificationsFooter, NotificationsPanel } from "./NotificationsPanel";
+import { inboxRequested } from "./open";
 
 const words = copy.app.notifications;
 
@@ -24,6 +26,7 @@ function useUnreadAnnouncement(list: NotificationList | undefined) {
 
 export function NotificationsBell() {
   const [open, setOpen] = useState(false);
+  useTakeRequest(inboxRequested, () => setOpen(true));
   const query = useNotifications();
   const unread = query.data?.unread ?? 0;
   const said = useUnreadAnnouncement(query.data);

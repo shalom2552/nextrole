@@ -1,7 +1,9 @@
 import { dayOf, entityTypes, type RecordRef } from "@nextrole/shared";
 import { type AnyRouter, useRouter } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
+import { editRequested } from "../dashboard/edit-mode";
 import { recordPath } from "../entities/paths";
+import { inboxRequested } from "../notifications/open";
 import { useUpdateSettings } from "../settings/api";
 import { documentTheme } from "../theme";
 import { useUndoActions } from "../undo/undo";
@@ -16,18 +18,27 @@ function recordHere(router: AnyRouter): RecordRef | undefined {
   return undefined;
 }
 
-function useCommandContext(): CommandContext {
+function useCommandContext(router: AnyRouter): CommandContext {
   const { mutate: updateSettings } = useUpdateSettings();
   const { undo, redo } = useUndoActions();
   return useMemo(
-    () => ({ switchTheme: () => updateSettings({ theme: documentTheme() === "dark" ? "light" : "dark" }), undo, redo }),
-    [updateSettings, undo, redo],
+    () => ({
+      switchTheme: () => updateSettings({ theme: documentTheme() === "dark" ? "light" : "dark" }),
+      undo,
+      redo,
+      editDashboard: () => {
+        editRequested.set(true);
+        void router.navigate({ to: "/" });
+      },
+      openNotifications: () => inboxRequested.set(true),
+    }),
+    [updateSettings, undo, redo, router],
   );
 }
 
 export function useRunCommand(): (run: CommandRun) => void {
   const router = useRouter();
-  const context = useCommandContext();
+  const context = useCommandContext(router);
   return useCallback(
     (run: CommandRun) => {
       if ("act" in run) return run.act(context);

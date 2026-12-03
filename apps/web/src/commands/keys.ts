@@ -9,6 +9,13 @@ export interface Chord {
 
 export const menuChord: Chord = { key: "k", mod: true };
 
+export const menuKeys = {
+  up: { key: "arrowup" },
+  down: { key: "arrowdown" },
+  run: { key: "enter" },
+  close: { key: "escape" },
+} as const satisfies Record<string, Chord>;
+
 export const ownChords = {
   undo: { key: "z", mod: true },
   redo: { key: "z", mod: true, shift: true },
@@ -20,9 +27,20 @@ export const singleKey = (key: string | undefined): Chord | undefined => (key ==
 
 export const onMac = (): boolean => /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 
+const keyNames: Record<string, string> = {
+  arrowup: copy.app.commands.keys.up,
+  arrowdown: copy.app.commands.keys.down,
+  enter: copy.app.commands.keys.enter,
+  escape: copy.app.commands.keys.escape,
+};
+
+export function ariaKeys(chord: Chord, mac: boolean): string {
+  return [...(chord.mod ? [mac ? "Meta" : "Control"] : []), ...(chord.shift ? ["Shift"] : []), chord.key.toUpperCase()].join("+");
+}
+
 export function chordParts(chord: Chord, mac: boolean): string[] {
   const words = copy.app.commands.keys;
-  const key = chord.key.toUpperCase();
+  const key = keyNames[chord.key] ?? chord.key.toUpperCase();
   if (mac) return [...(chord.shift ? [words.macShift] : []), ...(chord.mod ? [words.command] : []), key];
   return [...(chord.mod ? [words.ctrl] : []), ...(chord.shift ? [words.shift] : []), key];
 }

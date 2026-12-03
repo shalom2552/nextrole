@@ -100,6 +100,9 @@ interface ResponsiveDialogProps {
   onBack?: (() => void) | undefined;
   headEnd?: ReactNode;
   afterClose?: () => void;
+  bare?: boolean;
+  backToField?: boolean;
+  focusFirstOnPhone?: boolean;
   children: ReactNode;
 }
 
@@ -127,6 +130,9 @@ export function ResponsiveDialog({
   onBack,
   headEnd,
   afterClose,
+  bare = false,
+  backToField = false,
+  focusFirstOnPhone = false,
   children,
 }: ResponsiveDialogProps) {
   const mobile = useBelow("md");
@@ -153,7 +159,8 @@ export function ResponsiveDialog({
   );
   const turn = useHeldSheetHeight(open && mobile && !dock ? surface : null);
   const onCloseAutoFocus = (event: Event) => {
-    focus.onCloseAutoFocus(event);
+    event.preventDefault();
+    focus.restore(backToField);
     afterClose?.();
   };
 
@@ -366,7 +373,7 @@ export function ResponsiveDialog({
           dock,
         )
       ) : mobile ? (
-        <Drawer open={open} onOpenChange={dismiss} repositionInputs={false}>
+        <Drawer open={open} onOpenChange={dismiss} repositionInputs={false} autoFocus={focusFirstOnPhone}>
           <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={escapeKeyDown} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={onCloseAutoFocus}>
             <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-left" : "h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left"}>
               {described(header)}
@@ -385,10 +392,15 @@ export function ResponsiveDialog({
             onInteractOutside={keepForToast}
             onOpenAutoFocus={autoFocus ? undefined : focusDialog}
             onCloseAutoFocus={onCloseAutoFocus}
+            showCloseButton={!bare}
           >
-            <DialogHeader className={top.description ? "shrink-0 gap-0 border-b pb-dialog-y pl-dialog-x pr-dialog-close" : "h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close"}>
-              {described(header)}
-            </DialogHeader>
+            {bare ? (
+              <DialogTitle className="sr-only">{top.title}</DialogTitle>
+            ) : (
+              <DialogHeader className={top.description ? "shrink-0 gap-0 border-b pb-dialog-y pl-dialog-x pr-dialog-close" : "h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close"}>
+                {described(header)}
+              </DialogHeader>
+            )}
             {content}
           </DialogContent>
         </Dialog>
