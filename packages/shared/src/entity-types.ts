@@ -122,7 +122,8 @@ export function titleFieldOf(type: EntityType): FieldDefinition | undefined {
 }
 
 export function namedByText(type: EntityType): boolean {
-  return titleFieldOf(type)?.kind === "text";
+  const title = titleFieldOf(type);
+  return title?.kind === "text" && isStoredField(title);
 }
 
 export function managedFields(type: EntityType): readonly FieldDefinition[] {

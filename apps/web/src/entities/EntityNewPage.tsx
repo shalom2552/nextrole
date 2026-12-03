@@ -42,6 +42,7 @@ import { Page } from "../components/Page";
 import { useListDefinitionOf, useOptionLists } from "../option-lists/api";
 import { showErrorToast } from "../undo/undo";
 import { canHover } from "@/lib/can-hover";
+import { searchParam } from "@/lib/search-param";
 import { useBelow } from "../hooks/use-below";
 
 export function EntityNewPage({ type: builtIn, icon, caption = false }: { type: EntityType; icon: LucideIcon; caption?: boolean }) {
@@ -191,6 +192,8 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
   for (const field of type.fields) {
     const value = search[field.key];
     if (field.kind === "checkbox" && typeof value === "boolean") values[field.key] = value;
+    const text = searchParam(value);
+    if (field.kind === "text" && isStoredField(field) && typeof text === "string") values[field.key] = text;
     if (field.kind === "reminder" && isCalendarDay(value)) values[field.key] = reminderOf({ at: placed(value, null), timed: false }, "never");
   }
   named.forEach(({ field, type: target }, index) => {

@@ -15,6 +15,8 @@ export const optionUsersParts = ({ records, links, profile = false }: OptionUser
 const optionUsers = (users: OptionUserCounts) => list(optionUsersParts(users, "sentence"), "and");
 
 const checkConnection = "Check your connection.";
+
+const newNamed = (thing: string, typed: string) => `New ${thing} ${quote(typed)}`;
 const offline = "You’re offline.";
 
 export const common = {
@@ -31,6 +33,7 @@ export const common = {
   undo: "Undo",
   redo: "Redo",
   goTo: (label: string) => `Go to ${label}`,
+  newNamed,
   search: "Search",
   clear: "Clear",
   reset: "Reset",
@@ -81,7 +84,7 @@ export const common = {
       searchOrCreate: "Search or add",
       searchError: "Couldn’t search.",
       searching: "Searching…",
-      create: (thing: string, typed: string) => `New ${thing} ${quote(typed)}`,
+      create: newNamed,
     },
     rowDelete: { label: (name: string) => `Delete ${name}` },
     sortable: {

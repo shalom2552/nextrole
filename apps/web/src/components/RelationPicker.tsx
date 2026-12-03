@@ -101,15 +101,7 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
             onSelect={() => pick(hit)}
           />
         ))}
-        {more && (
-          <PickerMore
-            touch={touch}
-            loading={found.isFetchingNextPage}
-            onMore={() => {
-              if (!found.isFetchingNextPage) void found.fetchNextPage();
-            }}
-          />
-        )}
+        {more && <PickerMore touch={touch} loading={found.isFetchingNextPage} onMore={() => void found.fetchNextPage()} />}
         {canCreate && createType && <PickerCreateItem label={copy.common.components.relationPicker.create(createType.labels.title.one, typed)} touch={touch} onSelect={create} />}
       </PickerList>
     </PickerCommand>

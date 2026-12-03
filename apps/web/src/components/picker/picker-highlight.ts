@@ -11,11 +11,13 @@ interface HighlightRows {
   more?: boolean;
   canCreate: boolean;
   failure: boolean;
+  rowsFor?: string;
 }
 
-export function usePickerHighlight({ ids, current, none = false, more = false, canCreate, failure }: HighlightRows) {
-  const [active, setActive] = useState("");
+export function usePickerHighlight({ ids, current, none = false, more = false, canCreate, failure, rowsFor = "" }: HighlightRows) {
+  const [chosen, setChosen] = useState({ value: "", rowsFor });
+  const active = chosen.rowsFor === rowsFor ? chosen.value : "";
   const values = [...(none ? [pickerValues.none] : []), ...ids, ...(more ? [pickerValues.more] : []), ...(canCreate ? [pickerValues.create] : []), ...(failure ? [pickerValues.retry] : [])];
   const highlighted = values.includes(active) ? active : current !== undefined && values.includes(current) ? current : (values[0] ?? "");
-  return { highlighted, setActive };
+  return { highlighted, setActive: (value: string) => setChosen({ value, rowsFor }) };
 }

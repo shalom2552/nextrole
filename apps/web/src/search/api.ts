@@ -8,11 +8,12 @@ import { useSettledSearch } from "../hooks/use-debounced";
 interface RecordSearch {
   q: string;
   types: readonly EntityType[];
+  needsTerm?: boolean;
 }
 
 const pageSize = 20;
 
-export function useRecordSearch({ q, types }: RecordSearch) {
+export function useRecordSearch({ q, types, needsTerm = false }: RecordSearch) {
   const { term, isCurrent } = useSettledSearch(q);
   const slugs = types.map((type) => type.slug).join(",");
   const query = useInfiniteQuery({
@@ -22,6 +23,7 @@ export function useRecordSearch({ q, types }: RecordSearch) {
     initialPageParam: 0,
     getNextPageParam: (last, pages) => (last.length < pageSize ? undefined : pages.length * pageSize),
     placeholderData: keepPreviousData,
+    enabled: !needsTerm || term !== "",
   });
   const data = useMemo(() => {
     if (!query.data) return undefined;

@@ -1,17 +1,35 @@
-import { copy, nameRank } from "@nextrole/shared";
+import { copy, type EntityType, linkableTypeOf, linkableTypes, nameRank, type RecordHit } from "@nextrole/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { isComposingKey, layerOpen } from "@/lib/key-target";
 import { useSharedValue } from "@/lib/shared-value";
 import { cn } from "@/lib/utils";
 import { Kbd } from "../components/Kbd";
-import { MenuRowIcon, PickerCommand, PickerEmpty, PickerItemLines, PickerList, pickerGroup, pickerItem, pickerTwoLines } from "../components/picker/PickerMenu";
-import { usePickerHighlight } from "../components/picker/picker-highlight";
+import { loadFailure } from "../api/query-client";
+import {
+  MenuRowIcon,
+  PickerCommand,
+  PickerEmpty,
+  PickerError,
+  PickerItemLines,
+  PickerList,
+  PickerLoading,
+  PickerMore,
+  PickerRetry,
+  pickerGroup,
+  pickerItem,
+  pickerNote,
+  pickerTwoLines,
+} from "../components/picker/PickerMenu";
+import { pickerValues, usePickerHighlight } from "../components/picker/picker-highlight";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import { SheetBody } from "../components/picker/PickerSurface";
 import { inputName } from "../components/native-input";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
+import { recordPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
+import { useRecordSearch } from "../search/api";
+import { HitRow, hitValue } from "../search/HitRow";
 import { type Command, type CommandGroup as Group, type CommandRun, commandGroups } from "./commands";
 import { useCommands } from "./context";
 import { ariaKeys, matchesChord, menuChord, menuKeys, onMac } from "./keys";
@@ -27,18 +45,24 @@ interface ShownGroup {
   rows: MenuCommand[];
 }
 
-function shownGroups(commands: readonly Command[], term: string): ShownGroup[] {
-  const typed = term.trim();
+function withName(command: MenuCommand, typed: string): MenuCommand[] {
+  const { named, run } = command;
+  if (!named || "act" in run) return [];
+  return [{ ...command, id: `${command.id}:named`, label: copy.common.newNamed(named.thing, typed), run: { ...run, search: () => ({ [named.field]: typed }) } }];
+}
+
+function shownGroups(commands: readonly Command[], typed: string): ShownGroup[] {
   const runnable = commands.filter((command): command is MenuCommand => command.run !== undefined);
   return commandGroups
     .map((group) => {
       const rows = runnable.filter((command) => command.group === group);
       if (typed === "") return { group, rows };
       const ranked = rows.flatMap((command) => {
-        const rank = nameRank(command.label, typed);
+        const rank = command.named ? null : nameRank(command.label, typed);
         return rank === null ? [] : [{ command, rank }];
       });
-      return { group, rows: ranked.sort((a, b) => a.rank - b.rank).map(({ command }) => command) };
+      const sorted = ranked.sort((a, b) => a.rank - b.rank).map(({ command }) => command);
+      return { group, rows: [...rows.flatMap((command) => withName(command, typed)), ...sorted] };
     })
     .filter(({ rows }) => rows.length > 0);
 }
@@ -66,9 +90,9 @@ export function CommandMenu() {
   const later = useRef<CommandRun | null>(null);
   useMenuKey();
 
-  function choose(command: MenuCommand) {
-    if ("act" in command.run) later.current = command.run;
-    else run(command.run);
+  function choose(chosen: CommandRun) {
+    if ("act" in chosen) later.current = chosen;
+    else run(chosen);
     menuOpen.set(false);
   }
 
@@ -91,11 +115,20 @@ export function CommandMenu() {
 
 const groupLabels: Record<Group, string> = words.groups;
 
-function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (command: MenuCommand) => void }) {
+const typeOf = (hit: RecordHit) => linkableTypeOf(hit.type) as EntityType;
+
+function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: CommandRun) => void }) {
   const commands = useCommands();
   const [search, setSearch] = useState("");
-  const groups = useMemo(() => shownGroups(commands, search), [commands, search]);
-  const { highlighted, setActive } = usePickerHighlight({ ids: groups.flatMap(({ rows }) => rows.map((command) => command.id)), current: undefined, canCreate: false, failure: false });
+  const typed = search.trim();
+  const found = useRecordSearch({ q: search, types: linkableTypes, needsTerm: true });
+  const searching = typed !== "";
+  const hits = searching ? (found.data ?? []) : [];
+  const failure = searching ? loadFailure(found) : null;
+  const more = searching && found.current && found.hasNextPage;
+  const groups = useMemo(() => shownGroups(commands, typed), [commands, typed]);
+  const ids = [...(failure ? [pickerValues.retry] : []), ...hits.map(hitValue), ...(more ? [pickerValues.more] : []), ...groups.flatMap(({ rows }) => rows.map((command) => command.id))];
+  const { highlighted, setActive } = usePickerHighlight({ ids, current: undefined, canCreate: false, failure: false, rowsFor: `${typed}\n${found.current}` });
   const mac = onMac();
   return (
     <PickerCommand label={words.title} shouldFilter={false} vimBindings={false} value={highlighted} onValueChange={setActive}>
@@ -107,8 +140,20 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (command: 
           </span>
         )}
       </div>
+      {failure && <PickerError error={failure} fallback={copy.common.components.relationPicker.searchError} />}
       <PickerList label={words.title} touch={touch}>
         <PickerEmpty />
+        {searching && (
+          <CommandGroup heading={words.groups.records} className={pickerGroup}>
+            {hits.length === 0 && !found.current && !failure && <PickerLoading label={copy.common.components.relationPicker.searching} />}
+            {hits.length === 0 && found.current && <p className={pickerNote}>{copy.common.noMatches}</p>}
+            {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
+            {hits.map((hit) => (
+              <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} touch={touch} onSelect={() => onChoose({ to: recordPath(typeOf(hit), hit.record.id) })} />
+            ))}
+            {more && <PickerMore touch={touch} loading={found.isFetchingNextPage} onMore={() => void found.fetchNextPage()} />}
+          </CommandGroup>
+        )}
         {groups.map(({ group, rows }) => (
           <CommandGroup key={group} heading={groupLabels[group]} className={pickerGroup}>
             {rows.map((command) => (
@@ -116,7 +161,7 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (command: 
                 key={command.id}
                 value={command.id}
                 aria-keyshortcuts={command.chord && ariaKeys(command.chord, mac)}
-                onSelect={() => onChoose(command)}
+                onSelect={() => onChoose(command.run)}
                 className={cn(pickerItem(touch), command.detail !== undefined && pickerTwoLines)}
               >
                 <MenuRowIcon icon={command.icon} />

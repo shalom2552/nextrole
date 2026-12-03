@@ -168,7 +168,13 @@ export function PickerRetry({ touch, onRetry }: { touch: boolean; onRetry: () =>
 
 export function PickerMore({ touch, loading, onMore }: { touch: boolean; loading: boolean; onMore: () => void }) {
   return (
-    <CommandItem forceMount value={pickerValues.more} onSelect={onMore} aria-disabled={loading || undefined} className={pickerItem(touch)}>
+    <CommandItem
+      forceMount
+      value={pickerValues.more}
+      onSelect={() => {
+        if (!loading) onMore();
+      }}
+      aria-disabled={loading || undefined} className={pickerItem(touch)}>
       <ChevronsDownIcon className="size-icon opacity-menu-icon" />
       <span className="min-w-0 truncate">{loading ? copy.common.loading : copy.common.components.picker.showMore}</span>
     </CommandItem>

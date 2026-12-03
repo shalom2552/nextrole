@@ -60,7 +60,7 @@ export const app = {
     title: "Search or Create",
     placeholder: "Search or create",
     hints: { move: "Move", run: "Run" },
-    groups: { new: lists.toolbar.new, goTo: "Go to", actions: "Actions" },
+    groups: { records: "Records", new: lists.toolbar.new, goTo: "Go to", actions: "Actions" },
     switchTheme: "Switch Theme",
     openNotifications: "Open Notifications",
     searchList: "Search This List",

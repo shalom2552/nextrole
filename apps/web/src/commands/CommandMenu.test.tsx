@@ -1,24 +1,35 @@
-import { contactType, copy, dayOf, emptyEntityValues, settingDefinitions } from "@nextrole/shared";
+import { contactType, copy, dayOf, emptyEntityValues, noteType, settingDefinitions } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { backend, openAddress, resetPage, setupApplications } from "../entities/entity-pages-fixtures";
+import { acme, backend, openAddress, resetPage, setupApplications } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
 
 const lena = testRecord(5, { ...emptyEntityValues(contactType), name: "Lena Hartmann" });
+const mara = testRecord(6, { ...emptyEntityValues(contactType), name: "Mara Acosta" });
+const tracking = testRecord(7, { ...emptyEntityValues(noteType), title: "Tracking pace" });
+const ana = testRecord(8, { ...emptyEntityValues(contactType), name: "Ana Trout" });
+const applied = testRecord(9, { ...emptyEntityValues(noteType), title: "Applied Labs" });
+const zeds = Array.from({ length: 25 }, (_, n) => testRecord(100 + n, { ...emptyEntityValues(contactType), name: `Zed ${String(n + 1).padStart(2, "0")}` }));
 
 const words = copy.app.commands;
 const contactsTitle = copy.terms.contact.title.many;
 
 let settings: Record<string, unknown>;
 let sent: string[];
+let writes: string[];
+let failSearch: boolean;
 
 beforeEach(() => {
-  setupApplications([backend], { records: { contacts: [structuredClone(lena)], interactions: [] } });
+  setupApplications([backend], { records: { contacts: [structuredClone(lena), structuredClone(mara), structuredClone(ana), ...structuredClone(zeds)], notes: [structuredClone(tracking), structuredClone(applied)], interactions: [] } });
   settings = { ...Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])), theme: "dark" };
   sent = [];
+  writes = [];
+  failSearch = false;
   const entities = globalThis.fetch;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     sent.push(url);
+    if (init?.method && init.method !== "GET") writes.push(url);
+    if (failSearch && url.startsWith("/api/search?")) return Response.json({ message: copy.common.unexpectedError }, { status: 500 });
     if (url === "/api/changes/undo-latest") return Response.json({ undone: { id: "change-1", label: "Renamed “Lena” to “Lena Hartmann”" } });
     if (url !== "/api/settings") return entities(url, init);
     if (init?.method === "PATCH") Object.assign(settings, JSON.parse(String(init.body)));
@@ -135,7 +146,7 @@ test("typing keeps the rows whose label has the term, a start first, then a word
 
   await waitFor(() => expect(groupRows(dialog, words.groups.actions).map((row) => labelOf(row))).toEqual([words.openNotifications, copy.common.undo, copy.common.redo, copy.dashboard.edit.editDashboard]));
   const newLabels = groupRows(dialog, words.groups.new).map((row) => labelOf(row));
-  expect(newLabels[0]).toBe(copy.records.page.new(copy.terms.organization));
+  expect(newLabels[0]).toBe(copy.common.newNamed(copy.terms.organization.title.one, "o"));
   expect(newLabels).not.toContain(copy.records.page.new(copy.terms.reminder));
   expect(groupRows(dialog, words.groups.goTo)[0]?.textContent).toBe(`${copy.common.goTo(copy.terms.organization.title.many)}O`);
 });
@@ -161,7 +172,9 @@ test("Go to Contacts opens Contacts, by click or by arrows and Enter", async () 
   const dialog = await menu();
   const search = within(dialog).getByRole("combobox", { name: words.title });
   fireEvent.change(search, { target: { value: "go to org" } });
-  await waitFor(() => expect(within(dialog).getAllByRole("option")).toHaveLength(1));
+  await waitFor(() => expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row))).toEqual([copy.common.goTo(copy.terms.organization.title.many)]));
+  await within(dialog).findByText(copy.common.noMatches);
+  for (const _ of groupRows(dialog, words.groups.new)) press("ArrowDown", {}, search);
   press("Enter", {}, search);
   await pageTitle(copy.terms.organization.title.many);
 });
@@ -220,4 +233,136 @@ test("Undo from the menu undoes the last change", async () => {
   await runRow(copy.common.undo);
 
   await waitFor(() => expect(sent).toContain("/api/changes/undo-latest"));
+});
+
+const records = copy.app.commands.groups.records;
+const rowNames = (rows: HTMLElement[]) => rows.map((row) => row.querySelector("[title]")?.getAttribute("title"));
+
+async function typeInMenu(term: string) {
+  pressMenuKey();
+  const dialog = await menu();
+  const search = within(dialog).getByRole("combobox", { name: words.title });
+  fireEvent.change(search, { target: { value: term } });
+  return { dialog, search };
+}
+
+test("typing finds Organizations, Contacts, Applications and Notes, and Enter opens the first", async () => {
+  await openContacts();
+
+  const { dialog, search } = await typeInMenu("ac");
+
+  await waitFor(() => expect(rowNames(groupRows(dialog, records))).toEqual(["Acme", "Acme", "Mara Acosta", "Tracking pace"]));
+  expect(within(dialog).getAllByRole("group")[0]).toBe(within(dialog).getByRole("group", { name: records }));
+  press("Enter", {}, search);
+  await pageTitle("Acme");
+  expect(path()).toBe(`/organizations/${acme.id}`);
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: words.title })).toBeNull());
+});
+
+test("a name that starts with the term comes before one with a word that does", async () => {
+  await openContacts();
+
+  const { dialog } = await typeInMenu("tr");
+
+  await waitFor(() => expect(rowNames(groupRows(dialog, records))).toEqual(["Tracking pace", "Ana Trout"]));
+});
+
+test("an Interaction is never found", async () => {
+  await openContacts();
+
+  const { dialog } = await typeInMenu("ac");
+
+  await waitFor(() => expect(groupRows(dialog, records)).toHaveLength(4));
+  const asked = sent.filter((url) => url.startsWith("/api/search?")).map((url) => new URLSearchParams(url.slice("/api/search?".length)).get("types"));
+  expect(asked).toEqual(["organizations,contacts,applications,notes"]);
+});
+
+test("New Contact “hal” opens a New Contact page with hal as its name", async () => {
+  await openContacts();
+
+  const { dialog } = await typeInMenu("hal");
+  fireEvent.click(await within(dialog).findByRole("option", { name: copy.common.newNamed(copy.terms.contact.title.one, "hal") }));
+
+  await pageTitle(copy.records.page.new(copy.terms.contact));
+  expect(path()).toBe("/contacts/new");
+  await waitFor(() => expect(screen.getByRole("textbox", { name: copy.records.fields.name })).toHaveProperty("value", "hal"));
+  expect(writes).toEqual([]);
+});
+
+test("New Application shows without the typed text", async () => {
+  await openContacts();
+
+  const { dialog } = await typeInMenu("a");
+
+  await waitFor(() =>
+    expect(groupRows(dialog, words.groups.new).map((row) => labelOf(row))).toEqual([
+      copy.common.newNamed(copy.terms.organization.title.one, "a"),
+      copy.common.newNamed(copy.terms.contact.title.one, "a"),
+      copy.common.newNamed(copy.terms.note.title.one, "a"),
+      copy.records.page.new(copy.terms.application),
+      copy.records.page.new(copy.terms.interaction),
+    ]),
+  );
+});
+
+test("opening the menu asks the server nothing until a letter is typed, and letters typed fast ask once", async () => {
+  await openContacts();
+  const searches = () => sent.filter((url) => url.startsWith("/api/search?")).map((url) => new URLSearchParams(url.slice("/api/search?".length)).get("q"));
+  pressMenuKey();
+  const dialog = await menu();
+  await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  expect(searches()).toEqual([]);
+
+  const search = within(dialog).getByRole("combobox", { name: words.title });
+  for (const term of ["m", "ma", "mar"]) fireEvent.change(search, { target: { value: term } });
+  await waitFor(() => expect(rowNames(groupRows(dialog, records))).toEqual(["Mara Acosta"]));
+  fireEvent.change(search, { target: { value: "" } });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+
+  expect(searches()).toEqual(["mar"]);
+});
+
+test("a failed search shows Retry, and Retry searches again", async () => {
+  failSearch = true;
+  await openContacts();
+
+  const { dialog } = await typeInMenu("mar");
+
+  expect(await within(dialog).findByRole("alert")).toBeDefined();
+  failSearch = false;
+  fireEvent.click(within(groupRows(dialog, records)[0] as HTMLElement).getByText(copy.common.retry));
+  await waitFor(() => expect(rowNames(groupRows(dialog, records))).toEqual(["Mara Acosta"]));
+  expect(within(dialog).queryByRole("alert")).toBeNull();
+});
+
+test("a term with many records lists twenty, then Show More lists the rest", async () => {
+  await openContacts();
+
+  const { dialog } = await typeInMenu("zed");
+
+  await waitFor(() => expect(groupRows(dialog, records)).toHaveLength(21));
+  const more = groupRows(dialog, records).at(-1) as HTMLElement;
+  expect(more.textContent).toBe(copy.common.components.picker.showMore);
+  fireEvent.click(more);
+  await waitFor(() => expect(rowNames(groupRows(dialog, records))).toEqual(zeds.map((zed) => zed.values.name)));
+});
+
+test("records that arrive after typing take the highlight, even after arrows moved it", async () => {
+  await openContacts();
+  pressMenuKey();
+  const dialog = await menu();
+  const search = within(dialog).getByRole("combobox", { name: words.title });
+  const selected = () => within(dialog).getAllByRole("option").find((row) => row.getAttribute("aria-selected") === "true");
+  press("ArrowDown", {}, search);
+  press("ArrowDown", {}, search);
+  expect(labelOf(selected() as HTMLElement)).toBe(copy.records.page.new(copy.terms.application));
+
+  fireEvent.change(search, { target: { value: "app" } });
+
+  expect(labelOf(selected() as HTMLElement)).toBe(copy.common.newNamed(copy.terms.organization.title.one, "app"));
+  await waitFor(() => expect(rowNames(groupRows(dialog, records))).toEqual(["Applied Labs"]));
+  expect(selected()).toBe(groupRows(dialog, records)[0]);
+  press("ArrowDown", {}, search);
+  await settle();
+  expect(labelOf(selected() as HTMLElement)).toBe(copy.common.newNamed(copy.terms.organization.title.one, "app"));
 });

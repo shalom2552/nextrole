@@ -1,4 +1,4 @@
-import { copy, type EntityParts, type EntityType, entityTypes, noteType, type RecordRef } from "@nextrole/shared";
+import { copy, type EntityParts, type EntityType, entityTypes, namedByText, noteType, type RecordRef } from "@nextrole/shared";
 import { BellIcon, type LucideIcon, PanelLeftIcon, PencilIcon, Redo2Icon, SearchIcon, SunMoonIcon, Undo2Icon } from "lucide-react";
 import { isCurrentItem } from "../components/PageNav";
 import { type WebEntityPart, webEntityParts } from "../entities/parts";
@@ -30,6 +30,7 @@ interface CommandBase {
   detail?: string;
   icon: LucideIcon;
   chord?: Chord;
+  named?: { field: string; thing: string };
 }
 
 export type Command = CommandBase & ({ run: CommandRun; heard?: "own"; listed?: never } | { listed: "keys"; chord: Chord; run?: never; heard?: never });
@@ -59,7 +60,8 @@ function newCommands<Slug extends string>(types: readonly EntityType<Slug>[], pa
   return [
     ...types.map((type): Command => {
       const part = parts[type.slug];
-      return { id: `new:${type.slug}`, group: "new", label: newLabel(type), icon: part.icon, chord: singleKey(part.newKey), run: { to: newPath(type), from: part.newFrom } };
+      const named = namedByText(type) ? { named: { field: type.titleField, thing: type.labels.title.one } } : {};
+      return { id: `new:${type.slug}`, group: "new", label: newLabel(type), icon: part.icon, chord: singleKey(part.newKey), run: { to: newPath(type), from: part.newFrom }, ...named };
     }),
     {
       id: "new:reminder",

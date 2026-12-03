@@ -665,6 +665,25 @@ if (flowsWanted) {
     watch: "[data-slot=table-frame]",
     settle: true,
   });
+  const openCommandMenu = async () => {
+    await page.keyboard.press("Control+k");
+    await page.getByRole("combobox", { name: "Search or Create" }).waitFor();
+  };
+  await flow(session, "open Search or Create", {
+    setup: () => goto(session, "/contacts"),
+    act: openCommandMenu,
+    done: `(flow) => document.querySelector("[role=dialog] [role=combobox]") !== null && performance.now() - flow.t0 > 500`,
+  });
+  await flow(session, "type in Search or Create ('an', 50 ms a key)", {
+    setup: async () => {
+      await goto(session, "/contacts");
+      await openCommandMenu();
+    },
+    act: () => page.keyboard.type("an", { delay: 50 }),
+    done: `(flow, perf) => ${answered("GET", "/api/search")}(flow, perf) && flow.lastMutation !== null && performance.now() - flow.lastMutation > 300`,
+    watch: "[role=dialog]",
+    settle: true,
+  });
   const display = async (trigger, option, path = "/contacts") => {
     await goto(session, path);
     await tap(page.getByRole("button", { name: "Display", exact: true }));
