@@ -96,6 +96,7 @@ import {
   type FollowUpWritten,
   parseFollowUpsSet,
   emptyProfile,
+  nameRank,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
@@ -753,11 +754,13 @@ function search(world: RecordsAndLists, params: URLSearchParams): Response {
   const named = (params.get("types") ?? "").split(",").filter((slug) => slug !== "");
   const types = entityTypes.filter((type) => type.capabilities.linkable && (named.length === 0 || named.includes(type.slug)));
   const hits = types.flatMap((type) =>
-    (records[type.slug] ?? []).map((record) => ({ type: type.slug, record: withRelated(record, world, type), title: titleIn(world, type, record).toLowerCase() })),
+    (records[type.slug] ?? []).flatMap((record) => {
+      const title = titleIn(world, type, record).toLowerCase();
+      const rank = nameRank(title, term);
+      return rank === null ? [] : [{ type: type.slug, record: withRelated(record, world, type), title, rank }];
+    }),
   );
-  const found = hits
-    .filter((hit) => hit.title.includes(term))
-    .sort((a, b) => Number(b.title === term) - Number(a.title === term) || a.title.localeCompare(b.title));
+  const found = hits.sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title));
   const offset = Number(params.get("offset") ?? 0);
   const limit = Number(params.get("limit") ?? 20);
   return Response.json(found.slice(offset, offset + limit).map(({ type, record }) => ({ type, record })));
