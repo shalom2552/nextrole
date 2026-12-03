@@ -300,6 +300,35 @@ function measure() {
     }
   }
 
+  const pageBar = document.querySelector("main header[data-action-row]");
+  const opener = "[aria-label='Search or Create']";
+  if (pageBar && innerWidth >= 768 && visible(pageBar) && pageBar.querySelector(opener)) {
+    const root = getComputedStyle(document.documentElement);
+    const rem = (token) => Number.parseFloat(root.getPropertyValue(token)) * Number.parseFloat(root.fontSize);
+    const start = pageBar.firstElementChild;
+    const shown = [...pageBar.querySelectorAll("button, a[data-variant]")].filter((e) => visible(e) && !start.contains(e) && !e.parentElement.closest("button"));
+    const units = [start, ...shown].map((e) => ({ e, r: e.getBoundingClientRect() })).sort((a, b) => a.r.left - b.r.left);
+    const label = (e) => (e === start ? "title group" : desc(e));
+    for (let i = 1; i < units.length; i++) {
+      const gap = units[i].r.left - units[i - 1].r.right;
+      if (gap < rem("--spacing-buttons") - 0.5) add("page-bar", `${label(units[i].e)} sits ${tenths(gap)}px after ${label(units[i - 1].e)}, under the --spacing-buttons gap`);
+    }
+    const last = units.at(-1)?.e;
+    if (!last?.getAttribute("aria-label")?.startsWith("Notifications")) add("page-bar", `the last control is ${label(last)}, not the bell`);
+    const openers = shown.filter((e) => e.matches(opener));
+    if (openers.length !== 1) add("page-bar", `${openers.length} Search or Create shown in the bar, not 1`);
+    else {
+      const at = units.findIndex((u) => u.e === openers[0]);
+      const centered = getComputedStyle(pageBar).display === "grid";
+      if (centered && at !== 1) add("page-bar", `the centered Search or Create is not right after the title group (${units.map((u) => label(u.e)).join(", ")})`);
+      if (!centered && at !== units.length - 2) add("page-bar", `Search or Create is not right before the bell (${units.map((u) => label(u.e)).join(", ")})`);
+    }
+    const title = pageBar.querySelector("h1");
+    if (title && title.scrollWidth > title.clientWidth + 0.5 && title.clientWidth < rem("--spacing-bar-title") - 0.5) {
+      add("page-bar", `the cut title shows ${tenths(title.clientWidth)}px, under --spacing-bar-title`);
+    }
+  }
+
   for (const name of document.querySelectorAll("[data-slot=record-name] :is([data-slot=line-input], [data-slot=option-picker-trigger], [data-slot=record-name-text])")) {
     if (!visible(name) || name === document.activeElement) continue;
     const s = getComputedStyle(name);

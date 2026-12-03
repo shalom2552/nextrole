@@ -304,7 +304,8 @@ test("while the Dashboard loads or fails there is nothing to customize", async (
 const barButtons = () =>
   within(screen.getByRole("heading", { level: 1 }).closest("header") as HTMLElement)
     .getAllByRole("button")
-    .map((one) => one.getAttribute("aria-label") ?? one.textContent);
+    .map((one) => one.getAttribute("aria-label") ?? one.textContent)
+    .filter((name) => name !== copy.app.commands.title);
 const grid = () => document.querySelector<HTMLElement>("[data-slot=dashboard-grid]");
 const layoutButton = () => screen.getByRole("button", { name: edit.layout });
 

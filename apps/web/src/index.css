@@ -213,6 +213,17 @@
     --spacing-no-color-line: 1.5px;
     --spacing-bar: 3rem;
     --spacing-bar-clear: calc(var(--spacing-bar) + var(--spacing-safe-top));
+    --spacing-bar-search: 24rem;
+    --spacing-bar-search-medium: 16rem;
+    --spacing-bar-search-min: 12rem;
+    --spacing-bar-rest: 28rem;
+    --spacing-bar-sides: 31rem;
+    --spacing-bar-title: 10rem;
+    --spacing-bar-search-end: clamp(var(--spacing-bar-search-min), 100cqw - var(--spacing-bar-rest), var(--spacing-bar-search-medium));
+    --spacing-bar-search-center: min(var(--spacing-bar-search), 100cqw - var(--spacing-bar-sides));
+    --container-bar-center: 47rem;
+    --container-bar-search: 40rem;
+    --container-bar-search-key: 14.5rem;
     --container-rail-beside: 50rem;
     --spacing-rail: 13.125rem;
     --spacing-rail-x: calc(var(--spacing-edge) - var(--spacing-nav-item-x));

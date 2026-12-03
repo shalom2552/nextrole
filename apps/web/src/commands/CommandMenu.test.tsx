@@ -84,22 +84,74 @@ test("Ctrl+K does nothing while another dialog is open", async () => {
   expect(screen.queryByRole("dialog", { name: words.title })).toBeNull();
 });
 
-test("the sidebar box opens it; on a phone the page bar button does, with the search box focused", async () => {
+const pageBar = async (title: string) => (await pageTitle(title)).closest("header") as HTMLElement;
+const sidebar = () => document.querySelector("[data-slot=sidebar]") as HTMLElement;
+const openers = (region: HTMLElement) => within(region).getAllByRole("button", { name: words.title });
+const bellName = expect.stringMatching(new RegExp(`^${copy.app.notifications.title}`));
+const buttonNames = (region: HTMLElement) => within(region).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent);
+
+test("the sidebar box opens it; on a phone the page bar has one Search or Create, before Notifications, and it opens the menu with the search box focused", async () => {
   await openContacts();
-  const box = screen.getByRole("button", { name: words.title });
-  expect(box.getAttribute("aria-keyshortcuts")).toBe("Control+K");
-  fireEvent.click(box);
+  fireEvent.click(openers(sidebar())[0] as HTMLElement);
   await menu();
 
   cleanup();
   vi.stubGlobal("innerWidth", 400);
   await openContacts();
-  const header = screen.getByRole("heading", { level: 1, name: contactsTitle }).closest("header") as HTMLElement;
-  const buttons = within(header).getAllByRole("button");
-  expect(buttons.map((button) => button.getAttribute("aria-label")).slice(-2)).toEqual([words.title, copy.app.notifications.named(0)]);
-  fireEvent.click(within(header).getByRole("button", { name: words.title }));
+  const header = await pageBar(contactsTitle);
+  expect(openers(header)).toHaveLength(1);
+  expect(buttonNames(header).slice(-2)).toEqual([words.title, bellName]);
+  fireEvent.click(openers(header)[0] as HTMLElement);
   const sheet = await menu();
   await waitFor(() => expect(document.activeElement).toBe(within(sheet).getByRole("combobox", { name: words.title })));
+});
+
+test("on desktop the page bar's Search or Create opens the menu, and focus goes back to it on close", async () => {
+  for (const [address, title] of [
+    ["/", copy.app.nav.dashboard],
+    [`/contacts/${lena.id}`, "Lena Hartmann"],
+  ] as const) {
+    await openAddress(address);
+    const bar = openers(await pageBar(title))[0] as HTMLElement;
+    act(() => bar.focus());
+
+    fireEvent.click(bar);
+    const dialog = await menu();
+    press("Escape", {}, within(dialog).getByRole("combobox", { name: words.title }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(bar));
+    cleanup();
+  }
+});
+
+test("on desktop the page bar holds Back, the centered bar, page controls, the end bar, the icon and Notifications, in that order", async () => {
+  await openAddress(`/contacts/${lena.id}`);
+  expect(buttonNames(await pageBar("Lena Hartmann"))).toEqual([copy.common.back, words.title, words.title, words.title, bellName]);
+  cleanup();
+
+  await openAddress("/");
+  const header = await pageBar(copy.app.nav.dashboard);
+  fireEvent.click(await within(header).findByRole("button", { name: copy.dashboard.edit.editDashboard }));
+  await within(header).findByRole("button", { name: copy.dashboard.edit.done });
+
+  expect(buttonNames(header)).toEqual([words.title, copy.dashboard.edit.addWidget, copy.dashboard.edit.done, copy.common.moreActions, words.title, words.title, bellName]);
+});
+
+test("each opener is named Search or Create and says Ctrl+K, or ⌘K on a Mac", async () => {
+  await openContacts();
+  const all = () => [...openers(sidebar()), ...openers(document.querySelector("header") as HTMLElement)];
+  expect(all().map((opener) => opener.getAttribute("aria-keyshortcuts"))).toEqual(["Control+K", "Control+K", "Control+K", "Control+K"]);
+  cleanup();
+
+  Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
+  try {
+    await openContacts();
+    expect(all().map((opener) => opener.getAttribute("aria-keyshortcuts"))).toEqual(["Meta+K", "Meta+K", "Meta+K", "Meta+K"]);
+    expect(all().map((opener) => opener.querySelector("kbd")?.textContent ?? null)).toEqual(["⌘K", "⌘K", "⌘K", null]);
+  } finally {
+    Reflect.deleteProperty(navigator, "platform");
+  }
 });
 
 const groupRows = (dialog: HTMLElement, name: string) => within(within(dialog).getByRole("group", { name })).getAllByRole("option");

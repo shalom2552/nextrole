@@ -36,12 +36,18 @@ type PageProps = PageLayout & {
   children: ReactNode;
 };
 
-const PageBarEndContext = createContext<ReactNode>(null);
+export interface BarParts {
+  middle?: ReactNode;
+  end: ReactNode;
+}
 
-export const PageBarEnd = PageBarEndContext.Provider;
+const PageBarContext = createContext<BarParts>({ end: null });
+
+export const PageBarParts = PageBarContext.Provider;
 
 const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections md:min-h-0 md:flex-1";
 const pageTitle = "min-w-0 truncate text-page-title";
+const barCentered = "@bar-center/main:grid @bar-center/main:grid-cols-[minmax(auto,1fr)_auto_minmax(max-content,1fr)]";
 
 const home: PageParent = { to: "/", label: "" };
 
@@ -49,16 +55,19 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
   const parentLabel = parent?.label;
   const back = parent ?? (layout.layout === "config" ? home : undefined);
   const tab = copy.app.tabTitle(documentTitle ?? [title, parentLabel ?? ""].filter(Boolean));
-  const end = useContext(PageBarEndContext);
+  const { middle, end } = useContext(PageBarContext);
   useEffect(() => {
     document.title = tab;
   }, [tab]);
   return (
     <>
-      <header data-action-row="" className="sticky top-0 z-20 flex h-bar-clear shrink-0 items-center gap-buttons border-b bg-background px-edge pt-safe-top">
-        {back && <BackButton parent={back} />}
-        {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
-        <div className="ml-auto flex shrink-0 items-center">
+      <header data-action-row="" className={cn("sticky top-0 z-20 flex h-bar-clear shrink-0 items-center gap-buttons border-b bg-background px-edge pt-safe-top", middle && barCentered)}>
+        <div className="flex min-w-0 items-center gap-buttons @bar-center/main:me-buttons @bar-center/main:min-w-auto">
+          {back && <BackButton parent={back} />}
+          {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
+        </div>
+        {middle && <div className="hidden w-bar-search-center @bar-center/main:flex">{middle}</div>}
+        <div className="ml-auto flex shrink-0 items-center @bar-center/main:justify-self-end">
           <PageStatus />
           {actions.length > 0 && <Actions actions={actions} />}
           {end && <span className={cn("flex shrink-0 gap-buttons", actions.length > 0 && "ms-buttons")}>{end}</span>}
@@ -197,7 +206,7 @@ function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }
     void backOr(router, true, { to: parent.to });
   };
   return (
-    <Breadcrumb className="min-w-0">
+    <Breadcrumb className="min-w-0 @bar-center/main:flex-1">
       <BreadcrumbList className="flex-nowrap gap-inline text-crumb">
         <BreadcrumbItem className="shrink-0 max-md:hidden">
           <BreadcrumbLink asChild className="rounded-item text-muted-foreground">
@@ -209,8 +218,8 @@ function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }
         <BreadcrumbSeparator className="shrink-0 text-faint max-md:hidden">
           <ChevronRightIcon />
         </BreadcrumbSeparator>
-        <BreadcrumbItem className="min-w-0">
-          <h1 aria-current="page" className={cn(pageTitle, "text-foreground")}>
+        <BreadcrumbItem className="min-w-0 @bar-center/main:flex-1">
+          <h1 aria-current="page" className={cn(pageTitle, "text-foreground @bar-center/main:min-w-bar-title @bar-center/main:flex-1 @bar-center/main:contain-inline-size")}>
             {title}
           </h1>
         </BreadcrumbItem>
