@@ -17,7 +17,7 @@ const dueToday = "Due today";
 
 const currency = "Currency";
 
-const noUndo = "This can’t be undone. An export of your current data downloads first.";
+const noUndo = "This can’t be undone. To keep a copy, download an export first.";
 
 export const app = {
   appName,
@@ -173,18 +173,19 @@ export const app = {
     },
     data: {
       title: "Data & Backup",
+      loadError: common.loadError("Data"),
       databaseSize: "Database Size",
       lastBackup: "Last Backup",
       noBackup: "None yet",
       backupFolder: "Backup Folder",
       dangerZone: "Danger Zone",
-      export: { label: "Export", description: "All your data as one JSON file.", button: "Export Data", failed: "Couldn’t export data." },
+      export: { label: "Export", description: "All your data as one JSON file.", button: "Download", failed: "Couldn’t download the export." },
       import: {
         label: "Import",
         description: "Replaces all your data with an exported file.",
-        button: "Import Data",
+        button: "Import",
         confirmTitle: "Replace All Data?",
-        confirmBody: `Everything in ${appName} is replaced by the file. ${noUndo}`,
+        confirmBody: (file: string) => `Everything in ${appName} is replaced by ${quote(file)}. ${noUndo}`,
         confirmButton: "Replace",
         done: "Data imported",
         failed: "Couldn’t import data.",

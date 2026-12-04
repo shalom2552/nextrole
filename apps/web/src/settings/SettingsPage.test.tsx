@@ -283,7 +283,7 @@ test("Notifications comes after General and holds a switch per Notification kind
   expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.timing })).toBeDefined();
 
   const sections = within(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).getAllByRole("link");
-  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.notifications.title, copy.app.settings.help]);
+  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.notifications.title, copy.app.settings.data.title, copy.app.settings.help]);
   const switches = await within(region).findAllByRole("switch");
   expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
   expect(within(region).getByRole("switch", { name: copy.app.settings.notifications.reminderDue.label })).toBeDefined();

@@ -35,35 +35,46 @@ function apiMessage(payload: unknown): { message: string; errors?: FieldErrors }
   return typeof errors === "object" && errors !== null ? { message, errors: errors as FieldErrors } : { message };
 }
 
+async function answered(path: string, init: RequestInit): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(path, init);
+  } catch (cause) {
+    throw noAnswer(0, cause);
+  }
+  if (response.ok) return response;
+  const answer = apiMessage(await response.json().catch(() => null));
+  throw answer ? new ApiError(answer.message, response.status, answer.errors) : noAnswer(response.status);
+}
+
 export async function apiRequest<T>(path: string, { method = "GET", body }: ApiRequest = {}): Promise<T> {
-  const json = body === undefined ? undefined : JSON.stringify(body);
-  const size = json === undefined ? 0 : new Blob([json]).size;
+  const file = body instanceof Blob ? body : undefined;
+  const json = body === undefined || file ? undefined : JSON.stringify(body);
+  const size = file?.size ?? (json === undefined ? 0 : new Blob([json]).size);
   const keepalive = method !== "GET" && keepaliveInFlight + size <= keepaliveBudget;
   if (keepalive) keepaliveInFlight += size;
-  let response: Response;
-  let payload: unknown;
   try {
-    try {
-      response = await fetch(path, {
-        method,
-        headers: json === undefined ? undefined : { "content-type": "application/json" },
-        body: json,
-        keepalive,
-        signal: AbortSignal.timeout(requestTimeoutMs),
-      });
-    } catch (cause) {
-      throw noAnswer(0, cause);
-    }
-    payload = await response.json().catch(() => null);
+    const response = await answered(path, {
+      method,
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body: file ?? json,
+      keepalive,
+      signal: file ? undefined : AbortSignal.timeout(requestTimeoutMs),
+    });
+    return (await response.json().catch(() => null)) as T;
   } finally {
     if (keepalive) keepaliveInFlight -= size;
   }
-  if (!response.ok) {
-    const answer = apiMessage(payload);
-    if (!answer) throw noAnswer(response.status);
-    throw new ApiError(answer.message, response.status, answer.errors);
+}
+
+export async function apiFile(path: string): Promise<{ file: Blob; name: string | null }> {
+  const response = await answered(path, {});
+  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? null;
+  try {
+    return { file: await response.blob(), name };
+  } catch (cause) {
+    throw noAnswer(0, cause);
   }
-  return payload as T;
 }
 
 export function isTransient(error: unknown): boolean {

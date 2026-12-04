@@ -116,6 +116,11 @@ async function refetchAfterWrite(queryClient: QueryClient, refetch: Refetch, ove
   if (overMove) await resetFailedSince(queryClient, refetchedAt);
 }
 
+export function startOver(queryClient: QueryClient, label: string) {
+  showToast(label);
+  return refetchAfterMove(queryClient);
+}
+
 type Move = UndoTarget | { kind: "redo" };
 
 function useUndo() {
