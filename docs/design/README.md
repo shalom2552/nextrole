@@ -2,6 +2,8 @@
 
 A clickable prototype of the whole app, made in Claude Design. It shows how the user wants the app to look, feel and behave. Read it before building or changing a screen.
 
+For the Dashboard, `dashboard/` is newer and wins over `reference/screens/dashboard/`. Start with `dashboard/README.md`.
+
 ## How to treat it
 
 - Match the look of every piece we build: cards, controls, hints, spacing. Behavior and layout may differ where a wiki decision says so; improve only where it is clearly better, and say so.
