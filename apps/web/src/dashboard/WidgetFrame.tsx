@@ -68,6 +68,7 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
           )
         }
         flush
+        fill
       >
         {(controls || body) && (
           <>
@@ -77,7 +78,7 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
               </div>
             )}
             {body && (
-              <div inert={editing} data-slot="widget-body" className="min-w-0 overflow-clip rounded-b-card">
+              <div inert={editing} data-slot="widget-body" className="flex min-w-0 flex-1 flex-col overflow-clip rounded-b-card">
                 <Body {...parts} />
               </div>
             )}

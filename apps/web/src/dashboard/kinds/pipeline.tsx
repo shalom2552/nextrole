@@ -1,4 +1,4 @@
-import { applicationStageField, applicationType, copy, type ListFilter, type Option, type StageCounts, stagesList } from "@nextrole/shared";
+import { applicationStageField, applicationType, copy, type ListFilter, type Option, type StageCounts, stagesList, starterOptions } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { KanbanSquareIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,12 +10,11 @@ import { listPath } from "../../entities/paths";
 import { useOptionList } from "../../option-lists/api";
 import { useOptionHex } from "../../option-lists/colors";
 import { ColorDot } from "../../option-lists/OptionBadge";
-import { defineWidgetKind } from "../kind";
+import { defineWidgetKind, type WidgetBodyProps } from "../kind";
+import { OpenList } from "../OpenList";
 import { WidgetEmpty } from "../WidgetEmpty";
 
 const words = copy.dashboard.kinds.pipeline;
-
-const loadingTiles = ["first", "second", "third", "fourth"];
 
 const stageFilter = (stage: Option): ListFilter[] => [{ field: applicationStageField.key, type: "options", ids: [stage.id] }];
 
@@ -52,10 +51,10 @@ function StageTiles({ stages, counts }: { stages: readonly Option[]; counts: Sta
   );
 }
 
-function TilesLoading() {
+function TilesLoading({ tiles }: { tiles: number }) {
   return (
     <div role="status" aria-label={copy.common.loadingLabel}>
-      <Tiles items={loadingTiles}>
+      <Tiles items={Array.from({ length: tiles }, (_, at) => at)}>
         {(tile, span) => (
           <li key={tile} style={span} className="col-span-(--tile-span) flex flex-col gap-label p-card shadow-tile-rule">
             <div className="flex h-lh items-center text-field-label">
@@ -76,7 +75,7 @@ function PipelineBody() {
   const counts = useStageCounts();
   const stages = useOptionList(stagesList);
   return (
-    <Loaded query={bothLoaded(counts, stages)} title={words.loadError} inline className="p-card" loading={<TilesLoading />}>
+    <Loaded query={bothLoaded(counts, stages)} title={words.loadError} inline className="p-card" loading={<TilesLoading tiles={stages.data?.length ?? starterOptions.stages.length} />}>
       {(data) => <StageTiles stages={stages.data ?? []} counts={data.counts} />}
     </Loaded>
   );
@@ -89,5 +88,6 @@ export default defineWidgetKind({
   span: 3,
   several: false,
   options: {},
+  Action: ({ title }: WidgetBodyProps) => <OpenList title={title} type={applicationType} words={words} />,
   Body: PipelineBody,
 });

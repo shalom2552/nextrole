@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../../api/query-client";
 import { applicationLists } from "../../entities/entity-pages-fixtures";
 import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
-import { newLabel, newPath } from "../../entities/paths";
+import { listPath, newLabel, newPath } from "../../entities/paths";
 import { recentInteractionsPath, useLogInteraction } from "../../interactions/api";
 import { answerEmpty } from "../../notifications/fake-api";
 import { testId, testPalette } from "../../option-lists/fake-api";
@@ -89,7 +89,8 @@ function renderWidgets(interactions: EntityRecord[], widgets: Widget[], { answer
 }
 
 const region = () => screen.findByRole("region", { name: words.title });
-const rows = (box: HTMLElement) => within(box).queryAllByRole("link");
+const bodyOf = (box: HTMLElement) => box.querySelector<HTMLElement>("[data-slot=widget-body]") as HTMLElement;
+const rows = (box: HTMLElement) => within(bodyOf(box)).queryAllByRole("link");
 const rowTitles = (box: HTMLElement) => rows(box).map((link) => link.querySelector("[data-slot=linked-row-title]")?.textContent);
 
 test("Recent Interactions is a known kind from its file alone, placed once, one column wide", () => {
@@ -168,7 +169,8 @@ test("with nothing logged, or only planned ones, it says how Interactions get he
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(within(box).getByText(words.empty.description)).toBeDefined();
   const add = within(box).getByRole("link", { name: newLabel(interactionType) });
-  expect(within(box).getAllByRole("link")).toEqual([add]);
+  expect(within(bodyOf(box)).getAllByRole("link")).toEqual([add]);
+  expect(within(box).getByRole("link", { name: words.open(words.title) }).getAttribute("href")).toBe(listPath(interactionType));
   expect(add.getAttribute("href")).toBe(newPath(interactionType));
 });
 

@@ -19,6 +19,7 @@ import {
   pinnedFirst,
   readDayTime,
   readReminder,
+  reminderOrder,
   repeatWords,
 } from "@nextrole/shared";
 import { useMemo } from "react";
@@ -33,7 +34,7 @@ export const segmentParam = "show";
 
 export const readSegment = (value: unknown): NoteSegment => (noteSegments.includes(value as NoteSegment) ? (value as NoteSegment) : "all");
 
-const reminderAt = (record: EntityRecord) => Date.parse(readDayTime(record.values.reminder)?.at ?? "");
+const reminderKey = (record: EntityRecord) => ({ id: record.id, title: String(record.values.title ?? ""), at: readDayTime(record.values.reminder)?.at ?? "" });
 
 
 const newestMade = (a: EntityRecord, b: EntityRecord) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
@@ -44,7 +45,7 @@ export function segmentNotes(records: readonly EntityRecord[], segment: NoteSegm
   if (segment === "all") return records.toSorted(pinnedNewest);
   if (segment === "notes") return records.filter((record) => !isDated(record.values)).toSorted(pinnedNewest);
   const dated = records.filter((record) => isDated(record.values));
-  const open = dated.filter((record) => !isDoneReminder(record.values)).toSorted((a, b) => reminderAt(a) - reminderAt(b));
+  const open = dated.filter((record) => !isDoneReminder(record.values)).toSorted((a, b) => reminderOrder(reminderKey(a), reminderKey(b)));
   return [...open, ...dated.filter((record) => isDoneReminder(record.values))];
 }
 

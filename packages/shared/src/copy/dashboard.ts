@@ -28,13 +28,17 @@ const later = {
   error: `Couldn’t set the ${followUp.sentence.one}.`,
 };
 
-const since = (days: number) => (days === 0 ? common.when.today : formatDays(days));
+const since = (state: string) => (days: number) => (days === 0 ? common.when.today : `${formatDays(days)} ${state}`);
 
 const gone = `This ${widget.sentence.one} doesn’t exist.`;
 
-const shows = (shown: Noun) => ({
+const opens = {
   open: (title: string) => `${common.open} ${title}`,
   openIn: (where: string) => `${common.open} in ${where}`,
+};
+
+const shows = (shown: Noun) => ({
+  ...opens,
   gone: { title: `${shown.title.one} Not Found`, description: `This ${shown.sentence.one} doesn’t exist. Choose another one to show here.` },
 });
 
@@ -64,9 +68,9 @@ export const dashboard = {
       description: `${capitalized(note.sentence.many)} with a date, most overdue first, then the ones ahead.`,
       shown: (n: number) => count(n, reminder.title),
       empty: records.notes.empty.reminders,
+      add: `New ${reminder.title.one}`,
       loadError: common.loadError(reminder.title.many),
-      open: (title: string) => `${common.open} ${title}`,
-      openIn: (where: string) => `${common.open} in ${where}`,
+      ...opens,
       done: { tooltip: markDone.tooltip, label: (title: string) => `Mark ${reminder.title.one} ${title} as Done`, error: markDone.error },
       push: {
         tooltip: pushTooltip,
@@ -80,7 +84,7 @@ export const dashboard = {
       title: terms.waitingOnMe.title,
       description: `${capitalized(thread.sentence.many)} where they wrote last, oldest reply first.`,
       shown: (n: number) => count(n, thread.title),
-      since,
+      since: since(terms.waiting.sentence),
       empty: { title: `No ${thread.title.many} ${terms.waitingOnMe.title}`, description: `${capitalized(thread.sentence.many)} waiting on your reply show here.` },
       loadError: common.loadError(thread.title.many),
       log: { tooltip: "Log Reply", label: (name: string) => `Log Reply to ${name}` },
@@ -90,7 +94,7 @@ export const dashboard = {
       title: quietThreads,
       description: `${capitalized(thread.sentence.many)} ${terms.waitingOnThem.sentence} past ${app.settings.quietDays.label}, longest ${quiet.sentence} first.`,
       shown: (n: number) => count(n, thread.title),
-      since,
+      since: since(quiet.sentence),
       empty: { title: `No ${quietThreads}`, description: `${capitalized(thread.sentence.many)} that go ${quiet.sentence} show here.` },
       loadError: common.loadError(thread.title.many),
       log: { tooltip: "Log Nudge", label: (name: string) => `Log Nudge to ${name}` },
@@ -104,6 +108,7 @@ export const dashboard = {
         [stage, count(applications, application.sentence), ...(needing > 0 ? [count(needing, needYou)] : [])].join(", "),
       empty: { title: lists.empty.none(application.title.many), description: lists.empty.noneBody(application.title.many) },
       loadError: common.loadError(application.title.many),
+      ...opens,
     },
     recentInteractions: {
       title: `Recent ${interaction.title.many}`,
@@ -111,6 +116,7 @@ export const dashboard = {
       shown: (n: number) => count(n, interaction.title),
       empty: { title: lists.empty.none(interaction.title.many), description: `${capitalized(interaction.sentence.many)} you log show here.` },
       loadError: common.loadError(interaction.title.many),
+      ...opens,
     },
     stickyNote: {
       title: stickyNote,

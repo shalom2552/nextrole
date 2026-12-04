@@ -169,13 +169,13 @@ test("Open leads to the Notes page with Reminders chosen", async () => {
   expect(open.getAttribute("href")).toBe("/notes?show=reminders");
 });
 
-test("with no open Reminder it says how they get here, and New Note starts on today", async () => {
+test("with no open Reminder it says how they get here, and New Reminder starts on today", async () => {
   renderWidgets([note(1, "Salary research"), dated(2, "Book a mock interview", midnight(-2), false, { state: "done" })], [widget(1)]);
   const box = await region();
 
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(within(box).getByText(words.empty.description)).toBeDefined();
-  const add = within(box).getByRole("link", { name: copy.records.page.new(noteType.labels) });
+  const add = within(box).getByRole("link", { name: words.add });
   expect(add.getAttribute("href")).toBe(`/notes/new?reminder=${dayOf(now)}`);
 });
 

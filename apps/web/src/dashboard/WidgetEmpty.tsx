@@ -10,10 +10,11 @@ interface WidgetEmptyProps {
   description: string;
   adds?: EntityType;
   addSearch?: Readonly<Record<string, string>>;
+  addLabel?: string;
   children?: ReactNode;
 }
 
-export function WidgetEmpty({ title, description, adds, addSearch, children }: WidgetEmptyProps) {
+export function WidgetEmpty({ title, description, adds, addSearch, addLabel, children }: WidgetEmptyProps) {
   return (
     <div data-slot="widget-empty" className="flex flex-col items-start gap-stacked-gap p-card">
       <div className="flex flex-col gap-rows">
@@ -24,7 +25,7 @@ export function WidgetEmpty({ title, description, adds, addSearch, children }: W
         <Button asChild variant="outline">
           <Link to={newPath(adds)} search={addSearch}>
             <PlusIcon />
-            {newLabel(adds)}
+            {addLabel ?? newLabel(adds)}
           </Link>
         </Button>
       )}

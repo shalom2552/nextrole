@@ -14,10 +14,11 @@ interface TitledCardProps {
   heading?: ReactNode;
   tint?: string;
   flush?: boolean;
+  fill?: boolean;
   children?: ReactNode;
 }
 
-export function TitledCard({ title, icon: Icon, count, hint, control, lead, heading, tint, flush = false, children }: TitledCardProps) {
+export function TitledCard({ title, icon: Icon, count, hint, control, lead, heading, tint, flush = false, fill = false, children }: TitledCardProps) {
   const headingId = useId();
   const titleText = (
     <CardTitle id={headingId} role="heading" aria-level={2} className={cn("min-w-0 truncate text-card-title", heading !== undefined && "sr-only")}>
@@ -49,7 +50,7 @@ export function TitledCard({ title, icon: Icon, count, hint, control, lead, head
         </div>
         {control}
       </CardHeader>
-      {children && <CardContent className={cn(flush && "px-0")}>{children}</CardContent>}
+      {children && <CardContent className={cn(flush && "px-0", fill && "flex min-h-0 flex-1 flex-col")}>{children}</CardContent>}
     </Card>
   );
 }

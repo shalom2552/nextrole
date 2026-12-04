@@ -32,7 +32,7 @@ export function WaitingRows<State extends NoticeState>({ state, show, words, whe
   const query = useWaitingRows();
   const today = useToday();
   return (
-    <Loaded query={query} title={words.loadError} inline className="p-card" loading={<WidgetLoading />}>
+    <Loaded query={query} title={words.loadError} inline className="p-card" loading={<WidgetLoading rows={show} />}>
       {({ states }) => {
         const cut: WaitingAnswer["states"][State] = states[state];
         return (

@@ -1,20 +1,19 @@
 import { copy, type DayTime, dayOf, noteType, type OpenReminder, repeatWords, rescheduled } from "@nextrole/shared";
-import { ArrowUpRightIcon, CheckIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import { useCallback } from "react";
-import { IconButton } from "../../components/IconButton";
 import { Loaded } from "../../components/LoadError";
 import { RowActionButton } from "../../components/RowActions";
 import { useUpdateEntity } from "../../entities/api";
 import { dayTimeText } from "../../entities/fields/cells";
 import { useMinuteClock } from "../../hooks/use-minute-clock";
 import { useToday } from "../../hooks/use-today";
-import { listPath } from "../../entities/paths";
 import { useLeavingReminder, useReminders } from "../../notes/api";
 import { openLine, segmentParam } from "../../notes/note-cards";
 import { type MarkableNote, useMarkDone } from "../../notes/use-mark-done";
 import { reminderIcon } from "../../notifications/look";
 import { DayMenu } from "../DayMenu";
 import { defineWidgetKind, type WidgetBodyProps } from "../kind";
+import { OpenList } from "../OpenList";
 import { showOption } from "../show";
 import { WidgetList, WidgetRecordRow } from "../WidgetList";
 import { WidgetLoading } from "../WidgetLoading";
@@ -38,7 +37,7 @@ function usePushReminder() {
 }
 
 function OpenReminders({ title }: WidgetBodyProps<{ show: number }>) {
-  return <IconButton label={words.open(title)} tooltip={words.openIn(noteType.labels.title.many)} icon={ArrowUpRightIcon} to={listPath(noteType)} search={{ [segmentParam]: "reminders" }} />;
+  return <OpenList title={title} type={noteType} words={words} search={{ [segmentParam]: "reminders" }} />;
 }
 
 export default defineWidgetKind({
@@ -57,9 +56,9 @@ export default defineWidgetKind({
     const push = usePushReminder();
     const leaving = useLeavingReminder();
     return (
-      <Loaded query={query} title={words.loadError} inline className="p-card" loading={<WidgetLoading />}>
+      <Loaded query={query} title={words.loadError} inline className="p-card" loading={<WidgetLoading rows={show} />}>
         {({ reminders, total }) => (
-          <WidgetList items={reminders} rowKey={rowKey} total={total} show={show} empty={words.empty} adds={noteType} addSearch={{ reminder: today }}>
+          <WidgetList items={reminders} rowKey={rowKey} total={total} show={show} empty={words.empty} adds={noteType} addSearch={{ reminder: today }} addLabel={words.add}>
             {(reminder: OpenReminder) => {
               const when = openLine(reminder, today, now);
               return (

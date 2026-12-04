@@ -5,7 +5,7 @@ import { App } from "../../App";
 import { stageCountsPath } from "../../applications/stage-counts-api";
 import { acme, applied, rejected, resetPage, setupApplications, titles, wishlist } from "../../entities/entity-pages-fixtures";
 import { testRecord } from "../../entities/fake-api";
-import { newLabel, newPath } from "../../entities/paths";
+import { listPath, newLabel, newPath } from "../../entities/paths";
 import { testId } from "../../option-lists/fake-api";
 import { widgetKinds } from "../kinds";
 import pipeline from "./pipeline";
@@ -51,8 +51,9 @@ function open(applications: EntityRecord[], interactions: EntityRecord[] = [], a
 }
 
 const region = () => screen.findByRole("region", { name: words.title });
+const bodyOf = (box: HTMLElement) => box.querySelector<HTMLElement>("[data-slot=widget-body]") as HTMLElement;
 const tiles = async () => {
-  const box = await region();
+  const box = bodyOf(await region());
   await waitFor(() => expect(within(box).getAllByRole("link")).toHaveLength(stagesInOrder.length));
   return within(box).getAllByRole("link");
 };
@@ -141,7 +142,8 @@ test("with no Applications it says so in place of tiles, with the button that op
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(within(box).getByText(words.empty.description)).toBeDefined();
   const add = within(box).getByRole("link", { name: newLabel(applicationType) });
-  expect(within(box).getAllByRole("link")).toEqual([add]);
+  expect(within(bodyOf(box)).getAllByRole("link")).toEqual([add]);
+  expect(within(box).getByRole("link", { name: words.open(words.title) }).getAttribute("href")).toBe(listPath(applicationType));
   expect(add.getAttribute("href")).toBe(newPath(applicationType));
   fireEvent.click(add);
 

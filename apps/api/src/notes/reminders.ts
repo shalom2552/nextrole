@@ -1,4 +1,4 @@
-import { type EntitySlug, noteType, type OpenReminder, type Reminder, readReminder, type RemindersCut, type ReminderState, type Repeat, remindersPath, showMax } from "@nextrole/shared";
+import { type EntitySlug, noteType, type OpenReminder, type Reminder, readReminder, type RemindersCut, type ReminderState, type Repeat, reminderOrder, remindersPath, showMax } from "@nextrole/shared";
 import { and, asc, eq, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
@@ -60,7 +60,7 @@ export function reminderRoutes(db: Db, registrations: readonly EntityRegistratio
         .where(open)
         .orderBy(asc(at), asc(title), asc(notes.id))
         .limit(showMax);
-      return { reminders: rows.map(toOpen), total: rows[0]?.total ?? 0 };
+      return { reminders: rows.map(toOpen).toSorted(reminderOrder), total: rows[0]?.total ?? 0 };
     });
   };
 }

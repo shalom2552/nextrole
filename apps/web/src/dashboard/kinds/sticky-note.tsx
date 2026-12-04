@@ -1,7 +1,8 @@
 import { copy, type EntityRecord, type FieldDefinition, isArchived, noteType, readNoteColor, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRightIcon, PaletteIcon, StickyNoteIcon } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import type { Editor } from "@tiptap/react";
+import type { KeyboardEvent, MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isGone } from "../../api/query-client";
@@ -9,6 +10,7 @@ import { IconButton } from "../../components/IconButton";
 import { InlineField } from "../../components/InlineField";
 import { isComposing, LineInput } from "../../components/LineInput";
 import { Loaded } from "../../components/LoadError";
+import { SkeletonLines } from "../../components/SkeletonLines";
 import { inputName, nativeInput } from "../../components/native-input";
 import { PickerAction } from "../../components/picker/PickerMenu";
 import { useRowWrite } from "../../components/RowActions";
@@ -60,6 +62,14 @@ function leaveOnEscape(event: KeyboardEvent<HTMLDivElement>) {
   else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
+function focusFromBlank(event: MouseEvent<HTMLDivElement>) {
+  if (!(event.target instanceof Element) || event.target.closest("[contenteditable], [role=toolbar]")) return;
+  const text = event.currentTarget.querySelector<HTMLElement & { editor?: Editor }>("[contenteditable=true]");
+  if (!text?.editor) return;
+  event.preventDefault();
+  text.editor.commands.focus("end", { scrollIntoView: false });
+}
+
 function NoteBody({ title, options: { note }, openMenu }: WidgetBodyProps<NoteOptions>) {
   const query = useShownNote(note);
   if (!query) return <NoteGone openMenu={openMenu} />;
@@ -88,9 +98,8 @@ function NoteGone({ openMenu }: Pick<WidgetBodyProps, "openMenu">) {
 
 function NoteLoading() {
   return (
-    <div role="status" aria-label={copy.common.loadingLabel} className="flex flex-col gap-rows p-card">
-      <Skeleton className="h-loading-line w-full" />
-      <Skeleton className="h-loading-line w-loading-short" />
+    <div role="status" aria-label={copy.common.loadingLabel} className="p-card">
+      <SkeletonLines />
     </div>
   );
 }
@@ -104,12 +113,12 @@ function NoteText({ record, label }: { record: EntityRecord; label: string }) {
       check={(next) => checkEntityField(noteType, bodyField, next)}
       copy={{ key: fieldCopyKey(noteType, record.id, bodyField), current: true }}
       keepsFocus
-      className="[&>[role=alert]]:px-card [&>[role=alert]]:pb-rich-text-y"
+      className="flex flex-1 flex-col [&>[role=alert]]:px-card [&>[role=alert]]:pb-rich-text-y"
       onSave={(next) => save(bodyField, next)}
     >
       {(control) => (
-        // biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape bubbling up from the note's text box.
-        <div data-slot="sticky-note" onKeyDown={leaveOnEscape}>
+        // biome-ignore lint/a11y/noStaticElementInteractions: it hears Escape from the note's text box, and a press on its blank part moves focus into that box, which keys already reach.
+        <div data-slot="sticky-note" className="flex flex-1 cursor-text flex-col" onKeyDown={leaveOnEscape} onMouseDown={focusFromBlank}>
           <RichTextEditor
             label={label}
             value={control.value}
@@ -118,6 +127,7 @@ function NoteText({ record, label }: { record: EntityRecord; label: string }) {
             placeholder={bodyField.placeholder ?? bodyField.label}
             recordId={record.id}
             capped
+            className="flex-1"
             onChange={control.onChange}
           />
         </div>
@@ -148,7 +158,7 @@ function NoteHeading({ title, options: { note } }: WidgetBodyProps<NoteOptions>)
   if (query && !query.error) return <Skeleton aria-hidden className="h-loading-line w-loading-short" />;
   return (
     <span aria-hidden className="min-w-0 truncate text-card-title">
-      {title}
+      {words.title}
     </span>
   );
 }
