@@ -191,14 +191,13 @@ test("closing the gallery on a kind's question adds nothing", async () => {
   expect(onAdd).not.toHaveBeenCalled();
 });
 
-test("a kind's question keeps the gallery's height, its X closes the gallery, and Escape goes back to the kinds", async () => {
+test("a kind's question opens in the picker window, its X closes the gallery, and Escape goes back to the kinds", async () => {
   const { onAdd, onOpenChange } = renderGallery([], [single, asking]);
-  const first = await gallery();
-  vi.spyOn(first, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ width: 600, height: 590 }));
+  await gallery();
 
   fireEvent.click(await tile(asking.words.title));
   const step = await screen.findByRole("dialog", { name: item.title });
-  expect(step.style.height).toBe("590px");
+  expect(step.querySelector("[data-slot=widget-picker]")).not.toBeNull();
   fireEvent.keyDown(step, { key: "Escape" });
   expect(await tile(single.words.title)).toBeDefined();
   expect(onOpenChange).not.toHaveBeenCalled();

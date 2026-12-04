@@ -184,8 +184,8 @@ test("a deleted view says so and offers to choose another in the Widget's settin
   expect(await within(widget).findByText(words.gone.title)).toBeDefined();
   expect(within(widget).queryByRole("link", { name: words.open(words.title) })).toBeNull();
   fireEvent.click(within(widget).getByRole("button", { name: words.chooseAnother }));
-  const menu = await screen.findByRole("dialog", { name: kinds.settings(words.title) });
-  expect(await within(menu).findByRole("listbox", { name: words.choose })).toBeDefined();
+  const picker = await screen.findByRole("dialog", { name: words.choose });
+  expect(await within(picker).findByRole("listbox", { name: words.choose })).toBeDefined();
 });
 
 test("a Widget with no view chosen opens the view choices from its own button", async () => {
@@ -193,8 +193,8 @@ test("a Widget with no view chosen opens the view choices from its own button", 
 
   const widget = await region(words.title);
   fireEvent.click(await within(widget).findByRole("button", { name: words.choose }));
-  const menu = await screen.findByRole("dialog", { name: kinds.settings(words.title) });
-  fireEvent.click(await within(await within(menu).findByRole("listbox", { name: words.choose })).findByRole("option", { name: recruiters.name }));
+  const picker = await screen.findByRole("dialog", { name: words.choose });
+  fireEvent.click(await within(await within(picker).findByRole("listbox", { name: words.choose })).findByRole("option", { name: recruiters.name }));
 
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { view: recruiters.id } } } }]));
 });
@@ -242,7 +242,7 @@ test("the view picker has a heading for every record type with views, its views 
   const menu = await screen.findByRole("dialog", { name: kinds.settings(recruiters.name) });
   fireEvent.click(await within(menu).findByRole("option", { name: recruiters.name }));
 
-  const list = await within(menu).findByRole("listbox", { name: words.choose });
+  const list = await within(await screen.findByRole("dialog", { name: words.choose })).findByRole("listbox", { name: words.choose });
   const headings = [...list.querySelectorAll("[cmdk-group-heading]")].map((heading) => heading.textContent);
   expect(headings).toEqual(entityTypes.filter((type) => type.capabilities.savedViews).map((type) => type.labels.title.many));
   expect(within(list).getByRole("option", { name: recruiters.name }).getAttribute("aria-checked")).toBe("true");
@@ -251,21 +251,6 @@ test("the view picker has a heading for every record type with views, its views 
 
   fireEvent.click(within(list).getByRole("option", { name: byKind.name }));
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { view: byKind.id } } } }]));
-});
-
-test("Back from the view picker puts the focus back on the View row that opened it", async () => {
-  await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) } });
-
-  fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
-  const menu = await screen.findByRole("dialog", { name: kinds.settings(recruiters.name) });
-  fireEvent.click(await within(menu).findByRole("option", { name: recruiters.name }));
-  await within(menu).findByRole("listbox", { name: words.choose });
-  fireEvent.click(within(menu).getByRole("button", { name: copy.common.back }));
-
-  const row = await within(menu).findByRole("option", { name: recruiters.name });
-  await waitFor(() => expect(document.activeElement).toBe(row.closest("[cmdk-list]")));
-  expect(row.getAttribute("aria-selected")).toBe("true");
-  expect(row.hasAttribute("data-sub-view-row")).toBe(true);
 });
 
 const [recruiterKind, friendKind, mentorKind] = [testId(40), testId(41), testId(42)];

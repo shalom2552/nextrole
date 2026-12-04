@@ -1,13 +1,10 @@
 import { copy, dashboardWidgetLimit, type Widget, type WidgetDraft } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useId, useRef } from "react";
-import { canHover } from "@/lib/can-hover";
-import { SheetBody } from "../components/picker/PickerSurface";
+import { useId, useRef } from "react";
 import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
-import { useBelow } from "../hooks/use-below";
-import { type AskedOption, askedOption, isPickerOption, type WidgetKind } from "./kind";
+import { askedOption, type WidgetKind } from "./kind";
 import { widgetKinds } from "./kinds";
-import { WidgetChoiceList } from "./WidgetChoiceList";
+import { WidgetPicker } from "./WidgetPicker";
 
 const words = copy.dashboard;
 
@@ -85,7 +82,7 @@ function KindTile({ kind, taken, full, onAdd, onLeave }: KindTileProps) {
     if (unavailable) return;
     if (!asked || !stack) return onAdd(kind);
     const [key, option] = asked;
-    stack.push({ title: option.title, step: true, content: <AskStep name={key} option={option} onPick={(value) => onAdd(kind, { [key]: value })} onLeave={onLeave} /> });
+    stack.push({ title: option.title, step: true, content: <WidgetPicker name={key} option={option} value={undefined} onPick={(value) => onAdd(kind, { [key]: value })} onLeave={onLeave} /> });
   }
 
   return (
@@ -113,31 +110,5 @@ function KindTile({ kind, taken, full, onAdd, onLeave }: KindTileProps) {
         {kind.words.description}
       </span>
     </button>
-  );
-}
-
-interface AskStepProps {
-  name: string;
-  option: AskedOption[1];
-  onPick: (value: unknown) => void;
-  onLeave: (to: string) => void;
-}
-
-function AskStep({ name, option, onPick, onLeave }: AskStepProps) {
-  const touch = useBelow("md");
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!touch && canHover()) root.current?.querySelector<HTMLElement>("[data-picker-search]")?.focus();
-  }, [touch]);
-  return (
-    <div ref={root} className="contents">
-      <SheetBody slot="widget-ask">
-        {isPickerOption(option) ? (
-          <option.Picker value={undefined} touch={touch} onPick={onPick} />
-        ) : (
-          <WidgetChoiceList name={name} option={option} value={undefined} touch={touch} onPick={onPick} onLeave={onLeave} />
-        )}
-      </SheetBody>
-    </div>
   );
 }

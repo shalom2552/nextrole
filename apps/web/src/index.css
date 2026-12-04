@@ -518,7 +518,7 @@
     --spacing-note-cap: calc(16lh + var(--spacing-rich-text-y));
     --spacing-note-line: 75ch;
     --spacing-note-preview: calc(3 * var(--text-body--line-height));
-    --spacing-note-picker: 26rem;
+    --spacing-widget-picker: 32rem;
     --spacing-note-body: 9rem;
     --spacing-note-picker-rows: 18rem;
 

@@ -58,11 +58,15 @@ export const isQueryOption = (option: WidgetOption): option is WidgetQueryOption
 
 export const isPickerOption = (option: WidgetOption): option is WidgetPickerOption<unknown> => "Picker" in option;
 
-export type AskedOption = [string, WidgetQueryOption<unknown> | WidgetPickerOption<unknown>];
+export type WindowOption = WidgetQueryOption<unknown> | WidgetPickerOption<unknown>;
+
+export const isWindowOption = (option: WidgetOption): option is WindowOption => isQueryOption(option) || isPickerOption(option);
+
+export type AskedOption = [string, WindowOption];
 
 export function askedOption(kind: WidgetKind): AskedOption | undefined {
   const options: Readonly<Record<string, WidgetOption>> = kind.options;
-  for (const [key, option] of Object.entries(options)) if ((isQueryOption(option) || isPickerOption(option)) && option.ask) return [key, option];
+  for (const [key, option] of Object.entries(options)) if (isWindowOption(option) && option.ask) return [key, option];
   return undefined;
 }
 

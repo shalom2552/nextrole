@@ -109,7 +109,6 @@ interface ResponsiveDialogProps {
 interface StackedView extends DialogViewContent {
   id: number;
   opener: HTMLElement[];
-  held?: number | undefined;
 }
 
 type Leaving = "back" | "out";
@@ -199,8 +198,7 @@ export function ResponsiveDialog({
         const id = nextId.current;
         nextId.current += 1;
         const opener = pressedOpener();
-        const held = view.step ? contentNode.current?.getBoundingClientRect().height : undefined;
-        const add = () => setPushed((current) => [...current, { ...view, id, opener, held }]);
+        const add = () => setPushed((current) => [...current, { ...view, id, opener }]);
         if (view.step) add();
         else turn(add);
       },
@@ -387,7 +385,6 @@ export function ResponsiveDialog({
             ref={contentRef}
             aria-describedby={describedBy}
             className={cn("flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0", wide ? "sm:max-w-dialog-wide" : "sm:max-w-dialog")}
-            style={top.held === undefined ? undefined : { height: top.held }}
             onEscapeKeyDown={escapeKeyDown}
             onInteractOutside={keepForToast}
             onOpenAutoFocus={autoFocus ? undefined : focusDialog}

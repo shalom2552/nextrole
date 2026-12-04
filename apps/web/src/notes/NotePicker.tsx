@@ -1,5 +1,5 @@
-import { copy, isDated, isDoneReminder, type NoteChoice, noteType, reminderOrder, type RichTextDoc } from "@nextrole/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { copy, isDated, isDoneReminder, type NoteChoice, noteType, reminderOrder } from "@nextrole/shared";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { CommandGroup } from "@/components/ui/command";
 import { canAdd, pickerValues, usePickerHighlight } from "../components/picker/picker-highlight";
@@ -7,8 +7,6 @@ import { cn } from "@/lib/utils";
 import { loadFailure } from "../api/query-client";
 import { inputName } from "../components/native-input";
 import { PickerChoiceItem, PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerItemLines, PickerList, PickerLoading, PickerRetry, pickerGroup, pickerNote, pickerTwoLines } from "../components/picker/PickerMenu";
-import { RichTextView } from "../components/rich-text/RichTextView";
-import { useDebounced } from "../hooks/use-debounced";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import { recordQuery, useCreateEntity } from "../entities/api";
 import { useMinuteClock } from "../hooks/use-minute-clock";
@@ -18,7 +16,6 @@ import { useNoteChoices } from "./api";
 import { ColorDot } from "../option-lists/OptionBadge";
 import { whenLine } from "./note-cards";
 import { usePaletteHex } from "../option-lists/colors";
-import { editedText } from "./EditedLine";
 import { WhenText } from "./WhenText";
 
 const words = copy.dashboard.kinds.stickyNote;
@@ -66,7 +63,7 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col md:h-note-picker">
+    <div className="flex min-h-0 flex-1 flex-col">
       <PickerCommand shouldFilter={false} value={highlighted} onValueChange={setActive} className="flex min-h-0 flex-1 flex-col gap-picker-x">
         <PickerSearch value={search} onValueChange={setSearch} name={inputName("note-picker", "search")} label={words.search} placeholder={relationWords.searchOrCreate} />
         {failure && <PickerError error={failure} fallback={words.choicesError} />}
@@ -139,7 +136,7 @@ function NoteRow({ note, hex, checked, old, touch, onSelect }: NoteRowProps) {
       <PickerItemLines
         stacked
         name={note.title}
-        detail={line ? <WhenText line={line} /> : note.preview ? note.preview : <span className="text-faint">{words.noText}</span>}
+        detail={line ? <WhenText line={line} /> : note.preview ? <span className="normal-nums">{note.preview}</span> : <span className="text-faint">{words.noText}</span>}
       />
     </PickerChoiceItem>
   );
@@ -148,35 +145,22 @@ function NoteRow({ note, hex, checked, old, touch, onSelect }: NoteRowProps) {
 const whenOf = (note: Partial<NoteChoice>, today: string, now: Date) =>
   note.reminder ? whenLine(valuesOf(note), today, now) : null;
 
-const previewPauseMs = 200;
-
 function NotePreview({ note, hex }: { note: (Pick<NoteChoice, "title" | "preview"> & Partial<NoteChoice>) | undefined; hex: string | undefined }) {
   const today = useToday();
   const now = useMinuteClock();
-  const settled = useDebounced(note?.id ?? null, previewPauseMs);
-  const read = useQuery({ ...recordQuery(noteType, settled ?? ""), enabled: settled !== null && settled === note?.id, staleTime: Number.POSITIVE_INFINITY });
-  const record = read.data && read.data.id === note?.id ? read.data : undefined;
   const line = note ? whenOf(note, today, now) : null;
-  const body = record ? ((record.values.body as RichTextDoc | null) ?? null) : undefined;
   return (
     <div aria-hidden data-slot="note-picker-preview" className="flex min-h-0 min-w-0 flex-1 flex-col gap-rows overflow-hidden rounded-card bg-surface-2 p-card">
       {note && (
         <>
-          <p className="line-clamp-2 text-section-title wrap-break-word">
+          <p dir="auto" className="line-clamp-2 text-section-title wrap-break-word">
             {hex && <ColorDot hex={hex} className="me-option-dot-gap size-option-dot align-middle" />}
             {note.title}
           </p>
           {line && <WhenText line={line} />}
-          <div className="min-h-0 flex-1 overflow-hidden wrap-break-word text-body">
-            {body === undefined ? (
-              <p className={cn("whitespace-pre-line normal-nums", note.preview ? "text-muted-foreground" : "text-faint")}>{note.preview || words.noText}</p>
-            ) : body === null ? (
-              <p className="text-faint">{words.noText}</p>
-            ) : (
-              <RichTextView value={body} />
-            )}
-          </div>
-          <p className="min-h-lh text-caption text-faint">{record && editedText(record, today)}</p>
+          <p dir="auto" className={cn("min-h-0 flex-1 overflow-hidden wrap-break-word whitespace-pre-line text-body normal-nums", note.preview ? "text-muted-foreground" : "text-faint")}>
+            {note.preview || words.noText}
+          </p>
         </>
       )}
     </div>

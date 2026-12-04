@@ -333,7 +333,7 @@ test("Choose Note lists pinned Notes first, each part newest edited first, and R
   await waitFor(() => expect(rowsIn(dialog)).toEqual([`Empty one${words.noText}`, "Salary researchBerlin pays 85K.\nRemote pays more.", expect.stringMatching(/^Weekly review/)]));
 });
 
-test("a Reminder row shows its Reminder line as its second line, a Note with no text says so; the pane reads the Note the focus settles on, once, and shows it as written with when it was last edited", async () => {
+test("a Reminder row shows its Reminder line as its second line, a Note with no text says so; the pane shows the focused Note's text at once and reads no record", async () => {
   const callBack = note(4, { title: "Call back", reminder: { at: "2026-11-20T00:00:00.000Z", timed: false } }, "2026-11-10T09:00:00.000Z");
   const equity = note(5, { title: "Equity", body: bolded("Ask about vesting") }, "2026-11-24T09:00:00.000Z");
   const api = await openDashboard([sticky(1, { note: salary.id })], [salary, weekly, empty, callBack, equity]);
@@ -343,16 +343,16 @@ test("a Reminder row shows its Reminder line as its second line, a Note with no 
   expect(within(dialog).getByRole("option", { name: /Empty one/ }).querySelector("[data-slot=note-when]")).toBeNull();
   expect(rowsIn(dialog)).toContain(`Empty one${words.noText}`);
 
-  const reads = (id: string) => api.fetch.mock.calls.filter(([url]) => url === `/api/entities/notes/${id}`).length;
+  const reads = () => api.fetch.mock.calls.filter(([url]) => typeof url === "string" && url.startsWith("/api/entities/notes/")).length;
+  const before = reads();
   const preview = dialog.querySelector<HTMLElement>("[data-slot=note-picker-preview]") as HTMLElement;
   const box = within(dialog).getByRole("combobox");
   fireEvent.keyDown(box, { key: "ArrowDown" });
   fireEvent.keyDown(box, { key: "ArrowUp" });
   fireEvent.keyDown(box, { key: "ArrowUp" });
-  await waitFor(() => expect(preview.querySelector(".rich-text strong")?.textContent).toBe("Ask about vesting"));
-  expect(reads(empty.id)).toBe(0);
-  expect(reads(equity.id)).toBe(1);
-  expect(preview.textContent).toContain(copy.records.notes.edited(""));
+  expect(preview.textContent).toBe("EquityAsk about vesting");
+  await act(async () => {});
+  expect(reads()).toBe(before);
 });
 
 test("on a phone Choose Note is rows alone, with no preview beside them", async () => {

@@ -1,21 +1,18 @@
 import { copy } from "@nextrole/shared";
-import { useNavigate } from "@tanstack/react-router";
 import { SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CommandGroup } from "@/components/ui/command";
+import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
 import { PickerChoiceItem, PickerCommand, PickerList, pickerGroup } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
-import { SubViewHeader, SubViewItem, SubViews } from "../lists/SubViews";
 import { isPickOption, isQueryOption, type WidgetBodyProps, type WidgetOption, type WidgetOptionValues, type WidgetPickOption, type WidgetQueryOption } from "./kind";
 import type { ShownWidget } from "./kinds";
-import { WidgetChoiceList } from "./WidgetChoiceList";
 
 interface WidgetOptionsMenuProps {
   shown: ShownWidget;
   parts: WidgetBodyProps;
   open: boolean;
-  start?: string | undefined;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -23,11 +20,8 @@ const itemValue = (key: string, value: unknown) => `${key}:${String(value)}`;
 
 const queryValue = (key: string) => `query:${key}`;
 
-const listStart = "[cmdk-list]";
-
-export function WidgetOptionsMenu({ shown: { kind }, parts, open, start, onOpenChange }: WidgetOptionsMenuProps) {
-  const { title, options, save } = parts;
-  const navigate = useNavigate();
+export function WidgetOptionsMenu({ shown: { kind }, parts, open, onOpenChange }: WidgetOptionsMenuProps) {
+  const { title, options, save, openMenu } = parts;
   const name = copy.dashboard.settings(title);
   const all: readonly [string, WidgetOption][] = Object.entries(kind.options);
   const picks = all.flatMap(([key, option]) => (isPickOption(option) ? [[key, option] as const] : []));
@@ -36,11 +30,6 @@ export function WidgetOptionsMenu({ shown: { kind }, parts, open, start, onOpenC
 
   function change(key: string, value: unknown) {
     void save({ [key]: value });
-  }
-
-  function leave(to: string) {
-    onOpenChange(false);
-    void navigate({ to });
   }
 
   return (
@@ -56,43 +45,22 @@ export function WidgetOptionsMenu({ shown: { kind }, parts, open, start, onOpenC
       {(touch) =>
         Menu ? (
           <Menu {...parts} save={save} touch={touch} close={() => onOpenChange(false)} />
-        ) : queries.length === 0 ? (
-          <PickLists name={name} picks={picks} options={options} touch={touch} onPick={change} />
         ) : (
-          <SubViews<string>
-            touch={touch}
-            initial={queries.some(([key]) => key === start) ? start : undefined}
-            returnTo={listStart}
-            list={(openView) => (
-              <PickLists name={name} picks={picks} options={options} touch={touch} onPick={change} first={queries[0] && queryValue(queries[0][0])}>
-                {queries.map(([key, option]) => (
-                  <QueryItem key={key} name={key} option={option} value={options[key]} touch={touch} onOpen={() => openView(key)} />
-                ))}
-              </PickLists>
-            )}
-          >
-            {(key, back) => {
-              const option = queries.find(([one]) => one === key)?.[1];
-              return (
-                option && (
-                  <>
-                    <SubViewHeader title={option.title} onBack={back} />
-                    <WidgetChoiceList
-                      name={key}
-                      option={option}
-                      value={options[key]}
-                      touch={touch}
-                      onPick={(value) => {
-                        back();
-                        change(key, value);
-                      }}
-                      onLeave={leave}
-                    />
-                  </>
-                )
-              );
-            }}
-          </SubViews>
+          <PickLists name={name} picks={picks} options={options} touch={touch} onPick={change} first={queries[0] && queryValue(queries[0][0])}>
+            {queries.map(([key, option]) => (
+              <QueryItem
+                key={key}
+                name={key}
+                option={option}
+                value={options[key]}
+                touch={touch}
+                onOpen={() => {
+                  onOpenChange(false);
+                  openMenu(key);
+                }}
+              />
+            ))}
+          </PickLists>
         )
       }
     </PickerSurface>
@@ -110,9 +78,18 @@ interface QueryItemProps {
 function QueryItem({ name, option, value, touch, onOpen }: QueryItemProps) {
   const query = option.useChoices();
   const chosen = query.data?.flatMap((group) => group.choices).find((choice) => choice.value === value);
+  const ChoiceIcon = chosen?.icon;
   return (
     <CommandGroup heading={option.label} className={pickerGroup}>
-      <SubViewItem id={queryValue(name)} label={chosen?.label ?? option.title} faint={!chosen} keywords={[option.label]} touch={touch} onOpen={onOpen} />
+      <PickerChoiceItem
+        value={queryValue(name)}
+        keywords={[option.label]}
+        lead={ChoiceIcon && <ChoiceIcon aria-hidden className="size-icon opacity-menu-icon" />}
+        touch={touch}
+        onSelect={onOpen}
+      >
+        <span className={cn("min-w-0 flex-1 truncate", !chosen && "text-faint")}>{chosen?.label ?? option.title}</span>
+      </PickerChoiceItem>
     </CommandGroup>
   );
 }

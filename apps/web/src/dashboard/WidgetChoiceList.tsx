@@ -24,6 +24,7 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
   const groups = query.data ?? [];
   const current = groups.find((group) => group.choices.some((choice) => choice.value === value));
   const item = pickerItem(touch);
+  const iconSlot = groups.some((group) => group.choices.some((choice) => choice.icon));
 
   return (
     <PickerCommand filter={matchesName} defaultValue={current && itemValue(current, value)}>
@@ -48,7 +49,7 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
                   value={itemValue(group, choice.value)}
                   keywords={[choice.label, group.heading]}
                   checked={choice.value === value}
-                  lead={ChoiceIcon && <ChoiceIcon aria-hidden className="size-icon opacity-menu-icon" />}
+                  lead={ChoiceIcon ? <ChoiceIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" /> : iconSlot && <span aria-hidden className="size-icon shrink-0" />}
                   name={choice.label}
                   touch={touch}
                   onSelect={() => onPick(choice.value)}

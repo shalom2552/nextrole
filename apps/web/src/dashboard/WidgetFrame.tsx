@@ -1,14 +1,14 @@
 import { copy } from "@nextrole/shared";
+import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
-import { SheetBody } from "../components/picker/PickerSurface";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
-import { useBelow } from "../hooks/use-below";
 import { useOptionsSave } from "./api";
-import { isPickerOption, isPickOption, isQueryOption, readOptions, savingChanges, type WidgetBodyProps, type WidgetOption, type WidgetPickerOption } from "./kind";
+import { isPickOption, isQueryOption, isWindowOption, readOptions, savingChanges, type WidgetBodyProps, type WidgetOption, type WindowOption } from "./kind";
 import type { ShownWidget } from "./kinds";
 import { widgetText } from "./use-edit-then-focus";
 import { WidgetOptionsMenu } from "./WidgetOptionsMenu";
+import { WidgetPicker } from "./WidgetPicker";
 
 interface WidgetFrameProps {
   shown: ShownWidget;
@@ -22,11 +22,6 @@ const noTint = () => undefined;
 
 const noIcon = () => undefined;
 
-interface MenuState {
-  open: boolean;
-  start?: string;
-}
-
 export function WidgetFrame({ shown, editing = false, controls, grip, body = true }: WidgetFrameProps) {
   const { widget, kind, title } = shown;
   const options = readOptions(kind, widget.options);
@@ -35,19 +30,19 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
   const useIcon = kind.useIcon ?? noIcon;
   const icon = useIcon(options) ?? kind.icon;
   const save = savingChanges(widget.options, options, useOptionsSave(widget.id, copy.dashboard.editError));
-  const [menu, setMenu] = useState<MenuState>({ open: false });
+  const [menu, setMenu] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
   const all: Readonly<Record<string, WidgetOption>> = kind.options;
   const configurable = kind.Menu !== undefined || Object.values(all).some((option) => isPickOption(option) || isQueryOption(option));
   const openMenu = (start?: string) => {
     const option = start === undefined ? undefined : all[start];
-    if (option && isPickerOption(option)) setPicking(start ?? null);
-    else setMenu({ open: configurable, start });
+    if (option && isWindowOption(option)) setPicking(start ?? null);
+    else setMenu(configurable);
   };
   const parts: WidgetBodyProps = { widgetId: widget.id, title, options, save, openMenu };
   const { Body, Heading, Action } = kind;
-  const gear = configurable && <WidgetOptionsMenu shown={shown} parts={parts} open={menu.open} start={menu.start} onOpenChange={(open) => setMenu({ open })} />;
-  const pickers = Object.entries(all).flatMap(([key, option]) => (isPickerOption(option) ? [[key, option] as const] : []));
+  const gear = configurable && <WidgetOptionsMenu shown={shown} parts={parts} open={menu} onOpenChange={setMenu} />;
+  const pickers = Object.entries(all).flatMap(([key, option]) => (isWindowOption(option) ? [[key, option] as const] : []));
 
   return (
     <>
@@ -95,7 +90,7 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
 interface PickerDialogProps {
   widgetId: string;
   name: string;
-  option: WidgetPickerOption<unknown>;
+  option: WindowOption;
   value: unknown;
   save: WidgetBodyProps["save"];
   open: boolean;
@@ -103,9 +98,8 @@ interface PickerDialogProps {
 }
 
 function PickerDialog({ widgetId, name, option, value, save, open, onOpenChange }: PickerDialogProps) {
-  const touch = useBelow("md");
+  const navigate = useNavigate();
   const picked = useRef<{ value: unknown; made: boolean } | null>(null);
-  const { Picker } = option;
 
   function afterClose() {
     const pick = picked.current;
@@ -118,16 +112,19 @@ function PickerDialog({ widgetId, name, option, value, save, open, onOpenChange 
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={option.title} wide afterClose={afterClose}>
-      <SheetBody slot="widget-picker">
-        <Picker
-          value={value}
-          touch={touch}
-          onPick={(next, made = false) => {
-            picked.current = { value: next, made };
-            onOpenChange(false);
-          }}
-        />
-      </SheetBody>
+      <WidgetPicker
+        name={name}
+        option={option}
+        value={value}
+        onPick={(next, made = false) => {
+          picked.current = { value: next, made };
+          onOpenChange(false);
+        }}
+        onLeave={(to) => {
+          onOpenChange(false);
+          void navigate({ to });
+        }}
+      />
     </ResponsiveDialog>
   );
 }
