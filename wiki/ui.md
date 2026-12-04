@@ -65,7 +65,7 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`. A date that is read: `readDate`. Loading: `LoadingBlock`, `SkeletonLines`. Empty: `ListEmpty`, `RecordSectionEmpty`.
 - A list screen's search row and New: `ToolbarShell`. A heading that folds: `FoldButton`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
-- Dashboard Widgets: a kind file in `dashboard/kinds/`, framed by `WidgetFrame` (development.md "Dashboard"). Built once, by its issue: generic link display (#28), Calendar component (#29).
+- Dashboard Widgets: a kind file in `dashboard/kinds/`, framed by `WidgetFrame`. Built once, by its issue: generic link display (#28), Calendar component (#29).
 
 ## Self-check
 

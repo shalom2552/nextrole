@@ -14,6 +14,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - `PickerSurface` keeps a popover below its trigger while there is room: Radix flips it over what it picks for.
 - A `PickerSurface` popover lets the click that closes it also act on what it hit: swallowing it made the next menu need a second click. (user)
 - Radix modals set `pointer-events: none` on `body`: a toast over a sheet needs `pointer-events-auto`.
+- Sonner's `visibleToasts` only hides older toasts, whose timers keep running, so one shows again when the front one closes: `showToast` dismisses the last toast first.
 - Radix closes on Escape from a `document` capture listener, so `SubViews` goes back a view from a `window` one.
 - A `SubViews` sheet shows its list again while it closes (history unwinds through `useBackCloses`), so a quick second tap picks a list item: `DayMenu` takes the first pick only.
 - Dashboard edit mode's Escape listens in `window` capture, before Radix, so it still sees an open menu and leaves it alone (`useEscapeLeaves`).
@@ -21,6 +22,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Radix Tabs switches on mousedown, which fights pressing the current tab for its menu: view tabs are hand-built.
 - `SegmentedControl` chooses on arrow keys, so `DateFilter` moves focus to its box only after a pointer pick, or the next arrow leaves the group.
 - cmdk's default filter also matches each row's value, a record id: rows match on their name (`matchesName`).
+- cmdk: `forceMount` on a `CommandGroup` also force-shows every item in it, so search stops filtering them: force-mount single items, or a group of its own.
 - Search hits arrive after the text changes, and cmdk selects the first enabled row on a change and on mount, even a gone one: pickers control it with `usePickerHighlight`, and a row it must never take is `disabled` (`HitRow` `old`).
 - A `@tiptap/suggestion` list mounts at the end of `body` and jumps the page: start it fixed and hidden (`MentionList`).
 - dnd-kit moves a dragged item on both axes whatever the strategy: `verticalOnly` (`SortableRows`).
@@ -39,9 +41,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - A color input's `onChange` fires per picker move and only native `change` is final; a date or time box fires `change` per typed segment, so `usePicks` (`controls.tsx`) also wants no key press.
 - `onWheel` is passive, so `preventDefault` there does nothing: add the listener by hand (`useSidewaysWheel`).
 - Log buttons use `aria-disabled` and a ref guard: `disabled` drops focus, and state is too late for a double tap; Playwright's `click()` waits it out, so use `touchscreen.tap` or `mouse`.
-- Dom test files share modules (`isolate: false`), so a file's first app mount is slow: `EntityKanban.test.tsx` warms up in `beforeAll`. They share `window` too: `test-setup.ts` resets the address and `scrollY` after each test.
 - `isPlanned` also needs `occurredAt` over 60 s after `createdAt`, so a log stamped now never reads planned on a slow clock.
-- A test whose fixtures sit hours before now and that checks "today" fails after local midnight: pin the clock.
 - Sidebar open state stays inside `SidebarProvider`: state held in `AppShell` re-renders the routed page on every change and stalls the animation.
 - `sidebarCollapsed` in localStorage is written only on a user toggle: a write on mount breaks tests that count stored entries, and would save the forced rail.
 

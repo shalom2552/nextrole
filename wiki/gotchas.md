@@ -2,23 +2,7 @@
 
 _Cap: 60 lines._
 
-Traps in the api, the database, shared code and tooling, and why code there that looks needless stays.
-
-## Tooling
-
-- A tsconfig `paths` entry for an installed package fails in the dev server: use `resolve.alias` in `apps/web/vite.config.ts`.
-- A new `@tiptap/*` package must pin `@tiptap/core`'s exact version, or it nests a second core.
-- The speed harness runs its api without `--use-aliases` and its web on own volumes, or it takes over the dev web (`perf.sh`).
-- The scroll probe swipes the descendant with most room to scroll, so a Widget's inner scroller can win: a page scroll must ask for the page (`wholePage`, `scripts/perf/web.mjs`).
-- The speed seed ends with `VACUUM ANALYZE`: without planner statistics, timings are quietly wrong.
-- The harness's `reset` ages journal timestamps by a minute, so undo and expiry behave on the first measured write.
-- Vite's watcher in `web-dev` twice missed an edit made by `sed -i` or a script: `touch` the file to reload (as of 2026-11-29).
-- `vi.useFakeTimers()` fakes `setInterval` too, which can stop jsdom's `requestAnimationFrame` for later files in the worker (`isolate: false`): pass `toFake` with only what the code uses.
-
-## Api tests
-
-- A run drops its test databases together at its end: `DROP DATABASE` forces a checkpoint, and per-file drops serialized files.
-- `createSchemaTables` imports `drizzle-kit/api` lazily: the import takes over a second.
+Traps in the api, the database and shared code, and why code there that looks needless stays. Tests: [gotchas-tests](gotchas-tests.md). Docker, Vite and scripts: [gotchas-tooling](gotchas-tooling.md).
 
 ## Database
 
@@ -34,13 +18,23 @@ Traps in the api, the database, shared code and tooling, and why code there that
 - An option move sees only plain unique column sets: a partial or expression unique index breaks it (`uniqueKeys`).
 - `notification_states` rows outlive their Notification for a while (`keptForMs` in `apps/api/src/notifications/store.ts`): one can stop deriving briefly and return with the same cause.
 - State is keyed by the draft's full `key`, so renaming a kind's key prefix shows its read and dismissed ones afresh; old rows go after `keptForMs`.
+- Drizzle prints a column bare in a `sql` select field of a one-table select, so a correlated subquery binds by name luck: write table-qualified identifiers (`qualified`, `apps/api/src/entities/table.ts`).
+- Postgres journals a cascade's parent row before the rows its foreign keys delete, so undo orders by foreign key rank, not journal order (`writeRows`). A foreign key cycle throws at startup.
+- A write to a journaled table outside `journal.record` fails (`NR002`): a system write nobody should undo uses `withoutJournal`.
+- In psql, `SET nextrole.unjournaled = on` allows a hand edit; a row edited that way can no longer be undone (409).
+- `updated_at` is set by Drizzle (`baseColumns()`), not by a trigger, so a raw SQL edit leaves it stale.
+- A `starterFields` key is its install marker (`installed_starter_fields`): reuse or change one and a field the user deleted comes back.
+- Never remove a node or mark from `richTextExtensions`: stored documents that use it stop parsing.
 
 ## Locks
 
+- Every write locks in one order: field definitions, the user list row, Colors, options, the records its relation values name, its own row, its links. Out of order is a deadlock (503).
+- Several rows of one table lock in id order: `ORDER BY id` on a locking read, `inIdOrder` in a statement that updates or deletes several.
+- Record tables lock in `recordLockOrder` (`apps/api/src/entities/registration.ts`); undo and redo sort by `lockOrder`. Proof: the `whileHeld` races in `interactions.test.ts`.
 - Rows sorted in JS for locking must use Postgres's uuid order, plain code units: `localeCompare` deadlocks (`compareKeys`).
 - `bulkLimit` is sized so a bulk request ends before the web's request timeout.
 
-## Lists (shared)
+## Shared code
 
 - Editors write only what `readsAsFilter` accepts: `readListSetting` drops a refused filter silently.
 - `resolveFilterDay` uses `setUTCFullYear`: `Date.UTC` maps years 0 to 99 to the 1900s.
@@ -49,3 +43,6 @@ Traps in the api, the database, shared code and tooling, and why code there that
 - `lists/fields.ts` importing an entity file is a Biome import cycle: leaf constants such as `updatedKey` live in `lists/keys.ts`.
 - The search text cache is keyed by `context.options` and fields too, since option names live outside the record (`haystacks`).
 - Rich-text search text comes from walking the stored JSON: a ProseMirror node per record is too slow (`docText`).
+- `packages/shared` type-checks with the `DOM` lib for globals both runtimes have (`URL`), so `document` and `window` compile there and crash the api.
+- Currency codes are the fixed `currencyCodes`, not `Intl.supportedValuesOf`, which differs between runtimes.
+- A writer that skips the generic entity routes must call `withImplied`, or a Note's Reminder is written with no State.

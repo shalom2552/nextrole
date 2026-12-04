@@ -2,7 +2,7 @@
 
 _Cap: 80 lines._
 
-How every string a user sees or hears reads. Where strings live: docs/agents/development.md "Text". Banned words and marks: `catalogStyle` in `copy/hard-coded-copy.test.ts`.
+How every string a user sees or hears reads. Strings live in `packages/shared/src/copy/`, read as `copy`. Banned words and marks: `catalogStyle` in `copy/hard-coded-copy.test.ts`.
 
 ## Voice
 

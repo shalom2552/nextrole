@@ -2,7 +2,7 @@
 
 _Cap: 150 lines. List them: `grep -n '^## D' decisions.md`._
 
-What is in force and why. How it is built: the code and docs/agents/development.md.
+What is in force and why. How it is built: the code.
 Notifications and the Dashboard (D82 to D86, D89) are on [decisions-dashboard](decisions-dashboard.md). Numbers run across both pages: a new one is the highest of both plus one.
 
 ## D1 Application is the hub; there is no Role entity

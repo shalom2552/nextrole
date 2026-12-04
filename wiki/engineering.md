@@ -2,7 +2,7 @@
 
 _Cap: 80 lines._
 
-How all code here is built. How each code area works: docs/agents/development.md.
+How all code here is built. How to run and check it: docs/agents/development.md.
 
 ## Quality
 

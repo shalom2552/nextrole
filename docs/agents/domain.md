@@ -1,21 +1,7 @@
-# Domain Docs
+# Domain docs
 
-How the engineering skills consume this repo's domain docs. They live in the wiki, not at the repo root.
+Terms and decisions live in the wiki, per `wiki/rules.md`, in place of `GLOSSARY.md` and `docs/adr/`.
 
-## Before exploring, read these
-
-- `wiki/glossary.md`: domain terms, with terms to avoid.
-- `wiki/decisions.md` and `wiki/decisions-dashboard.md` (Notifications and the Dashboard): the decision log (works as ADRs). List headings with `grep -n '^## D' wiki/decisions*.md`, read the ones touching your area.
-- `docs/vision.md`: product direction, phases, open questions.
-
-Do not create `GLOSSARY.md` or `docs/adr/`: terms and decisions live in the wiki, per `wiki/rules.md`.
-
-## Use the glossary's vocabulary
-
-Name domain concepts (issue titles, proposals, test names) with glossary terms. Don't use the listed "Avoid" synonyms.
-
-## Flag decision conflicts
-
-If output contradicts a decision, say so explicitly:
-
-> _Contradicts D3 (Stages map to a fixed Stage category), but worth reopening because..._
+- Terms: `wiki/glossary.md`. Name domain concepts (issue titles, proposals, test names) with its terms, never its "Avoid" synonyms.
+- Decisions: `wiki/decisions.md` and `wiki/decisions-dashboard.md`, which work as ADRs. List them with `grep -n '^## D' wiki/decisions*.md` and read the ones touching your area.
+- Output that contradicts a decision says so: _Contradicts D3 (Stages map to a fixed Stage category), but worth reopening because..._
