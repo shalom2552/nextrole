@@ -44,7 +44,7 @@ export function SegmentedScroller({ ref, over, current, children }: SegmentedScr
       ref={ref}
       data-more={more}
       onScroll={measure}
-      className="edge-fade relative -my-segment flex min-w-0 scroll-px-scroll-fade items-center overflow-x-auto overflow-y-hidden overscroll-x-contain py-segment [scrollbar-width:none] max-md:-my-[calc(var(--spacing-segment)+var(--spacing-hairline))] max-md:py-[calc(var(--spacing-segment)+var(--spacing-hairline))]"
+      className="edge-fade relative -my-segment flex min-w-0 scroll-px-scroll-fade items-center overflow-x-auto overflow-y-hidden overscroll-x-contain py-segment [scrollbar-width:none] pointer-coarse:-my-[calc((var(--spacing-button-hit)-var(--spacing-segment-choice))/2)] pointer-coarse:py-[calc((var(--spacing-button-hit)-var(--spacing-segment-choice))/2)]"
     >
       {children}
     </div>

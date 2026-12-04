@@ -570,6 +570,7 @@
     @media (pointer: coarse) {
         --spacing-swatch-cell: var(--spacing-button-hit);
         --spacing-swatch-cell-gap: 0;
+        --spacing-kanban-head: var(--spacing-button-hit);
         --spacing-fact-row-gap: calc((var(--spacing-button-hit) - var(--spacing-choice)) / 2 + var(--spacing-buttons));
     }
 }
@@ -844,6 +845,13 @@
 }
 [data-slot="line-input"]:not([data-slot="inline-field"] *) {
     --line-box: var(--spacing-control);
+}
+@media (pointer: coarse) {
+    [data-slot="line-input"]:not([data-slot="inline-field"] *, [data-slot="contact-input"] > *) {
+        position: relative;
+        --line-box: var(--spacing-button-hit);
+        margin-block: calc((var(--spacing-control) - var(--spacing-button-hit)) / 2);
+    }
 }
 [data-slot="textarea"]:not([data-slot="inline-field"] *) {
     min-height: var(--spacing-textarea);
@@ -1438,6 +1446,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     }
     [data-slot="line-input"][data-widget-title] {
         --line-box: calc(var(--spacing-card-header) - 2 * var(--spacing-hairline));
+        margin-block: 0;
     }
 }
 
@@ -1620,9 +1629,11 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     }
 }
 @media (pointer: coarse) {
-    :is([data-slot="option-row"], [data-slot="option-add"]) [data-slot="inline-field"] [data-slot="line-input"] {
+    :is([data-slot="option-row"], [data-slot="option-add"], [data-slot="sheet-name"]) [data-slot="inline-field"] [data-slot="line-input"] {
+        position: relative;
         height: auto;
         min-height: var(--spacing-button-hit);
+        max-height: calc(2lh + var(--spacing-button-hit));
         padding-block: calc((var(--spacing-button-hit) - 1lh) / 2 - var(--spacing-hairline));
         margin-block: calc((var(--spacing-choice) - var(--spacing-button-hit)) / 2);
     }
@@ -1872,7 +1883,7 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
     }
 }
 @layer components {
-    :is(:is(button, a)[data-variant]:not([data-slot="input-group"] *), [data-slot="page-nav-link"]) {
+    :is(:is(button, a)[data-variant]:not([data-slot="input-group"] *), [data-slot="page-nav-link"], [data-slot="relation-chip"] > a) {
         @media (pointer: coarse) {
             position: relative;
         }
@@ -1881,7 +1892,8 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
 :is(
         :is(button, a)[data-variant]:not([data-slot="input-group"] *, [data-slot="contact-input"] > *, [data-hit-area="none"]),
         [data-slot="page-nav-link"],
-        [data-slot="segmented-choice"]
+        [data-slot="segmented-choice"],
+        [data-slot="relation-chip"] > a
     )::after {
     @media (pointer: coarse) {
         content: "";
