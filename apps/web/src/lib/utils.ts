@@ -275,8 +275,6 @@ export const spacingTokens = [
   "toast-top",
   "toast-x",
   "toast-y",
-  "toast-tail",
-  "toast-tail-undo",
   "bulk-bar-x",
   "bulk-bar-y",
   "bulk-bar",

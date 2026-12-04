@@ -67,9 +67,8 @@ describe("Follow-Up due", () => {
       title: followUpDue.title("Meridian Insurance"),
       detail: `${followUpDue.overdue(1)}${copy.common.separator}Ask about the offer`,
       kind: followUpDue.kind,
-      dismissed: followUpDue.dismissed("Meridian Insurance"),
+      dismissed: copy.app.notifications.dismissed,
     });
-    expect(words?.dismissed).toBe("Follow-up for “Meridian Insurance” dismissed");
     expect(notificationWords(one(facts([{ ...due, followUp: null }])), { today: "2026-11-22" })?.detail).toBe(followUpDue.dueToday);
   });
 });
@@ -103,7 +102,7 @@ describe("a reply owed", () => {
       title: copy.app.notifications.reply.title(["Mia Schröder"]),
       detail: "Message from Mia Schröder",
       kind: copy.app.notifications.reply.kind,
-      dismissed: copy.app.notifications.reply.dismissed(["Mia Schröder"]),
+      dismissed: copy.app.notifications.dismissed,
     });
   });
 
@@ -136,7 +135,7 @@ describe("a Quiet thread", () => {
       title: copy.app.notifications.quiet.title(["Mia Schröder"]),
       detail: copy.app.notifications.quiet.detail(22),
       kind: copy.app.notifications.quiet.kind,
-      dismissed: copy.app.notifications.quiet.dismissed(["Mia Schröder"]),
+      dismissed: copy.app.notifications.dismissed,
     });
   });
 

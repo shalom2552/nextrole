@@ -456,8 +456,6 @@
     --spacing-toast-top: calc(0.75rem + var(--spacing-safe-top));
     --spacing-toast-x: 0.875rem;
     --spacing-toast-y: 0.5625rem;
-    --spacing-toast-tail: 7.5rem;
-    --spacing-toast-tail-undo: 10.5rem;
     --spacing-bulk-bar-x: 0.375rem;
     --spacing-bulk-bar-y: 0.375rem;
     --spacing-bulk-bar: calc(var(--spacing-control) + 2 * var(--spacing-bulk-bar-y));
@@ -804,20 +802,15 @@
 }
 
 @variant max-md {
-    [data-slot="toast-name"] {
-        display: inline-block;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+    [data-slot="toast-quote"]:not([data-end]) {
+        display: inline-flex;
+        max-width: 100%;
         vertical-align: top;
-        max-width: calc(100vw - 2 * var(--spacing-edge) - 2 * var(--spacing-toast-x) - var(--spacing-toast-tail));
-    }
-    [data-sonner-toast]:has(button) {
-        --spacing-toast-tail: var(--spacing-toast-tail-undo);
-    }
-    [data-slot="toast-name"][data-end] {
-        display: inline;
-        white-space: normal;
+        & > [data-slot="toast-name"] {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
     }
 }
 

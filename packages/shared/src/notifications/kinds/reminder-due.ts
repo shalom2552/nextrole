@@ -26,7 +26,7 @@ export const reminderDueKind = defineNotificationKind({
     title: facts.title,
     detail: [dueWords(at, today), repeatWords(facts.repeat, facts.days)].filter(Boolean).join(copy.common.separator),
     kind: words.kind,
-    dismissed: words.dismissed(facts.title),
+    dismissed: copy.app.notifications.dismissed,
   }),
   dayOnly: ({ facts }) => !facts.timed,
   opens: opensRecord,

@@ -34,7 +34,7 @@ export const digestKind = defineNotificationKind({
       .flatMap(([kind, counted]) => (facts.counts[kind] ? [counted(facts.counts[kind])] : []))
       .join(copy.common.separator),
     kind: words.kind,
-    dismissed: words.dismissed,
+    dismissed: copy.app.notifications.dismissed,
   }),
   opens: () => ({ to: "/" }),
 });

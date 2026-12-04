@@ -66,23 +66,24 @@ function ToastLabel({ label, fit = true }: { label: string; fit?: boolean }) {
       <span className="sr-only">{label}</span>
       <span ref={text} aria-hidden>
         {parts.map((part, index) => {
-          const end = /^\.?$/.test(parts[index + 1] ?? "");
-          return index % 2 === 1 ? (
+          if (index % 2 === 0) return index > 0 && !endsLabel(part) ? part.replace(firstWord, "") : part;
+          const end = endsLabel(parts[index + 1]);
+          return (
             // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed string, never reordered.
-            <span key={index} className={end ? undefined : "whitespace-nowrap"}>
-              “
-              <span data-slot="toast-name" data-end={end || undefined}>
-                {part.slice(1, -1)}
-              </span>
-              ”
+            <span key={index} data-slot="toast-quote" data-end={end || undefined} className={end ? undefined : "whitespace-nowrap"}>
+              “<span data-slot="toast-name">{part.slice(1, -1)}</span>”{end ? null : parts[index + 1]?.match(firstWord)?.[0]}
             </span>
-          ) : (
-            part
           );
         })}
       </span>
     </>
   );
+}
+
+const firstWord = /^\s*\S+/;
+
+function endsLabel(part: string | undefined) {
+  return /^\.?$/.test(part ?? "");
 }
 
 export function showErrorToast(error: unknown, failed: string) {

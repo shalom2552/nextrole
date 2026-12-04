@@ -362,7 +362,7 @@ test("Dismiss takes the row out at once with Undo, and Undo brings it back as re
   expect(stateWrites().at(-1)).not.toHaveProperty("read");
   expect(within(panel).getByRole("radio", { name: words.all(2) })).toBeDefined();
   expect(document.activeElement).toBe(within(panel).getByRole("link", { name: named(words.followUpDue.title("Amit Levi")) }));
-  const toast = await screen.findByText(words.followUpDue.dismissed("Lena Hartmann"));
+  const toast = await screen.findByText(words.dismissed);
 
   fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
 
@@ -465,7 +465,7 @@ test("a failed change keeps the list as the server has it and says what failed",
 
   expect(await screen.findByText(named(words.dismissError))).toBeDefined();
   expect(within(panel).getByText(lena)).toBeDefined();
-  expect(screen.queryByText(words.followUpDue.dismissed("Lena Hartmann"))).toBeNull();
+  expect(screen.queryByText(words.dismissed)).toBeNull();
   expect(screen.getByRole("button", { name: words.named(1) })).toBeDefined();
 });
 
@@ -475,7 +475,7 @@ test("an Undo the server could not carry out says so", async () => {
   const lena = words.followUpDue.title("Lena Hartmann");
   await within(panel).findByText(lena);
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
-  const toast = await screen.findByText(words.followUpDue.dismissed("Lena Hartmann"));
+  const toast = await screen.findByText(words.dismissed);
   const served = globalThis.fetch;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (url !== "/api/notifications/state") return served(url, init);
@@ -507,7 +507,7 @@ test("a dismiss the server skipped keeps its row and says nothing was dismissed"
   await waitFor(() => expect(posted).toBe(1));
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(within(panel).getByText(lena)).toBeDefined();
-  expect(screen.queryByText(words.followUpDue.dismissed("Lena Hartmann"))).toBeNull();
+  expect(screen.queryByText(words.dismissed)).toBeNull();
 });
 
 test("the Unread tab reads unread ones again after a change, and a row read there leaves at once", async () => {
@@ -542,7 +542,7 @@ test("a status by the bell says the unread count when a Notification arrives, no
   fireEvent.click(await within(rowOf(panel, lena)).findByRole("button", { name: words.markUnread }));
   await screen.findByRole("button", { name: words.named(1) });
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
-  const toast = await screen.findByText(words.followUpDue.dismissed("Lena Hartmann"));
+  const toast = await screen.findByText(words.dismissed);
   fireEvent.click(within(toast.closest("[data-sonner-toast]") as HTMLElement).getByRole("button", { name: copy.app.undo.button }));
   await screen.findByRole("button", { name: words.named(1) });
   expect(said()).toBe("");
@@ -753,7 +753,7 @@ test("a dismiss the server skipped on the Unread tab, of a row the All list does
   fireEvent.click(within(rowOf(panel, amit)).getByRole("button", { name: words.dismiss }));
 
   await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(screen.queryByText(words.followUpDue.dismissed("Amit Levi"))).toBeNull();
+  expect(screen.queryByText(words.dismissed)).toBeNull();
 });
 
 test("Mark All Read offers Undo, which marks unread again only the ones it marked, outside Ctrl+Z's history", async () => {
@@ -784,14 +784,14 @@ test("Ctrl+Z while a dismiss's Undo toast shows runs that Undo and nothing else,
   const lena = words.followUpDue.title("Lena Hartmann");
   await within(panel).findByText(lena);
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.dismiss }));
-  await screen.findByText(words.followUpDue.dismissed("Lena Hartmann"));
+  await screen.findByText(words.dismissed);
 
   fireEvent.keyDown(panel, { key: "z", ctrlKey: true });
 
   expect(await within(panel).findByText(lena)).toBeDefined();
   expect(stateWrites().at(-1)).toMatchObject({ dismissed: false });
   expect(undone()).toBe(0);
-  await waitFor(() => expect(screen.queryByText(words.followUpDue.dismissed("Lena Hartmann"))).toBeNull());
+  await waitFor(() => expect(screen.queryByText(words.dismissed)).toBeNull());
 
   fireEvent.keyDown(panel, { key: "z", ctrlKey: true });
 

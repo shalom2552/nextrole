@@ -58,7 +58,7 @@ describe("a planned Interaction", () => {
       title: "Call with Lena Hartmann",
       detail: words.startsAt(formatTime("2026-11-23T14:00:00.000Z")),
       kind: words.kind,
-      dismissed: words.dismissed("Call with Lena Hartmann"),
+      dismissed: copy.app.notifications.dismissed,
     });
     expect(notificationWords(today as DerivedNotification, { today: "2026-11-22" })?.detail).toBe(words.startsTomorrow(formatTime("2026-11-23T14:00:00.000Z")));
   });

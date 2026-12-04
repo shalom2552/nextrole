@@ -258,6 +258,7 @@ export const app = {
     dismiss: "Dismiss",
     markAllRead: "Mark All Read",
     dismissAll: "Dismiss All",
+    dismissed: "Notification dismissed",
     dismissedAll: (n: number) => `${count(n, notifications)} dismissed`,
     markedAllRead: (n: number) => `${count(n, notifications)} marked as read`,
     notRestored: (n: number) => `Couldn’t restore ${count(n, notifications)}.`,
@@ -274,22 +275,18 @@ export const app = {
       dueTodayAt: (time: string) => `${dueToday}, ${time}`,
       overdue: (days: number) => `${formatDays(days)} overdue`,
       kind: followUp.title.one,
-      dismissed: (name: string) => `${capitalized(followUp.sentence.one)} for ${quote(name)} dismissed`,
     },
     reminderDue: {
       kind: reminder.title.one,
-      dismissed: (title: string) => `${reminder.title.one} ${quote(title)} dismissed`,
     },
     reply: {
       title: (names: readonly string[]) => `Reply to ${list(names, "and")}`,
       kind: "Reply",
-      dismissed: (names: readonly string[]) => `Reply owed to ${quote(list(names, "and"))} dismissed`,
     },
     quiet: {
       title: (names: readonly string[]) => `${list(names, "and")} Went ${quiet.title}`,
       detail: (days: number) => `No reply in ${formatDays(days)}`,
       kind: quiet.title,
-      dismissed: (names: readonly string[]) => `${capitalized(quiet.sentence)} ${thread.sentence.one} with ${quote(list(names, "and"))} dismissed`,
     },
     planned: {
       startsAt: (time: string) => `Starts at ${time}`,
@@ -297,7 +294,6 @@ export const app = {
       happened: (name: string) => `Did the ${name} Happen?`,
       plannedFor: (day: string, time: string) => `Planned for ${day} at ${time}`,
       kind: "Planned",
-      dismissed: (name: string) => `Planned ${interaction.sentence.one} ${quote(name)} dismissed`,
       markedHappened: (name: string) => `${capitalized(interaction.sentence.one)} ${quote(name)} marked as happened`,
     },
     digest: {
@@ -311,7 +307,6 @@ export const app = {
         plannedPassed: (n: number) => `${n} to confirm`,
       },
       kind: "Digest",
-      dismissed: "Today’s digest dismissed",
     },
   },
 } as const;

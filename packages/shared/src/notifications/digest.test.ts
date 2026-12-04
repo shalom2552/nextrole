@@ -84,7 +84,7 @@ describe("the daily digest", () => {
       title: words.title,
       detail: [words.counts.reply(2), words.counts.followUpDue(1)].join(separator),
       kind: words.kind,
-      dismissed: words.dismissed,
+      dismissed: copy.app.notifications.dismissed,
     });
     expect(notificationOpens(digest)).toEqual({ to: "/" });
   });

@@ -55,9 +55,8 @@ describe("a Note's reminder", () => {
       title: "Update CV",
       detail: due.dueToday,
       kind: words.kind,
-      dismissed: words.dismissed("Update CV"),
+      dismissed: copy.app.notifications.dismissed,
     });
-    expect(words.dismissed("Update CV")).toBe("Reminder “Update CV” dismissed");
     expect(notificationWords(overdue as DerivedNotification, { today: "2026-11-23" })?.detail).toBe(due.overdue(3));
   });
 

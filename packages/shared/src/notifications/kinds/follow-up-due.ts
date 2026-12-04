@@ -32,7 +32,7 @@ export const followUpDueKind = defineNotificationKind({
       title: words.title(facts.name),
       detail: facts.note ? `${due}${copy.common.separator}${facts.note}` : due,
       kind: words.kind,
-      dismissed: words.dismissed(facts.name),
+      dismissed: copy.app.notifications.dismissed,
     };
   },
   dayOnly: ({ facts }) => !facts.timed,

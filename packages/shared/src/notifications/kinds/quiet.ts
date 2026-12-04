@@ -27,7 +27,7 @@ export const quietKind = defineNotificationKind({
     title: words.title(facts.names),
     detail: words.detail(daysSince(facts.since, today)),
     kind: words.kind,
-    dismissed: words.dismissed(facts.names),
+    dismissed: copy.app.notifications.dismissed,
   }),
   opens: opensRecord,
 });
