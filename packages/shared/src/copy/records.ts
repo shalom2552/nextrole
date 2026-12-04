@@ -84,6 +84,20 @@ export const records = {
     mark: "Archived",
     near: { today: "today", yesterday: "yesterday", tomorrow: "tomorrow" },
     banner: (when: string) => `Archived ${when}. Hidden from lists and the ${terms.dashboard.title}.`,
+    on: (when: string) => `Archived ${when}`,
+  },
+
+  archive: {
+    title: common.archive,
+    sectionsLabel: `${common.archive} Sections`,
+    finished: `Finished ${application.title.many}`,
+    archiveAll: (n: number) => `${common.archive} ${n} Finished`,
+    archiveRow: (name: string) => `${common.archive} ${name}`,
+    restoreRow: (name: string) => `${common.restore} ${name}`,
+    none: (things: Noun) => `No Archived ${things.title.many}`,
+    noneBody: (things: Noun) => `Archive ${things.sentence.many} from their page or by selecting rows in a list.`,
+    noFinished: `No Finished ${application.title.many}`,
+    noFinishedBody: `${capitalized(application.sentence.many)} show here once their ${stage.sentence.one} is won or lost.`,
   },
 
   applications: {

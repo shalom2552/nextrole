@@ -103,6 +103,7 @@ import {
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
+import { finishedApplications } from "../archive/finished";
 import { dashboardPath } from "../dashboard/api";
 import { type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
 import { profilePath } from "../profile/api";
@@ -416,7 +417,9 @@ function listRoute(world: RecordsAndLists, slug: string, archived: boolean): Res
 
 function archiveCountsRoute(world: RecordsAndLists): Response {
   const archived = Object.fromEntries(entityTypes.map((type) => [type.slug, (world.records[type.slug] ?? []).filter((record) => record.archivedAt !== null).length]));
-  return Response.json({ archived: archived as Record<EntitySlug, number>, finished: 0 } satisfies ArchiveCounts);
+  const stages = world.lists[applicationStageField.list] ?? [];
+  const finished = finishedApplications(world.records[applicationType.slug] ?? [], stages).length;
+  return Response.json({ archived: archived as Record<EntitySlug, number>, finished } satisfies ArchiveCounts);
 }
 
 function archiveRoute(world: RecordsAndLists, slug: string, ids: readonly string[], archived: boolean, one: boolean, changeId: () => string): Response {

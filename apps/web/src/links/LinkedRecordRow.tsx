@@ -13,7 +13,7 @@ interface LinkedRecordRowProps {
   id: string;
   title: string;
   emptyTitle?: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   subtitleTone?: WhenTone;
   note?: string;
   avatar?: boolean;
@@ -62,7 +62,7 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitl
           {second && (
             <span className="flex min-h-lh min-w-0 gap-chips text-caption text-muted-foreground">
               {subtitle && (
-                <span data-slot="linked-row-subtitle" data-tone={subtitleTone} className={cn("truncate", subtitleTone && whenTones[subtitleTone])} title={subtitle}>
+                <span data-slot="linked-row-subtitle" data-tone={subtitleTone} className={cn("truncate", subtitleTone && whenTones[subtitleTone])} title={typeof subtitle === "string" ? subtitle : undefined}>
                   {subtitle}
                 </span>
               )}

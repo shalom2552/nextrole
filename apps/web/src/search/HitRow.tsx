@@ -1,8 +1,8 @@
-import { type EntityRecord, type EntityType, type RecordHit, type RecordSubtitle, recordIdentity } from "@nextrole/shared";
+import { type EntityRecord, type EntityType, type RecordHit, recordIdentity } from "@nextrole/shared";
 import { ArchivedMark } from "../components/ArchivedMark";
 import { PickerChoiceItem, PickerItemLines, pickerTwoLines } from "../components/picker/PickerMenu";
-import { listPart } from "../entities/fields/list-parts";
 import { entityIcon } from "../entities/look";
+import { SubtitleCell } from "../entities/SubtitleCell";
 
 export const hitValue = (hit: RecordHit) => `${hit.type}:${hit.record.id}`;
 
@@ -23,14 +23,8 @@ export function HitRow({ value, type, record, checked, mixed = true, old = false
   const twoLines = subtitle !== null || mixed;
   return (
     <PickerChoiceItem value={value} checked={checked} disabled={old} touch={touch} className={twoLines ? pickerTwoLines : undefined} lead={<Icon className="size-icon opacity-menu-icon" aria-hidden />} onSelect={onSelect}>
-      <PickerItemLines name={title} detail={<Subtitle type={type} subtitle={subtitle} values={record.values} mixed={mixed} />} />
+      <PickerItemLines name={title} detail={<SubtitleCell subtitle={subtitle} values={record.values} fallback={mixed ? type.labels.title.one : null} />} />
       {record.archivedAt !== null && <ArchivedMark />}
     </PickerChoiceItem>
   );
-}
-
-function Subtitle({ type, subtitle, values, mixed }: { type: EntityType; subtitle: RecordSubtitle | null; values: EntityRecord["values"]; mixed: boolean }) {
-  const Cell = subtitle && listPart(subtitle.field)?.Cell;
-  if (!subtitle || !Cell) return mixed ? type.labels.title.one : null;
-  return <Cell field={subtitle.field} value={subtitle.value} values={values} plain />;
 }

@@ -1,5 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { createRootRoute, createRoute, createRouter, type RouterHistory, redirect } from "@tanstack/react-router";
+import { archiveNavItem } from "./archive/nav";
 import { installLayers } from "./components/history-layers";
 import { installTrail } from "./components/history-trail";
 import { pageScrollerSelectors } from "./components/page-scroller";
@@ -22,7 +23,7 @@ export function appNav(entityNav: readonly NavItem[] = defaultEntityNav): Nav {
   return {
     sections: [
       { label: copy.app.nav.workspace, items: workspacePages },
-      { label: copy.app.nav.collections, items: entityNav },
+      { label: copy.app.nav.collections, items: [...entityNav, archiveNavItem] },
     ],
     footer: footerPages,
   };
@@ -37,7 +38,7 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
     errorComponent: AppError,
     notFoundComponent: home && (() => <NotFoundPage home={home} />),
   });
-  const navItems = [...workspacePages, ...footerPages];
+  const navItems = [...workspacePages, archiveNavItem, ...footerPages];
   const pages: PageRoute[] = [
     ...navItems.flatMap((item) => item.pages ?? [{ path: item.path, page: item.page ?? (() => <PlaceholderPage title={item.label} />) }]),
     ...entityPages,

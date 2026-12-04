@@ -35,6 +35,17 @@ export function useListOptions(refs: readonly OptionListRef[], lists: readonly (
   }, [refs, loaded]);
 }
 
+export function useTypeOptions(type: ResolvedEntityType) {
+  const refs = useMemo(() => optionListRefsOf(type), [type]);
+  const listDefinitions = useMemo(() => refs.map(listDefinitionOf), [refs]);
+  const lists = useOptionLists(listDefinitions);
+  const options = useListOptions(
+    refs,
+    lists.map((list) => list.data),
+  );
+  return { options, lists };
+}
+
 const noRecords: readonly EntityRecord[] = [];
 
 type ListShape = Pick<ListData, "type" | "fields">;
@@ -50,13 +61,7 @@ export function useListData(builtIn: EntityType, showArchived = false): LoadingQ
     () => (archivedFailed ? undefined : liveRecords && archivedRecords ? [...liveRecords, ...archivedRecords] : liveRecords),
     [archivedFailed, liveRecords, archivedRecords],
   );
-  const refs = useMemo(() => optionListRefsOf(type), [type]);
-  const listDefinitions = useMemo(() => refs.map(listDefinitionOf), [refs]);
-  const lists = useOptionLists(listDefinitions);
-  const options = useListOptions(
-    refs,
-    lists.map((list) => list.data),
-  );
+  const { options, lists } = useTypeOptions(type);
   const context = useMemo(() => ({ options, linked: linkedRecordsOf(records ?? noRecords) }), [options, records]);
   const fields = useMemo(() => listFieldsOf(type), [type]);
   const loaded = allLoaded<unknown>([live, ...(archivedFailed ? [archived] : []), definitions, ...lists]);

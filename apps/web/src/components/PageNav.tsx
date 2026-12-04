@@ -16,6 +16,7 @@ export interface PageNavItem {
   label: string;
   icon?: LucideIcon;
   to: string;
+  count?: number;
   under?: readonly string[];
   shortcut?: string;
   parts?: readonly PagePart[];

@@ -30,6 +30,7 @@ export const app = {
     docs: "Docs",
     stats: "Stats",
     settings: "Settings",
+    archive: common.archive,
     main: "Main",
     more: "More",
     moreTitle: "More",

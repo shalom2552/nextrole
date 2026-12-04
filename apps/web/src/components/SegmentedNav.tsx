@@ -42,6 +42,7 @@ function SegmentedNavLink({ item, current }: { item: PageNavItem; current: boole
       className={cn(segmentedChoice, segmentedScrollChoice, "text-view-tab", current && segmentedCurrent)}
     >
       {item.label}
+      {item.count !== undefined && <span className="ms-chips tabular-nums">{item.count}</span>}
     </Link>
   );
 }
