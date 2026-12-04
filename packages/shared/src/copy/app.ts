@@ -29,12 +29,15 @@ export const app = {
 
   nav: {
     workspace: "Workspace",
-    collections: "Collections",
+    records: terms.record.title.many,
+    library: "Library",
     dashboard: terms.dashboard.title,
     calendar: "Calendar",
     pipeline: pipeline.title,
     docs: "Docs",
     stats: "Stats",
+    projects: "Projects",
+    fields: terms.field.title.many,
     settings: settingsTitle,
     archive: common.archive,
     main: "Main",

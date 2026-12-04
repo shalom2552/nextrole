@@ -20,6 +20,6 @@ const typePage = (type: EntityType): PageRoute => ({ path: `${fieldsPagePath(typ
 const [firstType, ...otherTypes] = entityTypes;
 
 export const fieldsNavItem: NavItem = {
-  path: fieldsBasePath, label: text.page.title,
+  path: fieldsBasePath, label: copy.app.nav.fields,
   icon: SlidersHorizontalIcon, sections: fieldsNav.items, pages: [typePage(firstType), ...otherTypes.map(typePage), ...fieldsSections.map(sectionPage)],
 };

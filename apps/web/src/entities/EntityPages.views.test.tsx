@@ -211,7 +211,7 @@ test("a switch takes the entry's place; a record opened from a view returns to i
   await waitFor(() => expect(titles()).toEqual(scored));
   expect(selected()).toBe("Mine");
 
-  fireEvent.click(within(screen.getByRole("group", { name: copy.app.nav.collections })).getByRole("link", { name: organizationsTitle }));
+  fireEvent.click(within(screen.getByRole("group", { name: copy.app.nav.records })).getByRole("link", { name: organizationsTitle }));
   await waitFor(() => expect(titles()).toEqual(all));
   expect(selected()).toBe(copy.lists.views.all);
   expect(params()).toEqual({});

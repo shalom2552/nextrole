@@ -17,6 +17,7 @@ test("every Workspace page and every entity list has a key", () => {
     [goTo(copy.app.nav.pipeline)]: "p",
     [goTo(copy.app.nav.docs)]: "f",
     [goTo(copy.app.nav.stats)]: "s",
+    [goTo(copy.app.nav.projects)]: "j",
     [goTo(organizationType.labels.title.many)]: "o",
     [goTo(contactType.labels.title.many)]: "c",
     [goTo(applicationType.labels.title.many)]: "a",
@@ -50,7 +51,7 @@ test("a type added to the registry gets a New row and a Go To row", () => {
   const types = [venture];
   const parts = { ventures: { icon: RocketIcon, shortcut: "v" } };
 
-  const commands = commandsFor(appNav(entityNavItems(types, parts)), types, parts);
+  const commands = commandsFor(appNav({ records: entityNavItems(types, parts), library: [] }), types, parts);
 
   expect(commands.find((command) => command.label === copy.records.page.new(venture.labels))?.run).toEqual({ to: "/ventures/new" });
   expect(commands.find((command) => command.label === goTo("Ventures"))).toMatchObject({ chord: { key: "v" }, run: { to: "/ventures" } });
@@ -61,9 +62,9 @@ test("every section has its own row, the one a page lands on too", () => {
   const inPage = (page: string, section: string) => goTo(copy.common.sectionOf(page, section));
 
   expect(labels).toContain(inPage(copy.app.nav.settings, copy.app.settings.notifications.title));
-  expect(labels).toContain(inPage(copy.optionLists.page.title, copy.optionLists.sections.lists));
+  expect(labels).toContain(inPage(copy.app.nav.fields, copy.optionLists.sections.lists));
   expect(labels).toContain(inPage(copy.app.nav.settings, copy.app.settings.general));
-  expect(labels).toContain(inPage(copy.optionLists.page.title, copy.optionLists.sections.fields));
+  expect(labels).toContain(inPage(copy.app.nav.fields, copy.optionLists.sections.fields));
 });
 
 test("New Interaction fills in the Contact, Application or Organization it starts from, and nothing from a Note", () => {

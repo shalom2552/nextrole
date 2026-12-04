@@ -24,21 +24,34 @@ export interface NavSection {
   items: readonly NavItem[];
 }
 
+export interface EntityNav {
+  records: readonly NavItem[];
+  library: readonly NavItem[];
+}
+
 export interface Nav {
   sections: readonly NavSection[];
   footer: readonly NavItem[];
 }
 
+export interface MoreGroup {
+  label?: string;
+  items: NavItem[];
+}
+
 export interface PhoneNav {
   tabs: NavItem[];
-  more: NavItem[];
+  more: MoreGroup[];
 }
 
 export const navItems = (nav: Nav): NavItem[] => [...nav.sections.flatMap((section) => section.items), ...nav.footer];
 
 export function phoneNav(nav: Nav): PhoneNav {
-  const items = navItems(nav);
-  return { tabs: items.filter((item) => item.phoneTab), more: items.filter((item) => !item.phoneTab) };
+  const groups: MoreGroup[] = [...nav.sections.map(({ label, items }) => ({ label, items: [...items] })), { items: [...nav.footer] }];
+  return {
+    tabs: navItems(nav).filter((item) => item.phoneTab),
+    more: groups.map((group) => ({ ...group, items: group.items.filter((item) => !item.phoneTab) })).filter((group) => group.items.length > 0),
+  };
 }
 
 export const landingPath = (item: NavItem): string => item.pages?.[0].path ?? item.path;

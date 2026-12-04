@@ -35,7 +35,7 @@ const names = (card: HTMLElement) =>
 
 test("Fields & Lists opens from the sidebar on the first record type, with Fields, Lists, Stages, Colors and Built-In", async () => {
   render(<App />);
-  fireEvent.click(await screen.findByRole("link", { name: copy.terms.fieldsAndLists.title }));
+  fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.fields }));
   const tabs = await screen.findByRole("navigation", { name: copy.optionLists.page.navLabel });
 
   expect(screen.getByRole("heading", { level: 1, name: copy.terms.fieldsAndLists.title })).toBeDefined();

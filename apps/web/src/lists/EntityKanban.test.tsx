@@ -92,7 +92,7 @@ const json = (value: unknown) => encodeURIComponent(JSON.stringify(value));
 const pages = [...entityPageRoutes([applicationType], webEntityParts), { path: "/board", page: () => <EntityList type={applicationType} viewKey="pipeline" /> }];
 
 function openAt(path: string) {
-  const router = createAppRouter({ entityNav: [], entityPages: pages });
+  const router = createAppRouter({ entityNav: { records: [], library: [] }, entityPages: pages });
   window.history.replaceState(null, "", path);
   render(
     <QueryClientProvider client={createQueryClient()}>

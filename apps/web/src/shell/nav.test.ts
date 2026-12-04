@@ -2,6 +2,7 @@ import { Building2, CalendarDays, FileText, LayoutDashboard, Settings } from "lu
 import { expect, test } from "vitest";
 import { entityNav } from "../entities/parts";
 import { footerPages } from "../footer";
+import { libraryPages } from "../library";
 import { workspacePages } from "../workspace";
 import { isCurrent, type Nav, navLink, phoneNav } from "./nav";
 
@@ -26,12 +27,15 @@ test("entries marked phoneTab are the tabs, in nav order across sections", () =>
   expect(labels(phoneNav(nav).tabs)).toEqual(["Dashboard", "Calendar", "Organizations"]);
 });
 
-test("every other entry goes to More, in nav order, the footer last", () => {
-  expect(labels(phoneNav(nav).more)).toEqual(["Docs", "Settings"]);
+test("every other entry goes to More, grouped by section, the footer last and unlabeled, empty groups dropped", () => {
+  expect(phoneNav(nav).more.map((group) => [group.label, labels(group.items)])).toEqual([
+    ["Workspace", ["Docs"]],
+    [undefined, ["Settings"]],
+  ]);
 });
 
 test("the app's phone tabs leave room for More: four at most", () => {
-  const tabs = [...workspacePages, ...entityNav, ...footerPages].filter((item) => item.phoneTab);
+  const tabs = [...workspacePages, ...entityNav.records, ...entityNav.library, ...libraryPages, ...footerPages].filter((item) => item.phoneTab);
   expect(tabs.length).toBeLessThanOrEqual(4);
 });
 

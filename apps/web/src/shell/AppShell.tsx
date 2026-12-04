@@ -127,9 +127,11 @@ export function AppShell({ nav }: AppShellProps) {
                 {nav.sections.map((section) => (
                   <NavGroup key={section.label} section={section} allItems={sidebarItems} />
                 ))}
+                <div className="mt-auto px-sidebar-x">
+                  <NavMenu items={nav.footer} allItems={sidebarItems} />
+                </div>
               </SidebarContent>
               <SidebarFooter className="px-sidebar-x">
-                <NavMenu items={nav.footer} allItems={sidebarItems} />
                 <ProfileButton allItems={sidebarItems} />
               </SidebarFooter>
             </Sidebar>

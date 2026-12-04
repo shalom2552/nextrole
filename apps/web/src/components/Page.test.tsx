@@ -56,7 +56,7 @@ function renderPages(path: string) {
       ),
     },
   ];
-  const router = createAppRouter({ entityNav: [], entityPages, history: createMemoryHistory({ initialEntries: [path] }) });
+  const router = createAppRouter({ entityNav: { records: [], library: [] }, entityPages, history: createMemoryHistory({ initialEntries: [path] }) });
   render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />

@@ -32,7 +32,7 @@ afterEach(() => {
 
 async function renderAppAt(width: number, path = "/", heading: string = copy.app.nav.dashboard) {
   window.innerWidth = width;
-  const router = createAppRouter({ entityNav: [], history: createMemoryHistory({ initialEntries: [path] }) });
+  const router = createAppRouter({ entityNav: { records: [], library: [] }, history: createMemoryHistory({ initialEntries: [path] }) });
   render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
@@ -236,7 +236,7 @@ test("a Profile that fails to load leaves the footer button reading Profile", as
 test("on Settings, Profile the footer button is the current item, not Settings too", async () => {
   await renderAppAt(1440, "/settings/profile", copy.app.nav.settings);
 
-  const settings = footer().getByRole("link", { name: copy.app.nav.settings });
+  const settings = screen.getByRole("link", { name: copy.app.nav.settings });
   const profile = await footer().findByRole("link", { name: copy.app.settings.profile.title });
   expect([settings.getAttribute("data-active"), profile.getAttribute("data-active")]).toEqual(["false", "true"]);
 });
