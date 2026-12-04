@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { OptionCell, type OptionSource, OptionSources } from "../entities/fields/cells";
-import { useSelection } from "../lists/bulk/use-selection";
+import { useRowSelection } from "../lists/bulk/row-selection";
 import { EmptyState } from "./EmptyState";
 import { type DataTableColumn, DataTable, type DataTableProps, type TableGroup } from "./DataTable";
 import { installTrail } from "./history-trail";
@@ -62,11 +62,12 @@ function PeopleTable(props: Partial<DataTableProps<Person>>) {
 }
 
 function SelectableTable(props: Partial<DataTableProps<Person>>) {
-  const selection = useSelection(
+  const selection = useRowSelection(
     people.map((person) => person.id),
     null,
+    personName,
   );
-  return <PeopleTable selection={{ ...selection, name: personName }} {...props} />;
+  return <PeopleTable selection={selection} {...props} />;
 }
 
 const personName = (person: Person) => person.name;
@@ -649,11 +650,11 @@ const crowd: Person[] = Array.from({ length: 1000 }, (_, index) => ({ id: `c${in
 const crowdIds = crowd.map((person) => person.id);
 
 function CrowdTable() {
-  const selection = useSelection(crowdIds, null);
+  const selection = useRowSelection(crowdIds, null, personName);
   return (
     <>
       <output>{selection.ids.length}</output>
-      <PeopleTable groups={loaded([{ key: null, label: null, rows: crowd }])} selection={{ ...selection, name: personName }} rowId={personId} rowLink={personLink} />
+      <PeopleTable groups={loaded([{ key: null, label: null, rows: crowd }])} selection={selection} rowId={personId} rowLink={personLink} />
     </>
   );
 }

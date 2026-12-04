@@ -68,16 +68,19 @@ const views = { tabs: <div role="tablist" aria-label={copy.lists.views.tabs} />,
 
 const order = () => [...document.querySelectorAll("[role=tablist], textarea, button, a")].map((each) => each.getAttribute("aria-label") ?? each.textContent);
 
+const gridRow = (cell: Element) => Number(/\brow-(\d+)\b/.exec(cell.className)?.[1]) - 1;
+
 function rowsOf(elements: readonly HTMLElement[]) {
-  const sides = [...document.querySelectorAll("[data-slot=list-toolbar] [data-slot=toolbar-side]")];
-  const top = sides[0]?.parentElement;
-  const tall = Math.max(0, ...sides.map((side) => side.children.length));
-  const rest = [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => row !== top);
+  const children = [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])];
+  const grid = children.find((child) => child.classList.contains("grid"));
+  const cells = [...(grid?.children ?? [])];
+  const tall = Math.max(0, ...cells.map((cell) => gridRow(cell) + 1));
+  const rest = children.filter((row) => row !== grid);
   return elements.map((element) => {
-    const side = sides.find((one) => one.contains(element));
-    if (side) return [...side.children].findIndex((row) => row.contains(element));
+    const cell = cells.find((one) => one.contains(element));
+    if (cell) return gridRow(cell);
     const at = rest.findIndex((row) => row.contains(element));
-    return at === -1 ? -1 : (top ? tall : 0) + at;
+    return at === -1 ? -1 : tall + at;
   });
 }
 

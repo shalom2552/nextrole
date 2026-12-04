@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
+import { RowBox, type RowPicking, type RowSelection, SelectAllBox } from "../lists/bulk/row-selection";
 import type { LoadingQuery } from "../api/query-client";
 import { useReturnedFrom } from "./history-trail";
 import { useFocusKeptWindow, useListTop } from "./list-window";
@@ -64,14 +65,6 @@ export function countOf<Row>(group: Pick<TableGroup<Row>, "rows" | "count">): nu
   return group.count ?? group.rows.length;
 }
 
-export interface TableSelection<Row> {
-  has: (id: string) => boolean;
-  toggle: (id: string) => void;
-  all: boolean | "some";
-  setAll: (on: boolean) => void;
-  name: (row: Row) => string;
-}
-
 export interface DataTableProps<Row> {
   groups: LoadingQuery<readonly TableGroup<Row>[]>;
   columns: readonly DataTableColumn<Row>[];
@@ -83,7 +76,7 @@ export interface DataTableProps<Row> {
   onSort?: (column: string) => void;
   groupedBy?: string | null;
   days?: readonly RowDay<Row>[] | undefined;
-  selection?: TableSelection<Row> | undefined;
+  selection?: RowSelection<Row> | undefined;
   bar?: ReactNode;
   stacked?: boolean;
   windowed?: boolean;
@@ -220,8 +213,6 @@ export function DataTable<Row extends RowData>({
   const stacked = useBelow("md") || narrow;
   const primary = columns.find((column) => column.primary) ?? columns[0];
   const [more, setMore] = useState("");
-  const [barRoom, setBarRoom] = useState(false);
-  if (selection && selection.all !== false && !barRoom) setBarRoom(true);
   const drawn = useMemo(() => groups.data?.filter((group) => group.rows.length > 0) ?? [], [groups.data]);
   const frame = useRef<HTMLDivElement>(null);
   const measure = useCallback(() => {
@@ -249,9 +240,9 @@ export function DataTable<Row extends RowData>({
         ref={frame}
         data-slot="table-frame"
         data-more={more || undefined}
-        data-bar-room={barRoom || undefined}
         onScrollCapture={scrolled}
         className="relative md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head"
+        {...(stacked ? selection?.room : undefined)}
       >
         <Loaded
           query={groups}
@@ -331,41 +322,6 @@ function useOpenRow<Row>(rowLink: (row: Row) => string) {
 
 type RowOpeners = Pick<HTMLAttributes<HTMLElement>, "onClick" | "onAuxClick">;
 
-export interface RowPicking<Row> {
-  toggle: (id: string) => void;
-  name: (row: Row) => string;
-  picking: () => boolean;
-}
-
-export function useRowPicking<Row>(selection: TableSelection<Row> | undefined): RowPicking<Row> | undefined {
-  const latest = useRef(selection);
-  useLayoutEffect(() => {
-    latest.current = selection;
-  });
-  const on = selection !== undefined;
-  const name = selection?.name;
-  return useMemo(
-    () =>
-      on && name
-        ? {
-            toggle: (id) => latest.current?.toggle(id),
-            name,
-            picking: () => latest.current !== undefined && latest.current.all !== false,
-          }
-        : undefined,
-    [on, name],
-  );
-}
-
-export function pickOnTap<Row>(picking: RowPicking<Row> | undefined, id: string) {
-  if (!picking) return undefined;
-  return (event: MouseEvent<HTMLElement>) => {
-    if (!picking.picking() || (event.target as Element).closest("button")) return;
-    event.preventDefault();
-    picking.toggle(id);
-  };
-}
-
 interface RowsProps<Row> {
   groups: readonly TableGroup<Row>[];
   primary: DataTableColumn<Row> | undefined;
@@ -374,45 +330,9 @@ interface RowsProps<Row> {
   rowLink: (row: Row) => string;
   groupedBy: string | null | undefined;
   days?: readonly RowDay<Row>[] | undefined;
-  selection: TableSelection<Row> | undefined;
+  selection: RowSelection<Row> | undefined;
   bar?: ReactNode;
   windowed?: boolean;
-}
-
-type SelectBoxKind = "all" | "row" | "bar";
-
-export function focusSelectAll() {
-  document.querySelector<HTMLElement>('[data-select="all"], [data-select="row"]')?.focus();
-}
-
-interface SelectBoxProps {
-  kind: SelectBoxKind;
-  label: string;
-  checked: boolean | "some";
-  onToggle: () => void;
-  disabled?: boolean;
-  className?: string;
-}
-
-export function SelectBox({ kind, label, checked, onToggle, disabled, className }: SelectBoxProps) {
-  return (
-    <Checkbox
-      data-select={kind}
-      aria-label={label}
-      checked={checked === "some" ? "indeterminate" : checked}
-      disabled={disabled}
-      className={className}
-      onClick={onToggle}
-    />
-  );
-}
-
-export function SelectAllBox<Row>({ selection, disabled }: { selection: TableSelection<Row>; disabled: boolean }) {
-  return <SelectBox kind="all" label={copy.common.components.selectAll} checked={selection.all} disabled={disabled} onToggle={() => selection.setAll(selection.all !== true)} />;
-}
-
-export function RowBox<Row>({ picking, row, id, checked, className }: { picking: RowPicking<Row>; row: Row; id: string; checked: boolean; className?: string }) {
-  return <SelectBox kind="row" label={copy.common.components.selectRow(picking.name(row))} checked={checked} className={className} onToggle={() => picking.toggle(id)} />;
 }
 
 const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
@@ -484,7 +404,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   const rowModel = table.getRowModel();
   const tableRows = useMemo(() => new Map(rowModel.rows.map((row) => [row.id, row])), [rowModel]);
   const openRow = useOpenRow(rowLink);
-  const picking = useRowPicking(selection);
+  const picking = selection?.picking;
   const tableRef = useRef<HTMLTableElement>(null);
   const boxShare = useBoxShare(tableRef, selection !== undefined);
   const widthOf = (column: DataTableColumn<Row>) => column.minWidth + (column === primary ? boxShare : 0);
@@ -514,7 +434,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   );
 
   return (
-    <Table ref={tableRef} className="table-fixed [overflow-anchor:none]" style={{ minWidth: fits ? undefined : widths }} aria-rowcount={items.length + 1} onFocus={onFocus}>
+    <Table ref={tableRef} container={selection?.room} className="table-fixed [overflow-anchor:none]" style={{ minWidth: fits ? undefined : widths }} aria-rowcount={items.length + 1} onFocus={onFocus}>
       <colgroup>
         {columns.map((column) => (
           <col key={column.id} style={{ width: `${(widthOf(column) / widths) * 100}%` }} />
@@ -728,7 +648,7 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
       data-state={selected ? "selected" : undefined}
       className={cn(stackedRow, "cursor-pointer transition-colors hover:bg-row-hover active:bg-muted data-[state=selected]:bg-primary-tint")}
       {...openRow(row)}
-      onClickCapture={pickOnTap(picking, id)}
+      onClickCapture={picking?.tap(id)}
     >
       {picking && (
         <div className="flex h-stacked-line shrink-0 items-center">
@@ -796,7 +716,7 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
     return { primary, subtitle, fact, fact2, day: days?.find((day) => !shown.has(day.id)) };
   }, [columns, primary, groupedBy, days]);
   const openRow = useOpenRow(rowLink);
-  const picking = useRowPicking(selection);
+  const picking = selection?.picking;
   const id = useId();
   const { items, firsts, options, onFocus } = useTableWindow<Row, Window>(
     groups,

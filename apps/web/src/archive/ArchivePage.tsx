@@ -1,10 +1,9 @@
 import { copy, type EntityRecord, type EntityType, entityTypes, type RecordIdentity, readDate } from "@nextrole/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
-import { type ComponentProps, memo, type ReactNode, useCallback, useMemo, useState } from "react";
+import { type ComponentProps, memo, type ReactNode, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { allLoaded, loadFailure } from "../api/query-client";
-import { type RowPicking, RowBox, pickOnTap, SelectAllBox, type TableSelection, useRowPicking } from "../components/DataTable";
 import { EmptyState } from "../components/EmptyState";
 import { useFocusHandoff } from "../components/focus-handoff";
 import { IconButton } from "../components/IconButton";
@@ -26,7 +25,7 @@ import { LinkedRecordRow } from "../links/LinkedRecordRow";
 import { BulkBar } from "../lists/bulk/BulkBar";
 import { restoreAction } from "../lists/bulk/ArchiveAction";
 import { deleteAction } from "../lists/bulk/DeleteAction";
-import { useSelection } from "../lists/bulk/use-selection";
+import { RowBox, type RowPicking, type RowSelection, SelectAllBox, useRowSelection } from "../lists/bulk/row-selection";
 import { optionSourceOf } from "../lists/entity-columns";
 import { useTypeOptions } from "../lists/use-list-data";
 import { useListDefinitionOf } from "../option-lists/api";
@@ -49,7 +48,7 @@ export function ArchivePage({ type }: { type: EntityType }) {
   );
 }
 
-function TabStrip({ tabs, selection, disabled }: { tabs: readonly PageNavItem[]; selection: TableSelection<EntityRecord>; disabled: boolean }) {
+function TabStrip({ tabs, selection, disabled }: { tabs: readonly PageNavItem[]; selection: RowSelection<EntityRecord>; disabled: boolean }) {
   const phone = useBelow("md");
   return (
     <div className="flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y">
@@ -83,11 +82,11 @@ interface RowsBodyProps {
   data: ReturnType<typeof useRowsData>;
   records: readonly EntityRecord[] | undefined;
   none: { title: string; description: string };
-  barRoom: boolean;
+  room: RowSelection<EntityRecord>["room"];
   renderRow: (record: EntityRecord, place: RowPlace, identify: Identify) => ReactNode;
 }
 
-function RowsBody({ type, data, records, none, barRoom, renderRow }: RowsBodyProps) {
+function RowsBody({ type, data, records, none, room, renderRow }: RowsBodyProps) {
   const { identify } = data;
   const items = useMemo(() => (records ?? []).map((record): TimelineItem => ({ kind: "row", record })), [records]);
   if (data.failure) return <LoadError title={copy.common.loadError(type.labels.title.many)} error={data.failure} onRetry={() => void data.retry()} />;
@@ -100,7 +99,7 @@ function RowsBody({ type, data, records, none, barRoom, renderRow }: RowsBodyPro
   }
   if (records.length === 0) return <EmptyState icon={ArchiveIcon} {...none} />;
   return (
-    <div data-bar-room={barRoom || undefined} className="px-edge pb-edge">
+    <div {...room} className="px-edge pb-edge">
       <OptionSources value={data.source}>
         <RowsCard>
           <TimelineRows items={items} rowShape={rowShape} renderRow={(record, place) => renderRow(record, place, identify)} />
@@ -122,26 +121,22 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
   const today = useToday();
   const restore = useArchiveRow(type, records);
   const ids = useMemo(() => records?.map((record) => record.id), [records]);
-  const selection = useSelection(data.identify ? ids : undefined, type.slug);
   const { identify } = data;
   const name = useMemo(() => (record: EntityRecord) => identify?.(type, record).oneLine ?? "", [identify, type]);
-  const tableSelection = useMemo(() => ({ ...selection, name }), [selection, name]);
-  const picking = useRowPicking(tableSelection);
+  const selection = useRowSelection(identify ? ids : undefined, type.slug, name);
   const picked = useMemo(() => {
     const byId = new Map(records?.map((record) => [record.id, record]));
     return selection.ids.flatMap((id) => byId.get(id) ?? []);
   }, [records, selection.ids]);
-  const [barRoom, setBarRoom] = useState(false);
-  if (selection.all !== false && !barRoom) setBarRoom(true);
   return (
     <>
-      <TabStrip tabs={tabs} selection={tableSelection} disabled={!identify || !records?.length} />
+      <TabStrip tabs={tabs} selection={selection} disabled={!identify || !records?.length} />
       <RowsBody
         type={type}
         data={data}
         records={records}
         none={{ title: words.none(type.labels), description: words.noneBody(type.labels) }}
-        barRoom={barRoom}
+        room={selection.room}
         renderRow={(record, place, identify) => (
           <ArchivedRow
             key={record.id}
@@ -153,7 +148,7 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
             place={place}
             busy={restore.busyId === record.id}
             onRestore={restore.run}
-            picking={picking}
+            picking={selection.picking}
             selected={selection.has(record.id)}
           />
         )}
@@ -219,7 +214,7 @@ interface ArchivedRowProps {
   place: RowPlace;
   busy: boolean;
   onRestore: (target: ArchiveTarget) => void;
-  picking: RowPicking<EntityRecord> | undefined;
+  picking: RowPicking<EntityRecord>;
   selected: boolean;
 }
 
@@ -233,10 +228,10 @@ const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, t
       subtitle={subtitle ? <SubtitleCell subtitle={subtitle} values={record.values} today={today} /> : undefined}
       note={record.archivedAt ? copy.records.archived.on(readDate(record.archivedAt, today, { near: copy.common.near })) : undefined}
       actions={<RestoreButton label={words.restoreRow(oneLine)} phone={phone} busy={busy} onClick={() => onRestore({ id: record.id, name: oneLine })} />}
-      select={picking && <RowBox picking={picking} row={record} id={record.id} checked={selected} />}
+      select={<RowBox picking={picking} row={record} id={record.id} checked={selected} />}
       inCard
       ref={place.measure}
-      item={{ ...placed(record.id, place, selected), onClickCapture: phone ? pickOnTap(picking, record.id) : undefined }}
+      item={{ ...placed(record.id, place, selected), onClickCapture: picking.tap(record.id) }}
     />
   );
 }, samePlace);

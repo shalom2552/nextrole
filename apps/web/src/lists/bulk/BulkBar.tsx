@@ -7,13 +7,13 @@ import { isTextEntry } from "@/lib/key-target";
 import { cn } from "@/lib/utils";
 import { MoreMenu } from "../../components/Actions";
 import { ActionRow } from "../../components/page-parts";
-import { focusSelectAll, SelectBox } from "../../components/DataTable";
 import { IconButton } from "../../components/IconButton";
 import { useMarkBulkBarShown } from "../../components/open-sheets";
 import type { PickerOpener } from "../../components/picker/PickerSurface";
 import { ownChords } from "../../commands/keys";
 import { useBelow } from "../../hooks/use-below";
 import type { BulkAction, BulkLaunch } from "./registry";
+import { focusSelectAll, SelectBox } from "./row-selection";
 import type { Selection } from "./use-selection";
 
 type BulkButtonProps = Omit<ComponentProps<typeof Button>, "children" | "variant" | "size" | "asChild"> & {

@@ -789,8 +789,7 @@
     max-width: calc(100vw - 2 * var(--spacing-edge));
     translate: -50% 0;
 }
-[data-bar-room]:not(:has(> [data-slot="table-container"])),
-[data-bar-room] > [data-slot="table-container"] {
+[data-bar-room] {
     padding-bottom: var(--spacing-bulk-bar-clear);
 }
 [data-select]::after {

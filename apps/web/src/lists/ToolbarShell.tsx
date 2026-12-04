@@ -38,7 +38,7 @@ export function ToolbarShell({ phone, search, searching, searchRef, create, abov
   }
 
   const searchRow = (
-    <ActionRow className={cn("min-w-0 flex-wrap", above === undefined ? "col-span-2" : "row-2")}>
+    <ActionRow className={cn("min-w-0 flex-wrap", above === undefined ? "col-span-2 row-1" : "row-2")}>
       <div className="max-w-list-search min-w-0 grow basis-list-search-min">{field}</div>
       {tools}
     </ActionRow>
@@ -46,19 +46,15 @@ export function ToolbarShell({ phone, search, searching, searchRef, create, abov
   return (
     <div data-slot="list-toolbar" className="flex flex-col gap-list-toolbar-rows py-list-toolbar-y">
       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-x-buttons gap-y-list-toolbar-rows">
-        <div data-slot="toolbar-side" className="contents">
-          {above !== undefined && <ActionRow className="col-span-2 min-w-0">{above}</ActionRow>}
-          {searchRow}
-        </div>
-        {(newButton || after || aside) && (
-          <div data-slot="toolbar-side" className="contents">
-            <ActionRow data-slot="page-actions" className="col-start-3 row-1 justify-self-end">
-              {newButton}
-              {after}
-            </ActionRow>
-            {aside && <ActionRow className="col-[2/4] row-2 justify-self-end">{aside}</ActionRow>}
-          </div>
+        {above !== undefined && <ActionRow className="col-span-2 row-1 min-w-0">{above}</ActionRow>}
+        {searchRow}
+        {(newButton || after) && (
+          <ActionRow data-slot="page-actions" className="col-start-3 row-1 justify-self-end">
+            {newButton}
+            {after}
+          </ActionRow>
         )}
+        {aside && <ActionRow className="col-[2/4] row-2 justify-self-end">{aside}</ActionRow>}
       </div>
       {below}
     </div>
