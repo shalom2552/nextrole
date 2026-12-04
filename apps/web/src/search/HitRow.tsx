@@ -1,4 +1,4 @@
-import { type EntityRecord, type EntityType, type RecordHit, recordIdentity } from "@nextrole/shared";
+import { type EntityRecord, type EntityType, type RecordHit, recordIdentity, isArchived } from "@nextrole/shared";
 import { ArchivedMark } from "../components/ArchivedMark";
 import { PickerChoiceItem, PickerItemLines, pickerTwoLines } from "../components/picker/PickerMenu";
 import { entityIcon } from "../entities/look";
@@ -24,7 +24,7 @@ export function HitRow({ value, type, record, checked, mixed = true, old = false
   return (
     <PickerChoiceItem value={value} checked={checked} disabled={old} touch={touch} className={twoLines ? pickerTwoLines : undefined} lead={<Icon className="size-icon opacity-menu-icon" aria-hidden />} onSelect={onSelect}>
       <PickerItemLines name={title} detail={<SubtitleCell subtitle={subtitle} values={record.values} fallback={mixed ? type.labels.title.one : null} />} />
-      {record.archivedAt !== null && <ArchivedMark />}
+      {isArchived(record) && <ArchivedMark />}
     </PickerChoiceItem>
   );
 }

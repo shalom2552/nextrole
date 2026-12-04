@@ -1,7 +1,7 @@
-import { applicationStageField, applicationType, bulkLimit, copy, type EntityRecord, type EntityType, entityTypes, type RecordIdentity, readDate } from "@nextrole/shared";
+import { applicationStageField, applicationType, copy, type EntityRecord, type EntityType, entityTypes, type RecordIdentity, readDate } from "@nextrole/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ArchiveIcon, ArchiveRestoreIcon, type LucideIcon } from "lucide-react";
-import { type ComponentProps, memo, type ReactNode, useMemo, useState } from "react";
+import { type ComponentProps, memo, type ReactNode, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { allLoaded, loadFailure } from "../api/query-client";
 import { ApplicationStage } from "../applications/ApplicationsSection";
@@ -13,7 +13,7 @@ import type { PageNavItem } from "../components/PageNav";
 import { ActionRow } from "../components/page-parts";
 import { RowsCard } from "../components/RowsCard";
 import { SegmentedNav } from "../components/SegmentedNav";
-import { useArchiveCounts, useArchivedList, useArchiveEntity, useBulkArchiveEntities, useEntityList } from "../entities/api";
+import { type ArchiveTarget, useArchiveCounts, useArchivedList, useArchiveEntity, useArchiveFinished, useEntityList } from "../entities/api";
 import { useResolvedType } from "../custom-fields/api";
 import { OptionSources } from "../entities/fields/cells";
 import { SubtitleCell } from "../entities/SubtitleCell";
@@ -26,14 +26,13 @@ import { optionSourceOf } from "../lists/entity-columns";
 import { useTypeOptions } from "../lists/use-list-data";
 import { useListDefinitionOf } from "../option-lists/api";
 import { useOptionColors } from "../option-lists/colors";
-import { showErrorToast } from "../undo/undo";
-import { batchesOf, finishedApplications } from "./finished";
+import { finishedApplications } from "./finished";
 
 const words = copy.records.archive;
 
-export const archivePath = "/archive";
-export const finishedPath = `${archivePath}/finished`;
-export const archivedPath = (type: EntityType) => `${archivePath}/${type.slug}`;
+export const archivePagePath = "/archive";
+export const finishedPath = `${archivePagePath}/finished`;
+export const archivedPath = (type: EntityType) => `${archivePagePath}/${type.slug}`;
 
 export function ArchivePage({ type }: { type?: EntityType }) {
   const counts = useArchiveCounts().data;
@@ -118,6 +117,8 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
   const records = useMemo(() => list.data?.toSorted(newestArchivedFirst), [list.data]);
   const phone = useBelow("md");
   const today = useToday();
+  const restore = useArchiveEntity(type, false);
+  const busyId = restore.isPending ? restore.variables?.id : undefined;
   return (
     <>
       <TabStrip tabs={tabs} />
@@ -126,7 +127,9 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
         data={data}
         records={records}
         none={{ title: words.none(type.labels), description: words.noneBody(type.labels) }}
-        renderRow={(record, place, identify) => <ArchivedRow key={record.id} type={type} record={record} identify={identify} phone={phone} today={today} place={place} />}
+        renderRow={(record, place, identify) => (
+          <ArchivedRow key={record.id} type={type} record={record} identify={identify} phone={phone} today={today} place={place} busy={busyId === record.id} onRestore={restore.mutate} />
+        )}
       />
     </>
   );
@@ -137,10 +140,12 @@ function FinishedTab({ tabs }: { tabs: readonly PageNavItem[] }) {
   const data = useRowsData(applicationType, list);
   const stages = data.options(applicationStageField.list);
   const records = useMemo(() => list.data && finishedApplications(list.data, stages), [list.data, stages]);
-  const archiveAll = useArchiveAll(records ?? []);
+  const archiveAll = useArchiveFinished(records?.length ?? 0);
+  const archive = useArchiveEntity(applicationType, true);
+  const busyId = archive.isPending ? archive.variables?.id : undefined;
   const phone = useBelow("md");
   const end = data.identify && records && records.length > 0 && (
-    <Button variant="outline" disabled={archiveAll.busy} onClick={archiveAll.run}>
+    <Button variant="outline" disabled={archiveAll.isPending} onClick={() => archiveAll.mutate()}>
       <ArchiveIcon />
       {words.archiveAll(records.length)}
     </Button>
@@ -153,27 +158,12 @@ function FinishedTab({ tabs }: { tabs: readonly PageNavItem[] }) {
         data={data}
         records={records}
         none={{ title: words.noFinished, description: words.noFinishedBody }}
-        renderRow={(record, place, identify) => <FinishedRow key={record.id} record={record} identify={identify} phone={phone} place={place} />}
+        renderRow={(record, place, identify) => (
+          <FinishedRow key={record.id} record={record} identify={identify} phone={phone} place={place} busy={busyId === record.id} onArchive={archive.mutate} />
+        )}
       />
     </>
   );
-}
-
-function useArchiveAll(records: readonly EntityRecord[]) {
-  const write = useBulkArchiveEntities(applicationType, true);
-  const [busy, setBusy] = useState(false);
-  const run = async () => {
-    const ids = records.map((record) => record.id);
-    setBusy(true);
-    try {
-      for (const batch of batchesOf(ids, bulkLimit)) await write.mutateAsync(batch);
-    } catch (error) {
-      showErrorToast(error, copy.lists.bulk.archiveError(ids.length, applicationType.labels));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, run: () => void run() };
 }
 
 const placed = ({ index, position, total }: RowPlace) => ({ "data-index": index, "aria-setsize": total, "aria-posinset": position }) as ComponentProps<"li">;
@@ -206,19 +196,20 @@ interface ArchivedRowProps {
   phone: boolean;
   today: string;
   place: RowPlace;
+  busy: boolean;
+  onRestore: (target: ArchiveTarget) => void;
 }
 
-const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, today, place }: ArchivedRowProps) {
+const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, today, place, busy, onRestore }: ArchivedRowProps) {
   const { title, subtitle, oneLine } = identify(type, record);
-  const restore = useArchiveEntity(type, false, oneLine);
   return (
     <LinkedRecordRow
       type={type}
       id={record.id}
       title={title}
       subtitle={subtitle ? <SubtitleCell subtitle={subtitle} values={record.values} today={today} /> : undefined}
-      note={record.archivedAt ? copy.records.archived.on(readDate(record.archivedAt, today, { near: copy.records.archived.near })) : undefined}
-      actions={<RowButton label={words.restoreRow(oneLine)} look={restoreLook} phone={phone} busy={restore.isPending} onClick={() => restore.mutate(record.id)} />}
+      note={record.archivedAt ? copy.records.archived.on(readDate(record.archivedAt, today, { near: copy.common.near })) : undefined}
+      actions={<RowButton label={words.restoreRow(oneLine)} look={restoreLook} phone={phone} busy={busy} onClick={() => onRestore({ id: record.id, name: oneLine })} />}
       inCard
       ref={place.measure}
       item={placed(place)}
@@ -231,11 +222,12 @@ interface FinishedRowProps {
   identify: Identify;
   phone: boolean;
   place: RowPlace;
+  busy: boolean;
+  onArchive: (target: ArchiveTarget) => void;
 }
 
-const FinishedRow = memo(function FinishedRow({ record, identify, phone, place }: FinishedRowProps) {
+const FinishedRow = memo(function FinishedRow({ record, identify, phone, place, busy, onArchive }: FinishedRowProps) {
   const { title, subtitle, oneLine } = identify(applicationType, record);
-  const archive = useArchiveEntity(applicationType, true, oneLine);
   return (
     <LinkedRecordRow
       type={applicationType}
@@ -243,7 +235,7 @@ const FinishedRow = memo(function FinishedRow({ record, identify, phone, place }
       title={title}
       subtitle={subtitle ? <SubtitleCell subtitle={subtitle} values={record.values} /> : undefined}
       trailing={<ApplicationStage values={record.values} />}
-      actions={<RowButton label={words.archiveRow(oneLine)} look={archiveLook} phone={phone} busy={archive.isPending} onClick={() => archive.mutate(record.id)} />}
+      actions={<RowButton label={words.archiveRow(oneLine)} look={archiveLook} phone={phone} busy={busy} onClick={() => onArchive({ id: record.id, name: oneLine })} />}
       inCard
       ref={place.measure}
       item={placed(place)}

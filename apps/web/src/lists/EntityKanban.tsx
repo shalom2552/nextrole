@@ -10,6 +10,7 @@ import {
   type ListField,
   type OptionListDefinition,
   type ResolvedEntityType,
+  isArchived,
 } from "@nextrole/shared";
 import { type ReactNode, useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
@@ -88,7 +89,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
         <>
           <div className="flex min-w-0 items-baseline gap-chips">
             <div className="min-w-0 flex-1 truncate text-row-title">{type && entityTitle(type, record)}</div>
-            {record.archivedAt !== null && <ArchivedMark />}
+            {isArchived(record) && <ArchivedMark />}
             {ageKey && <CardAge at={record.values[ageKey]} today={today} />}
           </div>
           {compact ? (

@@ -49,6 +49,7 @@ export const common = {
   separator: " · ",
   days: dayForms,
   when: { today: "Today", yesterday: "Yesterday", tomorrow: "Tomorrow" },
+  near: { today: "today", yesterday: "yesterday", tomorrow: "tomorrow" },
   noMatches: "No results",
   noMatchesTitle: "No Results",
   loading: "Loading…",

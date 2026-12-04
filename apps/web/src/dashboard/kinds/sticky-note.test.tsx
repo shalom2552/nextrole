@@ -220,6 +220,15 @@ test("a deleted Note, or none, shows that it doesn't exist with Choose Note, and
   }
 });
 
+test("an archived Note shows the same as a deleted one", async () => {
+  await openDashboard([sticky(1, { note: salary.id })], [{ ...salary, archivedAt: "2026-11-21T09:00:00.000Z" }, weekly]);
+
+  const region = await screen.findByRole("region", { name: new RegExp(`^${words.title}`) });
+  expect(await within(region).findByText(words.gone.description)).toBeDefined();
+  expect(within(region).getByRole("button", { name: words.choose })).toBeDefined();
+  expect(region.querySelector("a")).toBeNull();
+});
+
 test("in edit mode the title is plain text and the Note can't be typed in", async () => {
   await openDashboard([sticky(1, { note: salary.id })]);
   await editor("Salary research");

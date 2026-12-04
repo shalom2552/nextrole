@@ -132,7 +132,7 @@ test("Archive on a Note's page shows the banner, and the Notes page then leaves 
     fireEvent.popState(window);
   });
   fireEvent.click(await screen.findByRole("button", { name: copy.common.moreActions }));
-  fireEvent.click(await screen.findByRole("menuitem", { name: copy.records.delete.archive(copy.terms.note) }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: copy.records.archiving.archive(copy.terms.note) }));
   expect(await screen.findByRole("button", { name: copy.common.restore })).toBeDefined();
 
   act(() => {

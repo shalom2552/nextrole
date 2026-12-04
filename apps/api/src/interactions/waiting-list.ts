@@ -16,7 +16,6 @@ import {
   waitingNotices,
   waitingState,
 } from "@nextrole/shared";
-import { isNull } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { kindPart, type Row } from "../entities/kinds.js";
 import { waitingThreads } from "../entities/parts.js";
@@ -24,6 +23,7 @@ import { type EntityRegistration, registrationOf } from "../entities/registratio
 import type { EntityStore } from "../entities/store.js";
 import type { JournalReader } from "../journal/journal.js";
 import { waitingFacts } from "./waiting.js";
+import { live } from "../entities/table.js";
 
 interface WaitingSources {
   entities: readonly EntityRegistration[];
@@ -54,7 +54,7 @@ function subjectReads(entities: readonly EntityRegistration[], slugs: readonly W
 }
 
 async function inputsOf(db: JournalReader, { slug, table, fields, columns, reads }: SubjectRead, now: Date, quietDays: number) {
-  const rows = (await db.select(columns).from(table).where(isNull(table.archivedAt))) as Row[];
+  const rows = (await db.select(columns).from(table).where(live(table))) as Row[];
   const ids = rows.map((row) => row.id as string);
   const [threads, history] = await Promise.all([reads.thread(db, ids, now), "histories" in reads ? reads.histories(db, ids, now) : undefined]);
   return rows.map((row) => {

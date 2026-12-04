@@ -249,7 +249,6 @@ export const app = {
       startsTomorrow: (time: string) => `Starts tomorrow at ${time}`,
       happened: (name: string) => `Did the ${name} Happen?`,
       plannedFor: (day: string, time: string) => `Planned for ${day} at ${time}`,
-      plannedDay: { today: "today", yesterday: "yesterday", tomorrow: "tomorrow" },
       kind: "Planned",
       dismissed: (name: string) => `Planned ${interaction.sentence.one} ${quote(name)} dismissed`,
       markedHappened: (name: string) => `${capitalized(interaction.sentence.one)} ${quote(name)} marked as happened`,

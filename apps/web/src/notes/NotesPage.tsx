@@ -23,7 +23,7 @@ import { useMinuteClock } from "../hooks/use-minute-clock";
 import { useToday } from "../hooks/use-today";
 import { ToolbarShell } from "../lists/ToolbarShell";
 import { useListData } from "../lists/use-list-data";
-import { useListState } from "../lists/use-list-state";
+import { useListState, useListUrl } from "../lists/use-list-state";
 import { reminderIcon } from "../notifications/look";
 import { GroupName } from "../components/GroupBand";
 import { FoldButton } from "../components/FoldButton";
@@ -47,7 +47,7 @@ const emptyLooks: Record<NoteSegment, { icon: LucideIcon; title: string; descrip
 
 export function NotesPage() {
   const { data: loaded, ...query } = useListData(noteType);
-  const list = useListState(noteType, loaded, noViews);
+  const list = useListState(useListUrl(noteType, noViews.data), loaded, noViews);
   const search: Record<string, unknown> = useSearch({ strict: false });
   const segment = readSegment(search[segmentParam]);
   const navigate = useNavigate();

@@ -117,28 +117,28 @@ function findBuiltIn(type: EntityType, viewKey: string | undefined): BuiltInView
   return view;
 }
 
-export function useShowArchived(type: EntityType, views: readonly SavedView[] | undefined, viewKey?: string): boolean {
+export interface ListUrl {
+  search: Search;
+  all: ListState;
+  builtIn: BuiltInView | null;
+  read: Read;
+}
+
+export function useListUrl(type: EntityType, views: readonly SavedView[] | undefined, viewKey?: string): ListUrl {
   const search: Search = useSearch({ strict: false });
   const all = useMemo(() => defaultListState(type), [type]);
   const builtIn = useMemo(() => findBuiltIn(type, viewKey), [type, viewKey]);
-  return readSearch(search, views, all, builtIn).live.showArchived;
-}
-
-interface ListStateOptions {
-  viewKey?: string;
-  identify?: Identify;
+  const read = useMemo(() => readSearch(search, views, all, builtIn), [search, views, all, builtIn]);
+  return useMemo(() => ({ search, all, builtIn, read }), [search, all, builtIn, read]);
 }
 
 export function useListState(
-  type: EntityType,
+  { search, all, builtIn, read: inUrl }: ListUrl,
   loaded: ListData | undefined,
   savedViews: LoadingQuery<readonly SavedView[]>,
-  { viewKey, identify }: ListStateOptions = {},
+  identify?: Identify,
 ): ListStateHandle {
-  const search: Search = useSearch({ strict: false });
   const navigate = useNavigate();
-  const all = useMemo(() => defaultListState(type), [type]);
-  const builtIn = useMemo(() => findBuiltIn(type, viewKey), [type, viewKey]);
   const views = savedViews.data;
 
   const [typed, setTyped] = useState<Typed | null>(null);
@@ -149,7 +149,6 @@ export function useListState(
     latestSearch.current = search;
     if (typed?.sentFrom !== undefined && typed.sentFrom !== search) setTyped(null);
   }, [search, typed]);
-  const inUrl = useMemo(() => readSearch(search, views, all, builtIn), [search, views, all, builtIn]);
   const data = useChosenRecords(loaded, [...inUrl.live.filters, ...(inUrl.base?.filters ?? [])], identify);
   const resolve = useCallback((state: ListState) => (data ? resolveListState(state, data.fields, data.context) : state), [data]);
 

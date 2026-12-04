@@ -1,11 +1,10 @@
-import { copy, type EntityRecord } from "@nextrole/shared";
+import { copy, isArchived } from "@nextrole/shared";
 import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
 import { useBulkArchiveEntities } from "../../entities/api";
 import { showErrorToast } from "../../undo/undo";
 import { BulkButton, useBulkStart } from "./BulkBar";
 import type { BulkAction, BulkActionProps } from "./registry";
 
-const isArchived = (record: EntityRecord) => record.archivedAt !== null;
 
 const looks = {
   archive: { label: copy.lists.bulk.archive, icon: ArchiveIcon },

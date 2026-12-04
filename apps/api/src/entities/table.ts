@@ -1,5 +1,5 @@
 import { type EntityType, type FieldDefinition, type FieldOfKind, isRequiredField, isStoredField, type OptionListParts, titleFieldOf } from "@nextrole/shared";
-import { type SQL, sql } from "drizzle-orm";
+import { isNull, type SQL, sql } from "drizzle-orm";
 import { getTableConfig, jsonb, type PgColumn, type PgColumnBuilderBase, type PgTable, pgTable, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, foreignKeyIndexes, snakeCase } from "../db/columns.js";
 import { type ApiOptionListPart, builtInOptions } from "../option-lists/parts.js";
@@ -8,6 +8,8 @@ import { hasColumn, kindPart } from "./kinds.js";
 type OptionLists = OptionListParts<ApiOptionListPart>;
 
 export type EntityTable = PgTable & { id: PgColumn; createdAt: PgColumn; updatedAt: PgColumn; archivedAt: PgColumn; custom: PgColumn } & Record<string, PgColumn>;
+
+export const live = (table: { archivedAt: PgColumn }): SQL => isNull(table.archivedAt);
 
 function entityTableName(type: EntityType): string {
   return type.slug.replaceAll("-", "_");

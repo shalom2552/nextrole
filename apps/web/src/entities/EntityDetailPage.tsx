@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type EntityType, type FieldErrors, linkRuleErrors, type RecordIdentity } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type FieldErrors, isArchived, linkRuleErrors, type RecordIdentity } from "@nextrole/shared";
 import { Link, useParams } from "@tanstack/react-router";
 import { FileQuestionIcon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -144,7 +144,7 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       documentTitle={[oneLine, type.labels.title.many]}
       values={record.values}
       menu={[...own, ...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...archive.action, inMenu: true }, { ...remove.action, inMenu: true }]}
-      banner={record.archivedAt !== null && <ArchivedBanner at={record.archivedAt} busy={archive.restoring} onRestore={archive.restore} />}
+      banner={isArchived(record) && <ArchivedBanner at={record.archivedAt} busy={archive.restoring} onRestore={archive.restore} />}
       fieldsPath={fieldsPagePath(type.slug)}
       headerAction={action?.(record)}
       notesCaption={caption?.(record)}

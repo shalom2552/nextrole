@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type FieldDefinition, noteType, readNoteColor, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
+import { copy, type EntityRecord, type FieldDefinition, isArchived, noteType, readNoteColor, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRightIcon, PaletteIcon, StickyNoteIcon } from "lucide-react";
 import type { KeyboardEvent } from "react";
@@ -49,7 +49,7 @@ interface NoteOptions extends Record<string, unknown> {
 
 function useShownNote(id: string | null) {
   const query = useQuery({ ...recordQuery(noteType, id ?? ""), enabled: id !== null });
-  return id === null || isGone(query.error) ? null : query;
+  return id === null || isGone(query.error) || (query.data && isArchived(query.data)) ? null : query;
 }
 
 function leaveOnEscape(event: KeyboardEvent<HTMLDivElement>) {

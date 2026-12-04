@@ -14,7 +14,7 @@ export function ArchivedBanner({ at, busy, onRestore }: ArchivedBannerProps) {
   return (
     <div data-slot="archived-banner" className="flex shrink-0 items-center gap-buttons border-b bg-muted px-edge py-banner-y text-body">
       <ArchiveIcon aria-hidden className="size-icon shrink-0 text-muted-foreground" />
-      <p className="min-w-0 flex-1">{copy.records.archived.banner(readDate(at, today, { near: copy.records.archived.near }))}</p>
+      <p className="min-w-0 flex-1">{copy.records.archived.banner(readDate(at, today, { near: copy.common.near }))}</p>
       <Button variant="outline" size="sm" className="shrink-0" disabled={busy} onClick={onRestore}>
         <ArchiveRestoreIcon aria-hidden />
         {copy.common.restore}

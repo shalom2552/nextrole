@@ -1,5 +1,5 @@
 import { type EntitySlug, noteType, type OpenReminder, type Reminder, readReminder, type RemindersCut, type ReminderState, type Repeat, remindersPath, showMax } from "@nextrole/shared";
-import { and, asc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
@@ -7,6 +7,7 @@ import { kindPart, type Row, reminderKeys } from "../entities/kinds.js";
 import { type EntityRegistration, registrationOf } from "../entities/registration.js";
 import type { JournalReader } from "../journal/journal.js";
 import { dueOrNext } from "../notifications/facts.js";
+import { live } from "../entities/table.js";
 
 export type LoadReminders = (db: JournalReader, now: Date) => Promise<OpenReminder[]>;
 
@@ -32,7 +33,7 @@ function openReminders(registrations: readonly EntityRegistration[]) {
     notes,
     at,
     title,
-    open: and(isNull(notes.archivedAt), isNotNull(at), or(eq(notes.state as PgColumn, "open" satisfies ReminderState), ne(repeat, "never" satisfies Repeat))),
+    open: and(live(notes), isNotNull(at), or(eq(notes.state as PgColumn, "open" satisfies ReminderState), ne(repeat, "never" satisfies Repeat))),
     fields: { id: notes.id, title, ...columns },
     toOpen: (row: Row): OpenReminder => ({ id: row.id as string, title: row.title as string, ...(read(row) as Reminder) }),
   };

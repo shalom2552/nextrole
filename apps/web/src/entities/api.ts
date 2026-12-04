@@ -1,6 +1,8 @@
 import {
+  applicationType,
   type ArchiveCounts,
   archiveCountsPath,
+  archiveFinishedPath,
   type BulkSet,
   type ClearedFollowUp,
   copy,
@@ -14,6 +16,7 @@ import {
   followUpField,
   withImplied,
   type Written,
+  isArchived,
 } from "@nextrole/shared";
 import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -26,14 +29,6 @@ import {
   archiveCountsKey,
   entitiesKey,
   filledCountsKey,
-  noteChoicesKey,
-  notificationsKey,
-  recentInteractionsKey,
-  remindersKey,
-  searchKey,
-  stageCountsKey,
-  viewCutsKey,
-  waitingKey,
 } from "../api/keys";
 import { showToast, type ToastOffer, useUndoableMutation } from "../undo/undo";
 
@@ -112,7 +107,7 @@ export function cacheRecord(queryClient: QueryClient, type: EntityType, record: 
     return { ...record, values, related: { ...cached.related, ...record.related } };
   };
   queryClient.setQueryData<EntityRecord>(recordKey(type, record.id), onto);
-  const archived = record.archivedAt !== null;
+  const archived = isArchived(record);
   const row = cachedRow(queryClient, type, record.id);
   dropRow(queryClient, listKey(type, !archived), record.id);
   putRow(queryClient, listKey(type, archived), onto(row), (a, b) => byTitle(entityTitle(type, a), entityTitle(type, b)) || (a.id < b.id ? -1 : 1));
@@ -273,39 +268,40 @@ export function fetchBulkReferences(type: EntityType, ids: readonly string[]): P
   return apiRequest<EntityReferences>(`${typePath(type)}/references`, { method: "POST", body: { ids } });
 }
 
-const archiveWrites = (type: EntityType, ids: readonly string[]) => [
-  listsKey(type),
-  ...ids.map((id) => recordKey(type, id)),
-  waitingKey,
-  stageCountsKey,
-  notificationsKey,
-  remindersKey,
-  noteChoicesKey,
-  recentInteractionsKey,
-  archiveCountsKey,
-  viewCutsKey,
-  searchKey,
-];
+const archiveSegment = (archived: boolean) => (archived ? "archive" : "restore");
 
-const archivePath = (archived: boolean) => (archived ? "archive" : "restore");
+export interface ArchiveTarget {
+  id: string;
+  name: string;
+}
 
-export function useArchiveEntity(type: EntityType, archived: boolean, name: string) {
+export function useArchiveEntity(type: EntityType, archived: boolean) {
   return useUndoableMutation({
-    mutationFn: (id: string) => apiRequest<Written<EntityRecord>>(`${recordApiPath(type, id)}/${archivePath(archived)}`, { method: "POST", body: {} }),
+    mutationFn: ({ id }: ArchiveTarget) => apiRequest<Written<EntityRecord>>(`${recordApiPath(type, id)}/${archiveSegment(archived)}`, { method: "POST", body: {} }),
     undoable: true,
-    errorToast: archived ? copy.records.delete.archiveError(name) : copy.records.delete.restoreError(name),
+    errorToast: ({ name }) => (archived ? copy.records.archiving.archiveError(name) : copy.records.archiving.restoreError(name)),
     cache: (queryClient, record) => cacheRecord(queryClient, type, record),
-    refetch: (id) => archiveWrites(type, [id]),
+    refetch: [entitiesKey],
   });
 }
 
 export function useBulkArchiveEntities(type: EntityType, archived: boolean) {
   return useUndoableMutation({
-    mutationFn: (ids: readonly string[]) => apiRequest<Written<EntityRecord[]>>(`${typePath(type)}/${archivePath(archived)}`, { method: "POST", body: { ids } }),
+    mutationFn: (ids: readonly string[]) => apiRequest<Written<EntityRecord[]>>(`${typePath(type)}/${archiveSegment(archived)}`, { method: "POST", body: { ids } }),
     undoable: true,
     cache: (queryClient, records) => {
       for (const record of records) cacheRecord(queryClient, type, record);
     },
-    refetch: (ids) => archiveWrites(type, ids),
+    refetch: [entitiesKey],
+  });
+}
+
+export function useArchiveFinished(count: number) {
+  return useUndoableMutation({
+    mutationFn: () => apiRequest<Written<number>>(archiveFinishedPath, { method: "POST", body: {} }),
+    undoable: true,
+    errorToast: copy.lists.bulk.archiveError(count, applicationType.labels),
+    cache: () => {},
+    refetch: [entitiesKey],
   });
 }

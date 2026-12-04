@@ -1,11 +1,12 @@
 import { type FieldOfKind, happenedBy, happensAt, interactionType, type RecentInteractions, showMax } from "@nextrole/shared";
-import { and, asc, desc, eq, gt, inArray, isNull, min, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, min, or, type SQL, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { dependentsOf, type EntityRegistration, registrationOf } from "../entities/registration.js";
 import { recordRoute } from "../entities/record-route.js";
 import type { EntityStore } from "../entities/store.js";
 import { happened, interactionColumns } from "./happened.js";
+import { live } from "../entities/table.js";
 
 export function timelineRoutes(db: Db, registrations: readonly EntityRegistration[], stores: readonly EntityStore[]) {
   const own = registrationOf(registrations, interactionType.slug);
@@ -43,11 +44,10 @@ export function recentInteractionRoutes(db: Db, registrations: readonly EntityRe
   return async (app: FastifyInstance) => {
     app.get("/api/interactions/recent", async (): Promise<RecentInteractions> => {
       const at = now();
-      const live = isNull(table.archivedAt);
-      const newest = db.select({ id: table.id }).from(table).where(and(live, happened(occurredAt, at))).orderBy(desc(occurredAt), asc(table.id)).limit(showMax);
+            const newest = db.select({ id: table.id }).from(table).where(and(live(table), happened(occurredAt, at))).orderBy(desc(occurredAt), asc(table.id)).limit(showMax);
       const [found, [soonest]] = await Promise.all([
         interactions.listWhere(db, inArray(table.id, newest)),
-        db.select({ at: min(occurredAt) }).from(table).where(and(live, gt(occurredAt, happenedBy(at)))),
+        db.select({ at: min(occurredAt) }).from(table).where(and(live(table), gt(occurredAt, happenedBy(at)))),
       ]);
       const planned = soonest?.at as Date | null | undefined;
       return { interactions: found, next: planned ? happensAt(planned.toISOString()) : null };

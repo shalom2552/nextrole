@@ -1,4 +1,4 @@
-import { type EntityRecord, interactionName, interactionType, type Option, richTextFirstLine } from "@nextrole/shared";
+import { type EntityRecord, interactionName, interactionType, type Option, richTextFirstLine, isArchived } from "@nextrole/shared";
 import type { ComponentProps, Ref } from "react";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { interactionIcon } from "./look";
@@ -32,7 +32,7 @@ export function InteractionRow({ record, leaveOut, options, phone, date, ref, it
       subtitle={phone ? date : richTextFirstLine(values.notes) || undefined}
       note={medium}
       twoLines
-      archived={record.archivedAt !== null}
+      archived={isArchived(record)}
       icon={interactionIcon(values.kind, values.direction)}
       trailing={phone ? undefined : <RowWhen>{date}</RowWhen>}
       inCard

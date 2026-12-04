@@ -2,7 +2,7 @@ import { type EntityRecord, entityTitle, type NoteChoices, noteType, type Remind
 import { keepPreviousData, type UseQueryResult, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { apiRequest } from "../api/client";
-import { noteChoicesKey, remindersKey } from "../api/keys";
+import { entitiesKey } from "../api/keys";
 import { leavingWrite, settleRow, useLeftOut } from "../api/leaving-rows";
 import { recordQuery } from "../entities/api";
 import { useSettledSearch } from "../hooks/use-debounced";
@@ -12,7 +12,7 @@ export const noteChoicesPath = "/api/notes/choices";
 export function useNoteChoices(search: string) {
   const { term, isCurrent } = useSettledSearch(search);
   const query = useQuery({
-    queryKey: [...noteChoicesKey, term],
+    queryKey: [...entitiesKey, noteType.slug, "choices", term],
     queryFn: () => apiRequest<NoteChoices>(`${noteChoicesPath}?${new URLSearchParams({ search: term })}`),
     placeholderData: keepPreviousData,
   });
@@ -25,6 +25,8 @@ export function useNoteTitles(ids: readonly string[]): SourceNames {
   const titles = useQueries({ queries: ids.map((id) => recordQuery(noteType, id)), combine: titlesOf });
   return useMemo(() => new Map(JSON.parse(titles) as [string, string][]), [titles]);
 }
+
+const remindersKey = [...entitiesKey, noteType.slug, "reminders"];
 
 const leavingKey = (id: string) => `${remindersPath}/${id}`;
 

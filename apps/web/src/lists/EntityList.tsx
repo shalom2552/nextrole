@@ -11,6 +11,7 @@ import {
   type EntityType,
   type ListContext,
   type ListField,
+  isArchived,
 } from "@nextrole/shared";
 import { EyeOffIcon } from "lucide-react";
 import { useCallback, useDeferredValue, useMemo, useRef } from "react";
@@ -34,7 +35,7 @@ import { bulkActionsOf } from "./bulk/registry";
 import { useSelection } from "./bulk/use-selection";
 import { ListToolbar } from "./ListToolbar";
 import { useListData } from "./use-list-data";
-import { useListState, useShowArchived } from "./use-list-state";
+import { useListState, useListUrl } from "./use-list-state";
 import { useViews } from "./use-views";
 import { useViewTabs } from "./ViewTabs";
 import { boardColumns, showAllColumns, toggleHidden } from "./board-columns";
@@ -53,9 +54,10 @@ const rowId = (record: EntityRecord) => record.id;
 
 export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewKey?: string }) {
   const savedViews = useSavedViews(builtIn);
-  const { data: loaded, ...query } = useListData(builtIn, useShowArchived(builtIn, savedViews.data, viewKey));
+  const url = useListUrl(builtIn, savedViews.data, viewKey);
+  const { data: loaded, ...query } = useListData(builtIn, url.read.live.showArchived);
   const identify = useRecordIdentity();
-  const list = useListState(builtIn, loaded, savedViews, { viewKey, identify });
+  const list = useListState(url, loaded, savedViews, identify);
   const data = list.data;
   const views = useViews(builtIn, savedViews, list);
   const searchBox = useRef<HTMLTextAreaElement>(null);
@@ -71,7 +73,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     () => (data && records && deferredState ? applyListState(records, deferredState, data.fields, data.context, today) : undefined),
     [data, records, deferredState, today],
   );
-  const archivedShown = useMemo(() => result?.records.filter((record) => record.archivedAt !== null).length ?? 0, [result]);
+  const archivedShown = useMemo(() => result?.records.filter(isArchived).length ?? 0, [result]);
   const colorOf = useOptionColors();
   const groups = useMemo(() => result && tableGroups(result.groups, colorOf), [result, colorOf]);
   const definitionOf = useListDefinitionOf();

@@ -4,7 +4,7 @@ import { type QueryKey, type UseQueryResult, useQueries, useQuery } from "@tanst
 import { useMemo } from "react";
 import { dropRow, putRow } from "../api/cache";
 import { apiRequest, browserTimeZone } from "../api/client";
-import { viewCutsKey } from "../api/keys";
+import { entitiesKey } from "../api/keys";
 import { allLoaded, type LoadingQuery } from "../api/query-client";
 import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
 import { useToday } from "../hooks/use-today";
@@ -55,7 +55,7 @@ interface CutAsked {
   timeZone: string;
 }
 
-const cutKey = (asked: CutAsked): QueryKey => [...viewCutsKey, asked];
+const cutKey = (asked: CutAsked): QueryKey => [...entitiesKey, "views", "cut", asked];
 
 const askedIn = (key: QueryKey) => key.at(-1) as Partial<CutAsked> | undefined;
 

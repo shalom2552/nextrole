@@ -1,4 +1,4 @@
-import { applicationType, bulkLimit, copy, emptyEntityValues, type Option } from "@nextrole/shared";
+import { applicationType, archiveFinishedPath, bulkLimit, copy, emptyEntityValues, type Option } from "@nextrole/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { acme, api, applied, backend, bootcamp, elsewhere, openAddress, organization, rejected, resetPage, setupApplications, stages, wishlist } from "../entities/entity-pages-fixtures";
@@ -20,20 +20,17 @@ test("only live Applications in a won or lost Stage count as finished", () => {
   expect(finishedApplications(records, stages).map((record) => record.id)).toEqual([won.id, lost.id]);
 });
 
-const archiveCalls = () => api.writes.filter((write) => write.url === `/api/entities/${applicationType.slug}/archive`);
-
-test("Archive all sends every finished Application, in batches of at most the limit", async () => {
+test("Archive all archives every finished Application in one call with one Undo", async () => {
   const finished = Array.from({ length: bulkLimit + 1 }, (_, at) => application(1000 + at, rejected.id));
   setupApplications([backend, ...finished]);
   await openAddress("/archive/finished");
 
   fireEvent.click(await screen.findByRole("button", { name: words.archiveAll(finished.length) }));
 
-  await waitFor(() => expect(archiveCalls()).toHaveLength(2));
-  const sent = archiveCalls().map((write) => (write.body as { ids: string[] }).ids);
-  expect(sent.map((ids) => ids.length)).toEqual([bulkLimit, 1]);
-  expect(sent.flat().toSorted()).toEqual(finished.map((record) => record.id).toSorted());
-  expect(sent.flat()).not.toContain(backend.id);
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "POST", url: archiveFinishedPath, body: undefined }));
+  expect(api.writes.filter((write) => write.url.includes("archive"))).toHaveLength(1);
+  expect(await screen.findAllByRole("button", { name: copy.common.undo })).toHaveLength(1);
+  expect(await screen.findByText(words.noFinished)).toBeDefined();
 });
 
 test("Restore on a type tab takes the record out and offers Undo", async () => {

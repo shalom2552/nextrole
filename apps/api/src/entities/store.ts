@@ -31,7 +31,7 @@ import {
   startingValue,
   titleFieldOf,
 } from "@nextrole/shared";
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { merged } from "../custom-fields/values-sql.js";
 import { anyOf, type References } from "../db/references.js";
@@ -48,7 +48,7 @@ import type { HeldTargets, Relations } from "./relations.js";
 import type { ComputedRead, Dependent, EntityRegistration, SharedRead } from "./registration.js";
 import { createSubtitles } from "./subtitles.js";
 import { type GoingTargets, type Sweep, sweepConditions } from "./sweeps.js";
-import type { OptionLinkTable } from "./table.js";
+import { live, type OptionLinkTable } from "./table.js";
 
 export const noSuchRecord = (type: EntityType) => copy.server.records.noRecordError(type.labels);
 
@@ -441,7 +441,7 @@ export function createEntityStore(
       const rows = (await db
         .select()
         .from(table)
-        .where(archived ? isNotNull(table.archivedAt) : isNull(table.archivedAt))
+        .where(archived ? isNotNull(table.archivedAt) : live(table))
         .orderBy(...listOrder())) as Row[];
       return toRecords(db, rows);
     },
@@ -534,7 +534,7 @@ export function createEntityStore(
     },
 
     async archive(tx, ids, archived) {
-      const unchanged = archived ? isNull(table.archivedAt) : isNotNull(table.archivedAt);
+      const unchanged = archived ? live(table) : isNotNull(table.archivedAt);
       const changed = await inBatches([...new Set(ids)].toSorted(compareKeys), 1, (batch) =>
         tx
           .update(table)

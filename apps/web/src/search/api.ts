@@ -2,7 +2,7 @@ import type { EntityType, RecordHit } from "@nextrole/shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { apiRequest } from "../api/client";
-import { searchKey } from "../api/keys";
+import { entitiesKey } from "../api/keys";
 import { useSettledSearch } from "../hooks/use-debounced";
 
 interface RecordSearch {
@@ -17,7 +17,7 @@ export function useRecordSearch({ q, types, needsTerm = false }: RecordSearch) {
   const { term, isCurrent } = useSettledSearch(q);
   const slugs = types.map((type) => type.slug).join(",");
   const query = useInfiniteQuery({
-    queryKey: [...searchKey, slugs, term],
+    queryKey: [...entitiesKey, "search", slugs, term],
     queryFn: ({ pageParam }) =>
       apiRequest<RecordHit[]>(`/api/search?${new URLSearchParams({ q: term, types: slugs, limit: String(pageSize), offset: String(pageParam) })}`),
     initialPageParam: 0,
