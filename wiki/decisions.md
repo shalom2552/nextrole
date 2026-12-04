@@ -129,3 +129,9 @@ Notifications and the Dashboard (D82 to D86, D89) are on [decisions-dashboard](d
 - Rejected: a separate Reminders type on the generic list, because it gives no Notes page, and moving to Notes later rewrites the type, page and seed.
 - Rejected: one thing where a Follow-Up is a Reminder on a record, because the user kept them two things and Follow-Ups unchanged. (user)
 - Rejected: a cards view type on every list with the segments as built-in views, because it is bigger and the list toolkit is heavier than a Keep-sized page.
+
+## D90 Archived is a date on each record table; the api list answers live records, archived ones only when asked
+- Why: every reader of a list (pickers, Widgets, the Notes page) leaves archived records out with no code of its own, and lists stay as light as the live records.
+- Not the soft delete D15 rejected: a record's page, the records linked to it and search still show an archived record, marked.
+- An archived Interaction still counts for Waiting, Last Contact and the timeline, because it happened; archiving an Organization leaves its Applications.
+- Rejected: one list with a filter in the shared list function, because each other reader would need the same filter.

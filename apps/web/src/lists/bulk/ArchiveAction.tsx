@@ -5,7 +5,6 @@ import { showErrorToast } from "../../undo/undo";
 import { BulkButton, useBulkStart } from "./BulkBar";
 import type { BulkAction, BulkActionProps } from "./registry";
 
-
 const looks = {
   archive: { label: copy.lists.bulk.archive, icon: ArchiveIcon },
   restore: { label: copy.lists.bulk.restore, icon: ArchiveRestoreIcon },
