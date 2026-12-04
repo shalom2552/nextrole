@@ -1,8 +1,9 @@
 import { copy, notificationToggleKeys, notificationTimeKeys, type SettingKey } from "@nextrole/shared";
-import { BellIcon, CircleHelpIcon, KeyboardIcon, type LucideIcon, SettingsIcon, UserIcon } from "lucide-react";
+import { BellIcon, CircleHelpIcon, DatabaseIcon, KeyboardIcon, type LucideIcon, SettingsIcon, UserIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import { HelpSection, shortcutsPart } from "../commands/HelpSection";
 import type { PagePart } from "../components/PageNav";
+import { DataSection } from "../data/DataSection";
 import { ProfileSection } from "../profile/ProfileSection";
 import { themeIcons } from "../theme";
 import type { OptionIcons } from "./controls/types";
@@ -47,6 +48,7 @@ export const settingsLayout = [
       { title: copy.app.settings.notifications.timing, keys: notificationTimeKeys },
     ],
   }),
+  section({ id: "data", title: copy.app.settings.data.title, icon: DatabaseIcon, Body: DataSection }),
   section({
     id: "help",
     title: copy.app.settings.help,

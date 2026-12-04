@@ -69,7 +69,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #24 Command palette
 - [x] #76 Archive
 - [x] #25 Mobile quick capture: log an Interaction
-- [ ] #26 Export and import all data
+- [x] #26 Export and import all data
 
 ## Phase 2 — Calendar
 

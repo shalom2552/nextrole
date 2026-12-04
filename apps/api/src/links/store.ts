@@ -31,6 +31,7 @@ export interface LinkStore {
   sides: Record<string, EntityStore>;
   list: (db: JournalDb, side: string, recordId: string) => Promise<LinkRowOf[]>;
   get: (db: JournalDb, id: string) => Promise<LinkOf | undefined>;
+  all: (db: JournalReader) => Promise<LinkOf[]>;
   create: (tx: JournalTx, sideIds: Readonly<Record<string, string>>, fields: LinkFields) => Promise<LinkWithSidesOf>;
   update: (tx: JournalTx, id: string, patch: LinkPatch) => Promise<LinkOf>;
   remove: (tx: JournalTx, id: string) => Promise<LinkOf>;
@@ -101,6 +102,10 @@ export function createLinkStore(link: LinkDefinition, table: LinkTable, entities
     },
 
     get,
+
+    async all(db) {
+      return (await selectLinks(db).orderBy(table.id)).map(toLink);
+    },
 
     async create(tx, sideIds, fields) {
       await holdRole(tx, fields.roleId);

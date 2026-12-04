@@ -38,10 +38,10 @@ async function installStarterOptions(tx: JournalTx) {
   }
 }
 
-export async function installStarterFields(db: JournalDb): Promise<Refusal | null> {
+export async function writeStarters(tx: JournalTx): Promise<void> {
   const { customFields, userLists: lists } = createFieldStores({ tables: journaledTables, entities: entityRegistrations, links: linkRegistrations, optionLinks: multiPickLinks(entityRegistrations) });
 
-  async function listOf(tx: JournalTx, list: OptionListRef | StarterList): Promise<OptionListRef> {
+  async function listOf(list: OptionListRef | StarterList): Promise<OptionListRef> {
     if (!isNewList(list)) return list;
     const existing = await lists.byTitle(tx, list.new);
     if (existing) return existing.id;
@@ -50,26 +50,28 @@ export async function installStarterFields(db: JournalDb): Promise<Refusal | nul
     return made.id;
   }
 
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('installed_starter_fields'))`);
+  const installed = await tx.select().from(installedStarterFields);
+  if (installed.length === 0) await installStarterOptions(tx);
+  const done = new Map<EntitySlug, Set<string>>();
+  for (const row of installed) {
+    const type = row.entityType as EntitySlug;
+    done.set(type, (done.get(type) ?? new Set()).add(row.key));
+  }
+  for (const type of entityTypes) {
+    const pending = starterFields[type.slug].filter((field) => !done.get(type.slug)?.has(field.key));
+    if (pending.length === 0) continue;
+    const names = [...type.fields, ...(await readDefinitions(tx, type.slug))].map((field) => field.label.toLowerCase());
+    for (const { key, ...draft } of pending) {
+      if (!names.includes(draft.label.toLowerCase())) await customFields.create(tx, type.slug, { ...switchesOff, ...draft }, listOf);
+      await tx.insert(installedStarterFields).values({ entityType: type.slug, key });
+    }
+  }
+}
+
+export async function installStarterFields(db: JournalDb): Promise<Refusal | null> {
   try {
-    await withoutJournal(db, async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('installed_starter_fields'))`);
-      const installed = await tx.select().from(installedStarterFields);
-      if (installed.length === 0) await installStarterOptions(tx);
-      const done = new Map<EntitySlug, Set<string>>();
-      for (const row of installed) {
-        const type = row.entityType as EntitySlug;
-        done.set(type, (done.get(type) ?? new Set()).add(row.key));
-      }
-      for (const type of entityTypes) {
-        const pending = starterFields[type.slug].filter((field) => !done.get(type.slug)?.has(field.key));
-        if (pending.length === 0) continue;
-        const names = [...type.fields, ...(await readDefinitions(tx, type.slug))].map((field) => field.label.toLowerCase());
-        for (const { key, ...draft } of pending) {
-          if (!names.includes(draft.label.toLowerCase())) await customFields.create(tx, type.slug, { ...switchesOff, ...draft }, (list) => listOf(tx, list));
-          await tx.insert(installedStarterFields).values({ entityType: type.slug, key });
-        }
-      }
-    });
+    await withoutJournal(db, writeStarters);
     return null;
   } catch (error) {
     if (error instanceof Refusal) return error;

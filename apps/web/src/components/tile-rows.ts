@@ -18,3 +18,8 @@ export function tileGrid(count: number, across: number): { columns: number; span
   const columns = rows.reduce((all, size) => (all * size) / gcd(all, size), 1);
   return { columns, spans: rows.flatMap((size) => Array.from({ length: size }, () => columns / size)) };
 }
+
+export function equalGrid(count: number, across: number): { columns: number; spans: number[] } {
+  const [columns = 1] = tileRows(count, across);
+  return { columns, spans: Array.from({ length: count }, () => 1) };
+}

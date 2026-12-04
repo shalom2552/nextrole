@@ -135,3 +135,8 @@ Notifications and the Dashboard (D82 to D86, D89) are on [decisions-dashboard](d
 - Not the soft delete D15 rejected: a record's page, the records linked to it and search still show an archived record, marked.
 - An archived Interaction still counts for Waiting, Last Contact and the timeline, because it happened; archiving an Organization leaves its Applications.
 - Rejected: one list with a filter in the shared list function, because each other reader would need the same filter.
+
+## D91 Import, Reset Everything and Delete All Records cannot be undone and clear the undo history
+- Why: one undo step holding every row needs an index on the journal and a slow whole-database write; a confirm that suggests an export first is as safe and leaves the journal alone. Older steps would point at rows that are gone. (user)
+- Rejected: an automatic export download before each wipe, because Download is on the same tab. (user)
+- The export is one JSON file: every journaled table's rows, which import reads, and a readable copy per record type. Rejected: CSV in a zip, because it needs a dependency and import cannot read it back whole.

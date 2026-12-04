@@ -1,0 +1,293 @@
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  archiveCountsPath,
+  copy,
+  type DataSummary,
+  dataPath,
+  deleteRecordsPath,
+  type EntityRecord,
+  entityTypes,
+  type ExportFile,
+  exportApp,
+  exportFormat,
+  exportPath,
+  importLimitBytes,
+  importPath,
+  resetPath,
+  type SavedView,
+  starterFields,
+} from "@nextrole/shared";
+import { afterEach, expect, test, vi } from "vitest";
+import { notificationStates } from "../db/schema.js";
+import { withoutJournal } from "../journal/journal.js";
+import { createTestApp, optionNamed, type TestApp } from "../test-app.js";
+
+const apps: TestApp[] = [];
+
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await Promise.all(apps.splice(0).map((app) => app.close()));
+});
+
+async function freshApp(): Promise<TestApp> {
+  const app = await createTestApp();
+  apps.push(app);
+  return app;
+}
+
+async function answer<T>(app: TestApp, method: "GET" | "POST" | "PATCH", url: string, payload?: object): Promise<T> {
+  const response = await app.app.inject({ method, url, payload });
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json();
+}
+
+const create = async (app: TestApp, slug: string, values: object) => (await answer<{ data: EntityRecord }>(app, "POST", `/api/entities/${slug}`, values)).data;
+
+async function seeded(): Promise<TestApp> {
+  const app = await freshApp();
+  const acme = await create(app, "organizations", { name: "Acme" });
+  const old = await create(app, "organizations", { name: "Old Co" });
+  await answer(app, "POST", `/api/entities/organizations/${old.id}/archive`, {});
+  await answer(app, "POST", "/api/custom-fields", { entityType: "contacts", label: "Nickname", kind: "text" });
+  const fields = await answer<{ id: string; label: string }[]>(app, "GET", "/api/custom-fields?entityType=contacts");
+  const nickname = fields.find((field) => field.label === "Nickname");
+  const dana = await create(app, "contacts", { name: "Dana Levi", ...(nickname && { [nickname.id]: "Dee" }) });
+  await answer(app, "POST", "/api/links/contact-organizations", { contactId: dana.id, organizationId: acme.id, roleId: await optionNamed(app, "roles", "Recruiter") });
+  await create(app, "applications", { organization: acme.id });
+  await create(app, "notes", { title: "Call Dana" });
+  await answer(app, "PATCH", "/api/settings", { quietDays: 9 });
+  await answer(app, "PATCH", "/api/profile", { fullName: "Sam Okafor" });
+  await answer(app, "POST", "/api/views", { entityType: "contacts", name: "Recruiters", state: {} });
+  return app;
+}
+
+const exported = (app: TestApp) => answer<ExportFile>(app, "GET", exportPath);
+
+const importInto = (app: TestApp, file: unknown) => app.app.inject({ method: "POST", url: importPath, payload: file as object });
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const madeKeys = new Set(["id", "created_at", "updated_at"]);
+
+function shapeOf(value: unknown): unknown {
+  if (typeof value === "string") return uuid.test(value) ? "uuid" : value;
+  if (Array.isArray(value)) return value.map(shapeOf);
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => !madeKeys.has(key))
+        .map(([key, inner]) => [key, shapeOf(inner)]),
+    );
+  }
+  return value;
+}
+
+const shapes = (file: ExportFile) =>
+  Object.fromEntries(Object.entries(file.tables).map(([name, rows]) => [name, rows.map((row) => JSON.stringify(shapeOf(row))).toSorted()]));
+
+async function pagesAnswer(app: TestApp) {
+  const today = "2026-12-04";
+  const views = (await Promise.all(entityTypes.map((type) => answer<SavedView[]>(app, "GET", `/api/views?entityType=${type.slug}`)))).flat();
+  const reads = [
+    ...entityTypes.map((type) => `/api/entities/${type.slug}`),
+    "/api/settings",
+    "/api/profile",
+    "/api/dashboard",
+    "/api/custom-fields?entityType=contacts",
+    "/api/option-lists",
+    "/api/notifications?timeZone=UTC",
+    "/api/search?q=a",
+    archiveCountsPath,
+    dataPath,
+    exportPath,
+    ...views.map((view) => `/api/views/${view.id}/cut?${new URLSearchParams({ show: "5", today, timeZone: "UTC" })}`),
+  ];
+  for (const url of reads) {
+    const response = await app.app.inject({ method: "GET", url });
+    expect(response.statusCode, `${url}: ${response.body}`).toBe(200);
+  }
+  const undo = await app.app.inject({ method: "POST", url: "/api/changes/undo-latest", payload: {} });
+  expect(undo.json().message).toBe(copy.changes.undo.nothingToUndoError);
+}
+
+test("an export imported into another install gives the same tables and records, over colliding starter options", async () => {
+  const source = await seeded();
+  const file = await exported(source);
+  const target = await seeded();
+
+  const response = await importInto(target, file);
+
+  expect(response.statusCode, response.body).toBe(200);
+  expect(response.json()).toEqual({ data: null, change: null });
+  const again = await exported(target);
+  expect(again.tables).toEqual(file.tables);
+  expect(again.records).toEqual(file.records);
+  await pagesAnswer(target);
+});
+
+test("an import gives a column the file's rows do not carry its database default", async () => {
+  const app = await seeded();
+  const file = await exported(app);
+  const older = file.tables.organizations?.map(({ custom: _, ...row }) => row);
+
+  const response = await importInto(app, { ...file, tables: { ...file.tables, organizations: older } });
+
+  expect(response.statusCode, response.body).toBe(200);
+  expect((await exported(app)).tables.organizations).toEqual(file.tables.organizations?.map((row) => ({ ...row, custom: {} })));
+});
+
+test("the export names the file and holds readable records with text values, archived ones too", async () => {
+  const app = await seeded();
+
+  const response = await app.app.inject({ method: "GET", url: exportPath });
+
+  expect(response.headers["content-disposition"]).toMatch(/^attachment; filename="nextrole-export-\d{4}-\d{2}-\d{2}\.json"$/);
+  const file: ExportFile = response.json();
+  expect(file).toMatchObject({ app: exportApp, format: exportFormat });
+  expect(file.records.organizations?.map((record) => record.Name).toSorted()).toEqual(["Acme", "Old Co"]);
+  expect(file.records.contacts).toEqual([expect.objectContaining({ Name: "Dana Levi", Nickname: "Dee" })]);
+  expect(file.records.applications).toEqual([expect.objectContaining({ Organization: "Acme" })]);
+  expect(file.records["contact-organizations"]).toEqual([{ Contact: "Dana Levi", Organization: "Acme", Role: "Recruiter" }]);
+  expect(Object.keys(file.tables)).toContain("installed_starter_fields");
+  expect(Object.keys(file.tables)).not.toContain("changes");
+});
+
+test("a refused import names the table and leaves the data as it was", async () => {
+  const app = await seeded();
+  const before = await exported(app);
+  const [application] = before.tables.applications ?? [];
+  const file = { ...before, tables: { ...before.tables, applications: [{ ...application, organization_id: crypto.randomUUID() }] } };
+
+  const response = await importInto(app, file);
+
+  expect(response.statusCode).toBe(400);
+  expect(response.json().message).toBe(copy.server.data.foreignKeyError("applications"));
+  expect((await exported(app)).tables).toEqual(before.tables);
+});
+
+test("an import refuses a file that is not an export of this app, with one message per problem", async () => {
+  const app = await freshApp();
+  const { tables } = await exported(app);
+  const valid = { app: exportApp, format: exportFormat, exportedAt: new Date().toISOString(), records: {}, tables };
+  const [palette] = tables.palette ?? [];
+  const withRow = (name: string, row: object) => ({ ...valid, tables: { ...tables, [name]: [row] } });
+  const cases: [unknown, string][] = [
+    [{ app: "other", format: exportFormat, tables }, copy.server.data.notExportError],
+    [{ app: exportApp, format: exportFormat + 1, tables }, copy.server.data.formatError],
+    [{ app: exportApp, format: exportFormat, tables: [] }, copy.server.data.notExportError],
+    [{ ...valid, tables: { widgets: [] } }, copy.server.data.tableError("widgets")],
+    [{ ...valid, tables: { changes: [] } }, copy.server.data.tableError("changes")],
+    [{ ...valid, tables: { palette: {} } }, copy.server.data.rowsError("palette")],
+    [withRow("palette", { ...palette, id: "7" }), copy.server.data.rowIdError("palette")],
+    [withRow("palette", { ...palette, name: null }), copy.server.data.notNullError("palette")],
+    [withRow("palette", { ...palette, hex: "red" }), copy.server.data.checkError("palette")],
+    [withRow("palette", { ...palette, position: "first" }), copy.server.data.valueError("palette")],
+    [{ ...valid, tables: { ...tables, palette: [palette, { ...palette, id: crypto.randomUUID() }] } }, copy.server.data.uniqueError("palette")],
+  ];
+  for (const [file, message] of cases) {
+    const response = await importInto(app, file);
+    expect(response.statusCode, JSON.stringify(file).slice(0, 200)).toBe(400);
+    expect(response.json().message).toBe(message);
+  }
+
+  const notJson = await app.app.inject({ method: "POST", url: importPath, headers: { "content-type": "application/json" }, payload: "not json" });
+  expect(notJson.json().message).toBe(copy.server.data.notJsonError);
+  const tooLarge = await app.app.inject({
+    method: "POST",
+    url: importPath,
+    headers: { "content-type": "application/json" },
+    payload: Buffer.alloc(importLimitBytes + 1, " "),
+  });
+  expect(tooLarge.json().message).toBe(copy.server.data.tooLargeError);
+});
+
+test("reset everything ends in what a fresh install has", async () => {
+  const app = await seeded();
+  const fresh = await exported(await freshApp());
+
+  await withoutJournal(app.database.db, (tx) => tx.insert(notificationStates).values({ key: "digest:2026-12-04", kind: "digest", cause: "x", readAt: new Date() }));
+
+  expect((await app.app.inject({ method: "POST", url: resetPath, payload: {} })).json()).toEqual({ data: null, change: null });
+
+  expect(shapes(await exported(app))).toEqual(shapes(fresh));
+  expect(await app.database.db.select().from(notificationStates)).toEqual([]);
+  await pagesAnswer(app);
+});
+
+test("delete all records keeps lists, fields, views, settings, profile and starter marks", async () => {
+  const app = await seeded();
+  const before = await exported(app);
+
+  await answer(app, "POST", deleteRecordsPath, {});
+
+  const after = await exported(app);
+  const recordTables = new Set([
+    "organizations",
+    "contacts",
+    "applications",
+    "interactions",
+    "notes",
+    "mentions",
+    "application_stage_history",
+    "contact_organization_links",
+    "contact_application_links",
+    "interactions_contacts_links",
+    "interactions_applications_links",
+    "interactions_organizations_links",
+  ]);
+  for (const [name, rows] of Object.entries(after.tables)) expect(rows, name).toEqual(recordTables.has(name) ? [] : before.tables[name]);
+  await pagesAnswer(app);
+});
+
+test("data counts every record, archived too, and the database size, with no backup outside compose", async () => {
+  const app = await seeded();
+
+  const summary = await answer<DataSummary>(app, "GET", dataPath);
+
+  expect(summary.counts).toEqual(entityTypes.map((type) => ({ type: type.slug, count: { organizations: 2, contacts: 1, applications: 1, notes: 1 }[type.slug as string] ?? 0 })));
+  expect(summary.databaseBytes).toBeGreaterThan(0);
+  expect(summary.backup).toEqual({ at: null, location: null });
+});
+
+test("data reads the last backup's time from the mounted backup folder", async () => {
+  const app = await freshApp();
+  const folder = await mkdtemp(join(tmpdir(), "backups-"));
+  try {
+    await mkdir(join(folder, "last"));
+    const file = join(folder, "last", `${process.env.PGDATABASE}-latest.sql.gz`);
+    await writeFile(file, "");
+    const at = new Date("2026-12-04T02:00:00.000Z");
+    await utimes(file, at, at);
+    vi.stubEnv("BACKUP_FOLDER", folder);
+    vi.stubEnv("BACKUP_LOCATION", "./backups");
+
+    const { backup } = await answer<DataSummary>(app, "GET", dataPath);
+
+    expect(backup).toEqual({ at: at.toISOString(), location: "./backups" });
+  } finally {
+    await rm(folder, { recursive: true });
+  }
+});
+
+test("an import adds a starter field the file never had and keeps out one the file deleted", async () => {
+  const app = await freshApp();
+  const { tables, ...file } = await exported(app);
+  const label = (key: string) => starterFields.organizations.find((field) => field.key === key)?.label;
+  const dropped = new Set([label("website"), label("linkedin")]);
+  const isOrganizations = (row: Record<string, unknown>) => row.entity_type === "organizations";
+
+  await importInto(app, {
+    ...file,
+    tables: {
+      ...tables,
+      custom_field_definitions: tables.custom_field_definitions?.filter((row) => !(isOrganizations(row) && dropped.has(row.label as string))),
+      installed_starter_fields: tables.installed_starter_fields?.filter((row) => !(isOrganizations(row) && row.key === "website")),
+    },
+  });
+
+  const labels = (await answer<{ label: string }[]>(app, "GET", "/api/custom-fields?entityType=organizations")).map((field) => field.label);
+  expect(labels).toContain(label("website"));
+  expect(labels).not.toContain(label("linkedin"));
+  expect((await exported(app)).tables.installed_starter_fields).toHaveLength(tables.installed_starter_fields?.length ?? 0);
+});

@@ -16,6 +16,8 @@ import { userListOptions, userLists as userListTable } from "./option-lists/user
 import { customFieldRoutes } from "./custom-fields/routes.js";
 import { customFieldDefinitions } from "./custom-fields/table.js";
 import { dashboardRoutes } from "./dashboard/routes.js";
+import { dataRoutes } from "./data/routes.js";
+import { createDataStore } from "./data/store.js";
 import { createDashboardStore } from "./dashboard/store.js";
 import { lockOrder } from "./db/lock-order.js";
 import { createReferences } from "./db/references.js";
@@ -149,6 +151,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(reminderRoutes(database.db, parts.entities));
   const facts = notificationFacts({ entities: parts.entities, waiting, reminders, settings: settings.read });
   app.register(notificationRoutes(database.db, createNotificationStore(facts, now)));
+  app.register(dataRoutes(createDataStore(database.db, { tables: parts.tables, entities: parts.entities, stores: entities, links, lockRank, now })));
 
   return app;
 }

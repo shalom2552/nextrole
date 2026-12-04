@@ -7,6 +7,7 @@ import { pgErrorCode, pgErrors } from "../db/errors.js";
 import { type Violations, violationOf } from "../errors.js";
 import { inBatches } from "../db/batches.js";
 import { compareKeys, type LockRank } from "../db/lock-order.js";
+import { foreignKeyRanks, insertStates, storedColumns } from "../db/rows.js";
 import { changeIdSetting, errorCodes, undoChangeIdSetting, unjournaledSetting } from "./install.js";
 import { changeRows, changes } from "./tables.js";
 
@@ -81,24 +82,6 @@ function retentionStart() {
   return sql`now() - make_interval(hours => ${retentionHours})`;
 }
 
-function foreignKeyRanks(tables: readonly PgTable[]): Map<string, number> {
-  const ranks = new Map<string, number>();
-  const rank = (table: PgTable, path: readonly PgTable[]): number => {
-    const { name, foreignKeys } = getTableConfig(table);
-    const known = ranks.get(name);
-    if (known !== undefined) return known;
-    if (path.includes(table)) throw new Error(`foreign key cycle through ${name}; undo cannot order it`);
-    const parents = foreignKeys
-      .map((foreignKey) => foreignKey.reference().foreignTable)
-      .filter((parent) => parent !== table && tables.includes(parent));
-    const value = Math.max(-1, ...parents.map((parent) => rank(parent, [...path, table]))) + 1;
-    ranks.set(name, value);
-    return value;
-  };
-  for (const table of tables) rank(table, []);
-  return ranks;
-}
-
 function netChanges(rows: readonly ChangeRow[]): RowChange[] {
   const byRow = new Map<string, RowChange>();
   for (const row of rows) {
@@ -118,14 +101,11 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
   function tableOf(tableName: string) {
     const table = tablesByName.get(tableName);
     if (!table) throw new UndoConflict(reasons.notKept);
-    const { columns, indexes } = getTableConfig(table);
-    const stored = columns.filter((column) => !column.generated);
-    const list = (columns: typeof stored) => sql.join(columns.map((column) => sql.identifier(column.name)), sql`, `);
     return {
+      table,
       name: sql.identifier(tableName),
-      insertable: list(stored),
-      updatable: list(stored.filter((column) => column.generatedIdentity?.type !== "always")),
-      hasUniqueIndex: indexes.some((index) => index.config.unique),
+      updatable: storedColumns(table).updatable,
+      hasUniqueIndex: getTableConfig(table).indexes.some((index) => index.config.unique),
     };
   }
 
@@ -235,16 +215,11 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     const most = rowsPerWrite(net.length);
 
     for (const rows of byRankAndTable(inserted, false)) {
-      const { name, insertable } = tableOf((rows[0] as RowChange).tableName);
-      const states = rows.map((row) => row[to]);
-      await inBatches(
-        states,
-        1,
-        async (batch) => {
-          await tx.execute(
-            sql`INSERT INTO ${name} (${insertable}) OVERRIDING SYSTEM VALUE SELECT ${insertable} FROM jsonb_populate_recordset(NULL::${name}, ${JSON.stringify(batch)}::jsonb)`,
-          );
-        },
+      const { table } = tableOf((rows[0] as RowChange).tableName);
+      await insertStates(
+        tx,
+        table,
+        rows.map((row) => row[to]),
         most,
       );
     }

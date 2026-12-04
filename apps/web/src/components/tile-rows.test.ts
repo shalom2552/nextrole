@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { tileGrid, tileRows, tilesAcross } from "./tile-rows";
+import { equalGrid, tileGrid, tileRows, tilesAcross } from "./tile-rows";
 
 const tile = 128;
 const gap = 1;
@@ -31,6 +31,13 @@ test("counts that do not divide split into rows one tile apart, the longer rows 
   expect(tileRows(11, 4)).toEqual([4, 4, 3]);
   expect(tileRows(11, 6)).toEqual([6, 5]);
   expect(tileRows(0, 4)).toEqual([]);
+});
+
+test("equal tiles keep one width, so a short last row leaves room instead of stretching", () => {
+  expect(equalGrid(5, 6)).toEqual({ columns: 5, spans: [1, 1, 1, 1, 1] });
+  expect(equalGrid(5, 4)).toEqual({ columns: 3, spans: [1, 1, 1, 1, 1] });
+  expect(equalGrid(5, 2)).toEqual({ columns: 2, spans: [1, 1, 1, 1, 1] });
+  expect(equalGrid(0, 3).spans).toEqual([]);
 });
 
 describe.each(widths)("at %ipx", (width) => {

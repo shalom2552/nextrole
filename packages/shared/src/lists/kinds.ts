@@ -2,13 +2,14 @@ import { formatLocal } from "../copy/format.js";
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import type { EntityRecord } from "../fields/entity-values.js";
 import { dayTimeAt } from "../fields/day-time.js";
-import { yearlySalary } from "../fields/salary.js";
-import { idsOf } from "../fields/values.js";
+import { parseSalary, salaryText, yearlySalary } from "../fields/salary.js";
+import { idsOf, isEmptyValue } from "../fields/values.js";
 import { fixedListOf, fixedValueOf, fixedValuesOf } from "../fixed-lists.js";
 import type { Option } from "../option-lists/definition.js";
 import type { OptionListRef } from "../option-lists/registry.js";
 import { type FilterType, localDay } from "./filters.js";
 import type { SortDirection } from "./state.js";
+import { fields } from "../copy/fields.js";
 import { lists } from "../copy/lists.js";
 
 export interface FilterChoice {
@@ -277,4 +278,21 @@ const listKinds: { [K in DeclaredFieldKind]: ListKind<K> } = {
 
 export function listKindOf(field: FieldDefinition): ListKind<DeclaredFieldKind> {
   return listKinds[field.kind] as ListKind<DeclaredFieldKind>;
+}
+
+function plainText(value: unknown, field: FieldDefinition): string {
+  if (isEmptyValue(value)) return "";
+  if (field.kind === "checkbox") return fields.yes;
+  if (field.kind === "salary") {
+    const salary = parseSalary(field.label, value);
+    return salary.ok && salary.value ? salaryText(salary.value, "en-US") : "";
+  }
+  if (field.kind === "followUp" || field.kind === "reminder") return dayTimeAt(value) ?? "";
+  return String(value);
+}
+
+export function fieldText(field: FieldDefinition, record: EntityRecord, context: ListContext): string {
+  const value = record.values[field.key];
+  const { text } = listKindOf(field);
+  return text ? text(value, field, record, context) : plainText(value, field);
 }

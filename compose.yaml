@@ -47,9 +47,15 @@ services:
   api:
     <<: *node
     command: npm start -w @nextrole/api
+    volumes: &api-volumes
+      - .:/app
+      - node_modules:/app/node_modules
+      - ${BACKUP_DIR:-./backups}:/backups:ro
     environment: &api-env
       HOST: 0.0.0.0
       PORT: "3000"
+      BACKUP_FOLDER: /backups
+      BACKUP_LOCATION: ${BACKUP_DIR:-./backups}
       <<: *database-env
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/api/health"]
@@ -66,6 +72,7 @@ services:
     <<: *node
     profiles: [dev]
     command: npm run dev -w @nextrole/api
+    volumes: *api-volumes
     environment: *api-env
     depends_on:
       deps:

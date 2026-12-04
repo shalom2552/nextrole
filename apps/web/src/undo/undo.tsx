@@ -7,7 +7,7 @@ import { useBulkBarShown, useSheetOpen } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { isTextEntry } from "@/lib/key-target";
-import { ApiError, apiRequest, failureMessage } from "../api/client";
+import { apiRequest, failureMessage, isRefusal } from "../api/client";
 import { matchesChord } from "@/lib/chord";
 import { ownChords } from "../commands/keys";
 
@@ -93,7 +93,7 @@ export function showMessageToast(message: string) {
   toast.error(<ToastLabel label={message} />);
 }
 
-async function refetchAfterMove(queryClient: QueryClient) {
+export async function refetchEverything(queryClient: QueryClient) {
   const movedAt = Date.now();
   moving.set(queryClient, (moving.get(queryClient) ?? 0) + 1);
   try {
@@ -125,11 +125,11 @@ function useUndo() {
       apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
     onSuccess: async (moved, { refocus }) => {
       showToast("undone" in moved ? moveLabel.undone(moved.undone.label) : moveLabel.redone(moved.redone.label));
-      await refetchAfterMove(queryClient);
+      await refetchEverything(queryClient);
       refocusIfLost(refocus);
     },
     onError: (error, target) => {
-      if (!(error instanceof ApiError && error.status >= 400 && error.status < 500)) {
+      if (!isRefusal(error)) {
         return showErrorToast(error, target.kind === "redo" ? copy.app.undo.redoError : copy.app.undo.error);
       }
       showMessageToast(error.message);

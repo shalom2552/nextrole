@@ -12,6 +12,7 @@ Traps in Docker, compose, Vite, TypeScript config, the service worker, Tailscale
 - The `playwright` version in root `package.json` must equal the `browser` image tag in `compose.yaml`: the image ships browsers for that version only.
 - `TS_DEBUG_FIREWALL_MODE=auto` on `tailscale` is the fix for nftables hosts, where the image's default iptables backend fails.
 - Backups cover every schema: Drizzle's migration journal is in `drizzle`, and without it `api` applies the baseline again on a restored database and fails.
+- `./start` exports `BACKUP_DIR` as compose resolves it: compose has no project-folder variable, so a relative one reached the Data & Backup tab as typed.
 - `backups/.gitkeep` stays: Docker creates a missing bind-mounted `BACKUP_DIR` root-owned, and `backup` exits on start.
 
 ## Vite and TypeScript

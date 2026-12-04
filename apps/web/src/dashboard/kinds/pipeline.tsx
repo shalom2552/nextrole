@@ -1,18 +1,16 @@
 import { applicationStageField, applicationType, copy, type ListFilter, type Option, type StageCounts, stagesList } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { KanbanSquareIcon } from "lucide-react";
-import { type CSSProperties, type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { bothLoaded } from "../../api/query-client";
 import { useStageCounts } from "../../applications/stage-counts-api";
 import { Loaded } from "../../components/LoadError";
+import { Tiles } from "../../components/Tiles";
 import { listPath } from "../../entities/paths";
-import { tokenWidth } from "../../hooks/use-main-reaches";
 import { useOptionList } from "../../option-lists/api";
 import { useOptionHex } from "../../option-lists/colors";
 import { ColorDot } from "../../option-lists/OptionBadge";
 import { defineWidgetKind } from "../kind";
-import { tileGrid, tilesAcross } from "../tile-rows";
 import { WidgetEmpty } from "../WidgetEmpty";
 
 const words = copy.dashboard.kinds.pipeline;
@@ -20,31 +18,6 @@ const words = copy.dashboard.kinds.pipeline;
 const loadingTiles = ["first", "second", "third", "fourth"];
 
 const stageFilter = (stage: Option): ListFilter[] => [{ field: applicationStageField.key, type: "options", ids: [stage.id] }];
-
-function useTilesAcross(): [RefObject<HTMLUListElement | null>, number] {
-  const list = useRef<HTMLUListElement>(null);
-  const [across, setAcross] = useState(1);
-  useLayoutEffect(() => {
-    const element = list.current;
-    if (!element) return;
-    const update = () => setAcross(tilesAcross(element.clientWidth, tokenWidth("--spacing-stage-tile"), Number.parseFloat(getComputedStyle(element).columnGap) || 0));
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return [list, across];
-}
-
-function Tiles<Item>({ items, children }: { items: readonly Item[]; children: (item: Item, span: CSSProperties) => ReactNode }) {
-  const [list, across] = useTilesAcross();
-  const { columns, spans } = tileGrid(items.length, across);
-  return (
-    <ul ref={list} style={{ "--tile-columns": `repeat(${columns},minmax(0,1fr))` } as CSSProperties} className="grid auto-rows-fr grid-cols-(--tile-columns) gap-hairline">
-      {items.map((item, index) => children(item, { "--tile-span": spans[index] } as CSSProperties))}
-    </ul>
-  );
-}
 
 function StageTiles({ stages, counts }: { stages: readonly Option[]; counts: StageCounts["counts"] }) {
   const hexOf = useOptionHex(stagesList);

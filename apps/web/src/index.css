@@ -642,6 +642,9 @@
     box-shadow: var(--card-shadow);
     border: 1px solid var(--border);
 }
+[data-slot="card"][data-danger] {
+    border-color: var(--destructive);
+}
 [data-slot="dashboard-widget"] > [data-slot="card"] {
     min-width: 0;
     overflow: visible;

@@ -186,7 +186,7 @@ test("a set on the most records whose notes name many records writes them all", 
   expect(response.statusCode, response.body).toBe(200);
   const mentionCount = async () => (await testApp.database.db.select({ id: mentions.id }).from(mentions)).length;
   expect(await mentionCount()).toBe(33 * bulkLimit);
-}, 30_000);
+});
 
 test("an option deleted since refuses the whole set and writes nothing", async () => {
   const acme = await organization("Acme", { kind: named(kinds, "Employer") });
