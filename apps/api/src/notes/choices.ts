@@ -1,38 +1,68 @@
 import {
   cleanText,
+  mentionTargets,
   type NoteChoice,
   type NoteChoices,
+  noteBodyOf,
   noteChoicesMax,
   noteChoicesShown,
-  noteBodyOf,
-  notePreviewLength,
-  notePreviewOf,
+  type RichTextDoc,
   readNoteColor,
   type ReminderState,
-  type Repeat,
+  recordIdentity,
+  withMentionLabels,
 } from "@nextrole/shared";
-import { and, asc, desc, ilike, or, sql } from "drizzle-orm";
+import { and, asc, desc, ilike, not, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import type { EntityRegistration } from "../entities/registration.js";
+import type { EntityStore } from "../entities/store.js";
+import type { Subtitles } from "../entities/subtitles.js";
+import { live } from "../entities/table.js";
 import { queryOf, readLimit } from "../query.js";
 import { likePattern } from "../search/store.js";
 import { noteReminder } from "./reminders.js";
-import { live } from "../entities/table.js";
 
 interface ChoicesParams {
   search?: string;
   limit?: string;
 }
 
-const readAhead = notePreviewLength * 2;
+interface Labels {
+  stores: readonly EntityStore[];
+  subtitles: Subtitles;
+}
 
-export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistration[]) {
-  const { notes, at, repeat, columns, read } = noteReminder(registrations);
+async function currentLabels(db: Db, { stores, subtitles }: Labels, docs: readonly RichTextDoc[]): Promise<Map<string, string>> {
+  const targets = docs.flatMap(mentionTargets);
+  const labels = new Map<string, string>();
+  for (const store of stores) {
+    const { type } = store;
+    const ids = [...new Set(targets.filter((target) => target.type === type.slug).map((target) => target.id))];
+    if (ids.length === 0) continue;
+    const records = await store.getMany(db, ids, []);
+    const subtitleOf = await subtitles.of(db, type, records);
+    for (const record of records) labels.set(record.id, recordIdentity(type, { ...record, subtitleText: subtitleOf.get(record.id) ?? null }).oneLine);
+  }
+  return labels;
+}
+
+export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistration[], labels: Labels) {
+  const { notes, at, open, done, columns, read } = noteReminder(registrations);
   const title = notes.title as PgColumn;
   const text = notes.bodyText as PgColumn;
-  const done = sql`coalesce(${at} is not null and ${repeat} = ${"never" satisfies Repeat} and ${notes.state as PgColumn} = ${"done" satisfies ReminderState}, false)`;
+  const fields = {
+    id: notes.id,
+    title,
+    ...columns,
+    state: notes.state as PgColumn,
+    color: notes.color as PgColumn,
+    body: notes.body as PgColumn,
+    createdAt: notes.createdAt,
+    updatedAt: notes.updatedAt,
+    total: sql<number>`count(*) over ()`.mapWith(Number),
+  };
 
   return async (app: FastifyInstance) => {
     app.get<{ Querystring: ChoicesParams }>("/api/notes/choices", { schema: queryOf("search", "limit") }, async (request): Promise<NoteChoices> => {
@@ -40,38 +70,30 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
       const asked = readLimit(limit, noteChoicesShown, noteChoicesMax);
       const term = cleanText(search);
       const pattern = likePattern(term, { prefix: false });
-      const rows = await db
-        .select({
-          id: notes.id,
-          title,
-          text: sql<string | null>`left(${text}, ${readAhead})`,
-          ...columns,
-          state: notes.state as PgColumn,
-          color: notes.color as PgColumn,
-          body: notes.body as PgColumn,
-          createdAt: notes.createdAt,
-          updatedAt: notes.updatedAt,
-          total: sql<number>`count(*) over ()`.mapWith(Number),
-        })
+      const matching = and(live(notes), term === "" ? undefined : or(ilike(title, pattern), ilike(text, pattern))) as SQL;
+      const reminders = await db.select(fields).from(notes).where(and(matching, open)).orderBy(asc(at)).limit(noteChoicesMax);
+      const others = await db
+        .select(fields)
         .from(notes)
-        .where(and(live(notes), term === "" ? undefined : or(ilike(title, pattern), ilike(text, pattern))))
+        .where(and(matching, not(open)))
         .orderBy(asc(done), desc(notes.pinned as PgColumn), desc(notes.updatedAt), desc(notes.id))
         .limit(asked);
+      const rows = [...reminders, ...others].map((row) => ({ ...row, body: noteBodyOf(row.body) }));
+      const named = await currentLabels(db, labels, rows.flatMap((row) => row.body ?? []));
       return {
         notes: rows.map(
           (row): NoteChoice => ({
             id: row.id as string,
             title: row.title as string,
-            preview: notePreviewOf(row.text ?? ""),
             reminder: read(row),
             state: row.state as ReminderState,
             color: readNoteColor(row.color),
-            body: noteBodyOf(row.body),
+            body: row.body && withMentionLabels(row.body, (id) => named.get(id)),
             createdAt: (row.createdAt as Date).toISOString(),
             updatedAt: (row.updatedAt as Date).toISOString(),
           }),
         ),
-        total: rows[0]?.total ?? 0,
+        total: (reminders[0]?.total ?? 0) + (others[0]?.total ?? 0),
       };
     });
   };

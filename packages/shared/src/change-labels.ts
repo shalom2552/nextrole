@@ -115,8 +115,8 @@ function optionsSaved(definition: OptionListDefinition, before: readonly Option[
 }
 
 export const moveLabel = {
-  undone: changes.undo.undoneToast,
-  redone: changes.undo.redoneToast,
+  undone: changes.undo.undone,
+  redone: changes.undo.redone,
   refused: changes.undo.refusedToast,
   alreadyUndone: changes.undo.alreadyUndoneToast,
 };

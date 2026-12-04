@@ -357,7 +357,7 @@ test("after Undo brings a row back with focus on its Done, the toasts closing mo
   const menu = await dayMenu("Update CV");
   await act(() => vi.advanceTimersByTimeAsync(4000));
 
-  expect(screen.queryByText(copy.changes.undo.undoneToast(notes.markDone.done("Pay rent")))).toBeNull();
+  expect(screen.queryByText(copy.changes.undo.undone)).toBeNull();
   expect(menu.isConnected).toBe(true);
   fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
   await waitFor(() => expect(menu.isConnected).toBe(false));

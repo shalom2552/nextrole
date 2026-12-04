@@ -125,7 +125,7 @@ function useUndo() {
     mutationFn: (target: Move & { refocus?: Element | null }) =>
       apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
     onSuccess: async (moved, { refocus }) => {
-      showToast("undone" in moved ? moveLabel.undone(moved.undone.label) : moveLabel.redone(moved.redone.label));
+      showToast("undone" in moved ? moved.undone.label : moved.redone.label, { note: "undone" in moved ? moveLabel.undone : moveLabel.redone });
       await refetchEverything(queryClient);
       refocusIfLost(refocus);
     },

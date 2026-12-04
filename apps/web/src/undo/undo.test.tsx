@@ -229,7 +229,7 @@ test("a toast keeps the user's text apart, so a phone can cut a long name and ke
 
   fireEvent.keyDown(window, { key: "z", ctrlKey: true });
 
-  const label = await screen.findByText(new RegExp(`^${copy.changes.undo.undoneToast("Contact “A very long name indeed” deleted").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+  const label = await screen.findByText(copy.changes.undo.undone);
   expect(label.closest("[data-sonner-toast]")?.querySelector("[data-slot=toast-name]")?.textContent).toBe("A very long name indeed");
 });
 

@@ -1,6 +1,5 @@
 import {
   applyListState,
-  compactLines,
   copy,
   type DayTime,
   dayOf,
@@ -15,7 +14,7 @@ import {
   type ListContext,
   type ListField,
   type ListState,
-  noteText,
+  notePreviewOf,
   pinnedFirst,
   readDayTime,
   readReminder,
@@ -115,7 +114,7 @@ const previews = new WeakMap<EntityRecord, string>();
 export function notePreview(record: EntityRecord): string {
   let preview = previews.get(record);
   if (preview === undefined) {
-    preview = compactLines(noteText(record.values.body));
+    preview = notePreviewOf(record.values.body);
     previews.set(record, preview);
   }
   return preview;

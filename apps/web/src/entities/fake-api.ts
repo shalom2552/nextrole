@@ -9,8 +9,8 @@ import {
   noteChoicesMax,
   noteChoicesShown,
   noteBodyOf,
-  notePreviewOf,
   pinnedFirst,
+  reminderOrder,
   type ReminderState,
   applicationStageField,
   appliedAt,
@@ -53,6 +53,7 @@ import {
   relatedRecord,
   applicationType,
   interactionType,
+  isDated,
   isDoneReminder,
   isRequiredField,
   noteType,
@@ -593,14 +594,14 @@ function stageCountsRoute(world: RecordsAndLists): Response {
 function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Response {
   const term = (params.get("search") ?? "").trim().toLowerCase();
   const limit = Math.min(Number(params.get("limit") ?? noteChoicesShown), noteChoicesMax);
-  const texts = (world.records.notes ?? []).map((record) => ({ record, text: noteText(record.values.body) }));
-  const found = texts
-    .filter(({ record, text }) => term === "" || `${record.values.title}\n${text}`.toLowerCase().includes(term))
-    .toSorted((a, b) => Number(isDoneReminder(a.record.values)) - Number(isDoneReminder(b.record.values)) || pinnedFirst(a.record.values, b.record.values) || b.record.updatedAt.localeCompare(a.record.updatedAt) || b.record.id.localeCompare(a.record.id));
-  const notes = found.slice(0, limit).map(({ record, text }) => ({
+  const found = (world.records.notes ?? []).filter((record) => term === "" || `${record.values.title}\n${noteText(record.values.body)}`.toLowerCase().includes(term));
+  const open = found.filter((record) => isDated(record.values) && !isDoneReminder(record.values));
+  const others = found
+    .filter((record) => !open.includes(record))
+    .toSorted((a, b) => Number(isDoneReminder(a.values)) - Number(isDoneReminder(b.values)) || pinnedFirst(a.values, b.values) || b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id));
+  const notes = [...open.slice(0, noteChoicesMax), ...others.slice(0, limit)].map((record) => ({
     id: record.id,
     title: String(record.values.title),
-    preview: notePreviewOf(text),
     reminder: readReminder(record.values.reminder),
     state: (record.values.state ?? ("open" satisfies ReminderState)) as ReminderState,
     color: readNoteColor(record.values.color),
@@ -612,7 +613,7 @@ function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Resp
 }
 
 function remindersRoute(world: RecordsAndLists): Response {
-  const open = notificationFactsIn(world, new Date()).reminders.toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+  const open = notificationFactsIn(world, new Date()).reminders.toSorted(reminderOrder);
   return Response.json({ reminders: open.slice(0, showMax), total: open.length } satisfies RemindersCut);
 }
 

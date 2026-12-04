@@ -131,6 +131,15 @@ export function richTextExcerpt(input: RichTextDoc, chars: number, blocks: numbe
   return end === null ? input : doc.cut(0, end).toJSON();
 }
 
+export function withMentionLabels(doc: RichTextDoc, labelOf: (id: string) => string | undefined): RichTextDoc {
+  const label = doc.type === "mention" && typeof doc.attrs?.id === "string" ? labelOf(doc.attrs.id) : undefined;
+  return {
+    ...doc,
+    ...(label !== undefined && { attrs: { ...doc.attrs, label } }),
+    ...(doc.content && { content: doc.content.map((child) => withMentionLabels(child, labelOf)) }),
+  };
+}
+
 export function mentionTargets(doc: RichTextDoc): { type: string; id: string }[] {
   const targets = new Map<string, { type: string; id: string }>();
   schema.nodeFromJSON(doc).descendants((node) => {

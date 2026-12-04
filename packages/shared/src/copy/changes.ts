@@ -38,8 +38,8 @@ export const changes = {
   settingValue: { on: "on", off: "off", none: "none" },
 
   undo: {
-    undoneToast: (label: string) => `Undone: ${label}`,
-    redoneToast: (label: string) => `Redone: ${label}`,
+    undone: "Undone",
+    redone: "Redone",
     refusedToast: (move: keyof typeof moves, reason: string) => `Can’t ${moves[move]} this change. ${reason}`,
     alreadyUndoneToast: (label: string) => `Already undone: ${label}`,
     goneError: "That change is too old or doesn’t exist.",

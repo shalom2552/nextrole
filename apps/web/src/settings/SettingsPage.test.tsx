@@ -146,12 +146,12 @@ test("a saved setting shows itself, with no toast; Ctrl+Z undoes it and Ctrl+Shi
   expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-  expect(await screen.findByText(copy.changes.undo.undoneToast("Changed Accent color"))).toBeDefined();
+  expect(await screen.findByText(copy.changes.undo.undone)).toBeDefined();
   await waitFor(() => expect(accent()).toBe(copy.app.settings.accentColor.white));
   expect(api.requests).toContain("POST /api/changes/undo-latest");
 
   fireEvent.keyDown(document.body, { key: "Z", ctrlKey: true, shiftKey: true });
-  expect(await screen.findByText(copy.changes.undo.redoneToast("Changed Accent color"))).toBeDefined();
+  expect(await screen.findByText(copy.changes.undo.redone)).toBeDefined();
   await waitFor(() => expect(accent()).toBe(copy.app.settings.accentColor.blue));
   expect(api.requests).toContain("POST /api/changes/redo-latest");
 });

@@ -1,4 +1,4 @@
-import { copy, type NoteChoice, noteType } from "@nextrole/shared";
+import { copy, type NoteChoice, notePreviewOf, noteType } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { CommandGroup } from "@/components/ui/command";
@@ -133,7 +133,7 @@ function NoteRow({ note, hex, checked, old, touch, onSelect }: NoteRowProps) {
       <PickerItemLines
         stacked
         name={note.title}
-        detail={line ? <WhenText line={line} /> : note.preview || <span className="text-faint">{words.noText}</span>}
+        detail={line ? <WhenText line={line} /> : notePreviewOf(note.body) || <span className="text-faint">{words.noText}</span>}
       />
     </PickerChoiceItem>
   );
