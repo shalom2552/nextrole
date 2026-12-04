@@ -49,9 +49,9 @@ export function LoadError({ title, error, onRetry, inline = false, fallback = co
   if (inline) {
     return (
       <div role="alert" className={cn("flex min-w-0 items-center gap-buttons", className)}>
-        <p className="min-w-0 flex-1 truncate text-body">
-          <span className="text-row-title">{title}</span>
-          {reason && <span className="text-faint">{` ${reason}`}</span>}
+        <p className="flex h-lh min-w-0 flex-1 flex-row-reverse flex-wrap justify-end gap-x-inline overflow-hidden text-body">
+          {reason && <span className="min-w-0 truncate text-faint">{reason}</span>}
+          <span className="min-w-0 truncate text-row-title">{title}</span>
         </p>
         {retry}
       </div>

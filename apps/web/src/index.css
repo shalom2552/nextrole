@@ -572,7 +572,6 @@
         --spacing-swatch-cell-gap: 0;
         --spacing-kanban-head: var(--spacing-button-hit);
         --spacing-card-header: calc(var(--spacing-button-hit) + 2 * var(--spacing-focus-ring));
-        --spacing-fact-row-gap: calc((var(--spacing-button-hit) - var(--spacing-choice)) / 2 + var(--spacing-buttons));
     }
 }
 
@@ -845,6 +844,9 @@
     :is([data-slot="line-input"], [data-slot="contact-input"]) {
         position: relative;
     }
+    svg:has(~ [data-slot="line-input"]) {
+        z-index: 1;
+    }
     :is([data-slot="line-input"], [data-slot="contact-input"], [data-slot="date-input"] > [data-slot="input"]) {
         --line-size: max(var(--line-box), var(--spacing-button-hit));
         height: var(--line-size);
@@ -986,13 +988,11 @@
         position: absolute;
         inset: min(0px, 50% - var(--spacing-button-hit) / 2);
     }
-    [data-setting-control] :is([data-slot="option-picker-trigger"], [data-slot="switch"]),
-    [data-slot="card-header"] [data-slot="switch"],
+    [data-setting-control] [data-slot="option-picker-trigger"],
     [data-slot="collapsible-trigger"] {
         position: relative;
     }
-    [data-setting-control] :is([data-slot="option-picker-trigger"], [data-slot="switch"])::after,
-    [data-slot="card-header"] [data-slot="switch"]::after,
+    [data-setting-control] [data-slot="option-picker-trigger"]::after,
     [data-slot="collapsible-trigger"]::after {
         content: "";
         position: absolute;
@@ -1811,6 +1811,11 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     width: var(--bar-width);
     margin-inline-start: clamp(0px, (var(--bar-whole) - var(--bar-width)) / 2 - var(--bar-title-side), 100cqw - var(--bar-width));
 }
+@container main (width >= --theme(--container-bar-center)) {
+    [data-slot="bar-title"]:has(+ [data-slot="bar-middle"]) {
+        max-width: calc(max(var(--bar-whole) - 100cqw, (var(--bar-whole) - var(--spacing-bar-search)) / 2) - 2 * var(--spacing-buttons));
+    }
+}
 @property --held-height {
     syntax: "<length>";
     inherits: false;
@@ -1879,6 +1884,7 @@ body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
         :is(button, a)[data-variant]:not([data-slot="input-group"] *, [data-slot="contact-input"] > *, [data-hit-area="none"]),
         [data-slot="page-nav-link"],
         [data-slot="segmented-choice"],
+        [data-slot="switch"],
         [data-slot="relation-chip"] > a
     )::after {
     @media (pointer: coarse) {
