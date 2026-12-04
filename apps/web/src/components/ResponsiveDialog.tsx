@@ -274,7 +274,7 @@ export function ResponsiveDialog({
 
   const back = pushed.length > 0 ? () => request("back") : onBack;
   const header = (
-    <div className="flex min-w-0 flex-1 items-center gap-buttons">
+    <div className="flex min-h-control min-w-0 flex-1 items-center gap-buttons">
       {back && (
         <TooltipProvider>
           <IconButton

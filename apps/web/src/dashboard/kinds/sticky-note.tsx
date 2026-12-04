@@ -273,15 +273,13 @@ function NoteColorSwatches({ record, onPicked }: { record: EntityRecord; onPicke
   const write = useRowWrite();
   const color = readNoteColor(record.values.color);
   return (
-    <div className="p-swatch-gap">
-      <PaletteColors
-        value={color}
-        onPick={(picked) => {
-          onPicked();
-          if (picked !== color) setColor(record.id, picked, write);
-        }}
-      />
-    </div>
+    <PaletteColors
+      value={color}
+      onPick={(picked) => {
+        onPicked();
+        if (picked !== color) setColor(record.id, picked, write);
+      }}
+    />
   );
 }
 

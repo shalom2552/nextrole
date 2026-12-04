@@ -571,6 +571,7 @@
         --spacing-swatch-cell: var(--spacing-button-hit);
         --spacing-swatch-cell-gap: 0;
         --spacing-kanban-head: var(--spacing-button-hit);
+        --spacing-card-header: calc(var(--spacing-button-hit) + 2 * var(--spacing-focus-ring));
         --spacing-fact-row-gap: calc((var(--spacing-button-hit) - var(--spacing-choice)) / 2 + var(--spacing-buttons));
     }
 }
@@ -694,8 +695,8 @@
     box-shadow: 0 0 0 var(--spacing-focus-ring) color-mix(in oklab, var(--ring) 50%, transparent);
 }
 [data-slot="line-input"][data-widget-title] {
-    width: calc(100% + 2 * (var(--spacing-input-x) + var(--spacing-hairline)));
-    margin-inline: calc(-1 * var(--spacing-input-x) - var(--spacing-hairline));
+    width: calc(100% + var(--spacing-input-x) + var(--spacing-hairline));
+    margin-inline-start: calc(-1 * var(--spacing-input-x) - var(--spacing-hairline));
     padding-inline: var(--spacing-input-x);
     border-color: transparent;
     background-color: transparent;

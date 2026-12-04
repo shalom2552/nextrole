@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { type LoadingQuery, loadFailure } from "../../api/query-client";
 import { HiddenNames, OverflowList } from "../../components/OverflowList";
-import { whenTones } from "../../components/when-tone";
+import { dueTone, whenTones } from "../../components/when-tone";
 import { FixedValueMark, fixedListMarks } from "../../fixed-lists/marks";
 import { useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
@@ -66,7 +66,7 @@ function followUpParts(value: unknown, today: string) {
   const followUp = readFollowUp(value);
   if (!followUp) return null;
   const when = dayTimeWhen(followUp, today);
-  return { when, note: followUp.note, text: followUp.note ? copy.records.fields.withNote(when, followUp.note) : when };
+  return { when, overdue: dueTone(followUp.at, today) === "overdue", note: followUp.note, text: followUp.note ? copy.records.fields.withNote(when, followUp.note) : when };
 }
 
 export const followUpText = (value: unknown, today: string): string | null => followUpParts(value, today)?.text ?? null;
@@ -76,7 +76,7 @@ export function FollowUpCell({ value, today }: FieldCellProps<"followUp">) {
   if (!parts) return null;
   return (
     <span title={parts.text}>
-      <span className="tabular-nums">{parts.when}</span>
+      <span className={cn("tabular-nums", parts.overdue && whenTones.overdue)}>{parts.when}</span>
       {parts.note && `${copy.common.separator}${parts.note}`}
     </span>
   );

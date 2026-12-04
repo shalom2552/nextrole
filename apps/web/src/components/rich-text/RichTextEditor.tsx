@@ -71,10 +71,11 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   recordIdRef.current = recordId;
   const [focused, setFocused] = useState(false);
 
+  const fade = tokenWidth("--spacing-scroll-fade");
   const editor = useEditor({
     extensions: [...webExtensions(() => recordIdRef.current), saveKey, autoDirection, Placeholder.configure({ placeholder })],
     content: value,
-    editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused), ...(capped && { scrollMargin: tokenWidth("--spacing-scroll-fade") }) },
+    editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused), scrollThreshold: fade, scrollMargin: fade },
     onFocus: () => setFocused(true),
     onBlur: () => setFocused(false),
     onUpdate: ({ editor }) => onChangeRef.current(editor.isEmpty ? null : editor.getJSON()),
@@ -97,5 +98,5 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
 function CappedContent({ editor }: { editor: Editor }) {
   const box = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(box, "y");
-  return <EditorContent editor={editor} innerRef={box} data-capped="" data-more={more || undefined} onScroll={measure} className={cn("edge-fade-y", richTextSize)} />;
+  return <EditorContent editor={editor} innerRef={box} data-capped="" data-more={more || undefined} onScroll={measure} className={cn("scroll-py-scroll-fade edge-fade-y", richTextSize)} />;
 }
