@@ -2,6 +2,7 @@ import { copy, entityTypes } from "@nextrole/shared";
 import { type ReactNode, useId } from "react";
 import { GroupBand } from "../components/GroupBand";
 import { Kbd } from "../components/Kbd";
+import { SectionDescription } from "../components/page-parts";
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
 import { type Command, commandGroups } from "./commands";
@@ -17,9 +18,9 @@ function fromRecordTips(commands: readonly Command[]) {
     const from = run.from;
     const things = entityTypes.filter((type) => from({ type: type.slug, id: type.slug }) !== undefined).map((type) => type.labels.title.one);
     return [
-      <SettingRow key={id} label={help.fromRecord(things, label)}>
-        {chord && <Kbd chord={chord} />}
-      </SettingRow>,
+      <li key={id}>
+        {help.fromRecord(things, label)} {chord && <Kbd chord={chord} />}
+      </li>,
     ];
   });
 }
@@ -41,13 +42,14 @@ function KeyBand({ title, children }: { title: string; children: ReactNode }) {
 export function HelpSection() {
   const commands = useCommands();
   const named = commands.find((command) => command.named)?.named;
+  const tipsId = useId();
   const bands = [
-    ...commandGroups.map(({ id, heading }) => ({ id, title: heading, rows: commands.filter((command) => command.chord && !command.listed && command.group === id) })),
     { id: "keys", title: help.otherKeys, rows: commands.filter((command) => command.listed) },
+    ...commandGroups.map(({ id, heading }) => ({ id, title: heading, rows: commands.filter((command) => command.chord && !command.listed && command.group === id) })),
   ];
   return (
     <>
-      <RowGroup title={copy.app.settings.search}>
+      <RowGroup title={copy.app.settings.search} description={help.searchAbout}>
         {commandGroups.map(({ id, prefix, lists, example }) => (
           <SettingRow
             key={id}
@@ -62,13 +64,7 @@ export function HelpSection() {
           </SettingRow>
         ))}
       </RowGroup>
-      <RowGroup title={help.tips}>
-        <SettingRow label={help.words} />
-        {named && <SettingRow label={help.named(copy.common.newNamed(named.thing, help.typedName))} />}
-        {fromRecordTips(commands)}
-        <SettingRow label={help.singleKeys} />
-      </RowGroup>
-      <RowGroup id={shortcutsPart} title={copy.app.settings.keyboardShortcuts}>
+      <RowGroup id={shortcutsPart} title={copy.app.settings.keyboardShortcuts} description={help.keysAbout}>
         {bands.map(({ id, title, rows }) => (
           <KeyBand key={id} title={title}>
             {rows.map((command) => (
@@ -79,6 +75,20 @@ export function HelpSection() {
           </KeyBand>
         ))}
       </RowGroup>
+      <section aria-labelledby={tipsId} className="flex flex-col gap-label">
+        <div className="flex flex-col gap-chips">
+          <h3 id={tipsId} className="text-group-title">
+            {help.tips}
+          </h3>
+          <SectionDescription>{help.tipsAbout}</SectionDescription>
+        </div>
+        <ul className="flex list-disc flex-col gap-chips pl-card text-body">
+          <li>{help.words}</li>
+          {named && <li>{help.named(copy.common.newNamed(named.thing, help.typedName))}</li>}
+          {fromRecordTips(commands)}
+          <li>{help.singleKeys}</li>
+        </ul>
+      </section>
     </>
   );
 }

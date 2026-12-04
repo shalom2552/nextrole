@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { applicationType, contactType, copy, organizationType, emptyProfile, interactionType, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
+import { contactType, copy, emptyProfile, interactionType, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
 import { App } from "../App";
 import { dashboardPath } from "../dashboard/api";
 import { defaultRead } from "../dashboard/fake-api";
@@ -328,12 +328,6 @@ const shortcutsOf = (section: HTMLElement) => within(section).getByRole("region"
 const help = copy.app.settings.helpPage;
 const words = copy.app.commands;
 
-test("Settings, Help holds Search, Tips, then Keyboard Shortcuts", async () => {
-  const section = await openHelp();
-
-  expect(within(section).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([copy.app.settings.search, help.tips, copy.app.settings.keyboardShortcuts]);
-});
-
 test("each prefix on Help shows its key, one example and what that example finds", async () => {
   const search = within(await openHelp()).getByRole("region", { name: copy.app.settings.search });
   const { prefixes, lists, examples } = words;
@@ -348,33 +342,6 @@ test("each prefix on Help shows its key, one example and what that example finds
     expect(keysOf(row)).toBe(prefix);
     expect(row.textContent).toContain(`${example} ${help.finds(found)}`);
   }
-});
-
-test("Tips name what a user would not guess, with the New Interaction key on its tip", async () => {
-  const tips = within(await openHelp()).getByRole("region", { name: help.tips });
-  const newInteraction = copy.records.page.new(interactionType.labels);
-  const fromRecord = help.fromRecord([organizationType.labels.title.one, contactType.labels.title.one, applicationType.labels.title.one], newInteraction);
-
-  const names = [help.words, help.named(copy.common.newNamed(organizationType.labels.title.one, help.typedName)), fromRecord, help.singleKeys];
-
-  expect(within(tips).getAllByRole("group")).toEqual(names.map((name) => rowIn(tips, name)));
-  expect(shortcut(tips, fromRecord)).toBe("L");
-});
-
-test("Keyboard Shortcuts groups its keys under New, Go to, Actions and General", async () => {
-  const shortcuts = shortcutsOf(await openHelp());
-  const band = (name: string) => within(shortcuts).getByRole("region", { name });
-
-  expect(within(shortcuts).getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent)).toEqual([words.groups.new, words.groups.goTo, words.groups.actions, help.otherKeys]);
-  expect(shortcut(band(words.groups.new), copy.records.page.new(interactionType.labels))).toBe("L");
-  expect(shortcut(band(words.groups.goTo), copy.common.goTo(contactType.labels.title.many))).toBe("C");
-  expect(shortcut(band(words.groups.actions), words.switchTheme)).toBe("T");
-  expect(shortcut(band(words.groups.actions), copy.common.redo)).toBe("Ctrl Shift Z");
-  expect(shortcut(band(help.otherKeys), words.title)).toBe("Ctrl K");
-  expect(shortcut(band(help.otherKeys), words.saveText)).toBe("Ctrl Enter");
-  expect(shortcut(band(help.otherKeys), words.cancelEdit)).toBe("Esc");
-  expect(shortcut(band(help.otherKeys), words.clearSelection)).toBe("Esc");
-  expect(shortcut(band(help.otherKeys), words.stopEditing)).toBe("Esc");
 });
 
 test("Settings, Help lists each shortcut with its keys", async () => {

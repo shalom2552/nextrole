@@ -84,6 +84,9 @@ export const app = {
     keyboardShortcuts: "Keyboard Shortcuts",
     helpPage: {
       finds: (label: string) => `finds ${label}.`,
+      searchAbout: "Start with one of these in Search or Create to see only that kind of result.",
+      keysAbout: "These work on every page, without opening Search or Create.",
+      tipsAbout: "A few things that are easy to miss.",
       tips: "Tips",
       words: "Several words each match the start of a word.",
       typedName: "name",
