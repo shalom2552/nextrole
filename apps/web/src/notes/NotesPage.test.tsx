@@ -544,7 +544,11 @@ test("a colored Note's text box on its page is tinted by its color, as its card 
   setup([note(1, "Ideas", { body: text("Ship the CLI first"), color: red.id }, 9)]);
   await openAddress(`/notes/${testId(1)}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
-  const frame = await waitFor(() => document.querySelector("[data-slot=tall-notes] [data-slot=rich-text-frame][data-tint]") as HTMLElement);
+  const frame = await waitFor(() => {
+    const found = document.querySelector<HTMLElement>("[data-slot=tall-notes] [data-slot=rich-text-frame][data-tint]");
+    expect(found).not.toBeNull();
+    return found as HTMLElement;
+  });
   expect(frame.style.getPropertyValue("--option-color")).toBe(red.color);
 });
 

@@ -189,7 +189,7 @@ function ViewRows({ id, show, narrow, looks, openMenu }: ViewRowsProps) {
     </WidgetLoadingBox>
   );
   return (
-    <Loaded query={cut} title={words.loadError} inline className="p-card" loading={loading}>
+    <Loaded query={cut} title={words.loadError} loading={loading}>
       {(data) => {
         const type = found?.type ?? entityTypeOf(data.view.entityType);
         return type && <CutRows type={type} cut={data} answeredAt={cut.dataUpdatedAt} show={show} narrow={narrow} looks={looks} loading={loading} keep={keep} />;
@@ -268,7 +268,7 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const narrowed = state.filters.length > 0 || state.search.trim() !== "";
 
   return (
-    <Loaded query={loaded} title={words.loadError} inline className="p-card" loading={loading}>
+    <Loaded query={loaded} title={words.loadError} loading={loading}>
       {() => (
         <div ref={keep} className="flex min-w-0 flex-col">
           {cut.total === 0 && !narrowed ? (

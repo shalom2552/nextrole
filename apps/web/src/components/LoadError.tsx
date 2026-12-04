@@ -1,12 +1,12 @@
 import { copy } from "@nextrole/shared";
 import { TriangleAlertIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { errorReason } from "../api/client";
 import { type LoadingQuery, loadFailure } from "../api/query-client";
-import { EmptyState } from "./EmptyState";
+import { CardState, EmptyState, InCard } from "./EmptyState";
 
 interface LoadedProps<T> {
   query: LoadingQuery<T>;
@@ -40,6 +40,12 @@ interface LoadErrorProps {
 
 export function LoadError({ title, error, onRetry, inline = false, fallback = copy.common.shortReason.wentWrong, className }: LoadErrorProps) {
   const reason = errorReason(error);
+  const inCard = useContext(InCard);
+  const retry = (
+    <Button variant="outline" onClick={onRetry}>
+      {copy.common.retry}
+    </Button>
+  );
   if (inline) {
     return (
       <div role="alert" className={cn("flex min-w-0 items-center gap-buttons", className)}>
@@ -47,17 +53,20 @@ export function LoadError({ title, error, onRetry, inline = false, fallback = co
           <span className="text-row-title">{title}</span>
           {reason && <span className="text-faint">{` ${reason}`}</span>}
         </p>
-        <Button variant="outline" onClick={onRetry}>
-          {copy.common.retry}
-        </Button>
+        {retry}
       </div>
+    );
+  }
+  if (inCard) {
+    return (
+      <CardState role="alert" title={title} description={reason ?? fallback}>
+        {retry}
+      </CardState>
     );
   }
   return (
     <EmptyState role="alert" className={className} icon={TriangleAlertIcon} title={title} description={reason ?? fallback}>
-      <Button variant="outline" onClick={onRetry}>
-        {copy.common.retry}
-      </Button>
+      {retry}
     </EmptyState>
   );
 }

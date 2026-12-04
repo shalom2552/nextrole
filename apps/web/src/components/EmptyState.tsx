@@ -1,6 +1,8 @@
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+
+export const InCard = createContext(false);
 
 interface EmptyStateProps {
   icon: LucideIcon;
@@ -21,6 +23,29 @@ export function EmptyState({ icon: Icon, title, description, role, className, ch
       </div>
       {children && (
         <div data-fill-row className="flex w-full justify-center">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface CardStateProps {
+  title: string;
+  description: string;
+  role?: "alert";
+  children?: ReactNode;
+}
+
+export function CardState({ title, description, role, children }: CardStateProps) {
+  return (
+    <div role={role} data-slot="card-state" className="flex flex-col items-start gap-stacked-gap p-card">
+      <div className="flex flex-col gap-rows">
+        <p className="text-row-title">{title}</p>
+        <p className="text-caption text-faint">{description}</p>
+      </div>
+      {children && (
+        <div data-fill-row className="flex w-full">
           {children}
         </div>
       )}

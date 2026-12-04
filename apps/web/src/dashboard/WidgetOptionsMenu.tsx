@@ -119,9 +119,13 @@ function QueryItem({ name, option, value, touch, onOpen }: QueryItemProps) {
       <PickerItemName name={chosen.label} />
     </>
   ) : (
-    query.data && <span className="text-faint">{copy.common.none}</span>
+    query.data && <NoChoice value={value} />
   );
   return <SubViewItem id={queryValue(name)} label={option.label} keywords={[option.label]} value={shown || undefined} touch={touch} onOpen={onOpen} />;
+}
+
+export function NoChoice({ value }: { value: unknown }) {
+  return <span className="text-faint">{value == null ? copy.common.none : copy.records.page.notFoundTitle}</span>;
 }
 
 interface PickListsProps {

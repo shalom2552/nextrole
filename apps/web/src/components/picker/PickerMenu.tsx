@@ -169,7 +169,9 @@ export const bleed = cn(bleedVar, "-mx-(--bleed) px-(--bleed)");
 
 export const sheetRules = "**:data-[slot=menu-rule]:-mx-display-x";
 
-export const pickerNote = "px-picker-item-x py-picker-x text-start text-menu-note text-faint";
+const pickerNoteBox = "px-picker-item-x py-picker-x text-start";
+
+export const pickerNote = `${pickerNoteBox} text-body text-faint`;
 
 export function PickerEmpty({ children = copy.common.noMatches }: { children?: ReactNode }) {
   return <CommandEmpty className={pickerNote}>{children}</CommandEmpty>;
@@ -186,7 +188,7 @@ export function PickerLoading({ label }: { label: string }) {
 export function PickerError({ error, title }: { error: unknown; title: string }) {
   const reason = errorReason(error);
   return (
-    <div role="alert" className={cn(pickerNote, "flex flex-col gap-rows text-start")}>
+    <div role="alert" className={cn(pickerNoteBox, "flex flex-col gap-rows")}>
       <p className="text-row-title">{title}</p>
       {reason && <p className="text-body text-faint">{reason}</p>}
     </div>

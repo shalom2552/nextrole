@@ -25,6 +25,8 @@ function openerChain(start: Element | null): HTMLElement[] {
   let at = start;
   while (at instanceof HTMLElement && !chain.includes(at)) {
     chain.push(at);
+    const list = listOf(at);
+    if (list) chain.push(list);
     at = layerTrigger(at);
   }
   const last = chain.at(-1);
@@ -32,6 +34,10 @@ function openerChain(start: Element | null): HTMLElement[] {
   if (holder && holder !== last) chain.push(holder);
   if (holder) chain.push(...(openers.get(holder)?.current ?? []));
   return chain;
+}
+
+function listOf(element: Element): HTMLElement | null {
+  return element.closest("[cmdk-item]")?.closest("[cmdk-root]")?.querySelector<HTMLElement>("[cmdk-list]") ?? null;
 }
 
 function layerTrigger(element: Element): Element | null {

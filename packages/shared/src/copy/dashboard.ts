@@ -16,6 +16,8 @@ const pushTooltip = "Push to a Later Day";
 
 const quietThreads = `${quiet.title} ${thread.title.many}`;
 
+const waitingThreads = `${thread.title.many} ${terms.waitingOnMe.title}`;
+
 const stickyNote = "Sticky Note";
 
 const show = "Show";
@@ -39,7 +41,7 @@ const opens = {
 
 const shows = (shown: Noun) => ({
   ...opens,
-  gone: { title: `${shown.title.one} Not Found`, description: `This ${shown.sentence.one} doesn’t exist. Choose another one to show here.` },
+  gone: { title: records.page.notFound(shown), description: `This ${shown.sentence.one} doesn’t exist. Choose another one to show here.` },
 });
 
 const full = (max: number) => `The ${place.sentence} holds at most ${max} ${widget.sentence.many}.`;
@@ -85,8 +87,8 @@ export const dashboard = {
       description: `${capitalized(thread.sentence.many)} where they wrote last, oldest reply first.`,
       shown: (n: number) => count(n, thread.title),
       since: since(terms.waiting.sentence),
-      empty: { title: `No ${thread.title.many} ${terms.waitingOnMe.title}`, description: `${capitalized(thread.sentence.many)} waiting on your reply show here.` },
-      loadError: common.loadError(thread.title.many),
+      empty: { title: `No ${waitingThreads}`, description: `${capitalized(thread.sentence.many)} waiting on your reply show here.` },
+      loadError: common.loadError(waitingThreads),
       log: { tooltip: "Log Reply", label: (name: string) => `Log Reply to ${name}` },
       later,
     },
@@ -96,7 +98,7 @@ export const dashboard = {
       shown: (n: number) => count(n, thread.title),
       since: since(quiet.sentence),
       empty: { title: `No ${quietThreads}`, description: `${capitalized(thread.sentence.many)} that go ${quiet.sentence} show here.` },
-      loadError: common.loadError(thread.title.many),
+      loadError: common.loadError(quietThreads),
       log: { tooltip: "Log Nudge", label: (name: string) => `Log Nudge to ${name}` },
       later,
     },

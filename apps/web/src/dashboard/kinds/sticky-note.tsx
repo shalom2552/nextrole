@@ -30,6 +30,7 @@ import { SubViewHeader, SubViewItem, SubViews } from "../../lists/SubViews";
 import { useSetNoteColor } from "../../notes/note-color";
 import { markableNote } from "../../notes/use-mark-done";
 import { WhenText } from "../../notes/WhenText";
+import { NoChoice } from "../WidgetOptionsMenu";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "../kind";
 import { useKeepHeight } from "../landed";
 import { WidgetLoadingBox } from "../WidgetLoading";
@@ -75,7 +76,7 @@ function NoteBody({ title, options: { note }, openMenu }: WidgetBodyProps<NoteOp
   const query = useShownNote(note);
   if (!query) return <NoteGone openMenu={openMenu} />;
   return (
-    <Loaded query={query} title={words.loadError} inline className="p-card" loading={<NoteLoading />}>
+    <Loaded query={query} title={words.loadError} loading={<NoteLoading />}>
       {(record) => <NoteLanded record={record} label={title} />}
     </Loaded>
   );
@@ -215,7 +216,7 @@ function OpenNote({ title, options: { note } }: WidgetBodyProps<NoteOptions>) {
 function NoteMenu({ title, options: { note }, touch, close, openOption }: WidgetMenuProps<NoteOptions>) {
   const shown = useShownNote(note);
   const record = shown?.data;
-  const chosen = record ? <PickerItemName name={String(record.values[titleField.key] ?? "")} /> : shown === null ? <span className="text-faint">{copy.common.none}</span> : undefined;
+  const chosen = record ? <PickerItemName name={String(record.values[titleField.key] ?? "")} /> : shown === null ? <NoChoice value={note} /> : undefined;
   return (
     <SubViews<typeof colorView>
       touch={touch}

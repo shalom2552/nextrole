@@ -1,6 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
+import { InCard } from "../components/EmptyState";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
 import { useOptionsSave } from "./api";
@@ -75,7 +76,9 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
             {body && (
               <div inert={editing} data-slot="widget-body" className="flex min-w-0 flex-1 flex-col overflow-clip rounded-b-card">
                 <LandedWidget.Provider value={widget.id}>
-                  <Body {...parts} />
+                  <InCard.Provider value>
+                    <Body {...parts} />
+                  </InCard.Provider>
                 </LandedWidget.Provider>
               </div>
             )}
