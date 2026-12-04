@@ -13,6 +13,7 @@ import {
 } from "@nextrole/shared";
 import { type ReactNode, useCallback, useMemo } from "react";
 import type { LoadingQuery } from "../api/query-client";
+import { ArchivedMark } from "../components/ArchivedMark";
 import { Kanban, type KanbanColumn, type KanbanCut } from "../components/Kanban";
 import { dateText, numberText } from "../entities/fields/cells";
 import { listedFields } from "../entities/fields/list-parts";
@@ -87,6 +88,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
         <>
           <div className="flex min-w-0 items-baseline gap-chips">
             <div className="min-w-0 flex-1 truncate text-row-title">{type && entityTitle(type, record)}</div>
+            {record.archivedAt !== null && <ArchivedMark />}
             {ageKey && <CardAge at={record.values[ageKey]} today={today} />}
           </div>
           {compact ? (

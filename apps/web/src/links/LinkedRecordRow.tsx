@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { cn } from "@/lib/utils";
+import { MarkedName } from "../components/ArchivedMark";
 import { type WhenTone, whenTones } from "../components/when-tone";
 import { EntityAvatar } from "../entities/look";
 import { recordPath } from "../entities/paths";
@@ -21,11 +22,12 @@ interface LinkedRecordRowProps {
   inCard?: boolean;
   twoLines?: boolean;
   icon?: LucideIcon;
+  archived?: boolean;
   ref?: Ref<HTMLLIElement>;
   item?: Omit<ComponentProps<"li">, "className" | "children" | "ref">;
 }
 
-export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitleTone, note, avatar = true, trailing, actions, inCard = false, twoLines = false, icon, ref, item }: LinkedRecordRowProps) {
+export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitleTone, note, avatar = true, trailing, actions, inCard = false, twoLines = false, icon, archived = false, ref, item }: LinkedRecordRowProps) {
   const second = !!subtitle || !!note;
   return (
     <li
@@ -49,9 +51,14 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitl
       >
         {avatar && <EntityAvatar type={type} title={title} icon={icon} />}
         <span className="flex min-w-0 flex-auto flex-col">
-          <span data-slot="linked-row-title" className={cn("truncate text-row-title", !title && "text-faint")} title={title || undefined}>
-            {title || emptyTitle}
-          </span>
+          <MarkedName
+            archived={archived}
+            name={
+              <span data-slot="linked-row-title" className={cn("truncate text-row-title", !title && "text-faint")} title={title || undefined}>
+                {title || emptyTitle}
+              </span>
+            }
+          />
           {second && (
             <span className="flex min-h-lh min-w-0 gap-chips text-caption text-muted-foreground">
               {subtitle && (

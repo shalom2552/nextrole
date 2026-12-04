@@ -71,9 +71,19 @@ export const records = {
     error: (name: string) => `Couldn’t delete ${quote(name)}.`,
     duplicate: (type: Noun) => `Duplicate ${type.title.one}`,
     duplicateError: (name: string) => `Couldn’t duplicate ${quote(name)}.`,
+    archive: (type: Noun) => `Archive ${type.title.one}`,
+    restore: (type: Noun) => `Restore ${type.title.one}`,
+    archiveError: (name: string) => `Couldn’t archive ${quote(name)}.`,
+    restoreError: (name: string) => `Couldn’t restore ${quote(name)}.`,
     deletedToo: (one: boolean, going: readonly string[]) => `${one ? "Its" : "Their"} ${list(going, "and")} will be deleted too.`,
     removedFromOne: (n: number) => `It will also be removed from ${count(n, record.sentence)}.`,
     removedFromMany: `They will also be removed from the ${record.sentence.many} that link to them.`,
+  },
+
+  archived: {
+    mark: "Archived",
+    near: { today: "today", yesterday: "yesterday", tomorrow: "tomorrow" },
+    banner: (when: string) => `Archived ${when}. Hidden from lists and the ${terms.dashboard.title}.`,
   },
 
   applications: {

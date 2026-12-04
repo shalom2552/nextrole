@@ -67,6 +67,7 @@ export const spacingTokens = [
   "hairline",
   "no-color-line",
   "bar",
+  "banner-y",
   "bar-clear",
   "bar-search",
   "bar-search-medium",

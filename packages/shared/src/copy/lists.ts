@@ -48,6 +48,9 @@ export const lists = {
     groupChanged: (label: string) => `grouped by ${label}`,
     kanbanChanged: `kanban ${view.sentence.one}`,
     noGrouping: "No Grouping",
+    showArchived: "Show Archived",
+    showArchivedChanged: "archived shown",
+    showingArchived: (n: number) => `Showing Archived${common.separator}${n}`,
   },
 
   columns: {
@@ -187,6 +190,10 @@ export const lists = {
     moveToStage: `Move to ${terms.stage.title.one}`,
     setField: `Set ${field.title.one}`,
     delete: common.delete,
+    archive: common.archive,
+    restore: common.restore,
+    archiveError: (n: number, thing: Noun) => `Couldn’t archive ${count(n, thing.sentence)}.`,
+    restoreError: (n: number, thing: Noun) => `Couldn’t restore ${count(n, thing.sentence)}.`,
     deleteTitleOne: (name: string) => `Delete ${quote(name)}?`,
     deleteTitleMany: (n: number, thing: Noun) => `Delete ${count(n, thing.title)}?`,
     deleteError: (n: number, thing: Noun) => `Couldn’t delete ${count(n, thing.sentence)}.`,
@@ -220,6 +227,7 @@ export const lists = {
       },
     },
     hideEmptyError: "Hide Empty must be on or off.",
+    showArchivedError: "Show Archived must be on or off.",
     tooManyFilters: (n: string) => `${article(view.sentence.one, { start: true })} ${view.sentence.one} can have at most ${n} filters.`,
     searchError: "Search must be text.",
     filtersError: "Filters must be a list of filters.",

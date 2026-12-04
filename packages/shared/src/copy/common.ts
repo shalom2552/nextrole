@@ -23,6 +23,8 @@ export const common = {
   cancel: "Cancel",
   save: "Save",
   delete: "Delete",
+  archive: "Archive",
+  restore: "Restore",
   edit: "Edit",
   add: "Add",
   remove: "Remove",

@@ -14,7 +14,7 @@ import {
 import { useMemo } from "react";
 import { allLoaded, type LoadingQuery } from "../api/query-client";
 import { useResolvedType } from "../custom-fields/api";
-import { useEntityList } from "../entities/api";
+import { useArchivedList, useEntityList } from "../entities/api";
 import { useSameItems } from "../hooks/use-same-items";
 import { useOptionLists } from "../option-lists/api";
 
@@ -39,9 +39,17 @@ const noRecords: readonly EntityRecord[] = [];
 
 type ListShape = Pick<ListData, "type" | "fields">;
 
-export function useListData(builtIn: EntityType): LoadingQuery<ListData> & { shape: ListShape | undefined } {
+export function useListData(builtIn: EntityType, showArchived = false): LoadingQuery<ListData> & { shape: ListShape | undefined } {
   const { type, fields: definitions } = useResolvedType(builtIn);
-  const records = useEntityList(builtIn);
+  const live = useEntityList(builtIn);
+  const archived = useArchivedList(builtIn, showArchived);
+  const liveRecords = live.data;
+  const archivedRecords = showArchived ? archived.data : undefined;
+  const archivedFailed = showArchived && archivedRecords === undefined && archived.error !== null;
+  const records = useMemo(
+    () => (archivedFailed ? undefined : liveRecords && archivedRecords ? [...liveRecords, ...archivedRecords] : liveRecords),
+    [archivedFailed, liveRecords, archivedRecords],
+  );
   const refs = useMemo(() => optionListRefsOf(type), [type]);
   const listDefinitions = useMemo(() => refs.map(listDefinitionOf), [refs]);
   const lists = useOptionLists(listDefinitions);
@@ -49,13 +57,13 @@ export function useListData(builtIn: EntityType): LoadingQuery<ListData> & { sha
     refs,
     lists.map((list) => list.data),
   );
-  const context = useMemo(() => ({ options, linked: linkedRecordsOf(records.data ?? noRecords) }), [options, records.data]);
+  const context = useMemo(() => ({ options, linked: linkedRecordsOf(records ?? noRecords) }), [options, records]);
   const fields = useMemo(() => listFieldsOf(type), [type]);
-  const loaded = allLoaded<unknown>([records, definitions, ...lists]);
+  const loaded = allLoaded<unknown>([live, ...(archivedFailed ? [archived] : []), definitions, ...lists]);
   const ready = loaded.data !== undefined;
   const data = useMemo(
-    () => (ready && records.data ? { type, fields, records: records.data, context } : undefined),
-    [ready, type, fields, records.data, context],
+    () => (ready && records ? { type, fields, records, context } : undefined),
+    [ready, type, fields, records, context],
   );
   const shape = useMemo(() => (definitions.data !== undefined ? { type, fields } : undefined), [definitions.data, type, fields]);
   return { ...loaded, data, shape };

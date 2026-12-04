@@ -17,6 +17,8 @@ import { useEntity, useEntityReadSincePageOpened } from "./api";
 import { type SaveField, useSaveEntityField } from "./EntityInlineField";
 import { type ActionLook, type ComputedControls, EntityRecordSkeleton, EntityRecordView } from "./EntityRecordView";
 import { listParent } from "./paths";
+import { ArchivedBanner } from "./ArchivedBanner";
+import { useArchiveEntityAction } from "./use-archive-entity-action";
 import { useDeleteEntityAction } from "./use-delete-entity-action";
 import { useDuplicateEntityAction } from "./use-duplicate-entity-action";
 import { useRecordIdentity } from "./use-record-identity";
@@ -131,6 +133,7 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
   const own = useMenu(record);
   const remove = useDeleteEntityAction(type, record, oneLine);
   const duplicate = useDuplicateEntityAction(type, record, oneLine);
+  const archive = useArchiveEntityAction(type, record, oneLine);
   const { save, errors } = useLinkRuleRefusals(type, record, useSaveEntityField(type, record.id));
 
   return (
@@ -140,7 +143,8 @@ function RecordPage({ type, icon, record, identity: { title, oneLine }, current,
       title={title}
       documentTitle={[oneLine, type.labels.title.many]}
       values={record.values}
-      menu={[...own, ...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...remove.action, inMenu: true }]}
+      menu={[...own, ...(duplicate ? [{ ...duplicate, inMenu: true }] : []), { ...archive.action, inMenu: true }, { ...remove.action, inMenu: true }]}
+      banner={record.archivedAt !== null && <ArchivedBanner at={record.archivedAt} busy={archive.restoring} onRestore={archive.restore} />}
       fieldsPath={fieldsPagePath(type.slug)}
       headerAction={action?.(record)}
       notesCaption={caption?.(record)}

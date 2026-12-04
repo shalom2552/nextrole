@@ -60,6 +60,7 @@ const params: { [K in keyof ListState]: string } = {
   hiddenColumns: "hide",
   hideEmpty: "empty",
   cardFields: "card",
+  showArchived: "archived",
 };
 
 function readParam<K extends keyof ListState>(key: K, value: unknown) {
@@ -114,6 +115,13 @@ function findBuiltIn(type: EntityType, viewKey: string | undefined): BuiltInView
   const view = builtInViews.find((view) => view.entityType === type.slug && view.key === viewKey);
   if (!view) throw new Error(`No built-in view ${viewKey} for ${type.slug}.`);
   return view;
+}
+
+export function useShowArchived(type: EntityType, views: readonly SavedView[] | undefined, viewKey?: string): boolean {
+  const search: Search = useSearch({ strict: false });
+  const all = useMemo(() => defaultListState(type), [type]);
+  const builtIn = useMemo(() => findBuiltIn(type, viewKey), [type, viewKey]);
+  return readSearch(search, views, all, builtIn).live.showArchived;
 }
 
 interface ListStateOptions {

@@ -34,7 +34,7 @@ test("on a desktop Display is a labeled button whose popover holds Sort, its dir
 
   const panel = await screen.findByRole("dialog", { name: displayTitle });
   expect(document.activeElement).toBe(panel);
-  expect(panelControls(panel)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.noGrouping, label.name, label.kind, label.location]);
+  expect(panelControls(panel)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.noGrouping, copy.lists.display.showArchived, label.name, label.kind, label.location]);
   expect(within(panel).getByRole("group", { name: copy.lists.columns.title })).toBeDefined();
 });
 
@@ -139,11 +139,11 @@ test("on a desktop Tab walks the Display popover from the top and on out of it, 
   const panel = await screen.findByRole("dialog", { name: displayTitle });
 
   const walked: (string | null)[] = [];
-  for (let step = 0; step < 6; step++) {
+  for (let step = 0; step < 7; step++) {
     pressTab();
     walked.push(document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.closest("label")?.textContent ?? document.activeElement?.textContent ?? null);
   }
-  expect(walked).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.noGrouping, copy.lists.columns.reset, label.kind, label.location]);
+  expect(walked).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.noGrouping, copy.lists.display.showArchived, copy.lists.columns.reset, label.kind, label.location]);
   expect(panel.contains(document.activeElement)).toBe(true);
 
   pressTab();
@@ -259,6 +259,18 @@ test("the Hide Empty switch sits with Sort and Group, above the board's columns,
   expect(state().hideEmpty).toBe(false);
 });
 
+test("the Show Archived switch turns showing archived records on and off, and the Display button says so", async () => {
+  const { state } = renderDisplay({});
+  fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
+  const toggle = within(await screen.findByRole("dialog", { name: displayTitle })).getByRole("switch", { name: copy.lists.display.showArchived });
+
+  fireEvent.click(toggle);
+  expect(state().showArchived).toBe(true);
+  expect(screen.getByRole("button", { name: `${displayTitle}, ${copy.lists.display.showArchivedChanged}` })).toBeDefined();
+  fireEvent.click(toggle);
+  expect(state().showArchived).toBe(false);
+});
+
 test("on a fixed board the panel has Sort and the board's columns, with no Group box", async () => {
   renderDisplay({ initial: { viewType: "kanban", group: "kind" }, board: kinds, fixed: true });
   fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
@@ -295,7 +307,7 @@ test("on a fixed view the panel has no Group box, and its group raises no cue", 
   fireEvent.click(button);
 
   const panel = await screen.findByRole("dialog", { name: displayTitle });
-  expect(panelControls(panel)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending]);
+  expect(panelControls(panel)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.showArchived]);
   expect(within(panel).queryByText(copy.lists.display.group)).toBeNull();
 });
 

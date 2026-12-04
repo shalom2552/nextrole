@@ -22,7 +22,7 @@ import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-quer
 import { putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
 import { sectionRead } from "../api/query-client";
-import { entitiesKey } from "../api/keys";
+import { entitiesKey, recentInteractionsKey, waitingKey } from "../api/keys";
 import { type Created, cacheRecord, typeOfSlug, useKeepFollowUps } from "../entities/api";
 import { losesTimeOrNote } from "../entities/fields/kinds";
 import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
@@ -47,15 +47,11 @@ export function useTimeline(of: EntityType, id: string) {
 
 export const recentInteractionsPath = "/api/interactions/recent";
 
-const recentKey = [...entitiesKey, interactionType.slug, "recent"];
-
 export function useRecentInteractions() {
-  return useQueryRefetchedAtNext<RecentInteractions>(recentKey, recentInteractionsPath);
+  return useQueryRefetchedAtNext<RecentInteractions>(recentInteractionsKey, recentInteractionsPath);
 }
 
 export const waitingPath = "/api/waiting";
-
-const waitingKey = [...entitiesKey, "waiting"];
 
 const leavingKey = (state: NoticeState, row: Pick<WaitingRow, "record">) => `${state}/${recordKey(row.record)}`;
 

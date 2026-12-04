@@ -32,6 +32,7 @@ export function InteractionRow({ record, leaveOut, options, phone, date, ref, it
       subtitle={phone ? date : richTextFirstLine(values.notes) || undefined}
       note={medium}
       twoLines
+      archived={record.archivedAt !== null}
       icon={interactionIcon(values.kind, values.direction)}
       trailing={phone ? undefined : <RowWhen>{date}</RowWhen>}
       inCard

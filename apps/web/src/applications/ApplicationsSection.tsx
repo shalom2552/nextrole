@@ -67,6 +67,7 @@ export function ApplicationsSection({ id }: { id: string }) {
                         title={roleOf(options, record)}
                         emptyTitle={entityLooks.applications.noValue?.[roleField.key]}
                         avatar={false}
+                        archived={record.archivedAt !== null}
                         trailing={<ApplicationStage values={record.values} />}
                         inCard
                       />

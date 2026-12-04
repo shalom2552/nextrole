@@ -19,9 +19,9 @@ import { useSavingToLeave } from "./UnsavedChangesGuard";
 export type SectionsNav = Omit<PageNavProps, "className">;
 
 type PageLayout =
-  | { layout: "collection"; nav?: never; panel?: never }
-  | { layout: "record"; nav?: never; panel?: ReactNode }
-  | { layout: "config"; nav: SectionsNav; panel?: never };
+  | { layout: "collection"; nav?: never; panel?: never; banner?: never }
+  | { layout: "record"; nav?: never; panel?: ReactNode; banner?: ReactNode }
+  | { layout: "config"; nav: SectionsNav; panel?: never; banner?: never };
 
 export interface PageParent {
   to: string;
@@ -78,6 +78,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
           {end && <span className={cn("flex shrink-0 gap-buttons", actions.length > 0 && "ms-buttons")}>{end}</span>}
         </div>
       </header>
+      {layout.banner}
       {layout.layout === "config" ? (
         <ConfigPage nav={layout.nav}>{children}</ConfigPage>
       ) : layout.layout === "record" ? (
