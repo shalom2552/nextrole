@@ -40,7 +40,7 @@ export function WidgetOptionsMenu({ shown: { kind }, parts, open, onOpenChange }
       slot="widget-options"
       align="end"
       className="w-filter-menu"
-      trigger={<IconButton label={name} icon={SettingsIcon} data-edge="end" />}
+      trigger={<IconButton label={name} icon={SettingsIcon} />}
     >
       {(touch) =>
         Menu ? (

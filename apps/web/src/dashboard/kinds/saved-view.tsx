@@ -26,9 +26,8 @@ import {
   viewTitle,
   visibleFields,
 } from "@nextrole/shared";
-import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRightIcon, KanbanSquareIcon, ListFilterIcon, TableIcon } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
+import { type ReactNode, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -55,10 +54,10 @@ import { useListOptions } from "../../lists/use-list-data";
 import { useListDefinitionOf, useOptionLists } from "../../option-lists/api";
 import { useOptionColors } from "../../option-lists/colors";
 import { useEverySavedView, useViewCut } from "../../views/api";
-import { placedOn } from "../api";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetChoiceGroup, type WidgetOptionValues, type WidgetPickOption } from "../kind";
 import { showOption } from "../show";
 import { WidgetEmpty } from "../WidgetEmpty";
+import { useKeepHeight, useLandedHeight } from "../landed";
 import { WidgetMore, WidgetMoreSpace } from "../WidgetList";
 
 const words = copy.dashboard.kinds.savedView;
@@ -132,34 +131,7 @@ function useShowWords(options: WidgetOptionValues) {
   return found && isBoard(found.view) ? (value: unknown) => words.shownCards(Number(value)) : undefined;
 }
 
-type Mode = "board" | "rows" | "table";
-
-const keptHeights = new Map<string, Map<Mode, number>>();
-
-function useKeptHeight(widgetId: string, mode: Mode) {
-  const queryClient = useQueryClient();
-  useEffect(
-    () => () => {
-      if (!placedOn(queryClient, widgetId)) keptHeights.delete(widgetId);
-    },
-    [queryClient, widgetId],
-  );
-  const keep = useCallback(
-    (node: HTMLElement | null) => {
-      if (!node) return;
-      const observer = new ResizeObserver(() => {
-        const heights = keptHeights.get(widgetId) ?? new Map<Mode, number>();
-        keptHeights.set(widgetId, heights.set(mode, node.offsetHeight));
-      });
-      observer.observe(node);
-      return () => observer.disconnect();
-    },
-    [widgetId, mode],
-  );
-  return { height: keptHeights.get(widgetId)?.get(mode), keep };
-}
-
-function SavedViewBody({ widgetId, options: { view, show }, openMenu }: WidgetBodyProps<ViewOptions>) {
+function SavedViewBody({ options: { view, show }, openMenu }: WidgetBodyProps<ViewOptions>) {
   const box = useRef<HTMLDivElement>(null);
   const wide = useReaches(box, "--container-widget-table");
   const narrow = useBelow("md") || !wide;
@@ -171,7 +143,7 @@ function SavedViewBody({ widgetId, options: { view, show }, openMenu }: WidgetBo
       {view === null ? (
         <Choose state={words.noView} action={words.choose} openMenu={openMenu} />
       ) : (
-        <ViewRows widgetId={widgetId} id={view} show={show} narrow={narrow} looks={looks} openMenu={openMenu} />
+        <ViewRows id={view} show={show} narrow={narrow} looks={looks} openMenu={openMenu} />
       )}
     </div>
   );
@@ -195,7 +167,6 @@ function Choose({ state, action, openMenu }: ChooseProps) {
 }
 
 interface ViewRowsProps {
-  widgetId: string;
   id: string;
   show: number;
   narrow: boolean;
@@ -203,15 +174,16 @@ interface ViewRowsProps {
   openMenu: (option?: string) => void;
 }
 
-function ViewRows({ widgetId, id, show, narrow, looks, openMenu }: ViewRowsProps) {
+function ViewRows({ id, show, narrow, looks, openMenu }: ViewRowsProps) {
   const found = useSavedView(id);
   const cut = useViewCut(id, show);
   const shown = found?.view ?? cut.data?.view;
   const board = shown !== undefined && isBoard(shown);
-  const kept = useKeptHeight(widgetId, board ? "board" : narrow ? "rows" : "table");
+  const height = useLandedHeight();
+  const keep = useKeepHeight();
   if (isGone(cut.error)) return <Choose state={words.gone} action={words.chooseAnother} openMenu={openMenu} />;
   const loading = (
-    <div style={{ height: kept.height }} className="flex flex-col overflow-hidden">
+    <div style={{ height }} className="flex flex-col overflow-hidden">
       {board ? <BoardLoading cards={show} fitted={false} /> : <RowsLoading show={show} narrow={narrow} banded={shown !== undefined && viewState(shown).group !== null} />}
       <WidgetMoreSpace />
     </div>
@@ -220,7 +192,7 @@ function ViewRows({ widgetId, id, show, narrow, looks, openMenu }: ViewRowsProps
     <Loaded query={cut} title={words.loadError} inline className="p-card" loading={loading}>
       {(data) => {
         const type = found?.type ?? entityTypeOf(data.view.entityType);
-        return type && <CutRows type={type} cut={data} answeredAt={cut.dataUpdatedAt} show={show} narrow={narrow} looks={looks} loading={loading} keep={kept.keep} />;
+        return type && <CutRows type={type} cut={data} answeredAt={cut.dataUpdatedAt} show={show} narrow={narrow} looks={looks} loading={loading} keep={keep} />;
       }}
     </Loaded>
   );

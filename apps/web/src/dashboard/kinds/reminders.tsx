@@ -56,7 +56,7 @@ export default defineWidgetKind({
     const push = usePushReminder();
     const leaving = useLeavingReminder();
     return (
-      <Loaded query={query} title={words.loadError} inline className="p-card" loading={<WidgetLoading rows={show} />}>
+      <Loaded query={query} title={words.loadError} inline className="p-card" loading={<WidgetLoading show={show} />}>
         {({ reminders, total }) => (
           <WidgetList items={reminders} rowKey={rowKey} total={total} show={show} empty={words.empty} adds={noteType} addSearch={{ reminder: today }} addLabel={words.add}>
             {(reminder: OpenReminder) => {

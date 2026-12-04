@@ -7,6 +7,7 @@ configure({ asyncUtilTimeout: 5000 });
 afterEach(cleanup);
 afterEach(() => {
   toast.dismiss();
+  localStorage.clear();
 });
 afterEach(() => {
   window.history.replaceState(null, "", "/");

@@ -4,6 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
 import { useOptionsSave } from "./api";
+import { LandedWidget } from "./landed";
 import { isPickOption, isQueryOption, isWindowOption, readOptions, savingChanges, type WidgetBodyProps, type WidgetOption, type WindowOption } from "./kind";
 import type { ShownWidget } from "./kinds";
 import { widgetText } from "./use-edit-then-focus";
@@ -53,13 +54,11 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
         heading={Heading && !editing ? <Heading {...parts} /> : undefined}
         tint={tint}
         control={
-          Action && !editing ? (
-            <div className="flex shrink-0 items-center gap-chips">
-              <Action {...parts} />
+          (gear || (Action && !editing)) && (
+            <div data-slot="widget-header-actions" className="flex shrink-0 items-center">
+              {Action && !editing && <Action {...parts} />}
               {gear}
             </div>
-          ) : (
-            gear
           )
         }
         flush
@@ -74,7 +73,9 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
             )}
             {body && (
               <div inert={editing} data-slot="widget-body" className="flex min-w-0 flex-1 flex-col overflow-clip rounded-b-card">
-                <Body {...parts} />
+                <LandedWidget.Provider value={widget.id}>
+                  <Body {...parts} />
+                </LandedWidget.Provider>
               </div>
             )}
           </>

@@ -5,6 +5,7 @@ import { useBelow } from "../hooks/use-below";
 import { useReaches } from "../hooks/use-main-reaches";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { canMove, type Handoff, type ListRow, moveRows, noMoves, nextRows, type RowMoves, resize } from "./row-motion";
+import { useKeepLanded } from "./landed";
 import { WidgetEmpty } from "./WidgetEmpty";
 import { type RowWrite, useRowWrite } from "../components/RowActions";
 import type { WhenTone } from "../components/when-tone";
@@ -47,6 +48,8 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
   const phone = useBelow("md");
   const wide = useReaches(box, "--container-widget-rows");
   const narrow = phone || !wide;
+  const keepLanded = useKeepLanded();
+  const footer = more !== null && total > shown.length;
 
   useLayoutEffect(() => {
     const frame = box.current;
@@ -69,6 +72,11 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
     }
     last.current = { empty: isEmpty, height: frame.getBoundingClientRect().height };
   }, [tracked]);
+
+  useLayoutEffect(() => {
+    if (shown.length > 0) keepLanded({ rows: shown.length, more: footer });
+    else if (box.current) keepLanded({ height: box.current.offsetHeight });
+  }, [keepLanded, shown.length, footer]);
 
   const current = new Map(shown.map((item) => [rowKey(item), item]));
   return (

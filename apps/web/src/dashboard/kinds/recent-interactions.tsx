@@ -29,7 +29,7 @@ export default defineWidgetKind({
     const media = useOptionList(useListDefinition(mediumList));
     const today = useToday();
     return (
-      <Loaded query={bothLoaded(recent, media)} title={words.loadError} inline className="p-card" loading={<WidgetLoading rows={show} />}>
+      <Loaded query={bothLoaded(recent, media)} title={words.loadError} inline className="p-card" loading={<WidgetLoading show={show} more={false} />}>
         {({ interactions }) => (
           <WidgetList items={interactions} rowKey={recordId} show={show} empty={words.empty} adds={interactionType} more={null}>
             {(record) => <RecentRow key={record.id} record={record} options={media.data} date={momentWords(String(record.values.occurredAt), today)} />}

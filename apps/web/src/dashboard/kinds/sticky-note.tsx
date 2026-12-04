@@ -10,7 +10,6 @@ import { IconButton } from "../../components/IconButton";
 import { InlineField } from "../../components/InlineField";
 import { isComposing, LineInput } from "../../components/LineInput";
 import { Loaded } from "../../components/LoadError";
-import { SkeletonLines } from "../../components/SkeletonLines";
 import { inputName, nativeInput } from "../../components/native-input";
 import { PickerCommand, PickerItemName, PickerList } from "../../components/picker/PickerMenu";
 import { useRowWrite } from "../../components/RowActions";
@@ -33,6 +32,8 @@ import { useSetNoteColor } from "../../notes/note-color";
 import { markableNote } from "../../notes/use-mark-done";
 import { WhenText } from "../../notes/WhenText";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "../kind";
+import { useKeepHeight, useLandedHeight } from "../landed";
+import { HeightLoading } from "../WidgetLoading";
 import { WidgetEmpty } from "../WidgetEmpty";
 
 const words = copy.dashboard.kinds.stickyNote;
@@ -77,33 +78,37 @@ function NoteBody({ title, options: { note }, openMenu }: WidgetBodyProps<NoteOp
   if (!query) return <NoteGone openMenu={openMenu} />;
   return (
     <Loaded query={query} title={words.loadError} inline className="p-card" loading={<NoteLoading />}>
-      {(record) => (
-        <>
-          <NoteText key={record.id} record={record} label={title} />
-          <NoteWhen record={record} />
-        </>
-      )}
+      {(record) => <NoteLanded record={record} label={title} />}
     </Loaded>
   );
 }
 
 function NoteGone({ openMenu }: Pick<WidgetBodyProps, "openMenu">) {
+  const keep = useKeepHeight();
   return (
-    <WidgetEmpty title={words.gone.title} description={words.gone.description}>
-      <Button variant="outline" onClick={() => openMenu("note")}>
-        <StickyNoteIcon />
-        {words.choose}
-      </Button>
-    </WidgetEmpty>
+    <div ref={keep}>
+      <WidgetEmpty title={words.gone.title} description={words.gone.description}>
+        <Button variant="outline" onClick={() => openMenu("note")}>
+          <StickyNoteIcon />
+          {words.choose}
+        </Button>
+      </WidgetEmpty>
+    </div>
+  );
+}
+
+function NoteLanded({ record, label }: { record: EntityRecord; label: string }) {
+  const keep = useKeepHeight();
+  return (
+    <div ref={keep} className="flex flex-1 flex-col">
+      <NoteText key={record.id} record={record} label={label} />
+      <NoteWhen record={record} />
+    </div>
   );
 }
 
 function NoteLoading() {
-  return (
-    <div role="status" aria-label={copy.common.loadingLabel} className="p-card">
-      <SkeletonLines />
-    </div>
-  );
+  return <HeightLoading height={useLandedHeight()} />;
 }
 
 function NoteText({ record, label }: { record: EntityRecord; label: string }) {
