@@ -2510,6 +2510,9 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   .rich-text [data-type="mention"] {
     @apply whitespace-normal;
   }
+  .rich-text [data-gone] {
+    @apply text-muted-foreground no-underline;
+  }
   .rich-text p.is-editor-empty:first-child::before {
     @apply pointer-events-none float-left h-0 text-faint;
     content: attr(data-placeholder);

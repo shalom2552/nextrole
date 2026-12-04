@@ -11,7 +11,15 @@ export const richTextExtensions = [
   StarterKit,
   Mention.extend({
     addAttributes() {
-      return { ...this.parent?.(), type: { default: null } };
+      return {
+        ...this.parent?.(),
+        type: { default: null },
+        gone: {
+          default: false,
+          parseHTML: (element) => element.hasAttribute("data-gone"),
+          renderHTML: (attributes) => (attributes.gone ? { "data-gone": "" } : {}),
+        },
+      };
     },
   }),
 ];
@@ -132,10 +140,11 @@ export function richTextExcerpt(input: RichTextDoc, chars: number, blocks: numbe
 }
 
 export function withMentionLabels(doc: RichTextDoc, labelOf: (id: string) => string | undefined): RichTextDoc {
-  const label = doc.type === "mention" && typeof doc.attrs?.id === "string" ? labelOf(doc.attrs.id) : undefined;
+  const mention = doc.type === "mention" && typeof doc.attrs?.id === "string";
+  const label = mention ? labelOf(doc.attrs?.id) : undefined;
   return {
     ...doc,
-    ...(label !== undefined && { attrs: { ...doc.attrs, label } }),
+    ...(mention && { attrs: { ...doc.attrs, ...(label === undefined ? { gone: true } : { label, gone: false }) } }),
     ...(doc.content && { content: doc.content.map((child) => withMentionLabels(child, labelOf)) }),
   };
 }

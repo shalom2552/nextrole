@@ -94,78 +94,41 @@ test("a new value from outside replaces the content without reporting a change",
   expect(onChange).not.toHaveBeenCalled();
 });
 
-const mentionDoc = (id: string): RichTextDoc => ({
+const mentionDoc = (id: string, gone = false): RichTextDoc => ({
   type: "doc",
-  content: [{ type: "paragraph", content: [{ type: "mention", attrs: { id, type: "organizations", label: "Old name" } }] }],
+  content: [{ type: "paragraph", content: [{ type: "mention", attrs: { id, type: "organizations", label: "Acme", gone } }] }],
 });
 
-function renderMention(records: ReturnType<typeof testRecord>[], id: string) {
-  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
-  const api = fakeEntitiesApi({ records: { organizations: records, contacts: [] }, fallback: lists.fetch });
-  vi.stubGlobal("fetch", api.fetch);
-  const client = createQueryClient();
-  const root = createRootRoute({ component: () => <RichTextEditor label="Notes" value={mentionDoc(id)} onChange={() => {}} /> });
+function renderMention(doc: RichTextDoc) {
+  const root = createRootRoute({ component: () => <RichTextEditor label="Notes" value={doc} onChange={() => {}} /> });
   const record = createRoute({ getParentRoute: () => root, path: "/organizations/$id" });
   const router = createRouter({ routeTree: root.addChildren([record]), history: createMemoryHistory() });
   render(
-    <QueryClientProvider client={client}>
+    <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { api, client, router };
+  return { router };
 }
 
-const readsOf = (api: ReturnType<typeof fakeEntitiesApi>) => api.fetch.mock.calls.map(([url]) => url);
+test("a mention shows the name the api sent and opens the record", async () => {
+  const { router } = renderMention(mentionDoc(testId(1)));
 
-test("a mention shows the record's live name and opens the record", async () => {
-  const acme = testRecord(1, { name: "Acme" });
-  const { api, client, router } = renderMention([acme], acme.id);
-
-  await screen.findByRole("link", { name: "@Acme" });
-  api.records.organizations = [testRecord(1, { name: "Acme Corp" })];
-  await act(() => client.invalidateQueries());
-  expect(await screen.findByRole("link", { name: "@Acme Corp" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("link", { name: "@Acme Corp" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe(`/organizations/${acme.id}`));
-  expect(readsOf(api)).toContain(`/api/entities/organizations/${acme.id}`);
-  expect(readsOf(api)).not.toContain("/api/entities/organizations");
-});
-
-test("a mention reads only its own record, not its type's whole list, and shows the stored name until it answers", async () => {
-  const acme = testRecord(1, { name: "Acme" });
-  const { api } = renderMention([acme], acme.id);
-
-  expect((await screen.findByRole("link", { name: "@Old name" })).getAttribute("href")).toBe(`/organizations/${acme.id}`);
-  await screen.findByRole("link", { name: "@Acme" });
-  expect(readsOf(api).filter((url) => url.startsWith("/api/entities/"))).toEqual([`/api/entities/organizations/${acme.id}`]);
+  fireEvent.click(await screen.findByRole("link", { name: "@Acme" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/organizations/${testId(1)}`));
 });
 
 test("a mention in notes being edited is no Tab stop, so Tab leaves the editor", async () => {
-  const acme = testRecord(1, { name: "Acme" });
-  renderMention([acme], acme.id);
+  renderMention(mentionDoc(testId(1)));
 
   expect((await screen.findByRole("link", { name: "@Acme" })).tabIndex).toBe(-1);
 });
 
-test("a mention of a deleted record is greyed and not a link", async () => {
-  const { api } = renderMention([testRecord(2, { name: "Other" })], testId(1));
+test("a mention the api marks gone is greyed and not a link", async () => {
+  renderMention(mentionDoc(testId(1), true));
 
-  await waitFor(() => expect(screen.getByText("@Old name").className).toContain("text-muted-foreground"));
+  expect((await screen.findByText("@Acme")).hasAttribute("data-gone")).toBe(true);
   expect(screen.queryByRole("link")).toBeNull();
-  expect(readsOf(api)).not.toContain("/api/entities/organizations");
-});
-
-test("a mention whose record comes back becomes a link again", async () => {
-  const acme = testRecord(1, { name: "Acme" });
-  const { api, client } = renderMention([acme], acme.id);
-
-  await screen.findByRole("link", { name: "@Acme" });
-  api.records.organizations = [];
-  await act(() => client.invalidateQueries());
-  await waitFor(() => expect(screen.queryByRole("link")).toBeNull());
-  api.records.organizations = [acme];
-  await act(() => client.invalidateQueries());
-  expect(await screen.findByRole("link", { name: "@Acme" })).toBeTruthy();
 });
 
 function renderMentionable(recordId?: string) {

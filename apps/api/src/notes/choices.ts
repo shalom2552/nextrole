@@ -1,26 +1,22 @@
 import {
   cleanText,
-  mentionTargets,
   type NoteChoice,
   type NoteChoices,
   noteBodyOf,
   noteChoicesMax,
   noteChoicesShown,
-  type RichTextDoc,
   readNoteColor,
   type ReminderState,
-  recordIdentity,
-  withMentionLabels,
 } from "@nextrole/shared";
 import { and, asc, desc, ilike, not, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import type { EntityRegistration } from "../entities/registration.js";
-import type { EntityStore } from "../entities/store.js";
-import type { Subtitles } from "../entities/subtitles.js";
+import type { Relations } from "../entities/relations.js";
 import { live } from "../entities/table.js";
 import { queryOf, readLimit } from "../query.js";
+import { currentMentions } from "../mentions/labels.js";
 import { likePattern } from "../search/store.js";
 import { noteReminder } from "./reminders.js";
 
@@ -29,26 +25,7 @@ interface ChoicesParams {
   limit?: string;
 }
 
-interface Labels {
-  stores: readonly EntityStore[];
-  subtitles: Subtitles;
-}
-
-async function currentLabels(db: Db, { stores, subtitles }: Labels, docs: readonly RichTextDoc[]): Promise<Map<string, string>> {
-  const targets = docs.flatMap(mentionTargets);
-  const labels = new Map<string, string>();
-  for (const store of stores) {
-    const { type } = store;
-    const ids = [...new Set(targets.filter((target) => target.type === type.slug).map((target) => target.id))];
-    if (ids.length === 0) continue;
-    const records = await store.getMany(db, ids, []);
-    const subtitleOf = await subtitles.of(db, type, records);
-    for (const record of records) labels.set(record.id, recordIdentity(type, { ...record, subtitleText: subtitleOf.get(record.id) ?? null }).oneLine);
-  }
-  return labels;
-}
-
-export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistration[], labels: Labels) {
+export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistration[], relations: Relations) {
   const { notes, at, open, done, columns, read } = noteReminder(registrations);
   const title = notes.title as PgColumn;
   const text = notes.bodyText as PgColumn;
@@ -79,7 +56,7 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
         .orderBy(asc(done), desc(notes.pinned as PgColumn), desc(notes.updatedAt), desc(notes.id))
         .limit(asked);
       const rows = [...reminders, ...others].map((row) => ({ ...row, body: noteBodyOf(row.body) }));
-      const named = await currentLabels(db, labels, rows.flatMap((row) => row.body ?? []));
+      const current = await currentMentions(db, relations, rows.flatMap((row) => row.body ?? []));
       return {
         notes: rows.map(
           (row): NoteChoice => ({
@@ -88,7 +65,7 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
             reminder: read(row),
             state: row.state as ReminderState,
             color: readNoteColor(row.color),
-            body: row.body && withMentionLabels(row.body, (id) => named.get(id)),
+            body: row.body && current(row.body),
             createdAt: (row.createdAt as Date).toISOString(),
             updatedAt: (row.updatedAt as Date).toISOString(),
           }),
