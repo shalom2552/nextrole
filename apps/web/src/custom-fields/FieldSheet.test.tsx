@@ -239,7 +239,7 @@ test("a delete that fails says so, though the sheet has closed", async () => {
 
   fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.sheet.deleteButton }));
 
-  expect(await screen.findByText(`${copy.fields.deleteError("Notes to self")} ${copy.common.serverDownError}`)).toBeDefined();
+  expect(await screen.findByText(`${copy.fields.deleteError("Notes to self")} ${copy.common.shortReason.serverDown}`)).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 

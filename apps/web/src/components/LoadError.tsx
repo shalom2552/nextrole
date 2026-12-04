@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { retryReason } from "../api/client";
+import { errorReason } from "../api/client";
 import { type LoadingQuery, loadFailure } from "../api/query-client";
 import { EmptyState } from "./EmptyState";
 
@@ -38,14 +38,14 @@ interface LoadErrorProps {
   className?: string;
 }
 
-export function LoadError({ title, error, onRetry, inline = false, fallback = copy.common.unexpectedError, className }: LoadErrorProps) {
-  const reason = retryReason(error, inline ? title : fallback);
+export function LoadError({ title, error, onRetry, inline = false, fallback = copy.common.shortReason.wentWrong, className }: LoadErrorProps) {
+  const reason = errorReason(error);
   if (inline) {
     return (
       <div role="alert" className={cn("flex min-w-0 items-center gap-buttons", className)}>
         <p className="min-w-0 flex-1 truncate text-body">
           <span className="text-row-title">{title}</span>
-          {reason !== title && <span className="text-faint">{` ${reason}`}</span>}
+          {reason && <span className="text-faint">{` ${reason}`}</span>}
         </p>
         <Button variant="outline" onClick={onRetry}>
           {copy.common.retry}
@@ -54,7 +54,7 @@ export function LoadError({ title, error, onRetry, inline = false, fallback = co
     );
   }
   return (
-    <EmptyState role="alert" className={className} icon={TriangleAlertIcon} title={title} description={reason}>
+    <EmptyState role="alert" className={className} icon={TriangleAlertIcon} title={title} description={reason ?? fallback}>
       <Button variant="outline" onClick={onRetry}>
         {copy.common.retry}
       </Button>

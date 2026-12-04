@@ -280,7 +280,7 @@ test("Ctrl+Z in a text box is left to the browser's own undo, and on any other c
 
 test.each([
   ["the api's reason", new ApiError(copy.server.links.noLinkError, 404), copy.server.links.noLinkError],
-  ["check the connection", new ApiError(copy.common.unreachableError, 0), copy.common.checkConnection],
+  ["check the connection", new ApiError(copy.common.unreachableError, 0), copy.common.shortReason.checkConnection],
   ["Try again", new TypeError("x is undefined"), copy.common.tryAgain],
 ])("a failed write's toast says what failed, then why: %s", async (_name, error, why) => {
   render(

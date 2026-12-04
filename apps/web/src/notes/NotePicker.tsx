@@ -43,9 +43,7 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
     notes.map((note) => note.title),
   );
   const failure = loadFailure(found);
-  const { highlighted, setActive } = usePickerHighlight({ ids: ordered.map((note) => note.id), waiting: !found.current, current: value ?? undefined, canCreate, failure: failure !== null });
-  const [previewed, setPreviewed] = useState(highlighted);
-  if (found.current && previewed !== highlighted) setPreviewed(highlighted);
+  const { highlighted, held: previewed, setActive } = usePickerHighlight({ ids: ordered.map((note) => note.id), waiting: !found.current, current: value ?? undefined, canCreate, failure: failure !== null });
   const highlightedNote = notes.find((note) => note.id === previewed);
   const shown = highlightedNote ?? (previewed === pickerValues.create ? { title: typed } : undefined);
   const more = found.data !== undefined && found.data.total > notes.length;

@@ -23,9 +23,9 @@ export const noteChoicesShown = 20;
 
 export const noteChoicesMax = 50;
 
-export const noteExcerptChars = 1200;
+const noteExcerptChars = 1200;
 
-export const noteExcerptBlocks = 30;
+const noteExcerptBlocks = 30;
 
 const compactLines = (text: string) =>
   text

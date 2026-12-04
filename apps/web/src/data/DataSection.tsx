@@ -74,7 +74,7 @@ function DataGroups({ summary }: { summary: DataSummary }) {
           {({ key, label, count }, span) => (
             <li key={key} style={span} className="col-span-(--tile-span) flex min-w-0 flex-col gap-label p-card shadow-tile-rule">
               <span className="truncate text-field-label text-muted-foreground">{label}</span>
-              <span className="text-tile-count tabular-nums">{count.toLocaleString()}</span>
+              <span className="text-tile-count">{count.toLocaleString()}</span>
             </li>
           )}
         </Tiles>

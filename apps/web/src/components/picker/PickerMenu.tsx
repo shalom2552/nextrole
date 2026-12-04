@@ -4,7 +4,7 @@ import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } 
 import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { retryReason } from "../../api/client";
+import { errorReason } from "../../api/client";
 import { useScrollEdges } from "../scroll-edges";
 import { pickerValues } from "./picker-highlight";
 
@@ -184,11 +184,11 @@ export function PickerLoading({ label }: { label: string }) {
 }
 
 export function PickerError({ error, title }: { error: unknown; title: string }) {
-  const reason = retryReason(error, title);
+  const reason = errorReason(error);
   return (
     <div role="alert" className={cn(pickerNote, "flex flex-col gap-rows text-start")}>
       <p className="text-row-title">{title}</p>
-      {reason !== title && <p className="text-body text-faint">{reason}</p>}
+      {reason && <p className="text-body text-faint">{reason}</p>}
     </div>
   );
 }

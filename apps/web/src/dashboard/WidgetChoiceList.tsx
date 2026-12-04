@@ -18,10 +18,6 @@ interface WidgetChoiceListProps {
 
 const itemValue = (group: WidgetChoiceGroup<unknown>, value: unknown) => `${group.key}:${String(value)}`;
 
-const keywordsOf = (group: WidgetChoiceGroup<unknown>, label: string) => [label, group.heading];
-
-const rowLabels = (group: WidgetChoiceGroup<unknown>) => (group.choices.length > 0 ? group.choices.map((choice) => choice.label) : group.empty ? [group.empty.label] : []);
-
 export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }: WidgetChoiceListProps) {
   const query = option.useChoices();
   const [search, setSearch] = useState("");
@@ -29,10 +25,16 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
   const groups = query.data ?? [];
   const current = groups.find((group) => group.choices.some((choice) => choice.value === value));
   const iconSlot = groups.some((group) => group.choices.some((choice) => choice.icon));
-  const none = !groups.some((group) => rowLabels(group).some((label) => matchesName("", search, keywordsOf(group, label))));
+  const matches = (group: WidgetChoiceGroup<unknown>, label: string) => matchesName("", search, [label, group.heading]) > 0;
+  const shown = groups.map((group) => ({
+    group,
+    choices: group.choices.filter((choice) => matches(group, choice.label)),
+    leave: group.choices.length === 0 && group.empty !== undefined && matches(group, group.empty.label),
+  }));
+  const none = !shown.some(({ choices, leave }) => choices.length > 0 || leave);
 
   return (
-    <PickerCommand filter={matchesName} value={active ?? (current ? itemValue(current, value) : "")} onValueChange={setActive}>
+    <PickerCommand shouldFilter={false} value={active ?? (current ? itemValue(current, value) : "")} onValueChange={setActive}>
       <PickerSearch value={search} onValueChange={setSearch} name={inputName("widget-choices", name)} label={option.search} placeholder={copy.common.search} />
       <PickerList label={option.title} touch={touch}>
         {query.error ? (
@@ -44,15 +46,14 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
           query.data === undefined && <PickerLoading label={copy.common.loading} />
         )}
         {query.data && <PickerEmpty />}
-        {groups.map((group) => (
-          <CommandGroup key={group.key} forceMount={none && group.empty !== undefined} heading={group.heading} className={pickerGroup}>
-            {!none && group.choices.map((choice) => {
+        {shown.map(({ group, choices, leave }) => (none ? group.empty !== undefined : choices.length > 0 || leave) && (
+          <CommandGroup key={group.key} forceMount={none} heading={group.heading} className={pickerGroup}>
+            {choices.map((choice) => {
               const { icon: ChoiceIcon } = choice;
               return (
                 <PickerChoiceItem
                   key={itemValue(group, choice.value)}
                   value={itemValue(group, choice.value)}
-                  keywords={keywordsOf(group, choice.label)}
                   checked={choice.value === value}
                   lead={iconSlot ? ChoiceIcon ? <ChoiceIcon className="size-icon opacity-menu-icon" /> : null : undefined}
                   name={choice.label}
@@ -61,7 +62,7 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
                 />
               );
             })}
-            {(none || group.choices.length === 0) && <LeaveItem group={group} touch={touch} onLeave={onLeave} />}
+            {(none || leave) && <LeaveItem group={group} touch={touch} onLeave={onLeave} />}
           </CommandGroup>
         ))}
       </PickerList>
@@ -79,7 +80,7 @@ function LeaveItem({ group, touch, onLeave }: LeaveItemProps) {
   const { empty } = group;
   if (!empty) return null;
   return (
-    <CommandItem value={`${group.key}:leave`} keywords={keywordsOf(group, empty.label)} onSelect={() => onLeave(empty.to)} className={pickerItem(touch)}>
+    <CommandItem value={`${group.key}:leave`} onSelect={() => onLeave(empty.to)} className={pickerItem(touch)}>
       <ArrowUpRightIcon aria-hidden className="size-icon opacity-menu-icon" />
       <span className="min-w-0 truncate text-muted-foreground">{empty.label}</span>
     </CommandItem>

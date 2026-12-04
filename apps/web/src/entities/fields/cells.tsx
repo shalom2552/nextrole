@@ -62,21 +62,22 @@ export function DateCell({ field, value, today }: FieldCellProps<"date">) {
 
 const dayTimeWhen = ({ at, timed }: DayTime, today: string) => readDate(at, today, { time: timed });
 
-export function followUpText(value: unknown, today: string): string | null {
+function followUpParts(value: unknown, today: string) {
   const followUp = readFollowUp(value);
   if (!followUp) return null;
   const when = dayTimeWhen(followUp, today);
-  return followUp.note ? copy.records.fields.withNote(when, followUp.note) : when;
+  return { when, note: followUp.note, text: followUp.note ? copy.records.fields.withNote(when, followUp.note) : when };
 }
 
+export const followUpText = (value: unknown, today: string): string | null => followUpParts(value, today)?.text ?? null;
+
 export function FollowUpCell({ value, today }: FieldCellProps<"followUp">) {
-  const followUp = readFollowUp(value);
-  if (!followUp) return null;
-  const when = dayTimeWhen(followUp, shownToday(today));
+  const parts = followUpParts(value, shownToday(today));
+  if (!parts) return null;
   return (
-    <span title={followUp.note ? copy.records.fields.withNote(when, followUp.note) : when}>
-      <span className="tabular-nums">{when}</span>
-      {followUp.note && `${copy.common.separator}${followUp.note}`}
+    <span title={parts.text}>
+      <span className="tabular-nums">{parts.when}</span>
+      {parts.note && `${copy.common.separator}${parts.note}`}
     </span>
   );
 }

@@ -29,7 +29,7 @@ export function RowGroup({ id, title, description, control, foldCount, danger, c
         <CollapsibleTrigger asChild>
           <FoldButton ref={trigger} open={open} controls={contentId}>
             {title}
-            <span className="text-count text-faint tabular-nums">{foldCount}</span>
+            <span className="text-count text-faint">{foldCount}</span>
           </FoldButton>
         </CollapsibleTrigger>
       ) : (

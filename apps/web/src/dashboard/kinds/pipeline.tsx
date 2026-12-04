@@ -41,7 +41,7 @@ function StageTiles({ stages, counts }: { stages: readonly Option[]; counts: Sta
                   {stage.name}
                 </span>
               </span>
-              <span className="text-tile-count tabular-nums">{applications}</span>
+              <span className="text-tile-count">{applications}</span>
               <span className="min-h-lh text-caption text-muted-foreground">{needing > 0 && words.needYou(needing)}</span>
             </Link>
           </li>

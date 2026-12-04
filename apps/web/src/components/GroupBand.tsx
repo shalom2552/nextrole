@@ -19,7 +19,7 @@ export function GroupName({ id, label, count, color }: { id: string; label: stri
       <span id={`${id}-label`} className="truncate text-group">
         {label}
       </span>
-      <span id={`${id}-count`} className="shrink-0 text-count text-faint tabular-nums">
+      <span id={`${id}-count`} className="shrink-0 text-count text-faint">
         {count}
       </span>
     </>
