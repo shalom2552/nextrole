@@ -802,16 +802,21 @@
     display: flex;
     white-space: pre;
 }
+@variant max-md {
+    [data-slot="toast-label"] {
+        display: flex;
+        white-space: pre;
+    }
+}
 [data-slot="toast-quote"] {
     [data-slot="toast-line"] > & {
         display: flex;
         min-width: 0;
     }
     @variant max-md {
-        &:not([data-end]) {
-            display: inline-flex;
-            max-width: 100%;
-            vertical-align: top;
+        [data-slot="toast-label"] > & {
+            display: flex;
+            min-width: 0;
         }
     }
     & > [data-slot="toast-name"] {
@@ -1089,7 +1094,7 @@
     }
 }
 
-:is(input[type="date"], input[type="datetime-local"])[data-empty]:not(:focus) {
+:is(input[type="date"], input[type="datetime-local"])[data-empty]:not(:focus, [data-worded] > *) {
     color: var(--faint);
 }
 

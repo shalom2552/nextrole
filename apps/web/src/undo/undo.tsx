@@ -69,7 +69,7 @@ function ToastLabel({ label, line = false }: { label: string; line?: boolean }) 
   return (
     <>
       <span className="sr-only">{label}</span>
-      <span ref={text} aria-hidden data-slot={line ? "toast-line" : undefined}>
+      <span ref={text} aria-hidden data-slot={line ? "toast-line" : "toast-label"}>
         {parts.map((part, index) => {
           if (index % 2 === 0) return index === 0 || endsLabel(part) ? part : null;
           const end = endsLabel(parts[index + 1]);

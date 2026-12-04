@@ -199,7 +199,7 @@ function EntryRows({ ids, stage, date, errors = {}, stageHint }: EntryRowsProps)
       <SettingRow label={stageHistoryLabels.stageId} htmlFor={ids.stage} description={stageHint} error={errorOf("stageId", ids.stage)}>
         {stage}
       </SettingRow>
-      <SettingRow label={stageHistoryLabels.enteredAt} htmlFor={ids.date} layout="wrap" error={errorOf("enteredAt", ids.date)}>
+      <SettingRow label={stageHistoryLabels.enteredAt} htmlFor={ids.date} error={errorOf("enteredAt", ids.date)}>
         {date}
       </SettingRow>
     </RowsCard>

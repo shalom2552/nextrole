@@ -2,6 +2,7 @@ import { copy } from "@nextrole/shared";
 import { Link, useLocation } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
 import { useId, useState } from "react";
+import { Separator } from "@/components/ui/separator";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { currentItem, isCurrent, type MoreGroup, type Nav, type NavItem, navLink, phoneNav } from "./nav";
 
@@ -63,10 +64,12 @@ function MoreSection({ group, pathname, current, onClick }: { group: MoreGroup; 
   const labelId = useId();
   return (
     <div className="flex flex-col gap-more-gap">
-      {group.label && (
+      {group.label ? (
         <h3 id={labelId} className="px-more-item-x text-field-label text-faint">
           {group.label}
         </h3>
+      ) : (
+        <Separator />
       )}
       <ul aria-labelledby={group.label ? labelId : undefined} className="grid grid-cols-3 gap-more-gap">
         {group.items.map((item) => (

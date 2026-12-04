@@ -2,7 +2,7 @@ import type { ChangeEvent, ComponentProps, FocusEvent, KeyboardEvent, PointerEve
 import { isComposingKey } from "@/lib/key-target";
 import { cn } from "@/lib/utils";
 
-type LineInputProps = Omit<ComponentProps<"textarea">, "rows" | "wrap">;
+type LineInputProps = Omit<ComponentProps<"textarea">, "rows" | "wrap"> & { hint?: string };
 
 export function isComposing(event: KeyboardEvent): boolean {
   return isComposingKey(event.nativeEvent);
@@ -24,7 +24,7 @@ export const numberBoxSize = "field-sizing-content min-w-input-digits-min text-r
 const hasLineBreak = /[\r\n]/;
 const lineBreaks = /\r\n|\r|\n/g;
 
-export function LineInput({ className, onKeyDown, onChange, onBlur, onPointerEnter, ...props }: LineInputProps) {
+export function LineInput({ className, placeholder, hint, onKeyDown, onChange, onFocus, onBlur, onPointerEnter, ...props }: LineInputProps) {
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     onKeyDown?.(event);
     if (event.key !== "Enter" || isComposing(event)) return;
@@ -43,7 +43,13 @@ export function LineInput({ className, onKeyDown, onChange, onBlur, onPointerEnt
     onChange?.(event);
   }
 
+  function focus(event: FocusEvent<HTMLTextAreaElement>) {
+    if (hint !== undefined) event.currentTarget.placeholder = hint;
+    onFocus?.(event);
+  }
+
   function blur(event: FocusEvent<HTMLTextAreaElement>) {
+    if (hint !== undefined) event.currentTarget.placeholder = placeholder ?? "";
     event.currentTarget.scrollLeft = 0;
     event.currentTarget.scrollTop = 0;
     onBlur?.(event);
@@ -66,8 +72,10 @@ export function LineInput({ className, onKeyDown, onChange, onBlur, onPointerEnt
         "block w-full min-w-0 resize-none overflow-x-auto overflow-y-hidden rounded-lg [scrollbar-width:none] border border-input bg-field-fill px-2.5 py-0 text-base text-ellipsis whitespace-nowrap transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-field-disabled disabled:opacity-50 aria-invalid:border-field-invalid aria-invalid:ring-3 aria-invalid:ring-field-invalid-ring md:text-sm",
         className,
       )}
+      placeholder={placeholder}
       onKeyDown={keyDown}
       onChange={change}
+      onFocus={focus}
       onBlur={blur}
       onPointerEnter={pointerEnter}
       {...props}

@@ -1,8 +1,9 @@
-import { copy, type EntityRecord, type EntityType, entityTypes, type RecordIdentity, readDate } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type RecordIdentity, readDate, shownTypes } from "@nextrole/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
 import { type ComponentProps, memo, type ReactNode, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { allLoaded, loadFailure } from "../api/query-client";
 import { EmptyState } from "../components/EmptyState";
 import { useFocusHandoff } from "../components/focus-handoff";
@@ -38,7 +39,7 @@ export const archivedPath = (type: EntityType) => `${archivePagePath}/${type.slu
 
 export function ArchivePage({ type }: { type: EntityType }) {
   const counts = useArchiveCounts().data;
-  const tabs = useMemo<PageNavItem[]>(() => entityTypes.map((each) => ({ label: each.labels.title.many, to: archivedPath(each), count: counts?.[each.slug] })), [counts]);
+  const tabs = useMemo<PageNavItem[]>(() => shownTypes.map((each) => ({ label: each.labels.title.many, to: archivedPath(each), count: counts?.[each.slug] })), [counts]);
   return (
     <Page title={words.title} layout="collection">
       <div className="flex flex-col md:flex-1">
@@ -48,14 +49,14 @@ export function ArchivePage({ type }: { type: EntityType }) {
   );
 }
 
-function TabStrip({ tabs, selection, disabled }: { tabs: readonly PageNavItem[]; selection: RowSelection<EntityRecord>; disabled: boolean }) {
+function TabStrip({ tabs, selection, disabled, empty }: { tabs: readonly PageNavItem[]; selection: RowSelection<EntityRecord>; disabled: boolean; empty: boolean }) {
   const phone = useBelow("md");
   return (
     <div className="flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y">
       <ActionRow data-fill-row="">
         {!phone && (
-          <div className="flex shrink-0 items-center ps-card">
-            <SelectAllBox selection={selection} disabled={disabled} />
+          <div className={cn("flex shrink-0 items-center ps-card", empty && "invisible")}>
+            <SelectAllBox selection={selection} disabled={disabled || empty} />
           </div>
         )}
         <SegmentedNav label={words.sectionsLabel} items={tabs} />
@@ -130,7 +131,7 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
   }, [records, selection.ids]);
   return (
     <>
-      <TabStrip tabs={tabs} selection={selection} disabled={!identify || !records?.length} />
+      <TabStrip tabs={tabs} selection={selection} disabled={!identify} empty={!records?.length} />
       <RowsBody
         type={type}
         data={data}

@@ -1,4 +1,4 @@
-import { copy, type EntityType, entityTypes, managedFields, paletteList } from "@nextrole/shared";
+import { copy, type EntityType, managedFields, paletteList, shownTypes } from "@nextrole/shared";
 import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { KanbanSquare, ListIcon, LockIcon, type LucideIcon, PaletteIcon } from "lucide-react";
 import type { ReactElement } from "react";
@@ -57,7 +57,7 @@ function TypeSection({ type }: { type: EntityType }) {
   );
 }
 
-export const typeLinks = entityTypes.map((type) => ({ label: type.labels.title.many, to: fieldsPagePath(type.slug) }));
+export const typeLinks = shownTypes.map((type) => ({ label: type.labels.title.many, to: fieldsPagePath(type.slug) }));
 
 export const fieldsSections: readonly FieldsSection[] = [
   { slug: listsSlug, label: text.sections.lists, icon: ListIcon, content: () => <ListsIndex /> },

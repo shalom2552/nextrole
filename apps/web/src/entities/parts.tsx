@@ -9,9 +9,9 @@ import {
   type EntityRecord,
   type EntityType,
   entityTypes,
-  interactionType,
-  noteType,
+  libraryTypes,
   organizationType,
+  recordTypes,
   type RecordRef,
 } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
@@ -134,7 +134,7 @@ export function entityPageRoutes<Slug extends string>(types: readonly EntityType
 }
 
 export const entityNav: EntityNav = {
-  records: entityNavItems([applicationType, organizationType, contactType, interactionType], webEntityParts),
-  library: entityNavItems([noteType], webEntityParts),
+  records: entityNavItems(recordTypes, webEntityParts),
+  library: entityNavItems(libraryTypes, webEntityParts),
 };
 export const entityPages = entityPageRoutes(entityTypes, webEntityParts);
