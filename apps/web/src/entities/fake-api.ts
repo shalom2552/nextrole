@@ -595,7 +595,7 @@ function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Resp
   const texts = (world.records.notes ?? []).map((record) => ({ record, text: noteText(record.values.body) }));
   const found = texts
     .filter(({ record, text }) => term === "" || `${record.values.title}\n${text}`.toLowerCase().includes(term))
-    .toSorted((a, b) => pinnedFirst(a.record.values, b.record.values) || b.record.updatedAt.localeCompare(a.record.updatedAt) || b.record.id.localeCompare(a.record.id));
+    .toSorted((a, b) => Number(isDoneReminder(a.record.values)) - Number(isDoneReminder(b.record.values)) || pinnedFirst(a.record.values, b.record.values) || b.record.updatedAt.localeCompare(a.record.updatedAt) || b.record.id.localeCompare(a.record.id));
   const notes = found.slice(0, limit).map(({ record, text }) => ({
     id: record.id,
     title: String(record.values.title),

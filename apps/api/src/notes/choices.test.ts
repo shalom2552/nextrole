@@ -65,6 +65,12 @@ test("pinned Notes come first, each part newest edited first", async () => {
   ]);
 });
 
+test("done Reminders come last, so they do not take the places of open ones", async () => {
+  const done = await create({ title: "Book a mock", pinned: true, state: "done", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false } });
+  const open = await create({ title: "Salary research" });
+  expect((await choices()).notes.map((note) => note.id)).toEqual([open.id, done.id]);
+});
+
 test("a long text is cut to the preview length", async () => {
   await create({ title: "Long", body: doc("word ".repeat(400)) });
 

@@ -24,11 +24,11 @@ export function PickerItemName({ name }: { name: string }) {
   );
 }
 
-export function PickerItemLines({ name, detail }: { name: string; detail: ReactNode }) {
+export function PickerItemLines({ name, detail, stacked = false }: { name: string; detail: ReactNode; stacked?: boolean }) {
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-icon-label max-md:flex-col max-md:items-start max-md:gap-0">
+    <span className={cn("flex min-w-0 flex-1", stacked ? "flex-col items-start" : "items-center gap-icon-label max-md:flex-col max-md:items-start max-md:gap-0")}>
       <PickerItemName name={name} />
-      <span className="min-w-0 max-w-full flex-1 truncate text-muted-foreground max-md:text-caption">{detail}</span>
+      <span className={cn("min-w-0 max-w-full truncate text-muted-foreground", stacked ? "w-full text-caption" : "flex-1 max-md:text-caption")}>{detail}</span>
     </span>
   );
 }

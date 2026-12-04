@@ -8,8 +8,9 @@ import {
   notePreviewOf,
   readNoteColor,
   type ReminderState,
+  type Repeat,
 } from "@nextrole/shared";
-import { and, desc, ilike, or, sql } from "drizzle-orm";
+import { and, asc, desc, ilike, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
@@ -27,9 +28,10 @@ interface ChoicesParams {
 const readAhead = notePreviewLength * 2;
 
 export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistration[]) {
-  const { notes, columns, read } = noteReminder(registrations);
+  const { notes, at, repeat, columns, read } = noteReminder(registrations);
   const title = notes.title as PgColumn;
   const text = notes.bodyText as PgColumn;
+  const done = sql`coalesce(${at} is not null and ${repeat} = ${"never" satisfies Repeat} and ${notes.state as PgColumn} = ${"done" satisfies ReminderState}, false)`;
 
   return async (app: FastifyInstance) => {
     app.get<{ Querystring: ChoicesParams }>("/api/notes/choices", { schema: queryOf("search", "limit") }, async (request): Promise<NoteChoices> => {
@@ -49,7 +51,7 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
         })
         .from(notes)
         .where(and(live(notes), term === "" ? undefined : or(ilike(title, pattern), ilike(text, pattern))))
-        .orderBy(desc(notes.pinned as PgColumn), desc(notes.updatedAt), desc(notes.id))
+        .orderBy(asc(done), desc(notes.pinned as PgColumn), desc(notes.updatedAt), desc(notes.id))
         .limit(asked);
       return {
         notes: rows.map(
