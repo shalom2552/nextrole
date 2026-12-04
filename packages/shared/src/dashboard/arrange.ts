@@ -1,4 +1,4 @@
-import { type Band, type Columns, type Dashboard, dashboardWidgetLimit, type Heights, type Home, type Sides, type Stack, type Widget } from "./model.js";
+import { type Band, type Columns, type Dashboard, dashboardWidgetLimit, type Heights, type Home, type Sides, type Stack, sameDashboard, stackChoices, type Widget } from "./model.js";
 
 export interface DrawnCard {
   widget: Widget;
@@ -60,7 +60,7 @@ function packRows(widgets: readonly Widget[], columns: number): DrawnCard[] {
 
 function dealStacks(widgets: readonly Widget[], folded: readonly Widget[], columns: number): DrawnCard[] {
   const stacks: Widget[][] = Array.from({ length: columns }, () => []);
-  for (const widget of widgets) stacks[lastColumn(columns, widget.stack)]?.push(widget);
+  for (const widget of widgets.toSorted((a, b) => a.stack - b.stack)) stacks[lastColumn(columns, widget.stack)]?.push(widget);
   for (const widget of folded) {
     const fewest = stacks.reduce((best, stack, at) => (stack.length < (stacks[best]?.length ?? 0) ? at : best), 0);
     stacks[fewest]?.push(widget);
@@ -99,45 +99,52 @@ export function drawnLayout(dashboard: Dashboard, fit: number): DrawnLayout {
   return desktop(dashboard, Math.min(dashboard.columns, room) as Columns);
 }
 
-const stackFor = (dashboard: Dashboard, home: Home, stack: number): Stack =>
-  home === "main" && dashboard.heights === "stacks" ? (Math.max(0, lastColumn(dashboard.columns, Math.trunc(stack))) as Stack) : 0;
+function drawnStack(dashboard: Dashboard, widget: Widget): Stack {
+  if (dashboard.heights !== "stacks") return 0;
+  return (desktop(dashboard, dashboard.columns).main.cards.find((card) => card.widget.id === widget.id)?.column ?? 0) as Stack;
+}
+
+function stackFor(dashboard: Dashboard, widget: Widget, home: Home, stack: number): Stack {
+  if (home !== "main") return 0;
+  if (dashboard.heights !== "stacks") return widget.home === "main" ? widget.stack : 0;
+  return Math.min(Math.max(0, Math.trunc(stack)), stackChoices.length - 1) as Stack;
+}
 
 const groupOf = (dashboard: Dashboard, widget: Widget) => (other: Widget) =>
-  other.home === widget.home && (widget.home !== "main" || dashboard.heights !== "stacks" || lastColumn(dashboard.columns, other.stack) === lastColumn(dashboard.columns, widget.stack));
-
-const groupIds = (dashboard: Dashboard, widgets: readonly Widget[], widget: Widget): string => widgets.filter(groupOf(dashboard, widget)).map((other) => other.id).join();
+  other.home === widget.home && (widget.home !== "main" || dashboard.heights !== "stacks" || other.stack === widget.stack);
 
 function relocate(dashboard: Dashboard, id: string, home: Home, stack: number, anchor: Anchor): Dashboard {
   const widget = dashboard.widgets.find((other) => other.id === id);
   if (!widget) return dashboard;
   const anchorId = anchor && ("before" in anchor ? anchor.before : anchor.after);
   if (anchorId === id) return dashboard;
-  const placedStack = stackFor(dashboard, home, stack);
-  const stays = widget.home === home && widget.stack === placedStack;
-  const placed: Widget = stays ? widget : { ...widget, home, stack: placedStack };
+  const pinned = anchorId === null ? undefined : dashboard.widgets.find((other) => other.id === anchorId);
+  const folded = pinned !== undefined && home === "main" && !isShown(dashboard, pinned.home);
+  const placedStack = stackFor(dashboard, widget, home, pinned && folded ? drawnStack(dashboard, pinned) : stack);
+  const placed: Widget = widget.home === home && widget.stack === placedStack ? widget : { ...widget, home, stack: placedStack };
   const rest = dashboard.widgets.filter((other) => other.id !== id);
-  let at = anchorId === null ? -1 : rest.findIndex((other) => other.id === anchorId);
-  if (at >= 0 && anchor && "after" in anchor) at += 1;
+  let at = pinned && !folded ? rest.indexOf(pinned) + (anchor && "after" in anchor ? 1 : 0) : -1;
   if (at < 0) at = rest.findLastIndex((other) => other.home === home) + 1 || rest.length;
-  const widgets = rest.toSpliced(at, 0, placed);
-  if (stays && groupIds(dashboard, widgets, placed) === groupIds(dashboard, dashboard.widgets, widget)) return dashboard;
-  return { ...dashboard, widgets };
+  const next = { ...dashboard, widgets: rest.toSpliced(at, 0, placed) };
+  return sameDashboard(next, dashboard) ? dashboard : next;
 }
 
 export function moveCard(dashboard: Dashboard, id: string, to: Slot): Dashboard {
   return relocate(dashboard, id, to.home, to.stack, to.before === null ? null : { before: to.before });
 }
 
+const slotAt = (dashboard: Dashboard, widget: Widget, before: string | null): Slot =>
+  isShown(dashboard, widget.home) ? { home: widget.home, stack: widget.stack, before } : { home: "main", stack: drawnStack(dashboard, widget), before: null };
+
 function slotAfter(dashboard: Dashboard, widget: Widget): Slot {
-  const home = isShown(dashboard, widget.home) ? widget.home : "main";
   const group = dashboard.widgets.filter(groupOf(dashboard, widget));
-  return { home, stack: widget.stack, before: group[group.indexOf(widget) + 1]?.id ?? null };
+  return slotAt(dashboard, widget, group[group.indexOf(widget) + 1]?.id ?? null);
 }
 
 export function slotNear(dashboard: Dashboard, previous: string | null, next: string | null): Slot {
   const find = (id: string | null) => dashboard.widgets.find((widget) => widget.id === id);
   const after = find(next);
-  if (after) return { home: isShown(dashboard, after.home) ? after.home : "main", stack: after.stack, before: after.id };
+  if (after) return slotAt(dashboard, after, after.id);
   const before = find(previous);
   if (before) return slotAfter(dashboard, before);
   return { home: "main", stack: 0, before: null };
@@ -145,14 +152,15 @@ export function slotNear(dashboard: Dashboard, previous: string | null, next: st
 
 export function addCard(dashboard: Dashboard, widget: Widget, to?: Slot): Dashboard {
   if (dashboard.widgets.length >= dashboardWidgetLimit) return dashboard;
-  const added: Widget = { ...widget, home: "main", stack: to ? widget.stack : fewestStack(dashboard) };
+  const added: Widget = { ...widget, home: "main", stack: fewestStack(dashboard) };
   const next = { ...dashboard, widgets: [...dashboard.widgets, added] };
   return to ? moveCard(next, added.id, to) : next;
 }
 
 function fewestStack(dashboard: Dashboard): Stack {
   if (dashboard.heights !== "stacks") return 0;
-  const counts = Array.from({ length: dashboard.columns }, (_, column) => mainWidgets(dashboard).filter((widget) => lastColumn(dashboard.columns, widget.stack) === column).length);
+  const { cards } = desktop(dashboard, dashboard.columns).main;
+  const counts = Array.from({ length: dashboard.columns }, (_, column) => cards.filter((card) => card.column === column).length);
   return counts.indexOf(Math.min(...counts)) as Stack;
 }
 
@@ -168,12 +176,12 @@ export function setWidth(dashboard: Dashboard, id: string, width: 1 | 2): Dashbo
   return { ...dashboard, widgets: dashboard.widgets.with(at, { ...widget, width }) };
 }
 
-function withMain(dashboard: Dashboard, ordered: readonly Widget[], stackOf: (at: number) => Stack): Widget[] {
+function withMain(dashboard: Dashboard, ordered: readonly Widget[], stackOf: (widget: Widget, at: number) => Stack): Widget[] {
   let at = 0;
   return dashboard.widgets.map((widget) => {
     if (widget.home !== "main") return widget;
     const next = ordered[at] ?? widget;
-    const stack = stackOf(at);
+    const stack = stackOf(next, at);
     at += 1;
     return next.stack === stack ? next : { ...next, stack };
   });
@@ -183,27 +191,32 @@ function evenColumns(dashboard: Dashboard): Map<Widget, number> {
   return new Map(packRows(mainWidgets(dashboard), dashboard.columns).map((card) => [card.widget, card.column]));
 }
 
+const stacksOrder = (dashboard: Dashboard, columns: Columns): Widget[] =>
+  readingOrder({ phone: false, left: null, right: null, main: { heights: "stacks", columns, cards: dealStacks(mainWidgets(dashboard), [], columns) } });
+
+const filled = (dashboard: Dashboard, columns: Columns): boolean => new Set(mainWidgets(dashboard).map((widget) => lastColumn(columns, widget.stack))).size === columns;
+
 function stacksReading(dashboard: Dashboard): Widget[] {
   const own = mainWidgets(dashboard);
   const even = evenColumns(dashboard);
   if (own.every((widget) => widget.stack === even.get(widget))) return own;
-  return readingOrder({ phone: false, left: null, right: null, main: { heights: "stacks", columns: dashboard.columns, cards: dealStacks(own, [], dashboard.columns) } });
+  return stacksOrder(dashboard, dashboard.columns);
 }
 
 function setHeights(dashboard: Dashboard, heights: Heights): Dashboard {
   if (heights === "stacks") {
-    const even = evenColumns(dashboard);
     const own = mainWidgets(dashboard);
-    return { ...dashboard, heights, widgets: withMain(dashboard, own, (at) => (even.get(own[at] as Widget) ?? 0) as Stack) };
+    if (filled(dashboard, dashboard.columns) && stacksOrder(dashboard, dashboard.columns).every((widget, at) => widget === own[at])) return { ...dashboard, heights };
+    const even = evenColumns(dashboard);
+    return { ...dashboard, heights, widgets: withMain(dashboard, own, (widget) => (even.get(widget) ?? 0) as Stack) };
   }
-  if (dashboard.heights === "stacks") return { ...dashboard, heights, widgets: withMain(dashboard, stacksReading(dashboard), () => 0) };
+  if (dashboard.heights === "stacks") return { ...dashboard, heights, widgets: withMain(dashboard, stacksReading(dashboard), (widget) => widget.stack) };
   return { ...dashboard, heights };
 }
 
 function setColumns(dashboard: Dashboard, columns: Columns): Dashboard {
-  if (dashboard.heights !== "stacks") return { ...dashboard, columns };
-  const reading = stacksReading(dashboard);
-  return { ...dashboard, columns, widgets: withMain(dashboard, reading, (at) => (at % columns) as Stack) };
+  if (dashboard.heights !== "stacks" || filled(dashboard, columns)) return { ...dashboard, columns };
+  return { ...dashboard, columns, widgets: withMain(dashboard, stacksOrder(dashboard, dashboard.columns), (_, at) => (at % columns) as Stack) };
 }
 
 function setBand(dashboard: Dashboard, change: Partial<Band>): Dashboard {
@@ -246,7 +259,9 @@ function intoZone(dashboard: Dashboard, id: string, zone: Zone, rank: number, fr
     return relocate(dashboard, id, "main", 0, first ? { before: first.widget.id } : null);
   }
   const target = zone.cards[rank];
-  return target ? relocate(dashboard, id, zone.home, stackBeside(zone, target), { before: target.widget.id }) : relocate(dashboard, id, zone.home, zone.stack, null);
+  if (target) return relocate(dashboard, id, zone.home, stackBeside(zone, target), { before: target.widget.id });
+  const last = zone.cards.findLast((card) => card.widget.home === "main");
+  return relocate(dashboard, id, zone.home, last ? stackBeside(zone, last) : zone.stack, null);
 }
 
 function phoneKey(dashboard: Dashboard, id: string, key: "up" | "down"): Dashboard {

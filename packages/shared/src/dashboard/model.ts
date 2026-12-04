@@ -103,8 +103,8 @@ export function readDashboard(stored: unknown): Dashboard {
     const seen = new Set<string>();
     for (const entry of stored.widgets) {
       const widget = readWidget(entry);
-      if (!widget.ok || seen.has(widget.value.id)) continue;
-      seen.add(widget.value.id);
+      if (!widget.ok || seen.has(widget.value.id.toLowerCase())) continue;
+      seen.add(widget.value.id.toLowerCase());
       widgets.push(widget.value);
     }
   }
@@ -140,8 +140,8 @@ function parseWidgets(input: unknown): ParseResult<Widget[]> {
   for (const entry of input) {
     const widget = readWidget(entry);
     if (!widget.ok) return widget;
-    if (seen.has(widget.value.id)) return fail(layoutErrors.repeated);
-    seen.add(widget.value.id);
+    if (seen.has(widget.value.id.toLowerCase())) return fail(layoutErrors.repeated);
+    seen.add(widget.value.id.toLowerCase());
     const options = parseWidgetOptions(widget.value.kind, widget.value.options);
     if (!options.ok) return options;
     widgets.push({ ...widget.value, options: options.value });
@@ -172,7 +172,17 @@ function sameJson(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && sameJson(a[key], b[key]));
 }
 
-export const sameDashboard = (a: Dashboard, b: Dashboard): boolean => sameJson(a, b);
+function lanes(dashboard: Dashboard): unknown[][] {
+  const stacks = dashboard.heights === "stacks";
+  const mainLanes = stacks ? stackChoices.length : 1;
+  const laneOf = (widget: Widget) => (widget.home === "left" ? 0 : widget.home === "right" ? mainLanes + 1 : 1 + (stacks ? widget.stack : 0));
+  const all: unknown[][] = Array.from({ length: mainLanes + 2 }, () => []);
+  for (const widget of dashboard.widgets) all[laneOf(widget)]?.push({ ...widget, stack: stacks && widget.home === "main" ? widget.stack : 0 });
+  return all;
+}
+
+export const sameDashboard = (a: Dashboard, b: Dashboard): boolean =>
+  a.sides === b.sides && a.columns === b.columns && a.heights === b.heights && sameJson(a.band, b.band) && sameJson(lanes(a), lanes(b));
 
 export interface OptionsEdit {
   id: string;

@@ -45,6 +45,7 @@ describe("reading a stored dashboard", () => {
       { ...widget(9), home: "right", stack: 1 },
       { ...widget(10), options: [] },
       { ...widget(1), kind: "other" },
+      { ...widget(1), id: id(1).toUpperCase() },
     ];
     expect(readDashboard({ widgets: [good[0], ...bad, good[1], good[2]] }).widgets).toEqual(good);
   });
@@ -78,6 +79,7 @@ describe("parsing a dashboard to save", () => {
     ["stack", { ...base, widgets: [{ ...widget(1), stack: 3 }] }, choice("stack", [0, 1, 2])],
     ["stack of a side card", { ...base, widgets: [{ ...widget(1), home: "left", stack: 1 }] }, layoutErrors.sideStack],
     ["repeated id", { ...base, widgets: [widget(1), widget(1)] }, layoutErrors.repeated],
+    ["repeated id in other case", { ...base, widgets: [widget(10), { ...widget(10), id: id(10).replace("a", "A") }] }, layoutErrors.repeated],
     ["options of the kind", { ...base, widgets: [widget(1, { kind: "stickyNote", options: { note: "x" } })] }, copy.dashboard.kinds.stickyNote.errors.note],
   ])("refuses a bad %s", (_, input, message) => {
     expect(parseDashboard(input)).toEqual({ ok: false, message });
@@ -88,6 +90,16 @@ describe("parsing a dashboard to save", () => {
     expect(parseDashboard(input)).toEqual({ ok: true, value: base });
     expect(parseDashboard(defaultDashboard)).toEqual({ ok: true, value: defaultDashboard });
   });
+
+  test("a Widget of a kind no code knows is kept with its options", () => {
+    const kept = { ...base, widgets: [widget(1, { kind: "goneKind", options: { any: 1 } })] };
+    expect(parseDashboard(kept)).toEqual({ ok: true, value: kept });
+  });
+
+  test("a main Widget keeps its stack in any heights", () => {
+    const kept = { ...base, heights: "even", widgets: [widget(1, { stack: 2 })] };
+    expect(parseDashboard(kept)).toEqual({ ok: true, value: kept });
+  });
 });
 
 describe("comparing dashboards", () => {
@@ -95,6 +107,20 @@ describe("comparing dashboards", () => {
     const a = layout([widget(1, { options: { view: null, show: 5 } }), widget(2)]);
     expect(sameDashboard(a, layout([widget(1, { options: { show: 5, view: null } }), widget(2)]))).toBe(true);
     expect(sameDashboard(a, layout([widget(2), widget(1, { options: { view: null, show: 5 } })]))).toBe(false);
+  });
+
+  test("order between homes does not count, a stack outside Stacks does not count", () => {
+    const a = layout([widget(1), widget(2, { home: "right" }), widget(3)]);
+    expect(sameDashboard(a, layout([widget(1), widget(3), widget(2, { home: "right" })]))).toBe(true);
+    expect(sameDashboard(a, layout([widget(1, { stack: 2 }), widget(2, { home: "right" }), widget(3)]))).toBe(true);
+  });
+
+  test("in Stacks, order within a stack counts, order between stacks does not", () => {
+    const stacks = (widgets: Widget[]): Dashboard => ({ ...layout(widgets), heights: "stacks" });
+    const a = stacks([widget(1), widget(2, { stack: 1 }), widget(3)]);
+    expect(sameDashboard(a, stacks([widget(1), widget(3), widget(2, { stack: 1 })]))).toBe(true);
+    expect(sameDashboard(a, stacks([widget(3), widget(1), widget(2, { stack: 1 })]))).toBe(false);
+    expect(sameDashboard(a, stacks([widget(1), widget(2, { stack: 2 }), widget(3)]))).toBe(false);
   });
 });
 

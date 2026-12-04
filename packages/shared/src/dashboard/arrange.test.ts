@@ -33,6 +33,13 @@ describe("phone order", () => {
 });
 
 describe("drawn layout", () => {
+  test("a phone reads the full columns, whatever the width", () => {
+    const dashboard = board([card("a"), card("b"), card("c", { stack: 1 }), card("d", { stack: 2 })], { sides: "right", columns: 3, heights: "stacks" });
+    const phone = drawnLayout(dashboard, 1);
+    expect(phone.phone && names(phone.cards.map((one) => one.widget))).toEqual(["a", "c", "d", "b"]);
+  });
+
+
   test("an off side's cards draw at the end of main and go home when it comes back", () => {
     const off = board([card("r", { home: "right" }), card("a"), card("b")]);
     const drawn = desk(drawnLayout(off, 3));
@@ -56,6 +63,31 @@ describe("drawn layout", () => {
     expect(at(drawnLayout(stacks, 2))).toEqual([
       ["b", 1, 0, 0],
       ["a", 1, 1, 0],
+    ]);
+  });
+
+  test("three Even columns: a width 2 card widens to 3 when the next does not fit, and fits at a row end", () => {
+    const dashboard = board([card("a", { width: 2 }), card("b", { width: 2 }), card("c"), card("d"), card("e", { width: 2 })], { columns: 3 });
+    expect(at(drawnLayout(dashboard, 3))).toEqual([
+      ["a", 3, 0, 0],
+      ["b", 2, 0, 1],
+      ["c", 1, 2, 1],
+      ["d", 1, 0, 2],
+      ["e", 2, 1, 2],
+    ]);
+  });
+
+  test("Masonry places cards as Even rows do", () => {
+    const dashboard = board([card("a"), card("b", { width: 2 }), card("c"), card("d")]);
+    expect(at(drawnLayout({ ...dashboard, heights: "masonry" }, 2))).toEqual(at(drawnLayout(dashboard, 2)));
+  });
+
+  test("stacks merged into the last column draw stack by stack, whatever the list order", () => {
+    const dashboard = board([card("a"), card("x", { stack: 2 }), card("b", { stack: 1 })], { columns: 3, heights: "stacks" });
+    expect(at(drawnLayout(dashboard, 2))).toEqual([
+      ["a", 1, 0, 0],
+      ["b", 1, 1, 0],
+      ["x", 1, 1, 1],
     ]);
   });
 
@@ -110,6 +142,28 @@ describe("moving a card", () => {
     expect(slotNear(defaultDashboard, reminders.id, null)).toEqual({ home: "main", stack: 0, before: defaultDashboard.widgets[1]?.id });
     expect(slotNear(defaultDashboard, null, null)).toEqual({ home: "main", stack: 0, before: null });
   });
+
+  test("a drop next to an off side's card lands at the end of the column that card draws in", () => {
+    const even = board([card("l", { home: "left" }), card("a"), card("b")]);
+    const slot = slotNear(even, idOf("b"), idOf("l"));
+    expect(slot).toEqual({ home: "main", stack: 0, before: null });
+    expect(names(phoneOrder(moveCard(even, idOf("a"), slot)))).toEqual(["b", "a", "l"]);
+    const stacks = board([card("l", { home: "left" }), card("a"), card("b"), card("c", { stack: 1 })], { heights: "stacks" });
+    expect(slotNear(stacks, idOf("c"), idOf("l"))).toEqual({ home: "main", stack: 1, before: null });
+  });
+
+  test("a move that changes no home or stack order gives back the same object", () => {
+    const stacks = board([card("a"), card("b", { stack: 1 }), card("c")], { heights: "stacks" });
+    expect(moveCard(stacks, idOf("b"), { home: "main", stack: 1, before: null })).toBe(stacks);
+  });
+
+  test("a card moved to a side and back is the same dashboard", () => {
+    const added = addCard(defaultDashboard, card("new"));
+    const away = moveCard(added, idOf("new"), { home: "right", stack: 0, before: null });
+    const back = moveCard(away, idOf("new"), { home: "main", stack: 0, before: null });
+    expect(back.widgets.map((one) => one.kind).slice(-2)).toEqual(["new", "quiet"]);
+    expect(sameDashboard(back, added)).toBe(true);
+  });
 });
 
 describe("adding, removing and resizing", () => {
@@ -122,6 +176,11 @@ describe("adding, removing and resizing", () => {
   test("in Stacks it goes to the end of the stack with fewest cards, leftmost on a tie", () => {
     const stacks = board([card("a"), card("b"), card("c", { stack: 1 }), card("d", { stack: 2 })], { columns: 3, heights: "stacks" });
     expect(homeOf(addCard(stacks, card("new")), "main", 1)).toEqual(["c", "new"]);
+  });
+
+  test("the fewest count takes in an off side's cards drawn in main", () => {
+    const stacks = board([card("r", { home: "right" }), card("a"), card("b", { stack: 1 })], { heights: "stacks" });
+    expect(homeOf(addCard(stacks, card("new")), "main", 1)).toEqual(["b", "new"]);
   });
 
   test("with a slot it lands there", () => {
@@ -160,23 +219,32 @@ describe("layout changes", () => {
     expect(sameDashboard(setLayout(stacks, { heights: "even" }), defaultDashboard)).toBe(true);
   });
 
-  test("leaving rearranged Stacks reads them rank by rank", () => {
+  test("leaving rearranged Stacks reads them rank by rank and keeps their stacks", () => {
     const stacks = board([card("a"), card("b"), card("c", { stack: 1 })], { heights: "stacks" });
     const even = setLayout(stacks, { heights: "masonry" });
     expect([homeOf(even, "main"), even.widgets.map((one) => one.stack)]).toEqual([
       ["a", "c", "b"],
-      [0, 0, 0],
+      [0, 1, 0],
     ]);
   });
 
-  test("a column change in Stacks deals the cards again in reading order", () => {
-    const stacks = board([card("a"), card("b"), card("c"), card("d", { stack: 1 }), card("e", { stack: 2 })], { columns: 3, heights: "stacks" });
-    const two = setLayout(stacks, { columns: 2 });
-    expect([homeOf(two, "main", 0), homeOf(two, "main", 1)]).toEqual([
-      ["a", "e", "c"],
-      ["d", "b"],
-    ]);
-    expect(names(phoneOrder(two))).toEqual(["a", "d", "e", "b", "c"]);
+  const arranged = board([card("a"), card("b"), card("c"), card("d", { stack: 1 })], { heights: "stacks" });
+
+  test("Stacks to Even rows and back gives back the arranged stacks", () => {
+    expect(sameDashboard(setLayout(setLayout(arranged, { heights: "even" }), { heights: "stacks" }), arranged)).toBe(true);
+  });
+
+  test("a column change in Stacks keeps the stacks, so 3 to 1 to 3 gives back the start", () => {
+    const three = board([card("a"), card("b"), card("c", { stack: 1 }), card("d", { stack: 2 })], { columns: 3, heights: "stacks" });
+    const one = setLayout(three, { columns: 1 });
+    expect(one.widgets).toBe(three.widgets);
+    expect(at(drawnLayout(one, 3)).map(([kind]) => kind)).toEqual(["a", "b", "c", "d"]);
+    expect(sameDashboard(setLayout(one, { columns: 3 }), three)).toBe(true);
+  });
+
+  test("a column change in Stacks that would leave a column empty deals the cards again rank by rank", () => {
+    const three = setLayout(arranged, { columns: 3 });
+    expect([homeOf(three, "main", 0), homeOf(three, "main", 1), homeOf(three, "main", 2)]).toEqual([["a", "c"], ["d"], ["b"]]);
   });
 
   test("a change to what is already set gives back the same object", () => {
@@ -233,6 +301,21 @@ describe("moving by key", () => {
   test("from a side into a flowing grid, at the side card's row", () => {
     expect(homeOf(move(grid, "l", "right"), "main")).toEqual(["l", "a", "b", "c"]);
     expect(homeOf(move(grid, "r", "left"), "main")).toEqual(["a", "b", "r", "c"]);
+  });
+
+  test("next to an off side's card, a card goes to the end of that card's column", () => {
+    const stacks = board([card("r", { home: "right" }), card("a"), card("b"), card("c", { stack: 1 })], { heights: "stacks" });
+    expect(homeOf(moveByKey(stacks, idOf("b"), "right", 2), "main", 1)).toEqual(["c", "b"]);
+    const one = board([card("r1", { home: "right" }), card("r2", { home: "right" }), card("a")], { columns: 1 });
+    expect(at(drawnLayout(moveByKey(one, idOf("r2"), "up", 1), 1)).map(([kind]) => kind)).toEqual(["a", "r2", "r1"]);
+  });
+
+  test("in a merged column, a card keeps its stack past its own stack and takes the next stack past its edge", () => {
+    const merged = board([card("a"), card("b", { stack: 1 }), card("c", { stack: 1 }), card("x", { stack: 2 })], { columns: 3, heights: "stacks" });
+    const down = moveByKey(merged, idOf("b"), "down", 2);
+    expect([homeOf(down, "main", 1), homeOf(down, "main", 2)]).toEqual([["c", "b"], ["x"]]);
+    const past = moveByKey(merged, idOf("c"), "down", 2);
+    expect([homeOf(past, "main", 1), homeOf(past, "main", 2)]).toEqual([["b"], ["x", "c"]]);
   });
 
   test("on a phone only up and down move, one step along the phone column", () => {
