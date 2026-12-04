@@ -75,7 +75,7 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitl
             </span>
           )}
         </span>
-        {trailing && <span className="flex min-w-0 max-w-linked-row-note shrink-0 justify-end">{trailing}</span>}
+        {trailing && <span className="flex min-w-0 max-w-linked-row-note shrink-0 justify-end text-caption">{trailing}</span>}
       </Link>
       {actions && <span className={cn("flex shrink-0", inCard ? "pe-card" : "pe-linked-row-x")}>{actions}</span>}
     </li>

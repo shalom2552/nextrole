@@ -1,7 +1,9 @@
 import { copy, type EntityRecord, type EntityType, isArchived } from "@nextrole/shared";
 import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
 import type { Action } from "../components/Actions";
+import { focusFirst, focusLost } from "../components/return-focus";
 import { useArchiveEntity } from "./api";
+import { recordMenuSelector } from "./EntityRecordView";
 
 export function useArchiveEntityAction(type: EntityType, record: EntityRecord, oneLine: string): { action: Action; restore: () => void; restoring: boolean } {
   const archived = isArchived(record);
@@ -16,7 +18,12 @@ export function useArchiveEntityAction(type: EntityType, record: EntityRecord, o
       disabled: write.isPending,
       onClick: () => write.mutate(target),
     },
-    restore: () => restore.mutate(target),
+    restore: () =>
+      restore.mutate(target, {
+        onSuccess: () => {
+          if (focusLost(document.activeElement)) focusFirst([document.querySelector(recordMenuSelector)]);
+        },
+      }),
     restoring: restore.isPending,
   };
 }

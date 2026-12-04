@@ -85,7 +85,8 @@ export const records = {
 
   archived: {
     mark: "Archived",
-    banner: (when: string) => `Archived ${when}. Hidden from lists and the ${terms.dashboard.title}.`,
+    banner: (when: string) => `Archived ${when}.`,
+    hidden: `Hidden from lists and the ${terms.dashboard.title}.`,
     on: (when: string) => `Archived ${when}`,
   },
 

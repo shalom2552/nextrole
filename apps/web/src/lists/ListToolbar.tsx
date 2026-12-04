@@ -1,7 +1,6 @@
 import { canBeBoard, count, type Noun, copy } from "@nextrole/shared";
 import { ArchiveIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { type MenuEntry, MoreMenu } from "../components/Actions";
 import { useBelow } from "../hooks/use-below";
 import type { BoardDisplay } from "./board-columns";
@@ -39,13 +38,13 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
   const chips = <FilterChips {...controls} />;
   const countShown = !phone && !fixed;
   const archivedButton = !phone && controls.state.showArchived && (
-    <Button variant="outline" aria-pressed className="ml-auto shrink-0" onClick={() => controls.onChange({ showArchived: false })}>
+    <Button variant="outline" className="shrink-0" onClick={() => controls.onChange({ showArchived: false })}>
       <ArchiveIcon aria-hidden />
       {copy.lists.display.showingArchived(archived)}
     </Button>
   );
   const countRegion = (
-    <span aria-live="polite" data-shown={countShown} className={countShown ? cn(!archivedButton && "ml-auto", "whitespace-nowrap text-count text-faint") : "sr-only"}>
+    <span aria-live="polite" data-shown={countShown} className={countShown ? "ml-auto whitespace-nowrap text-count text-faint" : "sr-only"}>
       {matchedText}
       {hidden > 0 && <span className="sr-only">{copy.lists.board.afterCount(hidden)}</span>}
     </span>

@@ -53,6 +53,10 @@ const unknownRows = ["a", "b", "c", "d", "e"];
 
 export type ActionLook = "icon" | "labeled";
 
+export const recordMenuSelector = "[data-record-menu]";
+
+const recordMenu = { "data-record-menu": "" };
+
 export function EntityRecordSkeleton({
   type,
   icon,
@@ -250,7 +254,7 @@ export function EntityRecordView({
         name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
         facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
         action={headerAction}
-        menu={menu && <MoreMenu actions={menu} />}
+        menu={menu && <MoreMenu actions={menu} trigger={recordMenu} />}
         switches={!beside && switchRow}
         notes={
           notes &&

@@ -58,29 +58,6 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
 
   const tabFor = (id: string | null) => scroller.current?.querySelector<HTMLElement>(`[data-view-tab="${CSS.escape(keyOf(id))}"]`) ?? null;
 
-  const selectedKey = keyOf(selected);
-  const selectedName = tabs.find((tab) => keyOf(tab.id) === selectedKey)?.name;
-  useLayoutEffect(() => {
-    const box = scroller.current;
-    const tab = selectedName !== undefined ? box?.querySelector<HTMLElement>(`[data-view-tab="${CSS.escape(selectedKey)}"]`) : null;
-    if (!box || !tab) return;
-    function reveal() {
-      if (!box || !tab) return;
-      const fade = Number.parseFloat(getComputedStyle(box).scrollPaddingInlineStart) || 0;
-      const start = tab.offsetLeft - fade;
-      const end = tab.offsetLeft + tab.offsetWidth + fade;
-      if (start < box.scrollLeft) box.scrollLeft = start;
-      else if (end > box.scrollLeft + box.clientWidth) box.scrollLeft = end - box.clientWidth;
-    }
-    reveal();
-    let width = box.clientWidth;
-    const observer = new ResizeObserver(() => {
-      if (box.clientWidth < width) reveal();
-      width = box.clientWidth;
-    });
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, [selectedKey, selectedName]);
 
   function refocus(id: string | null) {
     const active = document.activeElement;
@@ -167,7 +144,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
 
   const track = (
     <div ref={trackBox} data-slot="view-tabs" className={cn(segmentedTrack, "min-w-0 items-center")}>
-      <SegmentedScroller ref={scroller} over={trackBox}>
+      <SegmentedScroller ref={scroller} over={trackBox} current={tabs.some((tab) => tab.id === selected) ? keyOf(selected) : null}>
         <div role="tablist" aria-label={copy.lists.views.tabs} onKeyDown={onKeyDown} className="flex items-center gap-segment">
           {tabs.map((tab) => {
             const key = keyOf(tab.id);

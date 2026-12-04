@@ -1,11 +1,12 @@
 import { applicationStageField, applicationType, copy, type EntityRecord, type EntityType, entityTypes, type RecordIdentity, readDate } from "@nextrole/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ArchiveIcon, ArchiveRestoreIcon, type LucideIcon } from "lucide-react";
-import { type ComponentProps, memo, type ReactNode, useMemo } from "react";
+import { type ComponentProps, memo, type ReactNode, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { allLoaded, loadFailure } from "../api/query-client";
 import { ApplicationStage } from "../applications/ApplicationsSection";
 import { EmptyState } from "../components/EmptyState";
+import { useFocusHandoff } from "../components/focus-handoff";
 import { IconButton } from "../components/IconButton";
 import { LoadError, LoadingBlock } from "../components/LoadError";
 import { Page } from "../components/Page";
@@ -45,20 +46,23 @@ export function ArchivePage({ type }: { type?: EntityType }) {
   );
   return (
     <Page title={words.title} layout="collection">
-      {type ? <ArchivedTab key={type.slug} type={type} tabs={tabs} /> : <FinishedTab tabs={tabs} />}
+      <div className="flex flex-col md:flex-1">
+        <TabStrip tabs={tabs} finished={type === undefined} />
+        {type ? <ArchivedTab key={type.slug} type={type} /> : <FinishedTab />}
+      </div>
     </Page>
   );
 }
 
-function TabStrip({ tabs, end }: { tabs: readonly PageNavItem[]; end?: ReactNode }) {
+function TabStrip({ tabs, finished }: { tabs: readonly PageNavItem[]; finished: boolean }) {
   const phone = useBelow("md");
   return (
     <div className="flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y">
       <ActionRow data-fill-row="">
         <SegmentedNav label={words.sectionsLabel} items={tabs} />
-        {!phone && end && <div className="ms-auto flex shrink-0">{end}</div>}
+        {!phone && finished && <ArchiveAll phone={false} />}
       </ActionRow>
-      {phone && end && <ActionRow data-fill-row="">{end}</ActionRow>}
+      {phone && finished && <ArchiveAll phone />}
     </div>
   );
 }
@@ -111,62 +115,87 @@ const rowShape = () => "archive";
 
 const newestArchivedFirst = (a: EntityRecord, b: EntityRecord) => (b.archivedAt ?? "").localeCompare(a.archivedAt ?? "");
 
-function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavItem[] }) {
+function ArchivedTab({ type }: { type: EntityType }) {
   const list = useArchivedList(type);
   const data = useRowsData(type, list);
   const records = useMemo(() => list.data?.toSorted(newestArchivedFirst), [list.data]);
   const phone = useBelow("md");
   const today = useToday();
-  const restore = useArchiveEntity(type, false);
-  const busyId = restore.isPending ? restore.variables?.id : undefined;
+  const restore = useArchiveRow(type, false, records);
   return (
-    <>
-      <TabStrip tabs={tabs} />
-      <RowsBody
-        type={type}
-        data={data}
-        records={records}
-        none={{ title: words.none(type.labels), description: words.noneBody(type.labels) }}
-        renderRow={(record, place, identify) => (
-          <ArchivedRow key={record.id} type={type} record={record} identify={identify} phone={phone} today={today} place={place} busy={busyId === record.id} onRestore={restore.mutate} />
-        )}
-      />
-    </>
+    <RowsBody
+      type={type}
+      data={data}
+      records={records}
+      none={{ title: words.none(type.labels), description: words.noneBody(type.labels) }}
+      renderRow={(record, place, identify) => (
+        <ArchivedRow key={record.id} type={type} record={record} identify={identify} phone={phone} today={today} place={place} busy={restore.busyId === record.id} onRestore={restore.run} />
+      )}
+    />
   );
 }
 
-function FinishedTab({ tabs }: { tabs: readonly PageNavItem[] }) {
+function useFinished() {
   const list = useEntityList(applicationType);
   const data = useRowsData(applicationType, list);
   const stages = data.options(applicationStageField.list);
   const records = useMemo(() => list.data && finishedApplications(list.data, stages), [list.data, stages]);
+  return { data, records: data.identify ? records : undefined };
+}
+
+function ArchiveAll({ phone }: { phone: boolean }) {
+  const { records } = useFinished();
   const archiveAll = useArchiveFinished(records?.length ?? 0);
-  const archive = useArchiveEntity(applicationType, true);
-  const busyId = archive.isPending ? archive.variables?.id : undefined;
-  const phone = useBelow("md");
-  const end = data.identify && records && records.length > 0 && (
+  if (!records || records.length === 0) return null;
+  const button = (
     <Button variant="outline" disabled={archiveAll.isPending} onClick={() => archiveAll.mutate()}>
       <ArchiveIcon />
       {words.archiveAll(records.length)}
     </Button>
   );
+  return phone ? <ActionRow data-fill-row="">{button}</ActionRow> : <div className="ms-auto flex shrink-0">{button}</div>;
+}
+
+function FinishedTab() {
+  const { data, records } = useFinished();
+  const archive = useArchiveRow(applicationType, true, records);
+  const phone = useBelow("md");
   return (
-    <>
-      <TabStrip tabs={tabs} end={end} />
-      <RowsBody
-        type={applicationType}
-        data={data}
-        records={records}
-        none={{ title: words.noFinished, description: words.noFinishedBody }}
-        renderRow={(record, place, identify) => (
-          <FinishedRow key={record.id} record={record} identify={identify} phone={phone} place={place} busy={busyId === record.id} onArchive={archive.mutate} />
-        )}
-      />
-    </>
+    <RowsBody
+      type={applicationType}
+      data={data}
+      records={records}
+      none={{ title: words.noFinished, description: words.noFinishedBody }}
+      renderRow={(record, place, identify) => (
+        <FinishedRow key={record.id} record={record} identify={identify} phone={phone} place={place} busy={archive.busyId === record.id} onArchive={archive.run} />
+      )}
+    />
   );
 }
 
-const placed = ({ index, position, total }: RowPlace) => ({ "data-index": index, "aria-setsize": total, "aria-posinset": position }) as ComponentProps<"li">;
+const rowSelector = (id: string) => `[data-archive-row="${CSS.escape(id)}"]`;
+
+function useArchiveRow(type: EntityType, archived: boolean, records: readonly EntityRecord[] | undefined) {
+  const write = useArchiveEntity(type, archived);
+  const keys = useMemo(() => (records ?? []).map((record) => record.id), [records]);
+  const handoff = useFocusHandoff({
+    keys,
+    itemOf: (id) => document.querySelector(rowSelector(id)),
+    targetIn: (row) => row.querySelector<HTMLElement>("[data-row-action]"),
+    fallback: () => document.querySelector<HTMLElement>(`[data-slot="segmented-nav"] [aria-current="page"]`),
+  });
+  const { mutateAsync } = write;
+  const run = useCallback(
+    (target: ArchiveTarget) => {
+      handoff.hand(target.id);
+      mutateAsync(target).catch(() => handoff.cancel());
+    },
+    [handoff, mutateAsync],
+  );
+  return { run, busyId: write.isPending ? write.variables?.id : undefined };
+}
+
+const placed = (id: string, { index, position, total }: RowPlace) => ({ "data-archive-row": id, "data-index": index, "aria-setsize": total, "aria-posinset": position }) as ComponentProps<"li">;
 
 interface RowButtonProps {
   label: string;
@@ -177,9 +206,12 @@ interface RowButtonProps {
 }
 
 function RowButton({ label, look: { label: text, icon: Icon }, phone, busy, onClick }: RowButtonProps) {
-  if (phone) return <IconButton label={label} tooltip={text} icon={Icon} tone="default" data-edge="end" disabled={busy} onClick={onClick} />;
+  const press = () => {
+    if (!busy) onClick();
+  };
+  if (phone) return <IconButton label={label} tooltip={text} icon={Icon} tone="default" data-edge="end" data-row-action="" aria-disabled={busy || undefined} onClick={press} />;
   return (
-    <Button variant="ghost" size="sm" aria-label={label} disabled={busy} onClick={onClick}>
+    <Button variant="ghost" size="sm" aria-label={label} data-row-action="" aria-disabled={busy || undefined} onClick={press}>
       <Icon />
       {text}
     </Button>
@@ -212,7 +244,7 @@ const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, t
       actions={<RowButton label={words.restoreRow(oneLine)} look={restoreLook} phone={phone} busy={busy} onClick={() => onRestore({ id: record.id, name: oneLine })} />}
       inCard
       ref={place.measure}
-      item={placed(place)}
+      item={placed(record.id, place)}
     />
   );
 }, samePlace);
@@ -238,7 +270,7 @@ const FinishedRow = memo(function FinishedRow({ record, identify, phone, place, 
       actions={<RowButton label={words.archiveRow(oneLine)} look={archiveLook} phone={phone} busy={busy} onClick={() => onArchive({ id: record.id, name: oneLine })} />}
       inCard
       ref={place.measure}
-      item={placed(place)}
+      item={placed(record.id, place)}
     />
   );
 }, samePlace);

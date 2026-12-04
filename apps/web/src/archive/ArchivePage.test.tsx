@@ -45,6 +45,20 @@ test("Restore on a type tab takes the record out and offers Undo", async () => {
   expect(screen.queryByRole("link", { name: /Acme/ })).toBeNull();
 });
 
+test("Archive on a Finished row moves focus to the next row's Archive", async () => {
+  const [first, second] = [application(20, rejected.id), application(21, rejected.id)];
+  setupApplications([first, second]);
+  await openAddress("/archive/finished");
+
+  const buttons = await screen.findAllByRole("button", { name: /^Archive “/ });
+  const [press, next] = buttons as [HTMLElement, HTMLElement];
+  const nextName = next.getAttribute("aria-label");
+  press.focus();
+  fireEvent.click(press);
+
+  await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe(nextName));
+});
+
 const requested = () => api.fetch.mock.calls.map(([url]) => String(url));
 
 test("a tab requests its list only when it is open", async () => {
