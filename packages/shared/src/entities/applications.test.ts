@@ -13,7 +13,7 @@ test("every built-in relation points at a registered type", () => {
   }
 });
 
-const acme = { "org-1": { id: "org-1", title: "Acme", oneLine: "Acme" } };
+const acme = { "org-1": { id: "org-1", title: "Acme", oneLine: "Acme", archived: false } };
 const role = applicationType.fields.find((field) => field.key === "role");
 
 const engineer = "0190a1b2-0000-7000-8000-0000000000e1";
@@ -45,5 +45,5 @@ test("a Contact and an Organization are named by their name alone, their Kind on
 });
 
 test("a record a relation points at carries its title and its one-line name", () => {
-  expect(relatedRecord(applicationType, { id: "a-1", values: { organization: "org-1", role: engineer }, related: acme, subtitleText: "Engineer" })).toEqual({ id: "a-1", title: "Acme", oneLine: "Acme · Engineer" });
+  expect(relatedRecord(applicationType, { id: "a-1", values: { organization: "org-1", role: engineer }, related: acme, subtitleText: "Engineer" })).toEqual({ id: "a-1", title: "Acme", oneLine: "Acme · Engineer", archived: false });
 });

@@ -1,4 +1,6 @@
 import { canBeBoard, count, type Noun, copy } from "@nextrole/shared";
+import { ArchiveIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { type MenuEntry, MoreMenu } from "../components/Actions";
 import { useBelow } from "../hooks/use-below";
 import type { BoardDisplay } from "./board-columns";
@@ -19,9 +21,10 @@ export interface ListToolbarProps extends ListControls, Pick<ToolbarShellProps, 
   hidden?: number;
   board?: BoardDisplay | undefined;
   menu?: readonly MenuEntry[] | undefined;
+  archived?: number;
 }
 
-export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, hidden = 0, board, menu, searching, ...controls }: ListToolbarProps) {
+export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, hidden = 0, board, menu, archived = 0, searching, ...controls }: ListToolbarProps) {
   const phone = useBelow("md");
   const button = { ...controls, touch: phone, disabled: loading };
   const menus = (
@@ -34,6 +37,12 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
   const matchedText = matched !== undefined && count(matched, labels.sentence);
   const chips = <FilterChips {...controls} />;
   const countShown = !phone && !fixed;
+  const archivedButton = !phone && controls.state.showArchived && (
+    <Button variant="outline" className="shrink-0" onClick={() => controls.onChange({ showArchived: false })}>
+      <ArchiveIcon aria-hidden />
+      {copy.lists.display.showingArchived(archived)}
+    </Button>
+  );
   const countRegion = (
     <span aria-live="polite" data-shown={countShown} className={countShown ? "ml-auto whitespace-nowrap text-count text-faint" : "sr-only"}>
       {matchedText}
@@ -86,6 +95,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
       tools={
         <>
           {menus}
+          {archivedButton}
           {countRegion}
           {!fixed && hiddenText}
           {viewType}

@@ -78,7 +78,7 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
           ? sql`case when lower(${title}) = lower(${term}) then ${nameRanks.exact}::int when ${ilike(title, prefix)} then ${nameRanks.prefix}::int when ${title} ~* ${wordStartPattern(term)} then ${nameRanks.wordStart}::int when ${ilike(title, contains)} then ${nameRanks.contains}::int else ${nameRanks.otherField}::int end`
           : sql`${nameRanks.exact}::int`;
         const where = term ? sql` where ${or(ilike(title, contains), ...others.map((match) => match(contains)))}` : sql``;
-        return sql`(select ${slug}::text as type, ${position}::int as position, ${table.id} as id, ${score} as rank, lower(${title}) as sort from ${table}${where})`;
+        return sql`(select ${slug}::text as type, ${position}::int as position, ${table.id} as id, ${table.archivedAt} is not null as archived, ${score} as rank, lower(${title}) as sort from ${table}${where})`;
       });
   }
 
@@ -89,7 +89,7 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
       const selects = rankedIds(term, types, term ? await readDefinitions(db) : []);
       if (selects.length === 0) return [];
       const { rows } = await db.execute<{ type: string; id: string }>(
-        sql`${sql.join(selects, sql` union all `)} order by rank, sort, position, id limit ${limit} offset ${offset}`,
+        sql`${sql.join(selects, sql` union all `)} order by archived, rank, sort, position, id limit ${limit} offset ${offset}`,
       );
       const records = new Map<string, EntityRecord>();
       for (const slug of new Set(rows.map((row) => row.type))) {

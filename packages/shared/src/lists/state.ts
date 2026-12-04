@@ -27,6 +27,7 @@ export interface ListState {
   hiddenColumns: readonly string[];
   hideEmpty: boolean;
   cardFields: readonly string[] | null;
+  showArchived: boolean;
 }
 
 export function defaultListState(type: EntityType): ListState {
@@ -40,6 +41,7 @@ export function defaultListState(type: EntityType): ListState {
     hiddenColumns: [],
     hideEmpty: false,
     cardFields: null,
+    showArchived: false,
   };
 }
 
@@ -92,6 +94,7 @@ export const listStateReaders: { [K in keyof ListState]: (input: unknown) => Par
   hiddenColumns: readHiddenColumns,
   hideEmpty: (input) => (typeof input === "boolean" ? ok(input) : fail(lists.state.hideEmptyError)),
   cardFields: readCardFields,
+  showArchived: (input) => (typeof input === "boolean" ? ok(input) : fail(lists.state.showArchivedError)),
 };
 
 export const listStateKeys = Object.keys(listStateReaders) as readonly (keyof ListState)[];

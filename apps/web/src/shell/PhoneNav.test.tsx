@@ -70,7 +70,7 @@ test("More opens a sheet with every other entry, and an entry there opens its pa
   fireEvent.click(within(await tabBar()).getByRole("button", { name: copy.app.nav.more }));
 
   const sheet = await screen.findByRole("dialog", { name: copy.app.nav.more });
-  expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual([copy.app.nav.docs, copy.app.nav.stats, "Organizations", copy.terms.fieldsAndLists.title, copy.app.nav.settings]);
+  expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual([copy.app.nav.docs, copy.app.nav.stats, "Organizations", copy.app.nav.archive, copy.terms.fieldsAndLists.title, copy.app.nav.settings]);
 
   fireEvent.click(within(sheet).getByRole("link", { name: copy.app.nav.stats }));
 

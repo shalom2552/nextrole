@@ -73,7 +73,8 @@ interface BulkBarProps {
   actions: readonly BulkAction[];
 }
 
-export function BulkBar({ type, records, total, selection, actions }: BulkBarProps) {
+export function BulkBar({ type, records, total, selection, actions: every }: BulkBarProps) {
+  const actions = every.filter((action) => action.offered?.(records) ?? true);
   const count = records.length;
   const shown = count > 0;
   const amount = count === bulkLimit && total > count ? copy.lists.bulk.of(count, total) : String(count);

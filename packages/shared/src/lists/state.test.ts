@@ -16,6 +16,7 @@ test("the default state sorts by title ascending and holds nothing else", () => 
     hiddenColumns: [],
     hideEmpty: false,
     cardFields: null,
+    showArchived: false,
   });
 });
 
@@ -38,6 +39,7 @@ test("a full state reads back as itself", () => {
     hiddenColumns: [uuid(2), "~none"],
     hideEmpty: true,
     cardFields: ["location"],
+    showArchived: true,
   };
   expect(parseListState(state, organizationType)).toEqual({ ok: true, value: state });
 });
@@ -174,6 +176,13 @@ test("hide empty is on or off", () => {
   expect(listStateReaders.hideEmpty(null).ok).toBe(false);
 });
 
+test("show archived is on or off", () => {
+  expect(listStateReaders.showArchived(true)).toEqual({ ok: true, value: true });
+  expect(listStateReaders.showArchived(false)).toEqual({ ok: true, value: false });
+  expect(listStateReaders.showArchived("true").ok).toBe(false);
+  expect(listStateReaders.showArchived(null).ok).toBe(false);
+});
+
 test("card fields take field keys, each once, or empty for the default set", () => {
   expect(listStateReaders.cardFields(null)).toEqual({ ok: true, value: null });
   expect(listStateReaders.cardFields([])).toEqual({ ok: true, value: [] });
@@ -183,11 +192,11 @@ test("card fields take field keys, each once, or empty for the default set", () 
 });
 
 test("each list setting refuses with its own words", () => {
-  const words = (["columns", "hiddenColumns", "hideEmpty", "cardFields"] as const).map((key) => {
+  const words = (["columns", "hiddenColumns", "hideEmpty", "cardFields", "showArchived"] as const).map((key) => {
     const read = listStateReaders[key]("x");
     return read.ok ? "" : read.message;
   });
-  expect(new Set(words).size).toBe(4);
+  expect(new Set(words).size).toBe(5);
 });
 
 test("a key list that is not a list and one with an entry that is not a key refuse with different words", () => {

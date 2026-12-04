@@ -20,6 +20,7 @@ import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { Refusal, accepted } from "../errors.js";
 import type { Journal, JournalReader, JournalTx } from "../journal/journal.js";
+import { queryOf } from "../query.js";
 import { apiOptionListParts, optionNames } from "../option-lists/parts.js";
 import { type EntityStore, FieldGone, noSuchRecord, RecordGone } from "./store.js";
 
@@ -35,6 +36,20 @@ function namesGoneField(type: ResolvedEntityType, body: unknown): boolean {
   if (!isRecord(body)) return false;
   return Object.keys(body).some((key) => isUuid(key) && !type.fields.some((field) => field.key === key));
 }
+
+const archivedValues: Readonly<Record<string, boolean>> = { true: true, false: false };
+
+function archivedOf(value: string | undefined): boolean {
+  if (value === undefined) return false;
+  const archived = archivedValues[value];
+  if (archived === undefined) throw new Refusal(400, copy.server.records.archivedError);
+  return archived;
+}
+
+const archiveActions = [
+  { path: "archive", archived: true },
+  { path: "restore", archived: false },
+] as const;
 
 type AfterCreate = (tx: JournalTx, record: EntityRecord) => Promise<object>;
 
@@ -92,6 +107,12 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return field && to !== undefined ? changeLabel.changedCount(fieldName(field), written.length, type.labels, to) : changeLabel.editedCount(written.length, type.labels);
   }
 
+  async function archiveLabel(tx: JournalTx, store: EntityStore, archived: boolean, written: readonly EntityRecord[]) {
+    const [only] = written;
+    if (written.length === 1 && only) return changeLabel[archived ? "archived" : "restored"](store.type.labels, await store.oneLine(tx, only));
+    return changeLabel[archived ? "archivedCount" : "restoredCount"](written.length, store.type.labels);
+  }
+
   async function create(store: EntityStore, values: EntityValues, how: "added" | "duplicated" = "added") {
     const after = afterCreate[store.type.slug];
     const { data, change } = await journal.record(
@@ -105,7 +126,9 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
   }
 
   return async (app: FastifyInstance) => {
-    app.get<{ Params: TypeParams }>("/api/entities/:slug", async (request) => find(request.params.slug).list(db));
+    app.get<{ Params: TypeParams; Querystring: { archived?: string } }>("/api/entities/:slug", { schema: queryOf("archived") }, async (request) =>
+      find(request.params.slug).list(db, archivedOf(request.query.archived)),
+    );
 
     app.post<{ Params: TypeParams }>("/api/entities/:slug", async (request) => {
       const store = find(request.params.slug);
@@ -142,6 +165,25 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
         },
       );
     });
+
+    for (const { path, archived } of archiveActions) {
+      app.post<{ Params: TypeParams }>(`/api/entities/:slug/${path}`, async (request) => {
+        const store = find(request.params.slug);
+        const ids = accepted(parseBulkIds(request.body));
+        return journal.record(
+          (tx, written: EntityRecord[]) => archiveLabel(tx, store, archived, written),
+          (tx) => store.archive(tx, ids, archived),
+        );
+      });
+
+      app.post<{ Params: RecordParams }>(`/api/entities/:slug/:id/${path}`, async (request) => {
+        const { store, record } = await findRecord(request.params);
+        return journal.record(
+          (tx, written: EntityRecord) => archiveLabel(tx, store, archived, [written]),
+          async (tx) => (await store.archive(tx, [record.id], archived))[0] ?? record,
+        );
+      });
+    }
 
     app.post<{ Params: TypeParams }>("/api/entities/:slug/references", async (request) => {
       const store = find(request.params.slug);

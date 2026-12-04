@@ -14,7 +14,7 @@ export const builtInViews: readonly BuiltInView[] = [
   { entityType: "applications", key: "pipeline", name: terms.pipeline.title, state: { ...defaultListState(applicationType), viewType: "kanban", group: "stage" } },
 ];
 
-export const builtInSaved: readonly (keyof ListState)[] = ["filters", "sort", "hiddenColumns", "hideEmpty", "cardFields"];
+export const builtInSaved: readonly (keyof ListState)[] = ["filters", "sort", "hiddenColumns", "hideEmpty", "cardFields", "showArchived"];
 
 export function builtInWith(builtIn: BuiltInView, stored: ListState): ListState {
   const next: Record<string, unknown> = { ...builtIn.state };

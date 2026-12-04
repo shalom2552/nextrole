@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { type MouseEvent, type RefObject, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { focusMainColumnIfLost } from "./page-scroller";
+import { focusFirst, focusLost } from "./return-focus";
 import { useScrollEdges } from "./scroll-edges";
 
 export interface PagePart {
@@ -16,6 +17,7 @@ export interface PageNavItem {
   label: string;
   icon?: LucideIcon;
   to: string;
+  count?: number;
   under?: readonly string[];
   shortcut?: string;
   parts?: readonly PagePart[];
@@ -43,9 +45,12 @@ export function useFocusPanelAfterNavigate(current: boolean): (event: MouseEvent
   const router = useRouter();
   return (event) => {
     if (current || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const label = event.currentTarget.closest("nav")?.getAttribute("aria-label") ?? "";
+    const byKey = event.detail === 0;
     const stop = router.subscribe("onRendered", () => {
       stop();
-      focusMainColumnIfLost();
+      if (!byKey) focusMainColumnIfLost();
+      if (focusLost(document.activeElement)) focusFirst([document.querySelector(`nav[aria-label="${CSS.escape(label)}"] [aria-current="page"]`)]);
     });
   };
 }

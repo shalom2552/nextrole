@@ -43,6 +43,7 @@ interface EntityRecordViewProps {
   idPrefix?: string;
   draftDirty?: boolean;
   controls?: ComputedControls;
+  banner?: ReactNode;
   children?: ReactNode;
 }
 
@@ -51,6 +52,10 @@ export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${i
 const unknownRows = ["a", "b", "c", "d", "e"];
 
 export type ActionLook = "icon" | "labeled";
+
+export const recordMenuSelector = "[data-record-menu]";
+
+const recordMenu = { "data-record-menu": "" };
 
 export function EntityRecordSkeleton({
   type,
@@ -142,6 +147,7 @@ export function EntityRecordView({
   idPrefix: givenPrefix,
   draftDirty,
   controls = {},
+  banner,
   children,
 }: EntityRecordViewProps) {
   const ownPrefix = useId();
@@ -232,6 +238,7 @@ export function EntityRecordView({
       documentTitle={documentTitle}
       layout="record"
       parent={listParent(type)}
+      banner={banner}
       panel={
         (details || related) && (
           <>
@@ -247,7 +254,7 @@ export function EntityRecordView({
         name={name.computed ? <ComputedName name={values[name.key]} placeholder={namePlaceholder} /> : fact(name, namePlaceholder)}
         facts={shownFacts.length > 0 ? shownFacts.map((field) => fact(field)) : undefined}
         action={headerAction}
-        menu={menu && <MoreMenu actions={menu} />}
+        menu={menu && <MoreMenu actions={menu} trigger={recordMenu} />}
         switches={!beside && switchRow}
         notes={
           notes &&

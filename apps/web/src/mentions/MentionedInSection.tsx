@@ -41,6 +41,7 @@ export function MentionedInSection({ id }: { id: string }) {
             type={row.type}
             id={row.id}
             title={row.title}
+            archived={row.archived}
             subtitle={row.via.length > 0 ? row.via.join(", ") : row.type.labels.title.one}
             note={noteOf(row.type, row.subtitle, today)}
           />

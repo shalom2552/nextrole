@@ -1,4 +1,8 @@
 import {
+  type ArchiveCounts,
+  archiveCountsPath,
+  archiveFinishedPath,
+  type EntitySlug,
   holdsDayTime,
   noteText,
   type NoteChoices,
@@ -97,9 +101,11 @@ import {
   parseFollowUpsSet,
   emptyProfile,
   nameRank,
+  isArchived,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
+import { finishedApplications } from "../archive/finished";
 import { dashboardPath } from "../dashboard/api";
 import { type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
 import { profilePath } from "../profile/api";
@@ -275,7 +281,7 @@ async function startingValues(type: EntityType, lists: Fetch): Promise<EntityRec
 }
 
 export function testRecord(n: number, values: EntityRecord["values"]): EntityRecord {
-  return { id: testId(n), createdAt: "2026-11-11T09:00:00.000Z", updatedAt: "2026-11-11T09:00:00.000Z", values };
+  return { id: testId(n), createdAt: "2026-11-11T09:00:00.000Z", updatedAt: "2026-11-11T09:00:00.000Z", archivedAt: null, values };
 }
 
 interface FakeEntitiesOptions {
@@ -321,6 +327,13 @@ export function fakeEntitiesApi({
     if (url === remindersPath) return remindersRoute(api);
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
     if (url === stageCountsPath) return stageCountsRoute(api);
+    if (url === archiveCountsPath) return archiveCountsRoute(api);
+    if (url === archiveFinishedPath && init?.method === "POST") {
+      writes.push({ method: "POST", url, body: undefined });
+      return archiveFinishedRoute(api, nextChangeId);
+    }
+    const archivedList = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/?]+)\?archived=(true|false)$/);
+    if (archivedList) return listRoute(api, archivedList[1] as string, archivedList[2] === "true");
     if (url === followUpsPath && init?.method === "PATCH") {
       const body = JSON.parse(String(init.body));
       writes.push({ method: "PATCH", url, body });
@@ -337,6 +350,13 @@ export function fakeEntitiesApi({
     const owned = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/([^/]+)$/);
     const dependents = owned && dependentsOf(owned[1] as string).find(({ dependent }) => dependent.slug === owned[3]);
     if (owned && dependents) return dependentsRoute(api, owned[1] as string, owned[2] as string, dependents);
+    const archiving = init?.method === "POST" && url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?\/(archive|restore)$/);
+    if (archiving) {
+      const [, slug = "", id, route] = archiving;
+      const ids = id ? [id] : (JSON.parse(String(init?.body)) as { ids: string[] }).ids;
+      writes.push({ method: "POST", url, body: id ? undefined : { ids } });
+      return archiveRoute(api, slug, ids, route === "archive", id !== undefined, nextChangeId);
+    }
     const bulk = init?.method === "POST" && url.match(/^\/api\/entities\/([^/]+)\/(delete|references)$/);
     if (bulk) return bulkRoute(api, bulk[1] as string, bulk[2] as "delete" | "references", JSON.parse(String(init?.body)), references, nextChangeId);
     const match = url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?(\/references|\/duplicate)?$/);
@@ -354,7 +374,7 @@ export function fakeEntitiesApi({
     if (method !== "GET") writes.push({ method, url, body });
 
     if (!id) {
-      if (method === "GET") return Response.json(list.map((item) => withRelated(item, api, type)));
+      if (method === "GET") return listRoute(api, slug, false);
       if (method === "PATCH") return bulkSet(api, type, body, () => nextId++, nextChangeId);
       const sent = refusedOrSent(type, body, "create");
       if (sent instanceof Response) return sent;
@@ -392,6 +412,59 @@ export function fakeEntitiesApi({
 
   api.fetch = fetch;
   return api;
+}
+
+function listRoute(world: RecordsAndLists, slug: string, archived: boolean): Response {
+  const type = entityTypeOf(slug);
+  if (!type) return Response.json({ message: copy.server.records.noTypeError(slug) }, { status: 404 });
+  const found = (world.records[slug] ?? []).filter((record) => isArchived(record) === archived);
+  return Response.json(found.map((record) => withRelated(record, world, type)));
+}
+
+function archiveCountsRoute(world: RecordsAndLists): Response {
+  const archived = Object.fromEntries(entityTypes.map((type) => [type.slug, (world.records[type.slug] ?? []).filter(isArchived).length]));
+  const stages = world.lists[applicationStageField.list] ?? [];
+  const finished = finishedApplications(world.records[applicationType.slug] ?? [], stages).length;
+  return Response.json({ archived: archived as Record<EntitySlug, number>, finished } satisfies ArchiveCounts);
+}
+
+function archiveIn(world: RecordsAndLists, type: EntityType, ids: readonly string[], archived: boolean, changeId: () => string) {
+  const at = new Date().toISOString();
+  const written: EntityRecord[] = [];
+  world.records[type.slug] = (world.records[type.slug] ?? []).map((candidate) => {
+    if (!ids.includes(candidate.id) || isArchived(candidate) === archived) return candidate;
+    const changed = { ...candidate, updatedAt: at, archivedAt: archived ? at : null };
+    written.push(changed);
+    return changed;
+  });
+  const [only] = written;
+  const label =
+    written.length === 1 && only
+      ? changeLabel[archived ? "archived" : "restored"](type.labels, oneLineIn(world, type, only))
+      : changeLabel[archived ? "archivedCount" : "restoredCount"](written.length, type.labels);
+  return { written, change: written.length === 0 ? null : { id: changeId(), label } };
+}
+
+function archiveRoute(world: RecordsAndLists, slug: string, ids: readonly string[], archived: boolean, one: boolean, changeId: () => string): Response {
+  const type = entityTypeOf(slug);
+  if (!type) return Response.json({ message: copy.server.records.noTypeError(slug) }, { status: 404 });
+  const record = one ? (world.records[slug] ?? []).find((candidate) => candidate.id === ids[0]) : undefined;
+  if (one && !record) return Response.json({ message: copy.server.records.noRecordError(type.labels) }, { status: 404 });
+  const { written, change } = archiveIn(world, type, ids, archived, changeId);
+  const data = one ? (written[0] ?? record) : written;
+  return Response.json({ data: Array.isArray(data) ? data.map((each) => withRelated(each, world, type)) : withRelated(data as EntityRecord, world, type), change });
+}
+
+function archiveFinishedRoute(world: RecordsAndLists, changeId: () => string): Response {
+  const finished = finishedApplications(world.records[applicationType.slug] ?? [], world.lists[applicationStageField.list] ?? []);
+  const { written, change } = archiveIn(
+    world,
+    applicationType,
+    finished.map((record) => record.id),
+    true,
+    changeId,
+  );
+  return Response.json({ data: written.length, change });
 }
 
 const waitingTypes: WaitingSubjectType[] = ["contacts", "applications"];

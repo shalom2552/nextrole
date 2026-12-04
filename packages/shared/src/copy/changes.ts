@@ -10,8 +10,12 @@ export const changes = {
   added: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} added`,
   edited: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} edited`,
   deleted: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} deleted`,
+  archived: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} archived`,
+  restored: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} restored`,
   duplicated: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} duplicated`,
   deletedCount: (n: number, things: Noun) => `${count(n, things.sentence)} deleted`,
+  archivedCount: (n: number, things: Noun) => `${count(n, things.sentence)} archived`,
+  restoredCount: (n: number, things: Noun) => `${count(n, things.sentence)} restored`,
   editedCount: (n: number, things: Noun) => `${count(n, things.sentence)} edited`,
   changedCount: (what: string, n: number, things: Noun, to: string | null) =>
     `${what} of ${count(n, things.sentence)} ${to === null ? "cleared" : `is now ${quote(to)}`}`,

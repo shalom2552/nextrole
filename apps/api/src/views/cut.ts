@@ -104,9 +104,15 @@ export function viewCutRoutes(db: Db, { views, stores, registrations, now }: Vie
         if (!view) throw new Refusal(404, viewGone);
         const store = registrationOf(stores, view.entityType);
         const typeRead = store.resolve(db);
-        const [type, records, options] = await Promise.all([typeRead, store.list(db), typeRead.then((resolved) => optionsOf(db, resolved))]);
-        const fields = listFieldsOf(type);
         const shown = viewState(view);
+        const [type, live, archived, options] = await Promise.all([
+          typeRead,
+          store.list(db),
+          shown.showArchived ? store.list(db, true) : [],
+          typeRead.then((resolved) => optionsOf(db, resolved)),
+        ]);
+        const records = [...live, ...archived];
+        const fields = listFieldsOf(type);
         const context = await withUnlinkedChoices(db, registrations, shown, fields, { options, linked: linkedRecordsOf(records), timeZone });
         const result = applyListState(records, shown, fields, context, today);
         const state = resolveListState(shown, fields, context);

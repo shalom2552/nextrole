@@ -76,6 +76,33 @@ export const records = {
     removedFromMany: `They will also be removed from the ${record.sentence.many} that link to them.`,
   },
 
+  archiving: {
+    archive: (type: Noun) => `${common.archive} ${type.title.one}`,
+    restore: (type: Noun) => `${common.restore} ${type.title.one}`,
+    archiveError: (name: string) => `Couldn’t archive ${quote(name)}.`,
+    restoreError: (name: string) => `Couldn’t restore ${quote(name)}.`,
+  },
+
+  archived: {
+    mark: "Archived",
+    banner: (when: string) => `Archived ${when}.`,
+    hidden: `Hidden from lists and the ${terms.dashboard.title}.`,
+    on: (when: string) => `Archived ${when}`,
+  },
+
+  archive: {
+    title: common.archive,
+    sectionsLabel: `${common.archive} Sections`,
+    finished: `Finished ${application.title.many}`,
+    archiveAll: (n: number) => `${common.archive} ${n} Finished`,
+    archiveRow: (name: string) => `${common.archive} ${quote(name)}`,
+    restoreRow: (name: string) => `${common.restore} ${quote(name)}`,
+    none: (things: Noun) => `No Archived ${things.title.many}`,
+    noneBody: (things: Noun) => `Archive ${things.sentence.many} from their page or by selecting rows in a list.`,
+    noFinished: `No Finished ${application.title.many}`,
+    noFinishedBody: `${capitalized(application.sentence.many)} show here once their ${stage.sentence.one} is won or lost.`,
+  },
+
   applications: {
     showAll: (n: number) => `Show All (${n})`,
   },

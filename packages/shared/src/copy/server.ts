@@ -26,6 +26,7 @@ export const server = {
     noTypeError: (slug: string) => `${quote(slug)} isn’t ${article(recordType.sentence.one)} ${recordType.sentence.one}.`,
     noRecordError: (type: Noun) => `${type.title.one} not found.`,
     noDuplicateError: (type: Noun) => `${type.title.many} can’t be duplicated.`,
+    archivedError: "The archived filter must be true or false.",
     optionGoneError: `A chosen ${option.sentence.one} doesn’t exist. ${reload}`,
     fieldGoneError: `${article(field.sentence.one, { start: true })} ${field.sentence.one} has changed. ${reload}`,
     relationGoneError: `A linked ${record.sentence.one} doesn’t exist. ${reload}`,

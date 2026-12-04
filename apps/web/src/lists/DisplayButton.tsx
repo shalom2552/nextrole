@@ -3,7 +3,6 @@ import { EyeIcon, RotateCcwIcon, SlidersHorizontalIcon } from "lucide-react";
 import { type ComponentType, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
 import { Cue, IconButton } from "../components/IconButton";
 import { MenuRule } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
@@ -28,6 +27,8 @@ const kanbanChanged = ({ viewType }: ListState) => (viewType === "kanban" ? copy
 
 const hideEmptyChanged = ({ hideEmpty }: ListState) => (hideEmpty ? copy.lists.board.hideEmptyChanged : null);
 
+const showArchivedChanged = ({ showArchived }: ListState) => (showArchived ? copy.lists.display.showArchivedChanged : null);
+
 export function DisplayButton({ touch, disabled, fixed = false, switchable = false, board, ...controls }: DisplayProps) {
   const [open, setOpen] = useState(false);
   const changes = [
@@ -35,6 +36,7 @@ export function DisplayButton({ touch, disabled, fixed = false, switchable = fal
     sortChanged,
     ...(fixed ? [] : [groupChanged]),
     ...(controls.state.viewType === "kanban" ? [hideEmptyChanged] : [columnsChanged]),
+    showArchivedChanged,
   ];
   const onBoard = controls.state.viewType === "kanban" ? board : undefined;
   const boardChanged = onBoard
@@ -80,7 +82,6 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
   const group = groupLabel(state, fields);
   const label = "text-field-label text-faint";
   const onBoard = state.viewType === "kanban" ? board : undefined;
-  const emptyId = useId();
   const sections = state.viewType !== "kanban" ? <ColumnsSection {...controls} touch={touch} /> : board && <BoardSections {...controls} board={board} touch={touch} />;
 
   return (
@@ -121,12 +122,8 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
                   />
                 </>
               )}
-              {onBoard && (
-                <label htmlFor={emptyId} data-setting-control className="col-span-3 flex min-h-control cursor-pointer items-center justify-between gap-picker-x">
-                  <span className={cn(label, "min-w-0 truncate")}>{copy.lists.board.hideEmpty}</span>
-                  <Switch id={emptyId} checked={state.hideEmpty} onCheckedChange={(hideEmpty) => controls.onChange({ hideEmpty })} />
-                </label>
-              )}
+              {onBoard && <SwitchRow label={copy.lists.board.hideEmpty} checked={state.hideEmpty} onChange={(hideEmpty) => controls.onChange({ hideEmpty })} />}
+              <SwitchRow label={copy.lists.display.showArchived} checked={state.showArchived} onChange={(showArchived) => controls.onChange({ showArchived })} />
             </div>
             {sections && (
               <>
@@ -148,6 +145,16 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
         );
       }}
     </SubViews>
+  );
+}
+
+function SwitchRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  const id = useId();
+  return (
+    <label htmlFor={id} data-setting-control className="col-span-3 flex min-h-control cursor-pointer items-center justify-between gap-picker-x">
+      <span className="min-w-0 truncate text-field-label text-faint">{label}</span>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+    </label>
   );
 }
 

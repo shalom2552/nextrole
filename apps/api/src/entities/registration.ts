@@ -37,11 +37,12 @@ export async function relatedRecords({ table, type, title: titleOf }: EntityRegi
   const title = titleOf();
   const field = type.fields.find((candidate) => candidate.key === type.subtitleField);
   const subtitle = field && keyColumn(field) ? (table[field.key] as PgColumn) : sql`NULL`;
-  const query = db.select({ id: table.id, title, subtitle }).from(table);
+  const query = db.select({ id: table.id, title, subtitle, archivedAt: table.archivedAt }).from(table);
   const rows = (await (ids ? query.where(sql`${table.id} = ANY(${sql.param([...ids])}::uuid[])`) : query).orderBy(asc(title), asc(table.id))) as {
     id: string;
     title: string;
     subtitle: unknown;
+    archivedAt: Date | null;
   }[];
   const named = await subtitles.of(db, type, rows.map((row) => ({ id: row.id, values: field === undefined ? {} : { [field.key]: row.subtitle } })));
   const firstAt = new Map<string, number>();
@@ -50,7 +51,7 @@ export async function relatedRecords({ table, type, title: titleOf }: EntityRegi
   return rows
     .map((row) => ({ row, name: named.get(row.id) ?? null }))
     .toSorted((a, b) => (firstAt.get(a.row.title) ?? 0) - (firstAt.get(b.row.title) ?? 0) || byName(a.name, b.name))
-    .map(({ row, name }) => relatedRecord(type, { id: row.id, title: row.title, values: {}, subtitleText: name }));
+    .map(({ row, name }) => relatedRecord(type, { id: row.id, title: row.title, values: {}, subtitleText: name, archivedAt: row.archivedAt?.toISOString() ?? null }));
 }
 
 export function recordsTable({ table }: EntityRegistration) {

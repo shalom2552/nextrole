@@ -6,6 +6,7 @@ import { interactionColumns } from "../interactions/happened.js";
 import type { LoadWaiting } from "../interactions/waiting-list.js";
 import type { JournalReader } from "../journal/journal.js";
 import type { LoadReminders } from "../notes/reminders.js";
+import { live } from "../entities/table.js";
 
 interface FactsSources {
   entities: readonly EntityRegistration[];
@@ -24,6 +25,7 @@ export type LoadFacts = (db: JournalReader, now: Date) => Promise<{ facts: Notif
 export function notificationFacts({ entities, waiting, reminders, settings }: FactsSources): LoadFacts {
   const interactions = registrationOf(entities, interactionType.slug as EntitySlug).table;
   const { occurredAt } = interactionColumns({ table: interactions });
+  const liveInteractions = live(interactions);
 
   const plannedRows = async (db: JournalReader, now: Date, lead: number) => {
     const reach = new Date(now.getTime() + lead).toISOString();
@@ -32,9 +34,12 @@ export function notificationFacts({ entities, waiting, reminders, settings }: Fa
       .select({ id: interactions.id, occurredAt, updatedAt: interactions.updatedAt })
       .from(interactions)
       .where(
-        or(
-          and(gt(occurredAt, happenedBy(now)), dueOrNext(interactions, occurredAt, undefined, reach)),
-          and(gt(occurredAt, passedSince), lte(occurredAt, happenedBy(now)), lt(interactions.updatedAt, sql`${occurredAt} - ${`${clockSkewMs} milliseconds`}::interval`)),
+        and(
+          liveInteractions,
+          or(
+            and(gt(occurredAt, happenedBy(now)), dueOrNext(interactions, occurredAt, liveInteractions, reach)),
+            and(gt(occurredAt, passedSince), lte(occurredAt, happenedBy(now)), lt(interactions.updatedAt, sql`${occurredAt} - ${`${clockSkewMs} milliseconds`}::interval`)),
+          ),
         ),
       );
     return rows.map((row) => ({ id: row.id as string, occurredAt: (row.occurredAt as Date).toISOString(), updatedAt: (row.updatedAt as Date).toISOString() }));

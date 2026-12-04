@@ -1,5 +1,5 @@
 {
-  "id": "ea738404-a3bc-4e42-9793-c1f57827608c",
+  "id": "d40ec285-a470-4df8-891e-a5a9921c37ba",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -144,6 +144,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "custom": {
           "name": "custom",
@@ -889,6 +895,12 @@
           "notNull": true,
           "default": "now()"
         },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "custom": {
           "name": "custom",
           "type": "jsonb",
@@ -1395,6 +1407,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "custom": {
           "name": "custom",
@@ -2140,6 +2158,12 @@
           "notNull": true,
           "default": "now()"
         },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "custom": {
           "name": "custom",
           "type": "jsonb",
@@ -2476,6 +2500,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "custom": {
           "name": "custom",

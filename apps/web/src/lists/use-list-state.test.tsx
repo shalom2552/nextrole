@@ -88,6 +88,29 @@ test("change replaces the URL without scrolling, and a value equal to the defaul
   expect(router.state.location.search).toEqual({});
 });
 
+test("Show Archived goes to the URL as archived, reads back from it, and off leaves it", async () => {
+  const { router } = renderList("/organizations");
+  await screen.findByText("list");
+  expect(stateOf()?.showArchived).toBe(false);
+
+  await act(() => list().change({ showArchived: true }));
+  expect(router.state.location.search).toEqual({ archived: true });
+  expect(stateOf()?.showArchived).toBe(true);
+
+  await act(() => list().change({ showArchived: false }));
+  expect(router.state.location.search).toEqual({});
+});
+
+test("Show Archived on a fixed view is kept in the URL as an unsaved change", async () => {
+  loaded.current = applicationData;
+  const { router } = await openPipeline("", [pipeline]);
+
+  await act(() => list().change({ showArchived: true }));
+  expect(router.state.location.search).toEqual({ archived: true });
+  expect(stateOf()?.showArchived).toBe(true);
+  expect(list().dirty).toBe(true);
+});
+
 test("changing one setting never rewrites another's param, stale parts included", async () => {
   loaded.current = listData;
   const { router } = renderList(`/organizations?filters=${filtersParam([stale, live])}&group=deleted-field`);

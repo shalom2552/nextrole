@@ -272,3 +272,14 @@ test("takes the same statements for two records as for sixty", async () => {
   expect(cut.groups.flatMap((group) => group.rows)).toHaveLength(20);
   expect(await countStatements(read)).toBe(few);
 });
+
+test("a view's cut holds archived records only when the view shows them", async () => {
+  await create("organizations", { name: "Acme" });
+  const old = await create("organizations", { name: "Bolt" });
+  expect((await inject("POST", `/api/entities/organizations/${old.id}/archive`)).statusCode).toBe(200);
+  const hiding = await saveView("organizations", {}, "Hiding");
+  const showing = await saveView("organizations", { showArchived: true }, "Showing");
+
+  expect(namesIn(await cutOf(hiding))).toEqual(["Acme"]);
+  expect(namesIn(await cutOf(showing))).toEqual(["Acme", "Bolt"]);
+});

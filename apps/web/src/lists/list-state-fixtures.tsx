@@ -18,7 +18,7 @@ import { createQueryClient } from "../api/query-client";
 import { useSavedViews } from "../views/api";
 import { fakeViewsApi, testView } from "../views/fake-api";
 import type { ListData } from "./use-list-data";
-import { type ListStateHandle, useListState } from "./use-list-state";
+import { type ListStateHandle, useListState, useListUrl } from "./use-list-state";
 import { useViews, type ViewsHandle } from "./use-views";
 
 const handles: { list: ListStateHandle | null; views: ViewsHandle | null } = { list: null, views: null };
@@ -43,7 +43,7 @@ export function resetHarness() {
 
 function List({ type, viewKey }: { type: EntityType; viewKey?: string }) {
   const saved = useSavedViews(type);
-  const list = useListState(type, loaded.current, saved, { viewKey });
+  const list = useListState(useListUrl(type, saved.data, viewKey), loaded.current, saved);
   handles.list = list;
   handles.views = useViews(type, saved, list);
   return <p>list</p>;

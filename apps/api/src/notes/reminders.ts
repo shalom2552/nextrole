@@ -7,6 +7,7 @@ import { kindPart, type Row, reminderKeys } from "../entities/kinds.js";
 import { type EntityRegistration, registrationOf } from "../entities/registration.js";
 import type { JournalReader } from "../journal/journal.js";
 import { dueOrNext } from "../notifications/facts.js";
+import { live } from "../entities/table.js";
 
 export type LoadReminders = (db: JournalReader, now: Date) => Promise<OpenReminder[]>;
 
@@ -32,7 +33,7 @@ function openReminders(registrations: readonly EntityRegistration[]) {
     notes,
     at,
     title,
-    open: and(isNotNull(at), or(eq(notes.state as PgColumn, "open" satisfies ReminderState), ne(repeat, "never" satisfies Repeat))),
+    open: and(live(notes), isNotNull(at), or(eq(notes.state as PgColumn, "open" satisfies ReminderState), ne(repeat, "never" satisfies Repeat))),
     fields: { id: notes.id, title, ...columns },
     toOpen: (row: Row): OpenReminder => ({ id: row.id as string, title: row.title as string, ...(read(row) as Reminder) }),
   };

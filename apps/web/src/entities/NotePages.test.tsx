@@ -119,3 +119,27 @@ test("a Note's page has Pin and Unpin in its actions menu, each one write with a
   expect(screen.queryByRole("checkbox", { name: words.pinned })).toBeNull();
   expect(screen.queryByText(words.state)).toBeNull();
 });
+
+test("Archive on a Note's page shows the banner, and the Notes page then leaves the Note out", async () => {
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
+  const idea = testRecord(1, { title: "Ideas", body: null, reminder: null, state: "open", pinned: false });
+  const plans = testRecord(2, { title: "Plans", body: null, reminder: null, state: "open", pinned: false });
+  serve({ records: { contacts: [], organizations: [], applications: [], interactions: [], notes: [idea, plans] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+  await openAddress("/notes");
+  await screen.findByText("Ideas");
+  act(() => {
+    window.history.pushState(null, "", `/notes/${idea.id}`);
+    fireEvent.popState(window);
+  });
+  fireEvent.click(await screen.findByRole("button", { name: copy.common.moreActions }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: copy.records.archiving.archive(copy.terms.note) }));
+  expect(await screen.findByRole("button", { name: copy.common.restore })).toBeDefined();
+
+  act(() => {
+    window.history.back();
+  });
+  await screen.findByRole("heading", { level: 1, name: copy.terms.note.title.many });
+  const main = screen.getByRole("main");
+  await within(main).findByText("Plans");
+  expect(within(main).queryByText("Ideas")).toBeNull();
+});

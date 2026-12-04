@@ -1,4 +1,8 @@
 import {
+  applicationType,
+  type ArchiveCounts,
+  archiveCountsPath,
+  archiveFinishedPath,
   type BulkSet,
   type ClearedFollowUp,
   copy,
@@ -12,6 +16,7 @@ import {
   followUpField,
   withImplied,
   type Written,
+  isArchived,
 } from "@nextrole/shared";
 import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -20,7 +25,11 @@ import { apiRequest } from "../api/client";
 import { sectionRead, useReadSinceMount } from "../api/query-client";
 import { dropDraftCopies } from "../components/draft-copy";
 import { focusMainColumnIfLost } from "../components/page-scroller";
-import { entitiesKey, filledCountsKey } from "../api/keys";
+import {
+  archiveCountsKey,
+  entitiesKey,
+  filledCountsKey,
+} from "../api/keys";
 import { showToast, type ToastOffer, useUndoableMutation } from "../undo/undo";
 
 function typePath(type: EntityType): string {
@@ -31,7 +40,9 @@ function recordApiPath(type: EntityType, id: string): string {
   return `${typePath(type)}/${id}`;
 }
 
-const listKey = (type: EntityType) => [...entitiesKey, type.slug, "list"];
+const listsKey = (type: EntityType) => [...entitiesKey, type.slug, "list"];
+
+const listKey = (type: EntityType, archived = false) => [...listsKey(type), archived ? "archived" : "live"];
 
 export const recordKey = (type: EntityType, id: string) => [...entitiesKey, type.slug, id];
 
@@ -42,6 +53,18 @@ export function useEntityList(type: EntityType) {
     queryKey: listKey(type),
     queryFn: () => apiRequest<EntityRecord[]>(typePath(type)),
   });
+}
+
+export function useArchivedList(type: EntityType, enabled = true) {
+  return useQuery({
+    queryKey: listKey(type, true),
+    queryFn: () => apiRequest<EntityRecord[]>(`${typePath(type)}?archived=true`),
+    enabled,
+  });
+}
+
+export function useArchiveCounts() {
+  return useQuery({ queryKey: archiveCountsKey, queryFn: () => apiRequest<ArchiveCounts>(archiveCountsPath) });
 }
 
 export const recordQuery = (type: EntityType, id: string) => ({ queryKey: recordKey(type, id), queryFn: () => apiRequest<EntityRecord>(recordApiPath(type, id)) });
@@ -84,9 +107,14 @@ export function cacheRecord(queryClient: QueryClient, type: EntityType, record: 
     return { ...record, values, related: { ...cached.related, ...record.related } };
   };
   queryClient.setQueryData<EntityRecord>(recordKey(type, record.id), onto);
-  const row = queryClient.getQueryData<EntityRecord[]>(listKey(type))?.find((cached) => cached.id === record.id);
-  putRow(queryClient, listKey(type), onto(row), (a, b) => byTitle(entityTitle(type, a), entityTitle(type, b)) || (a.id < b.id ? -1 : 1));
+  const archived = isArchived(record);
+  const row = cachedRow(queryClient, type, record.id);
+  dropRow(queryClient, listKey(type, !archived), record.id);
+  putRow(queryClient, listKey(type, archived), onto(row), (a, b) => byTitle(entityTitle(type, a), entityTitle(type, b)) || (a.id < b.id ? -1 : 1));
 }
+
+const cachedRow = (queryClient: QueryClient, type: EntityType, id: string): EntityRecord | undefined =>
+  [false, true].flatMap((archived) => queryClient.getQueryData<EntityRecord[]>(listKey(type, archived)) ?? []).find((row) => row.id === id);
 
 export type Created = Written<EntityRecord> & { clearedFollowUps?: readonly ClearedFollowUp[] };
 
@@ -97,7 +125,7 @@ export function typeOfSlug(slug: string): EntityType {
 }
 
 const cachedRecord = (queryClient: QueryClient, type: EntityType, id: string): EntityRecord | undefined =>
-  queryClient.getQueryData<EntityRecord>(recordKey(type, id)) ?? queryClient.getQueryData<EntityRecord[]>(listKey(type))?.find((row) => row.id === id);
+  queryClient.getQueryData<EntityRecord>(recordKey(type, id)) ?? cachedRow(queryClient, type, id);
 
 function followUpNow(queryClient: QueryClient, { type, id }: ClearedFollowUp): boolean {
   return dayTimeAt(cachedRecord(queryClient, typeOfSlug(type), id)?.values[followUpField.key]) !== null;
@@ -193,7 +221,7 @@ function forgetRecord(queryClient: QueryClient, type: EntityType, id: string) {
 }
 
 function dropDeleted(queryClient: QueryClient, type: EntityType, id: string) {
-  dropRow(queryClient, listKey(type), id);
+  dropRow(queryClient, listsKey(type), id);
   dropDraftCopies(recordCopyPrefix(type, id));
 }
 
@@ -238,4 +266,42 @@ export function fetchEntityReferences(type: EntityType, id: string): Promise<Ent
 
 export function fetchBulkReferences(type: EntityType, ids: readonly string[]): Promise<EntityReferences> {
   return apiRequest<EntityReferences>(`${typePath(type)}/references`, { method: "POST", body: { ids } });
+}
+
+const archiveSegment = (archived: boolean) => (archived ? "archive" : "restore");
+
+export interface ArchiveTarget {
+  id: string;
+  name: string;
+}
+
+export function useArchiveEntity(type: EntityType, archived: boolean) {
+  return useUndoableMutation({
+    mutationFn: ({ id }: ArchiveTarget) => apiRequest<Written<EntityRecord>>(`${recordApiPath(type, id)}/${archiveSegment(archived)}`, { method: "POST", body: {} }),
+    undoable: true,
+    errorToast: ({ name }) => (archived ? copy.records.archiving.archiveError(name) : copy.records.archiving.restoreError(name)),
+    cache: (queryClient, record) => cacheRecord(queryClient, type, record),
+    refetch: [entitiesKey],
+  });
+}
+
+export function useBulkArchiveEntities(type: EntityType, archived: boolean) {
+  return useUndoableMutation({
+    mutationFn: (ids: readonly string[]) => apiRequest<Written<EntityRecord[]>>(`${typePath(type)}/${archiveSegment(archived)}`, { method: "POST", body: { ids } }),
+    undoable: true,
+    cache: (queryClient, records) => {
+      for (const record of records) cacheRecord(queryClient, type, record);
+    },
+    refetch: [entitiesKey],
+  });
+}
+
+export function useArchiveFinished(count: number) {
+  return useUndoableMutation({
+    mutationFn: () => apiRequest<Written<number>>(archiveFinishedPath, { method: "POST", body: {} }),
+    undoable: true,
+    errorToast: copy.lists.bulk.archiveError(count, applicationType.labels),
+    cache: () => {},
+    refetch: [entitiesKey],
+  });
 }

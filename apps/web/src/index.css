@@ -215,6 +215,7 @@
     --spacing-no-color-line: 1.5px;
     --spacing-bar: 3rem;
     --spacing-bar-clear: calc(var(--spacing-bar) + var(--spacing-safe-top));
+    --spacing-banner-y: 0.5rem;
     --spacing-bar-search: 24rem;
     --spacing-bar-search-medium: 16rem;
     --spacing-bar-search-min: 12rem;

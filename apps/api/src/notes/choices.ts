@@ -9,7 +9,7 @@ import {
   readNoteColor,
   type ReminderState,
 } from "@nextrole/shared";
-import { desc, ilike, or, sql } from "drizzle-orm";
+import { and, desc, ilike, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
@@ -17,6 +17,7 @@ import type { EntityRegistration } from "../entities/registration.js";
 import { queryOf, readLimit } from "../query.js";
 import { likePattern } from "../search/store.js";
 import { noteReminder } from "./reminders.js";
+import { live } from "../entities/table.js";
 
 interface ChoicesParams {
   search?: string;
@@ -47,7 +48,7 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
           total: sql<number>`count(*) over ()`.mapWith(Number),
         })
         .from(notes)
-        .where(term === "" ? undefined : or(ilike(title, pattern), ilike(text, pattern)))
+        .where(and(live(notes), term === "" ? undefined : or(ilike(title, pattern), ilike(text, pattern))))
         .orderBy(desc(notes.pinned as PgColumn), desc(notes.updatedAt), desc(notes.id))
         .limit(asked);
       return {

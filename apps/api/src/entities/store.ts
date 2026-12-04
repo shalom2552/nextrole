@@ -31,7 +31,7 @@ import {
   startingValue,
   titleFieldOf,
 } from "@nextrole/shared";
-import { and, asc, count, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { merged } from "../custom-fields/values-sql.js";
 import { anyOf, type References } from "../db/references.js";
@@ -48,7 +48,7 @@ import type { HeldTargets, Relations } from "./relations.js";
 import type { ComputedRead, Dependent, EntityRegistration, SharedRead } from "./registration.js";
 import { createSubtitles } from "./subtitles.js";
 import { type GoingTargets, type Sweep, sweepConditions } from "./sweeps.js";
-import type { OptionLinkTable } from "./table.js";
+import { live, type OptionLinkTable } from "./table.js";
 
 export const noSuchRecord = (type: EntityType) => copy.server.records.noRecordError(type.labels);
 
@@ -79,7 +79,7 @@ class RelationGone extends Refusal {
 export interface EntityStore {
   type: EntityType;
   resolve: (db: JournalReader) => Promise<ResolvedEntityType>;
-  list: (db: JournalDb) => Promise<EntityRecord[]>;
+  list: (db: JournalDb, archived?: boolean) => Promise<EntityRecord[]>;
   get: (db: JournalReader, id: string, type?: ResolvedEntityType) => Promise<EntityRecord | undefined>;
   getMany: (db: JournalReader, ids: readonly string[], customFields?: readonly ResolvedField[]) => Promise<EntityRecord[]>;
   listWhere: (db: JournalReader, where: SQL) => Promise<EntityRecord[]>;
@@ -88,6 +88,7 @@ export interface EntityStore {
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
   updateMany: (tx: JournalTx, ids: readonly string[], values: EntityValues) => Promise<EntityRecord[]>;
   remove: (tx: JournalTx, ids: readonly string[]) => Promise<string[]>;
+  archive: (tx: JournalTx, ids: readonly string[], archived: boolean) => Promise<EntityRecord[]>;
   references: (db: JournalDb, ids: readonly string[]) => Promise<EntityReferences>;
   describe: (db: JournalReader, values: EntityValues, type?: ResolvedEntityType) => Promise<Pick<EntityRecord, "values" | "related">>;
   oneLine: (db: JournalReader, record: Pick<EntityRecord, "values" | "related">) => Promise<string>;
@@ -199,6 +200,7 @@ export function createEntityStore(
       id: row.id as string,
       createdAt: (row.createdAt as Date).toISOString(),
       updatedAt: (row.updatedAt as Date).toISOString(),
+      archivedAt: row.archivedAt instanceof Date ? row.archivedAt.toISOString() : null,
       values: {
         ...Object.fromEntries(type.fields.map((field) => [field.key, kindPart(field).read(field, merged)])),
         ...Object.fromEntries(custom.map((field) => [field.key, stored[field.key] ?? emptyFieldValue(field)])),
@@ -435,8 +437,12 @@ export function createEntityStore(
 
     resolve: (db) => resolve(db),
 
-    async list(db) {
-      const rows = (await db.select().from(table).orderBy(...listOrder())) as Row[];
+    async list(db, archived = false) {
+      const rows = (await db
+        .select()
+        .from(table)
+        .where(archived ? isNotNull(table.archivedAt) : live(table))
+        .orderBy(...listOrder())) as Row[];
       return toRecords(db, rows);
     },
 
@@ -527,6 +533,23 @@ export function createEntityStore(
       return held;
     },
 
+    async archive(tx, ids, archived) {
+      const unchanged = archived ? live(table) : isNotNull(table.archivedAt);
+      const changed = await inBatches([...new Set(ids)].toSorted(compareKeys), 1, (batch) =>
+        tx
+          .update(table)
+          .set({ archivedAt: archived ? now() : null, updatedAt: sql`now()` } as never)
+          .where(inIdOrder(table, and(inArray(table.id, batch), unchanged) as SQL))
+          .returning({ id: table.id }),
+      );
+      const records = await writtenRecords(
+        tx,
+        changed.map((row) => row.id as string),
+      );
+      await readComputed(tx, records);
+      return records;
+    },
+
     async references(db, ids) {
       const deleted: EntityReferences["deleted"] = [];
       for (const { registration: dependent, column } of dependents) {
@@ -564,7 +587,7 @@ export function createEntityStore(
     },
 
     async describe(db, values, resolved) {
-      const record: EntityRecord = { id: "", createdAt: "", updatedAt: "", values: { ...values } };
+      const record: EntityRecord = { id: "", createdAt: "", updatedAt: "", archivedAt: null, values: { ...values } };
       await attachRelated(db, [record], customOf(resolved ?? (await resolve(db))));
       withDerived(record);
       const own = Object.fromEntries(derived.map(({ key }) => [key, record.values[key]]));

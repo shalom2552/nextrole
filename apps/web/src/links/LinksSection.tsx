@@ -107,6 +107,7 @@ function LinkedRow({ type, row, detail, trailing, onEdit }: LinkedRowProps) {
       type={type}
       id={row.other.id}
       title={row.other.title}
+      archived={row.other.archived}
       subtitle={detail === "record" ? (row.other.subtitle ?? undefined) : role}
       note={detail === "record" ? role : undefined}
       trailing={trailing}

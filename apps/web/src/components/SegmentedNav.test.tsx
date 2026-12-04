@@ -29,9 +29,17 @@ test("switching between the views keeps one history entry", async () => {
 });
 
 test("the current view scrolls into view, so a tab past a phone's edge shows on open", async () => {
-  const scrolled: Element[] = [];
-  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
-    scrolled.push(this);
+  const scrolled = new WeakMap<Element, number>();
+  vi.spyOn(Element.prototype, "scrollLeft", "get").mockImplementation(function (this: Element) {
+    return scrolled.get(this) ?? 0;
+  });
+  vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation(function (this: Element, value: number) {
+    scrolled.set(this, value);
+  });
+  vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(150);
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
+  vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+    return [...document.querySelectorAll("[data-slot=segmented-choice]")].indexOf(this) * 100;
   });
   const root = createRootRoute({ component: () => (<><SegmentedNav label="Record types" items={items} /><Outlet /></>) });
   const pages = items.map((item) => createRoute({ getParentRoute: () => root, path: item.to, component: () => <p>{item.label} page</p> }));
@@ -39,7 +47,8 @@ test("the current view scrolls into view, so a tab past a phone's edge shows on 
   render(<RouterProvider router={router} />);
   await screen.findByText("Organizations page");
 
-  await waitFor(() => expect(scrolled).toEqual([screen.getByRole("link", { name: "Organizations" })]));
+  const box = screen.getByRole("link", { name: "Organizations" }).parentElement?.parentElement as HTMLElement;
+  await waitFor(() => expect(box.scrollLeft).toBe(50));
 });
 
 test("the track and its row of choices carry the slots the phone fill rule reads", async () => {

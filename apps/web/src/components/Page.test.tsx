@@ -133,10 +133,21 @@ test("choosing a config section hands focus to that section's panel, so the keys
   renderPages("/setup");
   const link = within(await screen.findByRole("navigation", { name: "Setup sections" })).getByRole("link", { name: "Two" });
   link.focus();
-  fireEvent.click(link);
+  fireEvent.click(link, { detail: 1 });
 
   const panel = (await screen.findByText("config two")).closest("[data-config-scroller]");
   await waitFor(() => expect(document.activeElement).toBe(panel));
+});
+
+test("choosing a config section with the keyboard keeps focus on the section's tab", async () => {
+  window.innerWidth = desktopWidth;
+  renderPages("/setup");
+  const link = within(await screen.findByRole("navigation", { name: "Setup sections" })).getByRole("link", { name: "Two" });
+  link.focus();
+  fireEvent.click(link, { detail: 0 });
+
+  await screen.findByText("config two");
+  await waitFor(() => expect(document.activeElement).toBe(within(screen.getByRole("navigation", { name: "Setup sections" })).getByRole("link", { name: "Two" })));
 });
 
 test("a page without a parent shows the title alone", async () => {

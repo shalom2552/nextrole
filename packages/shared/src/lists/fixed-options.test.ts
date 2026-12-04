@@ -18,7 +18,7 @@ const context: ListContext = { options: () => [], linked: () => [] };
 let next = 0;
 function record(name: string, kind: string | null): EntityRecord {
   next += 1;
-  return { id: `id-${String(next).padStart(3, "0")}`, createdAt: "", updatedAt: "", values: { notes: name, kind, direction: "outgoing" } };
+  return { id: `id-${String(next).padStart(3, "0")}`, createdAt: "", updatedAt: "", archivedAt: null, values: { notes: name, kind, direction: "outgoing" } };
 }
 
 const records = [record("Lunch", "meeting"), record("Ping", "message"), record("Ring", "call"), record("Odd", null), record("Chat", "message")];

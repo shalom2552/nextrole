@@ -218,7 +218,7 @@ test("the title, and only a field marked required, is required", () => {
 });
 
 test("a record titled by a relation reads its title from the related record", () => {
-  const related = { [org]: { id: org, title: "Halcyon Payments", oneLine: "Halcyon Payments" } };
+  const related = { [org]: { id: org, title: "Halcyon Payments", oneLine: "Halcyon Payments", archived: false } };
   expect(entityTitle(jobs, { values: { employer: org, role: "Backend" }, related })).toBe("Halcyon Payments");
   expect(entityTitle(jobs, { values: { employer: org } })).toBe("");
   expect(entityTitle(people, { values: { name: "Noa" } })).toBe("Noa");

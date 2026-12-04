@@ -53,3 +53,20 @@ test("data waits for every option list the fields name, custom ones too", async 
   expect(result.current.data?.context).toBe(data?.context);
   expect(result.current.data?.fields).toBe(data?.fields);
 });
+
+test("with Show Archived off the archived list is not asked for; on, the list holds live and archived records", async () => {
+  const lists = fakeOptionListsApi(optionLists, { "organization-kinds": [], locations: [] });
+  const old = { ...testRecord(11, { name: "Bolt" }), archivedAt: "2026-11-20T09:00:00.000Z" };
+  const entities = fakeEntitiesApi({ records: { organizations: [testRecord(10, { name: "Acme" }), old] }, fallback: lists.fetch });
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([], entities.fetch).fetch);
+  const asked = () => entities.fetch.mock.calls.map(([url]) => url);
+  const { result, rerender } = renderHook(({ shown }) => useListData(organizationType, shown), { wrapper: WithQueries, initialProps: { shown: false } });
+
+  await waitFor(() => expect(result.current.data).toBeDefined());
+  expect(result.current.data?.records.map((record) => record.values.name)).toEqual(["Acme"]);
+  expect(asked()).not.toContain("/api/entities/organizations?archived=true");
+
+  rerender({ shown: true });
+  await waitFor(() => expect(result.current.data?.records.map((record) => record.values.name)).toEqual(["Acme", "Bolt"]));
+  expect(asked()).toContain("/api/entities/organizations?archived=true");
+});

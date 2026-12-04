@@ -44,7 +44,7 @@ function columnMatcher({ field, state, context, today }: BoardSetup) {
   const dropValue = field.grouping?.dropValue;
   if (matchers.length === 0 || !dropValue) return () => true;
   return (key: string | null) => {
-    const probe: EntityRecord = { id: "", createdAt: "", updatedAt: "", values: { [field.key]: dropValue(key) } };
+    const probe: EntityRecord = { id: "", createdAt: "", updatedAt: "", archivedAt: null, values: { [field.key]: dropValue(key) } };
     const value = field.filterValue(probe, context);
     return matchers.every((matches) => matches(value));
   };

@@ -5,6 +5,8 @@ import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { testRecord } from "../../entities/fake-api";
+import { WithQueries } from "../../test-queries";
+import { archiveAction, restoreAction } from "./ArchiveAction";
 import { BulkBar, BulkButton, useBulkStart } from "./BulkBar";
 import type { BulkAction } from "./registry";
 
@@ -165,4 +167,19 @@ test("a busy action ignores presses and says it is busy", () => {
   fireEvent.click(button);
   expect(press).not.toHaveBeenCalled();
   expect(button.getAttribute("aria-disabled")).toBe("true");
+});
+
+test("Archive is offered while a selected record is live, and Restore while one is archived", () => {
+  const archived = { ...testRecord(3, { name: "Cobalt" }), archivedAt: "2026-11-20T09:00:00.000Z" };
+  const offered = (initial: typeof records) => {
+    const { unmount } = render(<Harness initial={initial} actions={[archiveAction, restoreAction]} />, { wrapper: WithQueries });
+    const bar = screen.getByRole("toolbar");
+    const names = [copy.lists.bulk.archive, copy.lists.bulk.restore].filter((name) => within(bar).queryByRole("button", { name }) !== null);
+    unmount();
+    return names;
+  };
+
+  expect(offered(records)).toEqual([copy.lists.bulk.archive]);
+  expect(offered([archived])).toEqual([copy.lists.bulk.restore]);
+  expect(offered([records[0] as (typeof records)[number], archived])).toEqual([copy.lists.bulk.archive, copy.lists.bulk.restore]);
 });

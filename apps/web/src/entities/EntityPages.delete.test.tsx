@@ -17,6 +17,7 @@ import {
   openAcme,
   openAddress,
   openList,
+  openMoreMenu,
   organizationNotFound,
   organizationsTitle,
   pageBarStatus,
@@ -286,4 +287,21 @@ describe("bulk actions", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(api.writes).toEqual([]);
   });
+});
+
+test("Archive in the menu keeps the page and shows the banner and an Undo toast; the banner's Restore takes it away", async () => {
+  await openAcme();
+  fireEvent.click(within(await openMoreMenu()).getByRole("menuitem", { name: copy.records.archiving.archive(copy.terms.organization) }));
+
+  const toast = toastOf(await screen.findByText(copy.changes.archived(copy.terms.organization, "Acme")));
+  expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
+  expect(api.writes).toEqual([{ method: "POST", url: `/api/entities/organizations/${acme.id}/archive`, body: undefined }]);
+  expect(screen.getByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
+  expect(within(await openMoreMenu()).getByRole("menuitem", { name: copy.records.archiving.restore(copy.terms.organization) })).toBeDefined();
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+
+  fireEvent.click(await screen.findByRole("button", { name: copy.common.restore }));
+  expect(await screen.findByText(copy.changes.restored(copy.terms.organization, "Acme"))).toBeDefined();
+  await waitFor(() => expect(screen.queryByRole("button", { name: copy.common.restore })).toBeNull());
+  expect(api.writes.at(-1)).toEqual({ method: "POST", url: `/api/entities/organizations/${acme.id}/restore`, body: undefined });
 });

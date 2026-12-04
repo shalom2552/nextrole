@@ -12,12 +12,14 @@ export interface RelatedRecord {
   id: string;
   title: string;
   oneLine: string;
+  archived: boolean;
 }
 
 export interface EntityRecord {
   id: string;
   createdAt: string;
   updatedAt: string;
+  archivedAt: string | null;
   values: EntityValues;
   related?: Record<string, RelatedRecord>;
 }
@@ -80,9 +82,9 @@ export function recordIdentity(type: EntityType, record: Pick<EntityRecord, "val
   return { title, subtitle, oneLine: tail ? `${title}${copy.common.separator}${tail}` : title };
 }
 
-export function relatedRecord(type: EntityType, record: Pick<EntityRecord, "id" | "values" | "related"> & KnownNames): RelatedRecord {
+export function relatedRecord(type: EntityType, record: Pick<EntityRecord, "id" | "values" | "related"> & Partial<Pick<EntityRecord, "archivedAt">> & KnownNames): RelatedRecord {
   const { title, oneLine } = recordIdentity(type, record);
-  return { id: record.id, title, oneLine };
+  return { id: record.id, title, oneLine, archived: (record.archivedAt ?? null) !== null };
 }
 
 export function initialListOf(field: FieldDefinition): OptionListDefinition | undefined {

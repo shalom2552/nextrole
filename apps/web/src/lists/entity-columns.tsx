@@ -10,8 +10,10 @@ import {
   readDate,
   type ResolvedEntityType,
   recordIdentity,
+  isArchived,
 } from "@nextrole/shared";
 import { settledQuery } from "../api/query-client";
+import { MarkedName } from "../components/ArchivedMark";
 import type { DataTableColumn, RowDay, TableGroup } from "../components/DataTable";
 import type { OptionSource } from "../entities/fields/cells";
 import { blankWhenEmpty, listedFields } from "../entities/fields/list-parts";
@@ -35,7 +37,7 @@ export function entityColumns(type: ResolvedEntityType, fields: readonly ListFie
     none: blankWhenEmpty(field) ? "" : look?.noValue?.[field.key],
     cell: (record, plain) =>
       field.key === type.titleField ? (
-        recordIdentity(type, record).title
+        <MarkedName name={recordIdentity(type, record).title} archived={isArchived(record)} compact />
       ) : plain && leftOffCards(field, record.values[field.key]) ? null : (
         <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} values={record.values} today={today} />
       ),
