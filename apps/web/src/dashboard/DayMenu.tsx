@@ -52,7 +52,6 @@ export function DayMenu({ write, action, label, tooltip, error, submit, kept, fr
       open={open}
       onOpenChange={(next) => setOpen(next && !write.busy)}
       title={label}
-      shortTitle={tooltip}
       slot="day-menu"
       align="end"
       afterClose={afterClose}

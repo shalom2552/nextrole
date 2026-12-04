@@ -21,15 +21,19 @@ export function WidgetEmpty({ title, description, adds, addSearch, addLabel, chi
         <p className="text-row-title">{title}</p>
         <p className="text-caption text-muted-foreground">{description}</p>
       </div>
-      {adds && (
-        <Button asChild variant="outline">
-          <Link to={newPath(adds)} search={addSearch}>
-            <PlusIcon />
-            {addLabel ?? newLabel(adds)}
-          </Link>
-        </Button>
+      {(adds || children) && (
+        <div data-fill-row className="flex w-full">
+          {adds && (
+            <Button asChild variant="outline">
+              <Link to={newPath(adds)} search={addSearch}>
+                <PlusIcon />
+                {addLabel ?? newLabel(adds)}
+              </Link>
+            </Button>
+          )}
+          {children}
+        </div>
       )}
-      {children}
     </div>
   );
 }

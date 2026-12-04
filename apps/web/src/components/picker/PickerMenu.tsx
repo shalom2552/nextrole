@@ -4,7 +4,7 @@ import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } 
 import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { errorMessage } from "../../api/client";
+import { retryReason } from "../../api/client";
 import { useScrollEdges } from "../scroll-edges";
 import { pickerValues } from "./picker-highlight";
 
@@ -193,7 +193,7 @@ export function PickerLoading({ label }: { label: string }) {
 export function PickerError({ error, fallback }: { error: unknown; fallback: string }) {
   return (
     <p role="alert" className={cn(pickerNote, "text-destructive")}>
-      {errorMessage(error, fallback)}
+      {retryReason(error, fallback)}
     </p>
   );
 }

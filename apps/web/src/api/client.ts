@@ -95,6 +95,17 @@ const shortReasons = new Map<string, string>([
   [copy.common.offlineError, copy.common.offlineReason],
 ]);
 
+const besideRetry = new Map<string, string>([
+  [copy.common.unexpectedError, copy.common.besideRetry.wentWrong],
+  [copy.common.timedOutError, copy.common.besideRetry.tookTooLong],
+  [copy.common.serverDownError, copy.common.besideRetry.serverDown],
+]);
+
+export function retryReason(error: unknown, fallback: string): string {
+  const why = errorMessage(error, fallback);
+  return besideRetry.get(why) ?? why;
+}
+
 export function failureMessage(error: unknown, failed: string): string {
   return failedBecause(failed, errorMessage(error, copy.common.tryAgain));
 }

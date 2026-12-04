@@ -157,7 +157,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
 
   const searched = !!deferredState && deferredState.search.trim() !== "";
   const filtered = !!deferredState && deferredState.filters.length > 0;
-  const hiding = searched && filtered ? "both" : filtered ? "filters" : "search";
+  const hiding = searched && filtered ? "both" : filtered ? "filters" : searched ? "search" : null;
 
   const errorTitle = copy.common.loadError(labels.title.many);
   const toolbar = (
@@ -177,10 +177,10 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
       menu={pageMenu}
       archived={archivedShown}
       searching={list}
-      create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
+      create={result?.total === 0 && !hiding ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
     />
   );
-  const empty = <ListEmpty type={builtIn} hiding={result && result.total > 0 ? hiding : null} onClear={clearFilters} />;
+  const empty = <ListEmpty type={builtIn} hiding={hiding} onClear={clearFilters} />;
 
   const allHidden = (
     <EmptyState icon={EyeOffIcon} title={copy.lists.board.allHidden(boardTitle ?? "")} description={copy.lists.board.allHiddenBody}>

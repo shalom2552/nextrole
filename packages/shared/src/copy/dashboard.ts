@@ -149,7 +149,7 @@ export const dashboard = {
       saveOne: (types: string) => `Save a ${view.title.one} in ${types}`,
       ...shows(view),
       noView: { title: `No ${view.title.one} Chosen`, description: `Choose a saved ${view.sentence.one} to show its rows here.` },
-      noMatches: (types: string, name: string) => ({ title: common.noMatchesTitle, description: `No ${types} match ${quote(name)} right now.` }),
+      noMatches: (types: string, name: string) => ({ title: lists.empty.noMatches, description: `No ${types} match ${quote(name)} right now.` }),
       columnMore: (n: number) => `${n} more`,
       previousColumn: "Previous Column",
       nextColumn: "Next Column",

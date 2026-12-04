@@ -205,7 +205,7 @@ test("it shows loading rows, then a failed load with Retry that reads again", as
   expect(within(box).getByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
   fail(Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
   const alert = await within(box).findByRole("alert");
-  expect(within(alert).getByText(copy.common.unexpectedError)).toBeDefined();
+  expect(within(alert).getByText(copy.common.besideRetry.wentWrong)).toBeDefined();
   fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
   expect(await within(box).findByRole("link", { name: /Lena Hartmann/ })).toBeDefined();
 });

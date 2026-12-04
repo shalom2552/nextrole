@@ -265,12 +265,13 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const rowLink = useCallback((record: EntityRecord) => recordPath(type, record.id), [type]);
   const shown = useMemo(() => new Set(cut.groups.flatMap((group) => group.rows.map(rowId))).size, [cut.groups]);
   const plural = type.labels.title.many;
+  const narrowed = state.filters.length > 0 || state.search.trim() !== "";
 
   return (
     <Loaded query={loaded} title={words.loadError} inline className="p-card" loading={loading}>
       {() => (
         <div ref={keep} className="flex min-w-0 flex-col">
-          {cut.total === 0 ? (
+          {cut.total === 0 && !narrowed ? (
             <WidgetEmpty title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(plural)} adds={type} />
           ) : cut.matched === 0 ? (
             <WidgetEmpty {...words.noMatches(type.labels.sentence.many, viewTitle(cut.view))} />

@@ -15,6 +15,10 @@ export const optionUsersParts = ({ records, links, profile = false }: OptionUser
 const optionUsers = (users: OptionUserCounts) => list(optionUsersParts(users, "sentence"), "and");
 
 const checkConnection = "Check your connection.";
+const tryAgain = "Try again.";
+const wentWrong = "Something went wrong.";
+const tookTooLong = "The server took too long.";
+const serverDown = "The server isn’t responding.";
 
 const newNamed = (thing: string, typed: string) => `New ${thing} ${quote(typed)}`;
 const offline = "You’re offline.";
@@ -55,15 +59,16 @@ export const common = {
   loading: "Loading…",
   loadingLabel: "Loading",
 
-  unexpectedError: "Something went wrong. Try again.",
-  tryAgain: "Try again.",
+  unexpectedError: `${wentWrong} ${tryAgain}`,
+  tryAgain,
   reload: "Reload.",
   offlineError: `${offline} ${checkConnection}`,
   unreachableError: `Couldn’t reach the server. ${checkConnection}`,
   checkConnection,
   offlineReason: offline,
-  timedOutError: "The server took too long. Try again.",
-  serverDownError: "The server isn’t responding. Try again.",
+  timedOutError: `${tookTooLong} ${tryAgain}`,
+  serverDownError: `${serverDown} ${tryAgain}`,
+  besideRetry: { wentWrong, tookTooLong, serverDown },
   saveError: "Couldn’t save.",
   notFoundError: "Not found.",
   loadError: (what: string) => `Couldn’t Load ${what}`,

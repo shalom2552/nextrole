@@ -16,7 +16,11 @@ export function EmptyState({ icon: Icon, title, description, children }: EmptySt
         <p className="text-row-title">{title}</p>
         <p className="text-body text-faint">{description}</p>
       </div>
-      {children}
+      {children && (
+        <div data-fill-row className="flex w-full justify-center">
+          {children}
+        </div>
+      )}
     </div>
   );
 }
