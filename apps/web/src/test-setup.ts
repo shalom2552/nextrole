@@ -70,6 +70,6 @@ const clientHeight = Object.getOwnPropertyDescriptor(Element.prototype, "clientH
 Object.defineProperty(HTMLElement.prototype, "clientHeight", {
   configurable: true,
   get(this: HTMLElement) {
-    return this.dataset.slot === "table-container" || this.hasAttribute("data-page-scroller") ? window.innerHeight : (clientHeight?.get?.call(this) ?? 0);
+    return this.dataset.slot === "table-container" || this.hasAttribute("data-page-scroller") || this.hasAttribute("data-menu-scroll") ? window.innerHeight : (clientHeight?.get?.call(this) ?? 0);
   },
 });

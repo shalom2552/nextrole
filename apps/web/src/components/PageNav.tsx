@@ -63,7 +63,7 @@ export function PageNav({ label, items, className }: PageNavProps) {
 
   return (
     <nav aria-label={label} className={className}>
-      <ul ref={row} data-more={more} onScroll={measure} className="scroll-fade flex h-bar items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/config:h-auto @rail-beside/config:flex-col @rail-beside/config:items-stretch @rail-beside/config:overflow-visible">
+      <ul ref={row} data-more={more} onScroll={measure} className="edge-fade flex h-bar items-center gap-rail-gap overflow-x-auto [scrollbar-width:none] @rail-beside/config:h-auto @rail-beside/config:flex-col @rail-beside/config:items-stretch @rail-beside/config:overflow-visible">
         {items.map((item) => {
           const current = isCurrentItem(pathname, item);
           const classes = cn(

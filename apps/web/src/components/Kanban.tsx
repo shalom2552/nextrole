@@ -362,7 +362,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
         style={fit}
         className={cn(
           boardFrame,
-          "scroll-fade scroll-px-edge overflow-x-auto overflow-y-hidden overscroll-x-contain [overflow-anchor:none] md:min-h-0 md:flex-1",
+          "edge-fade scroll-px-edge overflow-x-auto overflow-y-hidden overscroll-x-contain [overflow-anchor:none] md:min-h-0 md:flex-1",
           snaps && dragged === null && "snap-x snap-mandatory",
         )}
       >

@@ -1,13 +1,13 @@
-import { copy, dayMs, formatDays, localDate } from "@nextrole/shared";
+import { copy, dayMs, formatDays, formatLocal, localDate } from "@nextrole/shared";
 
 export { formatTime } from "@nextrole/shared";
 
 export function formatDay(day: string): string {
-  return localDate(day).toLocaleDateString(undefined, { dateStyle: "medium" });
+  return formatLocal(localDate(day), { dateStyle: "medium" });
 }
 
 export function formatInstant(at: string): string {
-  return new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return formatLocal(new Date(at), { dateStyle: "medium", timeStyle: "short" });
 }
 
 const wallClock = (at: Date) => Date.UTC(at.getFullYear(), at.getMonth(), at.getDate(), at.getHours(), at.getMinutes(), at.getSeconds(), at.getMilliseconds());

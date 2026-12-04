@@ -1,12 +1,14 @@
 import { copy, type Notification, type NotificationList, type NotificationRef, notificationOpens, notificationWords, sameNotification } from "@nextrole/shared";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { BellIcon, CheckCheckIcon, ListXIcon, type LucideIcon, SettingsIcon } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { LoadingQuery } from "../api/query-client";
 import { EmptyState } from "../components/EmptyState";
 import { useFocusHandoff } from "../components/focus-handoff";
 import { IconButton } from "../components/IconButton";
+import { spacers, useFocusKeptWindow } from "../components/list-window";
 import { Loaded } from "../components/LoadError";
 import { SkeletonLines } from "../components/SkeletonLines";
 import { bleedVar, MenuScroller, PickerAction, pickerNote } from "../components/picker/PickerMenu";
@@ -70,6 +72,7 @@ interface NotificationsPanelProps {
 
 export function NotificationsPanel({ query, touch, close }: NotificationsPanelProps) {
   const [tab, setTab] = useState<Tab>("all");
+  const filled = useDeferredValue(true, false);
   const today = useToday();
   const state = useNotificationState();
   const markDone = useMarkDone();
@@ -80,6 +83,14 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const rowsRef = useRef<HTMLUListElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const keys = useMemo(() => shown.map((notification) => notification.key), [shown]);
+  const { options, onFocus } = useFocusKeptWindow<Element>({
+    keys,
+    sizes: learnedSizes,
+    sizeKey: (index) => `${touch}:${shown[index]?.kind === "digest"}`,
+    firstGuess: () => (touch ? firstGuess.stacked : firstGuess.row),
+  });
+  const virtualizer = useVirtualizer({ ...options, getScrollElement: (): Element | null => rowsRef.current?.parentElement ?? null });
+  const { drawn, before, after } = spacers(virtualizer);
   const handoff = useFocusHandoff({
     keys,
     itemOf: (key) => rowsRef.current?.querySelector(rowOf(key)),
@@ -151,21 +162,30 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
               const { empty, icon } = tabs[tab];
               return <EmptyState icon={icon} title={empty.title} description={empty.description} />;
             }
+            if (!filled && keys.length > loadingRows.length) return <Loading touch={touch} rows={keys} />;
             return (
               <MenuScroller className={listBleed}>
-                <ul ref={rowsRef} className="flex flex-col">
-                  {shown.map((notification) => (
-                    <NotificationRow
-                      key={notification.key}
-                      notification={notification}
-                      today={today}
-                      touch={touch}
-                      onOpen={open}
-                      onToggleRead={toggleRead}
-                      onDismiss={dismiss}
-                      onDone={done}
-                    />
-                  ))}
+                <ul ref={rowsRef} className="flex flex-col [overflow-anchor:none]" onFocus={onFocus}>
+                  {before > 0 && <li aria-hidden style={{ height: before }} />}
+                  {drawn.map(({ index }) => {
+                    const notification = shown[index];
+                    if (!notification) return null;
+                    return (
+                      <NotificationRow
+                        key={notification.key}
+                        notification={notification}
+                        index={index}
+                        measure={virtualizer.measureElement}
+                        today={today}
+                        touch={touch}
+                        onOpen={open}
+                        onToggleRead={toggleRead}
+                        onDismiss={dismiss}
+                        onDone={done}
+                      />
+                    );
+                  })}
+                  {after > 0 && <li aria-hidden style={{ height: after }} />}
                 </ul>
                 {total > shown.length && <p className={cn(pickerNote, "mx-(--bleed) shrink-0")}>{words.more(shown.length, total)}</p>}
               </MenuScroller>
@@ -213,12 +233,16 @@ const iconOnlyPointer = "@max-inbox-labels/inbox-footer:size-control-sm @max-inb
 
 const listBleed = cn(bleedVar, "-mx-(--bleed) -mt-menu-pad");
 
+const learnedSizes = new Map<string, number>();
+
+const firstGuess = { row: 82, stacked: 89 };
+
 const loadingRows = ["first", "second", "third", "fourth", "fifth", "sixth"];
 
-function Loading({ touch }: { touch: boolean }) {
+function Loading({ touch, rows = loadingRows }: { touch: boolean; rows?: readonly string[] }) {
   return (
-    <div role="status" aria-label={copy.common.loadingLabel} className={cn("flex flex-col", listBleed, !touch && "min-h-0 grow basis-0 overflow-hidden")}>
-      {loadingRows.map((row) => (
+    <div role="status" aria-label={copy.common.loadingLabel} className={cn("flex flex-col", listBleed, !touch && "min-h-0 overflow-hidden", !touch && rows === loadingRows && "grow basis-0")}>
+      {rows.map((row) => (
         <div
           key={row}
           className={cn(

@@ -57,12 +57,14 @@
             }
             & [data-slot="notification-when"] {
                 min-inline-size: var(--notification-column);
+                visibility: var(--notification-when, visible);
             }
             & :is([data-slot="notification-detail"], [data-slot="notification-kind"]) {
                 padding-inline-end: calc(var(--notification-column) + var(--spacing-buttons));
             }
-            &:is(:hover, :has(:focus-visible)) [data-slot="notification-when"] {
-                visibility: hidden;
+            &:hover,
+            &:has(:focus-visible) {
+                --notification-when: hidden;
             }
         }
     }
@@ -1011,7 +1013,22 @@
     overscroll-behavior: contain;
 }
 
-@utility scroll-fade {
+@property --fade-start {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+@property --fade-end {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+@property --fade-inset {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+@utility edge-fade {
     --fade-start: 0px;
     --fade-end: 0px;
     mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
@@ -1023,7 +1040,7 @@
     }
 }
 
-@utility scroll-fade-y {
+@utility edge-fade-y {
     --fade-start: 0px;
     --fade-end: 0px;
     --fade-inset: 0px;
@@ -1076,7 +1093,7 @@
         position: absolute;
         right: var(--field-action-inset);
     }
-    [data-setting-control] [data-slot="contact-input"]:has(> [data-field-action]) > [data-slot="line-input"] {
+    [data-setting-control] [data-slot="contact-input"] > [data-slot="line-input"]:has(+ [data-field-action]) {
         padding-inline-end: calc(var(--spacing-input-x) + var(--spacing-control-sm) + var(--field-action-inset));
     }
 }
@@ -1152,13 +1169,12 @@
 [data-slot="record-facts"] [data-slot="date-input"]:has(> [data-slot="date-words"]) {
     display: inline-grid;
 }
-[data-slot="record-facts"] [data-slot="date-input"]:has(> [data-slot="date-words"]) > :is(input, [data-slot="date-words"]) {
-    grid-area: 1 / 1;
-}
 [data-slot="record-facts"] [data-slot="date-input"] > [data-slot="date-words"] {
     position: static;
+    grid-area: 1 / 1;
 }
 [data-slot="record-facts"] [data-slot="date-input"]:has(> [data-slot="date-words"]) > input {
+    grid-area: 1 / 1;
     width: 0;
     min-width: calc(100% + 2 * (var(--spacing-fact-x) + var(--spacing-hairline)));
 }
