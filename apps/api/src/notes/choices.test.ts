@@ -41,8 +41,18 @@ test("choices are the newest edited Notes first, each with its title, a short pr
 
   expect(await choices()).toEqual({
     notes: [
-      { id: older.id, title: "Salary notes", preview: "Berlin pays 85K.\nRemote pays more.", reminder: null, state: "open", color: null },
-      { id: dated.id, title: "Renew domain", preview: "", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false, repeat: "monthly", days: [], anchor: null }, state: "open", color: null },
+      { id: older.id, title: "Salary notes", preview: "Berlin pays 85K.\nRemote pays more.", reminder: null, state: "open", color: null, body: older.values.body, createdAt: older.createdAt, updatedAt: expect.any(String) },
+      {
+        id: dated.id,
+        title: "Renew domain",
+        preview: "",
+        reminder: { at: "2026-12-01T00:00:00.000Z", timed: false, repeat: "monthly", days: [], anchor: null },
+        state: "open",
+        color: null,
+        body: null,
+        createdAt: dated.createdAt,
+        updatedAt: dated.updatedAt,
+      },
     ],
     total: 2,
   });
@@ -77,6 +87,7 @@ test("a long text is cut to the preview length", async () => {
   const [long] = (await choices()).notes;
   expect(long?.preview.length).toBeLessThanOrEqual(notePreviewLength + 1);
   expect(long?.preview.endsWith("…")).toBe(true);
+  expect(JSON.stringify(long?.body).length).toBeLessThan(2000);
 });
 
 test("a search matches the title or the text, any case, with % and _ taken as typed", async () => {

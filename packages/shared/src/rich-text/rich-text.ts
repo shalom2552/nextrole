@@ -106,6 +106,31 @@ export function richTextFirstLine(input: unknown): string {
   return "";
 }
 
+export function richTextExcerpt(input: RichTextDoc, chars: number, blocks: number): RichTextDoc {
+  const doc = schema.nodeFromJSON(input);
+  let left = chars;
+  let count = 0;
+  let end: number | null = null;
+  let lastEnd = 0;
+  doc.descendants((node, pos) => {
+    if (end !== null) return false;
+    if (node.isTextblock) {
+      count += 1;
+      if (count > blocks) {
+        end = lastEnd;
+        return false;
+      }
+      lastEnd = pos + node.nodeSize - 1;
+    }
+    if (node.isText && node.text) {
+      if (node.text.length > left) end = pos + left;
+      else left -= node.text.length;
+    }
+    return true;
+  });
+  return end === null ? input : doc.cut(0, end).toJSON();
+}
+
 export function mentionTargets(doc: RichTextDoc): { type: string; id: string }[] {
   const targets = new Map<string, { type: string; id: string }>();
   schema.nodeFromJSON(doc).descendants((node) => {

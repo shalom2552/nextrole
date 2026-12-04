@@ -2450,6 +2450,9 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     color: var(--warning);
   }
 
+  .rich-text {
+    font-variant-ligatures: none;
+  }
   .rich-text > * + * {
     @apply mt-rich-block;
   }

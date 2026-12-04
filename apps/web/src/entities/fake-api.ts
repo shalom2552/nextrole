@@ -8,6 +8,7 @@ import {
   type NoteChoices,
   noteChoicesMax,
   noteChoicesShown,
+  noteBodyOf,
   notePreviewOf,
   pinnedFirst,
   type ReminderState,
@@ -603,6 +604,9 @@ function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Resp
     reminder: readReminder(record.values.reminder),
     state: (record.values.state ?? ("open" satisfies ReminderState)) as ReminderState,
     color: readNoteColor(record.values.color),
+    body: noteBodyOf(record.values.body),
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
   }));
   return Response.json({ notes, total: found.length } satisfies NoteChoices);
 }

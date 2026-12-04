@@ -17,6 +17,9 @@ import { ColorDot } from "../option-lists/OptionBadge";
 import { whenLine } from "./note-cards";
 import { usePaletteHex } from "../option-lists/colors";
 import { WhenText } from "./WhenText";
+import { EditedLine } from "./EditedLine";
+import { RichTextView } from "../components/rich-text/RichTextView";
+import { richTextSize } from "../components/rich-text/RichTextFrame";
 
 const words = copy.dashboard.kinds.stickyNote;
 const relationWords = copy.common.components.relationPicker;
@@ -42,7 +45,7 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
   const failure = loadFailure(found);
   const { highlighted, setActive } = usePickerHighlight({ ids: ordered.map((note) => note.id), waiting: !found.current, current: value ?? undefined, canCreate, failure: failure !== null });
   const highlightedNote = notes.find((note) => note.id === highlighted);
-  const shown = highlightedNote ?? (highlighted === pickerValues.create ? { title: typed, preview: "" } : undefined);
+  const shown = highlightedNote ?? (highlighted === pickerValues.create ? { title: typed } : undefined);
   const more = found.data !== undefined && found.data.total > notes.length;
   const queryClient = useQueryClient();
   const tintOf = usePaletteHex();
@@ -145,12 +148,12 @@ function NoteRow({ note, hex, checked, old, touch, onSelect }: NoteRowProps) {
 const whenOf = (note: Partial<NoteChoice>, today: string, now: Date) =>
   note.reminder ? whenLine(valuesOf(note), today, now) : null;
 
-function NotePreview({ note, hex }: { note: (Pick<NoteChoice, "title" | "preview"> & Partial<NoteChoice>) | undefined; hex: string | undefined }) {
+function NotePreview({ note, hex }: { note: (Pick<NoteChoice, "title"> & Partial<NoteChoice>) | undefined; hex: string | undefined }) {
   const today = useToday();
   const now = useMinuteClock();
   const line = note ? whenOf(note, today, now) : null;
   return (
-    <div aria-hidden data-slot="note-picker-preview" className="mt-picker-x flex min-h-0 min-w-0 flex-1 flex-col gap-rows overflow-hidden rounded-card bg-surface-2 p-card">
+    <div aria-hidden inert data-slot="note-picker-preview" className="mt-picker-x flex min-h-0 min-w-0 flex-1 flex-col gap-rows overflow-hidden rounded-card bg-surface-2 p-card">
       {note && (
         <>
           <p dir="auto" className="line-clamp-2 text-section-title wrap-break-word">
@@ -158,9 +161,10 @@ function NotePreview({ note, hex }: { note: (Pick<NoteChoice, "title" | "preview
             {note.title}
           </p>
           {line && <WhenText line={line} />}
-          <p dir="auto" className={cn("min-h-0 flex-1 overflow-hidden wrap-break-word whitespace-pre-line text-body normal-nums", note.preview ? "text-muted-foreground" : "text-faint")}>
-            {note.preview || words.noText}
-          </p>
+          <div data-more="end" className="min-h-0 flex-1 overflow-hidden edge-fade-y">
+            {note.body ? <RichTextView value={note.body} className={richTextSize} /> : <p className={cn("text-faint", richTextSize)}>{words.noText}</p>}
+          </div>
+          {note.createdAt && note.updatedAt && <EditedLine record={{ createdAt: note.createdAt, updatedAt: note.updatedAt }} />}
         </>
       )}
     </div>

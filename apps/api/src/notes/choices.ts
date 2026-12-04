@@ -4,6 +4,7 @@ import {
   type NoteChoices,
   noteChoicesMax,
   noteChoicesShown,
+  noteBodyOf,
   notePreviewLength,
   notePreviewOf,
   readNoteColor,
@@ -47,6 +48,9 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
           ...columns,
           state: notes.state as PgColumn,
           color: notes.color as PgColumn,
+          body: notes.body as PgColumn,
+          createdAt: notes.createdAt,
+          updatedAt: notes.updatedAt,
           total: sql<number>`count(*) over ()`.mapWith(Number),
         })
         .from(notes)
@@ -62,6 +66,9 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
             reminder: read(row),
             state: row.state as ReminderState,
             color: readNoteColor(row.color),
+            body: noteBodyOf(row.body),
+            createdAt: (row.createdAt as Date).toISOString(),
+            updatedAt: (row.updatedAt as Date).toISOString(),
           }),
         ),
         total: rows[0]?.total ?? 0,

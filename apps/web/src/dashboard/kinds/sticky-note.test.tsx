@@ -337,7 +337,7 @@ test("Choose Note lists pinned Notes first, each part newest edited first, and R
   await waitFor(() => expect(rowsIn(dialog)).toEqual([`Empty one${words.noText}`, "Salary researchBerlin pays 85K.\nRemote pays more.", expect.stringMatching(/^Weekly review/)]));
 });
 
-test("a Reminder row shows its Reminder line as its second line, a Note with no text says so; the pane shows the focused Note's text at once and reads no record", async () => {
+test("a Reminder row shows its Reminder line as its second line, a Note with no text says so; the pane shows the focused Note styled at once, with its Edited line, and reads no record", async () => {
   const callBack = note(4, { title: "Call back", reminder: { at: "2026-11-20T00:00:00.000Z", timed: false } }, "2026-11-10T09:00:00.000Z");
   const equity = note(5, { title: "Equity", body: bolded("Ask about vesting") }, "2026-11-24T09:00:00.000Z");
   const api = await openDashboard([sticky(1, { note: salary.id })], [salary, weekly, empty, callBack, equity]);
@@ -354,7 +354,9 @@ test("a Reminder row shows its Reminder line as its second line, a Note with no 
   fireEvent.keyDown(box, { key: "ArrowDown" });
   fireEvent.keyDown(box, { key: "ArrowUp" });
   fireEvent.keyDown(box, { key: "ArrowUp" });
-  expect(preview.textContent).toBe("EquityAsk about vesting");
+  expect(preview.querySelector("p")?.textContent).toBe("Equity");
+  expect(preview.querySelector(".rich-text strong")?.textContent).toBe("Ask about vesting");
+  expect(preview.querySelector("[data-slot=note-edited]")).not.toBeNull();
   await act(async () => {});
   expect(reads()).toBe(before);
 });

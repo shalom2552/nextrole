@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { copy } from "../copy/index.js";
-import { mentionTargets, parseRichText, richTextFirstLine } from "./rich-text.js";
+import { mentionTargets, parseRichText, richTextExcerpt, richTextFirstLine } from "./rich-text.js";
 
 function paragraph(...content: object[]) {
   return { type: "paragraph", content };
@@ -160,4 +160,15 @@ test.each([
   ["a document that does not parse", { type: "doc", content: [{ type: "video" }] }],
 ])("the first line of %s is empty", (_, input) => {
   expect(richTextFirstLine(input)).toBe("");
+});
+
+test("an excerpt keeps a short document whole, and cuts a long one inside its text or after its last kept block", () => {
+  const para = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+  const short = { type: "doc", content: [para("One"), para("Two")] };
+  expect(richTextExcerpt(short, 10, 5)).toBe(short);
+  expect(richTextExcerpt({ type: "doc", content: [para("Hello"), para("world")] }, 7, 5)).toEqual({ type: "doc", content: [para("Hello"), para("wo")] });
+  expect(richTextExcerpt({ type: "doc", content: [{ type: "bulletList", content: ["a", "b", "c"].map((text) => ({ type: "listItem", content: [para(text)] })) }] }, 100, 2)).toEqual({
+    type: "doc",
+    content: [{ type: "bulletList", content: ["a", "b"].map((text) => ({ type: "listItem", content: [para(text)] })) }],
+  });
 });
