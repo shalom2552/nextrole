@@ -537,6 +537,12 @@ async function main() {
   ];
   for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
 
+  const archived: [type: string, id: string][] = [
+    ["applications", applicationIds[applications.findIndex(([, , stage]) => stage === "Rejected")] as string],
+    ["contacts", contactNamed("Marcus Lindqvist")],
+  ];
+  for (const [type, id] of archived) await call("POST", `/api/entities/${type}/${id}/archive`);
+
   await call("PATCH", "/api/dashboard", { preset: "wideCenter" });
   await call("PATCH", "/api/dashboard", { add: { kind: "stickyNote", span: 1, options: { note: ownNoteIds[0] } } });
   await call("PATCH", "/api/dashboard", { add: { kind: "reminders", span: 1, options: {} } });
@@ -561,7 +567,7 @@ async function main() {
     workAuthorization: "EU citizen",
   });
 
-  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNotes.length} notes of your own, ${interactionCount} interactions, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views, a Dashboard layout, a Profile.`);
+  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNotes.length} notes of your own, ${interactionCount} interactions, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`);
 }
 
 main().catch((error) => {

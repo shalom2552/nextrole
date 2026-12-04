@@ -77,6 +77,7 @@ test("creating an Organization stores every field and is one undoable change", a
     id: expect.any(String),
     createdAt: expect.any(String),
     updatedAt: expect.any(String),
+    archivedAt: null,
     values: {
       name: "Acme",
       kind: kindId("Recruiting Agency"),

@@ -106,7 +106,7 @@ test("an empty salary shows nothing", () => {
 
 test("a relation cell names each record by its one-line name, so two Applications at one Organization tell apart", () => {
   const applied = { key: "applied", label: "Applied", kind: "relation", target: "applications", several: false } as const;
-  const related = { "app-1": { id: "app-1", title: "Acme", oneLine: "Acme · Engineer" } };
+  const related = { "app-1": { id: "app-1", title: "Acme", oneLine: "Acme · Engineer", archived: false } };
   render(<RelationCell field={applied} value="app-1" related={related} />);
   expect(screen.getByText("Acme · Engineer")).toBeDefined();
 });

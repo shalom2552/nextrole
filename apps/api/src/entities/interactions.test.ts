@@ -69,7 +69,7 @@ test("a create with one Contact fills the date, Type and Direction, and is named
     applications: [],
     organizations: [],
   });
-  expect(data.related).toEqual({ [lena]: { id: lena, title: "Lena Hartmann", oneLine: "Lena Hartmann" } });
+  expect(data.related).toEqual({ [lena]: { id: lena, title: "Lena Hartmann", oneLine: "Lena Hartmann", archived: false } });
   expect((await get(data.id)).json()).toEqual(data);
 });
 
@@ -129,7 +129,7 @@ test("editing the links or the Type is a change of that field, not a rename, and
   expect(moved.statusCode, moved.body).toBe(200);
   expect(moved.json().change.label).toBe(copy.changes.changed(copy.terms.contact.title.many, named("message", "outgoing", ["Amit Levi"])));
   expect(moved.json().data.values).toMatchObject({ title: named("message", "outgoing", ["Amit Levi"]), contacts: [amit] });
-  expect(moved.json().data.related).toEqual({ [amit]: { id: amit, title: "Amit Levi", oneLine: "Amit Levi" } });
+  expect(moved.json().data.related).toEqual({ [amit]: { id: amit, title: "Amit Levi", oneLine: "Amit Levi", archived: false } });
 
   const called = await request("PATCH", `/api/entities/interactions/${record.id}`, { kind: "call" });
   expect(called.json().change.label).toBe(copy.changes.changed(copy.records.interactions.kind, named("call", "outgoing", ["Amit Levi"])));

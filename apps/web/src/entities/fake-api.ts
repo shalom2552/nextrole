@@ -275,7 +275,7 @@ async function startingValues(type: EntityType, lists: Fetch): Promise<EntityRec
 }
 
 export function testRecord(n: number, values: EntityRecord["values"]): EntityRecord {
-  return { id: testId(n), createdAt: "2026-11-11T09:00:00.000Z", updatedAt: "2026-11-11T09:00:00.000Z", values };
+  return { id: testId(n), createdAt: "2026-11-11T09:00:00.000Z", updatedAt: "2026-11-11T09:00:00.000Z", archivedAt: null, values };
 }
 
 interface FakeEntitiesOptions {

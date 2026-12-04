@@ -56,16 +56,16 @@ test("create records the mentions, sorted by title ignoring case", async () => {
   await create("contacts", { name: "Zed", notes: notes(acme) });
 
   expect(await mentionedBy(acme.id)).toEqual([
-    { type: "organizations", id: expect.any(String), title: "Beta", subtitle: null, via: [] },
-    { type: "contacts", id: expect.any(String), title: "dana", subtitle: null, via: [] },
-    { type: "contacts", id: expect.any(String), title: "Zed", subtitle: null, via: [] },
+    { type: "organizations", id: expect.any(String), title: "Beta", subtitle: null, via: [], archived: false },
+    { type: "contacts", id: expect.any(String), title: "dana", subtitle: null, via: [], archived: false },
+    { type: "contacts", id: expect.any(String), title: "Zed", subtitle: null, via: [], archived: false },
   ]);
 });
 
 test("a mention names an Application by its Organization with its role under it, as its link rows do", async () => {
   const acme = await create("organizations", { name: "Acme" });
   await create("applications", { organization: acme.id, role: await optionNamed(testApp, "roles", "Engineer"), notes: notes(acme) });
-  expect(await mentionedBy(acme.id)).toEqual([{ type: "applications", id: expect.any(String), title: "Acme", subtitle: "Engineer", via: [] }]);
+  expect(await mentionedBy(acme.id)).toEqual([{ type: "applications", id: expect.any(String), title: "Acme", subtitle: "Engineer", via: [], archived: false }]);
 });
 
 test("a record a relation field names lists the record holding it with the field's label, once even when also mentioned, until the value goes", async () => {
@@ -82,7 +82,7 @@ test("a record a relation field names lists the record holding it with the field
     [field("Agency")]: harbor.id,
     notes: notes(harbor),
   });
-  const row = { type: "applications", id: application.id, title: "Acme", subtitle: "Engineer" };
+  const row = { type: "applications", id: application.id, title: "Acme", subtitle: "Engineer", archived: false };
 
   expect(await mentionedBy(dana.id)).toEqual([{ ...row, via: [copy.starter.fields.referrer] }]);
   expect(await mentionedBy(harbor.id)).toEqual([{ ...row, via: ["Agency"] }]);

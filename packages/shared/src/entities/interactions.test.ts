@@ -65,11 +65,11 @@ describe("computed fields", () => {
 });
 
 describe("an Interaction's name", () => {
-  const lena: RelatedRecord = { id: id(1), title: "Lena Hartmann", oneLine: "Lena Hartmann" };
-  const amit: RelatedRecord = { id: id(2), title: "Amit Levi", oneLine: "Amit Levi" };
-  const noa: RelatedRecord = { id: id(3), title: "Noa Cohen", oneLine: "Noa Cohen" };
-  const halcyon: RelatedRecord = { id: id(4), title: "Halcyon", oneLine: "Halcyon · Engineer" };
-  const acme: RelatedRecord = { id: id(5), title: "Acme", oneLine: "Acme" };
+  const lena: RelatedRecord = { id: id(1), title: "Lena Hartmann", oneLine: "Lena Hartmann", archived: false };
+  const amit: RelatedRecord = { id: id(2), title: "Amit Levi", oneLine: "Amit Levi", archived: false };
+  const noa: RelatedRecord = { id: id(3), title: "Noa Cohen", oneLine: "Noa Cohen", archived: false };
+  const halcyon: RelatedRecord = { id: id(4), title: "Halcyon", oneLine: "Halcyon · Engineer", archived: false };
+  const acme: RelatedRecord = { id: id(5), title: "Acme", oneLine: "Acme", archived: false };
   const related = Object.fromEntries([lena, amit, noa, halcyon, acme].map((record) => [record.id, record]));
   const name = (values: EntityValues) =>
     entityTitle(interactionType, { values: { kind: "message", direction: "outgoing", contacts: [], applications: [], organizations: [], ...values }, related });

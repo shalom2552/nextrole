@@ -67,7 +67,7 @@ test("an Application is named by its Organization, and a create with no Stage st
   const { data, change } = response.json();
   expect(change.label).toBe(copy.changes.added(copy.terms.application, "Acme · Backend engineer"));
   expect(data.values).toMatchObject({ organization: acme, role: backend, stage: stage("Wishlist") });
-  expect(data.related).toEqual({ [acme]: { id: acme, title: "Acme", oneLine: "Acme" } });
+  expect(data.related).toEqual({ [acme]: { id: acme, title: "Acme", oneLine: "Acme", archived: false } });
   expect((await get(data.id)).json()).toEqual(data);
 });
 
@@ -146,7 +146,7 @@ test("moving an Application to another Organization says its Organization change
 
   expect(response.statusCode, response.body).toBe(200);
   expect(response.json().change.label).toBe(copy.changes.nowIs(copy.terms.organization.title.one, "Acme · Designer", "Beta"));
-  expect(response.json().data.related).toEqual({ [beta]: { id: beta, title: "Beta", oneLine: "Beta" } });
+  expect(response.json().data.related).toEqual({ [beta]: { id: beta, title: "Beta", oneLine: "Beta", archived: false } });
 });
 
 test("the list is ordered by Organization name, ignoring case", async () => {

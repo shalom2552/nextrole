@@ -123,9 +123,14 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(waiting.followUpDue.rows.some((row) => row.detail)).toBe(true);
   const recent = (await testApp.app.inject({ url: "/api/interactions/recent" })).json<RecentInteractions>();
   expect(recent.interactions.length).toBeGreaterThan(showChoices[0]);
-  const stages = (await testApp.app.inject({ url: "/api/option-lists/stages" })).json<{ id: string }[]>();
+  const stages = (await testApp.app.inject({ url: "/api/option-lists/stages" })).json<{ id: string; extras: { category: string } }[]>();
   const heldStages = new Set((await testApp.app.inject({ url: "/api/entities/applications" })).json<{ values: { stage: string } }[]>().map(({ values }) => values.stage));
   expect(stages.filter((stage) => !heldStages.has(stage.id))).toEqual([]);
+
+  const archivedOf = (type: string) => testApp.app.inject({ url: `/api/entities/${type}?archived=true` }).then((response) => response.json<{ values: { stage: string } }[]>());
+  const lost = new Set(stages.filter((stage) => stage.extras.category === "lost").map((stage) => stage.id));
+  expect((await archivedOf("applications")).map(({ values }) => lost.has(values.stage))).toEqual([true]);
+  expect(await archivedOf("contacts")).toHaveLength(1);
 
   const zone = "UTC";
   const { notifications } = (await testApp.app.inject({ url: `/api/notifications?timeZone=${zone}` })).json<{ notifications: { kind: string; record: { type: string; id: string } | null }[] }>();

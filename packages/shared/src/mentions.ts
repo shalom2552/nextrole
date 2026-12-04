@@ -4,4 +4,5 @@ export interface MentionedBy {
   title: string;
   subtitle: string | null;
   via: string[];
+  archived: boolean;
 }

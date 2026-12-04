@@ -106,8 +106,9 @@ describe.each(entityTypes)("$slug", (entityType) => {
     id: uuid(700 + n),
     createdAt: "",
     updatedAt: `2024-01-0${n + 1}T12:00:00.000Z`,
+    archivedAt: null,
     values: Object.fromEntries(type.fields.map((field) => [field.key, n === 2 ? null : sampleOf(field, n)])),
-    related: { [uuid(801)]: { id: uuid(801), title: "Dana", oneLine: "Dana" }, [uuid(802)]: { id: uuid(802), title: "Eli", oneLine: "Eli" } },
+    related: { [uuid(801)]: { id: uuid(801), title: "Dana", oneLine: "Dana", archived: false }, [uuid(802)]: { id: uuid(802), title: "Eli", oneLine: "Eli", archived: false } },
   }));
   const context: ListContext = { ...optionsContext, linked: linkedRecordsOf(records) };
 

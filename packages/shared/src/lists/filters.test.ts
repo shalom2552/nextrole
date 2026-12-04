@@ -46,7 +46,7 @@ const contextOf = (records: readonly EntityRecord[]): ListContext => ({ ...conte
 let next = 0;
 function record(name: string, values: Record<string, unknown> = {}): EntityRecord {
   next += 1;
-  return { id: `id-${String(next).padStart(3, "0")}`, createdAt: "", updatedAt: "", values: { name, ...values } };
+  return { id: `id-${String(next).padStart(3, "0")}`, createdAt: "", updatedAt: "", archivedAt: null, values: { name, ...values } };
 }
 
 const state = (filters: ListFilter[], patch: Partial<ListState> = {}): ListState => ({ ...defaultListState(organizationType), filters, ...patch });
@@ -300,7 +300,7 @@ describe("a relation filter", () => {
   const named: Record<string, string> = { [dana]: "Dana", [eli]: "Eli", [ava]: "Ava" };
   const linked = (name: string, people: string[], contact: string | null = null): EntityRecord => ({
     ...record(name, { people, contact }),
-    related: Object.fromEntries([...people, ...(contact ? [contact] : [])].map((id) => [id, { id, title: named[id] ?? "", oneLine: named[id] ?? "" }])),
+    related: Object.fromEntries([...people, ...(contact ? [contact] : [])].map((id) => [id, { id, title: named[id] ?? "", oneLine: named[id] ?? "", archived: false }])),
   });
   const records = [linked("Both", [dana, eli], dana), linked("Dana", [dana]), linked("Ava", [ava], ava), linked("None", [])];
 
@@ -368,7 +368,7 @@ describe("a relation filter", () => {
 test("a record holding only ids with no linked record reads as having none, in the No <Field> filter as in its band", () => {
   const [dana, gone] = [801, 899].map(uuid) as [string, string];
   const dangling: EntityRecord = { ...record("Dangling", { people: [gone] }), related: {} };
-  const rows = [{ ...record("Dana", { people: [dana] }), related: { [dana]: { id: dana, title: "Dana", oneLine: "Dana" } } }, dangling];
+  const rows = [{ ...record("Dana", { people: [dana] }), related: { [dana]: { id: dana, title: "Dana", oneLine: "Dana", archived: false } } }, dangling];
   expect(matched(rows, { field: "people", type: "options", ids: [], empty: true })).toEqual(["Dangling"]);
   expect(matched(rows, { field: "people", type: "options", ids: [], empty: true, not: true })).toEqual(["Dana"]);
   const bands = applyListState(rows, state([], { group: "people" }), fields, contextOf(rows), today).groups;
@@ -381,10 +381,10 @@ test("a record holding only ids with no linked record reads as having none, in t
 test("Interactions filtered by an Organization keep only those linked to it, not those on its Applications", () => {
   const [acme, backend] = [811, 812].map(uuid) as [string, string];
   const interactions = listFieldsOf(resolveEntityType(interactionType, []));
-  const related = { [acme]: { id: acme, title: "Acme", oneLine: "Acme" }, [backend]: { id: backend, title: "Acme", oneLine: "Acme · Backend" } };
+  const related = { [acme]: { id: acme, title: "Acme", oneLine: "Acme", archived: false }, [backend]: { id: backend, title: "Acme", oneLine: "Acme · Backend", archived: false } };
   const rows: EntityRecord[] = [
-    { id: uuid(821), createdAt: "", updatedAt: "", values: { occurredAt: "2024-01-02T09:00:00.000Z", organizations: [acme], applications: [], contacts: [] }, related },
-    { id: uuid(822), createdAt: "", updatedAt: "", values: { occurredAt: "2024-01-01T09:00:00.000Z", organizations: [], applications: [backend], contacts: [] }, related },
+    { id: uuid(821), createdAt: "", updatedAt: "", archivedAt: null, values: { occurredAt: "2024-01-02T09:00:00.000Z", organizations: [acme], applications: [], contacts: [] }, related },
+    { id: uuid(822), createdAt: "", updatedAt: "", archivedAt: null, values: { occurredAt: "2024-01-01T09:00:00.000Z", organizations: [], applications: [backend], contacts: [] }, related },
   ];
   const filters: ListFilter[] = [{ field: "organizations", type: "options", ids: [acme] }];
   const shown = applyListState(rows, { ...defaultListState(interactionType), filters }, interactions, contextOf(rows), today).records;

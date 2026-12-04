@@ -1,6 +1,7 @@
 import { applicationType, interactionType } from "@nextrole/shared";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { PgTable } from "drizzle-orm/pg-core";
+import { archiveRoutes } from "./archive/routes.js";
 import type { Database } from "./db/database.js";
 import { compress } from "./compress.js";
 import { answerErrors } from "./errors.js";
@@ -138,6 +139,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(dependentRoutes(database.db, parts.entities, entities));
   app.register(recentInteractionRoutes(database.db, parts.entities, entities, now));
   app.register(noteChoiceRoutes(database.db, parts.entities));
+  app.register(archiveRoutes(database.db, parts.entities));
   for (const store of links) app.register(linkRoutes(database.db, store, parts.entities, journal));
   app.register(mentionRoutes(database.db, createMentionStore(entities, relations, createSubtitles({ lists: apiOptionListParts }))));
   app.register(searchRoutes(database.db, createSearchStore(entityParts, { lists: apiOptionListParts })));

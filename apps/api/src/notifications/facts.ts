@@ -1,5 +1,5 @@
 import { clockSkewMs, type EntitySlug, happenedBy, interactionType, type NotificationFacts, plannedAsksForMs, plannedLeadMs, type Settings } from "@nextrole/shared";
-import { and, gt, lt, lte, or, type SQL, sql } from "drizzle-orm";
+import { and, gt, isNull, lt, lte, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { type EntityRegistration, registrationOf } from "../entities/registration.js";
 import { interactionColumns } from "../interactions/happened.js";
@@ -24,6 +24,7 @@ export type LoadFacts = (db: JournalReader, now: Date) => Promise<{ facts: Notif
 export function notificationFacts({ entities, waiting, reminders, settings }: FactsSources): LoadFacts {
   const interactions = registrationOf(entities, interactionType.slug as EntitySlug).table;
   const { occurredAt } = interactionColumns({ table: interactions });
+  const live = isNull(interactions.archivedAt);
 
   const plannedRows = async (db: JournalReader, now: Date, lead: number) => {
     const reach = new Date(now.getTime() + lead).toISOString();
@@ -32,9 +33,12 @@ export function notificationFacts({ entities, waiting, reminders, settings }: Fa
       .select({ id: interactions.id, occurredAt, updatedAt: interactions.updatedAt })
       .from(interactions)
       .where(
-        or(
-          and(gt(occurredAt, happenedBy(now)), dueOrNext(interactions, occurredAt, undefined, reach)),
-          and(gt(occurredAt, passedSince), lte(occurredAt, happenedBy(now)), lt(interactions.updatedAt, sql`${occurredAt} - ${`${clockSkewMs} milliseconds`}::interval`)),
+        and(
+          live,
+          or(
+            and(gt(occurredAt, happenedBy(now)), dueOrNext(interactions, occurredAt, live, reach)),
+            and(gt(occurredAt, passedSince), lte(occurredAt, happenedBy(now)), lt(interactions.updatedAt, sql`${occurredAt} - ${`${clockSkewMs} milliseconds`}::interval`)),
+          ),
         ),
       );
     return rows.map((row) => ({ id: row.id as string, occurredAt: (row.occurredAt as Date).toISOString(), updatedAt: (row.updatedAt as Date).toISOString() }));

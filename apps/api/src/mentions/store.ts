@@ -29,7 +29,7 @@ export function createMentionStore(entities: readonly EntityStore[], relations: 
         const records = await store.getMany(db, ids, []);
         const subtitleOf = await subtitles.of(db, store.type, records);
         for (const record of records) {
-          found.push({ type: type.slug, id: record.id, title: recordIdentity(type, record).title, subtitle: subtitleOf.get(record.id) ?? null, via: viaOf(record.id) });
+          found.push({ type: type.slug, id: record.id, title: recordIdentity(type, record).title, subtitle: subtitleOf.get(record.id) ?? null, via: viaOf(record.id), archived: record.archivedAt !== null });
         }
       }
       return found.sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()) || a.id.localeCompare(b.id));

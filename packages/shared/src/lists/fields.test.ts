@@ -59,7 +59,7 @@ test("Last Contact of Contacts and Applications is a column the list sorts and f
   for (const type of [contactType, applicationType]) {
     const lastContact = listFieldsOf(resolveEntityType(type, [])).find((field) => field.key === "lastContact");
     expect([lastContact?.column, lastContact?.filter]).toEqual([true, "date"]);
-    const record = (at: string | null) => ({ id: "r", createdAt: "", updatedAt: "", values: { lastContact: at } });
+    const record = (at: string | null) => ({ id: "r", createdAt: "", updatedAt: "", archivedAt: null, values: { lastContact: at } });
     const key = (at: string | null) => lastContact?.sortKey?.(record(at), { options: () => [], linked: () => [] });
     expect(key("2026-11-17T10:00:00.000Z")).toBeGreaterThan(key("2026-11-16T10:00:00.000Z") as number);
     expect(key(null)).toBeNull();
@@ -68,7 +68,7 @@ test("Last Contact of Contacts and Applications is a column the list sorts and f
 
 test("Contacts sort by Last Contact, either way, those never contacted last", () => {
   const fields = listFieldsOf(resolveEntityType(contactType, []));
-  const contact = (name: string, lastContact: string | null) => ({ id: name, createdAt: "", updatedAt: "", values: { name, lastContact } });
+  const contact = (name: string, lastContact: string | null) => ({ id: name, createdAt: "", updatedAt: "", archivedAt: null, values: { name, lastContact } });
   const records = [contact("Ada", "2026-11-10T09:00:00.000Z"), contact("Ben", null), contact("Cy", "2026-11-17T09:00:00.000Z"), contact("Dee", "2026-11-01T09:00:00.000Z")];
   const sorted = (direction: "asc" | "desc") =>
     applyListState(records, { ...defaultListState(contactType), sort: { field: "lastContact", direction } }, fields, { options: () => [], linked: () => [] }, today).records.map((record) => record.id);
@@ -83,7 +83,7 @@ test("every list can sort, filter and group by when a record was last updated; i
   expect(updated?.field).toBeNull();
   expect([updated?.column, updated?.filter, updated?.text]).toEqual([false, "date", null]);
   expect(updated?.grouping?.byTime).toBe(true);
-  const record = (updatedAt: string) => ({ id: "r", createdAt: "", updatedAt, values: {} });
+  const record = (updatedAt: string) => ({ id: "r", createdAt: "", updatedAt, archivedAt: null, values: {} });
   const key = (updatedAt: string) => updated?.sortKey?.(record(updatedAt), { options: () => [], linked: () => [] }) as number;
   expect(key("2026-11-17T10:00:00Z")).toBeGreaterThan(key("2026-11-16T10:00:00Z"));
 });
@@ -138,6 +138,7 @@ const thread = (name: string, waiting: WaitingState | null, updatedAt: string, l
   id: name,
   createdAt: "",
   updatedAt,
+  archivedAt: null,
   values: { name, waiting, lastContact },
 });
 const byRelevance = (records: ReturnType<typeof thread>[], direction: "asc" | "desc" = "asc") =>

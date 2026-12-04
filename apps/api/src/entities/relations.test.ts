@@ -59,7 +59,7 @@ test("a relation stores record ids and reads them back with the titles", async (
   const acme = await create("organizations", { name: "Acme", [referrer]: ada.id, [people]: [grace.id, ada.id] });
 
   expect(acme.values).toMatchObject({ [referrer]: ada.id, [people]: [grace.id, ada.id] });
-  expect(acme.related).toEqual({ [ada.id]: { id: ada.id, title: "Ada", oneLine: "Ada" }, [grace.id]: { id: grace.id, title: "Grace", oneLine: "Grace" } });
+  expect(acme.related).toEqual({ [ada.id]: { id: ada.id, title: "Ada", oneLine: "Ada", archived: false }, [grace.id]: { id: grace.id, title: "Grace", oneLine: "Grace", archived: false } });
   expect((await stored(organizations, acme.id)).custom).toEqual({ [referrer]: ada.id, [people]: [grace.id, ada.id] });
   expect(await get("organizations", acme.id)).toEqual(acme);
   expect((await inject("GET", "/api/entities/organizations")).json()).toEqual([acme]);
@@ -72,7 +72,7 @@ test("a relation can point at Notes, named by their title, and a Note is found b
   const prep = await create("notes", { title: "Prep questions", reminder: { at: "2026-12-03T09:30:00.000Z", timed: true, repeat: "never", days: [], anchor: null } });
   const acme = await create("organizations", { name: "Acme", [brief]: prep.id });
 
-  expect(acme.related).toEqual({ [prep.id]: { id: prep.id, title: "Prep questions", oneLine: "Prep questions" } });
+  expect(acme.related).toEqual({ [prep.id]: { id: prep.id, title: "Prep questions", oneLine: "Prep questions", archived: false } });
   const searched = (await inject("GET", "/api/search?types=notes&q=prep")).json();
   expect(searched.map((hit: { record: EntityRecord }) => hit.record.id)).toEqual([prep.id]);
 
@@ -93,7 +93,7 @@ test("a relation can point at Organizations from a Contact", async () => {
   const acme = await create("organizations", { name: "Acme" });
   const ada = await create("contacts", { name: "Ada", [employer]: acme.id });
   expect(ada.values[employer]).toBe(acme.id);
-  expect(ada.related).toEqual({ [acme.id]: { id: acme.id, title: "Acme", oneLine: "Acme" } });
+  expect(ada.related).toEqual({ [acme.id]: { id: acme.id, title: "Acme", oneLine: "Acme", archived: false } });
 });
 
 test("a relation to an Application names it by its Organization, then its Role", async () => {
@@ -103,8 +103,8 @@ test("a relation to an Application names it by its Organization, then its Role",
   const wishlist = await create("applications", { organization: acme.id });
   const ada = await create("contacts", { name: "Ada", [applied]: [engineer.id, wishlist.id] });
   expect(ada.related).toEqual({
-    [engineer.id]: { id: engineer.id, title: "Acme", oneLine: "Acme · Engineer" },
-    [wishlist.id]: { id: wishlist.id, title: "Acme", oneLine: "Acme" },
+    [engineer.id]: { id: engineer.id, title: "Acme", oneLine: "Acme · Engineer", archived: false },
+    [wishlist.id]: { id: wishlist.id, title: "Acme", oneLine: "Acme", archived: false },
   });
 });
 
@@ -153,7 +153,7 @@ test("deleting a target clears single values and strips multiple ones, in one ch
   expect((await stored(organizations, other.id)).custom).toEqual({ [referrer]: grace.id });
   const read = await get("organizations", acme.id);
   expect(read.values).toMatchObject({ [referrer]: null, [people]: [grace.id] });
-  expect(read.related).toEqual({ [grace.id]: { id: grace.id, title: "Grace", oneLine: "Grace" } });
+  expect(read.related).toEqual({ [grace.id]: { id: grace.id, title: "Grace", oneLine: "Grace", archived: false } });
 
   const undone = await inject("POST", `/api/changes/${deleted.json().change.id}/undo`);
   expect(undone.statusCode).toBe(200);
