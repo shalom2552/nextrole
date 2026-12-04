@@ -239,7 +239,7 @@ function NoteMenu({ title, options: { note }, touch, close, openOption }: Widget
         record && (
           <>
             <SubViewHeader title={colorWords.choose} onBack={back} />
-            <NoteColorSwatches record={record} touch={touch} onPicked={close} />
+            <NoteColorSwatches record={record} onPicked={close} />
           </>
         )
       }
@@ -267,7 +267,7 @@ function NoteColorItem({ record, touch, onOpen }: { record: EntityRecord; touch:
   );
 }
 
-function NoteColorSwatches({ record, touch, onPicked }: { record: EntityRecord; touch: boolean; onPicked: () => void }) {
+function NoteColorSwatches({ record, onPicked }: { record: EntityRecord; onPicked: () => void }) {
   const setColor = useSetNoteColor();
   const write = useRowWrite();
   const color = readNoteColor(record.values.color);
@@ -275,7 +275,6 @@ function NoteColorSwatches({ record, touch, onPicked }: { record: EntityRecord; 
     <div className="p-swatch-gap">
       <PaletteColors
         value={color}
-        touch={touch}
         onPick={(picked) => {
           onPicked();
           if (picked !== color) setColor(record.id, picked, write);

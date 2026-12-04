@@ -372,6 +372,8 @@
     --spacing-swatch-dot: 1.25rem;
     --spacing-swatch-gap: 0.25rem;
     --spacing-swatch-check: 0.75rem;
+    --spacing-swatch-cell: var(--spacing-swatch);
+    --spacing-swatch-cell-gap: var(--spacing-swatch-gap);
     --spacing-control: 1.875rem;
     --spacing-control-sm: 1.5rem;
     --spacing-button-x: 0.625rem;
@@ -566,6 +568,8 @@
         --spacing-bulk-bar-clear: calc(var(--spacing-toast-over-bar) - var(--spacing-tab-bar-clear));
     }
     @media (pointer: coarse) {
+        --spacing-swatch-cell: var(--spacing-button-hit);
+        --spacing-swatch-cell-gap: 0;
         --spacing-fact-row-gap: calc((var(--spacing-button-hit) - var(--spacing-choice)) / 2 + var(--spacing-buttons));
     }
 }

@@ -187,8 +187,8 @@ export function PickerError({ error, title }: { error: unknown; title: string })
   const reason = retryReason(error, title);
   return (
     <div role="alert" className={cn(pickerNote, "flex flex-col gap-rows text-start")}>
-      <p className="text-body text-destructive">{title}</p>
-      {reason !== title && <p className="text-caption text-muted-foreground">{reason}</p>}
+      <p className="text-row-title">{title}</p>
+      {reason !== title && <p className="text-body text-faint">{reason}</p>}
     </div>
   );
 }

@@ -39,14 +39,14 @@ interface LoadErrorProps {
 }
 
 export function LoadError({ title, error, onRetry, inline = false, fallback = copy.common.unexpectedError, className }: LoadErrorProps) {
+  const reason = retryReason(error, inline ? title : fallback);
   if (inline) {
-    const reason = retryReason(error, title);
     return (
       <div role="alert" className={cn("flex min-w-0 items-center gap-buttons", className)}>
-        <div className="flex min-w-0 flex-1 flex-col gap-rows">
-          <p className="text-body text-destructive">{title}</p>
-          {reason !== title && <p className="text-caption text-muted-foreground">{reason}</p>}
-        </div>
+        <p className="min-w-0 flex-1 truncate text-body">
+          <span className="text-row-title">{title}</span>
+          {reason !== title && <span className="text-faint">{` ${reason}`}</span>}
+        </p>
         <Button variant="outline" onClick={onRetry}>
           {copy.common.retry}
         </Button>
@@ -54,12 +54,10 @@ export function LoadError({ title, error, onRetry, inline = false, fallback = co
     );
   }
   return (
-    <div role="alert" className={className}>
-      <EmptyState icon={TriangleAlertIcon} title={title} description={retryReason(error, fallback)}>
-        <Button variant="outline" onClick={onRetry}>
-          {copy.common.retry}
-        </Button>
-      </EmptyState>
-    </div>
+    <EmptyState role="alert" className={className} icon={TriangleAlertIcon} title={title} description={reason}>
+      <Button variant="outline" onClick={onRetry}>
+        {copy.common.retry}
+      </Button>
+    </EmptyState>
   );
 }

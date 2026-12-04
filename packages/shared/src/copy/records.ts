@@ -194,6 +194,7 @@ export const records = {
   applied: {
     none: `Not ${terms.applied.title} Yet`,
     openHint: `Fills in at a later ${stage.sentence.one}.`,
+    loadError: common.loadError("Date"),
     afterError: (label: string, stageName: string) => `${label} must be after ${quote(stageName)}.`,
     beforeError: (label: string, stageName: string) => `${label} must be before ${quote(stageName)}.`,
   },

@@ -204,6 +204,8 @@ export const spacingTokens = [
   "swatch-dot",
   "swatch-gap",
   "swatch-check",
+  "swatch-cell",
+  "swatch-cell-gap",
   "control",
   "control-sm",
   "button-x",
