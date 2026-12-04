@@ -86,6 +86,7 @@ export interface WidgetBodyProps<Values extends WidgetOptionValues = WidgetOptio
 export interface WidgetMenuProps<Values extends WidgetOptionValues = WidgetOptionValues> extends WidgetBodyProps<Values> {
   touch: boolean;
   close(): void;
+  openOption(option: string): void;
 }
 
 export interface WidgetKind<Values extends WidgetOptionValues = WidgetOptionValues> {

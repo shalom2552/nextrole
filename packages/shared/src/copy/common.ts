@@ -91,7 +91,7 @@ export const common = {
     record: { empty: (things: Noun) => `No ${things.title.many}` },
     relationPicker: {
       searchOrCreate: "Search or add",
-      searchError: "Couldn’t search.",
+      searchError: "Couldn’t Search",
       searching: "Searching…",
       create: newNamed,
     },

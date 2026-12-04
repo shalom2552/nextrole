@@ -33,9 +33,9 @@ export function PickerItemLines({ name, detail, stacked = false }: { name: strin
   );
 }
 
-export function PickerLead({ children }: { children?: ReactNode }) {
+function PickerLead({ className, children }: { className?: string; children?: ReactNode }) {
   return (
-    <span aria-hidden className="flex size-icon shrink-0 items-center justify-center">
+    <span aria-hidden data-slot="picker-lead" className={cn("flex size-icon shrink-0 items-center justify-center", className)}>
       {children}
     </span>
   );
@@ -177,17 +177,19 @@ export function PickerEmpty({ children = copy.common.noMatches }: { children?: R
 
 export function PickerLoading({ label }: { label: string }) {
   return (
-    <CommandPrimitive.Loading label={label} className={pickerNote}>
+    <CommandPrimitive.Loading label={label} className={cn(pickerNote, "[&:has(~[cmdk-item]:not([data-value=none]),~[cmdk-group]_[cmdk-item])]:sr-only")}>
       {label}
     </CommandPrimitive.Loading>
   );
 }
 
-export function PickerError({ error, fallback }: { error: unknown; fallback: string }) {
+export function PickerError({ error, title }: { error: unknown; title: string }) {
+  const reason = retryReason(error, title);
   return (
-    <p role="alert" className={cn(pickerNote, "text-destructive")}>
-      {retryReason(error, fallback)}
-    </p>
+    <div role="alert" className={cn(pickerNote, "flex flex-col gap-rows text-start")}>
+      <p className="text-body text-destructive">{title}</p>
+      {reason !== title && <p className="text-caption text-muted-foreground">{reason}</p>}
+    </div>
   );
 }
 
@@ -240,7 +242,7 @@ export function PickerChoiceItem({ value, checked, disabled, box = false, keywor
       className={cn(pickerItem(touch), className)}
     >
       {box && <PickerCheckBox checked={checked === true} />}
-      {lead}
+      {lead !== undefined && <PickerLead>{lead}</PickerLead>}
       {name !== undefined && <PickerItemName name={name} />}
       {children}
       {!box && checked !== undefined && <CheckIcon aria-hidden className={cn("ml-auto", !checked && "opacity-0")} />}
@@ -248,9 +250,10 @@ export function PickerChoiceItem({ value, checked, disabled, box = false, keywor
   );
 }
 
-export function PickerNoneItem({ touch, checked, lead, onSelect }: { touch: boolean; checked: boolean; lead?: ReactNode; onSelect: () => void }) {
+export function PickerNoneItem({ touch, checked, onSelect }: { touch: boolean; checked: boolean; onSelect: () => void }) {
   return (
-    <PickerChoiceItem value={pickerValues.none} checked={checked} lead={lead} touch={touch} onSelect={onSelect}>
+    <PickerChoiceItem value={pickerValues.none} checked={checked} touch={touch} onSelect={onSelect}>
+      <PickerLead className="hidden [[cmdk-list]:has([cmdk-item]:not([data-value=none])_[data-slot=picker-lead])_&]:flex" />
       <span className="min-w-0 truncate text-faint">{copy.common.none}</span>
     </PickerChoiceItem>
   );

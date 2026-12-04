@@ -6,7 +6,7 @@ import { canAdd, pickerValues, usePickerHighlight } from "../components/picker/p
 import { cn } from "@/lib/utils";
 import { loadFailure } from "../api/query-client";
 import { inputName } from "../components/native-input";
-import { PickerChoiceItem, PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerItemLines, PickerLead, PickerList, PickerLoading, PickerRetry, pickerGroup, pickerNote, pickerTwoLines } from "../components/picker/PickerMenu";
+import { PickerChoiceItem, PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerItemLines, PickerList, PickerLoading, PickerRetry, pickerGroup, pickerNote, pickerTwoLines } from "../components/picker/PickerMenu";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import { recordQuery, useCreateEntity } from "../entities/api";
 import { useMinuteClock } from "../hooks/use-minute-clock";
@@ -44,8 +44,10 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
   );
   const failure = loadFailure(found);
   const { highlighted, setActive } = usePickerHighlight({ ids: ordered.map((note) => note.id), waiting: !found.current, current: value ?? undefined, canCreate, failure: failure !== null });
-  const highlightedNote = notes.find((note) => note.id === highlighted);
-  const shown = highlightedNote ?? (highlighted === pickerValues.create ? { title: typed } : undefined);
+  const [previewed, setPreviewed] = useState(highlighted);
+  if (found.current && previewed !== highlighted) setPreviewed(highlighted);
+  const highlightedNote = notes.find((note) => note.id === previewed);
+  const shown = highlightedNote ?? (previewed === pickerValues.create ? { title: typed } : undefined);
   const more = found.data !== undefined && found.data.total > notes.length;
   const queryClient = useQueryClient();
   const tintOf = usePaletteHex();
@@ -69,11 +71,11 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
     <div className="flex min-h-0 flex-1 flex-col">
       <PickerCommand shouldFilter={false} value={highlighted} onValueChange={setActive} className="flex min-h-0 flex-1 flex-col">
         <PickerSearch value={search} onValueChange={setSearch} name={inputName("note-picker", "search")} label={words.search} placeholder={relationWords.searchOrCreate} />
-        {failure && <PickerError error={failure} fallback={words.choicesError} />}
+        {failure && <PickerError error={failure} title={words.choicesError} />}
         <div className="flex min-h-0 flex-1 md:gap-dialog-x">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col md:max-w-note-picker-rows">
             <PickerList label={words.choose} touch={touch}>
-              {found.current && !canCreate && <PickerEmpty>{typed === "" ? words.noNotes : copy.common.noMatches}</PickerEmpty>}
+              {found.current && <PickerEmpty>{typed === "" ? words.noNotes : copy.common.noMatches}</PickerEmpty>}
               {!found.current && !failure && <PickerLoading label={copy.common.loading} />}
               {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
               {groups.map((group) => (
@@ -127,7 +129,7 @@ function NoteRow({ note, hex, checked, old, touch, onSelect }: NoteRowProps) {
       disabled={old}
       touch={touch}
       className={pickerTwoLines}
-      lead={<PickerLead>{hex && <ColorDot hex={hex} className="size-option-dot" />}</PickerLead>}
+      lead={hex ? <ColorDot hex={hex} className="size-option-dot" /> : null}
       onSelect={onSelect}
     >
       <PickerItemLines

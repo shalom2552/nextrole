@@ -5,13 +5,17 @@ import { CommandGroup } from "@/components/ui/command";
 import { IconButton } from "../components/IconButton";
 import { PickerChoiceItem, PickerCommand, PickerItemName, PickerList, pickerGroup } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
-import { isPickOption, isQueryOption, type WidgetBodyProps, type WidgetOption, type WidgetOptionValues, type WidgetPickOption, type WidgetQueryOption } from "./kind";
+import { useDialogStack } from "../components/ResponsiveDialog";
+import { isPickOption, isQueryOption, isWindowOption, type WidgetBodyProps, type WidgetOption, type WidgetOptionValues, type WidgetPickOption, type WidgetQueryOption } from "./kind";
 import type { ShownWidget } from "./kinds";
 import { SubViewItem } from "../lists/SubViews";
+import type { WindowPick } from "./WidgetFrame";
+import { WidgetPicker } from "./WidgetPicker";
 
 interface WidgetOptionsMenuProps {
   shown: ShownWidget;
   parts: WidgetBodyProps;
+  pick: WindowPick;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -20,8 +24,35 @@ const itemValue = (key: string, value: unknown) => `${key}:${String(value)}`;
 
 const queryValue = (key: string) => `query:${key}`;
 
-export function WidgetOptionsMenu({ shown: { kind }, parts, open, onOpenChange }: WidgetOptionsMenuProps) {
+export function WidgetOptionsMenu({ shown, parts, pick, open, onOpenChange }: WidgetOptionsMenuProps) {
+  const name = copy.dashboard.settings(parts.title);
+  return (
+    <PickerSurface
+      open={open}
+      onOpenChange={onOpenChange}
+      title={name}
+      slot="widget-options"
+      align="end"
+      className="w-filter-menu"
+      afterClose={pick.afterClose}
+      trigger={<IconButton label={name} icon={SettingsIcon} />}
+    >
+      {(inSheet) => <OptionsBody shown={shown} parts={parts} pick={pick} inSheet={inSheet} close={() => onOpenChange(false)} />}
+    </PickerSurface>
+  );
+}
+
+interface OptionsBodyProps {
+  shown: ShownWidget;
+  parts: WidgetBodyProps;
+  pick: WindowPick;
+  inSheet: boolean;
+  close: () => void;
+}
+
+function OptionsBody({ shown: { kind }, parts, pick, inSheet, close }: OptionsBodyProps) {
   const { title, options, save, openMenu } = parts;
+  const stack = useDialogStack();
   const name = copy.dashboard.settings(title);
   const all: readonly [string, WidgetOption][] = Object.entries(kind.options);
   const picks = all.flatMap(([key, option]) => (isPickOption(option) ? [[key, option] as const] : []));
@@ -32,38 +63,41 @@ export function WidgetOptionsMenu({ shown: { kind }, parts, open, onOpenChange }
     void save({ [key]: value });
   }
 
-  return (
-    <PickerSurface
-      open={open}
-      onOpenChange={onOpenChange}
-      title={name}
-      slot="widget-options"
-      align="end"
-      className="w-filter-menu"
-      trigger={<IconButton label={name} icon={SettingsIcon} />}
-    >
-      {(touch) =>
-        Menu ? (
-          <Menu {...parts} save={save} touch={touch} close={() => onOpenChange(false)} />
-        ) : (
-          <PickLists name={name} picks={picks} options={options} touch={touch} onPick={change} first={queries[0] && queryValue(queries[0][0])}>
-            {queries.map(([key, option]) => (
-              <QueryItem
-                key={key}
-                name={key}
-                option={option}
-                value={options[key]}
-                touch={touch}
-                onOpen={() => {
-                  onOpenChange(false);
-                  openMenu(key);
-                }}
-              />
-            ))}
-          </PickLists>
-        )
-      }
-    </PickerSurface>
+  function openOption(key: string) {
+    const option = all.find(([one]) => one === key)?.[1];
+    if (!inSheet || !stack || !option || !isWindowOption(option)) {
+      close();
+      openMenu(key);
+      return;
+    }
+    stack.push({
+      title: option.title,
+      content: (
+        <WidgetPicker
+          name={key}
+          option={option}
+          value={options[key]}
+          onPick={(value, made) => {
+            pick.hold(key, value, made);
+            close();
+          }}
+          onLeave={(to) => {
+            close();
+            pick.leave(to);
+          }}
+        />
+      ),
+    });
+  }
+
+  return Menu ? (
+    <Menu {...parts} save={save} touch={inSheet} close={close} openOption={openOption} />
+  ) : (
+    <PickLists name={name} picks={picks} options={options} touch={inSheet} onPick={change} first={queries[0] && queryValue(queries[0][0])}>
+      {queries.map(([key, option]) => (
+        <QueryItem key={key} name={key} option={option} value={options[key]} touch={inSheet} onOpen={() => openOption(key)} />
+      ))}
+    </PickLists>
   );
 }
 

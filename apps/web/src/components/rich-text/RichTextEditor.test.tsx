@@ -263,7 +263,7 @@ test("a search that fails says so in the list instead of showing nothing", async
 
   await typeInNotes("@a");
 
-  expect((await screen.findByRole("alert")).textContent).toBe("The server is busy.");
+  expect((await screen.findByRole("alert")).textContent).toBe(`${copy.common.components.relationPicker.searchError}The server is busy.`);
 });
 
 test("@ alone lists records by title", async () => {

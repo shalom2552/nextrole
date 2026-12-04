@@ -3,7 +3,7 @@ import { ArrowUpRightIcon } from "lucide-react";
 import { useState } from "react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { inputName } from "../components/native-input";
-import { matchesName, PickerChoiceItem, PickerCommand, PickerEmpty, PickerError, PickerLead, PickerList, PickerLoading, PickerRetry, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
+import { matchesName, PickerChoiceItem, PickerCommand, PickerEmpty, PickerError, PickerList, PickerLoading, PickerRetry, pickerGroup, pickerItem } from "../components/picker/PickerMenu";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import type { WidgetChoiceGroup, WidgetQueryOption } from "./kind";
 
@@ -30,7 +30,6 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
   const current = groups.find((group) => group.choices.some((choice) => choice.value === value));
   const iconSlot = groups.some((group) => group.choices.some((choice) => choice.icon));
   const none = !groups.some((group) => rowLabels(group).some((label) => matchesName("", search, keywordsOf(group, label))));
-  const leaving = none && groups.some((group) => group.empty);
 
   return (
     <PickerCommand filter={matchesName} value={active ?? (current ? itemValue(current, value) : "")} onValueChange={setActive}>
@@ -38,13 +37,13 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
       <PickerList label={option.title} touch={touch}>
         {query.error ? (
           <>
-            <PickerError error={query.error} fallback={option.loadError} />
+            <PickerError error={query.error} title={option.loadError} />
             <PickerRetry touch={touch} onRetry={() => void query.refetch()} />
           </>
         ) : (
           query.data === undefined && <PickerLoading label={copy.common.loading} />
         )}
-        {query.data && !leaving && <PickerEmpty />}
+        {query.data && <PickerEmpty />}
         {groups.map((group) => (
           <CommandGroup key={group.key} forceMount={none && group.empty !== undefined} heading={group.heading} className={pickerGroup}>
             {!none && group.choices.map((choice) => {
@@ -55,7 +54,7 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
                   value={itemValue(group, choice.value)}
                   keywords={keywordsOf(group, choice.label)}
                   checked={choice.value === value}
-                  lead={iconSlot && <PickerLead>{ChoiceIcon && <ChoiceIcon className="size-icon opacity-menu-icon" />}</PickerLead>}
+                  lead={iconSlot ? ChoiceIcon ? <ChoiceIcon className="size-icon opacity-menu-icon" /> : null : undefined}
                   name={choice.label}
                   touch={touch}
                   onSelect={() => onPick(choice.value)}
