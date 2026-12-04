@@ -1,3 +1,4 @@
+import { formatLocal } from "../copy/format.js";
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import type { EntityRecord } from "../fields/entity-values.js";
 import { dayTimeAt } from "../fields/day-time.js";
@@ -159,7 +160,7 @@ const monthOf = (value: unknown, context: ListContext) => localDay(value, contex
 
 export const monthLabel = (month: string) => {
   const [year, index] = month.split("-").map(Number) as [number, number];
-  return new Date(year, index - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  return formatLocal(new Date(year, index - 1, 1), { month: "long", year: "numeric" });
 };
 
 export const byMonth = (noneLabel: string, read: (record: EntityRecord) => unknown): ListGrouping => ({

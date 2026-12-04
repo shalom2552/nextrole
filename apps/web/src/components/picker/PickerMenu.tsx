@@ -126,7 +126,7 @@ export function PickerList({ label, touch, children }: PickerListProps) {
       label={label}
       data-more={more || undefined}
       onScroll={measure}
-      className={cn("min-h-0 scroll-py-scroll-fade scroll-fade-y", uncapped ? "max-h-none" : !touch && "max-h-picker-list")}
+      className={cn("min-h-0 scroll-py-scroll-fade edge-fade-y", uncapped ? "max-h-none" : !touch && "max-h-picker-list")}
     >
       {children}
     </CommandList>
@@ -137,7 +137,7 @@ export function MenuScroller({ className, children }: { className?: string; chil
   const box = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(box, "y");
   return (
-    <div ref={box} {...menuScroll} data-more={more || undefined} onScroll={measure} className={cn("flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto scroll-py-scroll-fade scroll-fade-y", className)}>
+    <div ref={box} {...menuScroll} data-more={more || undefined} onScroll={measure} className={cn("flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto scroll-py-scroll-fade edge-fade-y", className)}>
       {children}
     </div>
   );

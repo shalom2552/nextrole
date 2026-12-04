@@ -31,14 +31,26 @@ export const article = (word: string, { start = false } = {}) => {
   return an ? "an" : "a";
 };
 
-export const formatTime = (at: string) => new Date(at).toLocaleTimeString(undefined, { timeStyle: "short" });
+const localFormats = new Map<string, Intl.DateTimeFormat>();
+
+export function formatLocal(date: Date, options: Intl.DateTimeFormatOptions): string {
+  const key = `${date.getTimezoneOffset()} ${JSON.stringify(options)}`;
+  let format = localFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(undefined, options);
+    localFormats.set(key, format);
+  }
+  return format.format(date);
+}
+
+export const formatTime = (at: string) => formatLocal(new Date(at), { timeStyle: "short" });
 
 const firstSunday = Date.UTC(2023, 0, 1);
 
 export const formatWeekdayOf = (weekday: number, width: "long" | "short" | "narrow") =>
-  new Date(firstSunday + weekday * dayMs).toLocaleDateString(undefined, { weekday: width, timeZone: "UTC" });
+  formatLocal(new Date(firstSunday + weekday * dayMs), { weekday: width, timeZone: "UTC" });
 
-export const formatDayDate = (at: string) => new Date(at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+export const formatDayDate = (at: string) => formatLocal(new Date(at), { weekday: "short", month: "short", day: "numeric" });
 
 export const dayForms: Forms = { one: "day", many: "days" };
 

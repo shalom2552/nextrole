@@ -10,6 +10,8 @@ const words = copy.app.notifications;
 
 interface NotificationRowProps {
   notification: Notification;
+  index: number;
+  measure: (element: Element | null) => void;
   today: string;
   touch: boolean;
   onOpen: (notification: Notification) => void;
@@ -20,7 +22,7 @@ interface NotificationRowProps {
 
 const press = "grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-option-columns self-stretch py-inbox-row-y px-picker-item-x text-left outline-none";
 
-export function NotificationRow({ notification, today, touch, onOpen, onToggleRead, onDismiss, onDone }: NotificationRowProps) {
+export function NotificationRow({ notification, index, measure, today, touch, onOpen, onToggleRead, onDismiss, onDone }: NotificationRowProps) {
   const titleId = useId();
   const text = notificationWords(notification, { today });
   if (!text) return null;
@@ -68,6 +70,8 @@ export function NotificationRow({ notification, today, touch, onOpen, onToggleRe
   );
   return (
     <li
+      ref={measure}
+      data-index={index}
       data-slot="notification-row"
       data-key={notification.key}
       data-row

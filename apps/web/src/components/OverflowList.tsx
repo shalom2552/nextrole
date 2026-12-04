@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { HoverTip } from "./HoverTip";
 
 interface Fit {
   available: number;
@@ -86,10 +86,7 @@ export function HiddenNames({ names, children }: { names: readonly string[]; chi
   const joined = names.join(", ");
   return (
     <>
-      <Tooltip>
-        <TooltipTrigger asChild>{children}</TooltipTrigger>
-        <TooltipContent>{joined}</TooltipContent>
-      </Tooltip>
+      <HoverTip tip={joined}>{children}</HoverTip>
       <span className="sr-only">{copy.common.components.overflowList.hidden(joined)}</span>
     </>
   );
