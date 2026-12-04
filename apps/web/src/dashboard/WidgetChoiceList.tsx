@@ -38,43 +38,31 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
           query.data === undefined && <PickerLoading label={copy.common.loading} />
         )}
         {query.data && <PickerEmpty />}
-        {groups.map((group) => {
-          const { icon: Icon } = group;
-          return (
-            <CommandGroup
-              key={group.key}
-              heading={
-                <span className="flex min-w-0 items-center gap-icon-label">
-                  {Icon && <Icon aria-hidden className="size-icon shrink-0" />}
-                  <span className="min-w-0 truncate">{group.heading}</span>
-                </span>
-              }
-              className={pickerGroup}
-            >
-              {group.choices.map((choice) => {
-                const { icon: ChoiceIcon } = choice;
-                return (
-                  <PickerChoiceItem
-                    key={itemValue(group, choice.value)}
-                    value={itemValue(group, choice.value)}
-                    keywords={[choice.label, group.heading]}
-                    checked={choice.value === value}
-                    lead={ChoiceIcon && <ChoiceIcon aria-hidden className="size-icon opacity-menu-icon" />}
-                    name={choice.label}
-                    touch={touch}
-                    onSelect={() => onPick(choice.value)}
-                  />
-                );
-              })}
-              {group.choices.length === 0 && group.empty && (
-                <CommandItem value={`${group.key}:empty`} keywords={[group.empty.label, group.heading]} onSelect={() => group.empty && onLeave(group.empty.to)} className={item}>
-                  <ArrowUpRightIcon aria-hidden className="size-icon opacity-menu-icon" />
-                  <span className="min-w-0 truncate text-muted-foreground">{group.empty.label}</span>
-                </CommandItem>
-              )}
-            </CommandGroup>
-          );
-        })}
+        {groups.map((group) => (
+          <CommandGroup key={group.key} heading={group.heading} className={pickerGroup}>
+            {group.choices.map((choice) => {
+              const { icon: ChoiceIcon } = choice;
+              return (
+                <PickerChoiceItem
+                  key={itemValue(group, choice.value)}
+                  value={itemValue(group, choice.value)}
+                  keywords={[choice.label, group.heading]}
+                  checked={choice.value === value}
+                  lead={ChoiceIcon && <ChoiceIcon aria-hidden className="size-icon opacity-menu-icon" />}
+                  name={choice.label}
+                  touch={touch}
+                  onSelect={() => onPick(choice.value)}
+                />
+              );
+            })}
+            {group.choices.length === 0 && group.empty && (
+              <CommandItem value={`${group.key}:empty`} keywords={[group.empty.label, group.heading]} onSelect={() => group.empty && onLeave(group.empty.to)} className={item}>
+                <ArrowUpRightIcon aria-hidden className="size-icon opacity-menu-icon" />
+                <span className="min-w-0 truncate text-muted-foreground">{group.empty.label}</span>
+              </CommandItem>
+            )}
+          </CommandGroup>
+        ))}
       </PickerList>
     </PickerCommand>
   );

@@ -40,9 +40,13 @@ interface LoadErrorProps {
 
 export function LoadError({ title, error, onRetry, inline = false, fallback = copy.common.unexpectedError, className }: LoadErrorProps) {
   if (inline) {
+    const reason = errorMessage(error, title);
     return (
       <div role="alert" className={cn("flex min-w-0 items-center gap-buttons", className)}>
-        <p className="min-w-0 flex-1 text-body text-destructive">{errorMessage(error, title)}</p>
+        <div className="min-w-0 flex-1 text-body">
+          <p className="text-destructive">{title}</p>
+          {reason !== title && <p className="text-muted-foreground">{reason}</p>}
+        </div>
         <Button variant="outline" size="sm" onClick={onRetry}>
           {copy.common.retry}
         </Button>

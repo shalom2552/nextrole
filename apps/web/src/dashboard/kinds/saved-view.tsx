@@ -42,7 +42,7 @@ import { BoardLoading, type KanbanCut } from "../../components/Kanban";
 import { Loaded } from "../../components/LoadError";
 import { useResolvedType } from "../../custom-fields/api";
 import { OptionSources } from "../../entities/fields/cells";
-import { entityIcon, entityLooks } from "../../entities/look";
+import { entityLooks } from "../../entities/look";
 import { listPath, recordPath } from "../../entities/paths";
 import { useBelow } from "../../hooks/use-below";
 import { useReaches } from "../../hooks/use-main-reaches";
@@ -99,8 +99,7 @@ function useViewChoices(): LoadingQuery<WidgetChoiceGroup<string | null>[]> {
       every.data?.map(({ type, views }) => ({
         key: type.slug,
         heading: type.labels.title.many,
-        icon: entityIcon(type),
-        choices: views.map((view) => ({ value: view.id, label: viewTitle(view), icon: viewIcon(view) })),
+        choices: views.map((view) => ({ value: view.id, label: viewTitle(view), ...(isBoard(view) && { icon: KanbanSquareIcon }) })),
         empty: { label: words.saveOne(type.labels.title.many), to: listPath(type) },
       })),
     [every.data],

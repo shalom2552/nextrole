@@ -14,7 +14,6 @@ interface WidgetChoice<Value> {
 export interface WidgetChoiceGroup<Value> {
   key: string;
   heading: string;
-  icon?: LucideIcon;
   choices: readonly WidgetChoice<Value>[];
   empty?: { label: string; to: string };
 }

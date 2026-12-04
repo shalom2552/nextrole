@@ -51,7 +51,7 @@ export function PickerCheckBox({ checked }: { checked: boolean }) {
 }
 
 export const pickerGroup =
-  "p-0 **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint";
+  "p-0 [[cmdk-group]:not([hidden])~&]:mt-group-gap **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint";
 
 export function pickerRow(touch: boolean): string {
   return cn(pickerItem(touch), "flex w-full items-center text-start text-body outline-none hover:bg-muted focus-visible:bg-muted");
@@ -224,6 +224,7 @@ export function PickerChoiceItem({ value, checked, disabled, box = false, keywor
       {lead}
       {name !== undefined && <PickerItemName name={name} />}
       {children}
+      {!box && checked !== undefined && <CheckIcon aria-hidden className={cn("ml-auto", !checked && "opacity-0")} />}
     </CommandItem>
   );
 }
