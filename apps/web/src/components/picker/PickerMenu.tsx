@@ -242,7 +242,6 @@ export function PickerChoiceItem({ value, checked, disabled, box = false, keywor
       value={value}
       disabled={disabled}
       keywords={keywords}
-      data-checked={!box && checked}
       aria-checked={checked}
       onSelect={onSelect}
       className={cn(pickerItem(touch), className)}

@@ -11,7 +11,7 @@ import { useOptionList } from "../../option-lists/api";
 import { useOptionHex } from "../../option-lists/colors";
 import { ColorDot } from "../../option-lists/OptionBadge";
 import { defineWidgetKind, type WidgetBodyProps } from "../kind";
-import { OpenList } from "../OpenList";
+import { OpenButton } from "../OpenButton";
 import { WidgetEmpty } from "../WidgetEmpty";
 
 const words = copy.dashboard.kinds.pipeline;
@@ -88,6 +88,6 @@ export default defineWidgetKind({
   span: 3,
   several: false,
   options: {},
-  Action: ({ title }: WidgetBodyProps) => <OpenList title={title} type={applicationType} words={words} />,
+  Action: ({ title }: WidgetBodyProps) => <OpenButton title={title} words={words} to={listPath(applicationType)} where={applicationType.labels.title.many} />,
   Body: PipelineBody,
 });

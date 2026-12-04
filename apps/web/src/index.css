@@ -713,11 +713,14 @@
     background-color: var(--card-fill, var(--card));
 }
 [data-slot="sticky-note"] [data-slot="rich-text-frame"] {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
     border-width: 0;
     border-radius: 0;
     box-shadow: none;
 }
 [data-slot="sticky-note"] [data-capped] {
+    min-height: 100%;
     max-height: calc(var(--spacing-note-cap) + var(--spacing-note-toolbar));
     overflow-y: auto;
 }
@@ -1401,7 +1404,6 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     display: none;
 }
 [data-slot="inline-field"] [data-slot="sticky-note"] [data-slot="rich-text-frame"] [role="toolbar"] {
-    margin-top: auto;
     position: sticky;
     bottom: 0;
     z-index: 1;

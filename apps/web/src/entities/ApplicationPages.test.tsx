@@ -307,7 +307,7 @@ test("the Stage menu groups Stages under their categories in order, the current 
     [copy.optionLists.fixed.stageCategories.won, ["Accepted"]],
     [copy.optionLists.fixed.stageCategories.lost, ["Rejected"]],
   ]);
-  const checked = screen.getAllByRole("option").filter((option) => option.getAttribute("data-checked") === "true");
+  const checked = screen.getAllByRole("option").filter((option) => option.getAttribute("aria-checked") === "true");
   expect(checked.map((option) => option.textContent)).toEqual(["Applied"]);
   expect(screen.getByRole("listbox").querySelector("[data-selected=true]")?.textContent).toBe("Applied");
   expect(screen.queryByRole("option", { name: copy.common.none })).toBeNull();

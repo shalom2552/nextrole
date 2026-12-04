@@ -58,7 +58,7 @@ test("New field opens a sheet asking name and kind, Text picked", async () => {
   expect(type.textContent).toContain(copy.fields.types.text);
   fireEvent.click(type);
   const options = await screen.findAllByRole("option");
-  expect(options.some((option) => option.getAttribute("data-checked") === "true" && option.textContent === copy.fields.types.text)).toBe(true);
+  expect(options.some((option) => option.getAttribute("aria-checked") === "true" && option.textContent === copy.fields.types.text)).toBe(true);
   expect(screen.getByRole("option", { name: copy.fields.types.relation })).toBeDefined();
   const names = options.map((option) => option.textContent);
   expect(names.indexOf(copy.fields.types.salary)).toBe(names.indexOf(copy.fields.types.number) + 1);

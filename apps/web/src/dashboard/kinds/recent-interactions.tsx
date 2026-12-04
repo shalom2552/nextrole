@@ -2,12 +2,13 @@ import { copy, type EntityRecord, interactionType, momentWords, type Option } fr
 import { bothLoaded } from "../../api/query-client";
 import { Loaded } from "../../components/LoadError";
 import { entityIcon } from "../../entities/look";
+import { listPath } from "../../entities/paths";
 import { useToday } from "../../hooks/use-today";
 import { useRecentInteractions } from "../../interactions/api";
 import { InteractionRow, mediumList } from "../../interactions/InteractionRow";
 import { useListDefinition, useOptionList } from "../../option-lists/api";
 import { defineWidgetKind } from "../kind";
-import { OpenList } from "../OpenList";
+import { OpenButton } from "../OpenButton";
 import { showOption } from "../show";
 import { useNarrowRows, WidgetList } from "../WidgetList";
 import { WidgetLoading } from "../WidgetLoading";
@@ -23,7 +24,7 @@ export default defineWidgetKind({
   span: 1,
   several: false,
   options: { show: showOption(words.shown) },
-  Action: ({ title }) => <OpenList title={title} type={interactionType} words={words} />,
+  Action: ({ title }) => <OpenButton title={title} words={words} to={listPath(interactionType)} where={interactionType.labels.title.many} />,
   Body: function RecentInteractions({ options: { show } }) {
     const recent = useRecentInteractions();
     const media = useOptionList(useListDefinition(mediumList));

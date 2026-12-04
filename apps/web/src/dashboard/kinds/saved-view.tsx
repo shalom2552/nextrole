@@ -26,7 +26,7 @@ import {
   viewTitle,
   visibleFields,
 } from "@nextrole/shared";
-import { ArrowUpRightIcon, KanbanSquareIcon, ListFilterIcon, TableIcon } from "lucide-react";
+import { KanbanSquareIcon, ListFilterIcon, TableIcon } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,7 +36,6 @@ import { pipelinePath } from "../../applications/PipelinePage";
 import { DataTable } from "../../components/DataTable";
 import { GroupBand } from "../../components/GroupBand";
 import { SkeletonLines } from "../../components/SkeletonLines";
-import { IconButton } from "../../components/IconButton";
 import { BoardLoading, type KanbanCut } from "../../components/Kanban";
 import { Loaded } from "../../components/LoadError";
 import { useResolvedType } from "../../custom-fields/api";
@@ -56,6 +55,7 @@ import { useOptionColors } from "../../option-lists/colors";
 import { useEverySavedView, useViewCut } from "../../views/api";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetChoiceGroup, type WidgetOptionValues, type WidgetPickOption } from "../kind";
 import { showOption } from "../show";
+import { OpenButton } from "../OpenButton";
 import { WidgetEmpty } from "../WidgetEmpty";
 import { useKeepHeight } from "../landed";
 import { WidgetLoadingBox } from "../WidgetLoading";
@@ -119,7 +119,7 @@ function OpenView({ title, options: { view, show } }: WidgetBodyProps<ViewOption
   const cut = useViewCut(view, show);
   if (!found || isGone(cut.error)) return null;
   const { to, search, place } = opening(found);
-  return <IconButton label={words.open(title)} tooltip={words.openIn(place)} icon={ArrowUpRightIcon} to={to} search={search} />;
+  return <OpenButton title={title} words={words} to={to} search={search} where={place} />;
 }
 
 function useViewIcon({ view }: ViewOptions) {

@@ -1,19 +1,17 @@
 import { copy, type EntityRecord, type FieldDefinition, isArchived, noteType, readNoteColor, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRightIcon, StickyNoteIcon } from "lucide-react";
-import type { Editor } from "@tiptap/react";
-import type { KeyboardEvent, MouseEvent } from "react";
+import { StickyNoteIcon } from "lucide-react";
+import { type KeyboardEvent, type MouseEvent, type RefObject, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isGone } from "../../api/query-client";
-import { IconButton } from "../../components/IconButton";
 import { InlineField } from "../../components/InlineField";
 import { isComposing, LineInput } from "../../components/LineInput";
 import { Loaded } from "../../components/LoadError";
 import { inputName, nativeInput } from "../../components/native-input";
 import { PickerCommand, PickerItemName, PickerList } from "../../components/picker/PickerMenu";
 import { useRowWrite } from "../../components/RowActions";
-import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
+import { RichTextEditor, type RichTextEditorHandle } from "../../components/rich-text/RichTextEditor";
 import { SkeletonLines } from "../../components/SkeletonLines";
 import { recordQuery } from "../../entities/api";
 import { checkEntityField, fieldCopyKey, useSaveEntityField } from "../../entities/EntityInlineField";
@@ -36,6 +34,7 @@ import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "..
 import { useKeepHeight } from "../landed";
 import { WidgetLoadingBox } from "../WidgetLoading";
 import { WidgetEmpty } from "../WidgetEmpty";
+import { OpenButton } from "../OpenButton";
 
 const words = copy.dashboard.kinds.stickyNote;
 
@@ -66,12 +65,10 @@ function leaveOnEscape(event: KeyboardEvent<HTMLDivElement>) {
   else if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
-function focusFromBlank(event: MouseEvent<HTMLDivElement>) {
-  if (!(event.target instanceof Element) || event.target.closest("[contenteditable], [role=toolbar]")) return;
-  const text = event.currentTarget.querySelector<HTMLElement & { editor?: Editor }>("[contenteditable=true]");
-  if (!text?.editor) return;
+function focusFromBlank(event: MouseEvent<HTMLDivElement>, text: RefObject<RichTextEditorHandle | null>) {
+  if (!(event.target instanceof Element) || event.target.closest("[contenteditable], [role=toolbar]") || !text.current) return;
   event.preventDefault();
-  text.editor.commands.focus("end", { scrollIntoView: false });
+  text.current.focusEnd();
 }
 
 function NoteBody({ title, options: { note }, openMenu }: WidgetBodyProps<NoteOptions>) {
@@ -120,6 +117,7 @@ function NoteLoading() {
 
 function NoteText({ record, label }: { record: EntityRecord; label: string }) {
   const save = useSaveEntityField(noteType, record.id);
+  const text = useRef<RichTextEditorHandle>(null);
   return (
     <InlineField
       value={(record.values[bodyField.key] as RichTextDoc | null) ?? null}
@@ -132,8 +130,9 @@ function NoteText({ record, label }: { record: EntityRecord; label: string }) {
     >
       {(control) => (
         // biome-ignore lint/a11y/noStaticElementInteractions: it hears Escape from the note's text box, and a press on its blank part moves focus into that box, which keys already reach.
-        <div data-slot="sticky-note" className="flex flex-1 cursor-text flex-col" onKeyDown={leaveOnEscape} onMouseDown={focusFromBlank}>
+        <div data-slot="sticky-note" className="flex flex-1 cursor-text flex-col" onKeyDown={leaveOnEscape} onMouseDown={(event) => focusFromBlank(event, text)}>
           <RichTextEditor
+            ref={text}
             label={label}
             value={control.value}
             invalid={control.invalid}
@@ -210,7 +209,7 @@ function NoteTitle({ record, name }: { record: EntityRecord; name: string }) {
 function OpenNote({ title, options: { note } }: WidgetBodyProps<NoteOptions>) {
   const query = useShownNote(note);
   if (!query?.data) return null;
-  return <IconButton label={words.open(title)} tooltip={words.openIn(noteType.labels.title.many)} icon={ArrowUpRightIcon} to={recordPath(noteType, query.data.id)} />;
+  return <OpenButton title={title} words={words} to={recordPath(noteType, query.data.id)} where={noteType.labels.title.many} />;
 }
 
 function NoteMenu({ title, options: { note }, touch, close, openMenu }: WidgetMenuProps<NoteOptions>) {

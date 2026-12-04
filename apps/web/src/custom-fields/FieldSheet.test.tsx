@@ -281,7 +281,7 @@ test("pressing Type lists the types, marks the current one, and a pick that clea
   const type = within(sheet).getByRole("combobox", { name: copy.fields.settings.kind });
 
   fireEvent.click(type);
-  expect(await screen.findByRole("option", { name: copy.fields.types.text })).toHaveProperty("dataset.checked", "true");
+  expect(await screen.findByRole("option", { name: copy.fields.types.text })).toHaveProperty("ariaChecked", "true");
   expect(screen.getByRole("option", { name: copy.fields.types.relation })).toBeDefined();
   expect(screen.queryByRole("button", { name: new RegExp(`${copy.fields.convert.changeTypeLabel}|${copy.fields.convert.changeAndClear}`, "i") })).toBeNull();
 

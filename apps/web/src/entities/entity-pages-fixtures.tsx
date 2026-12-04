@@ -50,7 +50,6 @@ export function resetPage() {
   focusManager.setFocused(undefined);
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
-  localStorage.clear();
 }
 
 export function panelBeside() {

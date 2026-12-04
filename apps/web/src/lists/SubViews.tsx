@@ -1,5 +1,5 @@
 import { copy } from "@nextrole/shared";
-import { ArrowLeftIcon, ChevronRightIcon, type LucideIcon } from "lucide-react";
+import { ArrowLeftIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { canHover } from "@/lib/can-hover";
 import { createPortal } from "react-dom";
@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
 import { useBackCloses } from "../components/history-layers";
 import { CommandItem } from "@/components/ui/command";
-import { MenuRule, pickerItem, pickerRow, UncappedLists } from "../components/picker/PickerMenu";
+import { MenuRule, pickerItem, UncappedLists } from "../components/picker/PickerMenu";
 import { pickerStart, useSheetPages } from "../components/picker/PickerSurface";
 
 interface SubViewHeaderProps {
@@ -49,33 +49,17 @@ interface SubViewItemProps {
   id: string;
   label: string;
   value?: ReactNode;
-  icon?: LucideIcon;
-  faint?: boolean;
   keywords?: string[];
-  button?: boolean;
   touch: boolean;
   onOpen: () => void;
 }
 
-export function SubViewItem({ id, label, value, icon: Icon, faint = false, keywords, button = false, touch, onOpen }: SubViewItemProps) {
-  const content = (
-    <>
-      {Icon && <Icon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />}
-      <span className={cn("min-w-0 truncate", value === undefined ? "flex-1" : "shrink-0", faint && "text-faint")}>{label}</span>
-      {value !== undefined && <span className="ml-auto flex min-w-0 items-center justify-end gap-option-dot-gap text-end text-muted-foreground">{value}</span>}
-      <ChevronRightIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
-    </>
-  );
-  if (button) {
-    return (
-      <button type="button" {...subViewRow(id)} onClick={onOpen} className={cn(pickerRow(touch), "shrink-0")}>
-        {content}
-      </button>
-    );
-  }
+export function SubViewItem({ id, label, value, keywords, touch, onOpen }: SubViewItemProps) {
   return (
     <CommandItem value={id} keywords={keywords} {...subViewRow(id)} onSelect={onOpen} className={pickerItem(touch)}>
-      {content}
+      <span className={cn("min-w-0 truncate", value === undefined ? "flex-1" : "shrink-0")}>{label}</span>
+      {value !== undefined && <span className="ml-auto flex min-w-0 items-center justify-end gap-option-dot-gap text-end text-muted-foreground">{value}</span>}
+      <ChevronRightIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
     </CommandItem>
   );
 }
@@ -86,11 +70,10 @@ interface SubViewsProps<Id extends string> {
   children: (id: Id, back: () => void) => ReactNode;
   returnTo?: string;
   onBack?: (id: Id) => void;
-  initial?: Id | undefined;
 }
 
-export function SubViews<Id extends string>({ touch, list, children, returnTo, onBack, initial }: SubViewsProps<Id>) {
-  const [open, setOpen] = useState<Id | null>(initial ?? null);
+export function SubViews<Id extends string>({ touch, list, children, returnTo, onBack }: SubViewsProps<Id>) {
+  const [open, setOpen] = useState<Id | null>(null);
   const listRoot = useRef<HTMLDivElement>(null);
   const viewRoot = useRef<HTMLDivElement>(null);
   const left = useRef<Id | null>(null);

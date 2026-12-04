@@ -4,6 +4,7 @@ import type Mention from "@tiptap/extension-mention";
 import { DOMSerializer } from "@tiptap/pm/model";
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { directed, holders } from "./auto-direction";
 
 const schema = getSchema(
   richTextExtensions.map((extension) =>
@@ -13,13 +14,15 @@ const schema = getSchema(
 
 const serializer = DOMSerializer.fromSchema(schema);
 
-const directed = ":is(p, h1, h2, h3, h4, h5, h6, li, blockquote):not(:is(li, blockquote) > *)";
+const tagsOf = (names: Set<string>) => [...names].flatMap((name) => schema.nodes[name]?.spec.parseDOM?.map((rule) => rule.tag) ?? []).join(", ");
+
+const directedBlocks = `:is(${tagsOf(directed)}):not(:is(${tagsOf(holders)}) > *)`;
 
 const textblocks = "p, h1, h2, h3, h4, h5, h6";
 
 function draw(box: HTMLElement, value: RichTextDoc) {
   box.replaceChildren(serializer.serializeFragment(schema.nodeFromJSON(value).content));
-  for (const block of box.querySelectorAll(directed)) block.setAttribute("dir", "auto");
+  for (const block of box.querySelectorAll(directedBlocks)) block.setAttribute("dir", "auto");
   for (const block of box.querySelectorAll(textblocks)) {
     if (block.lastChild === null || block.lastChild.nodeName === "BR") block.append(document.createElement("br"));
   }

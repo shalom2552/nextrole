@@ -5,6 +5,7 @@ import { Loaded } from "../../components/LoadError";
 import { RowActionButton } from "../../components/RowActions";
 import { useUpdateEntity } from "../../entities/api";
 import { dayTimeText } from "../../entities/fields/cells";
+import { listPath } from "../../entities/paths";
 import { useMinuteClock } from "../../hooks/use-minute-clock";
 import { useToday } from "../../hooks/use-today";
 import { useLeavingReminder, useReminders } from "../../notes/api";
@@ -13,7 +14,7 @@ import { type MarkableNote, useMarkDone } from "../../notes/use-mark-done";
 import { reminderIcon } from "../../notifications/look";
 import { DayMenu } from "../DayMenu";
 import { defineWidgetKind, type WidgetBodyProps } from "../kind";
-import { OpenList } from "../OpenList";
+import { OpenButton } from "../OpenButton";
 import { showOption } from "../show";
 import { WidgetList, WidgetRecordRow } from "../WidgetList";
 import { WidgetLoading } from "../WidgetLoading";
@@ -37,7 +38,7 @@ function usePushReminder() {
 }
 
 function OpenReminders({ title }: WidgetBodyProps<{ show: number }>) {
-  return <OpenList title={title} type={noteType} words={words} search={{ [segmentParam]: "reminders" }} />;
+  return <OpenButton title={title} words={words} to={listPath(noteType)} search={{ [segmentParam]: "reminders" }} where={noteType.labels.title.many} />;
 }
 
 export default defineWidgetKind({

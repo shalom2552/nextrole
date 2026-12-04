@@ -3,7 +3,7 @@ import type Mention from "@tiptap/extension-mention";
 import { Extension } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { type Editor, EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useScrollEdges } from "../scroll-edges";
 import { autoDirection } from "./auto-direction";
@@ -24,6 +24,11 @@ interface RichTextEditorProps {
   describedBy?: string;
   capped?: boolean;
   tint?: string;
+  ref?: Ref<RichTextEditorHandle>;
+}
+
+export interface RichTextEditorHandle {
+  focusEnd: () => void;
 }
 
 function contentAttributes(label: string, invalid: boolean, describedBy: string | undefined, focused: boolean): Record<string, string> {
@@ -58,7 +63,7 @@ function webExtensions(recordId: () => string | undefined) {
   );
 }
 
-export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, capped = false, tint }: RichTextEditorProps) {
+export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, capped = false, tint, ref }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const recordIdRef = useRef(recordId);
@@ -73,6 +78,8 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
     onBlur: () => setFocused(false),
     onUpdate: ({ editor }) => onChangeRef.current(editor.isEmpty ? null : editor.getJSON()),
   });
+
+  useImperativeHandle(ref, () => ({ focusEnd: () => editor.commands.focus("end", { scrollIntoView: false }) }), [editor]);
 
   useEffect(() => {
     if (!showsValue(editor, value)) editor.commands.setContent(value, { emitUpdate: false });
