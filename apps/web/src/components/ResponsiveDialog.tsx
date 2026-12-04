@@ -94,6 +94,7 @@ interface ResponsiveDialogProps {
   heading?: ReactNode;
   side?: boolean;
   wide?: boolean;
+  tall?: boolean;
   routed?: boolean;
   autoFocus?: boolean;
   titleIcon?: ReactNode;
@@ -123,6 +124,7 @@ export function ResponsiveDialog({
   heading,
   side = false,
   wide = false,
+  tall = false,
   routed = false,
   autoFocus = true,
   titleIcon,
@@ -287,7 +289,7 @@ export function ResponsiveDialog({
           />
         </TooltipProvider>
       )}
-      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : cn("min-w-0 text-dialog-title", onBack || headEnd ? "truncate" : "wrap-break-word")}>
+      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : cn("min-w-0 text-start text-dialog-title", (onBack || headEnd) && !(mobile && !dock) ? "truncate" : "wrap-break-word")}>
         {top.title}
       </ViewTitle>
       {top.heading}
@@ -300,7 +302,7 @@ export function ResponsiveDialog({
   const described = (row: ReactNode) =>
     top.description ? (
       <>
-        <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons">{row}</div>
+        <div className="flex min-h-dialog-head shrink-0 items-center justify-between gap-buttons">{row}</div>
         <SectionDescription id={descriptionId} className="-mt-card-hint text-start">
           {top.description}
         </SectionDescription>
@@ -372,8 +374,8 @@ export function ResponsiveDialog({
         )
       ) : mobile ? (
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false} autoFocus={focusFirstOnPhone}>
-          <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={escapeKeyDown} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={onCloseAutoFocus}>
-            <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-start" : "h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-start"}>
+          <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={escapeKeyDown} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus && focusFirstOnPhone ? undefined : focusDialog} onCloseAutoFocus={onCloseAutoFocus}>
+            <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-start" : "min-h-dialog-head shrink-0 justify-center border-b px-dialog-x py-dialog-foot-y text-start"}>
               {described(header)}
             </DrawerHeader>
             {content}
@@ -384,7 +386,7 @@ export function ResponsiveDialog({
           <DialogContent
             ref={contentRef}
             aria-describedby={describedBy}
-            className={cn("flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0", wide ? "sm:max-w-dialog-wide" : "sm:max-w-dialog")}
+            className={cn("flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0", wide ? "sm:max-w-dialog-wide" : "sm:max-w-dialog", tall && "h-dialog-tall")}
             onEscapeKeyDown={escapeKeyDown}
             onInteractOutside={keepForToast}
             onOpenAutoFocus={autoFocus ? undefined : focusDialog}

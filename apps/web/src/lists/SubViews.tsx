@@ -61,8 +61,8 @@ export function SubViewItem({ id, label, value, icon: Icon, faint = false, keywo
   const content = (
     <>
       {Icon && <Icon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />}
-      <span className={cn("min-w-0 flex-1 truncate", faint && "text-faint")}>{label}</span>
-      {value}
+      <span className={cn("min-w-0 truncate", value === undefined ? "flex-1" : "shrink-0", faint && "text-faint")}>{label}</span>
+      {value !== undefined && <span className="ml-auto flex min-w-0 items-center justify-end gap-option-dot-gap text-end text-muted-foreground">{value}</span>}
       <ChevronRightIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />
     </>
   );

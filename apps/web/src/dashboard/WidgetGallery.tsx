@@ -49,6 +49,7 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, kinds = widg
       title={words.edit.addWidget}
       description={full ? words.gallery.full(dashboardWidgetLimit) : words.gallery.description}
       wide
+      tall
       afterClose={afterClose}
     >
       <DialogViewBody>

@@ -227,7 +227,7 @@ test("the settings list View first, highlighted when they open, and picking the 
   fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
   const menu = await screen.findByRole("dialog", { name: kinds.settings(recruiters.name) });
   const options = await within(menu).findAllByRole("option");
-  expect(options[0]?.textContent).toBe(recruiters.name);
+  expect(options[0]?.textContent).toBe(`${words.options.view}${recruiters.name}`);
   expect(options[0]?.getAttribute("aria-selected")).toBe("true");
   fireEvent.click(within(menu).getByRole("option", { name: words.shown(5) }));
   await act(async () => {});
@@ -240,7 +240,7 @@ test("the view picker has a heading for every record type with views, its views 
 
   fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
   const menu = await screen.findByRole("dialog", { name: kinds.settings(recruiters.name) });
-  fireEvent.click(await within(menu).findByRole("option", { name: recruiters.name }));
+  fireEvent.click(await within(menu).findByRole("option", { name: `${words.options.view}${recruiters.name}` }));
 
   const list = await within(await screen.findByRole("dialog", { name: words.choose })).findByRole("listbox", { name: words.choose });
   const headings = [...list.querySelectorAll("[cmdk-group-heading]")].map((heading) => heading.textContent);
@@ -251,6 +251,20 @@ test("the view picker has a heading for every record type with views, its views 
 
   fireEvent.click(within(list).getByRole("option", { name: byKind.name }));
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { options: { id: testId(1), options: { view: byKind.id } } } }]));
+});
+
+test("a view search that matches nothing still offers a way to save a view in every type", async () => {
+  await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) }, views: [recruiters, byKind, pipeline] });
+
+  fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
+  const menu = await screen.findByRole("dialog", { name: kinds.settings(recruiters.name) });
+  fireEvent.click(await within(menu).findByRole("option", { name: `${words.options.view}${recruiters.name}` }));
+  const picker = await screen.findByRole("dialog", { name: words.choose });
+  await within(picker).findByRole("option", { name: recruiters.name });
+  fireEvent.change(within(picker).getByLabelText(words.search), { target: { value: "zzz" } });
+
+  const saves = entityTypes.filter((type) => type.capabilities.savedViews).map((type) => words.saveOne(type.labels.title.many));
+  await waitFor(() => expect(within(picker).getAllByRole("option").map((row) => row.textContent)).toEqual(saves));
 });
 
 const [recruiterKind, friendKind, mentorKind] = [testId(40), testId(41), testId(42)];

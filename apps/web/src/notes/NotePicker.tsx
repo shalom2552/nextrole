@@ -6,7 +6,7 @@ import { canAdd, pickerValues, usePickerHighlight } from "../components/picker/p
 import { cn } from "@/lib/utils";
 import { loadFailure } from "../api/query-client";
 import { inputName } from "../components/native-input";
-import { PickerChoiceItem, PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerItemLines, PickerList, PickerLoading, PickerRetry, pickerGroup, pickerNote, pickerTwoLines } from "../components/picker/PickerMenu";
+import { PickerChoiceItem, PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerItemLines, PickerLead, PickerList, PickerLoading, PickerRetry, pickerGroup, pickerNote, pickerTwoLines } from "../components/picker/PickerMenu";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import { recordQuery, useCreateEntity } from "../entities/api";
 import { useMinuteClock } from "../hooks/use-minute-clock";
@@ -64,7 +64,7 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PickerCommand shouldFilter={false} value={highlighted} onValueChange={setActive} className="flex min-h-0 flex-1 flex-col gap-picker-x">
+      <PickerCommand shouldFilter={false} value={highlighted} onValueChange={setActive} className="flex min-h-0 flex-1 flex-col">
         <PickerSearch value={search} onValueChange={setSearch} name={inputName("note-picker", "search")} label={words.search} placeholder={relationWords.searchOrCreate} />
         {failure && <PickerError error={failure} fallback={words.choicesError} />}
         <div className="flex min-h-0 flex-1 md:gap-dialog-x">
@@ -130,7 +130,7 @@ function NoteRow({ note, hex, checked, old, touch, onSelect }: NoteRowProps) {
       disabled={old}
       touch={touch}
       className={pickerTwoLines}
-      lead={<span aria-hidden className="flex size-option-dot shrink-0">{hex && <ColorDot hex={hex} className="size-option-dot" />}</span>}
+      lead={<PickerLead>{hex && <ColorDot hex={hex} className="size-option-dot" />}</PickerLead>}
       onSelect={onSelect}
     >
       <PickerItemLines
@@ -150,7 +150,7 @@ function NotePreview({ note, hex }: { note: (Pick<NoteChoice, "title" | "preview
   const now = useMinuteClock();
   const line = note ? whenOf(note, today, now) : null;
   return (
-    <div aria-hidden data-slot="note-picker-preview" className="flex min-h-0 min-w-0 flex-1 flex-col gap-rows overflow-hidden rounded-card bg-surface-2 p-card">
+    <div aria-hidden data-slot="note-picker-preview" className="mt-picker-x flex min-h-0 min-w-0 flex-1 flex-col gap-rows overflow-hidden rounded-card bg-surface-2 p-card">
       {note && (
         <>
           <p dir="auto" className="line-clamp-2 text-section-title wrap-break-word">

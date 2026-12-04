@@ -247,7 +247,11 @@ test("two Widgets on one Note are told apart by a number", async () => {
   expect(screen.getByRole("region", { name: "Salary research" })).toBeDefined();
 });
 
-test("the Widget takes its tint from its Note's color, and the gear holds Choose a Note and the Note's Color", async () => {
+const noteRow = (menu: HTMLElement, title: string) => within(menu).getByRole("option", { name: new RegExp(`^${noteType.labels.title.one}${title}`) });
+
+const colorRow = (menu: HTMLElement, name: string) => within(menu).getByRole("option", { name: new RegExp(`^${copy.records.notes.color}.*${name}`) });
+
+test("the Widget takes its tint from its Note's color, and the gear holds the Note row with its title and the Color row with its color", async () => {
   const colored = note(4, { title: "Interview prep", color: red.id });
   await openDashboard([sticky(1, { note: colored.id, color: blue.id }), sticky(2, { note: salary.id, color: blue.id })], [salary, weekly, empty, colored]);
 
@@ -256,14 +260,14 @@ test("the Widget takes its tint from its Note's color, and the gear holds Choose
   expect(screen.getByRole("region", { name: "Salary research" }).hasAttribute("data-tint")).toBe(false);
 
   const menu = await openGear("Interview prep");
-  expect(within(menu).getByRole("button", { name: words.choose })).toBeDefined();
-  expect(within(menu).getByRole("button", { name: new RegExp(`${copy.records.notes.color}.*${red.name}`) })).toBeDefined();
+  expect(noteRow(menu, "Interview prep")).toBeDefined();
+  expect(colorRow(menu, red.name)).toBeDefined();
 });
 
 test("Color in the gear opens the swatches and a pick is one write of the Note's own color; the Widget stores none", async () => {
   const api = await openDashboard([sticky(1, { note: salary.id })]);
   const menu = await openGear("Salary research");
-  fireEvent.click(within(menu).getByRole("button", { name: new RegExp(`${copy.records.notes.color}.*${copy.optionLists.colors.none}`) }));
+  fireEvent.click(colorRow(menu, copy.optionLists.colors.none));
   fireEvent.click(await within(menu).findByRole("radio", { name: red.name }));
 
   await waitFor(() => expect(noteWrites(api)).toEqual([{ method: "PATCH", url: `/api/entities/notes/${salary.id}`, body: { color: red.id } }]));
@@ -271,23 +275,23 @@ test("Color in the gear opens the swatches and a pick is one write of the Note's
   expect(api.writes.filter((write) => write.url.startsWith("/api/dashboard"))).toEqual([]);
 });
 
-test("Back from the Color view puts the focus back on the Color row that opened it", async () => {
+test("Back from the Color view puts the focus back on the list, with the Color row that opened it highlighted", async () => {
   await openDashboard([sticky(1, { note: salary.id })]);
   const menu = await openGear("Salary research");
-  const colorRow = () => within(menu).getByRole("button", { name: new RegExp(`${copy.records.notes.color}.*${copy.optionLists.colors.none}`) });
-  fireEvent.click(colorRow());
+  fireEvent.click(colorRow(menu, copy.optionLists.colors.none));
   await within(menu).findByRole("radiogroup");
 
   fireEvent.click(within(menu).getByRole("button", { name: copy.common.back }));
 
-  await waitFor(() => expect(document.activeElement).toBe(colorRow()));
+  await waitFor(() => expect(document.activeElement).toBe(within(menu).getByRole("listbox")));
+  expect(colorRow(menu, copy.optionLists.colors.none).getAttribute("aria-selected")).toBe("true");
 });
 
 test("with no Note chosen the gear offers no Color", async () => {
   await openDashboard([sticky(1, { note: null })]);
   const menu = await openGear(words.title);
-  expect(within(menu).getByRole("button", { name: words.choose })).toBeDefined();
-  expect(within(menu).queryByRole("button", { name: new RegExp(copy.records.notes.color) })).toBeNull();
+  expect(noteRow(menu, copy.common.none)).toBeDefined();
+  expect(within(menu).queryByRole("option", { name: new RegExp(copy.records.notes.color) })).toBeNull();
 });
 
 test("Choose a Note shows a Note's color as a dot before its title", async () => {
@@ -305,7 +309,7 @@ const rowsIn = (dialog: HTMLElement) => within(dialog).getAllByRole("option").ma
 
 async function chooseFromGear(name: string) {
   const menu = await openGear(name);
-  fireEvent.click(within(menu).getByRole("button", { name: words.choose }));
+  fireEvent.click(noteRow(menu, name));
   return screen.findByRole("dialog", { name: words.choose });
 }
 

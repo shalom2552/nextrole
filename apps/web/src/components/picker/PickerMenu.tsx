@@ -18,7 +18,7 @@ export const pickerTwoLines = "max-md:min-h-linked-row-min";
 
 export function PickerItemName({ name }: { name: string }) {
   return (
-    <span className="min-w-0 truncate normal-nums max-md:whitespace-normal max-md:wrap-break-word" title={name}>
+    <span className="min-w-0 max-w-full truncate normal-nums max-md:whitespace-normal max-md:wrap-break-word" title={name}>
       {name}
     </span>
   );
@@ -29,6 +29,14 @@ export function PickerItemLines({ name, detail, stacked = false }: { name: strin
     <span className={cn("flex min-w-0 flex-1", stacked ? "flex-col items-start" : "items-center gap-icon-label max-md:flex-col max-md:items-start max-md:gap-0")}>
       <PickerItemName name={name} />
       <span className={cn("min-w-0 max-w-full truncate text-muted-foreground", stacked ? "w-full text-caption" : "flex-1 max-md:text-caption")}>{detail}</span>
+    </span>
+  );
+}
+
+export function PickerLead({ children }: { children?: ReactNode }) {
+  return (
+    <span aria-hidden className="flex size-icon shrink-0 items-center justify-center">
+      {children}
     </span>
   );
 }
@@ -89,14 +97,33 @@ function useActiveDescendant(root: RefObject<HTMLDivElement | null>, value: stri
   });
 }
 
-export function PickerCommand({ className, ...props }: ComponentProps<typeof Command>) {
+function useShownHighlight(root: RefObject<HTMLDivElement | null>, value: string | undefined, picked: RefObject<string | undefined>) {
+  useLayoutEffect(() => {
+    if (value === undefined || value === picked.current) return;
+    picked.current = value;
+    const row = [...(root.current?.querySelectorAll("[cmdk-item]") ?? [])].find((item) => item.getAttribute("data-value") === value);
+    row?.scrollIntoView({ block: "nearest" });
+  }, [root, value, picked]);
+}
+
+export function PickerCommand({ className, onValueChange, ...props }: ComponentProps<typeof Command>) {
   const [shown, setShown] = useState(false);
   const searchBox = useMemo(() => ({ shown, setShown }), [shown]);
   const root = useRef<HTMLDivElement>(null);
+  const picked = useRef<string | undefined>(undefined);
   useActiveDescendant(root, props.value);
+  useShownHighlight(root, props.value, picked);
   return (
     <SearchBox.Provider value={searchBox}>
-      <Command ref={root} className={cn("min-h-0 overflow-visible rounded-none! bg-transparent p-0", className)} {...props} />
+      <Command
+        ref={root}
+        className={cn("min-h-0 overflow-visible rounded-none! bg-transparent p-0", className)}
+        onValueChange={(value) => {
+          picked.current = value;
+          onValueChange?.(value);
+        }}
+        {...props}
+      />
     </SearchBox.Provider>
   );
 }

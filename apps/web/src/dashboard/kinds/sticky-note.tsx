@@ -1,6 +1,6 @@
 import { copy, type EntityRecord, type FieldDefinition, isArchived, noteType, readNoteColor, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRightIcon, PaletteIcon, StickyNoteIcon } from "lucide-react";
+import { ArrowUpRightIcon, StickyNoteIcon } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { isComposing, LineInput } from "../../components/LineInput";
 import { Loaded } from "../../components/LoadError";
 import { SkeletonLines } from "../../components/SkeletonLines";
 import { inputName, nativeInput } from "../../components/native-input";
-import { PickerAction } from "../../components/picker/PickerMenu";
+import { PickerCommand, PickerItemName, PickerList } from "../../components/picker/PickerMenu";
 import { useRowWrite } from "../../components/RowActions";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
 import { recordQuery } from "../../entities/api";
@@ -40,6 +40,8 @@ const words = copy.dashboard.kinds.stickyNote;
 const colorWords = copy.optionLists.colors;
 
 const colorView = "color";
+
+const noteRow = "note";
 
 const titleField = titleFieldOf(noteType) as FieldDefinition;
 
@@ -199,36 +201,40 @@ function OpenNote({ title, options: { note } }: WidgetBodyProps<NoteOptions>) {
   return <IconButton label={words.open(title)} tooltip={words.openIn(noteType.labels.title.many)} icon={ArrowUpRightIcon} to={recordPath(noteType, query.data.id)} />;
 }
 
-function NoteMenu({ options: { note }, touch, close, openMenu }: WidgetMenuProps<NoteOptions>) {
-  const record = useShownNote(note)?.data;
-  const choose = (
-    <PickerAction
-      label={words.choose}
-      icon={StickyNoteIcon}
-      touch={touch}
-      onSelect={() => {
-        close();
-        openMenu("note");
-      }}
-    />
-  );
-  if (!record) return choose;
+function NoteMenu({ title, options: { note }, touch, close, openMenu }: WidgetMenuProps<NoteOptions>) {
+  const shown = useShownNote(note);
+  const record = shown?.data;
+  const chosen = record ? <PickerItemName name={String(record.values[titleField.key] ?? "")} /> : shown === null ? <span className="text-faint">{copy.common.none}</span> : undefined;
   return (
     <SubViews<typeof colorView>
       touch={touch}
+      returnTo="[cmdk-list]"
       list={(openView) => (
-        <div className="flex flex-col">
-          {choose}
-          <NoteColorItem record={record} touch={touch} onOpen={() => openView(colorView)} />
-        </div>
+        <PickerCommand>
+          <PickerList label={copy.dashboard.settings(title)} touch={touch}>
+            <SubViewItem
+              id={noteRow}
+              label={noteType.labels.title.one}
+              value={chosen}
+              touch={touch}
+              onOpen={() => {
+                close();
+                openMenu("note");
+              }}
+            />
+            {record && <NoteColorItem record={record} touch={touch} onOpen={() => openView(colorView)} />}
+          </PickerList>
+        </PickerCommand>
       )}
     >
-      {(_, back) => (
-        <>
-          <SubViewHeader title={colorWords.choose} onBack={back} />
-          <NoteColorSwatches record={record} touch={touch} onPicked={close} />
-        </>
-      )}
+      {(_, back) =>
+        record && (
+          <>
+            <SubViewHeader title={colorWords.choose} onBack={back} />
+            <NoteColorSwatches record={record} touch={touch} onPicked={close} />
+          </>
+        )
+      }
     </SubViews>
   );
 }
@@ -240,14 +246,12 @@ function NoteColorItem({ record, touch, onOpen }: { record: EntityRecord; touch:
   return (
     <SubViewItem
       id={colorView}
-      button
-      icon={PaletteIcon}
       label={copy.records.notes.color}
       value={
-        <span className="flex min-w-0 items-center gap-option-dot-gap text-muted-foreground">
+        <>
           {current ? <ColorDot hex={current.color} className="size-option-dot" /> : <NoColorMark className="size-option-dot" />}
-          <span className="min-w-0 truncate">{current?.name ?? colorWords.none}</span>
-        </span>
+          <PickerItemName name={current?.name ?? colorWords.none} />
+        </>
       }
       touch={touch}
       onOpen={onOpen}

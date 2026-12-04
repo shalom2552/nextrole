@@ -111,7 +111,7 @@ function PickerDialog({ widgetId, name, option, value, save, open, onOpenChange 
   }
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={option.title} wide afterClose={afterClose}>
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={option.title} wide tall afterClose={afterClose}>
       <WidgetPicker
         name={name}
         option={option}

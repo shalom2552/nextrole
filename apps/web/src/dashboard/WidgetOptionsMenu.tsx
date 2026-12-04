@@ -2,12 +2,12 @@ import { copy } from "@nextrole/shared";
 import { SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CommandGroup } from "@/components/ui/command";
-import { cn } from "@/lib/utils";
 import { IconButton } from "../components/IconButton";
-import { PickerChoiceItem, PickerCommand, PickerList, pickerGroup } from "../components/picker/PickerMenu";
+import { PickerChoiceItem, PickerCommand, PickerItemName, PickerList, pickerGroup } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { isPickOption, isQueryOption, type WidgetBodyProps, type WidgetOption, type WidgetOptionValues, type WidgetPickOption, type WidgetQueryOption } from "./kind";
 import type { ShownWidget } from "./kinds";
+import { SubViewItem } from "../lists/SubViews";
 
 interface WidgetOptionsMenuProps {
   shown: ShownWidget;
@@ -79,19 +79,15 @@ function QueryItem({ name, option, value, touch, onOpen }: QueryItemProps) {
   const query = option.useChoices();
   const chosen = query.data?.flatMap((group) => group.choices).find((choice) => choice.value === value);
   const ChoiceIcon = chosen?.icon;
-  return (
-    <CommandGroup heading={option.label} className={pickerGroup}>
-      <PickerChoiceItem
-        value={queryValue(name)}
-        keywords={[option.label]}
-        lead={ChoiceIcon && <ChoiceIcon aria-hidden className="size-icon opacity-menu-icon" />}
-        touch={touch}
-        onSelect={onOpen}
-      >
-        <span className={cn("min-w-0 flex-1 truncate", !chosen && "text-faint")}>{chosen?.label ?? option.title}</span>
-      </PickerChoiceItem>
-    </CommandGroup>
+  const shown = chosen ? (
+    <>
+      {ChoiceIcon && <ChoiceIcon aria-hidden className="size-icon shrink-0 opacity-menu-icon" />}
+      <PickerItemName name={chosen.label} />
+    </>
+  ) : (
+    query.data && <span className="text-faint">{copy.common.none}</span>
   );
+  return <SubViewItem id={queryValue(name)} label={option.label} keywords={[option.label]} value={shown || undefined} touch={touch} onOpen={onOpen} />;
 }
 
 interface PickListsProps {
