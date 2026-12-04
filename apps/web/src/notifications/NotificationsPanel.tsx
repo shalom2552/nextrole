@@ -87,7 +87,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
     keys,
     sizes: learnedSizes,
     sizeKey: (index) => `${touch}:${shown[index]?.kind === "digest"}`,
-    firstGuess: () => (touch ? firstGuess.stacked : firstGuess.row),
+    firstGuess: () => (touch ? firstGuess.touch : firstGuess.pointer),
   });
   const virtualizer = useVirtualizer({ ...options, getScrollElement: (): Element | null => rowsRef.current?.parentElement ?? null });
   const { drawn, before, after } = spacers(virtualizer);
@@ -235,7 +235,7 @@ const listBleed = cn(bleedVar, "-mx-(--bleed) -mt-menu-pad");
 
 const learnedSizes = new Map<string, number>();
 
-const firstGuess = { row: 82, stacked: 89 };
+const firstGuess = { pointer: 96, touch: 95 };
 
 const loadingRows = ["first", "second", "third", "fourth", "fifth", "sixth"];
 
@@ -243,15 +243,11 @@ function Loading({ touch, rows = loadingRows }: { touch: boolean; rows?: readonl
   return (
     <div role="status" aria-label={copy.common.loadingLabel} className={cn("flex flex-col", listBleed, !touch && "min-h-0 overflow-hidden", !touch && rows === loadingRows && "grow basis-0")}>
       {rows.map((row) => (
-        <div
-          key={row}
-          className={cn(
-            "grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-option-columns border-b last:border-b-0 px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-inbox-row-y",
-            touch && "min-h-inbox-row-stacked content-center",
-          )}
-        >
-          <Skeleton className="size-avatar rounded-full" />
-          <SkeletonLines captions={2} />
+        <div key={row} className="flex shrink-0 flex-col gap-y-chips border-b px-[calc(var(--bleed)+var(--spacing-picker-item-x))] py-inbox-row-y last:border-b-0">
+          <SkeletonLines />
+          <div className="flex h-control-sm items-center">
+            <Skeleton className="h-inbox-skeleton-detail w-loading-short" />
+          </div>
         </div>
       ))}
     </div>

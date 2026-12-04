@@ -210,7 +210,8 @@ test("a planned Interaction shows before it starts, then asks whether it happene
   const meetingName = copy.records.interactions.name("meeting", "outgoing", ["Lena Hartmann"]);
   expect(await within(panel).findByText(callName)).toBeDefined();
   expect(within(rowOf(panel, callName)).getByRole("button", { name: words.dismiss })).toBeDefined();
-  expect(within(rowOf(panel, words.planned.happened(meetingName))).getByRole("button", { name: words.itHappened })).toBeDefined();
+  const happened = within(rowOf(panel, words.planned.happened(meetingName)));
+  expect(happened.getAllByRole("button").map(controlName)).toEqual([words.itHappened]);
   fireEvent.click(within(panel).getByRole("link", { name: named(words.planned.happened(meetingName)) }));
 
   expect(await screen.findByRole("heading", { level: 1, name: meetingName })).toBeDefined();
@@ -235,7 +236,7 @@ test("a Note's reminder shows when due with the Note's title and how overdue it 
   expect(await screen.findByRole("heading", { level: 1, name: "Update CV" })).toBeDefined();
 });
 
-test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a repeating one moves to its next date, each row leaves, and focus goes to the next row's Done", async () => {
+test("a due Note's row has Done beside Dismiss and no read toggle: a one-time one is marked done, a repeating one moves to its next date, each row leaves, and focus goes to the next row's Done", async () => {
   const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, state: "open", ...values });
   const dueAt = new Date(Date.now() - 2 * dayMs).toISOString();
   const cv = note(20, "Update CV", { reminder: { at: dueAt, timed: false } });
@@ -245,6 +246,7 @@ test("a due Note's row has Done beside Dismiss: a one-time one is marked done, a
   const done = copy.records.notes.markDone;
 
   expect(within(rowOf(panel, "Update CV")).getByRole("button", { name: words.dismiss })).toBeDefined();
+  expect(within(rowOf(panel, "Update CV")).queryByRole("button", { name: words.markRead })).toBeNull();
   const first = within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") });
   act(() => first.focus());
   fireEvent.click(first);
@@ -280,19 +282,7 @@ test("a failed Done on a Note's row shows one error, and the row and the focus o
   expect(document.activeElement).toBe(within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") }));
 });
 
-test("a Note's row toggles read and unread like any other", async () => {
-  const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, state: "open", ...values });
-  serveRecords({ notes: [note(20, "Update CV", { reminder: { at: new Date(Date.now() - 2 * dayMs).toISOString(), timed: false } })] });
-  const panel = await openInboxOnContacts(1);
-
-  fireEvent.click(within(rowOf(panel, "Update CV")).getByRole("button", { name: words.markRead }));
-  expect(await within(rowOf(panel, "Update CV")).findByRole("button", { name: words.markUnread })).toBeDefined();
-  expect(stateWrites().at(-1)).toMatchObject({ items: [{ key: expect.stringContaining("reminderDue:") }], read: true });
-
-  fireEvent.click(within(rowOf(panel, "Update CV")).getByRole("button", { name: words.markUnread }));
-  expect(await within(rowOf(panel, "Update CV")).findByRole("button", { name: words.markRead })).toBeDefined();
-  expect(stateWrites().at(-1)).toMatchObject({ read: false });
-});
+const controlName = (control: Element) => (control.tagName === "A" ? "A" : (control.getAttribute("aria-label") ?? control.textContent));
 
 const rowOf = (panel: HTMLElement, title: string) => within(panel).getByText(title).closest('[data-slot="notification-row"]') as HTMLElement;
 
@@ -306,7 +296,7 @@ test("a row's check marks it read and then unread again, and the bell and tabs f
   const lena = words.followUpDue.title("Lena Hartmann");
   await within(panel).findByText(lena);
 
-  expect(rowOf(panel, lena).querySelector('[aria-hidden="true"] > [data-slot="notification-dot"]')).not.toBeNull();
+  expect(rowOf(panel, lena).querySelector('[data-slot="notification-dot"][aria-hidden="true"]')).not.toBeNull();
   expect(within(rowOf(panel, lena)).getByText(words.unread)).toBeDefined();
 
   fireEvent.click(within(rowOf(panel, lena)).getByRole("button", { name: words.markRead }));
@@ -431,7 +421,7 @@ test("Tab goes from a row's link to Dismiss and its read toggle, then on to the 
   await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
 
   const list = panel.querySelector("ul") as HTMLElement;
-  const order = [...list.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].map((control) => control.getAttribute("aria-label") ?? control.tagName);
+  const order = [...list.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].map(controlName);
   expect(order).toEqual(["A", words.dismiss, words.markRead, "A", words.dismiss, words.markRead]);
   expect(list.querySelector("a button, a a")).toBeNull();
 });
@@ -554,12 +544,12 @@ test("a status by the bell says the unread count when a Notification arrives, no
   await waitFor(() => expect(said()).toBe(words.named(2)));
 });
 
-test("the digest opens the Dashboard, closes the inbox and marks it read, and shows no kind line on desktop where its detail may take two lines", async () => {
+test("the digest opens the Dashboard, closes the inbox and marks it read, and its detail may take two lines", async () => {
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] }, { notifyDigest: true, digestTime: "00:00" });
   const panel = await openInboxOnContacts(2);
   const digest = await within(panel).findByRole("link", { name: named(words.digest.title) });
   expect(digest.getAttribute("href")).toBe("/");
-  expect(digest.querySelector('[data-slot="notification-kind"]')).toBeNull();
+  expect(digest.querySelector('[data-slot="notification-kind"]')?.textContent).toBe(words.digest.kind);
   expect(digest.querySelector('[data-slot="notification-detail"]')?.classList.contains("line-clamp-2")).toBe(true);
 
   fireEvent.click(digest);
@@ -570,28 +560,26 @@ test("the digest opens the Dashboard, closes the inbox and marks it read, and sh
   expect(await screen.findByRole("button", { name: words.named(1) })).toBeDefined();
 });
 
-const actionOrder = (row: HTMLElement) => within(row).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+const actionOrder = (row: HTMLElement) => within(row).getAllByRole("button").map(controlName);
 
-test("on desktop a row's actions stand in one column, Dismiss over its read toggle, and the row is not laid out stacked", async () => {
+test("on desktop a row shows Dismiss, then its read toggle, each described by the row's title", async () => {
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
   const panel = await openInboxOnContacts(1);
   const lena = words.followUpDue.title("Lena Hartmann");
   await within(panel).findByText(lena);
 
-  expect(rowOf(panel, lena).hasAttribute("data-stacked")).toBe(false);
   expect(actionOrder(rowOf(panel, lena))).toEqual([words.dismiss, words.markRead]);
   const title = within(rowOf(panel, lena)).getByText(lena);
   for (const action of within(rowOf(panel, lena)).getAllByRole("button")) expect(action.getAttribute("aria-describedby")).toBe(title.id);
 });
 
-test("on a phone a row is laid out stacked with Dismiss over its read toggle, and a digest's wrapped detail is clamped to the row and opens the Dashboard", async () => {
+test("on a phone a row shows Dismiss, then its read toggle, and a digest's wrapped detail is clamped to the row and opens the Dashboard", async () => {
   serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] }, { notifyDigest: true, digestTime: "00:00" });
   window.innerWidth = 360;
   const sheet = await openInboxOnContacts(2);
   const lena = words.followUpDue.title("Lena Hartmann");
   await within(sheet).findByText(lena);
 
-  expect(rowOf(sheet, lena).hasAttribute("data-stacked")).toBe(true);
   expect(actionOrder(rowOf(sheet, lena))).toEqual([words.dismiss, words.markRead]);
   expect(rowOf(sheet, words.digest.title).querySelector('[data-slot="notification-detail"]')?.classList.contains("line-clamp-2")).toBe(true);
   expect(rowOf(sheet, words.digest.title).querySelector('[data-slot="notification-kind"]')?.textContent).toBe(words.digest.kind);
@@ -601,6 +589,82 @@ test("on a phone a row is laid out stacked with Dismiss over its read toggle, an
 
   expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard })).toBeDefined();
   await waitFor(() => expect(screen.queryByRole("dialog", { name: words.title })).toBeNull());
+});
+
+const drag = (row: HTMLElement, from: Element, moves: [number, number][]) => {
+  Object.defineProperty(row, "offsetWidth", { configurable: true, value: 360 });
+  const at = ([x, y]: [number, number]) => ({ pointerId: 1, isPrimary: true, clientX: 200 + x, clientY: 40 + y });
+  fireEvent.pointerDown(from, at([0, 0]));
+  for (const move of moves) fireEvent.pointerMove(from, at(move));
+  fireEvent.pointerUp(from, at(moves.at(-1) ?? [0, 0]));
+};
+
+const swipe = (row: HTMLElement, by: number) => {
+  const press = row.firstElementChild as HTMLElement;
+  drag(row, press, [
+    [by / 2, 1],
+    [by, 1],
+  ]);
+  fireEvent.click(press);
+};
+
+test("on a phone a row swiped right is marked read and stays open, and one swiped left is dismissed with Undo", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  window.innerWidth = 360;
+  const sheet = await openInboxOnContacts(1);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(sheet).findByText(lena);
+
+  swipe(rowOf(sheet, lena), 300);
+  expect(await within(rowOf(sheet, lena)).findByRole("button", { name: words.markUnread })).toBeDefined();
+  expect(screen.getByRole("dialog", { name: words.title })).toBeDefined();
+  expect(stateWrites().at(-1)).toMatchObject({ read: true });
+
+  swipe(rowOf(sheet, lena), -300);
+  await waitFor(() => expect(stateWrites().at(-1)).toMatchObject({ dismissed: true }));
+  expect(await screen.findByText(words.dismissed)).toBeDefined();
+});
+
+test("on a phone a short swipe, a vertical drag and a drag from a row's buttons do nothing, and a passed planned row has nothing to swipe left to", async () => {
+  const lena = contact(1, "Lena Hartmann");
+  const passed = interaction(11, { occurredAt: new Date(Date.now() - hourMs).toISOString(), contacts: [lena.id], kind: "meeting" }, new Date(Date.now() - 2 * dayMs).toISOString());
+  serveRecords({ contacts: [lena, dueContact(2, "Mara Lind")], interactions: [passed] });
+  window.innerWidth = 360;
+  const sheet = await openInboxOnContacts(2);
+  const mara = words.followUpDue.title("Mara Lind");
+  await within(sheet).findByText(mara);
+  const row = rowOf(sheet, mara);
+
+  swipe(row, 60);
+  drag(row, row.firstElementChild as HTMLElement, [
+    [8, 30],
+    [300, 30],
+  ]);
+  drag(row, within(row).getByRole("button", { name: words.dismiss }), [
+    [-150, 0],
+    [-300, 0],
+  ]);
+  swipe(rowOf(sheet, words.planned.happened(copy.records.interactions.name("meeting", "outgoing", ["Lena Hartmann"]))), -300);
+  await act(async () => {});
+
+  expect(stateWrites()).toEqual([]);
+  expect(screen.getByRole("dialog", { name: words.title })).toBeDefined();
+});
+
+test("on desktop a row does not swipe", async () => {
+  serveRecords({ contacts: [dueContact(1, "Lena Hartmann")] });
+  const panel = await openInboxOnContacts(1);
+  const lena = words.followUpDue.title("Lena Hartmann");
+  await within(panel).findByText(lena);
+
+  drag(rowOf(panel, lena), rowOf(panel, lena).firstElementChild as HTMLElement, [
+    [150, 1],
+    [300, 1],
+  ]);
+  await act(async () => {});
+
+  expect(stateWrites()).toEqual([]);
+  expect(rowOf(panel, lena).querySelector('[data-slot="notification-swipe"]')).toBeNull();
 });
 
 test("the popover keeps the tallest height it reached while open", async () => {

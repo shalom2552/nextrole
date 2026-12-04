@@ -256,6 +256,7 @@ export const app = {
     markRead: "Mark as Read",
     markUnread: "Mark as Unread",
     dismiss: "Dismiss",
+    done: "Done",
     markAllRead: "Mark All Read",
     dismissAll: "Dismiss All",
     dismissed: "Notification dismissed",
