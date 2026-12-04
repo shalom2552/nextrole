@@ -7,13 +7,18 @@ import StarterKit from "@tiptap/starter-kit";
 import { fail, isRecord, ok, type ParseResult, storableText } from "../parse.js";
 import { linkableTypeOf } from "../registry.js";
 
+const storedMention = Mention.extend({
+  addAttributes() {
+    return { ...this.parent?.(), type: { default: null } };
+  },
+});
+
 export const richTextExtensions = [
   StarterKit,
-  Mention.extend({
+  storedMention.extend({
     addAttributes() {
       return {
         ...this.parent?.(),
-        type: { default: null },
         gone: {
           default: false,
           parseHTML: (element) => element.hasAttribute("data-gone"),
@@ -24,7 +29,7 @@ export const richTextExtensions = [
   }),
 ];
 
-const schema = getSchema(richTextExtensions);
+const schema = getSchema([StarterKit, storedMention]);
 const textSerializers = getTextSerializersFromSchema(schema);
 
 export type RichTextDoc = JSONContent;
@@ -140,21 +145,24 @@ export function richTextExcerpt(input: RichTextDoc, chars: number, blocks: numbe
 }
 
 export function withMentionLabels(doc: RichTextDoc, labelOf: (id: string) => string | undefined): RichTextDoc {
-  const mention = doc.type === "mention" && typeof doc.attrs?.id === "string";
-  const label = mention ? labelOf(doc.attrs?.id) : undefined;
-  return {
-    ...doc,
-    ...(mention && { attrs: { ...doc.attrs, ...(label === undefined ? { gone: true } : { label, gone: false }) } }),
-    ...(doc.content && { content: doc.content.map((child) => withMentionLabels(child, labelOf)) }),
-  };
+  if (doc.type === "mention" && typeof doc.attrs?.id === "string") {
+    const label = labelOf(doc.attrs.id);
+    const { gone, ...attrs } = doc.attrs;
+    if (label === undefined) return gone === true ? doc : { ...doc, attrs: { ...attrs, gone: true } };
+    return label === attrs.label && gone === undefined ? doc : { ...doc, attrs: { ...attrs, label } };
+  }
+  if (!doc.content) return doc;
+  const content = doc.content.map((child) => withMentionLabels(child, labelOf));
+  return content.every((child, index) => child === doc.content?.[index]) ? doc : { ...doc, content };
 }
 
 export function mentionTargets(doc: RichTextDoc): { type: string; id: string }[] {
   const targets = new Map<string, { type: string; id: string }>();
-  schema.nodeFromJSON(doc).descendants((node) => {
-    if (node.type.name === "mention" && !targets.has(node.attrs.id)) {
-      targets.set(node.attrs.id, { type: node.attrs.type, id: node.attrs.id });
-    }
-  });
+  const walk = (node: RichTextDoc) => {
+    const id = node.attrs?.id;
+    if (node.type === "mention" && typeof id === "string" && !targets.has(id)) targets.set(id, { type: node.attrs?.type, id });
+    node.content?.forEach(walk);
+  };
+  walk(doc);
   return [...targets.values()];
 }

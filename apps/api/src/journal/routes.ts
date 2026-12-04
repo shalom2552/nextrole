@@ -6,6 +6,7 @@ const statusByReason = { not_found: 404, already_undone: 409, conflict: 409 } as
 
 function answer(result: UndoResult, done: "undone" | "redone" = "undone") {
   if (result.ok) return { [done]: result.change };
+  if (result.reason === "nothing") return { nothing: result.message };
   throw new Refusal(statusByReason[result.reason], result.message);
 }
 

@@ -21,7 +21,7 @@ function fakeApi() {
   const patches: unknown[] = [];
 
   function undo(change: Change | undefined) {
-    if (!change) return Response.json({ message: copy.changes.undo.nothingToUndoError }, { status: 404 });
+    if (!change) return Response.json({ nothing: copy.changes.undo.nothingToUndoError });
     journal.splice(journal.indexOf(change), 1);
     undone.push({ ...change, after: String(state.accentColor) });
     state.accentColor = change.before;
@@ -30,7 +30,7 @@ function fakeApi() {
 
   function redo() {
     const change = undone.pop();
-    if (!change) return Response.json({ message: copy.changes.undo.nothingToRedoError }, { status: 404 });
+    if (!change) return Response.json({ nothing: copy.changes.undo.nothingToRedoError });
     journal.push(change);
     state.accentColor = change.after;
     return Response.json({ redone: { id: change.id, label: change.label } });

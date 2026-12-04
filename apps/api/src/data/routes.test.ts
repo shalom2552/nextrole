@@ -108,7 +108,7 @@ async function pagesAnswer(app: TestApp) {
     expect(response.statusCode, `${url}: ${response.body}`).toBe(200);
   }
   const undo = await app.app.inject({ method: "POST", url: "/api/changes/undo-latest", payload: {} });
-  expect(undo.json().message).toBe(copy.changes.undo.nothingToUndoError);
+  expect(undo.json().nothing).toBe(copy.changes.undo.nothingToUndoError);
 }
 
 test("an export imported into another install gives the same tables and records, over colliding starter options", async () => {

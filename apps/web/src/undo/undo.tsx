@@ -17,7 +17,7 @@ function undoPath(target: UndoTarget): string {
   return target.kind === "latest" ? "/api/changes/undo-latest" : `/api/changes/${target.id}/undo`;
 }
 
-type Moved = { undone: ChangeSummary } | { redone: ChangeSummary };
+type Moved = { undone: ChangeSummary } | { redone: ChangeSummary } | { nothing: string };
 
 const undoToastDuration = 6500;
 const toastDuration = 2800;
@@ -128,6 +128,10 @@ function useUndo() {
     mutationFn: (target: Move & { refocus?: Element | null }) =>
       apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
     onSuccess: async (moved, { refocus }) => {
+      if ("nothing" in moved) {
+        showToast(moved.nothing, { plain: true });
+        return;
+      }
       showToast("undone" in moved ? moveLabel.undone : moveLabel.redone, { plain: true, note: "undone" in moved ? moved.undone.label : moved.redone.label });
       await refetchEverything(queryClient);
       refocusIfLost(refocus);
@@ -136,8 +140,7 @@ function useUndo() {
       if (!isRefusal(error)) {
         return showErrorToast(error, target.kind === "redo" ? copy.app.undo.redoError : copy.app.undo.error);
       }
-      if (target.kind !== "change" && error.status === 404) showToast(error.message, { plain: true });
-      else showMessageToast(error.message);
+      showMessageToast(error.message);
     },
   });
 }

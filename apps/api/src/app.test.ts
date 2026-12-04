@@ -109,18 +109,18 @@ const undoLatest = (headers: Record<string, string>) => testApp.app.inject({ met
 test("same-origin writes and writes with no fetch metadata reach the route", async () => {
   const allowed: Record<string, string>[] = [{}, { "sec-fetch-site": "same-origin" }, { "sec-fetch-site": "none" }];
   for (const headers of allowed) {
-    expect((await undoLatest(headers)).statusCode).toBe(404);
+    expect((await undoLatest(headers)).statusCode).toBe(200);
   }
 });
 
 test("with no fetch metadata, a write whose Origin is the app's own host reaches the route", async () => {
   const response = await undoLatest({ host: "nextrole.example", origin: "https://nextrole.example" });
 
-  expect(response.statusCode).toBe(404);
+  expect(response.statusCode).toBe(200);
 });
 
 test("with no fetch metadata, the port is part of the origin: the app's own passes, another app on the host is refused", async () => {
-  expect((await undoLatest({ host: "127.0.0.1:5173", origin: "http://127.0.0.1:5173" })).statusCode).toBe(404);
+  expect((await undoLatest({ host: "127.0.0.1:5173", origin: "http://127.0.0.1:5173" })).statusCode).toBe(200);
   expect((await undoLatest({ host: "127.0.0.1:5173", origin: "http://127.0.0.1:8080" })).statusCode).toBe(403);
 });
 

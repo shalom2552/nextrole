@@ -93,6 +93,14 @@ test("a mention reads as @ and its label in plain text", () => {
   expect(result.ok && result.value?.text).toBe("Call @Dana Levi soon.");
 });
 
+test("a mention's gone mark is a fact of the read and is never stored", () => {
+  const gone = { type: "mention", attrs: { type: "contacts", id: "c1", label: "Dana", gone: true } };
+
+  const result = parseRichText("Notes", { type: "doc", content: [paragraph(gone)] });
+
+  expect(result.ok && result.value?.doc.content?.[0]?.content?.[0]?.attrs).not.toHaveProperty("gone");
+});
+
 test("a mention may name a Note, as any linkable record; an Interaction is not linkable", () => {
   const ok = parseRichText("Notes", { type: "doc", content: [paragraph(mention("notes", "n1", "Prep questions"))] });
   expect(ok.ok && ok.value?.text).toBe("@Prep questions");

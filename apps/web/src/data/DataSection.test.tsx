@@ -32,7 +32,7 @@ function fakeApi(summary: DataSummary, wipe: Wipe) {
       if (answer.ok) settings.accentColor = "blue";
       return answer;
     }
-    if (method === "POST" && url === "/api/changes/undo-latest") return Response.json({ message: copy.changes.undo.nothingToUndoError }, { status: 404 });
+    if (method === "POST" && url === "/api/changes/undo-latest") return Response.json({ nothing: copy.changes.undo.nothingToUndoError });
     return Response.json({ message: "not found" }, { status: 404 });
   });
   return { fetch, requests, sent: (url: string) => requests.filter((request) => request.method === "POST" && request.url === url) };

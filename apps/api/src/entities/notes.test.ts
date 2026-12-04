@@ -204,7 +204,9 @@ test("every read of a Note gives each mention its record's current name, and mar
   const mention = (record: EntityRecord) => (record.values.body as RichTextDoc).content?.[0]?.content?.[1]?.attrs;
   expect((await request("PATCH", `/api/entities/contacts/${lena.id}`, { name: "Lena Weber" })).statusCode).toBe(200);
   const listed = (await request("GET", "/api/entities/notes")).json() as EntityRecord[];
-  expect(mention(listed.find((record) => record.id === note.id) as EntityRecord)).toMatchObject({ label: "Lena Weber", gone: false });
+  const live = mention(listed.find((record) => record.id === note.id) as EntityRecord);
+  expect(live).toMatchObject({ label: "Lena Weber" });
+  expect(live).not.toHaveProperty("gone");
 
   expect((await request("DELETE", `/api/entities/contacts/${lena.id}`)).statusCode).toBe(200);
   expect(mention(await get(note.id))).toMatchObject({ label: "Lena", gone: true });

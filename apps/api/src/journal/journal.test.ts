@@ -176,7 +176,7 @@ test("undoing the latest steps back one change at a time", async () => {
 
   expect(await journal.undoLatest()).toEqual({ ok: true, change: second.change });
   expect(await journal.undoLatest()).toEqual({ ok: true, change: first.change });
-  expect(await journal.undoLatest()).toMatchObject({ ok: false, reason: "not_found" });
+  expect(await journal.undoLatest()).toMatchObject({ ok: false, reason: "nothing" });
   expect((await snapshot()).orgs).toEqual([]);
 });
 
@@ -224,7 +224,7 @@ test("a change past 24 hours cannot be undone, even before it is dropped", async
   await backdate(changeId(old), 25);
 
   expect(await journal.undo(changeId(old))).toMatchObject({ ok: false, reason: "not_found" });
-  expect(await journal.undoLatest()).toMatchObject({ ok: false, reason: "not_found" });
+  expect(await journal.undoLatest()).toMatchObject({ ok: false, reason: "nothing" });
 });
 
 test("a write to a journaled table outside a change is refused", async () => {
@@ -274,7 +274,7 @@ test("redo brings back the last undone change first, then reports nothing to red
 
   expect(await journal.redoLatest()).toEqual({ ok: true, change: first.change });
   expect(await journal.redoLatest()).toEqual({ ok: true, change: second.change });
-  expect(await journal.redoLatest()).toMatchObject({ ok: false, reason: "not_found" });
+  expect(await journal.redoLatest()).toMatchObject({ ok: false, reason: "nothing" });
   expect((await snapshot()).orgs.map((org) => org.name)).toEqual(["Acme", "Globex"]);
 });
 
@@ -283,7 +283,7 @@ test("a new change after an undo leaves nothing to redo", async () => {
   await journal.undoLatest();
   await journal.record("Created Globex", (tx) => tx.insert(orgs).values({ name: "Globex" }));
 
-  expect(await journal.redoLatest()).toMatchObject({ ok: false, reason: "not_found" });
+  expect(await journal.redoLatest()).toMatchObject({ ok: false, reason: "nothing" });
   expect((await snapshot()).orgs.map((org) => org.name)).toEqual(["Globex"]);
 });
 

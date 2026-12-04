@@ -17,7 +17,7 @@ export type JournalReader = JournalDb | JournalTx;
 
 export type UndoResult =
   | { ok: true; change: ChangeSummary }
-  | { ok: false; reason: "not_found" | "already_undone" | "conflict"; message: string };
+  | { ok: false; reason: "not_found" | "nothing" | "already_undone" | "conflict"; message: string };
 
 export interface Journal {
   record: <T>(label: string | ((tx: JournalTx, data: T) => Promise<string>), write: (tx: JournalTx) => Promise<T>) => Promise<Written<T>>;
@@ -272,14 +272,14 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
 
   async function moveWhere(
     find: (tx: JournalTx, since: SQL) => Promise<typeof changes.$inferSelect | undefined>,
-    missing: string,
+    missing: UndoResult,
     to: Side,
   ): Promise<UndoResult> {
     const since = retentionStart();
     try {
       return await db.transaction(async (tx): Promise<UndoResult> => {
         const change = await find(tx, since);
-        if (!change) return { ok: false, reason: "not_found", message: missing };
+        if (!change) return missing;
         return moveChange(tx, change, to);
       });
     } catch (error) {
@@ -318,8 +318,8 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     },
 
     undo(changeId): Promise<UndoResult> {
-      const missing = copy.changes.undo.goneError;
-      if (!isUuid(changeId)) return Promise.resolve({ ok: false, reason: "not_found", message: missing });
+      const missing: UndoResult = { ok: false, reason: "not_found", message: copy.changes.undo.goneError };
+      if (!isUuid(changeId)) return Promise.resolve(missing);
       return moveWhere(
         async (tx, since) => {
           const [change] = await tx
@@ -346,7 +346,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
             .for("update", { skipLocked: true });
           return change;
         },
-        copy.changes.undo.nothingToUndoError,
+        { ok: false, reason: "nothing", message: copy.changes.undo.nothingToUndoError },
         "before",
       );
     },
@@ -364,7 +364,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
             .for("update", { skipLocked: true });
           return change;
         },
-        copy.changes.undo.nothingToRedoError,
+        { ok: false, reason: "nothing", message: copy.changes.undo.nothingToRedoError },
         "after",
       );
     },
