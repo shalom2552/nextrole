@@ -153,6 +153,7 @@ export const records = {
     doneMark: optionLists.fixed.reminderStates.done,
     groups: { pinned, others: "Others", overdue: "Overdue", today: "Today", upcoming, done: optionLists.fixed.reminderStates.done },
     markDone: {
+      button: "Done",
       tooltip: "Mark as Done",
       label: (title: string) => `Mark ${title} as Done`,
       error: `Couldn’t mark the ${terms.reminder.sentence.one} as done.`,

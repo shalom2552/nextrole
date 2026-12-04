@@ -15,7 +15,7 @@ import { fieldsPagePath } from "../option-lists/paths";
 import { useResolvedType } from "../custom-fields/api";
 import { useEntity, useEntityReadSincePageOpened } from "./api";
 import { type SaveField, useSaveEntityField } from "./EntityInlineField";
-import { type ActionLook, type ComputedControls, EntityRecordSkeleton, EntityRecordView } from "./EntityRecordView";
+import { type ComputedControls, EntityRecordSkeleton, EntityRecordView } from "./EntityRecordView";
 import { listParent } from "./paths";
 import { ArchivedBanner } from "./ArchivedBanner";
 import { useArchiveEntityAction } from "./use-archive-entity-action";
@@ -38,7 +38,6 @@ interface EntityDetailPageProps {
   type: EntityType;
   icon: LucideIcon;
   action?: Related;
-  actionLook?: ActionLook;
   caption?: Related;
   cards?: Related;
   related?: Related;
@@ -49,7 +48,7 @@ interface EntityDetailPageProps {
 
 const noMenu = (): readonly Action[] => [];
 
-export function EntityDetailPage({ type: builtIn, icon, action, actionLook = "labeled", caption, cards, related, controls, useMenu, reads }: EntityDetailPageProps) {
+export function EntityDetailPage({ type: builtIn, icon, action, caption, cards, related, controls, useMenu, reads }: EntityDetailPageProps) {
   const { type, fields } = useResolvedType(builtIn);
   const { id } = useParams({ strict: false }) as { id: string };
   const query = useEntity(type, id);
@@ -69,7 +68,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, actionLook = "la
       </Page>
     );
   }
-  if (!record || !identify) return <EntityRecordSkeleton type={type} icon={icon} saved menu action={action && actionLook} caption={caption !== undefined} cards={cards !== undefined} />;
+  if (!record || !identify) return <EntityRecordSkeleton type={type} icon={icon} saved menu action={action !== undefined} caption={caption !== undefined} cards={cards !== undefined} />;
 
   const identity = identify(type, record);
   return (

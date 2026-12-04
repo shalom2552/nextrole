@@ -418,18 +418,20 @@ async function openReminder(record: EntityRecord) {
 
 const leaveReminder = () => act(() => screen.getByRole("button", { name: copy.common.moreActions }).focus());
 
-test("a Note's page has Mark as Done right under More; pressed it turns to Mark as Not Done with its done mark, with focus on it; it asks what mentions it, as any linkable record", async () => {
+test("a Note's page has Mark as Done before More; pressed it turns to Mark as Not Done, pressed, with its done mark, with focus on it; it asks what mentions it, as any linkable record", async () => {
   await openAddress(`/notes/${cv.id}`);
   await screen.findByRole("heading", { level: 1, name: "Update CV" });
   const done = markDone() as HTMLElement;
   expect(done.closest("[data-slot=reminder]")).toBeNull();
-  expect(done.closest("[data-slot=record-end]")?.firstElementChild).toBe(screen.getByRole("button", { name: copy.common.moreActions }));
+  expect(done.nextElementSibling).toBe(screen.getByRole("button", { name: copy.common.moreActions }));
+  expect(done.getAttribute("aria-pressed")).toBe("false");
   act(() => done.focus());
   fireEvent.click(done);
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));
   await waitFor(() => expect(markNotDone()).not.toBeNull());
   expect(markDone()).toBeNull();
   expect(markNotDone()?.querySelector("[data-slot=done-mark]")).not.toBeNull();
+  expect(markNotDone()?.getAttribute("aria-pressed")).toBe("true");
   expect(document.activeElement).toBe(markNotDone());
   expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/mentions/), expect.anything());
 });

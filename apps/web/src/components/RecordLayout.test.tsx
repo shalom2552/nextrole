@@ -86,7 +86,7 @@ test("a panel section is a region named by its title, with its control beside it
   expect(within(section).getByText("No organizations yet.")).toBeDefined();
 });
 
-test("the header's own action sits in the end column right under the menu, before the facts and notes, which keep the name's column", () => {
+test("the header's own action sits before the menu in the end column; the facts and notes keep the name's column", () => {
   render(
     <RecordLayout
       icon={Building2}
@@ -99,19 +99,12 @@ test("the header's own action sits in the end column right under the menu, befor
   );
 
   const order = [...document.querySelectorAll("p, button")].map((part) => part.textContent);
-  expect(order).toEqual(["Name", "More actions", "New application", "Fact", "Notes"]);
+  expect(order).toEqual(["Name", "New application", "More actions", "Fact", "Notes"]);
   const end = document.querySelector("[data-slot=record-end]");
+  expect(screen.getByRole("button", { name: "New application" }).parentElement).toBe(end);
   expect(screen.getByRole("button", { name: "More actions" }).parentElement).toBe(end);
-  expect(screen.getByRole("button", { name: "New application" }).parentElement?.parentElement).toBe(end);
   const facts = document.querySelector("[data-slot=record-facts]") as HTMLElement;
   expect(facts.parentElement).toBe(document.querySelector("[data-slot=record-name]")?.parentElement);
-  expect(facts.className).not.toContain("col-end-4");
-});
-
-test("with no action, the facts reach under the menu", () => {
-  render(<RecordLayout icon={Building2} name={<p>Name</p>} facts={<p>Fact</p>} menu={<button type="button">More actions</button>} />);
-
-  expect(document.querySelector("[data-slot=record-facts]")?.className).toContain("col-end-4");
 });
 
 test("a typed fact is marked so a dot parts it from the typed fact before; a choice is not", () => {
