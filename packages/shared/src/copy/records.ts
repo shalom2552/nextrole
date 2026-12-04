@@ -93,14 +93,9 @@ export const records = {
   archive: {
     title: common.archive,
     sectionsLabel: `${common.archive} Sections`,
-    finished: `Finished ${application.title.many}`,
-    archiveAll: (n: number) => `${common.archive} ${n} Finished`,
-    archiveRow: (name: string) => `${common.archive} ${quote(name)}`,
     restoreRow: (name: string) => `${common.restore} ${quote(name)}`,
     none: (things: Noun) => `No Archived ${things.title.many}`,
     noneBody: (things: Noun) => `Archive ${things.sentence.many} from their page or by selecting rows in a list.`,
-    noFinished: `No Finished ${application.title.many}`,
-    noFinishedBody: `${capitalized(application.sentence.many)} show here once their ${stage.sentence.one} is won or lost.`,
   },
 
   applications: {

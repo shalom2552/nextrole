@@ -1,4 +1,4 @@
-import { type ArchiveCounts, archiveCountsPath, archiveFinishedPath, bulkLimit, copy, type EntityRecord, type NotificationList, type Option, type RecordHit, remindersPath, type StageCounts, type WaitingRows, type Written } from "@nextrole/shared";
+import { type ArchiveCounts, archiveCountsPath, copy, type EntityRecord, type NotificationList, type Option, type RecordHit, remindersPath, type StageCounts, type WaitingRows } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { applications, contacts, interactions, notes, notificationStates, organizations, settings } from "../db/schema.js";
@@ -198,35 +198,12 @@ test("search finds archived records after every live one", async () => {
   ]);
 });
 
-test("counts answer the archived records per type and the live Applications in a won or lost Stage", async () => {
+test("counts answer the archived records per type", async () => {
   await application("Rejected Ltd", "Rejected");
   const accepted = await application("Accepted Inc", "Accepted");
   await application("Open Co");
   await answer("POST", `/api/entities/applications/${accepted.id}/archive`);
   await answer("POST", "/api/entities/organizations/archive", { ids: [accepted.values.organization] });
 
-  expect(await answer<ArchiveCounts>("GET", archiveCountsPath)).toEqual({
-    archived: { organizations: 1, contacts: 0, applications: 1, interactions: 0, notes: 0 },
-    finished: 1,
-  });
-});
-
-test("archiving all finished Applications past the bulk limit is one change, and its undo brings every one back", async () => {
-  const open = await application("Open Co");
-  const many = bulkLimit + 1;
-  await withoutJournal(testApp.database.db, async (tx) => {
-    const [owner] = await tx.insert(organizations).values({ name: "Many" }).returning();
-    await tx.insert(applications).values(Array.from({ length: many }, () => ({ organization: owner?.id, stage: stage("Rejected") }) as never));
-  });
-
-  const { data, change } = await answer<Written<number>>("POST", archiveFinishedPath, {});
-
-  expect(data).toBe(many);
-  expect(change?.label).toBe(copy.changes.archivedCount(many, copy.terms.application));
-  expect(await list("applications")).toEqual([open.id]);
-  expect((await answer<ArchiveCounts>("GET", archiveCountsPath)).finished).toBe(0);
-
-  await answer("POST", `/api/changes/${change?.id}/undo`, {});
-  expect(await list("applications")).toHaveLength(many + 1);
-  expect((await answer<ArchiveCounts>("GET", archiveCountsPath)).finished).toBe(many);
+  expect(await answer<ArchiveCounts>("GET", archiveCountsPath)).toEqual({ organizations: 1, contacts: 0, applications: 1, interactions: 0, notes: 0 });
 });

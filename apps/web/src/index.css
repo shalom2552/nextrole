@@ -789,13 +789,9 @@
     max-width: calc(100vw - 2 * var(--spacing-edge));
     translate: -50% 0;
 }
-[data-slot="table-frame"][data-bar-room] {
-    @variant max-md {
-        padding-bottom: var(--spacing-bulk-bar-clear);
-    }
-    & > [data-slot="table-container"] {
-        padding-bottom: var(--spacing-bulk-bar-clear);
-    }
+[data-bar-room]:not(:has(> [data-slot="table-container"])),
+[data-bar-room] > [data-slot="table-container"] {
+    padding-bottom: var(--spacing-bulk-bar-clear);
 }
 [data-select]::after {
     @media (pointer: coarse) {

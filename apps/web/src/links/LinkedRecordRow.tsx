@@ -19,6 +19,7 @@ interface LinkedRecordRowProps {
   avatar?: boolean;
   trailing?: ReactNode;
   actions?: ReactNode;
+  select?: ReactNode;
   inCard?: boolean;
   twoLines?: boolean;
   icon?: LucideIcon;
@@ -27,7 +28,7 @@ interface LinkedRecordRowProps {
   item?: Omit<ComponentProps<"li">, "className" | "children" | "ref">;
 }
 
-export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitleTone, note, avatar = true, trailing, actions, inCard = false, twoLines = false, icon, archived = false, ref, item }: LinkedRecordRowProps) {
+export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitleTone, note, avatar = true, trailing, actions, select, inCard = false, twoLines = false, icon, archived = false, ref, item }: LinkedRecordRowProps) {
   const second = !!subtitle || !!note;
   return (
     <li
@@ -36,16 +37,18 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitl
       data-slot={inCard ? "card-row" : undefined}
       data-row
       className={cn(
-        "flex min-w-0 items-center transition-colors hover:bg-row-hover has-[>a:active]:bg-muted",
+        "flex min-w-0 items-center transition-colors hover:bg-row-hover has-[>a:active]:bg-muted data-[state=selected]:bg-primary-tint",
         inCard ? "border-b last:border-b-0" : "-mx-linked-row-x rounded-item",
         inCard && !second && !twoLines ? "min-h-option-row" : "min-h-linked-row-min",
       )}
     >
+      {select && <span className={cn("flex shrink-0 items-center", inCard ? "ps-card" : "ps-linked-row-x")}>{select}</span>}
       <Link
         to={recordPath(type, id)}
         className={cn(
           "flex min-w-0 flex-1 items-center gap-linked-row self-stretch py-linked-row-y",
-          inCard ? (actions ? "ps-card pe-buttons" : "px-card") : "px-linked-row-x",
+          select ? "ps-linked-row" : inCard ? "ps-card" : "ps-linked-row-x",
+          inCard ? (actions ? "pe-buttons" : "pe-card") : "pe-linked-row-x",
           twoLines && "min-h-linked-row-min",
         )}
       >

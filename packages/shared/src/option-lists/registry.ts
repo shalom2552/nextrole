@@ -55,9 +55,7 @@ const openStageCategory: StageCategory = "open";
 
 export const isOpenStage = (option: { extras: Record<string, unknown> }) => option.extras.category === openStageCategory;
 
-export const closedStageCategories: readonly StageCategory[] = ["won", "lost"];
-
-const closedCategories: ReadonlySet<unknown> = new Set(closedStageCategories);
+const closedCategories: ReadonlySet<unknown> = new Set<StageCategory>(["won", "lost"]);
 
 export const isClosedStage = (option: { extras: Record<string, unknown> }) => closedCategories.has(option.extras.category);
 

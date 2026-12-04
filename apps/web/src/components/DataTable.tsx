@@ -64,7 +64,7 @@ export function countOf<Row>(group: Pick<TableGroup<Row>, "rows" | "count">): nu
   return group.count ?? group.rows.length;
 }
 
-interface TableSelection<Row> {
+export interface TableSelection<Row> {
   has: (id: string) => boolean;
   toggle: (id: string) => void;
   all: boolean | "some";
@@ -331,13 +331,13 @@ function useOpenRow<Row>(rowLink: (row: Row) => string) {
 
 type RowOpeners = Pick<HTMLAttributes<HTMLElement>, "onClick" | "onAuxClick">;
 
-interface RowPicking<Row> {
+export interface RowPicking<Row> {
   toggle: (id: string) => void;
   name: (row: Row) => string;
   picking: () => boolean;
 }
 
-function useRowPicking<Row>(selection: TableSelection<Row> | undefined): RowPicking<Row> | undefined {
+export function useRowPicking<Row>(selection: TableSelection<Row> | undefined): RowPicking<Row> | undefined {
   const latest = useRef(selection);
   useLayoutEffect(() => {
     latest.current = selection;
@@ -355,6 +355,15 @@ function useRowPicking<Row>(selection: TableSelection<Row> | undefined): RowPick
         : undefined,
     [on, name],
   );
+}
+
+export function pickOnTap<Row>(picking: RowPicking<Row> | undefined, id: string) {
+  if (!picking) return undefined;
+  return (event: MouseEvent<HTMLElement>) => {
+    if (!picking.picking() || (event.target as Element).closest("button")) return;
+    event.preventDefault();
+    picking.toggle(id);
+  };
 }
 
 interface RowsProps<Row> {
@@ -398,11 +407,11 @@ export function SelectBox({ kind, label, checked, onToggle, disabled, className 
   );
 }
 
-function SelectAllBox<Row>({ selection, disabled }: { selection: TableSelection<Row>; disabled: boolean }) {
+export function SelectAllBox<Row>({ selection, disabled }: { selection: TableSelection<Row>; disabled: boolean }) {
   return <SelectBox kind="all" label={copy.common.components.selectAll} checked={selection.all} disabled={disabled} onToggle={() => selection.setAll(selection.all !== true)} />;
 }
 
-function RowBox<Row>({ picking, row, id, checked, className }: { picking: RowPicking<Row>; row: Row; id: string; checked: boolean; className?: string }) {
+export function RowBox<Row>({ picking, row, id, checked, className }: { picking: RowPicking<Row>; row: Row; id: string; checked: boolean; className?: string }) {
   return <SelectBox kind="row" label={copy.common.components.selectRow(picking.name(row))} checked={checked} className={className} onToggle={() => picking.toggle(id)} />;
 }
 
@@ -708,11 +717,6 @@ interface StackedRowProps<Row> {
 const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of, measure, selected, parts: { primary, subtitle, fact, fact2, day }, rowLink, openRow, picking }: StackedRowProps<Row>) {
   const second = fact2?.cell(row, true);
   const dayText = day?.text(row) ?? null;
-  const pickOnTap = (event: MouseEvent<HTMLElement>) => {
-    if (!picking?.picking() || (event.target as Element).closest("[data-select]")) return;
-    event.preventDefault();
-    picking.toggle(id);
-  };
   return (
     <li
       ref={measure}
@@ -724,7 +728,7 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
       data-state={selected ? "selected" : undefined}
       className={cn(stackedRow, "cursor-pointer transition-colors hover:bg-row-hover active:bg-muted data-[state=selected]:bg-primary-tint")}
       {...openRow(row)}
-      onClickCapture={picking ? pickOnTap : undefined}
+      onClickCapture={pickOnTap(picking, id)}
     >
       {picking && (
         <div className="flex h-stacked-line shrink-0 items-center">

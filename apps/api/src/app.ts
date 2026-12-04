@@ -141,7 +141,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(dependentRoutes(database.db, parts.entities, entities));
   app.register(recentInteractionRoutes(database.db, parts.entities, entities, now));
   app.register(noteChoiceRoutes(database.db, parts.entities, relations));
-  app.register(archiveRoutes(database.db, parts.entities, registrationOf(entities, applicationType.slug), journal));
+  app.register(archiveRoutes(database.db, parts.entities));
   for (const store of links) app.register(linkRoutes(database.db, store, parts.entities, journal));
   app.register(mentionRoutes(database.db, createMentionStore(entities, relations, createSubtitles({ lists: apiOptionListParts }))));
   app.register(searchRoutes(database.db, createSearchStore(entityParts, { lists: apiOptionListParts })));

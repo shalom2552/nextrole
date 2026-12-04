@@ -1,8 +1,6 @@
 import {
   type ArchiveCounts,
   archiveCountsPath,
-  archiveFinishedPath,
-  type EntitySlug,
   holdsDayTime,
   noteText,
   type NoteChoices,
@@ -107,7 +105,6 @@ import {
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
-import { finishedApplications } from "../archive/finished";
 import { dashboardPath } from "../dashboard/api";
 import { type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
 import { profilePath } from "../profile/api";
@@ -330,10 +327,6 @@ export function fakeEntitiesApi({
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === archiveCountsPath) return archiveCountsRoute(api);
-    if (url === archiveFinishedPath && init?.method === "POST") {
-      writes.push({ method: "POST", url, body: undefined });
-      return archiveFinishedRoute(api, nextChangeId);
-    }
     const archivedList = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/?]+)\?archived=(true|false)$/);
     if (archivedList) return listRoute(api, archivedList[1] as string, archivedList[2] === "true");
     if (url === followUpsPath && init?.method === "PATCH") {
@@ -425,9 +418,7 @@ function listRoute(world: RecordsAndLists, slug: string, archived: boolean): Res
 
 function archiveCountsRoute(world: RecordsAndLists): Response {
   const archived = Object.fromEntries(entityTypes.map((type) => [type.slug, (world.records[type.slug] ?? []).filter(isArchived).length]));
-  const stages = world.lists[applicationStageField.list] ?? [];
-  const finished = finishedApplications(world.records[applicationType.slug] ?? [], stages).length;
-  return Response.json({ archived: archived as Record<EntitySlug, number>, finished } satisfies ArchiveCounts);
+  return Response.json(archived as ArchiveCounts);
 }
 
 function archiveIn(world: RecordsAndLists, type: EntityType, ids: readonly string[], archived: boolean, changeId: () => string) {
@@ -455,18 +446,6 @@ function archiveRoute(world: RecordsAndLists, slug: string, ids: readonly string
   const { written, change } = archiveIn(world, type, ids, archived, changeId);
   const data = one ? (written[0] ?? record) : written;
   return Response.json({ data: Array.isArray(data) ? data.map((each) => withRelated(each, world, type)) : withRelated(data as EntityRecord, world, type), change });
-}
-
-function archiveFinishedRoute(world: RecordsAndLists, changeId: () => string): Response {
-  const finished = finishedApplications(world.records[applicationType.slug] ?? [], world.lists[applicationStageField.list] ?? []);
-  const { written, change } = archiveIn(
-    world,
-    applicationType,
-    finished.map((record) => record.id),
-    true,
-    changeId,
-  );
-  return Response.json({ data: written.length, change });
 }
 
 const waitingTypes: WaitingSubjectType[] = ["contacts", "applications"];
