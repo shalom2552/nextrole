@@ -143,7 +143,7 @@ export function RecordSection({ title, count, control, children }: RecordSection
       <div className="flex min-h-control items-center justify-between gap-buttons">
         <div className="flex min-w-0 items-baseline gap-card-hint text-field-label text-faint">
           <h2 id={titleId}>{title}</h2>
-          {count !== undefined && <span>{count}</span>}
+          {count !== undefined && <span className="tabular-nums">{count}</span>}
         </div>
         {control}
       </div>

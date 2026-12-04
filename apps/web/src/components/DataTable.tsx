@@ -745,7 +745,7 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
               {dayText && (
                 <span className="flex min-w-0 max-w-stacked-fact shrink-0">
                   <span className="min-w-0 truncate">{day.label}</span>
-                  <span className="shrink-0 whitespace-pre">
+                  <span className="shrink-0 whitespace-pre tabular-nums">
                     {" "}
                     {dayText}
                   </span>

@@ -84,7 +84,7 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitl
 
 export function RowWhen({ tone, children }: { tone?: WhenTone | undefined; children: string }) {
   return (
-    <span data-tone={tone} className={cn("truncate text-caption", whenTones[tone ?? "due"])}>
+    <span data-tone={tone} className={cn("truncate text-caption tabular-nums", whenTones[tone ?? "due"])}>
       {children}
     </span>
   );

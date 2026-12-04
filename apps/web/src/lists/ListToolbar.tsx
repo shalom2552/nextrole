@@ -36,13 +36,13 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
   const chips = <FilterChips {...controls} archived={archived} />;
   const countShown = !phone && !fixed;
   const countRegion = (
-    <span aria-live="polite" data-shown={countShown} className={countShown ? "whitespace-nowrap text-count text-faint" : "sr-only"}>
+    <span aria-live="polite" data-shown={countShown} className={countShown ? "whitespace-nowrap text-count text-faint tabular-nums" : "sr-only"}>
       {matchedText}
       {hidden > 0 && <span className="sr-only">{copy.lists.board.afterCount(hidden)}</span>}
     </span>
   );
   const hiddenText = hidden > 0 && (
-    <span aria-hidden data-slot="hidden-count" className="shrink-0 whitespace-nowrap text-count text-faint">
+    <span aria-hidden data-slot="hidden-count" className="shrink-0 whitespace-nowrap text-count text-faint tabular-nums">
       {copy.lists.board.hidden(hidden)}
     </span>
   );

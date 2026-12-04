@@ -42,7 +42,7 @@ export function TitledCard({ title, icon: Icon, count, hint, control, lead, head
           ) : (
             <div className="flex min-w-0 items-baseline gap-card-hint">
               {titleText}
-              {count !== undefined && <span className="text-field-label text-faint">{count}</span>}
+              {count !== undefined && <span className="text-field-label text-faint tabular-nums">{count}</span>}
               {hint}
             </div>
           )}

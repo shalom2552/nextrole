@@ -353,6 +353,12 @@ function measure() {
       }
     }
   }
+
+  const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (/\p{L}-\p{L}/u.test(n.textContent) ? 1 : 2) });
+  for (let n = words.nextNode(); n; n = words.nextNode()) {
+    const owner = n.parentElement;
+    if (visible(owner) && getComputedStyle(owner).fontVariantNumeric.includes("tabular-nums")) add("tabular-prose", `"${n.textContent.trim().slice(0, 30)}" is prose drawn with tabular numbers, so its hyphen is wide`);
+  }
   return issues;
 }
 

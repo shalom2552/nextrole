@@ -30,5 +30,5 @@ export function RichTextView({ value, className }: { value: RichTextDoc; classNa
   useLayoutEffect(() => {
     if (box.current) draw(box.current, value);
   }, [value]);
-  return <div ref={box} className={cn("rich-text normal-nums whitespace-break-spaces wrap-break-word", className)} />;
+  return <div ref={box} className={cn("rich-text whitespace-break-spaces wrap-break-word", className)} />;
 }
