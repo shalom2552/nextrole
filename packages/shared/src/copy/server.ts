@@ -3,6 +3,8 @@ import { fields } from "./fields.js";
 import { article, capitalized, count, list as joined, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 import { showChoices } from "../dashboard/show.js";
+import { importLimitMegabytes } from "../data.js";
+import { app } from "./app.js";
 
 const { builtIn, color, field, link, list, option, palette, record, recordType, value } = terms;
 
@@ -89,6 +91,21 @@ export const server = {
     optionsAddedError: (option: Noun) => `Some ${option.sentence.many} were added. ${reload}`,
     listInUseError: (title: string, users: readonly string[]) => `${quote(title)} is used by ${joined(users, "and")}.`,
     fieldOfType: (label: string, type: Noun) => `${label} (${type.title.many})`,
+  },
+
+  data: {
+    notJsonError: "This file isn’t JSON.",
+    notExportError: `This file isn’t ${article(app.appName)} ${app.appName} export.`,
+    formatError: `This export is from another version of ${app.appName}.`,
+    tooLargeError: `The file is over ${importLimitMegabytes} MB.`,
+    tableError: (name: string) => `Unknown table ${quote(name)}.`,
+    rowsError: (name: string) => `Table ${quote(name)} must be a list of rows.`,
+    rowIdError: (name: string) => `A row in ${quote(name)} has no valid ID.`,
+    foreignKeyError: (name: string) => `A row in ${quote(name)} points at a missing row.`,
+    notNullError: (name: string) => `A row in ${quote(name)} is missing a value.`,
+    checkError: (name: string) => `A row in ${quote(name)} has a value out of range.`,
+    uniqueError: (name: string) => `Two rows in ${quote(name)} repeat a unique value.`,
+    valueError: (name: string) => `A row in ${quote(name)} has a value of the wrong type.`,
   },
 
   search: {

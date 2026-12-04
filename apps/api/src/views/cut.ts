@@ -25,6 +25,7 @@ import { inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { inBatches } from "../db/batches.js";
 import type { Db } from "../db/database.js";
+import type { JournalReader } from "../journal/journal.js";
 import { type EntityRegistration, registrationOf } from "../entities/registration.js";
 import type { EntityStore } from "../entities/store.js";
 import { Refusal } from "../errors.js";
@@ -60,7 +61,7 @@ function askedOf({ show, today, timeZone }: CutQuery): CutAsked {
   return { show: shown, today, timeZone: timeZoneOf(timeZone) };
 }
 
-async function optionsOf(db: Db, type: ResolvedEntityType): Promise<ListContext["options"]> {
+export async function optionsOf(db: JournalReader, type: ResolvedEntityType): Promise<ListContext["options"]> {
   const lists = await Promise.all(
     optionListRefsOf(type).map(async (ref) => {
       const { table, scope } = optionSource(apiOptionListParts, ref);

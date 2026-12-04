@@ -18,7 +18,7 @@ Defined in `compose.yaml`, where ports and hosts are set once.
 - `db`: PostgreSQL, not published to the host. Credentials come from `.env`.
 - `deps`: runs `npm install` into the `node_modules` volume, then exits. Commands run through it reach the database.
 - `web-build`: builds `apps/web/dist`. Only `./start` runs it, so a check never replaces the files the live app serves.
-- `api`: Fastify with no watcher; also serves the built web app. Not published to the host. Health: `/api/health`.
+- `api`: Fastify with no watcher; also serves the built web app. Not published to the host. Health: `/api/health`. It and `api-dev` mount `BACKUP_DIR` read-only to show the last backup's time.
 - `api-dev`, `web-dev`: the dev pair, profile `dev`. `web-dev` is published on port 5173 of every host interface with no login: anyone on the network can read and change the data. Another hostname must be added to `ALLOWED_HOSTS`.
 - `tailscale`: serves the tailnet HTTPS address to `api`. Check: `docker compose exec tailscale tailscale serve status`.
 - `browser`: Playwright's image, on demand only (profile `tools`). See "Browser checks".

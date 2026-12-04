@@ -17,6 +17,8 @@ const dueToday = "Due today";
 
 const currency = "Currency";
 
+const noUndo = "This can’t be undone. An export of your current data downloads first.";
+
 export const app = {
   appName,
   tabTitle: (parts: readonly string[]) => [...parts, appName].join(" - "),
@@ -168,6 +170,43 @@ export const app = {
     quietDays: {
       label: quietAfter,
       description: `${capitalized(terms.waitingOnThem.sentence)} turns to ${terms.quiet.sentence} after this many days with nothing new.`,
+    },
+    data: {
+      title: "Data & Backup",
+      databaseSize: "Database Size",
+      lastBackup: "Last Backup",
+      noBackup: "None yet",
+      backupFolder: "Backup Folder",
+      dangerZone: "Danger Zone",
+      export: { label: "Export", description: "All your data as one JSON file.", button: "Export Data", failed: "Couldn’t export data." },
+      import: {
+        label: "Import",
+        description: "Replaces all your data with an exported file.",
+        button: "Import Data",
+        confirmTitle: "Replace All Data?",
+        confirmBody: `Everything in ${appName} is replaced by the file. ${noUndo}`,
+        confirmButton: "Replace",
+        done: "Data imported",
+        failed: "Couldn’t import data.",
+      },
+      deleteRecords: {
+        label: `Delete All ${terms.record.title.many}`,
+        description: `Keeps your ${list([profile.sentence, "settings", terms.list.sentence.many, terms.field.sentence.many, terms.view.sentence.many, terms.dashboard.sentence], "and")}.`,
+        button: "Delete All",
+        confirmTitle: `Delete All ${terms.record.title.many}?`,
+        confirmBody: `Every ${terms.record.sentence.one} is deleted. ${noUndo}`,
+        done: `All ${terms.record.sentence.many} deleted`,
+        failed: `Couldn’t delete ${terms.record.sentence.many}.`,
+      },
+      reset: {
+        label: "Reset Everything",
+        description: `Returns ${appName} to a fresh install.`,
+        button: "Reset",
+        confirmTitle: "Reset Everything?",
+        confirmBody: `All data is deleted and ${appName} starts fresh. ${noUndo}`,
+        done: "Everything reset",
+        failed: "Couldn’t reset everything.",
+      },
     },
     notifications: {
       title: "Notifications",

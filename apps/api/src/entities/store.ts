@@ -79,7 +79,7 @@ class RelationGone extends Refusal {
 export interface EntityStore {
   type: EntityType;
   resolve: (db: JournalReader) => Promise<ResolvedEntityType>;
-  list: (db: JournalDb, archived?: boolean) => Promise<EntityRecord[]>;
+  list: (db: JournalReader, archived?: boolean) => Promise<EntityRecord[]>;
   get: (db: JournalReader, id: string, type?: ResolvedEntityType) => Promise<EntityRecord | undefined>;
   getMany: (db: JournalReader, ids: readonly string[], customFields?: readonly ResolvedField[]) => Promise<EntityRecord[]>;
   listWhere: (db: JournalReader, where: SQL) => Promise<EntityRecord[]>;
