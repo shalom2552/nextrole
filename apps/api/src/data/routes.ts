@@ -2,9 +2,9 @@ import {
   copy,
   dataPath,
   deleteRecordsPath,
-  exportFileName,
+  exportApp,
   exportPath,
-  importLimitMegabytes,
+  importLimitBytes,
   importPath,
   resetPath,
   type Written,
@@ -13,7 +13,7 @@ import type { FastifyError, FastifyInstance } from "fastify";
 import { Refusal } from "../errors.js";
 import type { DataStore } from "./store.js";
 
-const bytesPerMegabyte = 1024 * 1024;
+const exportFileName = (day: string) => `${exportApp}-export-${day}.json`;
 
 const nothingToUndo: Written<null> = { data: null, change: null };
 
@@ -38,7 +38,7 @@ export function dataRoutes(store: DataStore) {
     app.post(
       importPath,
       {
-        bodyLimit: importLimitMegabytes * bytesPerMegabyte,
+        bodyLimit: importLimitBytes,
         errorHandler: (error) => {
           throw importError(error);
         },

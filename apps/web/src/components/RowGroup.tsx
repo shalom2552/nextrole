@@ -10,17 +10,18 @@ interface RowGroupProps {
   description?: string;
   control?: ReactNode;
   foldCount?: number;
+  danger?: boolean;
   children: ReactNode;
 }
 
-export function RowGroup({ id, title, description, control, foldCount, children }: RowGroupProps) {
+export function RowGroup({ id, title, description, control, foldCount, danger, children }: RowGroupProps) {
   const headingId = useId();
   const descriptionId = useId();
   const contentId = useId();
   const [open, setOpen] = useState(true);
   const trigger = useRef<HTMLButtonElement>(null);
   const fold = foldCount !== undefined;
-  if (!title && !control && !description) return <RowsCard>{children}</RowsCard>;
+  if (!title && !control && !description) return <RowsCard danger={danger}>{children}</RowsCard>;
   const Wrapper = title ? "section" : "div";
   const heading = title && (
     <h3 id={headingId} className="text-group-title">
@@ -36,7 +37,7 @@ export function RowGroup({ id, title, description, control, foldCount, children 
       )}
     </h3>
   );
-  const rows = <RowsCard>{children}</RowsCard>;
+  const rows = <RowsCard danger={danger}>{children}</RowsCard>;
   const group = (
     <Wrapper id={id} aria-labelledby={title ? headingId : undefined} aria-describedby={description ? descriptionId : undefined} className="flex flex-col gap-label">
       {description ? (

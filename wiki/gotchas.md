@@ -23,7 +23,7 @@ Traps in the api, the database and shared code, and why code there that looks ne
 - A write to a journaled table outside `journal.record` fails (`NR002`): a system write nobody should undo uses `withoutJournal`.
 - In psql, `SET nextrole.unjournaled = on` allows a hand edit; a row edited that way can no longer be undone (409).
 - `updated_at` is set by Drizzle (`baseColumns()`), not by a trigger, so a raw SQL edit leaves it stale.
-- A `starterFields` key is its install marker (`installed_starter_fields`): reuse or change one and a field the user deleted comes back. Export carries the markers, so an import keeps deleted starter fields out and still adds ones newer than the file.
+- A `starterFields` key is its install marker (`installed_starter_fields`, in exports too): reuse or change one and a field the user deleted comes back.
 - Never remove a node or mark from `richTextExtensions`: stored documents that use it stop parsing.
 
 ## Locks

@@ -7,7 +7,7 @@ export const quote = (text: string) => `“${text}”`;
 
 export const plural = (n: number, forms: Forms) => (plurals.select(n) === "one" ? forms.one : forms.many);
 
-export const count = (n: number, forms: Forms) => `${n} ${plural(n, forms)}`;
+export const count = (n: number, forms: Forms) => `${n.toLocaleString("en-US")} ${plural(n, forms)}`;
 
 export function shortened(text: string, max: number): string {
   if (text.length <= max) return text;

@@ -1,8 +1,8 @@
 import { copy, type DataSummary, entityTypeOf, readDate } from "@nextrole/shared";
 import { DownloadIcon, LoaderCircleIcon, type LucideIcon, UploadIcon } from "lucide-react";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { RowGroup } from "../components/RowGroup";
@@ -22,39 +22,69 @@ function sizeText(bytes: number): string {
 
 type Action = "export" | DataWipe["kind"];
 
+const actionLooks: Record<Action, { variant: "default" | "outline" | "destructive"; icon?: LucideIcon }> = {
+  export: { variant: "default", icon: DownloadIcon },
+  import: { variant: "outline", icon: UploadIcon },
+  deleteRecords: { variant: "destructive" },
+  reset: { variant: "destructive" },
+};
+
+const confirmPurposes = { import: "discard", deleteRecords: "delete", reset: "delete" } as const;
+
 export function DataSection() {
   const summary = useDataSummary();
+  return (
+    <Loaded query={summary} title={words.loadError} loading={<LoadingBlock size="card" />}>
+      {(data) => <DataGroups summary={data} />}
+    </Loaded>
+  );
+}
+
+function DataGroups({ summary }: { summary: DataSummary }) {
   const download = useDownloadExport();
   const wipe = useDataWipe();
   const [asking, setAsking] = useState<DataWipe | null>(null);
   const [open, setOpen] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const running: Action | null = download.isPending ? "export" : wipe.isPending ? wipe.variables.kind : null;
+  const records = summary.counts.reduce((total, { count }) => total + count, 0);
+  const tiles = [...summary.counts.map(({ type, count }) => ({ key: type, label: entityTypeOf(type)?.labels.title.many, count })), { key: "total", label: words.total, count: records }];
 
   function ask(next: DataWipe) {
     setAsking(next);
     setOpen(true);
   }
 
-  function press(action: Action, run: () => void) {
+  function row(action: Action, run: () => void, extra?: ReactNode) {
+    const { label, description, button } = words[action];
     return (
-      <ActionButton action={action} running={running} onPress={() => running === null && run()}>
-        {words[action].button}
-      </ActionButton>
+      <SettingRow label={label} description={description} layout="under-on-phone">
+        <ActionButton action={action} running={running} onPress={() => running === null && run()}>
+          {button}
+        </ActionButton>
+        {extra}
+      </SettingRow>
     );
   }
 
   return (
     <>
-      <Loaded query={summary} title={words.loadError} loading={<LoadingBlock size="card" />}>
-        {(data) => <Overview summary={data} />}
-      </Loaded>
-      <RowGroup>
-        <SettingRow label={words.export.label} description={words.export.description} layout="under-on-phone">
-          {press("export", () => download.mutate())}
-        </SettingRow>
-        <SettingRow label={words.import.label} description={words.import.description} layout="under-on-phone">
-          {press("import", () => picker.current?.click())}
+      <RowGroup title={words.records}>
+        <Tiles equal items={tiles}>
+          {({ key, label, count }, span) => (
+            <li key={key} style={span} className="col-span-(--tile-span) flex min-w-0 flex-col gap-label p-card shadow-tile-rule">
+              <span className="truncate text-field-label text-muted-foreground">{label}</span>
+              <span className="text-tile-count tabular-nums">{count.toLocaleString()}</span>
+            </li>
+          )}
+        </Tiles>
+      </RowGroup>
+      <Storage summary={summary} />
+      <RowGroup title={words.transfer}>
+        {row("export", () => download.mutate())}
+        {row(
+          "import",
+          () => picker.current?.click(),
           <input
             ref={picker}
             type="file"
@@ -67,22 +97,20 @@ export function DataSection() {
               event.currentTarget.value = "";
               if (file) ask({ kind: "import", file });
             }}
-          />
-        </SettingRow>
+          />,
+        )}
       </RowGroup>
-      <RowGroup title={words.dangerZone}>
-        {(["deleteRecords", "reset"] as const).map((kind) => (
-          <SettingRow key={kind} label={words[kind].label} description={words[kind].description} layout="under-on-phone">
-            {press(kind, () => ask({ kind }))}
-          </SettingRow>
-        ))}
+      <RowGroup title={words.dangerZone} danger>
+        {row("deleteRecords", () => ask({ kind: "deleteRecords" }))}
+        {row("reset", () => ask({ kind: "reset" }))}
       </RowGroup>
       {asking && (
         <ConfirmDialog
           open={open}
           title={words[asking.kind].confirmTitle}
-          body={asking.kind === "import" ? words.import.confirmBody(asking.file.name) : words[asking.kind].confirmBody}
-          confirmLabel={asking.kind === "import" ? words.import.confirmButton : words[asking.kind].button}
+          body={words[asking.kind].confirmBody(records)}
+          confirmLabel={words[asking.kind].button}
+          purpose={confirmPurposes[asking.kind]}
           onConfirm={() => {
             setOpen(false);
             wipe.mutate(asking);
@@ -94,46 +122,51 @@ export function DataSection() {
   );
 }
 
-const actionIcons: Partial<Record<Action, LucideIcon>> = { export: DownloadIcon, import: UploadIcon };
-
 function ActionButton({ action, running, onPress, children }: { action: Action; running: Action | null; onPress: () => void; children: string }) {
-  const Icon = running === action ? LoaderCircleIcon : actionIcons[action];
+  const { variant, icon } = actionLooks[action];
+  const Icon = running === action ? LoaderCircleIcon : icon;
   return (
-    <Button variant={action === "deleteRecords" || action === "reset" ? "destructive" : "outline"} aria-disabled={running !== null || undefined} onClick={onPress}>
+    <Button variant={variant} aria-disabled={running !== null || undefined} onClick={onPress}>
       {Icon && <Icon aria-hidden data-icon="inline-start" className={running === action ? "animate-spin" : undefined} />}
       {children}
     </Button>
   );
 }
 
-function Overview({ summary }: { summary: DataSummary }) {
+function pathParts(path: string): ReactNode {
+  return path.split("/").map((part, index) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed path, never reordered.
+    <Fragment key={index}>
+      {index > 0 && (
+        <>
+          /<wbr />
+        </>
+      )}
+      {part}
+    </Fragment>
+  ));
+}
+
+function Fact({ label, long = false, children }: { label: string; long?: boolean; children: ReactNode }) {
+  return (
+    <SettingRow label={label} layout={long ? "under-on-phone" : "inline"}>
+      <span className={cn("text-body text-muted-foreground", long ? "wrap-break-word" : "whitespace-nowrap")}>{children}</span>
+    </SettingRow>
+  );
+}
+
+function Storage({ summary }: { summary: DataSummary }) {
   const today = useToday();
   const { at, location } = summary.backup;
-  const facts: [string, string][] = [
-    [words.databaseSize, sizeText(summary.databaseBytes)],
-    [words.lastBackup, at ? readDate(at, today, { time: true }) : words.noBackup],
-    ...(location ? [[words.backupFolder, location] as [string, string]] : []),
-  ];
   return (
-    <div className="flex flex-col gap-label">
-      <p className="text-help text-muted-foreground">
-        {facts.map(([term, value], index) => (
-          <Fragment key={term}>
-            {index > 0 && <span aria-hidden>{copy.common.separator}</span>}
-            {term} <span className="wrap-break-word text-foreground">{value}</span>
-          </Fragment>
-        ))}
-      </p>
-      <Card className="isolate gap-0 overflow-hidden rounded-card py-0">
-        <Tiles items={summary.counts}>
-          {({ type, count }, span) => (
-            <li key={type} style={span} className="col-span-(--tile-span) flex min-w-0 flex-col gap-label p-card shadow-tile-rule">
-              <span className="truncate text-field-label text-muted-foreground">{entityTypeOf(type)?.labels.title.many}</span>
-              <span className="text-tile-count tabular-nums">{count.toLocaleString()}</span>
-            </li>
-          )}
-        </Tiles>
-      </Card>
-    </div>
+    <RowGroup title={words.storage}>
+      <Fact label={words.databaseSize}>{sizeText(summary.databaseBytes)}</Fact>
+      <Fact label={words.lastBackup}>{at ? readDate(at, today, { time: true }) : words.noBackup}</Fact>
+      {location && (
+        <Fact label={words.backupFolder} long>
+          {pathParts(location)}
+        </Fact>
+      )}
+    </RowGroup>
   );
 }

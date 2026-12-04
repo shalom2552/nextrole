@@ -94,7 +94,7 @@ export const server = {
   },
 
   data: {
-    notJsonError: "This file isn’t JSON.",
+    notJsonError: "This file can’t be read.",
     notExportError: `This file isn’t ${article(app.appName)} ${app.appName} export.`,
     formatError: `This export is from another version of ${app.appName}.`,
     tooLargeError: `The file is over ${importLimitMegabytes} MB.`,

@@ -6,8 +6,9 @@ import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import { writeStarters } from "../custom-fields/starter-fields.js";
 import { installedStarterFields } from "../custom-fields/table.js";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
-import { foreignKeyRanks, insertStates } from "../db/rows.js";
-import { type EntityRegistration, recordLockOrder } from "../entities/registration.js";
+import type { LockRank } from "../db/lock-order.js";
+import { foreignKeyRanks, insertCarried } from "../db/rows.js";
+import type { EntityRegistration } from "../entities/registration.js";
 import type { EntityStore } from "../entities/store.js";
 import { Refusal } from "../errors.js";
 import { type JournalDb, type JournalTx, withoutJournal } from "../journal/journal.js";
@@ -31,6 +32,7 @@ interface DataParts {
   entities: readonly EntityRegistration[];
   stores: readonly EntityStore[];
   links: readonly LinkStore[];
+  lockRank: LockRank;
   now: () => Date;
 }
 
@@ -65,14 +67,33 @@ async function lastBackup(): Promise<DataSummary["backup"]> {
   return { at, location: location || null };
 }
 
-export function createDataStore(db: JournalDb, { tables, entities, stores, links, now }: DataParts): DataStore {
+function withCascades(roots: readonly PgTable[], tables: readonly PgTable[]): Set<PgTable> {
+  const found = new Set(roots);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const table of tables) {
+      if (found.has(table)) continue;
+      if (getTableConfig(table).foreignKeys.some((key) => key.onDelete === "cascade" && found.has(key.reference().foreignTable))) {
+        found.add(table);
+        grew = true;
+      }
+    }
+  }
+  return found;
+}
+
+export function createDataStore(db: JournalDb, { tables, entities, stores, links, lockRank, now }: DataParts): DataStore {
   const fileTables = [...tables, installedStarterFields];
   const nameOf = (table: PgTable) => getTableConfig(table).name;
   const byName = new Map(fileTables.map((table) => [nameOf(table), table]));
   const ranks = foreignKeyRanks(fileTables);
-  const parentsFirst = fileTables.toSorted((a, b) => (ranks.get(nameOf(a)) ?? 0) - (ranks.get(nameOf(b)) ?? 0));
+  const rankOf = (table: PgTable) => ranks.get(nameOf(table)) ?? 0;
+  const parentsFirst = fileTables.toSorted((a, b) => rankOf(a) - rankOf(b));
+  const childrenFirst = parentsFirst.toReversed();
+  const recordData = new Set([...withCascades(entities.map(({ table }) => table), fileTables), mentions]);
+  const inLockOrder = parentsFirst.toSorted((a, b) => lockRank(nameOf(a), true) - lockRank(nameOf(b), true));
   const lockAll = sql`LOCK TABLE ${sql.join(
-    fileTables.map((table) => sql.identifier(nameOf(table))),
+    inLockOrder.map((table) => sql.identifier(nameOf(table))),
     sql`, `,
   )} IN EXCLUSIVE MODE`;
 
@@ -94,11 +115,11 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
   }
 
   async function replaceAll(tx: JournalTx, rows: TableRows) {
-    for (const table of parentsFirst.toReversed()) await deleteAll(tx, table);
+    for (const table of childrenFirst) await deleteAll(tx, table);
     for (const table of parentsFirst) {
       const name = nameOf(table);
       try {
-        await insertStates(tx, table, rows[name] ?? [], rowsPerStatement);
+        await insertCarried(tx, table, rows[name] ?? [], rowsPerStatement);
       } catch (error) {
         throw refusalOf(error, name) ?? error;
       }
@@ -156,8 +177,7 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
 
     deleteRecords: () =>
       wipe(async (tx) => {
-        for (const { table } of recordLockOrder(entities)) await deleteAll(tx, table);
-        await tx.delete(mentions);
+        for (const table of childrenFirst) if (recordData.has(table)) await deleteAll(tx, table);
       }),
   };
 }

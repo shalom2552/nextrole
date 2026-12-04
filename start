@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+BACKUP_DIR=$(docker compose config --format json backup | sed -n 's/^ *"source": "\(\/[^"]*\)".*/\1/p' | head -n 1)
+export BACKUP_DIR
 
 if [ -t 1 ]; then
   link() { printf '  %-11s \033[1;36m%s\033[0m\n' "$1" "$2"; }

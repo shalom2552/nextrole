@@ -151,7 +151,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(reminderRoutes(database.db, parts.entities));
   const facts = notificationFacts({ entities: parts.entities, waiting, reminders, settings: settings.read });
   app.register(notificationRoutes(database.db, createNotificationStore(facts, now)));
-  app.register(dataRoutes(createDataStore(database.db, { tables: parts.tables, entities: parts.entities, stores: entities, links, now })));
+  app.register(dataRoutes(createDataStore(database.db, { tables: parts.tables, entities: parts.entities, stores: entities, links, lockRank, now })));
 
   return app;
 }

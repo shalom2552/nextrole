@@ -13,6 +13,7 @@ export class ApiError extends Error {
 interface ApiRequest {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
+  timeout?: boolean;
 }
 
 const requestTimeoutMs = 15_000;
@@ -47,7 +48,7 @@ async function answered(path: string, init: RequestInit): Promise<Response> {
   throw answer ? new ApiError(answer.message, response.status, answer.errors) : noAnswer(response.status);
 }
 
-export async function apiRequest<T>(path: string, { method = "GET", body }: ApiRequest = {}): Promise<T> {
+export async function apiRequest<T>(path: string, { method = "GET", body, timeout = true }: ApiRequest = {}): Promise<T> {
   const file = body instanceof Blob ? body : undefined;
   const json = body === undefined || file ? undefined : JSON.stringify(body);
   const size = file?.size ?? (json === undefined ? 0 : new Blob([json]).size);
@@ -59,7 +60,7 @@ export async function apiRequest<T>(path: string, { method = "GET", body }: ApiR
       headers: body === undefined ? undefined : { "content-type": "application/json" },
       body: file ?? json,
       keepalive,
-      signal: file ? undefined : AbortSignal.timeout(requestTimeoutMs),
+      signal: timeout ? AbortSignal.timeout(requestTimeoutMs) : undefined,
     });
     return (await response.json().catch(() => null)) as T;
   } finally {
@@ -67,14 +68,18 @@ export async function apiRequest<T>(path: string, { method = "GET", body }: ApiR
   }
 }
 
-export async function apiFile(path: string): Promise<{ file: Blob; name: string | null }> {
+export async function apiFile(path: string): Promise<{ file: Blob; name: string }> {
   const response = await answered(path, {});
-  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? null;
+  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "";
   try {
     return { file: await response.blob(), name };
   } catch (cause) {
     throw noAnswer(0, cause);
   }
+}
+
+export function isRefusal(error: unknown): boolean {
+  return error instanceof ApiError && error.status >= 400 && error.status < 500;
 }
 
 export function isTransient(error: unknown): boolean {

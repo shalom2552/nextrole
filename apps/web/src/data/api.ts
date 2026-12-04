@@ -1,8 +1,8 @@
-import { copy, type DataSummary, dataPath, deleteRecordsPath, exportFileName, exportPath, importPath, resetPath, type Written } from "@nextrole/shared";
+import { copy, type DataSummary, dataPath, deleteRecordsPath, exportPath, importPath, resetPath, type Written } from "@nextrole/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFile, apiRequest } from "../api/client";
+import { apiFile, apiRequest, isRefusal } from "../api/client";
 import { entitiesKey } from "../api/keys";
-import { showErrorToast, startOver } from "../undo/undo";
+import { refetchEverything, showErrorToast, showToast } from "../undo/undo";
 
 const words = copy.app.settings.data;
 
@@ -18,7 +18,7 @@ async function downloadExport() {
   const { file, name } = await apiFile(exportPath);
   const link = document.createElement("a");
   link.href = URL.createObjectURL(file);
-  link.download = name ?? exportFileName(new Date().toISOString().slice(0, 10));
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), urlLifetimeMs);
 }
@@ -34,8 +34,15 @@ const wipePaths = { import: importPath, deleteRecords: deleteRecordsPath, reset:
 export function useDataWipe() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (wipe: DataWipe) => apiRequest<Written<null>>(wipePaths[wipe.kind], { method: "POST", body: wipe.kind === "import" ? wipe.file : {} }),
-    onSuccess: (_answer, wipe) => startOver(queryClient, words[wipe.kind].done),
-    onError: (error, wipe) => showErrorToast(error, words[wipe.kind].failed),
+    mutationFn: (wipe: DataWipe) =>
+      apiRequest<Written<null>>(wipePaths[wipe.kind], { method: "POST", body: wipe.kind === "import" ? wipe.file : {}, timeout: false }),
+    onSuccess: (_answer, wipe) => {
+      showToast(words[wipe.kind].done);
+      return refetchEverything(queryClient);
+    },
+    onError: (error, wipe) => {
+      showErrorToast(error, words[wipe.kind].failed);
+      return isRefusal(error) ? undefined : refetchEverything(queryClient);
+    },
   });
 }

@@ -9,8 +9,7 @@ export const resetPath = "/api/data/reset";
 export const exportApp = "nextrole";
 export const exportFormat = 1;
 export const importLimitMegabytes = 100;
-
-export const exportFileName = (day: string) => `${exportApp}-export-${day}.json`;
+export const importLimitBytes = importLimitMegabytes * 1024 * 1024;
 
 export type ExportRow = Record<string, unknown>;
 

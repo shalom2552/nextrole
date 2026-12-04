@@ -13,7 +13,7 @@ import {
   exportApp,
   exportFormat,
   exportPath,
-  importLimitMegabytes,
+  importLimitBytes,
   importPath,
   resetPath,
   type SavedView,
@@ -126,6 +126,17 @@ test("an export imported into another install gives the same tables and records,
   await pagesAnswer(target);
 });
 
+test("an import gives a column the file's rows do not carry its database default", async () => {
+  const app = await seeded();
+  const file = await exported(app);
+  const older = file.tables.organizations?.map(({ custom: _, ...row }) => row);
+
+  const response = await importInto(app, { ...file, tables: { ...file.tables, organizations: older } });
+
+  expect(response.statusCode, response.body).toBe(200);
+  expect((await exported(app)).tables.organizations).toEqual(file.tables.organizations?.map((row) => ({ ...row, custom: {} })));
+});
+
 test("the export names the file and holds readable records with text values, archived ones too", async () => {
   const app = await seeded();
 
@@ -186,7 +197,7 @@ test("an import refuses a file that is not an export of this app, with one messa
     method: "POST",
     url: importPath,
     headers: { "content-type": "application/json" },
-    payload: Buffer.alloc(importLimitMegabytes * 1024 * 1024 + 1, " "),
+    payload: Buffer.alloc(importLimitBytes + 1, " "),
   });
   expect(tooLarge.json().message).toBe(copy.server.data.tooLargeError);
 });

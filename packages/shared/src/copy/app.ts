@@ -17,7 +17,11 @@ const dueToday = "Due today";
 
 const currency = "Currency";
 
+const settingsTitle = "Settings";
+
 const noUndo = "This can’t be undone. To keep a copy, download an export first.";
+
+const records = (n: number) => count(n, terms.record.sentence);
 
 export const app = {
   appName,
@@ -31,7 +35,7 @@ export const app = {
     pipeline: pipeline.title,
     docs: "Docs",
     stats: "Stats",
-    settings: "Settings",
+    settings: settingsTitle,
     archive: common.archive,
     main: "Main",
     more: "More",
@@ -80,7 +84,7 @@ export const app = {
   },
 
   settings: {
-    title: "Settings",
+    title: settingsTitle,
     sectionsLabel: "Settings Sections",
     help: "Help",
     search: common.search,
@@ -174,28 +178,31 @@ export const app = {
     data: {
       title: "Data & Backup",
       loadError: common.loadError("Data"),
+      records: terms.record.title.many,
+      total: "Total",
+      storage: "Storage",
       databaseSize: "Database Size",
       lastBackup: "Last Backup",
       noBackup: "None yet",
       backupFolder: "Backup Folder",
+      transfer: "Export & Import",
       dangerZone: "Danger Zone",
-      export: { label: "Export", description: "All your data as one JSON file.", button: "Download", failed: "Couldn’t download the export." },
+      export: { label: "Export", description: "All your data in one file.", button: "Download", failed: "Couldn’t download the export." },
       import: {
         label: "Import",
         description: "Replaces all your data with an exported file.",
         button: "Import",
-        confirmTitle: "Replace All Data?",
-        confirmBody: (file: string) => `Everything in ${appName} is replaced by ${quote(file)}. ${noUndo}`,
-        confirmButton: "Replace",
+        confirmTitle: "Import Data?",
+        confirmBody: (n: number) => `All data will be replaced, including ${records(n)}. ${noUndo}`,
         done: "Data imported",
         failed: "Couldn’t import data.",
       },
       deleteRecords: {
         label: `Delete All ${terms.record.title.many}`,
-        description: `Keeps your ${list([profile.sentence, "settings", terms.list.sentence.many, terms.field.sentence.many, terms.view.sentence.many, terms.dashboard.sentence], "and")}.`,
+        description: `Keeps your ${list([profile.title, settingsTitle, terms.list.sentence.many, terms.field.sentence.many, terms.view.sentence.many, terms.dashboard.title], "and")}.`,
         button: "Delete All",
         confirmTitle: `Delete All ${terms.record.title.many}?`,
-        confirmBody: `Every ${terms.record.sentence.one} is deleted. ${noUndo}`,
+        confirmBody: (n: number) => `${records(n)} will be deleted. ${noUndo}`,
         done: `All ${terms.record.sentence.many} deleted`,
         failed: `Couldn’t delete ${terms.record.sentence.many}.`,
       },
@@ -204,7 +211,7 @@ export const app = {
         description: `Returns ${appName} to a fresh install.`,
         button: "Reset",
         confirmTitle: "Reset Everything?",
-        confirmBody: `All data is deleted and ${appName} starts fresh. ${noUndo}`,
+        confirmBody: (n: number) => `All data will be deleted, including ${records(n)}. ${noUndo}`,
         done: "Everything reset",
         failed: "Couldn’t reset everything.",
       },

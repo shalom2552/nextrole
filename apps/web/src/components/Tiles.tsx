@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { tokenWidth } from "../hooks/use-main-reaches";
-import { tileGrid, tilesAcross } from "./tile-rows";
+import { equalGrid, tileGrid, tilesAcross } from "./tile-rows";
 
 function useTilesAcross(): [RefObject<HTMLUListElement | null>, number] {
   const list = useRef<HTMLUListElement>(null);
@@ -17,9 +17,15 @@ function useTilesAcross(): [RefObject<HTMLUListElement | null>, number] {
   return [list, across];
 }
 
-export function Tiles<Item>({ items, children }: { items: readonly Item[]; children: (item: Item, span: CSSProperties) => ReactNode }) {
+interface TilesProps<Item> {
+  items: readonly Item[];
+  equal?: boolean;
+  children: (item: Item, span: CSSProperties) => ReactNode;
+}
+
+export function Tiles<Item>({ items, equal = false, children }: TilesProps<Item>) {
   const [list, across] = useTilesAcross();
-  const { columns, spans } = tileGrid(items.length, across);
+  const { columns, spans } = (equal ? equalGrid : tileGrid)(items.length, across);
   return (
     <ul ref={list} style={{ "--tile-columns": `repeat(${columns},minmax(0,1fr))` } as CSSProperties} className="grid auto-rows-fr grid-cols-(--tile-columns) gap-hairline">
       {items.map((item, index) => children(item, { "--tile-span": spans[index] } as CSSProperties))}

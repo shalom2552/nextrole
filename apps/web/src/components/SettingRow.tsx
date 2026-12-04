@@ -14,7 +14,7 @@ const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel
     row: "flex-wrap md:gap-y-label",
     label: "basis-setting-text",
     phoneLabel: "max-md:basis-full max-md:mt-label",
-    control: "max-w-full shrink-0 max-md:my-label max-md:basis-full max-md:flex-row max-md:items-stretch",
+    control: "max-w-full shrink-0 max-md:my-label max-md:grid max-md:basis-full",
     hint: "",
   },
   fill: {
