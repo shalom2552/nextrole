@@ -1,16 +1,11 @@
 import { type RichTextDoc, richTextExtensions } from "@nextrole/shared";
 import { getSchema } from "@tiptap/core";
-import type Mention from "@tiptap/extension-mention";
 import { DOMSerializer } from "@tiptap/pm/model";
 import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { directed, holders } from "./auto-direction";
 
-const schema = getSchema(
-  richTextExtensions.map((extension) =>
-    extension.name === "mention" ? (extension as typeof Mention).configure({ HTMLAttributes: { class: "text-primary-ink underline underline-offset-2" } }) : extension,
-  ),
-);
+const schema = getSchema(richTextExtensions);
 
 const serializer = DOMSerializer.fromSchema(schema);
 

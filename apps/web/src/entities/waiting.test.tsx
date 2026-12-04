@@ -146,7 +146,7 @@ test("a due Follow-Up on an open list says it is a day overdue once midnight pas
     act(() => vi.advanceTimersByTime(60_000));
 
     const row = screen.getAllByRole("row").find((one) => within(one).queryAllByRole("cell")[0]?.textContent === "Aaron Abel") as HTMLElement;
-    await waitFor(() => expect(within(row).getByText(states.followUpOverdue(1, "short"))).toBeDefined());
+    await waitFor(() => expect(within(row).getByText(states.followUpOverdue(1))).toBeDefined());
   } finally {
     vi.useRealTimers();
   }

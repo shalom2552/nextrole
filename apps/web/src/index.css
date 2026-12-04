@@ -2487,8 +2487,12 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   .rich-text hr {
     @apply border-border;
   }
-  .rich-text a {
+  .rich-text a,
+  .rich-text [data-type="mention"] {
     @apply text-primary-ink underline underline-offset-2;
+  }
+  .rich-text [data-type="mention"] {
+    @apply whitespace-normal;
   }
   .rich-text p.is-editor-empty:first-child::before {
     @apply pointer-events-none float-left h-0 text-faint;

@@ -173,7 +173,7 @@ export const optionLists = {
       title: "Waiting States",
       why: `Who acts next on ${article(terms.application.sentence.one)} ${terms.application.sentence.one} or ${terms.contact.sentence.one}, from its ${list([terms.interaction.sentence.many, terms.followUp.sentence.one, `latest ${terms.stage.sentence.one} change`], "and")}.`,
       followUpDue: `${terms.followUp.title.one} Due`,
-      followUpOverdue: (days: number, length?: "long" | "short") => `${terms.followUp.title.one} ${formatOverdue(days, length)}`,
+      followUpOverdue: (days: number) => `${terms.followUp.title.one} ${formatOverdue(days)}`,
       waitingOnMe: terms.waitingOnMe.title,
       quiet: terms.quiet.title,
       waitingOnThem: terms.waitingOnThem.title,

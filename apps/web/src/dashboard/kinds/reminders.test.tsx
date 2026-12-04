@@ -134,7 +134,7 @@ test("it lists the open Reminders, the due ones oldest first in the overdue and 
   const whens = links.map((link) => link.querySelector("[data-tone]") as HTMLElement);
   expect(whens.map((when) => when.getAttribute("data-tone"))).toEqual(["overdue", "overdue", "overdue", "due", "ahead", "ahead"]);
   expect(whens.slice(0, 4).map((when) => when.textContent)).toEqual([due.overdue(2), due.overdue(1), due.overdue(1), due.dueToday]);
-  expect(whens[4]?.textContent).toBe(new Date(midnight(2)).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+  expect(whens[4]?.textContent).toBe(new Date(midnight(2)).toLocaleDateString(undefined, { weekday: "long" }));
   expect(whens[5]?.textContent).toBe(new Date(localInstant("2026-12-04", 9, 0)).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
   expect(within(links[1] as HTMLElement).getByText(notes.repeats("weekly"))).toBeDefined();
   expect(links[0]?.textContent).not.toContain("Repeats");

@@ -49,4 +49,4 @@ export const dayForms: Forms = { one: "day", many: "days" };
 
 export const formatDays = (days: number, length: "long" | "short" = "long") => (length === "short" ? `${days}d` : count(days, dayForms));
 
-export const formatOverdue = (days: number, length: "long" | "short" = "long") => `${formatDays(days, length)} overdue`;
+export const formatOverdue = (days: number) => `${formatDays(days)} overdue`;

@@ -25,7 +25,7 @@ function LiveMention({ type, id, label, editable }: { type: EntityType; id: stri
   }
   return (
     <NodeViewWrapper as="span">
-      <Link to={recordPath(type, id)} tabIndex={editable ? -1 : undefined} className="text-primary-ink underline underline-offset-2">
+      <Link to={recordPath(type, id)} tabIndex={editable ? -1 : undefined}>
         @{record && identify ? identify(type, record).oneLine : label}
       </Link>
     </NodeViewWrapper>

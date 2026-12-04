@@ -118,7 +118,6 @@ describe("a planned Interaction whose time has passed", () => {
     });
     expect(said("2026-11-23")?.title).toBe("Did the Call with Lena Hartmann Happen?");
     expect(said("2026-11-24")?.detail).toBe(words.plannedFor(copy.common.near.yesterday, time));
-    expect(said("2026-11-29")?.detail).toBe(words.plannedFor("Monday", time));
-    expect(said("2026-11-30")?.detail).toBe(words.plannedFor("Nov 23", time));
+    expect(said("2026-11-25")?.detail).toBe(words.plannedFor("Nov 23", time));
   });
 });

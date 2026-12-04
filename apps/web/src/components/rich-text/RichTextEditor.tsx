@@ -5,6 +5,7 @@ import { Placeholder } from "@tiptap/extensions";
 import { type Editor, EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { tokenWidth } from "../../hooks/use-main-reaches";
 import { useScrollEdges } from "../scroll-edges";
 import { autoDirection } from "./auto-direction";
 import { mentionSuggestion } from "./MentionList";
@@ -73,7 +74,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   const editor = useEditor({
     extensions: [...webExtensions(() => recordIdRef.current), saveKey, autoDirection, Placeholder.configure({ placeholder })],
     content: value,
-    editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused) },
+    editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused), ...(capped && { scrollMargin: tokenWidth("--spacing-scroll-fade") }) },
     onFocus: () => setFocused(true),
     onBlur: () => setFocused(false),
     onUpdate: ({ editor }) => onChangeRef.current(editor.isEmpty ? null : editor.getJSON()),

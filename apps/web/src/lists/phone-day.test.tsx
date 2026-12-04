@@ -52,10 +52,10 @@ const dayOf = (row: HTMLElement, label: string, day: string) => {
   return within(row).queryByText(readDate(day, today));
 };
 
-test("a phone row shows the day of the date field the list is sorted by, named by that field, this year's without the year", async () => {
+test("a phone row shows the day of the date field the list is sorted by, named by that field, a coming day as its weekday, another year's with the year", async () => {
   await openAddress(`/contacts?${sorted("followUp")}`);
 
-  expect(dayOf(await rowOf("Aaron Abel"), followUpField.label, "2026-11-26")?.textContent).toContain("Nov 26");
+  expect(dayOf(await rowOf("Aaron Abel"), followUpField.label, "2026-11-26")?.textContent).toContain("Thursday");
   expect(dayOf(await rowOf("Lena Hartmann"), followUpField.label, "2025-12-30")?.textContent).toContain("2025");
 });
 
