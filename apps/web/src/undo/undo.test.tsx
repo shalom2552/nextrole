@@ -296,7 +296,7 @@ test.each([
 });
 
 test.each([
-  ["a refused undo shows the api's toast alone", 409, copy.changes.undo.nothingToUndoError, copy.changes.undo.nothingToUndoError],
+  ["a refused undo shows the api's toast alone", 404, copy.changes.undo.nothingToUndoError, copy.changes.undo.nothingToUndoError],
   ["an undo that got no answer says it couldn't undo, then why", 503, copy.server.busyError, `${copy.app.undo.error} ${copy.server.busyError}`],
   ["a redo that got no answer says it couldn't redo, then why", 503, copy.server.busyError, `${copy.app.undo.redoError} ${copy.server.busyError}`, true],
 ])("%s", async (_name, status, message, toastText, shiftKey = false) => {

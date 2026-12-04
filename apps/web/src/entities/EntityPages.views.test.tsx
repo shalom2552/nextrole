@@ -276,7 +276,7 @@ test("on All, a views load that fails and is still retrying shows the rows at on
   await waitFor(() => expect(titles()).toEqual(all));
 });
 
-const spoken = { ignore: "[aria-hidden=true], script, style" };
+const spoken = { ignore: "[aria-hidden=true], [aria-hidden=true] *, script, style" };
 
 test("a failed save or delete says why once", async () => {
   const mine = viewOf(1, "Mine");

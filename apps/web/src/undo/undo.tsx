@@ -28,11 +28,11 @@ function forgetToastUndo() {
   toastUndo = null;
 }
 
-export function showToast(label: string, { lost = false, note, ...data }: ExternalToast & { lost?: boolean; note?: string } = {}) {
+export function showToast(label: string, { plain = false, note, ...data }: ExternalToast & { plain?: boolean; note?: string } = {}) {
   forgetToastUndo();
   toast.dismiss();
-  const title = note ? <ToastLines label={label} note={note} /> : <ToastLabel label={label} />;
-  return lost ? toast.message(title, data) : toast.success(title, data);
+  const title = note ? <ToastLines first={label} second={note} /> : <ToastLabel label={label} />;
+  return plain ? toast.message(title, data) : toast.success(title, data);
 }
 
 function fitToLines(text: HTMLElement | null) {
@@ -43,35 +43,40 @@ function fitToLines(text: HTMLElement | null) {
   box.style.width = `${Math.ceil(Math.max(...lines.map((line) => line.right)) - box.getBoundingClientRect().left)}px`;
 }
 
-function ToastLines({ label, note }: { label: string; note: string }) {
+function ToastLines({ first, second }: { first: string; second: string }) {
   return (
     <>
-      <span className="block truncate">
-        <ToastLabel label={label} fit={false} />
+      <ToastLabel label={first} line />
+      <span className="block text-caption text-muted-foreground">
+        <ToastLabel label={second} line />
       </span>
-      <span className="block">{note}</span>
     </>
   );
 }
 
-function ToastLabel({ label, fit = true }: { label: string; fit?: boolean }) {
+function ToastLabel({ label, line = false }: { label: string; line?: boolean }) {
   const text = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
-    if (fit) fitToLines(text.current);
-  }, [fit]);
-  if (!label.includes("“")) return <span ref={text}>{label}</span>;
+    if (!line) fitToLines(text.current);
+  }, [line]);
   const parts = label.split(/(“[^”]*”)/);
+  if (parts.length === 1)
+    return (
+      <span ref={text} className={line ? "block truncate" : undefined}>
+        {label}
+      </span>
+    );
   return (
     <>
       <span className="sr-only">{label}</span>
-      <span ref={text} aria-hidden>
+      <span ref={text} aria-hidden data-slot={line ? "toast-line" : undefined}>
         {parts.map((part, index) => {
-          if (index % 2 === 0) return index > 0 && !endsLabel(part) ? part.replace(firstWord, "") : part;
+          if (index % 2 === 0) return index === 0 || endsLabel(part) ? part : null;
           const end = endsLabel(parts[index + 1]);
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed string, never reordered.
-            <span key={index} data-slot="toast-quote" data-end={end || undefined} className={end ? undefined : "whitespace-nowrap"}>
-              “<span data-slot="toast-name">{part.slice(1, -1)}</span>”{end ? null : parts[index + 1]?.match(firstWord)?.[0]}
+            <span key={index} data-slot="toast-quote" data-end={end || undefined} className={end ? undefined : "whitespace-pre"}>
+              “<span data-slot="toast-name">{part.slice(1, -1)}</span>”{end ? null : parts[index + 1]}
             </span>
           );
         })}
@@ -79,8 +84,6 @@ function ToastLabel({ label, fit = true }: { label: string; fit?: boolean }) {
     </>
   );
 }
-
-const firstWord = /^\s*\S+/;
 
 function endsLabel(part: string | undefined) {
   return /^\.?$/.test(part ?? "");
@@ -125,7 +128,7 @@ function useUndo() {
     mutationFn: (target: Move & { refocus?: Element | null }) =>
       apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
     onSuccess: async (moved, { refocus }) => {
-      showToast("undone" in moved ? moved.undone.label : moved.redone.label, { note: "undone" in moved ? moveLabel.undone : moveLabel.redone });
+      showToast("undone" in moved ? moveLabel.undone : moveLabel.redone, { plain: true, note: "undone" in moved ? moved.undone.label : moved.redone.label });
       await refetchEverything(queryClient);
       refocusIfLost(refocus);
     },
@@ -133,7 +136,8 @@ function useUndo() {
       if (!isRefusal(error)) {
         return showErrorToast(error, target.kind === "redo" ? copy.app.undo.redoError : copy.app.undo.error);
       }
-      showMessageToast(error.message);
+      if (target.kind !== "change" && error.status === 404) showToast(error.message, { plain: true });
+      else showMessageToast(error.message);
     },
   });
 }
@@ -182,7 +186,7 @@ export function showUndoToast(label: string, onUndo: () => void, { note, other, 
     onUndo();
   };
   const id = showToast(label, {
-    lost: true,
+    plain: true,
     note,
     action: (
       <ToastButtons>

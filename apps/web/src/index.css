@@ -798,16 +798,26 @@
     }
 }
 
-@variant max-md {
-    [data-slot="toast-quote"]:not([data-end]) {
-        display: inline-flex;
-        max-width: 100%;
-        vertical-align: top;
-        & > [data-slot="toast-name"] {
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
+[data-slot="toast-line"] {
+    display: flex;
+    white-space: pre;
+}
+[data-slot="toast-quote"] {
+    [data-slot="toast-line"] > & {
+        display: flex;
+        min-width: 0;
+    }
+    @variant max-md {
+        &:not([data-end]) {
+            display: inline-flex;
+            max-width: 100%;
+            vertical-align: top;
         }
+    }
+    & > [data-slot="toast-name"] {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 }
 

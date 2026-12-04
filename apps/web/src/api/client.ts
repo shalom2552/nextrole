@@ -78,7 +78,7 @@ export async function apiFile(path: string): Promise<{ file: Blob; name: string 
   }
 }
 
-export function isRefusal(error: unknown): boolean {
+export function isRefusal(error: unknown): error is ApiError {
   return error instanceof ApiError && error.status >= 400 && error.status < 500;
 }
 
