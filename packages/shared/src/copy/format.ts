@@ -12,8 +12,8 @@ export const count = (n: number, forms: Forms) => `${n.toLocaleString("en-US")} 
 export function shortened(text: string, max: number): string {
   if (text.length <= max) return text;
   const head = text.slice(0, max);
-  const space = head.lastIndexOf(" ");
-  return `${(space > max / 2 ? head.slice(0, space) : head).trimEnd()}…`;
+  const space = head.search(/\s\S*$/);
+  return `${(space > max / 2 ? head.slice(0, space) : head).replace(/[\s.,;:]+$/, "")}…`;
 }
 
 export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

@@ -1,5 +1,4 @@
 import { copy } from "@nextrole/shared";
-import { useCommandState } from "cmdk";
 import { ArrowUpRightIcon } from "lucide-react";
 import { useState } from "react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
@@ -19,6 +18,10 @@ interface WidgetChoiceListProps {
 
 const itemValue = (group: WidgetChoiceGroup<unknown>, value: unknown) => `${group.key}:${String(value)}`;
 
+const keywordsOf = (group: WidgetChoiceGroup<unknown>, label: string) => [label, group.heading];
+
+const rowLabels = (group: WidgetChoiceGroup<unknown>) => (group.choices.length > 0 ? group.choices.map((choice) => choice.label) : group.empty ? [group.empty.label] : []);
+
 export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }: WidgetChoiceListProps) {
   const query = option.useChoices();
   const [search, setSearch] = useState("");
@@ -26,6 +29,8 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
   const groups = query.data ?? [];
   const current = groups.find((group) => group.choices.some((choice) => choice.value === value));
   const iconSlot = groups.some((group) => group.choices.some((choice) => choice.icon));
+  const none = !groups.some((group) => rowLabels(group).some((label) => matchesName("", search, keywordsOf(group, label))));
+  const leaving = none && groups.some((group) => group.empty);
 
   return (
     <PickerCommand filter={matchesName} value={active ?? (current ? itemValue(current, value) : "")} onValueChange={setActive}>
@@ -39,17 +44,16 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
         ) : (
           query.data === undefined && <PickerLoading label={copy.common.loading} />
         )}
-        {query.data && <PickerEmpty />}
-        {query.data && <NoMatchLeaves groups={groups} touch={touch} onLeave={onLeave} />}
+        {query.data && !leaving && <PickerEmpty />}
         {groups.map((group) => (
-          <CommandGroup key={group.key} heading={group.heading} className={pickerGroup}>
-            {group.choices.map((choice) => {
+          <CommandGroup key={group.key} forceMount={none && group.empty !== undefined} heading={group.heading} className={pickerGroup}>
+            {!none && group.choices.map((choice) => {
               const { icon: ChoiceIcon } = choice;
               return (
                 <PickerChoiceItem
                   key={itemValue(group, choice.value)}
                   value={itemValue(group, choice.value)}
-                  keywords={[choice.label, group.heading]}
+                  keywords={keywordsOf(group, choice.label)}
                   checked={choice.value === value}
                   lead={iconSlot && <PickerLead>{ChoiceIcon && <ChoiceIcon className="size-icon opacity-menu-icon" />}</PickerLead>}
                   name={choice.label}
@@ -58,7 +62,7 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
                 />
               );
             })}
-            {group.choices.length === 0 && group.empty && <LeaveItem group={group} touch={touch} onLeave={onLeave} />}
+            {(none || group.choices.length === 0) && <LeaveItem group={group} touch={touch} onLeave={onLeave} />}
           </CommandGroup>
         ))}
       </PickerList>
@@ -68,30 +72,17 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
 
 interface LeaveItemProps {
   group: WidgetChoiceGroup<unknown>;
-  forced?: boolean;
   touch: boolean;
   onLeave: (to: string) => void;
 }
 
-function LeaveItem({ group, forced = false, touch, onLeave }: LeaveItemProps) {
+function LeaveItem({ group, touch, onLeave }: LeaveItemProps) {
   const { empty } = group;
   if (!empty) return null;
   return (
-    <CommandItem
-      forceMount={forced}
-      value={`${group.key}:${forced ? "leave" : "empty"}`}
-      keywords={[empty.label, group.heading]}
-      onSelect={() => onLeave(empty.to)}
-      className={pickerItem(touch)}
-    >
+    <CommandItem value={`${group.key}:leave`} keywords={keywordsOf(group, empty.label)} onSelect={() => onLeave(empty.to)} className={pickerItem(touch)}>
       <ArrowUpRightIcon aria-hidden className="size-icon opacity-menu-icon" />
       <span className="min-w-0 truncate text-muted-foreground">{empty.label}</span>
     </CommandItem>
   );
-}
-
-function NoMatchLeaves({ groups, touch, onLeave }: { groups: readonly WidgetChoiceGroup<unknown>[]; touch: boolean; onLeave: (to: string) => void }) {
-  const none = useCommandState((state) => state.filtered.count === 0);
-  if (!none) return null;
-  return groups.map((group) => <LeaveItem key={group.key} group={group} forced touch={touch} onLeave={onLeave} />);
 }

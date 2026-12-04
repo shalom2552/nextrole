@@ -59,7 +59,7 @@ export function PickerCheckBox({ checked }: { checked: boolean }) {
 }
 
 export const pickerGroup =
-  "p-0 [[cmdk-group]:not([hidden])~&]:mt-group-gap **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint";
+  "p-0 [:is([cmdk-group]:not([hidden]),[cmdk-item])~&]:mt-group-gap **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint";
 
 export function pickerRow(touch: boolean): string {
   return cn(pickerItem(touch), "flex w-full items-center text-start text-body outline-none hover:bg-muted focus-visible:bg-muted");
@@ -85,7 +85,7 @@ export function useSearchBox() {
   }, [setShown]);
 }
 
-function useActiveDescendant(root: RefObject<HTMLDivElement | null>, value: string | undefined) {
+function useHighlightedRow(root: RefObject<HTMLDivElement | null>, value: string | undefined, picked: RefObject<string | undefined>) {
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return;
@@ -94,16 +94,10 @@ function useActiveDescendant(root: RefObject<HTMLDivElement | null>, value: stri
       if (row?.id) owner.setAttribute("aria-activedescendant", row.id);
       else owner.removeAttribute("aria-activedescendant");
     }
-  });
-}
-
-function useShownHighlight(root: RefObject<HTMLDivElement | null>, value: string | undefined, picked: RefObject<string | undefined>) {
-  useLayoutEffect(() => {
-    if (value === undefined || value === picked.current) return;
+    if (!row || value === picked.current) return;
     picked.current = value;
-    const row = [...(root.current?.querySelectorAll("[cmdk-item]") ?? [])].find((item) => item.getAttribute("data-value") === value);
-    row?.scrollIntoView({ block: "nearest" });
-  }, [root, value, picked]);
+    row.scrollIntoView({ block: "nearest" });
+  });
 }
 
 export function PickerCommand({ className, onValueChange, ...props }: ComponentProps<typeof Command>) {
@@ -111,8 +105,7 @@ export function PickerCommand({ className, onValueChange, ...props }: ComponentP
   const searchBox = useMemo(() => ({ shown, setShown }), [shown]);
   const root = useRef<HTMLDivElement>(null);
   const picked = useRef<string | undefined>(undefined);
-  useActiveDescendant(root, props.value);
-  useShownHighlight(root, props.value, picked);
+  useHighlightedRow(root, props.value, picked);
   return (
     <SearchBox.Provider value={searchBox}>
       <Command
@@ -255,9 +248,9 @@ export function PickerChoiceItem({ value, checked, disabled, box = false, keywor
   );
 }
 
-export function PickerNoneItem({ touch, checked, onSelect }: { touch: boolean; checked: boolean; onSelect: () => void }) {
+export function PickerNoneItem({ touch, checked, lead, onSelect }: { touch: boolean; checked: boolean; lead?: ReactNode; onSelect: () => void }) {
   return (
-    <PickerChoiceItem value={pickerValues.none} checked={checked} touch={touch} onSelect={onSelect}>
+    <PickerChoiceItem value={pickerValues.none} checked={checked} lead={lead} touch={touch} onSelect={onSelect}>
       <span className="min-w-0 truncate text-faint">{copy.common.none}</span>
     </PickerChoiceItem>
   );

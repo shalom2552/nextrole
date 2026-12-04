@@ -6,7 +6,7 @@ import { useRecordSearch } from "../search/api";
 import { HitRow, hitValue } from "../search/HitRow";
 import { inputName } from "./native-input";
 import { PickerSearch } from "./picker/PickerSearch";
-import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerList, PickerLoading, PickerMore, PickerNoneItem, PickerRetry } from "./picker/PickerMenu";
+import { PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerList, PickerLoading, PickerMore, PickerLead, PickerNoneItem, PickerRetry } from "./picker/PickerMenu";
 import { PickerSurface, usePickerSheet } from "./picker/PickerSurface";
 
 interface RelationPickerProps {
@@ -88,7 +88,7 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
         {!canCreate && found.current && <PickerEmpty />}
         {!found.current && !failure && <PickerLoading label={copy.common.components.relationPicker.searching} />}
         {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
-        {none && <PickerNoneItem touch={touch} checked={current === undefined} onSelect={clear} />}
+        {none && <PickerNoneItem touch={touch} lead={<PickerLead />} checked={current === undefined} onSelect={clear} />}
         {hits.map((hit) => (
           <HitRow
             key={hitValue(hit)}

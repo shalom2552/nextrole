@@ -11,3 +11,8 @@ test("a long text is cut at a word near the limit, with an ellipsis", () => {
   expect(preview.length).toBeLessThanOrEqual(notePreviewLength + 1);
   expect(preview.endsWith("word…")).toBe(true);
 });
+
+test("a cut that lands on a sentence end drops the dot before the ellipsis", () => {
+  const preview = notePreviewOf(`${"a".repeat(notePreviewLength - 10)} project.\nRecord a walkthrough.`);
+  expect(preview.endsWith("project…")).toBe(true);
+});

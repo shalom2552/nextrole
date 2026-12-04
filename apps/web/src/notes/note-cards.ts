@@ -34,8 +34,25 @@ export const segmentParam = "show";
 
 export const readSegment = (value: unknown): NoteSegment => (noteSegments.includes(value as NoteSegment) ? (value as NoteSegment) : "all");
 
-const reminderKey = (record: EntityRecord) => ({ id: record.id, title: String(record.values.title ?? ""), at: readDayTime(record.values.reminder)?.at ?? "" });
+type NoteFace = { id: string; title: string; values: EntityValues };
 
+const reminderKey = ({ id, title, values }: NoteFace) => ({ id, title, at: readDayTime(values.reminder)?.at ?? "" });
+
+export function splitNotes<T>(items: readonly T[], face: (item: T) => NoteFace): { notes: T[]; reminders: T[] } {
+  const notes: T[] = [];
+  const open: T[] = [];
+  const done: T[] = [];
+  for (const item of items) {
+    const { values } = face(item);
+    if (!isDated(values)) notes.push(item);
+    else if (isDoneReminder(values)) done.push(item);
+    else open.push(item);
+  }
+  open.sort((a, b) => reminderOrder(reminderKey(face(a)), reminderKey(face(b))));
+  return { notes, reminders: [...open, ...done] };
+}
+
+const recordFace = (record: EntityRecord): NoteFace => ({ id: record.id, title: String(record.values.title ?? ""), values: record.values });
 
 const newestMade = (a: EntityRecord, b: EntityRecord) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
 
@@ -43,10 +60,8 @@ const pinnedNewest = (a: EntityRecord, b: EntityRecord) => pinnedFirst(a.values,
 
 export function segmentNotes(records: readonly EntityRecord[], segment: NoteSegment): readonly EntityRecord[] {
   if (segment === "all") return records.toSorted(pinnedNewest);
-  if (segment === "notes") return records.filter((record) => !isDated(record.values)).toSorted(pinnedNewest);
-  const dated = records.filter((record) => isDated(record.values));
-  const open = dated.filter((record) => !isDoneReminder(record.values)).toSorted((a, b) => reminderOrder(reminderKey(a), reminderKey(b)));
-  return [...open, ...dated.filter((record) => isDoneReminder(record.values))];
+  const split = splitNotes(records, recordFace);
+  return segment === "notes" ? split.notes.toSorted(pinnedNewest) : split.reminders;
 }
 
 interface ListedNotes {

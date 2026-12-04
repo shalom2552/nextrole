@@ -1,4 +1,4 @@
-import { copy, isDated, isDoneReminder, type NoteChoice, noteType, reminderOrder } from "@nextrole/shared";
+import { copy, type NoteChoice, noteType } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { CommandGroup } from "@/components/ui/command";
@@ -14,7 +14,7 @@ import { useToday } from "../hooks/use-today";
 import { showErrorToast } from "../undo/undo";
 import { useNoteChoices } from "./api";
 import { ColorDot } from "../option-lists/OptionBadge";
-import { whenLine } from "./note-cards";
+import { splitNotes, whenLine } from "./note-cards";
 import { usePaletteHex } from "../option-lists/colors";
 import { WhenText } from "./WhenText";
 import { EditedLine } from "./EditedLine";
@@ -96,19 +96,13 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
 
 type ChoiceGroup = { key: "notes" | "reminders"; notes: NoteChoice[] };
 
-const reminderKey = (note: NoteChoice) => ({ id: note.id, title: note.title, at: note.reminder?.at ?? "" });
-
 const valuesOf = (note: Partial<NoteChoice>) => ({ reminder: note.reminder, state: note.state });
 
-const isDone = (note: NoteChoice) => isDoneReminder(valuesOf(note));
-
 function groupChoices(notes: readonly NoteChoice[]): ChoiceGroup[] {
-  const plain = notes.filter((note) => !isDated(valuesOf(note)));
-  const dated = notes.filter((note) => isDated(valuesOf(note)));
-  const open = dated.filter((note) => !isDone(note)).toSorted((a, b) => reminderOrder(reminderKey(a), reminderKey(b)));
+  const split = splitNotes(notes, (note) => ({ id: note.id, title: note.title, values: valuesOf(note) }));
   const groups: ChoiceGroup[] = [
-    { key: "notes", notes: plain },
-    { key: "reminders", notes: [...open, ...dated.filter(isDone)] },
+    { key: "notes", notes: split.notes },
+    { key: "reminders", notes: split.reminders },
   ];
   return groups.filter((group) => group.notes.length > 0);
 }
