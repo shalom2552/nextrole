@@ -47,7 +47,7 @@ export function LoadError({ title, error, onRetry, inline = false, fallback = co
           <p className="text-body text-destructive">{title}</p>
           {reason !== title && <p className="text-caption text-muted-foreground">{reason}</p>}
         </div>
-        <Button variant="outline" size="sm" onClick={onRetry}>
+        <Button variant="outline" onClick={onRetry}>
           {copy.common.retry}
         </Button>
       </div>

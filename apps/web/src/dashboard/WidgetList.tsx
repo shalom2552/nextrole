@@ -1,11 +1,11 @@
 import { copy, type EntityType, entityTypeOf, type RecordRef } from "@nextrole/shared";
-import { createContext, Fragment, type ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
+import { createContext, Fragment, type ReactNode, useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { useReaches } from "../hooks/use-main-reaches";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { canMove, type Handoff, type ListRow, moveRows, noMoves, nextRows, type RowMoves, resize } from "./row-motion";
-import { useKeepLanded } from "./landed";
+import { useKeepHeight } from "./landed";
 import { WidgetEmpty } from "./WidgetEmpty";
 import { type RowWrite, useRowWrite } from "../components/RowActions";
 import type { WhenTone } from "../components/when-tone";
@@ -48,8 +48,18 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
   const phone = useBelow("md");
   const wide = useReaches(box, "--container-widget-rows");
   const narrow = phone || !wide;
-  const keepLanded = useKeepLanded();
-  const footer = more !== null && total > shown.length;
+  const keep = useKeepHeight();
+  const keepBox = useCallback(
+    (node: HTMLDivElement | null) => {
+      box.current = node;
+      const stop = keep(node);
+      return () => {
+        box.current = null;
+        stop?.();
+      };
+    },
+    [keep],
+  );
 
   useLayoutEffect(() => {
     const frame = box.current;
@@ -73,14 +83,9 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
     last.current = { empty: isEmpty, height: frame.getBoundingClientRect().height };
   }, [tracked]);
 
-  useLayoutEffect(() => {
-    if (shown.length > 0) keepLanded({ rows: shown.length, more: footer });
-    else if (box.current) keepLanded({ height: box.current.offsetHeight });
-  }, [keepLanded, shown.length, footer]);
-
   const current = new Map(shown.map((item) => [rowKey(item), item]));
   return (
-    <div ref={box} data-slot="widget-list">
+    <div ref={keepBox} data-slot="widget-list">
       {tracked.rows.length === 0 ? (
         <WidgetEmpty title={empty.title} description={empty.description} adds={adds} addSearch={addSearch} addLabel={addLabel} />
       ) : (

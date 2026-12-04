@@ -14,6 +14,7 @@ import { inputName, nativeInput } from "../../components/native-input";
 import { PickerCommand, PickerItemName, PickerList } from "../../components/picker/PickerMenu";
 import { useRowWrite } from "../../components/RowActions";
 import { RichTextEditor } from "../../components/rich-text/RichTextEditor";
+import { SkeletonLines } from "../../components/SkeletonLines";
 import { recordQuery } from "../../entities/api";
 import { checkEntityField, fieldCopyKey, useSaveEntityField } from "../../entities/EntityInlineField";
 import { sameFieldValue } from "../../entities/fields/kinds";
@@ -32,8 +33,8 @@ import { useSetNoteColor } from "../../notes/note-color";
 import { markableNote } from "../../notes/use-mark-done";
 import { WhenText } from "../../notes/WhenText";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetMenuProps } from "../kind";
-import { useKeepHeight, useLandedHeight } from "../landed";
-import { HeightLoading } from "../WidgetLoading";
+import { useKeepHeight } from "../landed";
+import { WidgetLoadingBox } from "../WidgetLoading";
 import { WidgetEmpty } from "../WidgetEmpty";
 
 const words = copy.dashboard.kinds.stickyNote;
@@ -108,7 +109,13 @@ function NoteLanded({ record, label }: { record: EntityRecord; label: string }) 
 }
 
 function NoteLoading() {
-  return <HeightLoading height={useLandedHeight()} />;
+  return (
+    <WidgetLoadingBox className="p-card">
+      <div role="status" aria-label={copy.common.loadingLabel}>
+        <SkeletonLines />
+      </div>
+    </WidgetLoadingBox>
+  );
 }
 
 function NoteText({ record, label }: { record: EntityRecord; label: string }) {

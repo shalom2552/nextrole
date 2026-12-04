@@ -572,7 +572,7 @@ function AllCards<Row>({ rows, rowId, nameId, count, cardOf, more, open }: Cards
         ))}
       </ul>
       {count > rows.length && (
-        <Link to={open.to} search={open.search} data-slot="column-more" className="flex min-h-picker-item items-center self-start rounded-item px-kanban-card-x text-caption text-faint transition-colors max-md:min-h-button-hit hover:text-foreground">
+        <Link to={open.to} search={open.search} data-slot="column-more" className="flex min-h-picker-item items-center self-start rounded-item px-kanban-card-x text-caption text-faint transition-colors pointer-coarse:min-h-button-hit hover:text-foreground">
           {more(count - rows.length)}
         </Link>
       )}

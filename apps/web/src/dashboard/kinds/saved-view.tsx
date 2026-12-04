@@ -57,7 +57,8 @@ import { useEverySavedView, useViewCut } from "../../views/api";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetChoiceGroup, type WidgetOptionValues, type WidgetPickOption } from "../kind";
 import { showOption } from "../show";
 import { WidgetEmpty } from "../WidgetEmpty";
-import { useKeepHeight, useLandedHeight } from "../landed";
+import { useKeepHeight } from "../landed";
+import { WidgetLoadingBox } from "../WidgetLoading";
 import { WidgetMore, WidgetMoreSpace } from "../WidgetList";
 
 const words = copy.dashboard.kinds.savedView;
@@ -179,14 +180,13 @@ function ViewRows({ id, show, narrow, looks, openMenu }: ViewRowsProps) {
   const cut = useViewCut(id, show);
   const shown = found?.view ?? cut.data?.view;
   const board = shown !== undefined && isBoard(shown);
-  const height = useLandedHeight();
   const keep = useKeepHeight();
   if (isGone(cut.error)) return <Choose state={words.gone} action={words.chooseAnother} openMenu={openMenu} />;
   const loading = (
-    <div style={{ height }} className="flex flex-col overflow-hidden">
+    <WidgetLoadingBox>
       {board ? <BoardLoading cards={show} fitted={false} /> : <RowsLoading show={show} narrow={narrow} banded={shown !== undefined && viewState(shown).group !== null} />}
       <WidgetMoreSpace />
-    </div>
+    </WidgetLoadingBox>
   );
   return (
     <Loaded query={cut} title={words.loadError} inline className="p-card" loading={loading}>

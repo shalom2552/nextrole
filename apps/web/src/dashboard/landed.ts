@@ -3,14 +3,13 @@ import { createContext, useCallback, useContext } from "react";
 import { storedValue, storeValue } from "@/lib/stored";
 import { placedOn } from "./api";
 
-export type Landed = { rows: number; more: boolean } | { height: number };
+type Landed = { height: number };
 
 const storageKey = "widgetLanded";
+const settlePauseMs = 200;
 
 function isLanded(value: unknown): value is Landed {
-  if (typeof value !== "object" || value === null) return false;
-  if ("height" in value) return typeof value.height === "number";
-  return "rows" in value && typeof value.rows === "number" && "more" in value && typeof value.more === "boolean";
+  return typeof value === "object" && value !== null && "height" in value && typeof value.height === "number";
 }
 
 function landedAll(): Record<string, Landed> {
@@ -26,41 +25,41 @@ function landedAll(): Record<string, Landed> {
 
 export const LandedWidget = createContext<string | null>(null);
 
-export function useLanded(): Landed | undefined {
-  const id = useContext(LandedWidget);
-  return id === null ? undefined : landedAll()[id];
-}
-
 export function useLandedHeight(): number | undefined {
-  const landed = useLanded();
-  return landed && "height" in landed ? landed.height : undefined;
-}
-
-export function useKeepLanded(): (next: Landed) => void {
   const id = useContext(LandedWidget);
-  const queryClient = useQueryClient();
-  return useCallback(
-    (next: Landed) => {
-      if (id === null) return;
-      const all = landedAll();
-      if (JSON.stringify(all[id]) === JSON.stringify(next)) return;
-      const kept = Object.fromEntries(Object.entries(all).filter(([other]) => placedOn(queryClient, other)));
-      kept[id] = next;
-      storeValue(storageKey, JSON.stringify(kept));
-    },
-    [id, queryClient],
-  );
+  return id === null ? undefined : landedAll()[id]?.height;
 }
 
 export function useKeepHeight(): (node: HTMLElement | null) => (() => void) | undefined {
-  const keep = useKeepLanded();
+  const id = useContext(LandedWidget);
+  const queryClient = useQueryClient();
   return useCallback(
     (node: HTMLElement | null) => {
-      if (!node) return;
-      const observer = new ResizeObserver(() => keep({ height: node.offsetHeight }));
+      if (!node || id === null) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let height = node.offsetHeight;
+      const write = () => {
+        timer = undefined;
+        const all = landedAll();
+        if (all[id]?.height === height) return;
+        const kept = Object.fromEntries(Object.entries(all).filter(([other]) => placedOn(queryClient, other)));
+        kept[id] = { height };
+        storeValue(storageKey, JSON.stringify(kept));
+      };
+      const observer = new ResizeObserver(() => {
+        height = node.offsetHeight;
+        clearTimeout(timer);
+        timer = setTimeout(write, settlePauseMs);
+      });
       observer.observe(node);
-      return () => observer.disconnect();
+      return () => {
+        observer.disconnect();
+        if (timer !== undefined) {
+          clearTimeout(timer);
+          write();
+        }
+      };
     },
-    [keep],
+    [id, queryClient],
   );
 }
