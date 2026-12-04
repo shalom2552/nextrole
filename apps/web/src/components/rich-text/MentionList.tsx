@@ -2,7 +2,7 @@ import { type EntityType, linkableTypeOf, linkableTypes, copy, type RecordHit } 
 import type { MentionNodeAttrs } from "@tiptap/extension-mention";
 import type { SuggestionOptions, SuggestionPositionData, SuggestionProps } from "@tiptap/suggestion";
 import { ReactRenderer } from "@tiptap/react";
-import { type Ref, useImperativeHandle, useState } from "react";
+import { type Ref, useImperativeHandle } from "react";
 import { Command, CommandList } from "@/components/ui/command";
 import { useBelow } from "../../hooks/use-below";
 import { useRecordIdentity } from "../../entities/use-record-identity";
@@ -10,6 +10,7 @@ import { useRecordSearch } from "../../search/api";
 import { HitRow, hitValue } from "../../search/HitRow";
 import { loadFailure } from "../../api/query-client";
 import { PickerError } from "../picker/PickerMenu";
+import { usePickerHighlight } from "../picker/picker-highlight";
 import { pageGutter } from "../page-gutter";
 
 
@@ -27,13 +28,12 @@ interface MentionListProps {
 const typeOf = (hit: RecordHit) => linkableTypeOf(hit.type) as EntityType;
 
 function MentionList({ query, exclude, command, ref }: MentionListProps) {
-  const [active, setActive] = useState("");
   const touch = useBelow("md");
   const identify = useRecordIdentity();
   const found = useRecordSearch({ q: query, types: linkableTypes });
   const hits = identify ? (found.data ?? []).filter((hit) => hit.record.id !== exclude) : [];
-  const values = hits.map(hitValue);
-  const highlighted = values.includes(active) ? active : (values[0] ?? "");
+  const values = found.current ? hits.map(hitValue) : [];
+  const { highlighted, setActive } = usePickerHighlight({ ids: values, current: undefined, canCreate: false, failure: false });
 
   function pick(hit: RecordHit) {
     if (!identify) return;
@@ -43,16 +43,16 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
 
   useImperativeHandle(ref, () => ({
     onKeyDown(event) {
+      if (hits.length === 0) return false;
       const index = values.indexOf(highlighted);
-      const hit = hits[index];
-      if (!hit) return false;
+      const hit = hits.find((one) => hitValue(one) === highlighted);
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         const step = event.key === "ArrowDown" ? 1 : -1;
-        setActive(values[(index + step + values.length) % values.length] as string);
+        if (values.length > 0) setActive(values[(index + step + values.length) % values.length] as string);
         return true;
       }
       if (event.key === "Enter" || event.key === "Tab") {
-        pick(hit);
+        if (hit) pick(hit);
         return true;
       }
       return false;
@@ -73,7 +73,7 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
       {failure && <PickerError error={failure} fallback={copy.common.components.relationPicker.searchError} />}
       <CommandList className="max-h-picker-list scroll-py-0">
         {hits.map((hit) => (
-          <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} touch={touch} onSelect={() => pick(hit)} />
+          <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} old={!found.current} touch={touch} onSelect={() => pick(hit)} />
         ))}
       </CommandList>
     </Command>

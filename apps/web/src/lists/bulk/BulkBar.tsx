@@ -2,6 +2,8 @@ import { bulkLimit, type EntityRecord, type ResolvedEntityType, copy } from "@ne
 import { LoaderCircleIcon, type LucideIcon, XIcon } from "lucide-react";
 import { type ComponentProps, type ReactElement, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { matchesChord } from "@/lib/chord";
+import { isTextEntry } from "@/lib/key-target";
 import { cn } from "@/lib/utils";
 import { MoreMenu } from "../../components/Actions";
 import { ActionRow } from "../../components/page-parts";
@@ -9,8 +11,8 @@ import { focusSelectAll, SelectBox } from "../../components/DataTable";
 import { IconButton } from "../../components/IconButton";
 import { useMarkBulkBarShown } from "../../components/open-sheets";
 import type { PickerOpener } from "../../components/picker/PickerSurface";
+import { ownChords } from "../../commands/keys";
 import { useBelow } from "../../hooks/use-below";
-import { isTextEntry } from "../../undo/undo";
 import type { BulkAction, BulkLaunch } from "./registry";
 import type { Selection } from "./use-selection";
 
@@ -87,7 +89,7 @@ export function BulkBar({ type, records, total, selection, actions }: BulkBarPro
   useEffect(() => {
     if (!shown) return;
     function clearOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.defaultPrevented && !isTextEntry(event.target)) clear();
+      if (matchesChord(event, ownChords.clearSelection) && !event.defaultPrevented && !isTextEntry(event.target)) clear();
     }
     window.addEventListener("keydown", clearOnEscape);
     return () => window.removeEventListener("keydown", clearOnEscape);

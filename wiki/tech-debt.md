@@ -9,6 +9,7 @@ _Cap: 60 lines._
   - `LineInput`, `RichTextFrame` and `ColorInput` copy Input, Textarea and Button classes: keep them equal.
   - `hooks/use-mobile.ts` is rewritten onto `useBelow`; `AppShell` offsets the sidebar icon width.
   - `sonner.tsx` reads the theme from `useDocumentTheme`; a re-add brings back its `next-themes` import, which is uninstalled.
+  - `sidebar.tsx` reads its chord from the declaration (`sidebarChord`, `matchesChord`); `command.tsx` lost its dialog radius override.
 - **`LineInput` instead of `<input>`**: Chrome Android shows key and card buttons on every `<input>` (user). Loses native checks.
 - **Undo refused by unique keys**: renaming A from "x" and adding a new "x" cannot be undone (409). Fix: deferrable constraints.
 - **A record delete can deadlock with an undo** (503, retry works). Fix: the delete locks rows naming it in `lockOrder` (`remove`).
@@ -20,7 +21,7 @@ _Cap: 60 lines._
 - **Journal labels can name a stale value**: most routes build the label before their locks.
 - **Two tabs overwrite each other** on a save of a whole value (notes, an option list). Fix: a version check.
 - **`ColumnKeyboardSensor` empties dnd-kit's internal `scrollableAncestors`**: an upgrade can break board keyboard moves.
-- **Scripts hard-code the record types**: `TYPES`, `NO_BOARD` and a `notes` branch (`dueNoteId`) in `scripts/ui-check.mjs`, and lists in `scripts/perf/`.
+- **Scripts hard-code the record types**: `TYPES`, `NO_BOARD` and a `notes` branch (`dueNoteId`) in `scripts/ui-check.mjs`, and lists in `scripts/perf/`; the label "Search or Create" in `scripts/ui-check.mjs` and `scripts/perf/web.mjs`.
 - **One record read per mention**: `MentionView` reads each mentioned record (`useEntity`), so a Note or notes box with many mentions costs that many requests on its page and on `/`. Fix: a batch names route.
 - **Settings read twice on `/`, Roles twice on a Note's page**: a second hook mounts after the first answer and refetches (`staleTime` 0, gotchas-web "TanStack"). Fix: `refetchOnMount: false` or a `staleTime` on those reads.
 - **Seed day-only dates are UTC midnight** (`dayStart`, `apps/api/src/seed/seed.ts`): west of UTC a "today" Follow-Up or Reminder reads as the evening before. The seed runs in the api container, which has no user zone; the fix needs one (fixed, or a stored setting).
@@ -29,3 +30,5 @@ _Cap: 60 lines._
 - **A date box's kind lives in its draft text** (`-n`, `+n`, `kindOf`). Fix: a `{ kind, text }` draft (`DateFilter.tsx`).
 - **`/` works out Waiting three times**: the bell and `/api/waiting` each run `waitingLoader`, and stage counts run Applications' again; fixed statements, kept so the bell's count stayed. Fix: one read for all three (`apps/api/src/interactions/waiting-list.ts`).
 - **The cut route reads every record of the type before cutting** (about 0.8 s at 3,000 Applications, the list page's read), again on each record write while `/` is open. Fix: filter and cut in the database (#101); `apps/api/src/views/cut.ts`.
+- **Each answered record search re-renders the page behind its picker or the menu**: hit rows mount a `Subtitle` whose option lists and settings refetch (`staleTime` 0), 5 to 6 extra GETs per answer. Fix: `refetchOnMount: false` on those reads (`HitRow`, `OwnOptionCell`).
+- **Ctrl+B toggles the sidebar while bolding in the rich-text editor**: the sidebar listener (`sidebar.tsx`) does not skip text fields or `defaultPrevented`. Fix: skip them there.

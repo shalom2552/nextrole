@@ -1,4 +1,4 @@
-import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, type RecordHit, resolveEntityType } from "@nextrole/shared";
+import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, nameRanks, type RecordHit, resolveEntityType, wordStartPattern } from "@nextrole/shared";
 import { and, ilike, or, type SQL, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { kindPart } from "../entities/kinds.js";
@@ -26,8 +26,6 @@ interface EntityPart {
   registration: EntityRegistration;
   store: EntityStore;
 }
-
-const rank = { exact: 0, prefix: 1, contains: 2, otherField: 3 };
 
 export function likePattern(term: string, { prefix }: { prefix: boolean }) {
   const escaped = term.replace(/[\\%_]/g, "\\$&");
@@ -77,8 +75,8 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
         const others = [...part.others, ...customMatches(part, definitions)];
         const position = bySlug.get(slug)?.position ?? 0;
         const score = term
-          ? sql`case when lower(${title}) = lower(${term}) then ${rank.exact}::int when ${ilike(title, prefix)} then ${rank.prefix}::int when ${ilike(title, contains)} then ${rank.contains}::int else ${rank.otherField}::int end`
-          : sql`${rank.exact}::int`;
+          ? sql`case when lower(${title}) = lower(${term}) then ${nameRanks.exact}::int when ${ilike(title, prefix)} then ${nameRanks.prefix}::int when ${title} ~* ${wordStartPattern(term)} then ${nameRanks.wordStart}::int when ${ilike(title, contains)} then ${nameRanks.contains}::int else ${nameRanks.otherField}::int end`
+          : sql`${nameRanks.exact}::int`;
         const where = term ? sql` where ${or(ilike(title, contains), ...others.map((match) => match(contains)))}` : sql``;
         return sql`(select ${slug}::text as type, ${position}::int as position, ${table.id} as id, ${score} as rank, lower(${title}) as sort from ${table}${where})`;
       });

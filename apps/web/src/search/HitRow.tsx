@@ -1,5 +1,5 @@
 import { type EntityRecord, type EntityType, type RecordHit, type RecordSubtitle, recordIdentity } from "@nextrole/shared";
-import { PickerChoiceItem, PickerItemName, pickerTwoLines } from "../components/picker/PickerMenu";
+import { PickerChoiceItem, PickerItemLines, pickerTwoLines } from "../components/picker/PickerMenu";
 import { listPart } from "../entities/fields/list-parts";
 import { entityIcon } from "../entities/look";
 
@@ -11,22 +11,18 @@ interface HitRowProps {
   record: EntityRecord;
   checked?: boolean;
   mixed?: boolean;
+  old?: boolean;
   touch: boolean;
   onSelect: () => void;
 }
 
-export function HitRow({ value, type, record, checked, mixed = true, touch, onSelect }: HitRowProps) {
+export function HitRow({ value, type, record, checked, mixed = true, old = false, touch, onSelect }: HitRowProps) {
   const Icon = entityIcon(type);
   const { title, subtitle } = recordIdentity(type, record);
   const twoLines = subtitle !== null || mixed;
   return (
-    <PickerChoiceItem value={value} checked={checked} touch={touch} className={twoLines ? pickerTwoLines : undefined} lead={<Icon className="size-icon opacity-menu-icon" aria-hidden />} onSelect={onSelect}>
-      <span className="flex min-w-0 flex-1 items-center gap-icon-label max-md:flex-col max-md:items-start max-md:gap-0">
-        <PickerItemName name={title} />
-        <span className="min-w-0 max-w-full flex-1 truncate text-muted-foreground max-md:text-caption">
-          <Subtitle type={type} subtitle={subtitle} values={record.values} mixed={mixed} />
-        </span>
-      </span>
+    <PickerChoiceItem value={value} checked={checked} disabled={old} touch={touch} className={twoLines ? pickerTwoLines : undefined} lead={<Icon className="size-icon opacity-menu-icon" aria-hidden />} onSelect={onSelect}>
+      <PickerItemLines name={title} detail={<Subtitle type={type} subtitle={subtitle} values={record.values} mixed={mixed} />} />
     </PickerChoiceItem>
   );
 }

@@ -1,7 +1,12 @@
 import { copy, type Dashboard, presetOf, type SourceNames, type Widget, widgetNamedBy } from "@nextrole/shared";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { matchesChord } from "@/lib/chord";
+import { layerOpen } from "@/lib/key-target";
+import { useTakeRequest } from "@/lib/shared-value";
+import { ownChords } from "../commands/keys";
 import type { Action, BarAction } from "../components/Actions";
 import { EmptyState } from "../components/EmptyState";
 import { useBackCloses } from "../components/history-layers";
@@ -9,6 +14,7 @@ import { Loaded, LoadingBlock } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { useDashboard, useDashboardEdit, useResetDashboard } from "./api";
 import { DashboardGrid, useColumnsShown } from "./DashboardGrid";
+import { editRequest, takeArrival } from "./edit-mode";
 import { useNoteTitles } from "../notes/api";
 import { useViewNames } from "../views/api";
 import { opensOnAdd, shownWidgets, widgetKinds } from "./kinds";
@@ -21,6 +27,11 @@ const words = copy.dashboard;
 export function DashboardPage() {
   const query = useDashboard();
   const [editing, setEditing] = useState(false);
+  const arrived = useLocation({ select: (location) => location.state.editDashboard });
+  useLayoutEffect(() => {
+    if (takeArrival(arrived)) setEditing(true);
+  }, [arrived]);
+  useTakeRequest(editRequest, () => setEditing(true));
   const [adding, setAdding] = useState(false);
   const toggleId = useId();
   useBackCloses(editing ? 1 : 0, () => setEditing(false));
@@ -70,15 +81,13 @@ function useLayoutActions(dashboard: Dashboard | undefined, toggleId: string) {
   return { preset, reset: resetAction };
 }
 
-const openLayer = "[role=dialog], [role=alertdialog], [role=menu], [data-slot=widget-overlay]";
-
 function useEscapeLeaves(editing: boolean, leave: () => void) {
   const latest = useRef(leave);
   latest.current = leave;
   useEffect(() => {
     if (!editing) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector(openLayer)) return;
+      if (!matchesChord(event, ownChords.stopEditing) || event.defaultPrevented || layerOpen()) return;
       latest.current();
     };
     window.addEventListener("keydown", onKeyDown, true);

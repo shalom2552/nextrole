@@ -1,10 +1,11 @@
 import type { ChangeEvent, ComponentProps, FocusEvent, KeyboardEvent, PointerEvent } from "react";
+import { isComposingKey } from "@/lib/key-target";
 import { cn } from "@/lib/utils";
 
 type LineInputProps = Omit<ComponentProps<"textarea">, "rows" | "wrap">;
 
 export function isComposing(event: KeyboardEvent): boolean {
-  return event.nativeEvent.isComposing || event.keyCode === 229;
+  return isComposingKey(event.nativeEvent);
 }
 
 let measure: OffscreenCanvasRenderingContext2D | null = null;

@@ -66,7 +66,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 - [x] #71 Light theme and theme switch
 - [x] #72 Profile in Settings and the sidebar profile button
 - [x] #99 Reminders of their own
-- [ ] #24 Command palette
+- [x] #24 Command palette
 - [ ] #76 Archive
 - [ ] #25 Mobile quick capture: log an Interaction
 - [ ] #26 Export and import all data

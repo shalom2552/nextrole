@@ -42,10 +42,14 @@ const logCooldown = 1000;
 
 const loggedNowSlack = 60_000;
 
+export function interactionLinkKey(slug: string): string | undefined {
+  return interactionType.fields.find((candidate) => candidate.kind === "relation" && candidate.several && candidate.target === slug)?.key;
+}
+
 function linkKeyTo(of: EntityType): string {
-  const field = interactionType.fields.find((candidate) => candidate.kind === "relation" && candidate.several && candidate.target === of.slug);
-  if (!field) throw new Error(`no interaction link to ${of.slug}`);
-  return field.key;
+  const key = interactionLinkKey(of.slug);
+  if (!key) throw new Error(`no interaction link to ${of.slug}`);
+  return key;
 }
 
 const pad = "px-card py-card";

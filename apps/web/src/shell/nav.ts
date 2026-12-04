@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { cn } from "@/lib/utils";
+import type { PageNavItem } from "../components/PageNav";
 
 export interface NavItem {
   path: string;
@@ -9,6 +10,8 @@ export interface NavItem {
   page?: () => ReactElement;
   pages?: readonly [PageRoute, ...PageRoute[]];
   phoneTab?: boolean;
+  shortcut?: string;
+  sections?: readonly PageNavItem[];
 }
 
 export interface PageRoute {
@@ -38,8 +41,10 @@ export function phoneNav(nav: Nav): PhoneNav {
   return { tabs: items.filter((item) => item.phoneTab), more: items.filter((item) => !item.phoneTab) };
 }
 
+export const landingPath = (item: NavItem): string => item.pages?.[0].path ?? item.path;
+
 export function navLink(item: NavItem, pathname: string): { to: string; replace: boolean } {
-  const to = item.pages?.[0].path ?? item.path;
+  const to = landingPath(item);
   return { to, replace: pathname === to };
 }
 
@@ -54,3 +59,5 @@ export function currentItem(items: readonly NavItem[], pathname: string): NavIte
 export const sidebarButton = cn(
   "gap-nav-gap rounded-item py-0 hover:bg-row-hover data-active:hover:bg-sidebar-accent group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:p-0!",
 );
+
+export const navButton = cn(sidebarButton, "h-nav-item px-nav-item-x text-nav group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:px-nav-item-x!");

@@ -213,6 +213,14 @@
     --spacing-no-color-line: 1.5px;
     --spacing-bar: 3rem;
     --spacing-bar-clear: calc(var(--spacing-bar) + var(--spacing-safe-top));
+    --spacing-bar-search: 24rem;
+    --spacing-bar-search-medium: 16rem;
+    --spacing-bar-search-min: 12rem;
+    --spacing-bar-rest: 28rem;
+    --spacing-bar-search-end: clamp(var(--spacing-bar-search-min), 100cqw - var(--spacing-bar-rest), var(--spacing-bar-search-medium));
+    --container-bar-center: 47rem;
+    --container-bar-search: 40rem;
+    --container-bar-search-key: 14.5rem;
     --container-rail-beside: 50rem;
     --spacing-rail: 13.125rem;
     --spacing-rail-x: calc(var(--spacing-edge) - var(--spacing-nav-item-x));
@@ -279,7 +287,12 @@
     --spacing-list-search: 15rem;
     --spacing-display-x: calc(var(--spacing-dialog-x) - var(--spacing-picker-item-x));
     --spacing-key-x: 0.3125rem;
+    --spacing-key: calc(var(--text-key--line-height) + 2px);
     --radius-key: 0.25rem;
+    --spacing-keys: 0.25rem;
+    --spacing-command-menu: 32rem;
+    --spacing-command-esc: 3rem;
+    --spacing-command-hints: 1rem;
     --spacing-filter-menu: 17.5rem;
     --spacing-inbox: 25rem;
     --spacing-inbox-height: 35rem;
@@ -400,6 +413,7 @@
     --radius-input: 0.375rem;
     --spacing-textarea: 5.625rem;
     --spacing-input-x: 0.4375rem;
+    --spacing-field-icon-x: calc(var(--spacing-input-x) - var(--spacing-hairline));
     --spacing-textarea-x: 0.75rem;
     --spacing-textarea-max: 20rem;
     --spacing-textarea-y: 0.625rem;
@@ -972,17 +986,24 @@
     --line-box: calc(var(--spacing-picker-item) + 2 * var(--spacing-menu-pad));
     width: auto;
     margin: calc(-1 * var(--spacing-menu-pad)) calc(-1 * var(--picker-inset)) var(--spacing-menu-pad);
-    padding-inline: calc(var(--picker-inset) + var(--spacing-picker-item-x));
+    --line-end: calc(var(--picker-inset) + var(--spacing-picker-item-x));
+    padding-inline: calc(var(--picker-inset) + var(--spacing-picker-item-x)) 0;
     border-width: 0 0 var(--spacing-hairline);
+    border-inline-end-width: var(--line-end);
     border-radius: 0;
     line-height: calc(var(--line-box) - var(--spacing-hairline));
     @variant max-md {
         --line-box: var(--spacing-picker-item-phone);
     }
 }
+[data-slot="command-search"] [data-picker-search] {
+    @variant md {
+        --line-end: calc(var(--picker-inset) + var(--spacing-picker-item-x) + var(--spacing-command-esc));
+    }
+}
 [data-slot="line-input"][data-picker-search]:is(*, :hover, :focus-within):not([aria-invalid="true"]) {
-    border-color: var(--border);
-    background-color: transparent;
+    border-color: transparent;
+    background: linear-gradient(var(--border), var(--border)) bottom / 100% var(--spacing-hairline) no-repeat border-box;
     box-shadow: none;
 }
 
@@ -1738,6 +1759,36 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 }
 :root {
     --removed-body-scroll-bar-size: 0px;
+}
+@property --bar-whole {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+}
+@property --bar-lead {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+}
+[data-slot="bar-lead"] {
+    container-type: inline-size;
+    --bar-whole: calc(100cqw - 2 * var(--spacing-edge));
+}
+[data-slot="bar-middle"] {
+    container-type: inline-size;
+    --bar-lead: 100cqw;
+}
+[data-slot="bar-middle"] > * {
+    --bar-title-side: calc(var(--bar-lead) - 100cqw);
+    --bar-end-side: calc(var(--bar-whole) - var(--bar-lead));
+    --bar-width: clamp(
+        var(--spacing-bar-search-min),
+        var(--bar-whole) - 2 * max(var(--bar-title-side), var(--bar-end-side)),
+        min(var(--spacing-bar-search), 100cqw)
+    );
+    flex: none;
+    width: var(--bar-width);
+    margin-inline-start: clamp(0px, (var(--bar-whole) - var(--bar-width)) / 2 - var(--bar-title-side), 100cqw - var(--bar-width));
 }
 @property --held-height {
     syntax: "<length>";

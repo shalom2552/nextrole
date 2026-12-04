@@ -21,7 +21,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Radix Tabs switches on mousedown, which fights pressing the current tab for its menu: view tabs are hand-built.
 - `SegmentedControl` chooses on arrow keys, so `DateFilter` moves focus to its box only after a pointer pick, or the next arrow leaves the group.
 - cmdk's default filter also matches each row's value, a record id: rows match on their name (`matchesName`).
-- Search hits arrive after the text changes, so cmdk can highlight a gone row: pickers control it with `usePickerHighlight` (RelationPicker, NotePicker).
+- Search hits arrive after the text changes, and cmdk selects the first enabled row on a change and on mount, even a gone one: pickers control it with `usePickerHighlight`, and a row it must never take is `disabled` (`HitRow` `old`).
 - A `@tiptap/suggestion` list mounts at the end of `body` and jumps the page: start it fixed and hidden (`MentionList`).
 - dnd-kit moves a dragged item on both axes whatever the strategy: `verticalOnly` (`SortableRows`).
 - dnd-kit blocks the click after a drag for only 50 ms, so a second drag inside it opens the card link (`Kanban`).

@@ -1,5 +1,6 @@
 import { common } from "./common.js";
-import { capitalized, count, formatDays, list, quote } from "./format.js";
+import { article, capitalized, count, formatDays, list, quote } from "./format.js";
+import { lists } from "./lists.js";
 import { terms } from "./terms.js";
 
 const { color, followUp, interaction, location, note, pipeline, profile, quiet, reminder, role, stage, thread } = terms;
@@ -42,7 +43,7 @@ export const app = {
     pageTitle: "Page Not Found",
     title: "Page Not Found",
     description: "The link may be old or mistyped.",
-    goTo: (label: string) => `Go to ${label}`,
+    goTo: common.goTo,
   },
 
   placeholder: { title: "Coming Soon", description: "This page isn’t built yet." },
@@ -55,9 +56,45 @@ export const app = {
 
   undo: { error: "Couldn’t undo.", redoError: "Couldn’t redo.", button: common.undo },
 
+  commands: {
+    title: "Search or Create",
+    placeholder: "Search or create",
+    hints: { move: "Move", run: "Run" },
+    groups: { records: "Records", new: lists.toolbar.new, goTo: "Go to", actions: "Actions" },
+    prefixes: { new: "new:", goTo: "go:", actions: "set:" },
+    lists: { new: "Start Something New", goTo: "Open a Page or Section", actions: "Change Something in the App" },
+    switchTheme: "Switch Theme",
+    setTheme: (value: string) => `Set Theme to ${value}`,
+    openNotifications: "Open Notifications",
+    searchList: "Search This List",
+    sidebar: "Show or Hide Sidebar",
+    saveText: "Save Long Text",
+    cancelEdit: "Cancel Editing a Field",
+    clearSelection: lists.bulk.clearSelection,
+    stopEditing: "Stop Editing Dashboard",
+    examples: { new: "new: con", goTo: "go: set pro", actions: "set: dark" },
+    keys: { ctrl: "Ctrl", shift: "Shift", command: "⌘", macShift: "⇧", up: "↑", down: "↓", enter: "Enter", escape: "Esc" },
+  },
+
   settings: {
     title: "Settings",
     sectionsLabel: "Settings Sections",
+    help: "Help",
+    search: common.search,
+    keyboardShortcuts: "Keyboard Shortcuts",
+    helpPage: {
+      finds: (label: string) => `finds ${label}.`,
+      searchAbout: "Start with one of these in Search or Create to see only that kind of result.",
+      keysAbout: "These work on every page, without opening Search or Create.",
+      tipsAbout: "A few things that are easy to miss.",
+      tips: "Tips",
+      words: "Several words each match the start of a word.",
+      typedName: "name",
+      named: (row: string) => `Type a name, then choose ${row} to start it filled in.`,
+      fromRecord: (things: readonly string[], command: string) => `On ${article(things[0] ?? "")} ${list(things, "or")} page, ${command} fills in that record.`,
+      singleKeys: "Single keys work only outside text fields.",
+      otherKeys: "General",
+    },
     loadError: "Couldn’t Load Settings",
     general: "General",
     appearance: "Appearance",

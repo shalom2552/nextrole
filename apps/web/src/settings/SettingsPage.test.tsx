@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { copy, emptyProfile, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
+import { contactType, copy, emptyProfile, interactionType, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
 import { App } from "../App";
 import { dashboardPath } from "../dashboard/api";
 import { defaultRead } from "../dashboard/fake-api";
@@ -283,7 +283,7 @@ test("Notifications comes after General and holds a switch per Notification kind
   expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.timing })).toBeDefined();
 
   const sections = within(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).getAllByRole("link");
-  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.notifications.title]);
+  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.notifications.title, copy.app.settings.help]);
   const switches = await within(region).findAllByRole("switch");
   expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
   expect(within(region).getByRole("switch", { name: copy.app.settings.notifications.reminderDue.label })).toBeDefined();
@@ -313,4 +313,70 @@ test("Digest Time saves when the box is left, and Remind Me Before saves on choo
 
   fireEvent.click(within(region).getByRole("radio", { name: copy.app.settings.notifications.reminderLead.day1 }));
   await waitFor(() => expect(api.patches).toContainEqual({ reminderLead: "1440" }));
+});
+
+async function openHelp() {
+  window.history.replaceState(null, "", `/settings/${settingsSections.help.id}`);
+  render(<App />);
+  return screen.findByRole("region", { name: copy.app.settings.help });
+}
+
+const rowIn = (group: HTMLElement, name: string) => within(group).getByRole("group", { name });
+const keysOf = (row: HTMLElement) => [...row.querySelectorAll("kbd")].at(-1)?.textContent;
+const shortcut = (group: HTMLElement, name: string) => keysOf(rowIn(group, name));
+const shortcutsOf = (section: HTMLElement) => within(section).getByRole("region", { name: copy.app.settings.keyboardShortcuts });
+const help = copy.app.settings.helpPage;
+const words = copy.app.commands;
+
+test("each prefix on Help shows its key, one example and what that example finds", async () => {
+  const search = within(await openHelp()).getByRole("region", { name: copy.app.settings.search });
+  const { prefixes, lists, examples } = words;
+  const finds = [
+    [lists.new, prefixes.new, examples.new, copy.records.page.new(contactType.labels)],
+    [lists.goTo, prefixes.goTo, examples.goTo, copy.common.goTo(copy.common.sectionOf(copy.app.nav.settings, copy.app.settings.profile.title))],
+    [lists.actions, prefixes.actions, examples.actions, words.setTheme(copy.app.settings.theme.dark)],
+  ] as const;
+
+  for (const [name, prefix, example, found] of finds) {
+    const row = rowIn(search, name);
+    expect(keysOf(row)).toBe(prefix);
+    expect(row.textContent).toContain(`${example} ${help.finds(found)}`);
+  }
+});
+
+test("Settings, Help lists each shortcut with its keys", async () => {
+  const shortcuts = shortcutsOf(await openHelp());
+
+  expect(shortcut(shortcuts, copy.common.goTo(contactType.labels.title.many))).toBe("C");
+  expect(shortcut(shortcuts, copy.common.goTo(copy.app.nav.settings))).toBe(",");
+  expect(shortcut(shortcuts, copy.common.goTo(copy.app.settings.keyboardShortcuts))).toBe("?");
+  expect(shortcut(shortcuts, copy.records.page.new(interactionType.labels))).toBe("L");
+  expect(shortcut(shortcuts, words.title)).toBe("Ctrl K");
+  expect(shortcut(shortcuts, copy.common.redo)).toBe("Ctrl Shift Z");
+  expect(shortcut(shortcuts, words.searchList)).toBe("/");
+  expect(shortcut(shortcuts, words.sidebar)).toBe("Ctrl B");
+  expect(shortcut(shortcuts, words.saveText)).toBe("Ctrl Enter");
+  expect(within(shortcuts).queryByRole("group", { name: words.openNotifications })).toBeNull();
+});
+
+test("on a Mac the shortcut keys read ⌘", async () => {
+  Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
+  try {
+    const shortcuts = shortcutsOf(await openHelp());
+
+    expect(shortcut(shortcuts, copy.app.commands.title)).toBe("⌘K");
+    expect(shortcut(shortcuts, copy.common.redo)).toBe("⇧⌘Z");
+    expect(shortcut(shortcuts, copy.app.commands.saveText)).toBe("⌘Enter");
+  } finally {
+    Reflect.deleteProperty(navigator, "platform");
+  }
+});
+
+test("Help is in the section tabs on a phone", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  const section = await openHelp();
+
+  const tabs = screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel });
+  expect(within(tabs).getByRole("link", { name: copy.app.settings.help }).getAttribute("aria-current")).toBe("page");
+  expect(shortcut(shortcutsOf(section), copy.common.goTo(contactType.labels.title.many))).toBe("C");
 });

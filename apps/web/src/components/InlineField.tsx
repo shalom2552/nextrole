@@ -1,8 +1,10 @@
 import { copy } from "@nextrole/shared";
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useContext, useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { matchesChord } from "@/lib/chord";
 import { cn } from "@/lib/utils";
 import { errorMessage, isTransient } from "../api/client";
 import { useReadAfterReconnect } from "../api/query-client";
+import { ownChords } from "../commands/keys";
 import { ErrorText } from "./ErrorText";
 import { isComposing } from "./LineInput";
 import { InSettingRow } from "./SettingRow";
@@ -215,14 +217,14 @@ export function InlineField<T>({
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (saveOn === "change" || isComposing(event)) return;
-    if (event.key === "Escape" && latest.current) {
+    if (matchesChord(event.nativeEvent, ownChords.cancelEdit) && latest.current) {
       setDraft(null);
       setOwn(null);
       return;
     }
     if (event.key !== "Enter" || !(event.target instanceof HTMLElement) || event.target.closest(pressable)) return;
     const multiline = (event.target instanceof HTMLTextAreaElement && !event.defaultPrevented) || event.target.isContentEditable;
-    if (multiline && !(event.ctrlKey || event.metaKey)) return;
+    if (multiline && !matchesChord(event.nativeEvent, ownChords.saveText)) return;
     event.preventDefault();
     if (latest.current) {
       adopt(latest.current.value);

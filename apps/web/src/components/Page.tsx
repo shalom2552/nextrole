@@ -16,10 +16,12 @@ import { configScrollerProps, recordMainScrollerProps, recordPanelScrollerProps 
 import { sectionAnchor } from "./section-anchor";
 import { useSavingToLeave } from "./UnsavedChangesGuard";
 
+export type SectionsNav = Omit<PageNavProps, "className">;
+
 type PageLayout =
   | { layout: "collection"; nav?: never; panel?: never }
   | { layout: "record"; nav?: never; panel?: ReactNode }
-  | { layout: "config"; nav: Omit<PageNavProps, "className">; panel?: never };
+  | { layout: "config"; nav: SectionsNav; panel?: never };
 
 export interface PageParent {
   to: string;
@@ -34,9 +36,14 @@ type PageProps = PageLayout & {
   children: ReactNode;
 };
 
-const PageBarEndContext = createContext<ReactNode>(null);
+export interface BarParts {
+  middle?: ReactNode;
+  end: ReactNode;
+}
 
-export const PageBarEnd = PageBarEndContext.Provider;
+const PageBarContext = createContext<BarParts>({ end: null });
+
+export const PageBarParts = PageBarContext.Provider;
 
 const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections md:min-h-0 md:flex-1";
 const pageTitle = "min-w-0 truncate text-page-title";
@@ -47,19 +54,28 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
   const parentLabel = parent?.label;
   const back = parent ?? (layout.layout === "config" ? home : undefined);
   const tab = copy.app.tabTitle(documentTitle ?? [title, parentLabel ?? ""].filter(Boolean));
-  const end = useContext(PageBarEndContext);
+  const { middle, end } = useContext(PageBarContext);
   useEffect(() => {
     document.title = tab;
   }, [tab]);
   return (
     <>
       <header data-action-row="" className="sticky top-0 z-20 flex h-bar-clear shrink-0 items-center gap-buttons border-b bg-background px-edge pt-safe-top">
-        {back && <BackButton parent={back} />}
-        {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
-        <div className="ml-auto flex shrink-0 items-center">
+        <div data-slot="bar-lead" className="flex min-w-0 flex-1 items-center gap-buttons">
+          <div data-slot="bar-title" className="flex min-w-0 items-center gap-buttons">
+            {back && <BackButton parent={back} />}
+            {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
+          </div>
+          {middle && (
+            <div data-slot="bar-middle" className="ms-buttons hidden min-w-bar-search-min flex-1 @bar-center/main:flex">
+              {middle}
+            </div>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center">
           <PageStatus />
           {actions.length > 0 && <Actions actions={actions} />}
-          {end && <span className={cn("flex shrink-0", actions.length > 0 && "ms-buttons")}>{end}</span>}
+          {end && <span className={cn("flex shrink-0 gap-buttons", actions.length > 0 && "ms-buttons")}>{end}</span>}
         </div>
       </header>
       {layout.layout === "config" ? (
@@ -104,7 +120,7 @@ function RecordColumns({ panel, children }: { panel?: ReactNode; children: React
   );
 }
 
-function ConfigPage({ nav, children }: { nav: Omit<PageNavProps, "className">; children: ReactNode }) {
+function ConfigPage({ nav, children }: { nav: SectionsNav; children: ReactNode }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <div data-slot="config-page" className="flex w-full flex-1 md:min-h-0">
@@ -121,7 +137,7 @@ function ConfigPage({ nav, children }: { nav: Omit<PageNavProps, "className">; c
   );
 }
 
-function ConfigNav({ nav }: { nav: Omit<PageNavProps, "className"> }) {
+function ConfigNav({ nav }: { nav: SectionsNav }) {
   const phone = useBelow("md");
   if (phone) {
     return (

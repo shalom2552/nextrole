@@ -44,9 +44,9 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 ## Look
 
-- Page bar: only the primary button is filled with a label; others are bordered icon buttons; no floating button. (user)
+- Page bar: only the primary button is filled with a label; the Search or Create bar has the field look; other controls are bordered icon buttons; no floating button. Order: title, centered bar, page controls, bar or icon, bell. (user)
 - The default accent is Neutral: white in dark, near-black in light; not the design's purple. (user)
-- Controls animate color only. Floating surfaces fade and move a little, with no zoom. Nothing moves on press.
+- Motion stays calm, never jumpy. (user) Floating surfaces fade and move a little, with no zoom. Nothing moves on press.
 - A few fixed choices are a segmented control; more go in a menu. (user)
 - On a phone a big button or switch alone in its row fills it, not one side. (user) Side-by-side buttons share it equally; a flex row opts in with `data-fill-row`.
 - One record layout for every type; Details lists every field, empty ones too. (user)
@@ -57,7 +57,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 Screens compose shared pieces and never re-implement them. (user) Find one by name under `apps/web/src/`.
 
-- Use the app piece over the primitive: `ConfirmDialog`, `ResponsiveDialog`, `DataTable`, `IconButton`, `SettingRow` and `SettingField` (a row with its in-place box), the undo toast.
+- Use the app piece over the primitive: `ConfirmDialog`, `ResponsiveDialog`, `DataTable`, `IconButton`, `MenuOpener` (every Search or Create opener), `Kbd` (every key cap), `fieldButton` (a button in the field look), `SettingRow` and `SettingField` (a row with its in-place box), the undo toast.
 - Text inputs take `nativeInput` and a scoped `inputName`, never per field, so autofill stays off. (user)
 - Every visual value is a token in `apps/web/src/index.css`; colors a user picks come from Colors. (user)
 - A new area that scrolls gets its own attribute in `page-scroller.ts`.

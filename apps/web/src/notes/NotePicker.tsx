@@ -40,7 +40,7 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
     notes.map((note) => note.title),
   );
   const failure = loadFailure(found);
-  const { highlighted, setActive } = usePickerHighlight({ ids: notes.map((note) => note.id), current: value ?? undefined, canCreate, failure: failure !== null });
+  const { highlighted, setActive } = usePickerHighlight({ ids: notes.map((note) => note.id), waiting: !found.current, current: value ?? undefined, canCreate, failure: failure !== null });
   const highlightedNote = notes.find((note) => note.id === highlighted);
   const shown = highlightedNote ?? (highlighted === pickerValues.create ? { title: typed, preview: "" } : undefined);
   const more = found.data !== undefined && found.data.total > notes.length;
@@ -71,10 +71,10 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
           <div className="flex min-h-0 min-w-0 flex-1 flex-col md:max-w-note-picker-rows">
             <PickerList label={words.choose} touch={touch}>
               {found.current && !canCreate && <PickerEmpty>{typed === "" ? words.noNotes : copy.common.noMatches}</PickerEmpty>}
-              {found.data === undefined && !failure && <PickerLoading label={copy.common.loading} />}
+              {!found.current && !failure && <PickerLoading label={copy.common.loading} />}
               {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
               {notes.map((note) => (
-                <NoteRow key={note.id} note={note} hex={tintOf(note.color)} checked={note.id === value} touch={touch} onSelect={() => void pick(note.id)} />
+                <NoteRow key={note.id} note={note} hex={tintOf(note.color)} checked={note.id === value} old={!found.current} touch={touch} onSelect={() => void pick(note.id)} />
               ))}
               {canCreate && <PickerCreateItem label={relationWords.create(noteType.labels.title.one, typed)} touch={touch} disabled={create.isPending} onSelect={() => void makeNote()} />}
               {more && found.data && <p className={pickerNote}>{words.more(notes.length, found.data.total)}</p>}
@@ -91,17 +91,18 @@ interface NoteRowProps {
   note: NoteChoice;
   hex: string | undefined;
   checked: boolean;
+  old: boolean;
   touch: boolean;
   onSelect: () => void;
 }
 
-function NoteRow({ note, hex, checked, touch, onSelect }: NoteRowProps) {
+function NoteRow({ note, hex, checked, old, touch, onSelect }: NoteRowProps) {
   const today = useToday();
   const now = useMinuteClock();
   const line = note.preview ? null : whenOf(note, today, now);
   const second = note.preview !== "" || line !== null;
   return (
-    <PickerChoiceItem value={note.id} checked={checked} touch={touch} className={cn("items-start", second && pickerTwoLines)} onSelect={onSelect}>
+    <PickerChoiceItem value={note.id} checked={checked} disabled={old} touch={touch} className={cn("items-start", second && pickerTwoLines)} onSelect={onSelect}>
       <span className="flex min-w-0 flex-1 flex-col self-center">
         <span className="flex min-w-0 items-center gap-option-dot-gap">
           {hex && <ColorDot hex={hex} className="size-option-dot" />}

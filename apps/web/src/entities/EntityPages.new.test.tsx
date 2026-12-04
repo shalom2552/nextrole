@@ -207,3 +207,12 @@ test("Cancel on the full form asks first when something was typed", async () => 
   expect(await screen.findByRole("heading", { level: 1, name: organizationsTitle })).toBeDefined();
   expect(api.writes).toEqual([]);
 });
+
+test("a name in the address fills the draft's name, a number as text, and Save sends it", async () => {
+  await openAddress("/organizations/new?name=42");
+
+  await waitFor(() => expect(box(nameLabel)).toHaveProperty("value", "42"));
+  save();
+
+  await waitFor(() => expect(api.writes.at(-1)?.body).toMatchObject({ name: "42" }));
+});

@@ -18,6 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { type LoadingQuery, settledQuery } from "../api/query-client";
 import { type Identify, useChosenRecords } from "./use-chosen-records";
 import type { ListData } from "./use-list-data";
+import { searchParam } from "@/lib/search-param";
 
 export type ListChange = Partial<ListState> | ((state: ListState) => Partial<ListState>);
 
@@ -60,8 +61,6 @@ const params: { [K in keyof ListState]: string } = {
   hideEmpty: "empty",
   cardFields: "card",
 };
-
-const searchParam = (value: unknown) => (typeof value === "number" || typeof value === "boolean" ? String(value) : value);
 
 function readParam<K extends keyof ListState>(key: K, value: unknown) {
   return readListSetting(key, key === "search" ? searchParam(value) : value);

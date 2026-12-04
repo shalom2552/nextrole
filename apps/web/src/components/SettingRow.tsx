@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useId } from "react";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 import { InRowsCard } from "./RowsCard";
@@ -38,21 +38,23 @@ export const fillsRow: ReadonlySet<SettingRowLayout> = new Set(["fill", "under"]
 interface SettingRowProps {
   label: string;
   htmlFor?: string;
-  description?: string;
+  description?: ReactNode;
   descriptionId?: string;
   layout?: SettingRowLayout;
   grow?: boolean;
   error?: ReactNode;
   className?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function SettingRow({ label, htmlFor, description, descriptionId, layout = "inline", grow, error, className, children }: SettingRowProps) {
   const inCard = useContext(InRowsCard);
   const classes = layouts[layout];
+  const labelId = useId();
   return (
     <Field
       orientation="horizontal"
+      aria-labelledby={htmlFor ? undefined : labelId}
       data-setting-row=""
       className={cn(
         "min-h-setting-row items-center gap-x-setting-columns gap-y-0 border-b py-setting-row-y last:border-b-0 has-[>[data-slot=field-content]]:items-center",
@@ -64,7 +66,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
       )}
     >
       <FieldContent className={cn("min-w-0 max-md:contents", grow && "flex-none", classes.label)}>
-        <FieldLabel htmlFor={htmlFor} className={cn("max-w-full text-setting-title max-md:min-w-0", grow ? "max-md:flex-none" : classes.phoneLabel)}>
+        <FieldLabel id={labelId} htmlFor={htmlFor} className={cn("max-w-full text-setting-title max-md:min-w-0", grow ? "max-md:flex-none" : classes.phoneLabel)}>
           <span className="min-w-0 wrap-break-word">{label}</span>
         </FieldLabel>
         {description && (
@@ -73,14 +75,16 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
           </FieldDescription>
         )}
       </FieldContent>
-      <div
-        data-setting-control=""
-        data-grow={grow || fillsRow.has(layout) ? "" : undefined}
-        data-fill-row={layout === "under-on-phone" ? "" : undefined}
-        className={cn("flex min-w-0 flex-col items-end *:max-w-full", grow ? "flex-1" : classes.control)}
-      >
-        <InSettingRow value={true}>{children}</InSettingRow>
-      </div>
+      {children !== undefined && (
+        <div
+          data-setting-control=""
+          data-grow={grow || fillsRow.has(layout) ? "" : undefined}
+          data-fill-row={layout === "under-on-phone" ? "" : undefined}
+          className={cn("flex min-w-0 flex-col items-end *:max-w-full", grow ? "flex-1" : classes.control)}
+        >
+          <InSettingRow value={true}>{children}</InSettingRow>
+        </div>
+      )}
       {error && <div className="basis-full text-left">{error}</div>}
     </Field>
   );

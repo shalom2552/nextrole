@@ -40,7 +40,9 @@ Read the pages whose "Read when" matches your task, and only those. On long page
 - Not built: filtering or grouping by a link with a Role (a Contact's Organizations, an Application's People); a custom field in a record header or phone row; a Note's own second line under Mentioned In (it reads only "Note": `subtitles.ts` cannot word a `reminder`).
 - Offline, a record not viewed lately does not open (TanStack's default `gcTime` dropped it); `PageError` Retry only resets the error boundary, so a crash caused by cached data repeats; server unreachable, once retries are used up the error stays until Retry, a refocus or another answered read.
 - A picker's New row (a relation's, Choose a Note's) saves the record at once: two undo steps, and cancelling a New page leaves it behind.
-- If #24 makes Interactions linkable, deletes that sweep Interactions must also strip relation values naming them. #33 to decide whether Tasks build on Notes.
+- #33 to decide whether Tasks build on Notes.
+- Not checked: Search or Create on a Mac (Cmd+K) and under a phone's on-screen keyboard.
+- Known gap: the `,` key (Go to Settings) does not work on a Hebrew keyboard layout; `matchesChord` falls back to the physical key for letters only.
 - The Roles list mixes Contact roles (Recruiter) with kinds of job: one list or two?
 - Dashboard: one error per Widget when only data calls fail; the api accepts a second copy of a once-only kind.
 - List search: a reload within 200 ms of the last letter loses those letters (`typeSearch`); a known gap, told to the user. A Notes segment switch takes about 210 ms at L on the slow phone profile; cause not found, not the search work (as of 2026-11-29).

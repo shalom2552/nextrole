@@ -18,14 +18,18 @@ interface AppRouterOptions {
   history?: RouterHistory;
 }
 
-export function createAppRouter({ entityNav = defaultEntityNav, entityPages = defaultEntityPages, history }: AppRouterOptions = {}) {
-  const nav: Nav = {
+export function appNav(entityNav: readonly NavItem[] = defaultEntityNav): Nav {
+  return {
     sections: [
       { label: copy.app.nav.workspace, items: workspacePages },
       { label: copy.app.nav.collections, items: entityNav },
     ],
     footer: footerPages,
   };
+}
+
+export function createAppRouter({ entityNav = defaultEntityNav, entityPages = defaultEntityPages, history }: AppRouterOptions = {}) {
+  const nav = appNav(entityNav);
 
   const home = nav.sections[0]?.items[0];
   const rootRoute = createRootRoute({

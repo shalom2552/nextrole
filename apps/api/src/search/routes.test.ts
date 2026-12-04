@@ -1,4 +1,5 @@
 import { copy, type EntityRecord } from "@nextrole/shared";
+import { nameMatchExamples } from "@nextrole/shared/name-match-fixtures";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, customFieldDefinitions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -106,10 +107,11 @@ test("Contact email and phone match", async () => {
   expect(titles(await search("?q=50%20123"))).toEqual(["contacts:Dana"]);
 });
 
-test("ranks exact title, then title prefix, then title contains, then other fields", async () => {
+test("ranks exact title, then title prefix, then a word in the title, then title contains, then other fields", async () => {
   await create("organizations", { name: "Trust Co" });
   await create("contacts", { name: "Rustacean" });
   await create("organizations", { name: "Mozilla", notes: paragraph("Rust shop") });
+  await create("contacts", { name: "Vintage Rust" });
   await create("contacts", { name: "rust" });
   await create("organizations", { name: "Rusty Belt" });
 
@@ -117,9 +119,19 @@ test("ranks exact title, then title prefix, then title contains, then other fiel
     "contacts:rust",
     "contacts:Rustacean",
     "organizations:Rusty Belt",
+    "contacts:Vintage Rust",
     "organizations:Trust Co",
     "organizations:Mozilla",
   ]);
+});
+
+test("a term with regex characters like c++ or (a matches only itself, ranked as the shared examples say", async () => {
+  for (const name of new Set(nameMatchExamples.map((example) => example.name))) await create("contacts", { name });
+
+  for (const term of new Set(nameMatchExamples.map((example) => example.term))) {
+    const expected = nameMatchExamples.filter((example) => example.term === term && example.rank !== null).map((example) => `contacts:${example.name}`);
+    expect(titles(await search(`?q=${encodeURIComponent(term)}`)), term).toEqual(expected);
+  }
 });
 
 test("percent and underscore in the term match only themselves", async () => {

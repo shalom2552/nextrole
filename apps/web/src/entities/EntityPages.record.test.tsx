@@ -54,6 +54,15 @@ test("a record's page: the name and its facts in the header, the notes box, the 
   expect(within(people).getByRole("button", { name: copy.records.links.add(copy.terms.person) })).toBeDefined();
 });
 
+test("a record's page renders with no React warning about a spread key", async () => {
+  const errors = vi.spyOn(console, "error");
+  await openAcme();
+
+  const logged = errors.mock.calls.flat().join(" ");
+  errors.mockRestore();
+  expect(logged).not.toMatch(/"key" prop/);
+});
+
 test("a type's related records show in a record's panel, and not on a draft", async () => {
   const { related } = webEntityParts.organizations;
   webEntityParts.organizations.related = (record) => <section aria-label="Related">Related to {record.values.name as string}</section>;

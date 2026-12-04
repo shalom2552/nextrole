@@ -59,9 +59,9 @@ test("each entity type in nav gets a Collections entry that opens its page", asy
     fixtureType("contacts", "Contact", "Contacts", true),
   ];
   const parts = {
-    organizations: { icon: Building2 },
-    interactions: { icon: MessageSquare },
-    contacts: { icon: Users },
+    organizations: { icon: Building2, shortcut: "o" },
+    interactions: { icon: MessageSquare, shortcut: "i" },
+    contacts: { icon: Users, shortcut: "c" },
   };
   renderApp(entityNavItems(types, parts), entityPageRoutes(types, parts));
 

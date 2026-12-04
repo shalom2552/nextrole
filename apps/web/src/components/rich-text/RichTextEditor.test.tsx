@@ -214,6 +214,21 @@ test("typing @ and a name lists matching records and Enter inserts a mention", a
   expect(screen.queryByRole("option")).toBeNull();
 });
 
+test("once the name typed changes, Enter picks none of the records found for the old name", async () => {
+  const { onChange } = renderMentionable();
+
+  const textbox = await typeInNotes("Met @a");
+  await screen.findByRole("option", { name: /Ada/ });
+  await typeInNotes("d");
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  fireEvent.keyDown(textbox, { key: "Enter" });
+
+  expect(JSON.stringify(onChange.mock.lastCall?.[0])).not.toContain("mention");
+  await waitFor(() => expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual([`Ada${contactType.labels.title.one}`]));
+  fireEvent.keyDown(textbox, { key: "Enter" });
+  expect(onChange.mock.lastCall?.[0].content[0].content[1].attrs).toMatchObject({ id: testId(3), label: "Ada" });
+});
+
 test("a mention of an Application waits for the Roles list, so it stores the name with its Role", async () => {
   let release = () => {};
   const held = new Promise<void>((resolve) => {
