@@ -20,6 +20,6 @@ export const contactType = defineEntityType({
   ],
   searchable: ["name", "email", "phone", "notes"],
   recordPage: { facts: ["kind", "waiting"], notes: "notes" },
-  capabilities: { taggable: true, linkable: true, inNav: true },
+  capabilities: { taggable: true, linkable: true, inNav: true, savedViews: true },
   list: { sort: { field: "relevance", direction: "asc" } },
 });

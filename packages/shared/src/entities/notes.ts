@@ -66,7 +66,7 @@ export const noteType = defineEntityType({
     fieldCards: ["reminder"],
   },
   subtitleField: "reminder",
-  capabilities: { taggable: false, linkable: true, inNav: true },
+  capabilities: { taggable: false, linkable: true, inNav: true, savedViews: false },
   list: { sort: { field: updatedKey, direction: "desc" } },
   implies: implied,
   editLabel,

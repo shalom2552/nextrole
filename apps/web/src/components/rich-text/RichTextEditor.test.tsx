@@ -336,3 +336,13 @@ test("the text area is marked invalid, and points at its error, as soon as the f
   expect(textbox.getAttribute("aria-invalid")).toBe("true");
   expect(textbox.getAttribute("aria-describedby")).toBe("notes-error");
 });
+
+test("each paragraph and list item takes its direction from its own text, and the saved doc holds no direction", () => {
+  const item = (said: string) => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: said }] }] });
+  const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "שורה" }] }, { type: "bulletList", content: [item("- פריט"), item("item")] }] };
+  const { textbox, onChange } = renderEditor(doc);
+
+  expect([...textbox.querySelectorAll("p")].map((line) => line.getAttribute("dir"))).toEqual(["auto", null, null]);
+  expect([...textbox.querySelectorAll("li")].map((listItem) => listItem.getAttribute("dir"))).toEqual(["auto", "auto"]);
+  expect(JSON.stringify(onChange.mock.calls)).not.toContain("dir");
+});

@@ -1,4 +1,5 @@
 import {
+  allViewKey,
   cardSetup,
   copy,
   type EntityRecord,
@@ -22,6 +23,7 @@ import {
   shownCardFields,
   type ViewCut,
   viewState,
+  viewTitle,
   visibleFields,
 } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
@@ -98,7 +100,7 @@ function useViewChoices(): LoadingQuery<WidgetChoiceGroup<string | null>[]> {
         key: type.slug,
         heading: type.labels.title.many,
         icon: entityIcon(type),
-        choices: views.map((view) => ({ value: view.id, label: view.name, icon: viewIcon(view) })),
+        choices: views.map((view) => ({ value: view.id, label: viewTitle(view), icon: viewIcon(view) })),
         empty: { label: words.saveOne(type.labels.title.many), to: listPath(type) },
       })),
     [every.data],
@@ -107,6 +109,7 @@ function useViewChoices(): LoadingQuery<WidgetChoiceGroup<string | null>[]> {
 }
 
 function opening({ view, type }: Found) {
+  if (view.key === allViewKey) return { to: listPath(type), place: type.labels.title.many };
   const path = view.key === null ? undefined : builtInPaths[view.key];
   if (path) return { to: path, place: view.name };
   return { to: listPath(type), search: { view: view.id }, place: type.labels.title.many };
@@ -299,7 +302,7 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
           {cut.total === 0 ? (
             <WidgetEmpty title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(plural)} adds={type} />
           ) : cut.matched === 0 ? (
-            <WidgetEmpty {...words.noMatches(type.labels.sentence.many, cut.view.name)} />
+            <WidgetEmpty {...words.noMatches(type.labels.sentence.many, viewTitle(cut.view))} />
           ) : board ? (
             <OptionSources value={optionSource}>
               <CutBoard type={type} resolved={resolved} fields={fields} board={board} cut={cut} answeredAt={answeredAt} show={show} context={context} looks={looks} rowLink={rowLink} />

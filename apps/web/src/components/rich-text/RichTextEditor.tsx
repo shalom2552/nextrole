@@ -6,6 +6,7 @@ import { type Editor, EditorContent, ReactNodeViewRenderer, useEditor } from "@t
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useScrollEdges } from "../scroll-edges";
+import { autoDirection } from "./auto-direction";
 import { mentionSuggestion } from "./MentionList";
 import { MentionView } from "./MentionView";
 import { RichTextFrame, richTextEditorContent, richTextSize } from "./RichTextFrame";
@@ -65,7 +66,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   const [focused, setFocused] = useState(false);
 
   const editor = useEditor({
-    extensions: [...webExtensions(() => recordIdRef.current), saveKey, Placeholder.configure({ placeholder })],
+    extensions: [...webExtensions(() => recordIdRef.current), saveKey, autoDirection, Placeholder.configure({ placeholder })],
     content: value,
     editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused) },
     onFocus: () => setFocused(true),

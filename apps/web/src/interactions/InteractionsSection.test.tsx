@@ -138,7 +138,7 @@ test("a page refetches as a planned Interaction passes, not up to a minute after
   await waitFor(() => expect(rowNames(card)).toHaveLength(1));
   const before = reads;
 
-  await waitFor(() => expect(reads).toBeGreaterThan(before), { timeout: 4000 });
+  await waitFor(() => expect(reads).toBeGreaterThan(before));
 });
 
 test("with no Interactions the card invites the first log, and its + opens New with this Contact", async () => {

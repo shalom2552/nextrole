@@ -58,6 +58,7 @@ export function LineInput({ className, onKeyDown, onChange, onBlur, onPointerEnt
   return (
     <textarea
       data-slot="line-input"
+      dir="auto"
       rows={1}
       wrap="off"
       aria-multiline="false"

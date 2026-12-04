@@ -228,7 +228,7 @@ function FollowUpLine({ of, record, field }: { of: EntityType; record: EntityRec
             type="button"
             data-slot="follow-up-summary"
             aria-describedby={`${id}-shown`}
-            className="-mx-input-x flex min-h-property min-w-0 items-center rounded-item px-input-x text-left text-body transition-colors hover:bg-muted"
+            className="-mx-input-x flex min-h-property min-w-0 items-center rounded-item px-input-x text-start text-body transition-colors hover:bg-muted"
             onClick={() => setOpen(true)}
           >
             <span id={`${id}-shown`} className="truncate">

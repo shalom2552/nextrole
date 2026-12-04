@@ -303,7 +303,7 @@ export function ResponsiveDialog({
     top.description ? (
       <>
         <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons">{row}</div>
-        <SectionDescription id={descriptionId} className="-mt-card-hint text-left">
+        <SectionDescription id={descriptionId} className="-mt-card-hint text-start">
           {top.description}
         </SectionDescription>
       </>
@@ -375,7 +375,7 @@ export function ResponsiveDialog({
       ) : mobile ? (
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false} autoFocus={focusFirstOnPhone}>
           <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={escapeKeyDown} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={onCloseAutoFocus}>
-            <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-left" : "h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-left"}>
+            <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-start" : "h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-start"}>
               {described(header)}
             </DrawerHeader>
             {content}

@@ -1,6 +1,4 @@
 import { canBeBoard, count, type Noun, copy } from "@nextrole/shared";
-import { ArchiveIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { type MenuEntry, MoreMenu } from "../components/Actions";
 import { useBelow } from "../hooks/use-below";
 import type { BoardDisplay } from "./board-columns";
@@ -35,16 +33,10 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
   );
   const viewType = !fixed && (loading || canBeBoard(controls.fields)) && <ViewTypeSwitch {...controls} disabled={loading} />;
   const matchedText = matched !== undefined && count(matched, labels.sentence);
-  const chips = <FilterChips {...controls} />;
+  const chips = <FilterChips {...controls} archived={archived} />;
   const countShown = !phone && !fixed;
-  const archivedButton = !phone && controls.state.showArchived && (
-    <Button variant="outline" className="shrink-0" onClick={() => controls.onChange({ showArchived: false })}>
-      <ArchiveIcon aria-hidden />
-      {copy.lists.display.showingArchived(archived)}
-    </Button>
-  );
   const countRegion = (
-    <span aria-live="polite" data-shown={countShown} className={countShown ? "ml-auto whitespace-nowrap text-count text-faint" : "sr-only"}>
+    <span aria-live="polite" data-shown={countShown} className={countShown ? "whitespace-nowrap text-count text-faint" : "sr-only"}>
       {matchedText}
       {hidden > 0 && <span className="sr-only">{copy.lists.board.afterCount(hidden)}</span>}
     </span>
@@ -70,7 +62,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
             {(views?.actions || hiddenText) && (
               <div data-action-row="" className="flex min-h-control-sm items-center gap-buttons">
                 {views?.actions}
-                {hiddenText && <div className="ml-auto">{hiddenText}</div>}
+                {hiddenText && <div className="ms-auto">{hiddenText}</div>}
               </div>
             )}
             {countRegion}
@@ -91,32 +83,29 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
           </>
         )
       }
-      newAbove={!fixed}
       tools={
         <>
           {menus}
-          {archivedButton}
-          {countRegion}
-          {!fixed && hiddenText}
-          {viewType}
+          {fixed && (
+            <>
+              {countRegion}
+              {hiddenText}
+              {views?.actions}
+            </>
+          )}
         </>
       }
-      after={fixed ? pageMenu : undefined}
-      below={
-        fixed ? (
-          <div className="flex items-center gap-buttons has-[>:empty:only-child]:hidden">
-            {chips}
-            {(views?.actions || hiddenText) && (
-              <div className="ml-auto flex shrink-0 items-center gap-buttons">
-                {views?.actions}
-                {hiddenText}
-              </div>
-            )}
-          </div>
-        ) : (
-          chips
+      aside={
+        !fixed && (
+          <>
+            {countRegion}
+            {hiddenText}
+            {viewType}
+          </>
         )
       }
+      after={fixed ? pageMenu : undefined}
+      below={chips}
     />
   );
 }

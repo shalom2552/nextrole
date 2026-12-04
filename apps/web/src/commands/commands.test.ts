@@ -45,7 +45,7 @@ test("a type added to the registry gets a New row and a Go To row", () => {
     fields: [{ key: "name", label: "Name", kind: "text" }],
     searchable: ["name"],
     recordPage: { facts: [] },
-    capabilities: { taggable: true, linkable: true, inNav: true },
+    capabilities: { taggable: true, linkable: true, inNav: true, savedViews: true },
   });
   const types = [venture];
   const parts = { ventures: { icon: RocketIcon, shortcut: "v" } };

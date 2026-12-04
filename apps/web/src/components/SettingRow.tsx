@@ -85,7 +85,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
           <InSettingRow value={true}>{children}</InSettingRow>
         </div>
       )}
-      {error && <div className="basis-full text-left">{error}</div>}
+      {error && <div className="basis-full text-start">{error}</div>}
     </Field>
   );
 }

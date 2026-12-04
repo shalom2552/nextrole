@@ -104,13 +104,13 @@ test("a card shows the days since its Application's last Interaction, counting n
   expect((await screen.findByRole("link", { name: /^Globex/ })).textContent).not.toContain(since.trim());
 });
 
-test("the search row ends with New, then the page menu, which opens Fields & Lists at Stages", async () => {
+test("the right side holds New, then the page menu, which opens Fields & Lists at Stages", async () => {
   open();
 
   await screen.findByRole("link", { name: /^Acme/ });
-  const row = screen.getByRole("textbox", { name: copy.lists.search.label }).closest("[data-action-row]") as HTMLElement;
+  const row = document.querySelector("[data-slot=page-actions]") as HTMLElement;
   const controls = [...row.querySelectorAll("button, a")].map((each) => each.getAttribute("aria-label") ?? each.textContent);
-  expect(controls.slice(-2)).toEqual([copy.records.page.new(copy.terms.application), copy.common.moreActions]);
+  expect(controls).toEqual([copy.records.page.new(copy.terms.application), copy.common.moreActions]);
 
   fireEvent.click(within(row).getByRole("button", { name: copy.common.moreActions }));
   const item = within(await screen.findByRole("menu")).getByRole("menuitem", { name: copy.lists.board.editList(copy.optionLists.stages.title) });

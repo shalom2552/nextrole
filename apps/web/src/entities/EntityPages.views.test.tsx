@@ -262,6 +262,20 @@ test("when the views fail to load, the list still shows and searches, and the ta
   await waitFor(() => expect(titles()).toEqual(["Gamma Labs"]));
 });
 
+test("on All, a views load that fails and is still retrying shows the rows at once", async () => {
+  const served = fetchViews;
+  let failed = false;
+  fetchViews = async (url, init) => {
+    if (!url.startsWith("/api/views")) return served(url, init);
+    if (failed) return new Promise<Response>(() => {});
+    failed = true;
+    return Response.json({ message: copy.common.unexpectedError }, { status: 503 });
+  };
+  await openTypeList("");
+
+  await waitFor(() => expect(titles()).toEqual(all));
+});
+
 const spoken = { ignore: "[aria-hidden=true], script, style" };
 
 test("a failed save or delete says why once", async () => {

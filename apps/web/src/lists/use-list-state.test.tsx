@@ -28,6 +28,8 @@ import {
   sortParam,
   stale,
   stateOf,
+  views,
+  viewsApi,
   viewsIn,
 } from "./list-state-fixtures";
 
@@ -199,6 +201,7 @@ test("on All, a search is no unsaved change and another change from the default 
   loaded.current = listData;
   renderList("/organizations?q=acme");
   await screen.findByText("list");
+  await viewsIn();
 
   expect(list().viewQuery.data).toBeNull();
   expect(list().dirty).toBe(false);
@@ -299,13 +302,47 @@ test("while the views load, the list waits for the view the URL names and report
   expect(list().dirty).toBe(true);
 });
 
-test("with no view in the URL, the list does not wait for the views", async () => {
+test("on All the list waits for the views, since All keeps its own look", async () => {
   vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
   renderList("/organizations?q=acme");
   await screen.findByText("list");
 
-  expect(list().viewQuery.data).toBeNull();
+  expect(list().viewQuery.data).toBeUndefined();
   expect(stateOf()?.search).toBe("acme");
+});
+
+const allLook = { ...defaultListState(organizationType), sort: { field: "location", direction: "desc" as const }, group: "kind" };
+const allRow = testView(7, { name: "All", entityType: "organizations", key: "all", state: { ...allLook, filters: [live], showArchived: true } });
+
+test("All opens with its saved look but never its saved filters or archived switch", async () => {
+  loaded.current = listData;
+  serveViews([allRow]);
+  renderList("/organizations");
+  await screen.findByText("list");
+  await viewsIn();
+
+  expect(stateOf()).toMatchObject({ sort: allLook.sort, group: "kind", filters: [], showArchived: false });
+  expect(list().viewQuery.data?.id).toBe(allRow.id);
+  expect(list().dirty).toBe(false);
+  expect(list().intoAll).toBe(false);
+});
+
+test("on All a look change can save into All and a filter cannot", async () => {
+  loaded.current = listData;
+  serveViews([allRow]);
+  const { router } = renderList("/organizations");
+  await screen.findByText("list");
+  await viewsIn();
+
+  await act(() => list().change({ filters: [live] }));
+  expect(list().intoAll).toBe(false);
+  await act(() => list().change({ hideEmpty: true }));
+  expect(list().intoAll).toBe(true);
+
+  await act(() => views().save());
+  await waitFor(() => expect(list().intoAll).toBe(false));
+  expect(viewsApi().views.find(({ id }) => id === allRow.id)?.state).toMatchObject({ ...allLook, hideEmpty: true, filters: [], showArchived: false });
+  expect(router.state.location.search).toEqual({ filters: [live] });
 });
 
 test("views that fail to load fail the list that names one", async () => {

@@ -9,9 +9,9 @@ import {
   readDashboard,
   refusalStatus,
   type SourceNames,
+  viewTitle,
 } from "@nextrole/shared";
-import { inArray, type SQL } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
+import { inArray } from "drizzle-orm";
 import { updateChanged } from "../db/update.js";
 import { apiEntityParts } from "../entities/parts.js";
 import { Refusal } from "../errors.js";
@@ -32,19 +32,13 @@ export interface DashboardStore {
 
 const { notes } = apiEntityParts;
 
-const nameColumns: Record<NameSource, { table: typeof savedViews | typeof notes.table; id: PgColumn; name: PgColumn | SQL }> = {
-  views: { table: savedViews, id: savedViews.id, name: savedViews.name },
-  notes: { table: notes.table, id: notes.table.id, name: notes.title() },
-};
+const noteNames = { id: notes.table.id, name: notes.title() };
 
 async function sourceNames(tx: JournalTx, named: Record<NameSource, string[]>): Promise<SourceNames> {
-  const reads = Object.entries(named).flatMap(([source, ids]) => {
-    if (ids.length === 0) return [];
-    const { table, id, name } = nameColumns[source as NameSource];
-    return [tx.select({ id, name }).from(table).where(inArray(id, ids))];
-  });
-  const rows = (await Promise.all(reads)).flat() as { id: string; name: string }[];
-  return new Map(rows.map((row) => [row.id, row.name]));
+  const views = named.views.length === 0 ? [] : tx.select({ id: savedViews.id, entityType: savedViews.entityType, key: savedViews.key, name: savedViews.name }).from(savedViews).where(inArray(savedViews.id, named.views));
+  const noted = named.notes.length === 0 ? [] : tx.select(noteNames).from(notes.table).where(inArray(notes.table.id, named.notes));
+  const [viewRows, noteRows] = await Promise.all([views, noted]);
+  return new Map([...viewRows.map((row) => [row.id, viewTitle(row)] as const), ...(noteRows as { id: string; name: string }[]).map((row) => [row.id, row.name] as const)]);
 }
 
 export function createDashboardStore(): DashboardStore {

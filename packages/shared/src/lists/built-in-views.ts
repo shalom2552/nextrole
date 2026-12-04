@@ -1,6 +1,7 @@
+import { lists } from "../copy/lists.js";
 import { terms } from "../copy/terms.js";
 import { applicationType } from "../entities/applications.js";
-import type { EntitySlug } from "../registry.js";
+import { type EntitySlug, entityTypeOf, entityTypes } from "../registry.js";
 import { defaultListState, type ListState } from "./state.js";
 
 export interface BuiltInView {
@@ -8,16 +9,37 @@ export interface BuiltInView {
   key: string;
   name: string;
   state: ListState;
+  saved: readonly (keyof ListState)[];
 }
 
+export const allViewKey = "all";
+
 export const builtInViews: readonly BuiltInView[] = [
-  { entityType: "applications", key: "pipeline", name: terms.pipeline.title, state: { ...defaultListState(applicationType), viewType: "kanban", group: "stage" } },
+  {
+    entityType: "applications",
+    key: "pipeline",
+    name: terms.pipeline.title,
+    state: { ...defaultListState(applicationType), viewType: "kanban", group: "stage" },
+    saved: ["filters", "sort", "hiddenColumns", "hideEmpty", "cardFields", "showArchived"],
+  },
+  ...entityTypes
+    .filter((type) => type.capabilities.savedViews)
+    .map((type) => ({
+      entityType: type.slug,
+      key: allViewKey,
+      name: lists.views.all,
+      state: defaultListState(type),
+      saved: ["sort", "group", "viewType", "columns", "hiddenColumns", "hideEmpty", "cardFields"] as const,
+    })),
 ];
 
-export const builtInSaved: readonly (keyof ListState)[] = ["filters", "sort", "hiddenColumns", "hideEmpty", "cardFields", "showArchived"];
+export function viewTitle(view: { entityType: string; key: string | null; name: string }): string {
+  const type = view.key === allViewKey ? entityTypeOf(view.entityType) : undefined;
+  return type ? lists.views.allOf(type.labels.title.many) : view.name;
+}
 
 export function builtInWith(builtIn: BuiltInView, stored: ListState): ListState {
   const next: Record<string, unknown> = { ...builtIn.state };
-  for (const key of builtInSaved) next[key] = stored[key];
+  for (const key of builtIn.saved) next[key] = stored[key];
   return next as unknown as ListState;
 }

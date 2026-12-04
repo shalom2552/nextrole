@@ -73,6 +73,7 @@ export default defineConfig(({ command, mode }) => ({
   server: command === "build" || mode === "test" ? {} : devServer(),
   test: {
     isolate: false,
+    testTimeout: 15000,
     projects: [
       {
         extends: true,

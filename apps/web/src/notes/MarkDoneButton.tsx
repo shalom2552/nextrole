@@ -1,7 +1,7 @@
 import { copy, type EntityRecord, entityTitle, isDoneReminder, noteType } from "@nextrole/shared";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, CircleCheckIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
-import { ActionButton } from "../components/Actions";
+import { IconButton } from "../components/IconButton";
 import { RowActionButton, useRowWrite } from "../components/RowActions";
 import { type MarkableNote, markableNote, useMarkDone, useMarkNotDone } from "./use-mark-done";
 
@@ -46,5 +46,15 @@ export function RecordMarkDone({ record }: { record: EntityRecord }) {
     if (done) write.run(() => markNotDone({ id: record.id, title: entityTitle(noteType, record) }), words.markNotDone.error);
     else if (note) write.run(() => markDone(note), words.markDone.error);
   }
-  return <ActionButton action={{ label: words.markDone.tooltip, icon: CheckIcon, pressed: done, busy: write.busy, onClick: press }} labeled={false} />;
+  return (
+    <IconButton
+      label={done ? words.markNotDone.label : words.markDone.tooltip}
+      icon={done ? <CircleCheckIcon data-slot="done-mark" className="fill-primary text-primary-foreground [&_circle]:stroke-primary" /> : CheckIcon}
+      variant="outline"
+      size="icon"
+      tone="default"
+      aria-disabled={write.busy || undefined}
+      onClick={press}
+    />
+  );
 }

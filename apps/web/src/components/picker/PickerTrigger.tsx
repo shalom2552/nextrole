@@ -12,7 +12,7 @@ type PickerTriggerProps = Omit<ComponentProps<"button">, "children" | "type"> & 
 };
 
 export const fieldButton =
-  "flex h-control w-full min-w-0 items-center gap-icon-label rounded-item border border-input bg-background text-left text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-ring";
+  "flex h-control w-full min-w-0 items-center gap-icon-label rounded-item border border-input bg-background text-start text-body outline-none transition-colors hover:border-rule-strong focus-visible:border-ring";
 
 export function PickerTrigger({ text, placeholder, loading = false, leading, display, className, ...props }: PickerTriggerProps) {
   return (

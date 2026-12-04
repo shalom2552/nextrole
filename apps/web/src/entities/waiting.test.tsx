@@ -118,7 +118,7 @@ test("a Follow-Up that comes due while the list is open turns the row to Follow-
   await loadedRows();
   await waitFor(() => expect(waitingCell("Aaron Abel")).toBe(states.waitingOnThem));
 
-  await waitFor(() => expect(waitingCell("Aaron Abel")).toBe(states.followUpDue), { timeout: 3000 });
+  await waitFor(() => expect(waitingCell("Aaron Abel")).toBe(states.followUpDue));
 });
 
 test("the Contacts Waiting filter offers only the states a Contact can hold", async () => {

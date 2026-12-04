@@ -64,7 +64,7 @@ export const interactionType = defineEntityType({
   ],
   searchable: ["contacts", "applications", "organizations", "notes"],
   recordPage: { facts: ["occurredAt"], switches: ["kind", "direction"], appliesWhen: { direction: (values) => hasDirection(values.kind) }, notes: "notes" },
-  capabilities: { taggable: true, linkable: false, inNav: true },
+  capabilities: { taggable: true, linkable: false, inNav: true, savedViews: true },
   list: { sort: { field: "occurredAt", direction: "desc" }, cardFields: ["medium"] },
   atLeastOne: { keys: ["contacts", "applications", "organizations"], message: records.interactions.linkRequired },
   derived: { title: (record) => interactionName(record) },

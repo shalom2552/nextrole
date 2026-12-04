@@ -39,12 +39,13 @@ const grouped: ListState = { ...defaultListState(contactType), group: "kind" };
 const byKind = testView(1, { name: "By Kind", state: grouped });
 const recruiters = testView(2, { name: "Recruiters" });
 const pipeline: SavedView = { ...testView(3, { name: "Pipeline", entityType: "applications" }), key: "pipeline" };
+const everyContact: SavedView = { ...testView(7, { name: "All" }), key: "all" };
 
 const onBoard: ListState = { ...defaultListState(contactType), viewType: "kanban", group: "kind", hiddenColumns: [testId(42)] };
 const board = testView(4, { name: "Kinds Board", state: onBoard });
 const byMonth = testView(6, { name: "By Month", state: { ...defaultListState(contactType), group: updatedKey } });
 
-const allViews = () => [byKind, recruiters, pipeline, board, byMonth];
+const allViews = () => [byKind, recruiters, pipeline, board, byMonth, everyContact];
 
 function cutOf(view: SavedView, part: Partial<ViewCut> = {}): ViewCut {
   return { view, state: view.state, groups: [{ key: null, label: null, rows: [ada, ben], count: 2 }], matched: 2, total: 2, next: null, ...part };
@@ -165,14 +166,15 @@ test("the header and every control are named by the view, and two Widgets of one
   expect(screen.getByRole("button", { name: kinds.settings(kinds.nth(recruiters.name, 2)) })).toBeDefined();
 });
 
-test("Open leads to the list page with that view, and a built-in view to its own page", async () => {
-  await openDashboard([placed(1, { view: recruiters.id }), placed(2, { view: pipeline.id })], {
-    cuts: { [recruiters.id]: cutOf(recruiters), [pipeline.id]: cutOf(pipeline, { groups: [], matched: 0 }) },
+test("Open leads to the list page with that view, a built-in view to its own page, and All to the plain list", async () => {
+  await openDashboard([placed(1, { view: recruiters.id }), placed(2, { view: pipeline.id }), placed(3, { view: everyContact.id })], {
+    cuts: { [recruiters.id]: cutOf(recruiters), [pipeline.id]: cutOf(pipeline, { groups: [], matched: 0 }), [everyContact.id]: cutOf(everyContact) },
   });
 
   const open = await screen.findByRole("link", { name: words.open(recruiters.name) });
   expect(open.getAttribute("href")).toBe(`${listPath(contactType)}?view=${recruiters.id}`);
   expect((await screen.findByRole("link", { name: words.open(pipeline.name) })).getAttribute("href")).toBe(pipelinePath);
+  expect((await screen.findByRole("link", { name: words.open(copy.lists.views.allOf(contactType.labels.title.many)) })).getAttribute("href")).toBe(listPath(contactType));
 });
 
 test("a deleted view says so and offers to choose another in the Widget's settings", async () => {
@@ -233,7 +235,7 @@ test("the settings list View first, highlighted when they open, and picking the 
   expect(api.dashboard.writes).toEqual([]);
 });
 
-test("the view picker has a heading for every record type, its views under it, and a way to the list where a type has none", async () => {
+test("the view picker has a heading for every record type with views, its views under it, and a way to the list where a type has none", async () => {
   const api = await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) }, views: [recruiters, byKind, pipeline] });
 
   fireEvent.click(await screen.findByRole("button", { name: kinds.settings(recruiters.name) }));
@@ -242,7 +244,7 @@ test("the view picker has a heading for every record type, its views under it, a
 
   const list = await within(menu).findByRole("listbox", { name: words.choose });
   const headings = [...list.querySelectorAll("[cmdk-group-heading]")].map((heading) => heading.textContent);
-  expect(headings).toEqual(entityTypes.map((type) => type.labels.title.many));
+  expect(headings).toEqual(entityTypes.filter((type) => type.capabilities.savedViews).map((type) => type.labels.title.many));
   expect(within(list).getByRole("option", { name: recruiters.name }).getAttribute("aria-checked")).toBe("true");
   expect(within(list).getByRole("option", { name: pipeline.name })).toBeDefined();
   expect(within(list).getByRole("option", { name: words.saveOne(copy.terms.organization.title.many) })).toBeDefined();

@@ -95,7 +95,7 @@ function KindTile({ kind, taken, full, onAdd, onLeave }: KindTileProps) {
       aria-label={kind.words.title}
       aria-disabled={unavailable || undefined}
       aria-describedby={taken ? `${reasonId} ${descriptionId}` : descriptionId}
-      className="group flex min-w-0 flex-col gap-rows rounded-card border bg-background p-card text-left transition-colors hover:bg-row-hover aria-disabled:cursor-default aria-disabled:hover:bg-background"
+      className="group flex min-w-0 flex-col gap-rows rounded-card border bg-background p-card text-start transition-colors hover:bg-row-hover aria-disabled:cursor-default aria-disabled:hover:bg-background"
       onClick={pick}
     >
       <span className="flex w-full min-w-0 items-center gap-icon-label">

@@ -69,8 +69,16 @@ const views = { tabs: <div role="tablist" aria-label={copy.lists.views.tabs} />,
 const order = () => [...document.querySelectorAll("[role=tablist], textarea, button, a")].map((each) => each.getAttribute("aria-label") ?? each.textContent);
 
 function rowsOf(elements: readonly HTMLElement[]) {
-  const rows = [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])];
-  return elements.map((element) => rows.findIndex((row) => row.contains(element)));
+  const sides = [...document.querySelectorAll("[data-slot=list-toolbar] [data-slot=toolbar-side]")];
+  const top = sides[0]?.parentElement;
+  const tall = Math.max(0, ...sides.map((side) => side.children.length));
+  const rest = [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => row !== top);
+  return elements.map((element) => {
+    const side = sides.find((one) => one.contains(element));
+    if (side) return [...side.children].findIndex((row) => row.contains(element));
+    const at = rest.findIndex((row) => row.contains(element));
+    return at === -1 ? -1 : (top ? tall : 0) + at;
+  });
 }
 
 const parts = {
@@ -85,11 +93,11 @@ const parts = {
   kanban: () => screen.getByRole("radio", { name: viewType.kanban }),
 };
 
-test("on a desktop the first row holds the tabs, the view's Reset and Save, then New; the second search, Filter, Display, the count, then the view type; the third the chips", async () => {
+test("on a desktop the left side holds the tabs with Reset and Save, then search, Filter and Display; the right side New, then the count and the view type; the chips go below", async () => {
   renderToolbar({ initial: { filters: [kindFilter] }, views });
   await screen.findByRole("button", { name: kindChip });
 
-  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.views.resetChanges, newOrganization, copy.lists.search.label, filterOne, displayTitle, viewType.table, viewType.kanban, kindChip, removeKind]);
+  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.views.resetChanges, copy.lists.search.label, filterOne, displayTitle, newOrganization, viewType.table, viewType.kanban, kindChip, removeKind]);
   const { tabs, reset, create, search, filter, display, count, kanban, chip } = parts;
   expect(rowsOf([tabs(), reset(), create(), search(), filter(), display(), count(), kanban(), chip()])).toEqual([0, 0, 0, 1, 1, 1, 1, 1, 2]);
   expect(count().compareDocumentPosition(kanban()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -132,21 +140,22 @@ test("on a phone the view type is the Display sheet's first row, as text, and a 
 
 const fixedViews = { tabs: null, actions: views.actions };
 
-test("on a desktop a fixed view has no tabs row: search, Filter, Display and New share the first, then the chips end with Reset and Save", async () => {
+test("on a desktop a fixed view has one row: search, Filter, Display, Reset and Save on the left, New on the right, then the chips", async () => {
   renderToolbar({ fixed: true, initial: { filters: [kindFilter] }, views: fixedViews });
   await screen.findByRole("button", { name: kindChip });
 
-  expect(order()).toEqual([copy.lists.search.label, filterOne, displayTitle, newOrganization, kindChip, removeKind, copy.lists.views.resetChanges]);
+  expect(order()).toEqual([copy.lists.search.label, filterOne, displayTitle, copy.lists.views.resetChanges, newOrganization, kindChip, removeKind]);
   const { reset, create, search, filter, display, chip } = parts;
-  expect(rowsOf([search(), filter(), display(), create(), chip(), reset()])).toEqual([0, 0, 0, 0, 1, 1]);
+  expect(rowsOf([search(), filter(), display(), reset(), create(), chip()])).toEqual([0, 0, 0, 0, 0, 1]);
 });
 
-test("on a desktop a fixed view with changes and no chips puts Reset and Save on a row of their own", async () => {
+test("on a desktop a fixed view with changes and no chips keeps Reset and Save in the search row and adds no row", async () => {
   renderToolbar({ fixed: true, initial: { sort: { field: "kind", direction: "asc" } }, views: fixedViews });
   await screen.findByRole("button", { name: copy.lists.views.resetChanges });
 
   const { reset, search } = parts;
-  expect(rowsOf([search(), reset()])).toEqual([0, 1]);
+  expect(rowsOf([search(), reset()])).toEqual([0, 0]);
+  expect(shownRows()).toHaveLength(1);
 });
 
 test("on a phone a fixed view has no tabs row: search, Filter, Display and New, then the chips, then Reset and Save", async () => {
@@ -304,9 +313,9 @@ const hiddenCount = () => document.querySelector<HTMLElement>("[data-slot=hidden
 const liveRegion = () => document.querySelector("[data-slot=list-toolbar] [aria-live=polite]")?.textContent;
 
 test.each([
-  ["a desktop list, after the count and before the view type", desktopWidth, false, 1],
-  ["a desktop fixed view, on the chips row so the search box keeps its width", desktopWidth, true, 1],
-  ["a tablet fixed view, on the chips row so the search box keeps its width", 800, true, 1],
+  ["a desktop list, under New after the count and before the view type", desktopWidth, false, 1],
+  ["a desktop fixed view, in the search row before Reset and Save", desktopWidth, true, 0],
+  ["a tablet fixed view, in the search row before Reset and Save", 800, true, 0],
   ["a phone list, in the Reset and Save row after the chips", 400, false, 3],
   ["a phone fixed view, in the Reset and Save row after the chips", 400, true, 2],
 ])("on %s the toolbar says how many columns are hidden, and the live region says it too", async (_case, width, fixed, row) => {
@@ -330,4 +339,17 @@ test.each([
   expect(hiddenCount()).toBeNull();
   expect(liveRegion()).toBe(count(12, copy.terms.organization.sentence));
   expect(shownRows()).toHaveLength(1);
+});
+
+test.each([
+  ["on a desktop", desktopWidth],
+  ["on a phone", 400],
+])("%s showing archived records is a chip after the filters, and its X turns it off", async (_case, width) => {
+  const onChange = renderToolbar({ width, archived: 3, initial: { filters: [kindFilter], showArchived: true } });
+  const chips = await screen.findByRole("list", { name: copy.lists.filter.filters });
+
+  expect(within(chips).getAllByRole("listitem").at(-1)?.textContent).toBe(copy.lists.display.showingArchived(3));
+  fireEvent.click(within(chips).getByRole("button", { name: copy.lists.display.hideArchived }));
+  expect(onChange).toHaveBeenLastCalledWith({ showArchived: false });
+  expect(screen.queryByText(copy.lists.display.showingArchived(3))).toBeNull();
 });

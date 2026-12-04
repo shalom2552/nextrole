@@ -47,6 +47,7 @@ function handle(overrides: Partial<ViewsHandle> = {}): ViewsHandle {
     current: null,
     dirty: false,
     fixed: false,
+    intoAll: false,
     switchTo: vi.fn(),
     save: vi.fn(async () => undefined),
     saveAsNew: vi.fn(async () => made),
@@ -250,6 +251,27 @@ test("while a save is out, Save says so and keeps focus; pressing it again sends
 
   await act(async () => finish());
   expect(save.hasAttribute("aria-disabled")).toBe(false);
+});
+
+test("on All, a change always offers Save as view, and Save into All only when All can take it", () => {
+  const { rerender } = render(<ViewTabs views={handle({ dirty: true })} />, { wrapper: WithQueries });
+  expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
+  expect(screen.getByRole("button", { name: copy.lists.views.saveAs })).toBeDefined();
+
+  rerender(<ViewTabs views={handle({ dirty: true, intoAll: true })} />);
+  const buttons = screen.getAllByRole("button").filter((button) => button.textContent === copy.lists.views.saveAs || button.textContent === copy.lists.views.save);
+  expect(buttons.map((button) => button.textContent)).toEqual([copy.lists.views.saveAs, copy.lists.views.save]);
+});
+
+test("Save on All saves into All, then focus goes to the All tab", async () => {
+  const given = handle({ dirty: true, intoAll: true });
+  render(<ViewTabs views={given} />, { wrapper: WithQueries });
+  const save = screen.getByRole("button", { name: copy.lists.views.saveChanges });
+  save.focus();
+  fireEvent.click(save);
+  expect(given.save).toHaveBeenCalledOnce();
+  expect(given.saveAsNew).not.toHaveBeenCalled();
+  await waitFor(() => expect(document.activeElement).toBe(tab(all)));
 });
 
 test("Save saves into the current view, then focus goes to its tab", async () => {

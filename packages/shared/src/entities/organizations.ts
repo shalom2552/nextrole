@@ -14,5 +14,5 @@ export const organizationType = defineEntityType({
   ],
   searchable: ["name", "location", "notes"],
   recordPage: { facts: ["kind", "location"], notes: "notes" },
-  capabilities: { taggable: true, linkable: true, inNav: true },
+  capabilities: { taggable: true, linkable: true, inNav: true, savedViews: true },
 });

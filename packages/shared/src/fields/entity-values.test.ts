@@ -25,7 +25,7 @@ const people = defineEntityType({
   ],
   searchable: ["name"],
   recordPage: { facts: [] },
-  capabilities: { taggable: true, linkable: true, inNav: true },
+  capabilities: { taggable: true, linkable: true, inNav: true, savedViews: true },
 });
 
 const red = "0190a1b2-0000-7000-8000-000000000001";
@@ -192,7 +192,7 @@ const jobs = defineEntityType({
   ],
   searchable: ["employer", "role"],
   recordPage: { facts: ["role"] },
-  capabilities: { taggable: true, linkable: true, inNav: true },
+  capabilities: { taggable: true, linkable: true, inNav: true, savedViews: true },
   duplicate: { reset: ["stage"] },
 });
 

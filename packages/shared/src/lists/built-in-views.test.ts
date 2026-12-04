@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { resolveEntityType } from "../fields/custom-fields.js";
+import { contactType } from "../entities/contacts.js";
 import { entityTypeOf } from "../registry.js";
-import { builtInViews } from "./built-in-views.js";
+import { allViewKey, builtInViews, viewTitle } from "./built-in-views.js";
 import { boardFields, listFieldsOf } from "./fields.js";
 import { parseListState } from "./state.js";
 
@@ -25,4 +26,10 @@ test("a built-in view's key and name are each used once within its type", () => 
 
 test("the Pipeline is the Applications kanban by Stage", () => {
   expect(builtInViews.find((view) => view.key === "pipeline")).toMatchObject({ entityType: "applications", state: { viewType: "kanban", group: "stage" } });
+});
+
+test("an All view is titled by its type, and any other view by its name", () => {
+  expect(viewTitle({ entityType: "contacts", key: allViewKey, name: "All" })).toBe(`All ${contactType.labels.title.many}`);
+  expect(viewTitle({ entityType: "contacts", key: null, name: "Recruiters" })).toBe("Recruiters");
+  expect(viewTitle({ entityType: "applications", key: "pipeline", name: "Pipeline" })).toBe("Pipeline");
 });

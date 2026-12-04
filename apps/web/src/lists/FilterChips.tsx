@@ -1,6 +1,6 @@
 import { copy } from "@nextrole/shared";
 import type { ListField, ListFilter } from "@nextrole/shared";
-import { XIcon } from "lucide-react";
+import { ArchiveIcon, XIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "../components/IconButton";
@@ -29,7 +29,9 @@ function stopBefore(node: HTMLElement | null): HTMLElement | null {
   return tabStops(document.body).findLast((stop) => !node.contains(stop) && follows(stop, node)) ?? null;
 }
 
-export function FilterChips(controls: ListControls) {
+const chipLook = "flex h-control-sm max-w-full shrink-0 items-center rounded-chip bg-option-tint text-foreground max-md:max-w-[calc(100%-var(--spacing-scroll-fade))]";
+
+export function FilterChips({ archived = 0, ...controls }: ListControls & { archived?: number }) {
   const { fields, state, onChange, context } = controls;
   const [editing, setEditing] = useState<{ field: string; at: number } | null>(null);
   const root = useRef<HTMLUListElement>(null);
@@ -62,6 +64,11 @@ export function FilterChips(controls: ListControls) {
     onChange(dropFilter(chip.field.key));
   }
 
+  function hideArchived() {
+    leaving(chips.length, () => !root.current?.querySelector("[data-chip=archived]"));
+    onChange({ showArchived: false });
+  }
+
   const { more, measure } = useScrollEdges(root);
   useSidewaysWheel(root);
 
@@ -81,7 +88,7 @@ export function FilterChips(controls: ListControls) {
           <li
             key={chip.field.key}
             style={colorStyle(undefined)}
-            className="flex h-control-sm max-w-full shrink-0 items-center rounded-chip bg-option-tint text-foreground max-md:max-w-[calc(100%-var(--spacing-scroll-fade))]"
+            className={chipLook}
           >
             <PickerSurface
               open={editing?.field === chip.field.key}
@@ -98,7 +105,7 @@ export function FilterChips(controls: ListControls) {
                   size="sm"
                   data-chip-edit=""
                   title={text}
-                  className="h-full min-w-0 shrink rounded-l-chip! rounded-r-none! pr-inline pl-chip-x text-button text-foreground!"
+                  className="h-full min-w-0 shrink rounded-s-chip! rounded-e-none! pe-inline ps-chip-x text-button text-foreground!"
                 >
                   <span className="truncate leading-(--spacing-stacked-line)">
                     {chip.field.label}
@@ -128,12 +135,27 @@ export function FilterChips(controls: ListControls) {
               tooltip={copy.lists.filter.remove}
               icon={XIcon}
               tone="default"
-              className="rounded-l-none! rounded-r-chip! text-faint"
+              className="rounded-s-none! rounded-e-chip! text-faint"
               onClick={() => remove(chip, at)}
             />
           </li>
         );
       })}
+      {state.showArchived && (
+        <li data-chip="archived" style={colorStyle(undefined)} className={chipLook}>
+          <span className="flex min-w-0 items-center gap-icon-label pe-inline ps-chip-x text-button">
+            <ArchiveIcon aria-hidden className="size-icon shrink-0 text-faint" />
+            <span className="truncate" title={copy.lists.display.showingArchived(archived)}>{copy.lists.display.showingArchived(archived)}</span>
+          </span>
+          <IconButton
+            label={copy.lists.display.hideArchived}
+            icon={XIcon}
+            tone="default"
+            className="rounded-s-none! rounded-e-chip! text-faint"
+            onClick={hideArchived}
+          />
+        </li>
+      )}
     </ul>
   );
 }

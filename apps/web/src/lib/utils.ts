@@ -107,6 +107,7 @@ export const spacingTokens = [
   "panel",
   "list-toolbar-y",
   "list-search",
+  "list-search-min",
   "list-toolbar-rows",
   "display-x",
   "key-x",

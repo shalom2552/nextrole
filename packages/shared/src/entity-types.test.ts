@@ -10,7 +10,7 @@ const fixtureTypes = [
     fields: [{ key: "name", label: "Name", kind: "text" }],
     searchable: ["name"],
     recordPage: { facts: [] },
-    capabilities: { taggable: true, linkable: true, inNav: true },
+    capabilities: { taggable: true, linkable: true, inNav: true, savedViews: true },
   }),
   defineEntityType({
     slug: "contacts",
@@ -19,7 +19,7 @@ const fixtureTypes = [
     fields: [{ key: "name", label: "Name", kind: "text" }],
     searchable: ["name"],
     recordPage: { facts: [] },
-    capabilities: { taggable: true, linkable: true, inNav: true },
+    capabilities: { taggable: true, linkable: true, inNav: true, savedViews: true },
   }),
 ] as const;
 type FixtureSlug = EntitySlugOf<typeof fixtureTypes>;
@@ -39,7 +39,7 @@ test("parts must cover every entity type, and only those", () => {
 const shapeBase = {
   slug: "applications",
   labels: { title: { one: "Application", many: "Applications" }, sentence: { one: "application", many: "applications" } },
-  capabilities: { taggable: true, linkable: true, inNav: true },
+  capabilities: { taggable: true, linkable: true, inNav: true, savedViews: true },
 } as const;
 
 test("title and searchable fields must be declared fields", () => {

@@ -1,4 +1,4 @@
-import { applicationType, builtInViews, contactType, copy, defaultListState, organizationType, viewNameTaken } from "@nextrole/shared";
+import { applicationType, builtInViews, contactType, copy, defaultListState, interactionType, noteType, organizationType, viewNameTaken } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { customFieldDefinitions } from "../custom-fields/table.js";
@@ -47,7 +47,9 @@ async function create(name: string, entityType: string = organizationType.slug, 
   return inject("POST", "/api/views", { entityType, name, state });
 }
 
-const list = async (entityType: string = organizationType.slug) => (await inject("GET", `/api/views?entityType=${entityType}`)).json();
+const listAll = async (entityType: string = organizationType.slug) => (await inject("GET", `/api/views?entityType=${entityType}`)).json();
+
+const list = async (entityType: string = organizationType.slug) => (await listAll(entityType)).filter((view: { key: string | null }) => view.key === null);
 
 test("a view is created, listed, renamed, saved into and deleted, each as one change", async () => {
   const created = await create("Mine");
@@ -229,23 +231,24 @@ test("a stored view from an older list state still reads, losing only what it ca
 const pipeline = builtInViews.find((view) => view.key === "pipeline");
 
 const pipelineView = async () => {
-  const views = await list(applicationType.slug);
+  const views = await listAll(applicationType.slug);
   return views.find((view: { key: string | null }) => view.key === "pipeline");
 };
 
-test("a fresh database has one Applications view, the Pipeline, a kanban by Stage", () => {
+test("a fresh database has two Applications views, the Pipeline, a kanban by Stage, and All", () => {
+  const stamps = { id: expect.any(String), createdAt: expect.any(String), updatedAt: expect.any(String) };
   expect(freshApplicationViews).toEqual([
-    {
-      id: expect.any(String),
-      entityType: "applications",
-      key: "pipeline",
-      name: copy.terms.pipeline.title,
-      state: { ...defaultListState(applicationType), viewType: "kanban", group: "stage" },
-      createdAt: expect.any(String),
-      updatedAt: expect.any(String),
-    },
+    { ...stamps, entityType: "applications", key: "pipeline", name: copy.terms.pipeline.title, state: { ...defaultListState(applicationType), viewType: "kanban", group: "stage" } },
+    { ...stamps, entityType: "applications", key: "all", name: copy.lists.views.all, state: defaultListState(applicationType) },
   ]);
   expect(pipeline?.state).toEqual((freshApplicationViews as { state: unknown }[])[0]?.state);
+});
+
+test("every record type with view tabs has its All view, and Notes has none", async () => {
+  for (const type of [organizationType, contactType, applicationType, interactionType]) {
+    expect((await listAll(type.slug)).filter((view: { key: string | null }) => view.key === "all")).toHaveLength(1);
+  }
+  expect(await listAll(noteType.slug)).toEqual([]);
 });
 
 test("a view the user makes has no key, and a draft naming one is refused", async () => {
@@ -257,15 +260,15 @@ test("a view the user makes has no key, and a draft naming one is refused", asyn
 });
 
 test("starting again adds no second Pipeline and records no change", async () => {
-  const before = await pipelineView();
+  const before = await listAll(applicationType.slug);
   const mine = await create("Mine", applicationType.slug, defaultListState(applicationType));
   await testApp.database.migrate();
   await testApp.database.migrate();
-  expect(await list(applicationType.slug)).toEqual([before, mine.json().data]);
+  expect(await listAll(applicationType.slug)).toEqual([...before, mine.json().data]);
 
   const undone = await inject("POST", "/api/changes/undo-latest", {});
   expect(undone.json().undone.id).toBe(mine.json().change.id);
-  expect(await list(applicationType.slug)).toEqual([before]);
+  expect(await listAll(applicationType.slug)).toEqual(before);
 });
 
 test("the Pipeline can't be deleted, and stays", async () => {
@@ -342,8 +345,8 @@ test("the Pipeline installs beside a user view of its name, and only once", asyn
   await installBuiltInViews(testApp.database.db);
   await installBuiltInViews(testApp.database.db);
 
-  const views = await list(applicationType.slug);
-  expect(views).toHaveLength(2);
+  const views = await listAll(applicationType.slug);
+  expect(views).toHaveLength(builtInViews.filter((view) => view.entityType === applicationType.slug).length + 1);
   expect(views).toContainEqual(mine);
   expect(views.filter((view: { key: string | null }) => view.key === "pipeline")).toHaveLength(1);
 });

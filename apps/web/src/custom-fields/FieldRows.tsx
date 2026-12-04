@@ -24,7 +24,7 @@ export type OpenedField = FieldDefinition | CustomFieldDefinition;
 const grid =
   "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_auto_auto_auto]";
 const row = cn(ruledRow, "pr-card relative max-md:min-h-linked-row-min max-md:py-0 transition-colors hover:bg-row-hover has-[>button:active]:bg-muted aria-[current=true]:bg-muted");
-const open = "grid grid-cols-subgrid items-center text-left outline-none after:absolute after:inset-0";
+const open = "grid grid-cols-subgrid items-center text-start outline-none after:absolute after:inset-0";
 const kindText = "min-w-0 truncate text-help text-muted-foreground";
 const handBackWait = 1000;
 

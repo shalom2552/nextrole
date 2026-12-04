@@ -15,7 +15,7 @@ import { Page } from "../components/Page";
 import { RecordSectionEmpty } from "../components/RecordLayout";
 import type { RowWrite } from "../components/RowActions";
 import { SegmentedControl } from "../components/SegmentedControl";
-import { useDeleteEntity } from "../entities/api";
+import { useArchiveEntity, useDeleteEntity } from "../entities/api";
 import { newLabel, newPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
 import { tokenWidth, useMainReaches } from "../hooks/use-main-reaches";
@@ -304,6 +304,7 @@ function useCardActions(notes: readonly EntityRecord[], region: RefObject<HTMLDi
   const markNotDone = useMarkNotDone();
   const pin = usePin();
   const { mutateAsync: remove } = useDeleteEntity(noteType);
+  const { mutateAsync: archive } = useArchiveEntity(noteType, true);
   const keys = useMemo(() => notes.map((record) => record.id), [notes]);
   const handoff = useFocusHandoff({
     keys,
@@ -314,7 +315,7 @@ function useCardActions(notes: readonly EntityRecord[], region: RefObject<HTMLDi
   });
 
   return useMemo(() => {
-    const run = (record: EntityRecord, write: RowWrite, action: string, work: () => Promise<unknown>, failed: string) =>
+    const run = (record: EntityRecord, write: RowWrite, action: string, work: () => Promise<unknown>, failed?: string) =>
       write.run(async () => {
         handoff.hand(record.id, action);
         try {
@@ -332,7 +333,8 @@ function useCardActions(notes: readonly EntityRecord[], region: RefObject<HTMLDi
       },
       chooseColor,
       reopen: (record, write) => run(record, write, "more", () => markNotDone({ id: record.id, title: entityTitle(noteType, record) }), words.markNotDone.error),
+      archive: (record, write) => run(record, write, "more", () => archive({ id: record.id, name: entityTitle(noteType, record) })),
       remove: (record, write) => run(record, write, "more", () => remove(record.id), copy.records.delete.error(entityTitle(noteType, record))),
     };
-  }, [markDone, markNotDone, pin, remove, handoff, chooseColor]);
+  }, [markDone, markNotDone, pin, archive, remove, handoff, chooseColor]);
 }

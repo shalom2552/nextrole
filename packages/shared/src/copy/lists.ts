@@ -51,6 +51,7 @@ export const lists = {
     showArchived: "Show Archived",
     showArchivedChanged: "archived shown",
     showingArchived: (n: number) => `Showing Archived${common.separator}${n}`,
+    hideArchived: "Hide Archived",
   },
 
   columns: {
@@ -114,6 +115,7 @@ export const lists = {
 
   views: {
     all: "All",
+    allOf: (types: string) => `All ${types}`,
     tabs: view.title.many,
     new: `New ${view.title.one}`,
     options: `${view.title.one} Options`,

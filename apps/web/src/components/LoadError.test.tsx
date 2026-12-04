@@ -80,7 +80,7 @@ test("a server that gives no answer shows its failure from the first try, and th
   expect(fetch).toHaveBeenCalledTimes(1);
 
   up = true;
-  expect((await screen.findByRole("listitem", {}, { timeout: 2000 })).textContent).toBe("Office");
+  expect((await screen.findByRole("listitem")).textContent).toBe("Office");
   expect(fetch).toHaveBeenCalledTimes(2);
 });
 

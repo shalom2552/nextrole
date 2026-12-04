@@ -1,4 +1,4 @@
-import { copy, entityTypes } from "@nextrole/shared";
+import { copy, entityTypes, viewTitle } from "@nextrole/shared";
 import type { EntityType, SavedView, SavedViewDraft, SavedViewPatch, SourceNames, ViewCut, Written } from "@nextrole/shared";
 import { type QueryKey, type UseQueryResult, useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -28,13 +28,15 @@ interface TypeViews {
   views: readonly SavedView[];
 }
 
+const viewTypes = entityTypes.filter((type) => type.capabilities.savedViews);
+
 function byType(results: UseQueryResult<SavedView[]>[]): LoadingQuery<TypeViews[]> {
   const all = allLoaded(results);
-  return { ...all, data: all.data?.map((views, at) => ({ type: entityTypes[at] as EntityType, views })) };
+  return { ...all, data: all.data?.map((views, at) => ({ type: viewTypes[at] as EntityType, views })) };
 }
 
 export function useEverySavedView(enabled = true): LoadingQuery<TypeViews[]> {
-  return useQueries({ queries: entityTypes.map((type) => ({ ...savedViewsOptions(type), enabled })), combine: byType });
+  return useQueries({ queries: viewTypes.map((type) => ({ ...savedViewsOptions(type), enabled })), combine: byType });
 }
 
 const noViewNames: SourceNames = new Map();
@@ -43,7 +45,7 @@ export function useViewNames(asks: boolean): SourceNames | undefined {
   const { data, error } = useEverySavedView(asks);
   return useMemo(() => {
     if (!asks) return noViewNames;
-    if (data) return new Map(data.flatMap(({ views }) => views.map((view) => [view.id, view.name] as const)));
+    if (data) return new Map(data.flatMap(({ views }) => views.map((view) => [view.id, viewTitle(view)] as const)));
     return error ? noViewNames : undefined;
   }, [asks, data, error]);
 }

@@ -11,13 +11,13 @@ export interface ToolbarShellProps {
   searchRef?: Ref<HTMLTextAreaElement>;
   create?: ListCreate;
   above?: ReactNode;
-  newAbove?: boolean;
   tools?: ReactNode;
+  aside?: ReactNode;
   after?: ReactNode;
   below?: ReactNode;
 }
 
-export function ToolbarShell({ phone, search, searching, searchRef, create, above, newAbove = false, tools, after, below }: ToolbarShellProps) {
+export function ToolbarShell({ phone, search, searching, searchRef, create, above, tools, aside, after, below }: ToolbarShellProps) {
   const field = <SearchField ref={searchRef} value={search} onChange={searching.typeSearch} onSettle={searching.settleSearch} />;
   const newButton = create && <ListNewButton create={create} phone={phone} />;
 
@@ -36,25 +36,29 @@ export function ToolbarShell({ phone, search, searching, searchRef, create, abov
     );
   }
 
-  const end = (newButton || after) && (
-    <div className="ml-auto flex shrink-0 items-center gap-buttons">
-      {newButton}
-      {after}
-    </div>
+  const searchRow = (
+    <ActionRow className="flex-wrap">
+      <div className="max-w-list-search min-w-0 grow basis-list-search-min">{field}</div>
+      {tools}
+    </ActionRow>
   );
   return (
     <div data-slot="list-toolbar" className="flex flex-col gap-list-toolbar-rows py-list-toolbar-y">
-      {above !== undefined && (
-        <ActionRow>
-          {above}
-          {newAbove && end}
-        </ActionRow>
-      )}
-      <ActionRow>
-        <div className="w-list-search min-w-0">{field}</div>
-        {tools}
-        {!newAbove && end}
-      </ActionRow>
+      <div className="flex items-start gap-buttons">
+        <div data-slot="toolbar-side" className="flex min-w-0 flex-1 flex-col gap-list-toolbar-rows">
+          {above !== undefined && <ActionRow>{above}</ActionRow>}
+          {searchRow}
+        </div>
+        {(newButton || after || aside) && (
+          <div data-slot="toolbar-side" className="flex shrink-0 flex-col items-end gap-list-toolbar-rows">
+            <ActionRow data-slot="page-actions">
+              {newButton}
+              {after}
+            </ActionRow>
+            {aside && <ActionRow>{aside}</ActionRow>}
+          </div>
+        )}
+      </div>
       {below}
     </div>
   );

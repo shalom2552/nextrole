@@ -250,7 +250,7 @@ const jobs = resolveEntityType(
     ],
     searchable: ["name"],
     recordPage: { facts: [] },
-    capabilities: { taggable: true, linkable: true, inNav: true },
+    capabilities: { taggable: true, linkable: true, inNav: true, savedViews: true },
   }),
   [],
 );

@@ -542,7 +542,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                         id={boxed(header.column.id) ? `${id}-title` : undefined}
                         onClick={() => onSort(column.id)}
                         className={cn(
-                          "-mx-choice-x flex min-w-0 cursor-pointer items-center gap-sort-gap rounded-item px-choice-x text-left transition-colors hover:text-foreground",
+                          "-mx-choice-x flex min-w-0 cursor-pointer items-center gap-sort-gap rounded-item px-choice-x text-start transition-colors hover:text-foreground",
                           boxed(header.column.id) ? "flex-1" : "w-[calc(100%+2*var(--spacing-choice-x))]",
                         )}
                       >

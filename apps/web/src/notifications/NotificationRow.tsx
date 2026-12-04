@@ -20,7 +20,7 @@ interface NotificationRowProps {
   onDone: (notification: Notification) => void;
 }
 
-const press = "grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-option-columns self-stretch py-inbox-row-y px-picker-item-x text-left outline-none";
+const press = "grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-option-columns self-stretch py-inbox-row-y px-picker-item-x text-start outline-none";
 
 export function NotificationRow({ notification, index, measure, today, touch, onOpen, onToggleRead, onDismiss, onDone }: NotificationRowProps) {
   const titleId = useId();

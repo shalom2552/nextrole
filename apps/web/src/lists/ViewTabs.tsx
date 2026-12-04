@@ -28,7 +28,7 @@ function saveFailed(error: unknown, name: string | null) {
 }
 
 export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement | null>, listFailed = false): ViewTabsParts {
-  const { views, current, fixed, dirty, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
+  const { views, current, fixed, dirty, intoAll, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
   const loaded = views.data;
   const saved = useMemo(() => loaded?.filter((view) => view.key === null), [loaded]);
   const failure = loadFailure(views);
@@ -47,9 +47,10 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
     if (toName !== selected) setToName(null);
   }
   const rovingKey = focusKey !== null && tabs.some((tab) => keyOf(tab.id) === focusKey) ? focusKey : keyOf(selected);
-  const [busy, setBusy] = useState(false);
+  const [busyOn, setBusyOn] = useState<"save" | "new" | null>(null);
+  const busy = busyOn !== null;
   const phone = useBelow("md");
-  const actionSize = phone || fixed ? "sm" : "default";
+  const actionSize = phone ? "sm" : "default";
   const trackBox = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const actionsBox = useRef<HTMLDivElement>(null);
@@ -78,7 +79,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
       await onSave();
       return true;
     } catch (error) {
-      saveFailed(error, loaded?.find((view) => view.id === selected)?.name ?? null);
+      saveFailed(error, selected === null ? copy.lists.views.all : (loaded?.find((view) => view.id === selected)?.name ?? null));
       return false;
     }
   }
@@ -105,18 +106,18 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
 
   async function save() {
     if (busy) return;
-    setBusy(true);
+    setBusyOn("save");
     const on = selected;
-    const done = on === null ? await saveAsNew() : await saveInto();
-    setBusy(false);
-    if (done && on !== null) refocus(on);
+    const done = await saveInto();
+    setBusyOn(null);
+    if (done) refocus(on);
   }
 
   async function create() {
     if (busy) return;
-    setBusy(true);
+    setBusyOn("new");
     await saveAsNew();
-    setBusy(false);
+    setBusyOn(null);
   }
 
   function reset() {
@@ -237,16 +238,16 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
         <Button variant="ghost" size={actionSize} aria-label={copy.lists.views.resetChanges} data-edge={phone ? "start" : undefined} onClick={reset}>
           {copy.lists.views.reset}
         </Button>
-        {saved !== undefined && (!fixed || selected !== null) && (
-          <Button
-            variant="outline"
-            size={actionSize}
-            aria-disabled={busy || undefined}
-            aria-label={selected === null ? undefined : copy.lists.views.saveChanges}
-            onClick={() => void save()}
-          >
-            {busy && <LoaderCircleIcon aria-hidden className="animate-spin" />}
-            {selected === null ? copy.lists.views.saveAs : copy.lists.views.save}
+        {saved !== undefined && !fixed && selected === null && (
+          <Button variant="outline" size={actionSize} aria-disabled={busy || undefined} onClick={() => void create()}>
+            {busyOn === "new" && <LoaderCircleIcon aria-hidden className="animate-spin" />}
+            {copy.lists.views.saveAs}
+          </Button>
+        )}
+        {saved !== undefined && (selected !== null || intoAll) && (
+          <Button variant="outline" size={actionSize} aria-disabled={busy || undefined} aria-label={copy.lists.views.saveChanges} onClick={() => void save()}>
+            {busyOn === "save" && <LoaderCircleIcon aria-hidden className="animate-spin" />}
+            {copy.lists.views.save}
           </Button>
         )}
       </div>

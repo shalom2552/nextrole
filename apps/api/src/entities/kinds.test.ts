@@ -21,7 +21,7 @@ const eventType = defineEntityType({
   ],
   searchable: ["name"],
   recordPage: { facts: [] },
-  capabilities: { taggable: false, linkable: false, inNav: false },
+  capabilities: { taggable: false, linkable: false, inNav: false, savedViews: true },
 });
 const { table: events } = entityTables(eventType, apiOptionListParts);
 

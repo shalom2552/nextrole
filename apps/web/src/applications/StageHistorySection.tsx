@@ -133,7 +133,7 @@ function EntryRow({ id, entry, nextEnteredAt, now, onEdit }: EntryRowProps) {
         id={id}
         type="button"
         aria-label={copy.records.stageHistory.editEntry(name ?? stageField.label, day, length)}
-        className="flex min-w-0 flex-1 items-center gap-linked-row px-card py-linked-row-y text-left"
+        className="flex min-w-0 flex-1 items-center gap-linked-row px-card py-linked-row-y text-start"
         onClick={onEdit}
       >
         <span className="flex min-w-0 flex-auto flex-col">

@@ -1,6 +1,6 @@
 import { copy, type EntityRecord, entityTitle, isPinned, noteType } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
-import { CheckIcon, PaletteIcon, PinIcon, PinOffIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
+import { ArchiveIcon, CheckIcon, PaletteIcon, PinIcon, PinOffIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import { memo, useId } from "react";
 import { cn } from "@/lib/utils";
 import { type Action, MoreMenu } from "../components/Actions";
@@ -23,6 +23,7 @@ export interface CardActions {
   pin: (record: EntityRecord, write: RowWrite) => void;
   chooseColor: ChooseColor;
   reopen: (record: EntityRecord, write: RowWrite) => void;
+  archive: (record: EntityRecord, write: RowWrite) => void;
   remove: (record: EntityRecord, write: RowWrite) => void;
 }
 
@@ -61,6 +62,7 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
     { label: pinned ? words.pin.unpin : words.pin.pin, icon: pinned ? PinOffIcon : PinIcon, afterClose: () => actions.pin(record, write) },
     { label: words.color, icon: PaletteIcon, afterClose: (opener) => actions.chooseColor(record, write, opener) },
     ...(line?.tone === "done" ? [{ label: words.markNotDone.label, icon: RotateCcwIcon, afterClose: () => actions.reopen(record, write) }] : []),
+    { label: copy.records.archiving.archive(noteType.labels), icon: ArchiveIcon, afterClose: () => actions.archive(record, write) },
     { label: copy.records.delete.action(noteType.labels), icon: Trash2Icon, variant: "destructive", disabled: remove.checking, afterClose: remove.start },
   ];
   return (
@@ -83,12 +85,12 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
         className="absolute inset-0 rounded-frame"
       />
       <div className="flex min-w-0 items-center gap-buttons">
-        <p id={titleId} className="min-w-0 flex-1 truncate text-row-title">
+        <p id={titleId} dir="auto" className="min-w-0 flex-1 truncate text-row-title">
           {title}
         </p>
         {pinned && <IconMark label={words.pin.pinned} icon={PinIcon} className="relative z-10" />}
       </div>
-      {preview && <p className="line-clamp-3 h-note-preview wrap-break-word whitespace-pre-line text-body text-muted-foreground normal-nums">{preview}</p>}
+      {preview && <p dir="auto" className="line-clamp-3 h-note-preview wrap-break-word whitespace-pre-line text-body text-muted-foreground normal-nums">{preview}</p>}
       <div className="mt-auto flex h-control-sm items-center gap-buttons">
         {line && <WhenText line={line} id={whenId} className="flex-1" />}
         <div data-slot="note-card-actions" className="relative ml-auto flex shrink-0 items-center">

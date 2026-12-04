@@ -39,8 +39,8 @@ afterEach(() => {
 async function openLists(path = "/fields/lists") {
   window.history.replaceState(null, "", path);
   render(<App />);
-  const section = await screen.findByRole("region", { name: copy.optionLists.index.title, hidden: true }, { timeout: 3000 });
-  await within(section).findByRole("link", { name: /^Seniority/, hidden: true }, { timeout: 3000 });
+  const section = await screen.findByRole("region", { name: copy.optionLists.index.title, hidden: true });
+  await within(section).findByRole("link", { name: /^Seniority/, hidden: true });
   return section;
 }
 
@@ -402,7 +402,7 @@ test("a list whose options fail to load shows one error for the index, with Retr
   render(<App />);
   const section = await screen.findByRole("region", { name: copy.optionLists.index.title });
 
-  const alert = await within(section).findByRole("alert", undefined, { timeout: 3000 });
+  const alert = await within(section).findByRole("alert");
   expect(within(section).getAllByRole("alert")).toHaveLength(1);
   expect(within(section).queryAllByRole("link")).toHaveLength(0);
 

@@ -69,6 +69,7 @@ interface EntityCapabilities {
   taggable: boolean;
   linkable: boolean;
   inNav: boolean;
+  savedViews: boolean;
 }
 
 interface RecordPagePlacement<Key extends string = string> {

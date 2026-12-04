@@ -288,6 +288,7 @@
     --spacing-list-toolbar-y: 0.75rem;
     --spacing-list-toolbar-rows: 0.625rem;
     --spacing-list-search: 15rem;
+    --spacing-list-search-min: 10rem;
     --spacing-display-x: calc(var(--spacing-dialog-x) - var(--spacing-picker-item-x));
     --spacing-key-x: 0.3125rem;
     --spacing-key: calc(var(--text-key--line-height) + 2px);
@@ -2465,16 +2466,19 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     @apply font-heading text-rich-heading-3;
   }
   .rich-text ul {
-    @apply list-disc pl-rich-indent;
+    @apply list-disc;
   }
   .rich-text ol {
-    @apply list-decimal pl-rich-indent;
+    @apply list-decimal;
+  }
+  .rich-text li {
+    @apply ms-rich-indent text-start;
   }
   .rich-text li > * + * {
     @apply mt-rich-item;
   }
   .rich-text blockquote {
-    @apply border-l-2 border-rule-strong pl-rich-quote text-muted-foreground;
+    @apply border-s-2 border-rule-strong ps-rich-quote text-muted-foreground;
   }
   .rich-text code {
     @apply rounded-rich-code bg-muted px-rich-code-x font-mono text-rich-code;
