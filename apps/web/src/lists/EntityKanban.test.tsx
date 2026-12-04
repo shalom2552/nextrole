@@ -429,23 +429,21 @@ test("on a board by a checkbox, New in the checked column opens New with it chec
   expect(newHref(copy.lists.filter.notChecked)).toBe(`${newPath(applicationType)}?${remote.id}=false`);
 });
 
-test("a Pipeline card shows its fields with Show on Cards on joined on one line by default, keeps that line when both are empty, and Card Fields changes it", async () => {
+test("a Pipeline card shows its fields with Show on Cards on joined on one line by default, drops that line when both are empty, and Card Fields changes it", async () => {
   const source = testCustomField(71, { entityType: "applications", label: copy.starter.fields.source, kind: "list", list: "locations", several: false, showOnCards: true });
   const referrer = testCustomField(72, { entityType: "applications", label: copy.starter.fields.referrer, kind: "relation", target: "organizations", several: false, showOnCards: true });
   const referral: Option = { id: testId(80), name: "Referral", position: 0, color: gray.id, extras: {} };
   const referred = { ...backend, values: { ...backend.values, [source.id]: referral.id, [referrer.id]: bootcamp.id } };
   setup([referred, data], [source, referrer], [pipelineView], { locations: [referral] });
   openAt("/board");
-  await waitFor(() => expect(document.querySelectorAll("[data-slot=card-fields]")).toHaveLength(2));
-
   const lines = () => [...document.querySelectorAll("[data-slot=card-fields]")].map((line) => line.textContent);
-  expect(lines()).toEqual([`Referral${copy.lists.board.cardJoin}Bootcamp`, ""]);
+  await waitFor(() => expect(lines()).toEqual([`Referral${copy.lists.board.cardJoin}Bootcamp`]));
   expect(cardsIn("Applied")).toEqual([`AcmeBackend EngineerReferral${copy.lists.board.cardJoin}Bootcamp`]);
 
   fireEvent.click(screen.getByRole("button", { name: copy.lists.display.title }));
   const panel = await screen.findByRole("dialog", { name: copy.lists.display.title });
   fireEvent.click(within(within(panel).getByRole("group", { name: copy.lists.board.cardFields })).getByRole("checkbox", { name: copy.starter.fields.source }));
-  await waitFor(() => expect(lines()).toEqual(["Bootcamp", ""]));
+  await waitFor(() => expect(lines()).toEqual(["Bootcamp"]));
 });
 
 test("Show on Cards puts a field on every board left at its default Card Fields, but not on a view that chose its own", async () => {
@@ -457,11 +455,11 @@ test("Show on Cards puts a field on every board left at its default Card Fields,
   const lines = () => [...document.querySelectorAll("[data-slot=card-fields]")].map((line) => line.textContent);
 
   openAt("/board");
-  await waitFor(() => expect(lines()).toEqual(["ana@acme.example", ""]));
+  await waitFor(() => expect(lines()).toEqual(["ana@acme.example"]));
   cleanup();
 
   openAt(`/applications?view=${chosen.id}`);
-  await waitFor(() => expect(lines()).toEqual(["Referral", ""]));
+  await waitFor(() => expect(lines()).toEqual(["Referral"]));
 });
 
 test("a date on a card's fields line is led by its field's name, so it cannot be taken for another date", async () => {

@@ -42,6 +42,7 @@ export interface DataTableColumn<Row> {
   primary?: boolean;
   fact?: boolean;
   sortable?: boolean;
+  numeric?: boolean;
   none?: string;
   cell: (row: Row, plain?: boolean) => ReactNode;
 }
@@ -468,6 +469,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
     [columns, primary, rowLink],
   );
   const blank = useMemo(() => new Set(columns.filter((column) => column.none === "").map((column) => column.id)), [columns]);
+  const numeric = useMemo(() => new Set(columns.filter((column) => column.numeric).map((column) => column.id)), [columns]);
   const data = useMemo(() => [...new Set(groups.flatMap((group) => group.rows))], [groups]);
   const table = useTable({ features, columns: definitions, data, getRowId: rowId });
   const rowModel = table.getRowModel();
@@ -523,7 +525,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                   aria-sort={sorted?.word}
                   aria-labelledby={boxed(header.column.id) ? `${id}-title` : undefined}
                   data-pinned={title || undefined}
-                  className={cn("h-table-head text-field-label text-faint shadow-rule-under", !sortable && "truncate", cellPadding, title && pinned, boxed(header.column.id) && boxedCellPadding)}
+                  className={cn("h-table-head text-field-label text-faint shadow-rule-under", !sortable && "truncate", column?.numeric && "text-end", cellPadding, title && pinned, boxed(header.column.id) && boxedCellPadding)}
                 >
                   <BoxedLine
                     box={
@@ -544,6 +546,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                         className={cn(
                           "-mx-choice-x flex min-w-0 cursor-pointer items-center gap-sort-gap rounded-item px-choice-x text-start transition-colors hover:text-foreground",
                           boxed(header.column.id) ? "flex-1" : "w-[calc(100%+2*var(--spacing-choice-x))]",
+                          column.numeric && "flex-row-reverse",
                         )}
                       >
                         <span className="truncate">
@@ -616,6 +619,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                       selected={selection?.has(row.id) ?? false}
                       titleId={primary?.id}
                       blank={blank}
+                      numeric={numeric}
                       picking={picking}
                       openRow={openRow}
                     />
@@ -640,6 +644,7 @@ interface BodyRowProps<Row extends RowData> {
   selected: boolean;
   titleId: string | undefined;
   blank: ReadonlySet<string>;
+  numeric: ReadonlySet<string>;
   picking: RowPicking<Row> | undefined;
   openRow: (row: Row) => RowOpeners;
 }
@@ -648,7 +653,7 @@ function sameRow(before: BodyRowProps<RowData>, after: BodyRowProps<RowData>) {
   return (Object.keys(after) as (keyof BodyRowProps<RowData>)[]).every((key) => key === "row" || before[key] === after[key]);
 }
 
-const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure, original, selected, titleId, blank, picking, openRow }: BodyRowProps<Row>) {
+const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure, original, selected, titleId, blank, numeric, picking, openRow }: BodyRowProps<Row>) {
   return (
     <TableRow
       ref={measure}
@@ -667,7 +672,7 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure
           <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned, box && boxedCellPadding)}>
             <div
               data-blank={blank.has(cell.column.id) || undefined}
-              className={cn(title ? oneLine : oneLineClipped, box && boxedLine)}
+              className={cn(title ? oneLine : oneLineClipped, box && boxedLine, numeric.has(cell.column.id) && "text-end")}
               onPointerEnter={title ? undefined : nameIfCut}
             >
               {box}

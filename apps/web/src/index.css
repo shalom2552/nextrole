@@ -2116,9 +2116,9 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
     @media (pointer: coarse) {
         gap: 0;
     }
-}
-:is([data-slot="widget-row-actions"], [data-slot="widget-header-actions"]) > :last-child {
-    margin-inline-end: calc(-1 * var(--button-reach));
+    & > :last-child {
+        margin-inline-end: calc(-1 * var(--button-reach));
+    }
 }
 [data-slot="widget-row-actions"] {
     & > button[data-variant][data-size][aria-disabled="true"] {

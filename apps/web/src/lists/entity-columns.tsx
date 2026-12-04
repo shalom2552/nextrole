@@ -27,13 +27,14 @@ export function entityColumns(type: ResolvedEntityType, fields: readonly ListFie
   const sortable = new Set(fields.filter((field) => field.sortKey !== null).map((field) => field.key));
   const look = entityLooks[type.slug as EntitySlug];
   const facts: readonly string[] = look?.stackedFacts ?? type.recordPage.facts;
-  return listed.map(({ field, list: { Cell, minWidth } }) => ({
+  return listed.map(({ field, list: { Cell, minWidth, numeric } }) => ({
     id: field.key,
     header: field.label,
     minWidth: Math.max(look?.columnWidths?.[field.key] ?? minWidth, field.key === type.titleField ? titleMinWidth : 0),
     primary: field.key === type.titleField,
     fact: facts.includes(field.key),
     sortable: sortable.has(field.key),
+    numeric,
     none: blankWhenEmpty(field) ? "" : look?.noValue?.[field.key],
     cell: (record, plain) =>
       field.key === type.titleField ? (

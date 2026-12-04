@@ -18,6 +18,7 @@ import { InlineField } from "../components/InlineField";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { inputName } from "../components/native-input";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogView } from "../components/ResponsiveDialog";
+import { RowsCard } from "../components/RowsCard";
 import { SettingRow } from "../components/SettingRow";
 import { TitledCard } from "../components/TitledCard";
 import { DateBox } from "../components/DateBox";
@@ -194,14 +195,14 @@ function EntryRows({ ids, stage, date, errors = {}, stageHint }: EntryRowsProps)
       </ErrorText>
     );
   return (
-    <>
+    <RowsCard>
       <SettingRow label={stageHistoryLabels.stageId} htmlFor={ids.stage} description={stageHint} error={errorOf("stageId", ids.stage)}>
         {stage}
       </SettingRow>
       <SettingRow label={stageHistoryLabels.enteredAt} htmlFor={ids.date} layout="wrap" error={errorOf("enteredAt", ids.date)}>
         {date}
       </SettingRow>
-    </>
+    </RowsCard>
   );
 }
 

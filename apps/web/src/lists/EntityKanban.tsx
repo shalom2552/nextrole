@@ -85,6 +85,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
   const card = useCallback(
     (record: EntityRecord) => {
       const first = compact ? every.find(({ field: one }) => hasCardValue(one, record.values[one.key])) : undefined;
+      const filled = extra.filter(({ field: one }) => !isEmptyValue(record.values[one.key]) && record.values[one.key] !== false);
       return (
         <>
           <div className="flex min-w-0 items-baseline gap-chips">
@@ -93,22 +94,24 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
             {ageKey && <CardAge at={record.values[ageKey]} today={today} />}
           </div>
           {compact ? (
-            <div data-slot="card-fields" className="min-h-lh truncate text-caption text-muted-foreground">
-              {first && (own.includes(first.field.key) ? <OwnValue field={first} record={record} today={today} /> : <LabeledValue field={first} record={record} today={today} />)}
-            </div>
+            first && (
+              <div data-slot="card-fields" className="truncate text-caption text-muted-foreground">
+                {own.includes(first.field.key) ? <OwnValue field={first} record={record} today={today} /> : <LabeledValue field={first} record={record} today={today} />}
+              </div>
+            )
           ) : (
             <>
-              {lines.map((line) => (
-                <div key={line.field.key} data-none={emptyText?.[line.field.key]} className="min-h-lh truncate text-caption text-muted-foreground">
-                  <OwnValue field={line} record={record} today={today} />
-                </div>
-              ))}
-              {extra.length > 0 && (
-                <div className="min-h-lh overflow-hidden text-caption text-muted-foreground">
+              {lines
+                .filter(({ field: one }) => emptyText?.[one.key] || hasCardValue(one, record.values[one.key]))
+                .map((line) => (
+                  <div key={line.field.key} data-none={emptyText?.[line.field.key]} className="truncate text-caption text-muted-foreground">
+                    <OwnValue field={line} record={record} today={today} />
+                  </div>
+                ))}
+              {filled.length > 0 && (
+                <div className="overflow-hidden text-caption text-muted-foreground">
                   <div data-slot="card-fields" className="-ms-card-join flex flex-wrap">
-                    {extra
-                      .filter(({ field: one }) => !isEmptyValue(record.values[one.key]) && record.values[one.key] !== false)
-                      .map((one, index) => (
+                    {filled.map((one, index) => (
                         <span key={one.field.key} className="max-w-full truncate first:ps-card-join">
                           {index > 0 && <span className="inline-block w-card-join whitespace-pre text-center">{copy.lists.board.cardJoin}</span>}
                           <LabeledValue field={one} record={record} today={today} />
