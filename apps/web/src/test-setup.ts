@@ -47,7 +47,7 @@ Element.prototype.hasPointerCapture = () => false;
 Element.prototype.releasePointerCapture = () => {};
 Element.prototype.setPointerCapture = () => {};
 
-for (const [token, value] of Object.entries({ "--spacing-dashboard-track": "14.5rem", "--spacing-stage-tile": "8rem", "--spacing-swatch-cell": "2rem" })) {
+for (const [token, value] of Object.entries({ "--spacing-dashboard-track": "14.5rem", "--spacing-stage-tile": "7rem", "--spacing-swatch-cell": "2rem" })) {
   document.documentElement.style.setProperty(token, value);
 }
 

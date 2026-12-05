@@ -157,6 +157,7 @@ export const spacingTokens = [
   "stacked-y",
   "stacked-gap",
   "stacked-fact",
+  "stacked-name",
   "line",
   "stacked-line",
   "message-y",

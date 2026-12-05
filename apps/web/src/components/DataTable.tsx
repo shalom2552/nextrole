@@ -655,7 +655,7 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
           <RowBox picking={picking} row={row} id={id} checked={selected} />
         </div>
       )}
-      <div data-slot="stacked-name" className="flex min-w-0 flex-auto flex-col">
+      <div data-slot="stacked-name" className="flex min-w-0 shrink-0 grow basis-stacked-name flex-col">
         <Link to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
           {primary?.cell(row)}
         </Link>
@@ -666,7 +666,7 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
         )}
       </div>
       {(fact || second || day) && (
-        <div className="flex min-w-min flex-initial flex-col text-right">
+        <div className="flex min-w-0 flex-initial flex-col text-right">
           {(fact || day) && <div className={cn("ml-auto text-body", stackedValueLine)}>{fact?.cell(row, true)}</div>}
           {(second || day) && <div className={cn("text-caption text-muted-foreground", stackedSecondLine)}>{second}</div>}
           {day && (
