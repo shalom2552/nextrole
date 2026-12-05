@@ -13,14 +13,14 @@ interface LoadedProps<T> {
   title: string;
   loading: ReactNode;
   inline?: boolean;
-  labeled?: boolean;
+  reasonOnly?: boolean;
   className?: string;
   children: (data: T) => ReactNode;
 }
 
-export function Loaded<T>({ query, title, loading, inline, labeled, className, children }: LoadedProps<T>) {
+export function Loaded<T>({ query, title, loading, inline, reasonOnly, className, children }: LoadedProps<T>) {
   const failure = loadFailure(query);
-  if (failure) return <LoadError title={title} error={failure} onRetry={() => void query.refetch()} inline={inline} labeled={labeled} className={className} />;
+  if (failure) return <LoadError title={title} error={failure} onRetry={() => void query.refetch()} inline={inline} reasonOnly={reasonOnly} className={className} />;
   return query.data === undefined ? loading : children(query.data);
 }
 
@@ -35,12 +35,12 @@ interface LoadErrorProps {
   error: unknown;
   onRetry: () => void;
   inline?: boolean;
-  labeled?: boolean;
+  reasonOnly?: boolean;
   fallback?: string;
   className?: string;
 }
 
-export function LoadError({ title, error, onRetry, inline = false, labeled = false, fallback = copy.common.shortReason.wentWrong, className }: LoadErrorProps) {
+export function LoadError({ title, error, onRetry, inline = false, reasonOnly = false, fallback = copy.common.shortReason.wentWrong, className }: LoadErrorProps) {
   const reason = errorReason(error);
   const inCard = useContext(InCard);
   const retry = (
@@ -52,8 +52,8 @@ export function LoadError({ title, error, onRetry, inline = false, labeled = fal
     return (
       <div role="alert" className={cn("flex min-w-0 items-center gap-buttons", className)}>
         <p className="flex min-w-0 flex-1 text-body">
-          <span className={labeled ? "sr-only" : "min-w-0 truncate text-row-title"}>{title}</span>
-          <span className={labeled ? "min-w-0 truncate text-faint" : "sr-only"}>{reason ?? fallback}</span>
+          <span className={reasonOnly ? "sr-only" : "min-w-0 truncate text-row-title"}>{title}</span>
+          <span className={reasonOnly ? "min-w-0 truncate text-faint" : "sr-only"}>{reason ?? fallback}</span>
         </p>
         {retry}
       </div>

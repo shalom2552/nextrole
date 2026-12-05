@@ -72,7 +72,7 @@ export function SearchField({ value, onChange, onSettle, ref }: SearchFieldProps
 
   return (
     <search data-slot="list-search" className="relative block min-w-0">
-      <SearchIcon aria-hidden className="pointer-events-none absolute inset-y-0 left-input-x my-auto size-icon text-faint" />
+      <SearchIcon aria-hidden className="pointer-events-none absolute inset-y-0 left-input-x z-1 my-auto size-icon text-faint" />
       <LineInput
         ref={box}
         {...nativeInput.search}

@@ -31,9 +31,9 @@ export default defineWidgetKind({
     const today = useToday();
     return (
       <Loaded query={bothLoaded(recent, media)} title={words.loadError} loading={<WidgetLoading show={show} />}>
-        {({ interactions }) => (
+        {([{ interactions }, options]) => (
           <WidgetList items={interactions} rowKey={recordId} show={show} empty={words.empty} adds={interactionType} more={null}>
-            {(record) => <RecentRow key={record.id} record={record} options={media.data} date={momentWords(String(record.values.occurredAt), today)} />}
+            {(record) => <RecentRow key={record.id} record={record} options={options} date={momentWords(String(record.values.occurredAt), today)} />}
           </WidgetList>
         )}
       </Loaded>

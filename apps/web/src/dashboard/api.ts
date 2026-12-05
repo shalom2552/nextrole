@@ -15,7 +15,7 @@ export function useDashboard() {
   return useQuery({ queryKey: dashboardKey, queryFn: () => apiRequest<Dashboard>(dashboardPath) });
 }
 
-export function useOptionsSave(id: string, errorToast?: string) {
+export function useOptionsSave(id: string) {
   const queryClient = useQueryClient();
   const save = useUndoableMutation({
     mutationFn: async (edit: OptionsEdit) => {
@@ -30,13 +30,11 @@ export function useOptionsSave(id: string, errorToast?: string) {
     toastLabel: () => null,
     cache: putDashboard,
     refetch: [dashboardKey],
-    errorToast,
+    errorToast: copy.dashboard.editError,
   });
   return (options: Readonly<Record<string, unknown>>): Promise<void> =>
     save.mutateAsync({ id, options }).then(
       () => undefined,
-      (error: unknown) => {
-        if (errorToast === undefined) throw error;
-      },
+      () => undefined,
     );
 }

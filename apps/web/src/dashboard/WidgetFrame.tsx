@@ -1,6 +1,5 @@
-import { copy } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { InCard } from "../components/EmptyState";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
@@ -9,10 +8,7 @@ import { LandedWidget } from "./landed";
 import { isPickOption, isQueryOption, isWindowOption, readOptions, savingChanges, type WidgetBodyProps, type WidgetOption, type WindowOption } from "./kind";
 import type { ShownWidget } from "./kinds";
 import { WidgetOptionsMenu } from "./WidgetOptionsMenu";
-import { WidgetPicker } from "./WidgetPicker";
-
-const widgetText = (id: string) =>
-  document.querySelector<HTMLElement>(`[data-slot=dashboard-widget][data-widget-id="${id}"] [data-slot=widget-body] :is([contenteditable=true], input, textarea)`);
+import { WidgetPicker, type WidgetPickerProps } from "./WidgetPicker";
 
 const noTint = () => undefined;
 
@@ -25,7 +21,7 @@ export function WidgetFrame({ shown }: { shown: ShownWidget }) {
   const tint = useTint(options);
   const useIcon = kind.useIcon ?? noIcon;
   const icon = useIcon(options) ?? kind.icon;
-  const save = savingChanges(widget.options, options, useOptionsSave(widget.id, copy.dashboard.editError));
+  const save = savingChanges(widget.options, options, useOptionsSave(widget.id));
   const [menu, setMenu] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
   const all: Readonly<Record<string, WidgetOption>> = kind.options;
@@ -37,7 +33,8 @@ export function WidgetFrame({ shown }: { shown: ShownWidget }) {
   };
   const parts: WidgetBodyProps = { widgetId: widget.id, title, options, save, openMenu };
   const { Body, Heading, Action } = kind;
-  const pick = useWindowPick(widget.id, save);
+  const body = useRef<HTMLDivElement>(null);
+  const pick = useWindowPick(body, save, widget.options);
   const gear = configurable && <WidgetOptionsMenu shown={shown} parts={parts} pick={pick} open={menu} onOpenChange={setMenu} />;
   const pickers = Object.entries(all).flatMap(([key, option]) => (isWindowOption(option) ? [[key, option] as const] : []));
 
@@ -59,7 +56,7 @@ export function WidgetFrame({ shown }: { shown: ShownWidget }) {
         flush
         fill
       >
-        <div data-slot="widget-body" className="flex min-w-0 flex-1 flex-col overflow-clip rounded-b-card">
+        <div ref={body} data-slot="widget-body" className="flex min-w-0 flex-1 flex-col overflow-clip rounded-b-card">
           <LandedWidget.Provider value={widget.id}>
             <InCard.Provider value>
               <Body {...parts} />
@@ -75,26 +72,42 @@ export function WidgetFrame({ shown }: { shown: ShownWidget }) {
 }
 
 export interface WindowPick {
-  hold: (name: string, value: unknown, made?: boolean) => void;
-  leave: (to: string) => void;
+  picker: (name: string, close: () => void) => Pick<WidgetPickerProps, "onPick" | "onLeave">;
   afterClose: () => void;
 }
 
-function useWindowPick(widgetId: string, save: WidgetBodyProps["save"]): WindowPick {
+interface Picked {
+  name: string;
+  value: unknown;
+  made: boolean;
+}
+
+function useWindowPick(body: RefObject<HTMLDivElement | null>, save: WidgetBodyProps["save"], options: Readonly<Record<string, unknown>>): WindowPick {
   const navigate = useNavigate();
-  const picked = useRef<{ name: string; value: unknown; made: boolean } | null>(null);
+  const picked = useRef<Picked | null>(null);
+  const made = useRef<Picked | null>(null);
+  useEffect(() => {
+    if (!made.current || options[made.current.name] !== made.current.value) return;
+    made.current = null;
+    body.current?.querySelector<HTMLElement>(":is([contenteditable=true], input, textarea)")?.focus({ preventScroll: true });
+  }, [body, options]);
   return {
-    hold: (name, value, made = false) => {
-      picked.current = { name, value, made };
-    },
-    leave: (to) => void navigate({ to }),
+    picker: (name, close) => ({
+      onPick: (value, made = false) => {
+        picked.current = { name, value, made };
+        close();
+      },
+      onLeave: (to) => {
+        close();
+        void navigate({ to });
+      },
+    }),
     afterClose: () => {
       const held = picked.current;
       picked.current = null;
       if (!held) return;
-      void save({ [held.name]: held.value }).then(() => {
-        if (held.made) setTimeout(() => widgetText(widgetId)?.focus({ preventScroll: true }));
-      });
+      if (held.made) made.current = held;
+      void save({ [held.name]: held.value });
     },
   };
 }
@@ -111,19 +124,7 @@ interface PickerDialogProps {
 function PickerDialog({ name, option, value, pick, open, onOpenChange }: PickerDialogProps) {
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={option.title} wide tall afterClose={pick.afterClose}>
-      <WidgetPicker
-        name={name}
-        option={option}
-        value={value}
-        onPick={(next, made) => {
-          pick.hold(name, next, made);
-          onOpenChange(false);
-        }}
-        onLeave={(to) => {
-          onOpenChange(false);
-          pick.leave(to);
-        }}
-      />
+      <WidgetPicker name={name} option={option} value={value} {...pick.picker(name, () => onOpenChange(false))} />
     </ResponsiveDialog>
   );
 }

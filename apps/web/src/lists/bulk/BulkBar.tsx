@@ -13,8 +13,7 @@ import type { PickerOpener } from "../../components/picker/PickerSurface";
 import { ownChords } from "../../commands/keys";
 import { useBelow } from "../../hooks/use-below";
 import type { BulkAction, BulkLaunch } from "./registry";
-import { focusSelectAll, SelectBox } from "./row-selection";
-import type { Selection } from "./use-selection";
+import { focusSelectAll, type Selection, SelectBox } from "./row-selection";
 
 type BulkButtonProps = Omit<ComponentProps<typeof Button>, "children" | "variant" | "size" | "asChild"> & {
   label: string;

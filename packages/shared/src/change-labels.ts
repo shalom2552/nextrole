@@ -122,9 +122,9 @@ export const moveLabel = {
 
 type OptionChangeWords = Readonly<Record<string, { title: string; changed?: Readonly<Record<string, (name: string) => string>> }>>;
 
-function optionsLabel(kind: string, keys: string[], name: string): string {
+function optionsLabel(kind: string | undefined, keys: string[], name: string): string {
   const kinds: OptionChangeWords = copy.dashboard.kinds;
-  const changed = own(kinds, kind)?.changed;
+  const changed = kind && own(kinds, kind)?.changed;
   const [key] = keys;
   const said = keys.length === 1 && key !== undefined && changed ? own(changed, key) : undefined;
   return said ? said(name) : copy.dashboard.changes.optionsChanged(name);
@@ -147,7 +147,5 @@ export function widgetsNamed(widgets: readonly NamedWidget[]): Record<NameSource
 
 export function widgetOptionsLabel(before: Dashboard, edit: OptionsEdit, names: SourceNames = new Map()): string {
   const at = before.widgets.findIndex((widget) => widget.id === edit.id);
-  const widget = before.widgets[at];
-  const name = nameIn(before.widgets, at, names);
-  return widget ? optionsLabel(widget.kind, Object.keys(edit.options), name) : copy.dashboard.changes.optionsChanged(name);
+  return optionsLabel(before.widgets[at]?.kind, Object.keys(edit.options), nameIn(before.widgets, at, names));
 }

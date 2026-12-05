@@ -56,7 +56,7 @@ export function EntityDetailPage({ type: builtIn, icon, action, caption, cards, 
   const current = useEntityReadSincePageOpened(type, id);
   const entity = bothLoaded(query, fields);
   const failure = loadFailure(entity);
-  const record = entity.data;
+  const record = entity.data?.[0];
   const identify = useRecordIdentity();
   const shown = useMemo(() => query.data && [query.data], [query.data]);
   useRefetchWhenDue(shown, query.refetch);

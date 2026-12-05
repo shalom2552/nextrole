@@ -5,7 +5,7 @@ import { useBelow } from "../hooks/use-below";
 import { isPickerOption, type WindowOption } from "./kind";
 import { WidgetChoiceList } from "./WidgetChoiceList";
 
-interface WidgetPickerProps {
+export interface WidgetPickerProps {
   name: string;
   option: WindowOption;
   value: unknown;

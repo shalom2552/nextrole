@@ -82,13 +82,13 @@ export function InteractionsSection({ of, record }: { of: EntityType; record: En
           </div>
         }
       >
-        {(records) =>
+        {([records, options]) =>
           records.length === 0 ? (
             <div className={pad}>
               <RecordSectionEmpty>{copy.common.components.record.empty(interactionType.labels)}</RecordSectionEmpty>
             </div>
           ) : (
-            <Timeline of={of} id={id} records={records} options={mediumOptions.data} />
+            <Timeline of={of} id={id} records={records} options={options} />
           )
         }
       </Loaded>

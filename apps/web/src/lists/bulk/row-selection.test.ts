@@ -1,10 +1,10 @@
 import { bulkLimit } from "@nextrole/shared";
 import { act, renderHook } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { useSelection } from "./use-selection";
+import { useRowSelection } from "./row-selection";
 
 function render(shown: readonly string[] | undefined, view: string | null = null) {
-  return renderHook(({ shown, view }) => useSelection(shown, view), { initialProps: { shown, view } });
+  return renderHook(({ shown, view }) => useRowSelection(shown, view, String), { initialProps: { shown, view } });
 }
 
 test("rows a filter hides drop out of the selection, and do not come back with the filter", () => {

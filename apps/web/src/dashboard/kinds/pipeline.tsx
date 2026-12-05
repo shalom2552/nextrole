@@ -76,7 +76,7 @@ function PipelineBody() {
   const stages = useOptionList(stagesList);
   return (
     <Loaded query={bothLoaded(counts, stages)} title={words.loadError} loading={<TilesLoading tiles={stages.data?.length ?? starterOptions.stages.length} />}>
-      {(data) => <StageTiles stages={stages.data ?? []} counts={data.counts} />}
+      {([{ counts: byStage }, options]) => <StageTiles stages={options} counts={byStage} />}
     </Loaded>
   );
 }

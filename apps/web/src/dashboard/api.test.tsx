@@ -40,7 +40,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 async function renderDashboard(id = second.id) {
-  const hook = renderHook(() => ({ dashboard: useDashboard(), save: useOptionsSave(id, copy.dashboard.editError) }), { wrapper });
+  const hook = renderHook(() => ({ dashboard: useDashboard(), save: useOptionsSave(id) }), { wrapper });
   await waitFor(() => expect(hook.result.current.dashboard.data).toBeDefined());
   return hook;
 }

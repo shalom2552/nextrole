@@ -1,8 +1,16 @@
-import { copy } from "@nextrole/shared";
-import { type MouseEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { bulkLimit, copy } from "@nextrole/shared";
+import { type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useBelow } from "../../hooks/use-below";
-import { type Selection, useSelection } from "./use-selection";
+
+export interface Selection {
+  ids: readonly string[];
+  has: (id: string) => boolean;
+  toggle: (id: string) => void;
+  all: boolean | "some";
+  setAll: (on: boolean) => void;
+  clear: () => void;
+}
 
 export interface RowPicking<Row> {
   toggle: (id: string) => void;
@@ -15,32 +23,61 @@ export interface RowSelection<Row> extends Selection {
   room: { "data-bar-room"?: "" };
 }
 
+const none: ReadonlySet<string> = new Set();
+const noRows: readonly string[] = [];
+
 export function useRowSelection<Row>(shown: readonly string[] | undefined, view: string | null, name: (row: Row) => string): RowSelection<Row> {
-  const selection = useSelection(shown, view);
+  const [picked, setPicked] = useState(none);
+  const [pickedIn, setPickedIn] = useState(view);
+  if (pickedIn !== view) {
+    setPickedIn(view);
+    setPicked(none);
+  }
+  const order = shown ?? noRows;
+  const ids = useMemo(() => order.filter((id) => picked.has(id)), [order, picked]);
+  useEffect(() => {
+    if (ids.length !== picked.size) setPicked(new Set(ids));
+  }, [ids, picked]);
+
+  const toggle = useCallback((id: string) => {
+    setPicked((before) => {
+      const after = new Set(before);
+      if (after.delete(id)) return after;
+      return before.size < bulkLimit ? after.add(id) : before;
+    });
+  }, []);
+  const setAll = useCallback((on: boolean) => setPicked(on ? new Set(order.slice(0, bulkLimit)) : none), [order]);
+  const clear = useCallback(() => setPicked(none), []);
+  const has = useMemo(() => {
+    const shownPicked = new Set(ids);
+    return (id: string) => shownPicked.has(id);
+  }, [ids]);
+  const all = ids.length === 0 ? false : ids.length >= Math.min(order.length, bulkLimit) || "some";
+
   const phone = useBelow("md");
-  const latest = useRef(selection);
+  const latestAll = useRef(all);
   useLayoutEffect(() => {
-    latest.current = selection;
+    latestAll.current = all;
   });
   const picking = useMemo<RowPicking<Row>>(
     () => ({
-      toggle: (id) => latest.current.toggle(id),
+      toggle,
       name,
       tap: (id) =>
         phone
           ? (event) => {
-              if (latest.current.all === false || (event.target as Element).closest("button")) return;
+              if (latestAll.current === false || (event.target as Element).closest("button")) return;
               event.preventDefault();
-              latest.current.toggle(id);
+              toggle(id);
             }
           : undefined,
     }),
-    [name, phone],
+    [name, phone, toggle],
   );
   const [roomIn, setRoomIn] = useState<{ view: string | null } | null>(null);
-  if (selection.all !== false && roomIn?.view !== view) setRoomIn({ view });
+  if (all !== false && roomIn?.view !== view) setRoomIn({ view });
   const room = roomIn?.view === view ? withRoom : noRoom;
-  return useMemo(() => ({ ...selection, picking, room }), [selection, picking, room]);
+  return useMemo(() => ({ ids, has, toggle, all, setAll, clear, picking, room }), [ids, has, toggle, all, setAll, clear, picking, room]);
 }
 
 const withRoom = { "data-bar-room": "" } as const;

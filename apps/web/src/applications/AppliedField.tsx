@@ -56,9 +56,9 @@ function AppliedDay({ id, record, at }: { id: string; record: EntityRecord; at: 
     </span>
   );
   return (
-    <Loaded query={history} title={copy.records.applied.loadError} inline labeled loading={day}>
+    <Loaded query={history} title={copy.records.applied.loadError} inline reasonOnly loading={day}>
       {(entries) => (
-        <Loaded query={stages} title={copy.records.applied.loadError} inline labeled loading={day}>
+        <Loaded query={stages} title={copy.records.applied.loadError} inline reasonOnly loading={day}>
           {(options) => {
             const entry = appliedEntry(entries, options);
             return entry ? <AppliedPicker id={id} record={record} at={at} entries={entries} options={options} entry={entry} /> : day;

@@ -72,21 +72,7 @@ function OptionsBody({ shown: { kind }, parts, pick, inSheet, close }: OptionsBo
     }
     stack.push({
       title: option.title,
-      content: (
-        <WidgetPicker
-          name={key}
-          option={option}
-          value={options[key]}
-          onPick={(value, made) => {
-            pick.hold(key, value, made);
-            close();
-          }}
-          onLeave={(to) => {
-            close();
-            pick.leave(to);
-          }}
-        />
-      ),
+      content: <WidgetPicker name={key} option={option} value={options[key]} {...pick.picker(key, close)} />,
     });
   }
 

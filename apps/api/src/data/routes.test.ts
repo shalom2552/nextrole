@@ -137,6 +137,18 @@ test("an import gives a column the file's rows do not carry its database default
   expect((await exported(app)).tables.organizations).toEqual(file.tables.organizations?.map((row) => ({ ...row, custom: {} })));
 });
 
+test("an import of an export from before the Dashboard was one layout gives the default Dashboard", async () => {
+  const app = await seeded();
+  const fresh = await answer<unknown>(app, "GET", "/api/dashboard");
+  const file = await exported(app);
+  const older = [{ id: crypto.randomUUID(), preset: "balanced", widgets: [] }];
+
+  const response = await importInto(app, { ...file, tables: { ...file.tables, dashboard: older } });
+
+  expect(response.statusCode, response.body).toBe(200);
+  expect(await answer(app, "GET", "/api/dashboard")).toEqual(fresh);
+});
+
 test("the export names the file and holds readable records with text values, archived ones too", async () => {
   const app = await seeded();
 
