@@ -136,7 +136,8 @@ const button = (name: string) => screen.getByRole("button", { name });
 
 type Answer = (url: string, init?: RequestInit) => Response | undefined;
 
-async function editing(dashboard: Dashboard = three, answer?: Answer) {
+async function editing(dashboard: Dashboard = three, answer?: Answer, mainWidth = 1200) {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(mainWidth);
   const api = fakeEntitiesApi({ records: {}, fallback: answerEmpty, dashboard });
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => answer?.(url, init) ?? api.fetch(url, init)));
   await openDashboard();
@@ -145,10 +146,10 @@ async function editing(dashboard: Dashboard = three, answer?: Answer) {
   return api;
 }
 
-test("Edit Dashboard turns Edit mode on with focus on Done, each card shows a labeled Remove and an inert body, and Done with no change sends nothing", async () => {
+test("Edit Dashboard turns Edit mode on with focus on the panel's Add Widget, each card shows a labeled Remove and an inert body, and Done with no change sends nothing", async () => {
   const api = await editing();
 
-  expect(document.activeElement).toBe(button(edit.done));
+  expect(document.activeElement).toBe(button(edit.addWidget));
   expect(screen.queryByRole("button", { name: edit.editDashboard })).toBeNull();
   expect(within(cellNamed(quiet.title)).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual([edit.named.remove(quiet.title)]);
   expect(removeOf(quiet.title).textContent).toBe(edit.remove);
@@ -291,7 +292,6 @@ test("Ctrl+Z during Edit mode leaves the draft alone", async () => {
 });
 
 test("on a wide board each main card in Even rows offers Width, a side card does not, and Save sends the width picked", async () => {
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
   const api = await editing({ ...three, widgets: [widget(1, "waitingOnMe"), widget(2, "quiet"), { ...widget(3, "followUpsDue"), home: "right" }] });
 
   expect(within(cellNamed(words.kinds.followUpsDue.title)).queryByRole("radiogroup")).toBeNull();
@@ -304,4 +304,65 @@ test("on a wide board each main card in Even rows offers Width, a side card does
   await waitFor(() => expect(api.dashboard.writes).toHaveLength(1));
   const sent = api.dashboard.writes[0]?.body as Dashboard;
   expect(sent.widgets.map((one) => one.width)).toEqual([1, 2, 1]);
+});
+
+const tiles = (group: string) => screen.getByRole("radiogroup", { name: group });
+const tile = (group: string, name: string) => within(tiles(group)).getByRole("radio", { name });
+const picked = (group: string) => within(tiles(group)).getAllByRole("radio").find((one) => one.getAttribute("aria-checked") === "true")?.textContent;
+const { layout, band } = edit;
+
+test("picking Side Columns, Main Columns and Card Heights changes the board at once, and Save sends them in one PUT", async () => {
+  const api = await editing();
+  const panel = document.querySelector<HTMLElement>("[data-slot=dashboard-panel]");
+  expect(panel?.closest("[data-slot=side-panel-slot]")).not.toBeNull();
+
+  fireEvent.click(tile(layout.sides.label, layout.sides.both));
+  fireEvent.click(tile(layout.columns.label, layout.columns[3]));
+  fireEvent.click(tile(layout.heights.label, layout.heights.stacks));
+
+  await waitFor(() => expect(document.querySelectorAll("[data-slot=dashboard-stack]")).toHaveLength(3));
+  expect([...document.querySelectorAll<HTMLElement>("[data-slot=dashboard-zone]")].map((zone) => zone.dataset.zone)).toEqual(["left", "main", "right"]);
+  expect(screen.getByText(edit.zones.left)).toBeDefined();
+
+  fireEvent.click(tile(layout.columns.label, layout.columns[1]));
+  expect(screen.queryByRole("radiogroup", { name: layout.heights.label })).toBeNull();
+  fireEvent.click(tile(layout.columns.label, layout.columns[2]));
+  fireEvent.click(button(edit.save));
+
+  await waitFor(() => expect(api.dashboard.writes).toHaveLength(1));
+  expect(api.dashboard.writes[0]?.body).toMatchObject({ sides: "both", columns: 2, heights: "stacks" });
+});
+
+test("tiles move and pick by arrow keys, and Top band shows Look and Buttons only where they apply", async () => {
+  const api = await editing();
+
+  const right = tile(layout.sides.label, layout.sides.right);
+  right.focus();
+  fireEvent.keyDown(right, { key: "ArrowRight" });
+  await waitFor(() => expect(picked(layout.sides.label)).toBe(layout.sides.both));
+  expect(document.activeElement).toBe(tile(layout.sides.label, layout.sides.both));
+
+  fireEvent.click(tile(band.show.label, band.show.hidden));
+  await waitFor(() => expect(screen.queryByRole("radiogroup", { name: band.look.label })).toBeNull());
+  fireEvent.click(tile(band.show.label, band.show.buttons));
+  fireEvent.click(await waitFor(() => tile(band.buttons.label, band.buttons[3])));
+  expect(picked(band.look.label)).toBe(band.look.card);
+
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await waitFor(() => expect(api.dashboard.writes).toHaveLength(1));
+  expect(api.dashboard.writes[0]?.body).toMatchObject({ sides: "both", band: { show: "buttons", buttons: 3 } });
+  expect(document.activeElement).toBe(button(edit.editDashboard));
+});
+
+test("on a narrow page the options bar opens a sheet with Add Widget and Top band, and no Layout on a one-column board", async () => {
+  await editing(three, undefined, 0);
+
+  expect(document.activeElement).toBe(button(edit.options));
+  fireEvent.click(button(edit.options));
+  const sheet = await screen.findByRole("dialog", { name: edit.options });
+
+  expect(within(sheet).getByRole("button", { name: edit.addWidget })).toBeDefined();
+  expect(within(sheet).getByRole("radiogroup", { name: band.show.label })).toBeDefined();
+  expect(within(sheet).queryByRole("radiogroup", { name: layout.sides.label })).toBeNull();
+  expect(within(sheet).getByRole("button", { name: edit.save })).toBeDefined();
 });

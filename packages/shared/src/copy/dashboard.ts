@@ -22,6 +22,8 @@ const stickyNote = "Sticky Note";
 
 const show = "Show";
 
+const countWords: Readonly<Record<number, string>> = { 1: "one", 2: "two", 3: "three" };
+
 const needYou = { one: "needs you", many: "need you" };
 
 const later = {
@@ -201,10 +203,30 @@ export const dashboard = {
       width: (title: string) => `${title} Width`,
       remove: (title: string) => `Remove ${title}`,
     },
+    options: `${place.title} Options`,
+    zones: { left: "Left Column", main: "Main", right: "Right Column" },
+    layout: {
+      title: "Layout",
+      sides: { label: "Side Columns", none: "None", left: "Left", right: "Right", both: "Both" },
+      columns: { label: "Main Columns", 1: "One", 2: "Two", 3: "Three" },
+      heights: { label: "Card Heights", even: "Even Rows", masonry: "Masonry", stacks: "Stacks" },
+    },
+    band: {
+      title: "Top Band",
+      show: { label: "Show", hidden: "Hidden", greeting: "Greeting", numbers: "Numbers", buttons: "Buttons" },
+      look: { label: "Look", card: "In a Card", page: "On Page" },
+      buttons: { label: "Buttons", 1: "One", 2: "Two", 3: "Three" },
+    },
+    narrow: (picked: number, shown: number, folded: boolean) => {
+      const columns = `${capitalized(countWords[picked] ?? String(picked))} columns show as ${countWords[shown] ?? shown}`;
+      if (!folded) return `${columns} at this width.`;
+      if (picked === shown) return "The right column shows in Main at this width.";
+      return `At this width the right column shows in Main, and ${columns.toLowerCase()}.`;
+    },
   },
 
   gallery: {
-    description: `New ${widget.sentence.many} go at the end of the ${place.sentence}.`,
+    description: `New ${widget.sentence.many} go in Main.`,
     onDashboard: `On ${place.title}`,
     full: (max: number) => `${full(max)} Remove one to add another.`,
   },

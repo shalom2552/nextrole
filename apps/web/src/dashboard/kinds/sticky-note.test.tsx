@@ -413,6 +413,7 @@ test("in Edit mode the title is plain text and the Note can't be typed in", asyn
 });
 
 test("a Sticky Note added from the gallery asks for its Note first, then lands in the draft with focus on its card", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
   const api = await openDashboard([]);
   fireEvent.click(await screen.findByRole("button", { name: copy.dashboard.edit.addWidget }));
   const gallery = await screen.findByRole("dialog", { name: copy.dashboard.edit.addWidget });

@@ -45,7 +45,7 @@ const PageBarContext = createContext<BarParts>({ end: null });
 
 export const PageBarParts = PageBarContext.Provider;
 
-const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections md:min-h-0 md:flex-1";
+const collection = "mx-auto flex w-full min-w-0 max-w-collection flex-col gap-sections";
 const pageTitle = "min-w-0 truncate text-page-title";
 
 const home: PageParent = { to: "/", label: "" };
@@ -84,7 +84,9 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
       ) : layout.layout === "record" ? (
         <RecordColumns panel={layout.panel}>{children}</RecordColumns>
       ) : (
-        <div className={collection}>{children}</div>
+        <WithSidePanel>
+          <div className={collection}>{children}</div>
+        </WithSidePanel>
       )}
     </>
   );
@@ -121,20 +123,26 @@ function RecordColumns({ panel, children }: { panel?: ReactNode; children: React
   );
 }
 
-function ConfigPage({ nav, children }: { nav: SectionsNav; children: ReactNode }) {
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
+function WithSidePanel({ slot, children }: { slot?: string; children: ReactNode }) {
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
   return (
-    <div data-slot="config-page" className="flex w-full flex-1 md:min-h-0">
+    <div data-slot={slot} className="flex w-full flex-1 md:min-h-0">
+      <SidePanelContext.Provider value={panel}>{children}</SidePanelContext.Provider>
+      <div ref={setPanel} data-slot="side-panel-slot" className="flex w-side-panel shrink-0 flex-col border-l empty:hidden" />
+    </div>
+  );
+}
+
+function ConfigPage({ nav, children }: { nav: SectionsNav; children: ReactNode }) {
+  return (
+    <WithSidePanel slot="config-page">
       <div className="@container/config flex min-w-0 flex-1 flex-col">
         <div className="flex flex-1 flex-col md:min-h-0 @rail-beside/config:flex-row">
           <ConfigNav nav={nav} />
-          <ConfigPanel>
-            <SidePanelContext.Provider value={slot}>{children}</SidePanelContext.Provider>
-          </ConfigPanel>
+          <ConfigPanel>{children}</ConfigPanel>
         </div>
       </div>
-      <div ref={setSlot} data-slot="side-panel-slot" className="flex w-side-panel shrink-0 flex-col border-l empty:hidden" />
-    </div>
+    </WithSidePanel>
   );
 }
 

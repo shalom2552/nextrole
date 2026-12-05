@@ -50,7 +50,7 @@ async function railLinks(browser, path, prefix) {
 }
 
 async function targets(browser) {
-  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Edit Dashboard" }, { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", open: "Add Widget" }, { path: "/", label: "/ (Dashboard gallery, Choose Note)", press: "Edit Dashboard", open: "Add Widget", step: "Sticky Note" }];
+  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Edit Dashboard" }, { path: "/", label: "/ (Dashboard options sheet)", press: "Edit Dashboard", open: "Dashboard Options", optional: true }, { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", via: "Dashboard Options", open: "Add Widget" }, { path: "/", label: "/ (Dashboard gallery, Choose Note)", press: "Edit Dashboard", via: "Dashboard Options", open: "Add Widget", step: "Sticky Note" }];
   const logged = await getJson("/api/entities/interactions");
   const linked = (logged.find((record) => record.values.contacts.length && record.values.applications.length) ?? logged[0])?.values;
   for (const type of TYPES) {
@@ -627,8 +627,15 @@ for (const [theme, width, height] of themes.flatMap((theme) => widths.flatMap((w
           await page.getByRole("button", { name: target.press, exact: true }).filter({ visible: true }).first().click();
           await settle(page);
         }
+        const visibleButton = (name) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
+        if (target.via && (await visibleButton(target.via).isVisible())) {
+          await visibleButton(target.via).click();
+          await page.locator("[role=dialog]").first().waitFor();
+          await settle(page);
+        }
         if (target.open) {
-          await page.getByRole("button", { name: target.open, exact: true }).filter({ visible: true }).first().click();
+          if (target.optional && !(await visibleButton(target.open).isVisible())) break;
+          await visibleButton(target.open).click();
           await page.locator("[role=dialog]").first().waitFor();
           await settle(page);
           if (target.step) {

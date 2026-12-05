@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { MoreMenu } from "../../components/Actions";
 import { ActionRow } from "../../components/page-parts";
 import { IconButton } from "../../components/IconButton";
-import { useMarkBulkBarShown } from "../../components/open-sheets";
+import { BottomBar } from "../../components/BottomBar";
 import type { PickerOpener } from "../../components/picker/PickerSurface";
 import { ownChords } from "../../commands/keys";
 import { useBelow } from "../../hooks/use-below";
@@ -84,7 +84,6 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
   const inMenu = actions.slice(inBar.length);
   const [launched, setLaunched] = useState<Launched | null>(null);
   const closeLaunched = useCallback(() => setLaunched((current) => current && { ...current, open: false }), []);
-  useMarkBulkBarShown(shown);
 
   useEffect(() => {
     if (!shown) return;
@@ -113,7 +112,7 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
         {shown ? selected : ""}
       </span>
       {shown && (
-        <div
+        <BottomBar
           ref={barRef}
           role="toolbar"
           aria-label={selected}
@@ -124,7 +123,7 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
           onBlur={() => {
             holdsFocus.current = false;
           }}
-          className="fixed z-30 flex w-max items-center text-body gap-buttons rounded-menu bg-popover px-bulk-bar-x py-bulk-bar-y text-popover-foreground shadow-lg"
+          className="gap-buttons"
         >
           {phone && (
             <div className="flex size-control shrink-0 items-center justify-center">
@@ -160,7 +159,7 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
             />
           ))}
           <IconButton label={copy.lists.bulk.clearSelection} icon={XIcon} size="icon" onClick={clear} />
-        </div>
+        </BottomBar>
       )}
     </>
   );

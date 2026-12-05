@@ -1,8 +1,21 @@
-import { copy } from "@nextrole/shared";
-import { CheckIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
+import { bandButtonChoices, bandLookChoices, bandShowChoices, columnChoices, copy, type Dashboard, drawnLayout, heightChoices, type setLayout, sideChoices } from "@nextrole/shared";
+import { CheckIcon, PlusIcon, RotateCcwIcon, SlidersHorizontalIcon } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { BottomBar } from "../../components/BottomBar";
+import { SectionDescription, useSidePanelSlot } from "../../components/page-parts";
+import { DialogViewBody, ResponsiveDialog } from "../../components/ResponsiveDialog";
+import { PictureChoice } from "./PictureChoice";
+
+export type LayoutChange = Parameters<typeof setLayout>[1];
 
 interface EditPanelProps {
+  dashboard: Dashboard;
+  beside: boolean;
+  fit: number;
+  entryId: string;
+  onLayout: (change: LayoutChange) => void;
   onAdd: () => void;
   onReset: () => void;
   onDiscard: () => void;
@@ -11,21 +24,117 @@ interface EditPanelProps {
 
 const words = copy.dashboard.edit;
 
-export function EditPanel({ onAdd, onReset, onDiscard, onSave }: EditPanelProps) {
+const choices = <V extends string | number>(values: readonly V[], labels: Record<V, string>) => values.map((value) => ({ value, label: labels[value] }));
+
+export function EditPanel(props: EditPanelProps) {
+  const slot = useSidePanelSlot();
+  return props.beside && slot ? createPortal(<PanelAside {...props} />, slot) : <OptionsSheet {...props} />;
+}
+
+function PanelAside(props: EditPanelProps) {
+  const titleId = useId();
   return (
-    <div data-slot="dashboard-panel" className="flex flex-wrap gap-buttons px-edge pt-edge">
-      <Button variant="outline" onClick={onAdd}>
+    <aside data-slot="dashboard-panel" aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
+      <h2 id={titleId} className="shrink-0 px-dialog-x pt-dialog-y text-dialog-title">
+        {words.editDashboard}
+      </h2>
+      <DialogViewBody footer={<PanelFoot {...props} />}>
+        <PanelBody {...props} layout entry={props.entryId} />
+      </DialogViewBody>
+    </aside>
+  );
+}
+
+function OptionsSheet(props: EditPanelProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <BottomBar>
+        <Button id={props.entryId} variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+          <SlidersHorizontalIcon aria-hidden />
+          {words.options}
+        </Button>
+      </BottomBar>
+      <ResponsiveDialog open={open} onOpenChange={setOpen} title={words.options}>
+        <DialogViewBody footer={<PanelFoot {...props} />}>
+          <PanelBody
+            {...props}
+            layout={props.fit > 1}
+            onAdd={() => {
+              setOpen(false);
+              props.onAdd();
+            }}
+          />
+        </DialogViewBody>
+      </ResponsiveDialog>
+    </>
+  );
+}
+
+function PanelBody({ dashboard, fit, layout, entry, onLayout, onAdd }: EditPanelProps & { layout: boolean; entry?: string }) {
+  const { band } = dashboard;
+  return (
+    <div className="flex flex-col gap-card">
+      <Button id={entry} variant="outline" className="w-full" onClick={onAdd}>
         <PlusIcon aria-hidden />
         {words.addWidget}
       </Button>
-      <Button variant="outline" onClick={onReset}>
-        <RotateCcwIcon aria-hidden />
-        {words.reset}
-      </Button>
-      <Button variant="outline" onClick={onDiscard}>
-        {words.discard}
-      </Button>
-      <Button onClick={onSave}>
+      {layout && (
+        <Group title={words.layout.title}>
+          <PictureChoice label={words.layout.sides.label} drawing="sides" options={choices(sideChoices, words.layout.sides)} value={dashboard.sides} onChange={(sides) => onLayout({ sides })} />
+          <PictureChoice label={words.layout.columns.label} drawing="columns" options={choices(columnChoices, words.layout.columns)} value={dashboard.columns} onChange={(columns) => onLayout({ columns })} />
+          {dashboard.columns > 1 && (
+            <PictureChoice label={words.layout.heights.label} drawing="heights" options={choices(heightChoices, words.layout.heights)} value={dashboard.heights} onChange={(heights) => onLayout({ heights })} />
+          )}
+          <NarrowHint dashboard={dashboard} fit={fit} />
+        </Group>
+      )}
+      <Group title={words.band.title}>
+        <PictureChoice label={words.band.show.label} drawing="show" options={choices(bandShowChoices, words.band.show)} value={band.show} onChange={(show) => onLayout({ band: { show } })} />
+        {band.show !== "hidden" && (
+          <PictureChoice label={words.band.look.label} drawing="look" options={choices(bandLookChoices, words.band.look)} value={band.look} onChange={(look) => onLayout({ band: { look } })} />
+        )}
+        {band.show === "buttons" && (
+          <PictureChoice label={words.band.buttons.label} drawing="buttons" options={choices(bandButtonChoices, words.band.buttons)} value={band.buttons} onChange={(buttons) => onLayout({ band: { buttons } })} />
+        )}
+      </Group>
+    </div>
+  );
+}
+
+function NarrowHint({ dashboard, fit }: { dashboard: Dashboard; fit: number }) {
+  const drawn = drawnLayout(dashboard, fit);
+  if (drawn.phone) return null;
+  const folded = dashboard.sides === "both" && drawn.right === null;
+  if (!folded && drawn.main.columns === dashboard.columns) return null;
+  return <SectionDescription>{words.narrow(dashboard.columns, drawn.main.columns, folded)}</SectionDescription>;
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-card rounded-card border p-card">
+      <h3 id={titleId} className="text-group">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function PanelFoot({ onReset, onDiscard, onSave }: EditPanelProps) {
+  return (
+    <div className="flex w-full flex-col gap-buttons">
+      <div className="flex gap-buttons *:flex-1">
+        <Button variant="outline" onClick={onReset}>
+          <RotateCcwIcon aria-hidden />
+          {words.reset}
+        </Button>
+        <Button variant="outline" onClick={onDiscard}>
+          {words.discard}
+        </Button>
+      </div>
+      <Button className="w-full" onClick={onSave}>
         <CheckIcon aria-hidden />
         {words.save}
       </Button>

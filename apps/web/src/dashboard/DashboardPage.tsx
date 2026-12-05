@@ -1,4 +1,4 @@
-import { addCard, copy, type Dashboard, removeCard, type SourceNames, setWidth, type Widget, widgetNamedBy } from "@nextrole/shared";
+import { addCard, copy, type Dashboard, removeCard, type SourceNames, setLayout, setWidth, type Widget, widgetNamedBy } from "@nextrole/shared";
 import { useLocation } from "@tanstack/react-router";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -14,12 +14,15 @@ import { EmptyState } from "../components/EmptyState";
 import { useBackCloses } from "../components/history-layers";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { Page } from "../components/Page";
+import { dashboardScrollerProps } from "../components/page-scroller";
+import { useTilesAcross } from "../components/Tiles";
+import { useMainReaches } from "../hooks/use-main-reaches";
 import { useNoteTitles } from "../notes/api";
 import { useViewNames } from "../views/api";
 import { useDashboard } from "./api";
 import { Board } from "./board/Board";
 import type { CardEdit } from "./board/WidgetCard";
-import { EditPanel } from "./edit/EditPanel";
+import { EditPanel, type LayoutChange } from "./edit/EditPanel";
 import { editRequest, takeArrival } from "./edit-mode";
 import { shownWidgets, widgetKinds } from "./kinds";
 import { useDashboardDraft } from "./use-dashboard-draft";
@@ -32,6 +35,9 @@ export function DashboardPage() {
   const draft = useDashboardDraft(query.data);
   const editing = draft.draft !== null;
   const toggleId = useId();
+  const entryId = useId();
+  const [boardRef, fit] = useTilesAcross("--spacing-dashboard-track", "main");
+  const beside = useMainReaches("--container-dashboard-panel");
   const [adding, setAdding] = useState(false);
   const arrived = useLocation({ select: (location) => location.state.editDashboard });
   const { edit, save, change } = draft;
@@ -42,7 +48,7 @@ export function DashboardPage() {
   const done = () => void save();
   useBackCloses(editing ? 1 : 0, done);
   useEscapeLeaves(editing, done);
-  useFocusOnToggle(editing, toggleId);
+  useFocusOnToggle(editing && !adding, editing, toggleId, entryId);
   const aim = useFocusAfter(draft.draft, toggleId);
   const cardEdit = useMemo<CardEdit>(
     () => ({
@@ -54,6 +60,8 @@ export function DashboardPage() {
     }),
     [change, aim],
   );
+
+  const onLayout = (layout: LayoutChange) => change((current) => setLayout(current, layout));
 
   function add(picked: WidgetDraft) {
     const id = newId();
@@ -68,14 +76,28 @@ export function DashboardPage() {
 
   return (
     <Page title={copy.app.nav.dashboard} layout="collection" actions={actions}>
-      <Loaded query={query} title={words.loadError} loading={dashboardLoading}>
-        {(saved) => {
-          const shown = draft.draft ?? saved;
-          return (
-            <>
-              {editing && <EditPanel onAdd={() => setAdding(true)} onReset={draft.reset} onDiscard={draft.discard} onSave={done} />}
+      <div ref={boardRef} {...dashboardScrollerProps} className="flex flex-col gap-card p-edge outline-none md:min-h-0 md:flex-1 md:overflow-y-auto">
+        <Loaded query={query} title={words.loadError} loading={dashboardLoading}>
+          {(saved) => {
+            const shown = draft.draft ?? saved;
+            return (
+              <>
+              {draft.draft && (
+                <EditPanel
+                  dashboard={draft.draft}
+                  beside={beside}
+                  fit={fit}
+                  entryId={entryId}
+                  onLayout={onLayout}
+                  onAdd={() => setAdding(true)}
+                  onReset={draft.reset}
+                  onDiscard={draft.discard}
+                  onSave={done}
+                />
+              )}
               <DashboardWidgets
                 dashboard={shown}
+                fit={fit}
                 edit={editing ? cardEdit : undefined}
                 onAdd={() => {
                   edit();
@@ -83,15 +105,16 @@ export function DashboardPage() {
                 }}
               />
               <WidgetGallery open={adding} onOpenChange={setAdding} widgets={shown.widgets} onAdd={add} />
-            </>
-          );
-        }}
-      </Loaded>
+              </>
+            );
+          }}
+        </Loaded>
+      </div>
     </Page>
   );
 }
 
-const dashboardLoading = <LoadingBlock size="card" className="m-edge" />;
+const dashboardLoading = <LoadingBlock size="card" />;
 
 const cellSelector = "[data-slot=dashboard-widget]";
 
@@ -142,13 +165,15 @@ function useEscapeLeaves(editing: boolean, leave: () => void) {
   }, [editing]);
 }
 
-function useFocusOnToggle(editing: boolean, toggleId: string) {
+function useFocusOnToggle(toPanel: boolean, editing: boolean, toggleId: string, entryId: string) {
   const was = useRef(editing);
   useEffect(() => {
     if (was.current === editing) return;
     was.current = editing;
-    if (focusLost()) document.getElementById(toggleId)?.focus();
-  }, [editing, toggleId]);
+    if (!editing) {
+      if (focusLost()) document.getElementById(toggleId)?.focus();
+    } else if (toPanel && !layerOpen()) document.getElementById(entryId)?.focus({ preventScroll: true });
+  }, [toPanel, editing, toggleId, entryId]);
 }
 
 function useSourceNames(placed: readonly Widget[]): SourceNames | undefined {
@@ -160,11 +185,12 @@ function useSourceNames(placed: readonly Widget[]): SourceNames | undefined {
 
 interface DashboardWidgetsProps {
   dashboard: Dashboard;
+  fit: number;
   edit: CardEdit | undefined;
   onAdd: () => void;
 }
 
-function DashboardWidgets({ dashboard, edit, onAdd }: DashboardWidgetsProps) {
+function DashboardWidgets({ dashboard, fit, edit, onAdd }: DashboardWidgetsProps) {
   const names = useSourceNames(dashboard.widgets);
   const shown = useMemo(() => new Map(shownWidgets(dashboard.widgets, widgetKinds, names).map((widget) => [widget.widget.id, widget])), [dashboard, names]);
   const drawn = useMemo(() => ({ ...dashboard, widgets: dashboard.widgets.filter((widget) => shown.has(widget.id)) }), [dashboard, shown]);
@@ -180,5 +206,5 @@ function DashboardWidgets({ dashboard, edit, onAdd }: DashboardWidgetsProps) {
         )}
       </EmptyState>
     );
-  return <Board dashboard={drawn} shown={shown} edit={edit} />;
+  return <Board dashboard={drawn} shown={shown} fit={fit} edit={edit} />;
 }

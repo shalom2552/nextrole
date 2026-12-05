@@ -6,8 +6,9 @@ export function useTilesAcross(token: string, observe: "self" | "main" = "self")
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [across, setAcross] = useState(1);
   useLayoutEffect(() => {
-    const observed = observe === "main" ? element?.closest("main") : element;
-    if (!element || !observed) return;
+    const main = element?.closest("main");
+    const observed = observe === "main" ? [main, main?.querySelector("[data-slot=side-panel-slot]")] : [element];
+    if (!element || !observed[0]) return;
     const update = () => {
       const style = getComputedStyle(element);
       const width = element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
@@ -15,7 +16,7 @@ export function useTilesAcross(token: string, observe: "self" | "main" = "self")
     };
     update();
     const observer = new ResizeObserver(update);
-    observer.observe(observed);
+    for (const box of observed) if (box) observer.observe(box);
     return () => observer.disconnect();
   }, [element, token, observe]);
   return [setElement, across];

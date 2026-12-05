@@ -220,6 +220,7 @@ const cells = () => [...document.querySelectorAll<HTMLElement>("[data-slot=dashb
 const followUpsDue = words.kinds.followUpsDue;
 
 test("in Edit mode Add Widget opens the gallery, a pick lands the Widget at the end with focus on it, and Save sends it", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
   const api = await openDashboard([placed(1, "quiet")]);
   fireEvent.click(await screen.findByRole("button", { name: words.edit.editDashboard }));
   fireEvent.click(await screen.findByRole("button", { name: words.edit.addWidget }));
