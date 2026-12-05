@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addCard, type DrawnLayout, drawnLayout, moveByKey, moveCard, phoneOrder, removeCard, setLayout, setWidth, slotNear } from "./arrange.js";
+import { addCard, type DrawnLayout, drawnLayout, drawnOrder, moveByKey, moveCard, phoneOrder, removeCard, setLayout, setWidth, slotNear } from "./arrange.js";
 import { type Dashboard, dashboardWidgetLimit, defaultDashboard, type Home, sameDashboard, type Widget } from "./model.js";
 
 const named: string[] = [];
@@ -46,6 +46,11 @@ describe("drawn layout", () => {
     expect([drawn.right, names(drawn.main.cards.map((one) => one.widget))]).toEqual([null, ["a", "b", "r"]]);
     const on = desk(drawnLayout(setLayout(off, { sides: "right" }), 3));
     expect([names((on.right ?? []).map((one) => one.widget)), names(on.main.cards.map((one) => one.widget))]).toEqual([["r"], ["a", "b"]]);
+  });
+
+  test("drawn order reads left, then each stack of main, then right", () => {
+    const dashboard = board([card("r", { home: "right" }), card("a"), card("b", { stack: 1 }), card("c"), card("l", { home: "left" })], { sides: "both", columns: 2, heights: "stacks" });
+    expect(names(drawnOrder(drawnLayout(dashboard, 4)).map((one) => one.widget))).toEqual(["l", "a", "c", "b", "r"]);
   });
 
   test("main columns shrink to what the board holds, then it goes phone", () => {

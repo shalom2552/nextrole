@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon, LoaderCircleIcon } from "lucide-react";
-import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useState } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
@@ -19,9 +19,10 @@ import { useSavingToLeave } from "./UnsavedChangesGuard";
 export type SectionsNav = Omit<PageNavProps, "className">;
 
 type PageLayout =
-  | { layout: "collection" | "dashboard"; nav?: never; panel?: never; banner?: never }
-  | { layout: "record"; nav?: never; panel?: ReactNode; banner?: ReactNode }
-  | { layout: "config"; nav: SectionsNav; panel?: never; banner?: never };
+  | { layout: "collection"; nav?: never; panel?: never; banner?: never; onContentWidth?: never }
+  | { layout: "dashboard"; nav?: never; panel?: never; banner?: never; onContentWidth: (width: number) => void }
+  | { layout: "record"; nav?: never; panel?: ReactNode; banner?: ReactNode; onContentWidth?: never }
+  | { layout: "config"; nav: SectionsNav; panel?: never; banner?: never; onContentWidth?: never };
 
 export interface PageParent {
   to: string;
@@ -84,15 +85,9 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
       ) : layout.layout === "record" ? (
         <RecordColumns panel={layout.panel}>{children}</RecordColumns>
       ) : layout.layout === "dashboard" ? (
-        <WithSidePanel>
-          <div {...dashboardScrollerProps} className="flex min-w-0 flex-1 flex-col outline-none md:overflow-y-auto">
-            <div className={cn(collection, "flex-1")}>{children}</div>
-          </div>
-        </WithSidePanel>
+        <DashboardFrame onContentWidth={layout.onContentWidth}>{children}</DashboardFrame>
       ) : (
-        <WithSidePanel>
-          <div className={collection}>{children}</div>
-        </WithSidePanel>
+        <div className={cn(collection, "md:min-h-0 md:flex-1")}>{children}</div>
       )}
     </>
   );
@@ -129,10 +124,38 @@ function RecordColumns({ panel, children }: { panel?: ReactNode; children: React
   );
 }
 
-function WithSidePanel({ slot, children }: { slot?: string; children: ReactNode }) {
+function DashboardFrame({ onContentWidth, children }: { onContentWidth: (width: number) => void; children: ReactNode }) {
+  const [frame, setFrame] = useState<HTMLElement | null>(null);
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  const [content, setContent] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!frame || !scroller || !content) return;
+    const update = () => {
+      const scrollbar = Math.max(0, scroller.offsetWidth - scroller.clientWidth);
+      const cap = Number.parseFloat(getComputedStyle(content).maxWidth) || Number.POSITIVE_INFINITY;
+      onContentWidth(Math.min(frame.clientWidth - scrollbar, cap));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(frame);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [frame, scroller, content, onContentWidth]);
+  return (
+    <WithSidePanel frame={setFrame}>
+      <div ref={setScroller} {...dashboardScrollerProps} className="flex min-w-0 flex-1 flex-col outline-none md:overflow-y-auto">
+        <div ref={setContent} className={cn(collection, "flex-1")}>
+          {children}
+        </div>
+      </div>
+    </WithSidePanel>
+  );
+}
+
+function WithSidePanel({ slot, frame, children }: { slot?: string; frame?: (element: HTMLElement | null) => void; children: ReactNode }) {
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   return (
-    <div data-slot={slot} className="flex w-full flex-1 md:min-h-0">
+    <div ref={frame} data-slot={slot} className="flex w-full flex-1 md:min-h-0">
       <SidePanelContext.Provider value={panel}>{children}</SidePanelContext.Provider>
       <div ref={setPanel} data-slot="side-panel-slot" className="flex shrink-0 flex-col border-l empty:hidden" />
     </div>

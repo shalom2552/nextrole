@@ -1,7 +1,7 @@
-import { addCard, copy, type Dashboard, removeCard, type SourceNames, setLayout, setWidth, type Widget, widgetNamedBy } from "@nextrole/shared";
+import { addCard, copy, type Dashboard, drawnLayout, drawnOrder, removeCard, type SourceNames, setLayout, setWidth, type Widget, widgetNamedBy } from "@nextrole/shared";
 import { useLocation } from "@tanstack/react-router";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { matchesChord } from "@/lib/chord";
 import { focusLost } from "@/lib/focus-lost";
@@ -14,12 +14,13 @@ import { EmptyState } from "../components/EmptyState";
 import { useBackCloses } from "../components/history-layers";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { Page } from "../components/Page";
-import { useTilesAcross } from "../components/Tiles";
+import { tilesIn } from "../components/Tiles";
 import { useMainReaches } from "../hooks/use-main-reaches";
 import { useNoteTitles } from "../notes/api";
 import { useViewNames } from "../views/api";
 import { useDashboard } from "./api";
 import { Board } from "./board/Board";
+import { type CardFocus, useCardFocus } from "./board/card-focus";
 import type { CardEdit } from "./board/WidgetCard";
 import { EditPanel, type LayoutChange } from "./edit/EditPanel";
 import { editRequest, takeArrival } from "./edit-mode";
@@ -35,7 +36,12 @@ export function DashboardPage() {
   const editing = draft.draft !== null;
   const toggleId = useId();
   const entryId = useId();
-  const [boardRef, fit] = useTilesAcross("--spacing-dashboard-track", "main");
+  const [contentWidth, setContentWidth] = useState(0);
+  const [board, setBoard] = useState<HTMLElement | null>(null);
+  const [fit, setFit] = useState(1);
+  useLayoutEffect(() => {
+    if (board) setFit(tilesIn(board, contentWidth, "--spacing-dashboard-track"));
+  }, [board, contentWidth]);
   const beside = useMainReaches("--container-dashboard-panel");
   const [adding, setAdding] = useState(false);
   const arrived = useLocation({ select: (location) => location.state.editDashboard });
@@ -48,23 +54,31 @@ export function DashboardPage() {
   useBackCloses(editing ? 1 : 0, done);
   useEscapeLeaves(editing, done);
   useFocusOnToggle(editing && !adding, editing, toggleId, entryId);
-  const aim = useFocusAfter(draft.draft, toggleId);
+  const focus = useCardFocus();
+  const drawn = useRef({ dashboard: draft.draft, fit });
+  useLayoutEffect(() => {
+    drawn.current = { dashboard: draft.draft, fit };
+  });
   const cardEdit = useMemo<CardEdit>(
     () => ({
       setWidth: (id, width) => change((current) => setWidth(current, id, width)),
       remove: (id) => {
-        aim(nextCell(id));
+        const { dashboard, fit } = drawn.current;
+        const order = dashboard ? drawnOrder(drawnLayout(dashboard, fit)).map((card) => card.widget.id) : [];
+        const next = focus.nextOf(order, id);
+        if (next === undefined) document.getElementById(toggleId)?.focus({ preventScroll: true });
+        else focus.focusCard({ id: next, control: "remove" });
         change((current) => removeCard(current, id));
       },
     }),
-    [change, aim],
+    [change, focus, toggleId],
   );
 
   const onLayout = (layout: LayoutChange) => change((current) => setLayout(current, layout));
 
   function add(picked: WidgetDraft) {
     const id = newId();
-    aim({ id });
+    focus.focusCard({ id });
     change((current) => addCard(current, { ...picked, id, home: "main", stack: 0 }));
   }
 
@@ -74,8 +88,8 @@ export function DashboardPage() {
       : [editing ? { id: toggleId, label: words.edit.done, icon: CheckIcon, primary: true, onClick: done } : { id: toggleId, label: words.edit.editDashboard, icon: PencilIcon, onClick: edit }];
 
   return (
-    <Page title={copy.app.nav.dashboard} layout="dashboard" actions={actions}>
-      <div ref={boardRef} className="flex flex-col gap-card p-edge md:flex-1">
+    <Page title={copy.app.nav.dashboard} layout="dashboard" onContentWidth={setContentWidth} actions={actions}>
+      <div ref={setBoard} className="flex flex-col gap-card p-edge md:flex-1">
         <Loaded query={query} title={words.loadError} loading={dashboardLoading}>
           {(saved) => {
             const shown = draft.draft ?? saved;
@@ -97,6 +111,7 @@ export function DashboardPage() {
               <DashboardWidgets
                 dashboard={shown}
                 fit={fit}
+                register={focus.register}
                 edit={editing ? cardEdit : undefined}
                 onAdd={() => {
                   edit();
@@ -114,41 +129,6 @@ export function DashboardPage() {
 }
 
 const dashboardLoading = <LoadingBlock size="card" />;
-
-const cellSelector = "[data-slot=dashboard-widget]";
-
-const cellOf = (id: string) => document.querySelector<HTMLElement>(`${cellSelector}[data-widget-id="${id}"]`);
-
-type Aim = { id: string; remove?: true } | "toggle";
-
-function nextCell(id: string): Aim {
-  const cells = [...document.querySelectorAll<HTMLElement>(cellSelector)];
-  const at = cells.findIndex((cell) => cell.dataset.widgetId === id);
-  const next = (cells[at + 1] ?? cells[at - 1])?.dataset.widgetId;
-  return next === undefined ? "toggle" : { id: next, remove: true };
-}
-
-function useFocusAfter(draft: Dashboard | null, toggleId: string) {
-  const aimed = useRef<Aim | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: it runs after each draft change, once the aimed card is drawn.
-  useLayoutEffect(() => {
-    const to = aimed.current;
-    aimed.current = null;
-    if (to === null) return;
-    if (to === "toggle") {
-      document.getElementById(toggleId)?.focus();
-      return;
-    }
-    const cell = cellOf(to.id);
-    if (!cell) return;
-    const target = to.remove ? cell.querySelector<HTMLElement>("[data-edit-control=remove]") : cell;
-    target?.focus({ preventScroll: true });
-    cell.scrollIntoView({ block: cell.getBoundingClientRect().height > window.innerHeight ? "start" : "nearest" });
-  }, [draft, toggleId]);
-  return useCallback((to: Aim) => {
-    aimed.current = to;
-  }, []);
-}
 
 function useEscapeLeaves(editing: boolean, leave: () => void) {
   const latest = useRef(leave);
@@ -170,7 +150,7 @@ function useFocusOnToggle(toPanel: boolean, editing: boolean, toggleId: string, 
     if (was.current === editing) return;
     was.current = editing;
     if (!editing) {
-      if (focusLost()) document.getElementById(toggleId)?.focus();
+      if (focusLost()) document.getElementById(toggleId)?.focus({ preventScroll: true });
     } else if (toPanel && !layerOpen()) document.getElementById(entryId)?.focus({ preventScroll: true });
   }, [toPanel, editing, toggleId, entryId]);
 }
@@ -185,14 +165,14 @@ function useSourceNames(placed: readonly Widget[]): SourceNames | undefined {
 interface DashboardWidgetsProps {
   dashboard: Dashboard;
   fit: number;
+  register: CardFocus["register"];
   edit: CardEdit | undefined;
   onAdd: () => void;
 }
 
-function DashboardWidgets({ dashboard, fit, edit, onAdd }: DashboardWidgetsProps) {
+function DashboardWidgets({ dashboard, fit, register, edit, onAdd }: DashboardWidgetsProps) {
   const names = useSourceNames(dashboard.widgets);
   const shown = useMemo(() => new Map(shownWidgets(dashboard.widgets, widgetKinds, names).map((widget) => [widget.widget.id, widget])), [dashboard, names]);
-  const drawn = useMemo(() => ({ ...dashboard, widgets: dashboard.widgets.filter((widget) => shown.has(widget.id)) }), [dashboard, shown]);
   if (names === undefined) return dashboardLoading;
   if (shown.size === 0)
     return (
@@ -205,5 +185,5 @@ function DashboardWidgets({ dashboard, fit, edit, onAdd }: DashboardWidgetsProps
         )}
       </EmptyState>
     );
-  return <Board dashboard={drawn} shown={shown} fit={fit} edit={edit} />;
+  return <Board dashboard={dashboard} shown={shown} fit={fit} register={register} edit={edit} />;
 }

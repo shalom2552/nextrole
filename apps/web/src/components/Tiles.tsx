@@ -2,23 +2,23 @@ import { type CSSProperties, type ReactNode, useLayoutEffect, useState } from "r
 import { tokenWidth } from "../hooks/use-main-reaches";
 import { equalGrid, tileGrid, tilesAcross } from "./tile-rows";
 
-export function useTilesAcross(token: string, observe: "self" | "main" = "self"): [(element: HTMLElement | null) => void, number] {
+export function tilesIn(element: HTMLElement, width: number, token: string): number {
+  const style = getComputedStyle(element);
+  const inner = width - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+  return tilesAcross(inner, tokenWidth(token), Number.parseFloat(style.columnGap) || 0);
+}
+
+export function useTilesAcross(token: string): [(element: HTMLElement | null) => void, number] {
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [across, setAcross] = useState(1);
   useLayoutEffect(() => {
-    const main = element?.closest("main");
-    const observed = observe === "main" ? [main, main?.querySelector("[data-slot=side-panel-slot]")] : [element];
-    if (!element || !observed[0]) return;
-    const update = () => {
-      const style = getComputedStyle(element);
-      const width = element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
-      setAcross(tilesAcross(width, tokenWidth(token), Number.parseFloat(style.columnGap) || 0));
-    };
+    if (!element) return;
+    const update = () => setAcross(tilesIn(element, element.clientWidth, token));
     update();
     const observer = new ResizeObserver(update);
-    for (const box of observed) if (box) observer.observe(box);
+    observer.observe(element);
     return () => observer.disconnect();
-  }, [element, token, observe]);
+  }, [element, token]);
   return [setElement, across];
 }
 

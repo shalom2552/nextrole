@@ -64,7 +64,7 @@ export function WidgetFrame({ shown, strip }: WidgetFrameProps) {
         fill
       >
         {editing && (
-          <div data-slot="widget-edit-bar" className="flex min-h-card-header items-center gap-buttons border-b px-card">
+          <div data-slot="widget-edit-bar" className="@container/strip flex [overflow-anchor:none] min-h-card-header items-center gap-buttons border-b px-card">
             {strip}
           </div>
         )}

@@ -255,6 +255,8 @@ function zonesOf(layout: Extract<DrawnLayout, { phone: false }>): Zone[] {
   return [...side("left", layout.left), ...mains, ...side("right", layout.right)];
 }
 
+export const drawnOrder = (layout: DrawnLayout): DrawnCard[] => (layout.phone ? layout.cards : zonesOf(layout).flatMap((zone) => zone.cards));
+
 const stackBeside = (zone: Zone, card: DrawnCard): number => (card.widget.home === "main" ? card.widget.stack : zone.stack);
 
 function intoZone(dashboard: Dashboard, id: string, zone: Zone, rank: number, fromRight: boolean): Dashboard {

@@ -8,6 +8,7 @@ import { answerEmpty } from "../notifications/fake-api";
 import { failedBecause } from "../api/client";
 import { testId } from "../option-lists/fake-api";
 import { dashboardPath } from "./api";
+import { widgetKinds } from "./kinds";
 
 const words = copy.dashboard;
 const { waitingOnMe, quiet } = words.kinds;
@@ -304,6 +305,21 @@ test("on a wide board each main card in Even rows offers Width, a side card does
   await waitFor(() => expect(api.dashboard.writes).toHaveLength(1));
   const sent = api.dashboard.writes[0]?.body as Dashboard;
   expect(sent.widgets.map((one) => one.width)).toEqual([1, 2, 1]);
+});
+
+test("a width change on one card leaves the body of an untouched card alone", async () => {
+  const kind = widgetKinds.find((one) => one.slug === "followUpsDue");
+  if (!kind) throw new Error("no followUpsDue kind");
+  const body = vi.spyOn(kind, "Body");
+  await editing({ ...three, widgets: [widget(1, "waitingOnMe"), widget(2, "quiet"), { ...widget(3, "followUpsDue"), home: "right" }] });
+  const before = body.mock.calls.length;
+
+  const width = within(cellNamed(quiet.title)).getByRole("radiogroup", { name: edit.named.width(quiet.title) });
+  fireEvent.click(within(width).getByRole("radio", { name: edit.widths[2] }));
+  await waitFor(() => expect(within(width).getByRole("radio", { name: edit.widths[2] }).getAttribute("aria-checked")).toBe("true"));
+
+  expect(before).toBeGreaterThan(0);
+  expect(body.mock.calls.length).toBe(before);
 });
 
 const tiles = (group: string) => screen.getByRole("radiogroup", { name: group });
