@@ -87,5 +87,5 @@ test("a server that gives no answer shows its failure from the first try, and th
 test("an inline failure shows its title as the catalog gives it, adding nothing", () => {
   render(<LoadError inline title={copy.lists.views.loadError} error={new TypeError("x")} onRetry={() => {}} />);
 
-  expect(screen.getByRole("alert").querySelector("p")?.textContent).toBe(copy.lists.views.loadError);
+  expect(screen.getByRole("alert").querySelector("p > span")?.textContent).toBe(copy.lists.views.loadError);
 });

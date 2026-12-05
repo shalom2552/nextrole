@@ -174,7 +174,12 @@ const pickerNoteBox = "px-picker-item-x py-picker-x text-start";
 export const pickerNote = `${pickerNoteBox} text-body text-faint`;
 
 export function PickerEmpty({ children = copy.common.noMatches }: { children?: ReactNode }) {
-  return <CommandEmpty className={pickerNote}>{children}</CommandEmpty>;
+  return (
+    <CommandEmpty className={cn(pickerNote, "flex items-center gap-icon-label")}>
+      <PickerLead className="hidden [[cmdk-list]:has([cmdk-item]:not([data-value=none])>:is(svg:first-child,[data-slot=picker-lead]))_&]:flex" />
+      <span className="min-w-0">{children}</span>
+    </CommandEmpty>
+  );
 }
 
 export function PickerLoading({ label }: { label: string }) {

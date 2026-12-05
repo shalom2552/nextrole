@@ -284,7 +284,7 @@ export function DateControl({ id, name, field, value, invalid, placeholder, desc
     onKeyDown: picks.onKeyDown,
   };
   const read = inPlace && shown !== "" && !invalid ? readDate(field.time ? String(value) : shown, today, { time: field.time }) : null;
-  const text = read ?? (inPlace && shown === "" ? (placeholder ?? null) : null);
+  const text = read ?? (inPlace && shown === "" ? (placeholder ?? "") : null);
   const words = focused ? null : text;
   function clear() {
     void (onCommit ?? onChange)(null);

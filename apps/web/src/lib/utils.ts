@@ -312,6 +312,7 @@ export const spacingTokens = [
   "option-add-x",
   "option-add-colored-x",
   "focus-ring",
+  "form-bar-clear",
   "focus-outline",
   "focus-offset",
   "icon",

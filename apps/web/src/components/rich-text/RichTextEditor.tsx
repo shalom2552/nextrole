@@ -64,6 +64,35 @@ function webExtensions(recordId: () => string | undefined) {
   );
 }
 
+function scrollerOf(node: Element): Element {
+  for (let at = node.parentElement; at && at !== document.body; at = at.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at;
+  }
+  return document.documentElement;
+}
+
+function caretRoom(dom: () => Element | undefined) {
+  const fade = () => tokenWidth("--spacing-scroll-fade");
+  const side = (name: "scrollPaddingTop" | "scrollPaddingBottom") => {
+    const at = dom();
+    return fade() + (at ? Number.parseFloat(getComputedStyle(scrollerOf(at))[name]) || 0 : 0);
+  };
+  return {
+    get left() {
+      return fade();
+    },
+    get right() {
+      return fade();
+    },
+    get top() {
+      return side("scrollPaddingTop");
+    },
+    get bottom() {
+      return side("scrollPaddingBottom");
+    },
+  };
+}
+
 export function RichTextEditor({ label, value, onChange, placeholder, className, recordId, invalid = false, describedBy, capped = false, tint, ref }: RichTextEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -71,15 +100,18 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   recordIdRef.current = recordId;
   const [focused, setFocused] = useState(false);
 
-  const fade = tokenWidth("--spacing-scroll-fade");
+  const editorRef = useRef<Editor | null>(null);
+  const [room] = useState(() => caretRoom(() => editorRef.current?.view.dom));
   const editor = useEditor({
     extensions: [...webExtensions(() => recordIdRef.current), saveKey, autoDirection, Placeholder.configure({ placeholder })],
     content: value,
-    editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused), scrollThreshold: fade, scrollMargin: fade },
+    editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused), scrollThreshold: room, scrollMargin: room },
     onFocus: () => setFocused(true),
     onBlur: () => setFocused(false),
     onUpdate: ({ editor }) => onChangeRef.current(editor.isEmpty ? null : editor.getJSON()),
   });
+
+  editorRef.current = editor;
 
   useImperativeHandle(ref, () => ({ focusEnd: () => editor.commands.focus("end", { scrollIntoView: false }) }), [editor]);
 
@@ -98,5 +130,5 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
 function CappedContent({ editor }: { editor: Editor }) {
   const box = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(box, "y");
-  return <EditorContent editor={editor} innerRef={box} data-capped="" data-more={more || undefined} onScroll={measure} className={cn("scroll-py-scroll-fade edge-fade-y", richTextSize)} />;
+  return <EditorContent editor={editor} innerRef={box} data-capped="" data-more={more || undefined} onScroll={measure} className={cn("edge-fade-y", richTextSize)} />;
 }

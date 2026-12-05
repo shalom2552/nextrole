@@ -43,6 +43,24 @@ function fitToLines(text: HTMLElement | null) {
   box.style.width = `${Math.ceil(Math.max(...lines.map((line) => line.right)) - box.getBoundingClientRect().left)}px`;
 }
 
+function cutNames(text: HTMLElement | null) {
+  for (const name of text?.querySelectorAll<HTMLElement>("[data-slot=toast-name]") ?? []) {
+    const node = name.firstChild;
+    const full = node?.nodeValue ?? "";
+    const room = name.clientWidth;
+    if (!node || name.scrollWidth <= room) continue;
+    let low = 0;
+    let high = full.length - 1;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      node.nodeValue = `${full.slice(0, mid)}…`;
+      if (name.scrollWidth <= room) low = mid;
+      else high = mid - 1;
+    }
+    node.nodeValue = `${full.slice(0, low).trimEnd()}…`;
+  }
+}
+
 function ToastLines({ first, second }: { first: string; second: string }) {
   return (
     <>
@@ -56,6 +74,7 @@ function ToastLines({ first, second }: { first: string; second: string }) {
 
 function ToastLabel({ label, line = false }: { label: string; line?: boolean }) {
   const text = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => cutNames(text.current));
   useLayoutEffect(() => {
     if (!line) fitToLines(text.current);
   }, [line]);
