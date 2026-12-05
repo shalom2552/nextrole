@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addCard, type DrawnLayout, drawnLayout, drawnOrder, moveByKey, moveCard, phoneOrder, removeCard, setLayout, setWidth, slotNear } from "./arrange.js";
+import { addCard, type DrawnLayout, drawnLayout, drawnOrder, dropCard, moveByKey, moveCard, phoneOrder, removeCard, setLayout, setWidth, slotNear } from "./arrange.js";
 import { type Dashboard, dashboardWidgetLimit, defaultDashboard, type Home, sameDashboard, type Widget } from "./model.js";
 
 const named: string[] = [];
@@ -353,5 +353,44 @@ describe("moving by key", () => {
     expect(phone(grid, "l", "up")).toBe(grid);
     expect(phone(grid, "c", "down")).toBe(grid);
     expect(phone(grid, "a", "right")).toBe(grid);
+  });
+});
+
+describe("dropping a card", () => {
+  const drop = (dashboard: Dashboard, name: string, home: Home, column: number, before: string | null, fit = 4) =>
+    dropCard(dashboard, idOf(name), { home, column, before: before === null ? null : idOf(before) }, fit);
+
+  test("in a flowing grid it goes before the card it was dropped on", () => {
+    const grid = board([card("a"), card("b"), card("c")], { columns: 2 });
+    expect(names(drop(grid, "c", "main", 0, "a").widgets)).toEqual(["c", "a", "b"]);
+    expect(names(drop(grid, "a", "main", 0, null).widgets)).toEqual(["b", "c", "a"]);
+  });
+
+  test("on the empty end of a side it moves home", () => {
+    const grid = board([card("a"), card("b")], { sides: "right", columns: 2 });
+    const moved = drop(grid, "a", "right", 0, null);
+    expect(homeOf(moved, "right")).toEqual(["a"]);
+    expect(homeOf(drop(moved, "a", "main", 0, "b"), "main")).toEqual(["a", "b"]);
+  });
+
+  test("in Stacks it takes the stack of its neighbor, or the column when the column is empty", () => {
+    const stacks = board([card("a"), card("b", { stack: 1 }), card("c", { stack: 2 })], { columns: 3, heights: "stacks" });
+    expect(homeOf(drop(stacks, "a", "main", 1, null), "main", 1)).toEqual(["b", "a"]);
+    expect(homeOf(drop(stacks, "a", "main", 1, "c", 2), "main", 2)).toEqual(["a", "c"]);
+    const empty = board([card("a"), card("b")], { columns: 3, heights: "stacks" });
+    expect(homeOf(drop(empty, "a", "main", 2, null), "main", 2)).toEqual(["a"]);
+  });
+
+  test("a drop where the card already is changes nothing", () => {
+    const grid = board([card("a"), card("b"), card("c")], { columns: 2 });
+    expect(drop(grid, "a", "main", 0, "b")).toBe(grid);
+    expect(drop(grid, "c", "main", 0, null)).toBe(grid);
+  });
+
+  test("with both sides drawn as one side, a drop keeps both sides", () => {
+    const both = board([card("a"), card("l", { home: "left" }), card("r", { home: "right" })], { sides: "both", columns: 2 });
+    const moved = drop(both, "a", "left", 0, null, 2);
+    expect(moved.sides).toBe("both");
+    expect(homeOf(moved, "left")).toEqual(["l", "a"]);
   });
 });

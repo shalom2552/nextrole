@@ -653,6 +653,10 @@
     min-width: 0;
     overflow: visible;
 }
+[data-slot="dashboard-board"][data-movable] [data-slot="dashboard-widget"] > [data-slot="card"] > [data-slot="card-header"] {
+    cursor: grab;
+    user-select: none;
+}
 [data-slot="saved-view"] {
     --spacing-edge: var(--spacing-card);
     --background: var(--card);

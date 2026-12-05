@@ -238,18 +238,18 @@ export function setLayout(dashboard: Dashboard, change: { sides?: Sides; columns
   return next;
 }
 
-interface Zone {
+export interface DrawnZone {
   home: Home;
   stack: number;
   flow: boolean;
   cards: DrawnCard[];
 }
 
-function zonesOf(layout: Extract<DrawnLayout, { phone: false }>): Zone[] {
-  const side = (home: Home, cards: DrawnCard[] | null): Zone[] => (cards ? [{ home, stack: 0, flow: false, cards }] : []);
+export function zonesOf(layout: Extract<DrawnLayout, { phone: false }>): DrawnZone[] {
+  const side = (home: Home, cards: DrawnCard[] | null): DrawnZone[] => (cards ? [{ home, stack: 0, flow: false, cards }] : []);
   const { main } = layout;
   const flow = main.heights !== "stacks" && main.columns > 1;
-  const mains: Zone[] = flow
+  const mains: DrawnZone[] = flow
     ? [{ home: "main", stack: 0, flow, cards: main.cards }]
     : Array.from({ length: main.columns }, (_, column) => ({ home: "main", stack: column, flow, cards: main.cards.filter((card) => card.column === column) }));
   return [...side("left", layout.left), ...mains, ...side("right", layout.right)];
@@ -257,9 +257,9 @@ function zonesOf(layout: Extract<DrawnLayout, { phone: false }>): Zone[] {
 
 export const drawnOrder = (layout: DrawnLayout): DrawnCard[] => (layout.phone ? layout.cards : zonesOf(layout).flatMap((zone) => zone.cards));
 
-const stackBeside = (zone: Zone, card: DrawnCard): number => (card.widget.home === "main" ? card.widget.stack : zone.stack);
+const stackBeside = (zone: DrawnZone, card: DrawnCard): number => (card.widget.home === "main" ? card.widget.stack : zone.stack);
 
-function intoZone(dashboard: Dashboard, id: string, zone: Zone, rank: number, fromRight: boolean): Dashboard {
+function intoZone(dashboard: Dashboard, id: string, zone: DrawnZone, rank: number, fromRight: boolean): Dashboard {
   if (zone.flow) {
     const row = fromRight ? rank + 1 : rank;
     const first = zone.cards.find((card) => card.rank >= row && isShown(dashboard, card.widget.home) && card.widget.home === "main");
@@ -269,6 +269,23 @@ function intoZone(dashboard: Dashboard, id: string, zone: Zone, rank: number, fr
   if (target) return relocate(dashboard, id, zone.home, stackBeside(zone, target), { before: target.widget.id });
   const last = zone.cards.findLast((card) => card.widget.home === "main");
   return relocate(dashboard, id, zone.home, last ? stackBeside(zone, last) : zone.stack, null);
+}
+
+export interface DropPlace {
+  home: Home;
+  column: number;
+  before: string | null;
+}
+
+export function dropCard(dashboard: Dashboard, id: string, place: DropPlace, fit: number): Dashboard {
+  const layout = drawnLayout(dashboard, fit);
+  if (layout.phone) return dashboard;
+  const zone = zonesOf(layout).find((one) => one.home === place.home && one.stack === place.column);
+  if (!zone) return dashboard;
+  const anchor = place.before === null ? zone.cards.findLast((card) => card.widget.home === "main") : zone.cards.find((card) => card.widget.id === place.before);
+  const shown = drawnSides(dashboard, fit);
+  const moved = moveCard(shown, id, { home: zone.home, stack: anchor ? stackBeside(zone, anchor) : zone.stack, before: place.before });
+  return moved === shown ? dashboard : { ...moved, sides: dashboard.sides };
 }
 
 function phoneKey(dashboard: Dashboard, id: string, key: "up" | "down"): Dashboard {

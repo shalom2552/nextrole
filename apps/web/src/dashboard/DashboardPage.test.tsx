@@ -370,7 +370,7 @@ test("picking Side Columns, Main Columns and Widget Heights changes the board at
   fireEvent.click(tile(layout.heights.label, layout.heights.stacks));
 
   await waitFor(() => expect(document.querySelectorAll("[data-slot=dashboard-stack]")).toHaveLength(3));
-  expect([...document.querySelectorAll<HTMLElement>("[data-slot=dashboard-zone]")].map((zone) => zone.dataset.zone)).toEqual(["left", "main", "right"]);
+  expect([...document.querySelectorAll<HTMLElement>("[data-zone]")].map((zone) => zone.dataset.zone)).toEqual(["left", "main", "main", "main", "right"]);
   expect(screen.getByText(edit.zones.left)).toBeDefined();
 
   fireEvent.click(tile(layout.columns.label, layout.columns[1]));

@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { GripVerticalIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { InCard } from "../components/EmptyState";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
@@ -48,7 +49,7 @@ export function WidgetFrame({ shown, strip }: WidgetFrameProps) {
     <>
       <TitledCard
         title={title}
-        icon={icon}
+        icon={editing ? GripVerticalIcon : icon}
         heading={Heading && !editing ? <Heading {...parts} /> : undefined}
         tint={tint}
         control={

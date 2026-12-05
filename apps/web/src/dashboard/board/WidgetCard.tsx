@@ -4,6 +4,7 @@ import { type CSSProperties, memo } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SegmentedControl } from "../../components/SegmentedControl";
+import type { OnDrop } from "../drag/use-board-drag";
 import type { WidgetKind } from "../kind";
 import { WidgetFrame } from "../WidgetFrame";
 import type { CardFocus } from "./card-focus";
@@ -11,6 +12,7 @@ import type { CardFocus } from "./card-focus";
 export interface CardEdit {
   setWidth: (id: string, width: Width) => void;
   remove: (id: string) => void;
+  drop: OnDrop;
 }
 
 interface WidgetCardProps {
