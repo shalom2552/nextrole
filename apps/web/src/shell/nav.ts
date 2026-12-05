@@ -34,23 +34,18 @@ export interface Nav {
   footer: readonly NavItem[];
 }
 
-export interface MoreGroup {
-  label?: string;
-  items: NavItem[];
-}
-
 export interface PhoneNav {
   tabs: NavItem[];
-  more: MoreGroup[];
+  more: NavItem[][];
 }
 
 export const navItems = (nav: Nav): NavItem[] => [...nav.sections.flatMap((section) => section.items), ...nav.footer];
 
 export function phoneNav(nav: Nav): PhoneNav {
-  const groups: MoreGroup[] = [...nav.sections.map(({ label, items }) => ({ label, items: [...items] })), { items: [...nav.footer] }];
+  const groups = [nav.sections.flatMap((section) => section.items), [...nav.footer]];
   return {
     tabs: navItems(nav).filter((item) => item.phoneTab),
-    more: groups.map((group) => ({ ...group, items: group.items.filter((item) => !item.phoneTab) })).filter((group) => group.items.length > 0),
+    more: groups.map((items) => items.filter((item) => !item.phoneTab)).filter((items) => items.length > 0),
   };
 }
 
