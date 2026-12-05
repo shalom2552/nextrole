@@ -1,8 +1,9 @@
 import { copy, list, type Noun, quote } from "./copy/index.js";
 import { type DashboardEdit, widgetOf } from "./dashboard/edit.js";
-import { readDashboard, type StoredDashboard, type Widget } from "./dashboard/layout.js";
+import { readDashboard, type StoredDashboard } from "./dashboard/layout.js";
+import type { Dashboard, OptionsEdit } from "./dashboard/model.js";
 import { type NameSource, parseWidgetOptions, widgetNamedBy } from "./dashboard/options.js";
-import { type SourceNames, widgetLabelName, widgetNames } from "./dashboard/title.js";
+import { type NamedWidget, type SourceNames, widgetLabelName, widgetNames } from "./dashboard/title.js";
 import { type CustomFieldDefinition, customFieldKindLabels, customFieldSettingLabels, type ListChoice } from "./fields/custom-fields.js";
 import type { Option, OptionListDefinition, OptionListSave } from "./option-lists/definition.js";
 import { isBuiltInList, optionLists } from "./option-lists/registry.js";
@@ -49,6 +50,7 @@ export const changeLabel = {
   optionsSaved,
   listPatched,
   dashboardReset: copy.dashboard.changes.reset,
+  dashboardSaved: copy.dashboard.changes.saved,
 };
 
 function listPatched(list: UserOptionList, patch: UserOptionListPatch): string {
@@ -131,20 +133,31 @@ function optionsLabel(kind: string, keys: string[], name: string): string {
   return said ? said(name) : copy.dashboard.changes.optionsChanged(name);
 }
 
-function nameIn(widgets: readonly Widget[], at: number, names: SourceNames): string {
+function nameIn(widgets: readonly NamedWidget[], at: number, names: SourceNames): string {
   const widget = widgets[at];
   const name = widgetNames(widgets, names)[at];
   return widget && name ? widgetLabelName(widget.kind, name) : copy.dashboard.unknownKind;
 }
 
-export function dashboardEditNamed(before: StoredDashboard, edit: DashboardEdit): Record<NameSource, string[]> {
-  if ("preset" in edit) return { views: [], notes: [] };
+export function widgetsNamed(widgets: readonly NamedWidget[]): Record<NameSource, string[]> {
   const named: Record<NameSource, Set<string>> = { views: new Set(), notes: new Set() };
-  for (const widget of [...readDashboard(before).widgets, ...("add" in edit ? [edit.add] : [])]) {
+  for (const widget of widgets) {
     const by = widgetNamedBy(widget);
     if (by) named[by.source].add(by.id);
   }
   return { views: [...named.views], notes: [...named.notes] };
+}
+
+export function dashboardEditNamed(before: StoredDashboard, edit: DashboardEdit): Record<NameSource, string[]> {
+  if ("preset" in edit) return { views: [], notes: [] };
+  return widgetsNamed([...readDashboard(before).widgets, ...("add" in edit ? [edit.add] : [])]);
+}
+
+export function widgetOptionsLabel(before: Dashboard, edit: OptionsEdit, names: SourceNames = new Map()): string {
+  const at = before.widgets.findIndex((widget) => widget.id === edit.id);
+  const widget = before.widgets[at];
+  const name = nameIn(before.widgets, at, names);
+  return widget ? optionsLabel(widget.kind, Object.keys(edit.options), name) : copy.dashboard.changes.optionsChanged(name);
 }
 
 export function dashboardEditLabel(before: StoredDashboard, edit: DashboardEdit, names: SourceNames = new Map()): string {

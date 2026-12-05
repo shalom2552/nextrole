@@ -385,10 +385,11 @@ await measure("POST /api/views", "", async (i) => {
 }, { warm: true });
 await measure("PATCH /api/views/:id", "rename", (i) => request("PATCH", `/api/views/${madeViews[i + 1]}`, { name: `Perf view renamed ${i}` }));
 await measure("DELETE /api/views/:id", "", (i) => request("DELETE", `/api/views/${madeViews[i + 1]}`, {}));
-const [shownWidget] = (await ok("GET", "/api/dashboard")).widgets;
-await measure("PATCH /api/dashboard", "resize a Widget", (i) => request("PATCH", "/api/dashboard", { resize: { id: shownWidget.id, span: i % 2 ? 1 : 2 } }));
+const layout = await ok("GET", "/api/dashboard");
+const sticky = layout.widgets.find((widget) => widget.kind === "stickyNote");
+await measure("PUT /api/dashboard", "whole layout, columns 3 and back", (i) => request("PUT", "/api/dashboard", i % 2 ? layout : { ...layout, columns: 3 }));
+await measure("PATCH /api/dashboard", "Sticky Note's Note, off and back", (i) => request("PATCH", "/api/dashboard", { options: { id: sticky.id, options: { note: i % 2 ? sticky.options.note : null } } }));
 await measure("GET /api/dashboard", "saved layout", get("/api/dashboard"));
-await measure("DELETE /api/dashboard", "reset, then undo", () => request("DELETE", "/api/dashboard", {}), { after: () => ok("POST", "/api/changes/undo-latest", {}) });
 await measure("PATCH /api/profile", "headline", (i) => request("PATCH", "/api/profile", { headline: `Perf headline ${i % 2}` }));
 await measure("GET /api/profile", "", get("/api/profile"));
 const grace = (await ok("GET", "/api/settings")).stageGraceMinutes;

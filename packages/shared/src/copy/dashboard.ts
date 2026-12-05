@@ -241,6 +241,7 @@ export const dashboard = {
     optionsChanged: (name: string) => `${name} settings changed`,
     presetSet: (preset: string) => `${place.title} layout set to ${preset}`,
     reset: `${place.title} layout reset`,
+    saved: `${place.title} layout changed`,
   },
 
   editError: `Couldn’t change the ${place.sentence} layout.`,

@@ -1,16 +1,4 @@
-import {
-  applyEdit,
-  type Dashboard,
-  type DashboardEdit,
-  dashboardEditLabel,
-  dashboardEditNamed,
-  defaultDashboard,
-  type NameSource,
-  readDashboard,
-  refusalStatus,
-  type SourceNames,
-  viewTitle,
-} from "@nextrole/shared";
+import { type LayoutDashboard, layoutRefusalStatus, type NameSource, type OptionsEdit, readLayout, type SourceNames, sameDashboard, setWidgetOptions, viewTitle, widgetOptionsLabel, widgetsNamed } from "@nextrole/shared";
 import { inArray } from "drizzle-orm";
 import { updateChanged } from "../db/update.js";
 import { apiEntityParts } from "../entities/parts.js";
@@ -19,15 +7,15 @@ import type { JournalReader, JournalTx } from "../journal/journal.js";
 import { savedViews } from "../views/table.js";
 import { dashboard } from "./table.js";
 
-export interface Edited {
-  dashboard: Dashboard;
+export interface OptionsSet {
+  dashboard: LayoutDashboard;
   label: string;
 }
 
 export interface DashboardStore {
-  get: (db: JournalReader) => Promise<Dashboard>;
-  edit: (tx: JournalTx, edit: DashboardEdit) => Promise<Edited>;
-  reset: (tx: JournalTx) => Promise<Dashboard>;
+  get: (db: JournalReader) => Promise<LayoutDashboard>;
+  save: (tx: JournalTx, layout: LayoutDashboard) => Promise<LayoutDashboard>;
+  setOptions: (tx: JournalTx, edit: OptionsEdit) => Promise<OptionsSet>;
 }
 
 const { notes } = apiEntityParts;
@@ -41,32 +29,36 @@ async function sourceNames(tx: JournalTx, named: Record<NameSource, string[]>): 
   return new Map([...viewRows.map((row) => [row.id, viewTitle(row)] as const), ...(noteRows as { id: string; name: string }[]).map((row) => [row.id, row.name] as const)]);
 }
 
-export function createDashboardStore(): DashboardStore {
-  async function edit(tx: JournalTx, change: DashboardEdit): Promise<Edited> {
-    const [row] = await tx.select().from(dashboard).for("update");
-    const stored = row ?? defaultDashboard;
-    const label = dashboardEditLabel(stored, change, await sourceNames(tx, dashboardEditNamed(stored, change)));
-    const result = applyEdit(stored, change);
-    if (!result.ok) throw new Refusal(refusalStatus[result.refusal], result.message);
-    if (result.value === stored) return { dashboard: readDashboard(row ?? null), label };
-    const { preset, widgets } = result.value;
-    if (row) {
-      await updateChanged(tx, dashboard, row.id, { preset, widgets });
-      return { dashboard: readDashboard(result.value), label };
-    }
-    const [inserted] = await tx.insert(dashboard).values({ preset, widgets }).onConflictDoNothing().returning();
-    return inserted ? { dashboard: readDashboard(inserted), label } : edit(tx, change);
+async function change(tx: JournalTx, next: (stored: LayoutDashboard) => LayoutDashboard): Promise<{ before: LayoutDashboard; after: LayoutDashboard }> {
+  const [row] = await tx.select().from(dashboard).for("update");
+  const before = readLayout(row?.layout);
+  const after = next(before);
+  if (sameDashboard(before, after)) return { before, after: before };
+  if (row) {
+    await updateChanged(tx, dashboard, row.id, { layout: after });
+    return { before, after };
   }
+  const [inserted] = await tx.insert(dashboard).values({ layout: after }).onConflictDoNothing().returning({ id: dashboard.id });
+  return inserted ? { before, after } : change(tx, next);
+}
 
+export function createDashboardStore(): DashboardStore {
   return {
     async get(db) {
       const [row] = await db.select().from(dashboard);
-      return readDashboard(row ?? null);
+      return readLayout(row?.layout);
     },
-    edit,
-    async reset(tx) {
-      await tx.delete(dashboard);
-      return readDashboard(null);
+    async save(tx, layout) {
+      return (await change(tx, () => layout)).after;
+    },
+    async setOptions(tx, edit) {
+      const { before, after } = await change(tx, (stored) => {
+        const result = setWidgetOptions(stored, edit.id, edit.options);
+        if (!result.ok) throw new Refusal(layoutRefusalStatus[result.refusal], result.message);
+        return result.value;
+      });
+      const label = after === before ? "" : widgetOptionsLabel(before, edit, await sourceNames(tx, widgetsNamed(before.widgets)));
+      return { dashboard: after, label };
     },
   };
 }

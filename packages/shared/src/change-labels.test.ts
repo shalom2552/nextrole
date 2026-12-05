@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
-import { changeLabel, dashboardEditLabel, dashboardEditNamed, listName, moveLabel } from "./change-labels.js";
+import { changeLabel, dashboardEditLabel, dashboardEditNamed, listName, moveLabel, widgetOptionsLabel, widgetsNamed } from "./change-labels.js";
 import { copy, quote } from "./copy/index.js";
+import { type Dashboard as LayoutDashboard, defaultDashboard as defaultLayout, type Widget as LayoutWidget } from "./dashboard/model.js";
 import type { CustomFieldDefinition } from "./fields/custom-fields.js";
 
 const { terms, changes, fields, dashboard } = copy;
@@ -184,6 +185,35 @@ test("a Sticky Note is named by its Note's title, numbered like the header, and 
 
   expect(dashboardEditNamed(before, { remove: gone.id })).toEqual({ views: [], notes: [notes.salary, notes.gone] });
   expect(dashboardEditNamed({ preset: "threeEven", widgets: [] }, { add: { kind: "stickyNote", span: 1, options: { note: notes.gone } } })).toEqual({ views: [], notes: [notes.gone] });
+});
+
+test("a layout save has one label, and an options change names its Widget and the option, numbered like the header", () => {
+  const notes = { salary: "0190a1b2-0000-7000-8000-0000000000d1", gone: "0190a1b2-0000-7000-8000-0000000000d2" };
+  const view = "0190a1b2-0000-7000-8000-0000000000a1";
+  const titles = new Map([
+    [notes.salary, "Salary research"],
+    [view, "By Industry"],
+  ]);
+  const widget = (n: string, kind: string, options: Record<string, unknown>): LayoutWidget => ({ id: `0190a1b2-0000-7000-8000-00000000000${n}`, kind, options, width: 1, home: "main", stack: 0 });
+  const first = widget("a", "stickyNote", { note: notes.salary });
+  const second = widget("b", "stickyNote", { note: notes.salary });
+  const gone = widget("c", "stickyNote", { note: notes.gone });
+  const saved = widget("d", "savedView", { view, show: 5 });
+  const unknown = widget("e", "goneKind", {});
+  const before: LayoutDashboard = { ...defaultLayout, widgets: [first, second, gone, saved, unknown] };
+  const { stickyNote, savedView } = dashboard.kinds;
+  const said = dashboard.changes;
+  const label = (id: string, options: Record<string, unknown>) => widgetOptionsLabel(before, { id, options }, titles);
+
+  expect(changeLabel.dashboardSaved).toBe(said.saved);
+  expect(label(first.id, { note: notes.gone })).toBe(stickyNote.changed.note(said.named(stickyNote.title, "Salary research")));
+  expect(label(second.id, { note: notes.gone })).toBe(stickyNote.changed.note(said.named(stickyNote.title, dashboard.nth("Salary research", 2))));
+  expect(label(gone.id, { note: null })).toBe(stickyNote.changed.note(stickyNote.title));
+  expect(label(saved.id, { show: 10 })).toBe(said.optionsChanged(said.named(savedView.title, "By Industry")));
+  expect(label(unknown.id, { show: 10 })).toBe(said.optionsChanged(dashboard.unknownKind));
+  expect(widgetOptionsLabel(before, { id: saved.id, options: { show: 10 } })).toBe(said.optionsChanged(savedView.title));
+  expect(widgetsNamed(before.widgets)).toEqual({ views: [view], notes: [notes.salary, notes.gone] });
+  expect(widgetsNamed(defaultLayout.widgets)).toEqual({ views: [], notes: [] });
 });
 
 test("a save of several fields names them all in one list", () => {

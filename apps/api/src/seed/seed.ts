@@ -4,6 +4,7 @@ import {
   type CustomFieldDefinition,
   dayMs,
   dayOf,
+  defaultLayout,
   type FollowUp,
   type InteractionDirection,
   needingStates,
@@ -543,9 +544,8 @@ async function main() {
   ];
   for (const [type, id] of archived) await call("POST", `/api/entities/${type}/${id}/archive`);
 
-  await call("PATCH", "/api/dashboard", { preset: "wideCenter" });
-  await call("PATCH", "/api/dashboard", { add: { kind: "stickyNote", span: 1, options: { note: ownNoteIds[0] } } });
-  await call("PATCH", "/api/dashboard", { add: { kind: "reminders", span: 1, options: {} } });
+  const pinned = { id: crypto.randomUUID(), kind: "stickyNote", options: { note: ownNoteIds[0] }, width: 1, home: "left", stack: 0 };
+  await call("PUT", "/api/dashboard", { ...defaultLayout, sides: "both", widgets: [pinned, ...defaultLayout.widgets] });
 
   await call("PATCH", "/api/profile", {
     fullName: "Sam Okafor",
