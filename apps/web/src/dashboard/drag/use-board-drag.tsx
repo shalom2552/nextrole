@@ -1,17 +1,5 @@
-import {
-  type Announcements,
-  type DndContextProps,
-  MouseSensor,
-  type MouseSensorOptions,
-  TouchSensor,
-  type TouchSensorOptions,
-  useDraggable,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import { CSS, getEventCoordinates } from "@dnd-kit/utilities";
 import { type Dashboard, type DrawnLayout, type DropPlace, dropCard, placeOf, samePlace, zonesOf } from "@nextrole/shared";
-import { type ComponentProps, type MouseEvent as PressEvent, type TouchEvent as HoldEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type PointerEvent as PressEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { mouseDrag } from "../../components/SortableRows";
 import { tokenWidth } from "../../hooks/use-main-reaches";
 import { hitAt, placeAt } from "./target";
@@ -31,73 +19,147 @@ export interface BoardDrawn {
   layout: DrawnLayout;
 }
 
+export interface BoardDrag {
+  drop: Drop | null;
+  start: (down: PointerEvent, cell: HTMLElement) => void;
+  hold: (root: HTMLElement | null) => (() => void) | undefined;
+}
+
+interface Press {
+  lifted: boolean;
+  cancel: () => void;
+}
+
 interface Session {
   id: string;
-  root: Element;
   cell: HTMLElement;
   overlay: HTMLElement;
   origin: DropPlace;
   place: DropPlace;
+  move: (x: number, y: number) => void;
   stop: () => void;
+}
+
+interface Lift {
+  drawn: () => BoardDrawn;
+  show: (drop: Drop | null) => void;
+  slide: Slide;
+}
+
+interface Board extends Lift {
+  press: Press;
+  drop: OnDrop;
+  done: () => void;
 }
 
 const handle = "[data-slot=dashboard-widget] > [data-slot=card] > [data-slot=card-header]";
 
-const boardId = "dashboard-board";
+const mouseStart = mouseDrag.activationConstraint.distance;
 
-const touchDrag = { activationConstraint: { delay: 250, tolerance: 8 } };
+const touchStart = { delay: 250, tolerance: 8 };
 
 const edgeSpeed = 0.25;
 
-const onHeader = (target: EventTarget) => target instanceof Element && target.closest(handle) !== null;
-
-const [press] = MouseSensor.activators;
-const [hold] = TouchSensor.activators;
-
-class HeaderMouseSensor extends MouseSensor {
-  static override activators = [{ eventName: "onMouseDown" as const, handler: (event: PressEvent, options: MouseSensorOptions) => onHeader(event.target) && press?.handler(event, options) === true }];
-}
-
-class HeaderTouchSensor extends TouchSensor {
-  static override activators = [{ eventName: "onTouchStart" as const, handler: (event: HoldEvent, options: TouchSensorOptions) => onHeader(event.target) && hold?.handler(event, options) === true }];
-}
-
-const silent = () => undefined;
-
-const announcements: Announcements = { onDragStart: silent, onDragOver: silent, onDragEnd: silent, onDragCancel: silent };
-
-export function useBoardDrag(drawn: BoardDrawn, onDrop: OnDrop | undefined): { drop: Drop | null; context: DndContextProps } {
+export function useBoardDrag(drawn: BoardDrawn, onDrop: OnDrop | undefined): BoardDrag {
   const [drop, setDrop] = useState<Drop | null>(null);
   const slide = useFlip();
   const latest = useRef({ drawn, onDrop });
   useLayoutEffect(() => {
     latest.current = { drawn, onDrop };
   });
-  const sensors = useSensors(useSensor(HeaderMouseSensor, mouseDrag), useSensor(HeaderTouchSensor, touchDrag));
-  const context = useMemo<DndContextProps>(() => {
-    let session: Session | null = null;
-    const finish = (dropped: boolean) => {
-      const ended = session;
-      session = null;
-      if (!ended) return;
-      slide(ended.root, { id: ended.id, box: ended.overlay.getBoundingClientRect() });
-      ended.stop();
-      setDrop(null);
-      if (dropped && !samePlace(ended.place, ended.origin)) latest.current.onDrop?.(ended.id, ended.place);
-      else ended.cell.focus({ preventScroll: true });
+  const active = useRef<Press | null>(null);
+  useEffect(() => () => active.current?.cancel(), []);
+  const start = useCallback(
+    (down: PointerEvent, cell: HTMLElement) => {
+      if (active.current || !down.isPrimary || down.button !== 0) return;
+      const press: Press = { lifted: false, cancel: () => undefined };
+      active.current = press;
+      pressCard(down, cell, {
+        press,
+        drawn: () => latest.current.drawn,
+        show: setDrop,
+        slide,
+        drop: (id, place) => latest.current.onDrop?.(id, place),
+        done: () => {
+          active.current = null;
+        },
+      });
+    },
+    [slide],
+  );
+  const hold = useCallback((root: HTMLElement | null) => {
+    if (!root) return;
+    const still = (event: TouchEvent) => {
+      if (active.current?.lifted) event.preventDefault();
     };
-    return {
-      sensors,
-      autoScroll: false,
-      accessibility: { announcements },
-      onDragStart: ({ activatorEvent }) => {
-        session = lift(activatorEvent, () => latest.current.drawn, setDrop, slide);
-      },
-      onDragEnd: () => finish(true),
-      onDragCancel: () => finish(false),
-    };
-  }, [sensors, slide]);
-  return { drop, context };
+    root.addEventListener("touchmove", still, { passive: false });
+    return () => root.removeEventListener("touchmove", still);
+  }, []);
+  return { drop, start, hold };
+}
+
+function pressCard(down: PointerEvent, cell: HTMLElement, board: Board) {
+  const root = cell.closest<HTMLElement>("[data-slot=dashboard-board]");
+  const touch = down.pointerType === "touch";
+  const off = new AbortController();
+  const on = { signal: off.signal };
+  let session: Session | null = null;
+  let timer = 0;
+  const end = (dropped: boolean) => {
+    window.clearTimeout(timer);
+    off.abort();
+    board.done();
+    const ended = session;
+    session = null;
+    if (!ended || !root) return;
+    board.slide(root, { id: ended.id, box: ended.overlay.getBoundingClientRect() });
+    ended.stop();
+    board.show(null);
+    if (dropped && !samePlace(ended.place, ended.origin)) board.drop(ended.id, ended.place);
+    else ended.cell.focus({ preventScroll: true });
+  };
+  const begin = () => {
+    session = root && lift(cell, root, { x: down.clientX, y: down.clientY }, board);
+    if (!session || !root) return end(false);
+    board.press.lifted = true;
+    root.setPointerCapture(down.pointerId);
+    root.addEventListener("lostpointercapture", () => end(false), on);
+    document.getSelection()?.removeAllRanges();
+  };
+  const ours = (event: PointerEvent) => event.pointerId === down.pointerId;
+  window.addEventListener(
+    "pointermove",
+    (event) => {
+      if (!ours(event)) return;
+      if (!session) {
+        const far = Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY);
+        if (touch && far > touchStart.tolerance) end(false);
+        if (touch || far <= mouseStart) return;
+        begin();
+      }
+      session?.move(event.clientX, event.clientY);
+    },
+    on,
+  );
+  window.addEventListener("pointerup", (event) => ours(event) && end(true), on);
+  window.addEventListener("pointercancel", (event) => ours(event) && end(false), on);
+  window.addEventListener("blur", () => end(false), on);
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Escape") return;
+      if (session) event.preventDefault();
+      end(false);
+    },
+    { ...on, capture: true },
+  );
+  window.addEventListener("dragstart", (event) => event.preventDefault(), on);
+  document.addEventListener("selectionchange", () => session && document.getSelection()?.removeAllRanges(), on);
+  if (touch) {
+    window.addEventListener("contextmenu", (event) => event.preventDefault(), on);
+    timer = window.setTimeout(begin, touchStart.delay);
+  }
+  board.press.cancel = () => end(false);
 }
 
 function scrollerOf(root: Element): Element {
@@ -114,15 +176,11 @@ function scrollNear(scroller: Element, y: number, edge: number) {
   if (into !== 0) scroller.scrollTop += into * edgeSpeed;
 }
 
-function lift(event: Event | null, drawn: () => BoardDrawn, show: (drop: Drop) => void, slide: Slide): Session | null {
-  const start = event && getEventCoordinates(event);
-  if (!start || !(event?.target instanceof Element)) return null;
+function lift(cell: HTMLElement, root: Element, start: { x: number; y: number }, { drawn, show, slide }: Lift): Session | null {
   const { layout } = drawn();
-  const cell = event.target.closest<HTMLElement>("[data-widget-id]");
-  const root = cell?.closest("[data-slot=dashboard-board]");
-  const id = cell?.dataset.widgetId;
+  const id = cell.dataset.widgetId;
   const origin = id === undefined ? null : placeOf(layout, id);
-  if (!cell || !root || id === undefined || !origin) return null;
+  if (id === undefined || !origin) return null;
   const zones = zonesOf(layout);
   const width = zones.flatMap((zone) => zone.cards).find((card) => card.widget.id === id)?.widget.width ?? 1;
   const scroller = scrollerOf(root);
@@ -132,12 +190,11 @@ function lift(event: Event | null, drawn: () => BoardDrawn, show: (drop: Drop) =
   const cells = new Map([...root.querySelectorAll<HTMLElement>("[data-widget-id]")].map((one) => [one.dataset.widgetId, one]));
   const boxOf = (other: string) => cells.get(other)?.getBoundingClientRect() ?? box;
   const pointer = { ...start };
-  const session: Session = { id, root, cell, overlay, origin, place: origin, stop: () => undefined };
   let refused: DropPlace | null = null;
   let still = 0;
-  const offered = (place: DropPlace) => {
+  const offered = (next: DropPlace) => {
     const { dashboard, fit } = drawn();
-    return samePlace(place, origin) || dropCard(dashboard, id, place, fit) !== null;
+    return samePlace(next, origin) || dropCard(dashboard, id, next, fit) !== null;
   };
   const aim = () => {
     if (performance.now() < still) return;
@@ -157,19 +214,24 @@ function lift(event: Event | null, drawn: () => BoardDrawn, show: (drop: Drop) =
     aim();
     frame = requestAnimationFrame(tick);
   };
-  const move = (moved: PointerEvent) => {
-    pointer.x = moved.clientX;
-    pointer.y = moved.clientY;
-    overlay.style.transform = CSS.Translate.toString({ x: pointer.x - start.x, y: pointer.y - start.y, scaleX: 1, scaleY: 1 }) ?? "";
+  const session: Session = {
+    id,
+    cell,
+    overlay,
+    origin,
+    place: origin,
+    move: (x, y) => {
+      pointer.x = x;
+      pointer.y = y;
+      overlay.style.setProperty("translate", `${x - start.x}px ${y - start.y}px`);
+    },
+    stop: () => {
+      cancelAnimationFrame(frame);
+      overlay.remove();
+      cell.hidden = false;
+    },
   };
-  window.addEventListener("pointermove", move);
   frame = requestAnimationFrame(tick);
-  session.stop = () => {
-    cancelAnimationFrame(frame);
-    window.removeEventListener("pointermove", move);
-    overlay.remove();
-    cell.hidden = false;
-  };
   cell.hidden = true;
   show({ place: origin, width, height: box.height });
   return session;
@@ -189,7 +251,11 @@ function liftedCopy(cell: HTMLElement, box: DOMRect): HTMLElement {
   return overlay;
 }
 
-export function DragRoot({ movable, ...props }: ComponentProps<"div"> & { movable: boolean }) {
-  const { listeners, setNodeRef } = useDraggable({ id: boardId, disabled: !movable });
-  return <div ref={setNodeRef} data-movable={movable ? "" : undefined} {...listeners} {...props} />;
+export function DragRoot({ drag, movable, ...props }: ComponentProps<"div"> & { drag: BoardDrag; movable: boolean }) {
+  const lift = (event: PressEvent<HTMLDivElement>) => {
+    const header = event.target instanceof Element ? event.target.closest(handle) : null;
+    const cell = header?.closest<HTMLElement>("[data-widget-id]");
+    if (cell && event.currentTarget.contains(cell)) drag.start(event.nativeEvent, cell);
+  };
+  return <div ref={movable ? drag.hold : undefined} data-movable={movable ? "" : undefined} onPointerDown={movable ? lift : undefined} {...props} />;
 }

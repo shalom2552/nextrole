@@ -1,11 +1,12 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { SharedValue } from "@/lib/shared-value";
 
 const sheets = new SharedValue(0);
 const bottomBars = new SharedValue(0);
+bottomBars.subscribe(() => document.documentElement.toggleAttribute("data-bottom-bar-shown", bottomBars.get() > 0));
 
 function useMarkShown(of: SharedValue<number>, shown: boolean) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!shown) return;
     of.set(of.get() + 1);
     return () => of.set(of.get() - 1);

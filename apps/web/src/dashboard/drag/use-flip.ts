@@ -1,4 +1,3 @@
-import { CSS } from "@dnd-kit/utilities";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { canMove, timing } from "../row-motion";
 
@@ -36,7 +35,10 @@ export function useFlip(): Slide {
       return Math.abs(x) < 1 && Math.abs(y) < 1 ? [] : [{ element, x, y }];
     });
     const { fade, easing } = timing();
-    running.current = steps.map(({ element, x, y }) => element.animate({ transform: [CSS.Translate.toString({ x, y, scaleX: 1, scaleY: 1 }) ?? "", "none"] }, { duration: fade, easing }));
+    running.current = steps.map(({ element, x, y }) => {
+      element.style.setProperty("--slide-from", `${x}px ${y}px`);
+      return element.animate([{ translate: "var(--slide-from)" }, { translate: "0 0" }], { duration: fade, easing });
+    });
   });
   return useCallback((root: Element, lifted?: Lifted) => {
     if (!canMove(root)) return 0;

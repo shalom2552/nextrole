@@ -402,13 +402,16 @@ describe("dropping a card", () => {
     expect(dropCard(stacks, idOf("b"), { home: "main", column: 0, before: idOf("r1") }, 4)).toBeNull();
   });
 
-  test("in Stacks drawn as one column it lands where the slot showed", () => {
+  test("in Stacks drawn as one column it joins a neighbor's stack where the slot showed, and every other card keeps its stack", () => {
     const stacks = board([card("a"), card("b", { stack: 1 }), card("c"), card("d", { stack: 1 }), card("r", { home: "right" })], { sides: "right", columns: 2, heights: "stacks" });
     expect(drawnNames(stacks, 2)).toEqual(["a", "b", "c", "d", "r"]);
-    const moved = drop(stacks, "d", "main", 0, "b", 2);
-    expect(drawnNames(moved, 2)).toEqual(["a", "d", "b", "c", "r"]);
-    expect([homeOf(moved, "main", 0), homeOf(moved, "main", 1)]).toEqual([["a", "b"], ["d", "c"]]);
-    expect(drawnNames(drop(stacks, "a", "main", 0, null, 2), 2)).toEqual(["b", "c", "d", "a", "r"]);
+    const stackOf = (dashboard: Dashboard) => new Map(dashboard.widgets.map((widget) => [widget.kind, `${widget.home} ${widget.stack}`]));
+    for (const [name, before, landed] of [["d", "b", 1], ["a", null, 3], ["c", "a", 0]] as const) {
+      const moved = drop(stacks, name, "main", 0, before, 2);
+      expect(drawnNames(moved, 2).indexOf(name)).toBe(landed);
+      const kept = [...stackOf(stacks)].filter(([other]) => other !== name);
+      expect(kept.map(([other]) => [other, stackOf(moved).get(other)])).toEqual(kept);
+    }
   });
 
   test("on the phone it joins the column of the card it lands before", () => {

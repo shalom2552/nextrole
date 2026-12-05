@@ -1,4 +1,3 @@
-import { DndContext } from "@dnd-kit/core";
 import { copy, type Dashboard, type DrawnCard, type DrawnMain, drawnLayout, type Home } from "@nextrole/shared";
 import { type CSSProperties, type ReactNode, useId, useMemo, useState } from "react";
 import type { ShownWidget } from "../kinds";
@@ -42,11 +41,11 @@ const slotIn = (drop: Drop | null, home: Home, column: number, columns: number):
 
 export function Board({ dashboard, shown, fit, register, edit }: BoardProps) {
   const layout = useMemo(() => drawnLayout(dashboard, fit), [dashboard, fit]);
-  const { drop, context } = useBoardDrag({ dashboard, fit, layout }, edit?.drop);
+  const drag = useBoardDrag({ dashboard, fit, layout }, edit?.drop);
+  const { drop } = drag;
   const drawn = { shown, register, edit, drop };
   return (
-    <DndContext {...context}>
-      <DragRoot movable={edit !== undefined} data-slot="dashboard-board" className="flex min-w-0 gap-card">
+    <DragRoot drag={drag} movable={edit !== undefined} data-slot="dashboard-board" className="flex min-w-0 gap-card">
         {layout.phone ? (
           <div data-slot="dashboard-column" data-zone="main" className="grid min-w-0 flex-1 grid-cols-1 content-start gap-card">
             <Cards cards={layout.cards} slot={slotIn(drop, "main", 0, 1)} shown={shown} register={register} edit={edit} />
@@ -60,8 +59,7 @@ export function Board({ dashboard, shown, fit, register, edit }: BoardProps) {
             {layout.right && <Side zone="right" cards={layout.right} {...drawn} />}
           </>
         )}
-      </DragRoot>
-    </DndContext>
+    </DragRoot>
   );
 }
 

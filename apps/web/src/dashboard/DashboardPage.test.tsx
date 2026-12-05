@@ -1,7 +1,7 @@
 import { copy, type Dashboard, defaultDashboard, type Widget } from "@nextrole/shared";
 import { focusManager } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { App } from "../App";
 import { fakeEntitiesApi } from "../entities/fake-api";
 import { answerEmpty } from "../notifications/fake-api";
@@ -287,6 +287,29 @@ test("Escape saves the draft and leaves Edit mode", async () => {
   expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
   expect(api.dashboard.writes).toEqual([{ method: "PUT", body: holding([widget(1, "waitingOnMe"), widget(3, "followUpsDue")]) }]);
   expect(document.activeElement).toBe(button(edit.editDashboard));
+});
+
+test("Escape during a card drag puts the card back and stays in Edit mode", async () => {
+  Object.assign(Element.prototype, { setPointerCapture: vi.fn() });
+  Object.assign(document, { elementFromPoint: () => null });
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, "setPointerCapture");
+    Reflect.deleteProperty(document, "elementFromPoint");
+  });
+  const api = await editing();
+  const cell = cellNamed(quiet.title);
+  const header = cell.querySelector("[data-slot=card-header]") as HTMLElement;
+
+  fireEvent.pointerDown(header, { pointerId: 1, isPrimary: true, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
+  expect([cell.hidden, document.querySelectorAll("[data-slot=drop-slot], [data-slot=widget-overlay]").length]).toEqual([true, 2]);
+
+  fireEvent.keyDown(document.body, { key: "Escape" });
+
+  expect([cell.hidden, document.querySelectorAll("[data-slot=drop-slot], [data-slot=widget-overlay]").length]).toEqual([false, 0]);
+  expect(button(edit.done)).toBeDefined();
+  expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]);
+  expect(api.dashboard.writes).toEqual([]);
 });
 
 test("on a phone Back saves the draft, leaves Edit mode and stays on the Dashboard", async () => {

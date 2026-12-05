@@ -654,6 +654,11 @@
     min-width: 0;
     overflow: visible;
 }
+@property --card-rows {
+    syntax: "<integer>";
+    inherits: false;
+    initial-value: 1;
+}
 [data-slot="dashboard-board"][data-movable] [data-slot="dashboard-widget"] > [data-slot="card"] > [data-slot="card-header"] {
     cursor: grab;
     user-select: none;
@@ -788,7 +793,7 @@
         translate: -50% var(--spacing-bottom-bar-y);
     }
 }
-:root:has([data-bottom-bar]) {
+:root[data-bottom-bar-shown] {
     scroll-padding-bottom: var(--spacing-toast-over-bar);
     @variant max-md {
         & [data-page-scroller] {
