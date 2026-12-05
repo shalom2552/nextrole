@@ -1,17 +1,17 @@
 import { addCard, copy, type Dashboard, type DropPlace, drawnLayout, drawnOrder, dropCard, placeOf, samePlace, type Widget, zonesOf } from "@nextrole/shared";
-import { type ComponentProps, type PointerEvent as PressEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
+import { type ComponentProps, type PointerEvent as PressEvent, type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { newId } from "@/lib/new-id";
-import { mouseDrag } from "../../components/SortableRows";
+import { dragStart } from "../../components/drag-start";
 import { tokenWidth } from "../../hooks/use-main-reaches";
-import { type BoardDrawn, type Latest, type Place, type Say, whereText } from "./board-move";
-import { hitAt, placeAt } from "./target";
+import { type BoardDrawn, type Latest, type Place, type Say, type Tell, whereText } from "./board-move";
+import { drawnBoxes, hitAt, placeAt } from "./target";
 import { type Slide, useFlip } from "./use-flip";
 import { type KeyboardMove, useKeyboardMove } from "./use-keyboard-move";
 
 export interface Drop {
   place: DropPlace;
+  held: string;
   width: number;
   height: number;
 }
@@ -31,7 +31,8 @@ export interface Carried {
 
 export interface Carry {
   start: (down: PointerEvent, tile: HTMLElement, carried: Carried) => void;
-  still: (element: HTMLElement | null) => void;
+  still: (element: HTMLElement | null) => (() => void) | undefined;
+  escape: () => boolean;
 }
 
 export interface BoardDrag {
@@ -41,11 +42,19 @@ export interface BoardDrag {
   keys: KeyboardMove;
   region: (region: HTMLElement | null) => void;
   carry: Carry;
+  preview: ReactNode;
 }
+
+type End = "drop" | "back" | "gone";
 
 interface Press {
   lifted: boolean;
-  cancel: () => void;
+  end: (how: End) => void;
+}
+
+interface Preview {
+  overlay: HTMLElement;
+  node: ReactNode;
 }
 
 interface Held {
@@ -56,7 +65,7 @@ interface Held {
   overlay: HTMLElement;
   height: number;
   holding: (dashboard: Dashboard) => Dashboard;
-  stop: () => void;
+  stop?: () => void;
   landed: (to: Dashboard | null, place: DropPlace | null) => void;
 }
 
@@ -72,6 +81,8 @@ interface Lift {
   show: (drop: Drop | null) => void;
   slide: Slide;
   say: Say;
+  tell: Tell;
+  paint: (preview: Preview | null) => void;
 }
 
 interface Board extends Lift {
@@ -83,17 +94,13 @@ type Take = (lift: Lift) => Held | null;
 
 const handle = "[data-slot=dashboard-widget] > [data-slot=card] > [data-slot=card-header]";
 
-const mouseStart = mouseDrag.activationConstraint.distance;
-
-const touchStart = { delay: 250, tolerance: 8 };
-
 const edgeSpeed = 0.25;
 
 const words = copy.dashboard.edit.moving;
 
 export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): BoardDrag {
   const [drop, setDrop] = useState<Drop | null>(null);
-  const slide = useFlip();
+  const [preview, paint] = useState<Preview | null>(null);
   const latest = useRef<Latest>({ drawn, place });
   useLayoutEffect(() => {
     latest.current = { drawn, place };
@@ -105,15 +112,24 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
   const say = useCallback((text: string) => {
     if (spoken.current) spoken.current.textContent = text;
   }, []);
-  const keys = useKeyboardMove(latest, place !== undefined, slide, say);
+  const told = useRef<(() => string) | null>(null);
+  const tell = useCallback((text: () => string) => {
+    told.current = text;
+  }, []);
+  useLayoutEffect(() => {
+    const text = told.current;
+    told.current = null;
+    if (text) say(text());
+  });
+  const slide = useFlip();
   const active = useRef<Press | null>(null);
   const board = useRef<HTMLElement | null>(null);
-  useEffect(() => () => active.current?.cancel(), []);
+  const keys = useKeyboardMove(latest, board, place !== undefined, slide, say, tell);
   const run = useCallback(
     (down: PointerEvent, take: Take) => {
       const root = board.current;
       if (!root || active.current || !down.isPrimary || down.button !== 0) return;
-      const press: Press = { lifted: false, cancel: () => undefined };
+      const press: Press = { lifted: false, end: () => undefined };
       active.current = press;
       pressOn(down, root, take, {
         press,
@@ -121,12 +137,14 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
         show: setDrop,
         slide,
         say,
+        tell,
+        paint,
         done: () => {
           active.current = null;
         },
       });
     },
-    [slide, say],
+    [slide, say, tell],
   );
   const start = useCallback(
     (down: PointerEvent, cell: HTMLElement) => run(down, (lift) => cardHeld(cell, lift, (aim, to) => latest.current.place?.(aim, to))),
@@ -135,25 +153,41 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
   const halt = useCallback((event: TouchEvent) => {
     if (active.current?.lifted) event.preventDefault();
   }, []);
-  const still = useCallback((element: HTMLElement | null) => element?.addEventListener("touchmove", halt, { passive: false }), [halt]);
-  const carry = useMemo<Carry>(() => ({ start: (down, tile, carried) => run(down, () => carriedHeld(tile, carried)), still }), [run, still]);
+  const still = useCallback(
+    (element: HTMLElement | null) => {
+      if (!element) return;
+      const off = new AbortController();
+      element.addEventListener("touchmove", halt, { passive: false, signal: off.signal });
+      return () => off.abort();
+    },
+    [halt],
+  );
+  const putBack = useCallback(() => {
+    const press = active.current;
+    if (!press?.lifted) return false;
+    press.end("back");
+    return true;
+  }, []);
+  const carry = useMemo<Carry>(() => ({ start: (down, tile, carried) => run(down, (lift) => carriedHeld(tile, carried, lift)), still, escape: putBack }), [run, still, putBack]);
   const { keyDown, blur } = keys;
   const hold = useCallback(
     (root: HTMLElement | null) => {
       if (!root) return;
       board.current = root;
-      still(root);
       const off = new AbortController();
+      const unstill = still(root);
       root.addEventListener("keydown", (event) => keyDown(event, root), off);
       root.addEventListener("focusout", blur, off);
       return () => {
         off.abort();
+        unstill?.();
+        active.current?.end("gone");
         board.current = null;
       };
     },
     [keyDown, blur, still],
   );
-  return { drop, start, hold, keys, region, carry };
+  return { drop, start, hold, keys, region, carry, preview: preview && createPortal(preview.node, preview.overlay) };
 }
 
 function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board) {
@@ -162,7 +196,7 @@ function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board
   const on = { signal: off.signal };
   let session: Session | null = null;
   let timer = 0;
-  const end = (dropped: boolean) => {
+  const end = (how: End) => {
     window.clearTimeout(timer);
     off.abort();
     board.done();
@@ -170,22 +204,27 @@ function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board
     session = null;
     if (!ended) return;
     const { held } = ended;
+    if (how === "gone") {
+      ended.stop();
+      board.show(null);
+      return;
+    }
+    const { dashboard, fit } = board.drawn();
+    const place = how === "drop" && ended.place && !(held.origin && samePlace(ended.place, held.origin)) ? ended.place : null;
+    const to = place && dropCard(held.holding(dashboard), held.id, place, fit);
+    board.say(to ? words.dropped(held.title, whereText(drawnLayout(to, fit), held.id, drawnBoxes(root))) : words.putBack(held.title));
     board.slide(root, { id: held.id, box: held.overlay.getBoundingClientRect() });
     ended.stop();
     board.show(null);
-    const { dashboard, fit } = board.drawn();
-    const place = dropped && ended.place && !(held.origin && samePlace(ended.place, held.origin)) ? ended.place : null;
-    const to = place && dropCard(held.holding(dashboard), held.id, place, fit);
-    board.say(to ? words.dropped(held.title, whereText(drawnLayout(to, fit), held.id)) : words.putBack(held.title));
     held.landed(to, place);
   };
   const begin = () => {
     const held = take(board);
     session = held && follow(root, held, { x: down.clientX, y: down.clientY }, board);
-    if (!session) return end(false);
+    if (!session) return end("back");
     board.press.lifted = true;
     root.setPointerCapture(down.pointerId);
-    root.addEventListener("lostpointercapture", () => end(false), on);
+    root.addEventListener("lostpointercapture", () => end("back"), on);
     document.getSelection()?.removeAllRanges();
   };
   const ours = (event: PointerEvent) => event.pointerId === down.pointerId;
@@ -195,33 +234,24 @@ function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board
       if (!ours(event)) return;
       if (!session) {
         const far = Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY);
-        if (touch && far > touchStart.tolerance) end(false);
-        if (touch || far <= mouseStart) return;
+        if (touch && far > dragStart.tolerance) end("back");
+        if (touch || far <= dragStart.distance) return;
         begin();
       }
       session?.move(event.clientX, event.clientY);
     },
     on,
   );
-  window.addEventListener("pointerup", (event) => ours(event) && end(true), on);
-  window.addEventListener("pointercancel", (event) => ours(event) && end(false), on);
-  window.addEventListener("blur", () => end(false), on);
-  window.addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key !== "Escape") return;
-      if (session) event.preventDefault();
-      end(false);
-    },
-    { ...on, capture: true },
-  );
+  window.addEventListener("pointerup", (event) => ours(event) && end("drop"), on);
+  window.addEventListener("pointercancel", (event) => ours(event) && end("back"), on);
+  window.addEventListener("blur", () => end("back"), on);
   window.addEventListener("dragstart", (event) => event.preventDefault(), on);
   document.addEventListener("selectionchange", () => session && document.getSelection()?.removeAllRanges(), on);
   if (touch) {
     window.addEventListener("contextmenu", (event) => event.preventDefault(), on);
-    timer = window.setTimeout(begin, touchStart.delay);
+    timer = window.setTimeout(begin, dragStart.delay);
   }
-  board.press.cancel = () => end(false);
+  board.press.end = end;
 }
 
 function scrollerOf(root: Element): Element {
@@ -247,7 +277,6 @@ function cardHeld(cell: HTMLElement, { drawn }: Lift, place: Place): Held | null
   const box = cell.getBoundingClientRect();
   const overlay = overlayAt(box, box.height);
   overlay.append(cleanCopy(cell));
-  cell.hidden = true;
   return {
     id,
     title: titleOf(id),
@@ -256,9 +285,6 @@ function cardHeld(cell: HTMLElement, { drawn }: Lift, place: Place): Held | null
     overlay,
     height: box.height,
     holding: (dashboard) => dashboard,
-    stop: () => {
-      cell.hidden = false;
-    },
     landed: (to) => {
       if (to) place({ id }, to);
       else cell.focus({ preventScroll: true });
@@ -266,11 +292,10 @@ function cardHeld(cell: HTMLElement, { drawn }: Lift, place: Place): Held | null
   };
 }
 
-function carriedHeld(tile: HTMLElement, carried: Carried): Held {
+function carriedHeld(tile: HTMLElement, carried: Carried, { paint }: Lift): Held {
   const id = newId();
   const overlay = overlayAt(tile.getBoundingClientRect());
-  const preview = createRoot(overlay);
-  flushSync(() => preview.render(carried.preview));
+  flushSync(() => paint({ overlay, node: carried.preview }));
   carried.lifted();
   return {
     id,
@@ -280,19 +305,17 @@ function carriedHeld(tile: HTMLElement, carried: Carried): Held {
     overlay,
     height: overlay.getBoundingClientRect().height,
     holding: (dashboard) => addCard(dashboard, { ...carried.widget, id, home: "main", stack: 0 }),
-    stop: () => preview.unmount(),
+    stop: () => paint(null),
     landed: (to, place) => carried.landed(to && place ? { id, place } : null),
   };
 }
 
-function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, { drawn, show, slide, say }: Lift): Session {
+function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, { drawn, show, slide, say, tell }: Lift): Session {
   const { layout } = drawn();
   const { id, origin, width, height, overlay } = held;
   const zones = zonesOf(layout);
   const scroller = scrollerOf(root);
   const edge = tokenWidth("--spacing-drag-edge");
-  const cells = new Map([...root.querySelectorAll<HTMLElement>("[data-widget-id]")].map((one) => [one.dataset.widgetId, one]));
-  const boxOf = (other: string) => cells.get(other)?.getBoundingClientRect() ?? overlay.getBoundingClientRect();
   const pointer = { ...start };
   let refused: DropPlace | null = null;
   let still = 0;
@@ -311,7 +334,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
       show(null);
       return;
     }
-    const next = placeAt(hit, pointer.x, pointer.y, boxOf, id);
+    const next = placeAt(hit, pointer.x, pointer.y, drawnBoxes(root), id);
     if (!next || (session.place && samePlace(next, session.place)) || (refused && samePlace(next, refused))) return;
     const shown = landed(next);
     if (!shown) {
@@ -320,8 +343,8 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
     }
     session.place = next;
     still = performance.now() + slide(root);
-    show({ place: next, width, height });
-    say(words.moved(whereText(shown, id)));
+    show({ place: next, held: id, width, height });
+    tell(() => words.moved(whereText(shown, id, drawnBoxes(root))));
   };
   let frame = 0;
   const tick = () => {
@@ -340,12 +363,12 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
     stop: () => {
       cancelAnimationFrame(frame);
       overlay.remove();
-      held.stop();
+      held.stop?.();
     },
   };
   frame = requestAnimationFrame(tick);
-  if (origin) show({ place: origin, width, height });
-  say(words.lifted(held.title, origin ? whereText(layout, id) : undefined));
+  if (origin) show({ place: origin, held: id, width, height });
+  say(words.lifted(held.title, origin ? whereText(layout, id, drawnBoxes(root)) : undefined));
   return session;
 }
 
@@ -381,6 +404,7 @@ export function DragRoot({ drag, movable, children, ...props }: ComponentProps<"
       {...props}
     >
       {children}
+      {drag.preview}
       <p ref={drag.region} aria-live="polite" className="sr-only" />
     </div>
   );

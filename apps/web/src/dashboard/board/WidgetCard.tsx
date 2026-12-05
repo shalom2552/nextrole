@@ -24,6 +24,7 @@ interface WidgetCardProps {
   edit?: CardEdit;
   sizable?: boolean;
   lifted?: boolean;
+  hidden?: boolean;
 }
 
 const words = copy.dashboard.edit;
@@ -32,7 +33,7 @@ const widthIcons = { 1: SquareIcon, 2: RectangleHorizontalIcon };
 
 const widths = widthChoices.map((width) => ({ value: String(width), label: words.widths[width], icon: widthIcons[width] }));
 
-export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width, register, edit, sizable = false, lifted = false }: WidgetCardProps) {
+export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width, register, edit, sizable = false, lifted = false, hidden = false }: WidgetCardProps) {
   const shown = { widget, kind, title };
   return (
     <div
@@ -40,6 +41,7 @@ export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width,
       data-slot="dashboard-widget"
       data-widget-id={widget.id}
       data-lifted={lifted ? "" : undefined}
+      hidden={hidden}
       tabIndex={-1}
       style={{ "--card-width": width } as CSSProperties}
       className="col-span-(--card-width) grid min-w-0 rounded-card data-lifted:shadow-lg"

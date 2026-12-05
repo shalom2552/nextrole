@@ -40,7 +40,8 @@ import { Loaded } from "./LoadError";
 import { SkeletonLines } from "./SkeletonLines";
 import { kanbanColumnScrollerProps, kanbanColumnSelector } from "./page-scroller";
 import { useScrollEdges, useSidewaysWheel } from "./scroll-edges";
-import { type DragWords, mouseDrag, useDragAnnouncements } from "./SortableRows";
+import { mouseDrag } from "./drag-start";
+import { type DragWords, useDragAnnouncements } from "./SortableRows";
 
 interface KanbanAdd {
   label: string;

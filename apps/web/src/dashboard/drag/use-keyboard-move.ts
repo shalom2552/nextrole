@@ -1,7 +1,7 @@
 import { copy, type Dashboard, drawnLayout, dropCard, zonesOf } from "@nextrole/shared";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { edgeText, type Latest, type Say, whereText } from "./board-move";
-import { type Arrow, type Box, keyPlaces } from "./target";
+import { edgeText, type Latest, type Say, type Tell, whereText } from "./board-move";
+import { type Arrow, drawnBoxes, keyPlaces } from "./target";
 import type { Slide } from "./use-flip";
 
 export interface KeyboardMove {
@@ -24,7 +24,7 @@ const arrows: Readonly<Record<string, Arrow>> = { ArrowUp: "up", ArrowDown: "dow
 const cardOf = (target: EventTarget | null): string | undefined =>
   target instanceof Element ? target.closest(grip)?.closest<HTMLElement>("[data-widget-id]")?.dataset.widgetId : undefined;
 
-export function useKeyboardMove(latest: RefObject<Latest>, movable: boolean, slide: Slide, say: Say): KeyboardMove {
+export function useKeyboardMove(latest: RefObject<Latest>, board: RefObject<HTMLElement | null>, movable: boolean, slide: Slide, say: Say, tell: Tell): KeyboardMove {
   const [lifted, setLifted] = useState<string | null>(null);
   const held = useRef<Held | null>(null);
   const move = useMemo(() => {
@@ -34,10 +34,11 @@ export function useKeyboardMove(latest: RefObject<Latest>, movable: boolean, sli
     };
     const drop = () => {
       const now = held.current;
-      if (!now) return;
+      const root = board.current;
+      if (!now || !root) return;
       hold(null);
       const { layout, titleOf } = latest.current.drawn;
-      say(words.dropped(titleOf(now.id), whereText(layout, now.id)));
+      say(words.dropped(titleOf(now.id), whereText(layout, now.id, drawnBoxes(root))));
     };
     const put = (root: Element, id: string, to: Dashboard) => {
       slide(root);
@@ -55,7 +56,7 @@ export function useKeyboardMove(latest: RefObject<Latest>, movable: boolean, sli
           event.preventDefault();
           if (now) return drop();
           hold({ id, from: dashboard });
-          say(`${words.lifted(titleOf(id), whereText(layout, id))} ${words.keys}`);
+          say(`${words.lifted(titleOf(id), whereText(layout, id, drawnBoxes(root)))} ${words.keys}`);
           return;
         }
         if (now?.id !== id) return;
@@ -69,22 +70,21 @@ export function useKeyboardMove(latest: RefObject<Latest>, movable: boolean, sli
         const key = arrows[event.key];
         if (key === undefined) return;
         event.preventDefault();
-        const cells = new Map([...root.querySelectorAll<HTMLElement>("[data-widget-id]")].map((cell) => [cell.dataset.widgetId, cell]));
-        const boxOf = (one: string): Box => cells.get(one)?.getBoundingClientRect() ?? { left: 0, top: 0, right: 0, bottom: 0 };
+        const boxOf = drawnBoxes(root);
         for (const place of keyPlaces(zonesOf(layout), boxOf, id, key)) {
           const to = dropCard(dashboard, id, place, fit);
           if (!to || to === dashboard) continue;
           put(root, id, to);
-          return say(words.moved(whereText(drawnLayout(to, fit), id)));
+          return tell(() => words.moved(whereText(drawnLayout(to, fit), id, drawnBoxes(root))));
         }
-        say(edgeText(layout, id, key));
+        say(edgeText(layout, id, key, boxOf));
       },
       blur: (event: FocusEvent) => {
         const now = held.current;
         if (now && event.relatedTarget !== null && cardOf(event.relatedTarget) !== now.id) drop();
       },
     };
-  }, [latest, slide, say]);
+  }, [latest, board, slide, say, tell]);
   useEffect(() => {
     if (!movable) move.hold(null);
   }, [movable, move]);

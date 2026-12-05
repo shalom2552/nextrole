@@ -48,8 +48,6 @@ export function useDragAnnouncements(words: DragWords, own: (active: Active) => 
   );
 }
 
-export const mouseDrag = { activationConstraint: { distance: 5 } };
-
 const ownRow = (active: Active) => active.id;
 
 function sortableWords(ids: readonly string[]): DragWords {

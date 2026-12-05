@@ -55,7 +55,7 @@ export function DashboardPage() {
   useTakeRequest(editRequest, edit);
   const done = () => void save();
   useBackCloses(editing ? 1 : 0, done);
-  useEscapeLeaves(editing, done);
+  useEscapeLeaves(editing, done, carry);
   useFocusOnToggle(editing && !adding, editing, toggleId, entryId);
   const focus = useCardFocus();
   const drawn = useRef({ dashboard: draft.draft, fit });
@@ -141,18 +141,19 @@ export function DashboardPage() {
 
 const dashboardLoading = <LoadingBlock size="card" />;
 
-function useEscapeLeaves(editing: boolean, leave: () => void) {
+function useEscapeLeaves(editing: boolean, leave: () => void, drag: RefObject<Carry | null>) {
   const latest = useRef(leave);
   latest.current = leave;
   useEffect(() => {
     if (!editing) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!matchesChord(event, ownChords.stopEditing) || event.defaultPrevented || layerOpen()) return;
-      latest.current();
+      if (!matchesChord(event, ownChords.stopEditing) || event.defaultPrevented) return;
+      if (drag.current?.escape()) event.preventDefault();
+      else if (!layerOpen()) latest.current();
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [editing]);
+  }, [editing, drag]);
 }
 
 function useFocusOnToggle(toPanel: boolean, editing: boolean, toggleId: string, entryId: string) {

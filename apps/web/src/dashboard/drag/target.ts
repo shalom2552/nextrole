@@ -18,7 +18,7 @@ export function placeAt(hit: Hit, x: number, y: number, boxOf: (id: string) => B
   const end = { home: zone.home, column: zone.column, before: null };
   if (card !== null) {
     const box = boxOf(card);
-    const after = zone.flow ? x > (box.left + box.right) / 2 : y > (box.top + box.bottom) / 2;
+    const after = y > (box.top + box.bottom) / 2;
     return { ...end, before: after ? (ids[ids.indexOf(card) + 1] ?? null) : card };
   }
   const last = ids.at(-1);
@@ -39,7 +39,25 @@ export function hitAt(root: Element, zones: readonly DrawnZone[], x: number, y: 
   return { zone, card: target === list ? null : (target.dataset.widgetId ?? null) };
 }
 
-function drawnColumns(zone: DrawnZone, boxOf: (id: string) => Box): string[][] {
+const none: Box = { left: 0, top: 0, right: 0, bottom: 0 };
+
+function placed(element: Element): Box {
+  const { left, top, right, bottom } = element.getBoundingClientRect();
+  const [x = 0, y = 0] = getComputedStyle(element).translate.split(" ").map((part) => Number.parseFloat(part) || 0);
+  return { left: left - x, top: top - y, right: right - x, bottom: bottom - y };
+}
+
+export function drawnBoxes(root: Element): (id: string) => Box {
+  const cells = new Map([...root.querySelectorAll<HTMLElement>("[data-widget-id]")].map((cell) => [cell.dataset.widgetId, cell]));
+  const slot = root.querySelector("[data-slot=drop-slot]");
+  return (id) => {
+    const cell = cells.get(id);
+    const shown = cell && !cell.hidden ? cell : slot;
+    return shown ? placed(shown) : none;
+  };
+}
+
+export function drawnColumns(zone: DrawnZone, boxOf: (id: string) => Box): string[][] {
   const ids = zone.cards.map((card) => card.widget.id);
   if (!zone.flow) return [ids];
   const lefts = [...new Set(ids.map((id) => Math.round(boxOf(id).left)))].sort((a, b) => a - b);

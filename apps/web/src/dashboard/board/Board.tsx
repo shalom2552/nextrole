@@ -24,6 +24,7 @@ interface Drawn {
   edit: CardEdit | undefined;
   drop: Drop | null;
   lifted: string | null;
+  held: string | null;
 }
 
 interface Slot {
@@ -47,12 +48,13 @@ export function Board({ dashboard, shown, fit, register, edit, carry }: BoardPro
   const { drop } = drag;
   useImperativeHandle<Carry | null, Carry | null>(carry, () => (edit ? drag.carry : null), [edit, drag.carry]);
   const { lifted } = drag.keys;
-  const drawn = { shown, register, edit, drop, lifted };
+  const held = drop?.held ?? null;
+  const drawn = { shown, register, edit, drop, lifted, held };
   return (
     <DragRoot drag={drag} movable={edit !== undefined} data-slot="dashboard-board" className="flex min-w-0 gap-card">
         {layout.phone ? (
           <div data-slot="dashboard-column" data-zone="main" className="grid min-w-0 flex-1 grid-cols-1 content-start gap-card">
-            <Cards cards={layout.cards} slot={slotIn(drop, "main", 0, 1)} shown={shown} register={register} edit={edit} lifted={lifted} />
+            <Cards cards={layout.cards} slot={slotIn(drop, "main", 0, 1)} shown={shown} register={register} edit={edit} lifted={lifted} held={held} />
           </div>
         ) : (
           <>
@@ -67,10 +69,10 @@ export function Board({ dashboard, shown, fit, register, edit, carry }: BoardPro
   );
 }
 
-function Cards({ cards, shown, register, edit, lifted, slot, sizable }: CardsProps) {
+function Cards({ cards, shown, register, edit, lifted, held, slot, sizable }: CardsProps) {
   const drawn = cards.map((card) => {
     const one = shown.get(card.widget.id);
-    return one && <WidgetCard key={card.widget.id} widget={one.widget} kind={one.kind} title={one.title} width={card.width} register={register} edit={edit} sizable={sizable} lifted={lifted === card.widget.id} />;
+    return one && <WidgetCard key={card.widget.id} widget={one.widget} kind={one.kind} title={one.title} width={card.width} register={register} edit={edit} sizable={sizable} lifted={lifted === card.widget.id} hidden={held === card.widget.id} />;
   });
   if (!slot) return drawn;
   const at = slot.before === null ? -1 : cards.findIndex((card) => card.widget.id === slot.before);

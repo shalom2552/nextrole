@@ -24,10 +24,10 @@ describe("drop target", () => {
   const grid = zone("main", true, ["a", "b", "c"]);
   const side = zone("right", false, ["a", "b"]);
 
-  test("over a card in a flowing grid, the middle along x picks before or after", () => {
-    expect(placeAt({ zone: grid, card: "b" }, 150, 70, boxes(row), "c")).toEqual({ home: "main", column: 0, before: "b" });
-    expect(placeAt({ zone: grid, card: "a" }, 60, 5, boxes(row), "c")).toEqual({ home: "main", column: 0, before: "b" });
-    expect(placeAt({ zone: grid, card: "b" }, 200, 5, boxes(row), "c")).toEqual({ home: "main", column: 0, before: null });
+  test("over a card in a flowing grid, the middle along y picks before or after, wherever x is", () => {
+    expect(placeAt({ zone: grid, card: "b" }, 210, 30, boxes(row), "c")).toEqual({ home: "main", column: 0, before: "b" });
+    expect(placeAt({ zone: grid, card: "a" }, 10, 40, boxes(row), "c")).toEqual({ home: "main", column: 0, before: "b" });
+    expect(placeAt({ zone: grid, card: "b" }, 130, 60, boxes(row), "c")).toEqual({ home: "main", column: 0, before: null });
   });
 
   test("over a card in a column, the middle along y picks before or after", () => {

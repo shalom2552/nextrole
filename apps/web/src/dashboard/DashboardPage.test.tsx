@@ -289,27 +289,64 @@ test("Escape saves the draft and leaves Edit mode", async () => {
   expect(document.activeElement).toBe(button(edit.editDashboard));
 });
 
-test("Escape during a card drag puts the card back and stays in Edit mode", async () => {
+function stubPointer() {
   Object.assign(Element.prototype, { setPointerCapture: vi.fn() });
   Object.assign(document, { elementFromPoint: () => null });
   onTestFinished(() => {
     Reflect.deleteProperty(Element.prototype, "setPointerCapture");
     Reflect.deleteProperty(document, "elementFromPoint");
   });
+}
+
+const lifted = () => document.querySelectorAll("[data-slot=drop-slot], [data-slot=widget-overlay]").length;
+
+function liftCard(cell: HTMLElement) {
+  fireEvent.pointerDown(cell.querySelector("[data-slot=card-header]") as HTMLElement, { pointerId: 1, isPrimary: true, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
+}
+
+test("Escape during a card drag puts the card back and stays in Edit mode, every time", async () => {
+  stubPointer();
   const api = await editing();
   const cell = cellNamed(quiet.title);
-  const header = cell.querySelector("[data-slot=card-header]") as HTMLElement;
 
-  fireEvent.pointerDown(header, { pointerId: 1, isPrimary: true, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
-  fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
-  expect([cell.hidden, document.querySelectorAll("[data-slot=drop-slot], [data-slot=widget-overlay]").length]).toEqual([true, 2]);
+  for (const _ of [1, 2]) {
+    liftCard(cell);
+    expect([cell.hidden, lifted()]).toEqual([true, 2]);
 
-  fireEvent.keyDown(document.body, { key: "Escape" });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
 
-  expect([cell.hidden, document.querySelectorAll("[data-slot=drop-slot], [data-slot=widget-overlay]").length]).toEqual([false, 0]);
-  expect(button(edit.done)).toBeDefined();
+    expect([cell.hidden, lifted()]).toEqual([false, 0]);
+    expect(button(edit.done)).toBeDefined();
+  }
   expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]);
   expect(api.dashboard.writes).toEqual([]);
+});
+
+test("leaving Edit mode mid-drag puts a card back and drops a carried Widget without opening Add Widget", async () => {
+  stubPointer();
+  await editing();
+  const cell = cellNamed(quiet.title);
+
+  liftCard(cell);
+  fireEvent.click(button(edit.done));
+  expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
+  expect([cell.hidden, lifted()]).toEqual([false, 0]);
+
+  fireEvent.click(button(edit.editDashboard));
+  fireEvent.click(await screen.findByRole("button", { name: edit.addWidget }));
+  const tile = within(await screen.findByRole("dialog", { name: edit.addWidget })).getByRole("button", { name: words.kinds.pipeline.title });
+  fireEvent.pointerDown(tile, { pointerId: 2, isPrimary: true, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { pointerId: 2, pointerType: "mouse", clientX: 30, clientY: 40 });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: edit.addWidget })).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: edit.done, hidden: true }));
+
+  expect(await screen.findByRole("button", { name: edit.editDashboard, hidden: true })).toBeDefined();
+  fireEvent.pointerUp(window, { pointerId: 2, pointerType: "mouse", clientX: 30, clientY: 40 });
+  expect(lifted()).toBe(0);
+  expect(screen.queryByRole("dialog", { name: edit.addWidget })).toBeNull();
+  expect(cells()).toHaveLength(3);
 });
 
 test("a Widget dragged out of Add Widget closes the window and lands where it is dropped, and Escape opens the window again and adds nothing", async () => {
