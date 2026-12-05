@@ -1,4 +1,4 @@
-import { copy, type Dashboard, phoneOrder, type SourceNames, type Widget, widgetNamedBy } from "@nextrole/shared";
+import { copy, type Dashboard, type SourceNames, type Widget, widgetNamedBy } from "@nextrole/shared";
 import { LayoutDashboardIcon } from "lucide-react";
 import { useMemo } from "react";
 import { EmptyState } from "../components/EmptyState";
@@ -7,8 +7,8 @@ import { Page } from "../components/Page";
 import { useNoteTitles } from "../notes/api";
 import { useViewNames } from "../views/api";
 import { useDashboard } from "./api";
+import { Board } from "./board/Board";
 import { shownWidgets, widgetKinds } from "./kinds";
-import { WidgetFrame } from "./WidgetFrame";
 
 const words = copy.dashboard;
 
@@ -34,19 +34,9 @@ function useSourceNames(placed: readonly Widget[]): SourceNames | undefined {
 
 function DashboardWidgets({ dashboard }: { dashboard: Dashboard }) {
   const names = useSourceNames(dashboard.widgets);
-  const widgets = useMemo(() => {
-    const byId = new Map(shownWidgets(dashboard.widgets, widgetKinds, names).map((shown) => [shown.widget.id, shown]));
-    return phoneOrder(dashboard).flatMap((widget) => byId.get(widget.id) ?? []);
-  }, [dashboard, names]);
+  const shown = useMemo(() => new Map(shownWidgets(dashboard.widgets, widgetKinds, names).map((widget) => [widget.widget.id, widget])), [dashboard, names]);
+  const drawn = useMemo(() => ({ ...dashboard, widgets: dashboard.widgets.filter((widget) => shown.has(widget.id)) }), [dashboard, shown]);
   if (names === undefined) return dashboardLoading;
-  if (widgets.length === 0) return <EmptyState icon={LayoutDashboardIcon} title={words.empty.title} description={words.empty.description} />;
-  return (
-    <div data-slot="dashboard-column" className="grid grid-cols-1 gap-card p-edge">
-      {widgets.map((shown) => (
-        <div key={shown.widget.id} data-slot="dashboard-widget" data-widget-id={shown.widget.id} tabIndex={-1} className="grid min-w-0 rounded-card">
-          <WidgetFrame shown={shown} />
-        </div>
-      ))}
-    </div>
-  );
+  if (shown.size === 0) return <EmptyState icon={LayoutDashboardIcon} title={words.empty.title} description={words.empty.description} />;
+  return <Board dashboard={drawn} shown={shown} />;
 }

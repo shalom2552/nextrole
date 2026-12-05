@@ -79,7 +79,7 @@ function desktop(dashboard: Dashboard, columns: Columns): Extract<DrawnLayout, {
   return { phone: false, left: home("left"), right: home("right"), main: { heights: dashboard.heights, columns, cards } };
 }
 
-const sideCount = (sides: Sides): number => ({ none: 0, left: 1, right: 1, both: 2 })[sides];
+export const sideCount = (sides: Sides): number => ({ none: 0, left: 1, right: 1, both: 2 })[sides];
 
 function readingOrder(layout: Extract<DrawnLayout, { phone: false }>): Widget[] {
   const zones = [layout.left ?? [], ...Array.from({ length: layout.main.columns }, (_, column) => layout.main.cards.filter((card) => card.column === column)), layout.right ?? []];

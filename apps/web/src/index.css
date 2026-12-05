@@ -264,6 +264,8 @@
     --spacing-group-dot: 0.5rem;
     --spacing-kanban-column: 18rem;
     --spacing-widget-column: 16rem;
+    --spacing-dashboard-side: var(--spacing-widget-column);
+    --spacing-masonry-unit: 0.25rem;
     --spacing-widget-peek: 2.5rem;
     --spacing-kanban-head: 2.5rem;
     --spacing-kanban-head-x: 0.75rem;

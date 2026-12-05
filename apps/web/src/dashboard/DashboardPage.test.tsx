@@ -14,6 +14,7 @@ const widget = (n: number, kind: string, options: Record<string, unknown> = {}):
 const holding = (widgets: Widget[]): Dashboard => ({ ...defaultDashboard, widgets });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
 });
@@ -94,4 +95,34 @@ test("only unknown kinds leave the Dashboard empty", async () => {
   await openDashboard();
 
   expect(await screen.findByText(words.empty.title)).toBeDefined();
+});
+
+test("a both-sides layout draws left, main and right zones, and a narrow board draws one column in phone order", async () => {
+  const placed = (n: number, kind: string, home: Widget["home"]) => ({ ...widget(n, kind), home });
+  const both = { ...holding([placed(1, "quiet", "right"), placed(2, "waitingOnMe", "main"), placed(3, "reminders", "left"), placed(4, "followUpsDue", "main")]), sides: "both" as const };
+  const { kinds } = words;
+  const root = document.documentElement.style;
+  root.setProperty("--spacing-widget-column", "16rem");
+  root.setProperty("--spacing-dashboard-side", "16rem");
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+  serve(both);
+  const { unmount } = render(<App />);
+  await screen.findByRole("region", { name: kinds.followUpsDue.title });
+  const zones = [...document.querySelectorAll<HTMLElement>("[data-slot=dashboard-zone]")];
+  expect(zones.map((zone) => [zone.dataset.zone, within(zone).getAllByRole("heading").map((heading) => heading.textContent)])).toEqual([
+    ["left", [kinds.reminders.title]],
+    ["main", [kinds.waitingOnMe.title, kinds.followUpsDue.title]],
+    ["right", [quiet.title]],
+  ]);
+  expect(column()).toBeNull();
+  unmount();
+
+  width.mockReturnValue(600);
+  serve(both);
+  await openDashboard();
+  await screen.findByRole("region", { name: kinds.followUpsDue.title });
+  expect(document.querySelector("[data-slot=dashboard-zone]")).toBeNull();
+  expect(cells().map((cell) => within(cell).getByRole("heading").textContent)).toEqual([kinds.reminders.title, waitingOnMe.title, kinds.followUpsDue.title, quiet.title]);
+  root.removeProperty("--spacing-widget-column");
+  root.removeProperty("--spacing-dashboard-side");
 });
