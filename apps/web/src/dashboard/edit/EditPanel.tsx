@@ -1,5 +1,5 @@
 import { bandButtonChoices, bandLookChoices, bandShowChoices, columnChoices, copy, type Dashboard, drawnLayout, heightChoices, type setLayout, sideChoices } from "@nextrole/shared";
-import { CheckIcon, PlusIcon, RotateCcwIcon, SlidersHorizontalIcon } from "lucide-react";
+import { CheckIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,8 @@ interface EditPanelProps {
   beside: boolean;
   fit: number;
   entryId: string;
+  dirty: boolean;
+  atDefault: boolean;
   onLayout: (change: LayoutChange) => void;
   onAdd: () => void;
   onReset: () => void;
@@ -36,7 +38,7 @@ function PanelAside(props: EditPanelProps) {
   return (
     <aside data-slot="dashboard-panel" aria-labelledby={titleId} className="flex min-h-0 w-dashboard-panel flex-1 flex-col">
       <h2 id={titleId} className="shrink-0 px-dialog-x pt-dialog-y text-dialog-title">
-        {words.editDashboard}
+        {words.options}
       </h2>
       <DialogViewBody footer={<PanelFoot {...props} />}>
         <PanelBody {...props} layout entry={props.entryId} />
@@ -122,19 +124,18 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function PanelFoot({ onReset, onDiscard, onSave }: EditPanelProps) {
+function PanelFoot({ dirty, atDefault, onReset, onDiscard, onSave }: EditPanelProps) {
   return (
     <div className="flex w-full flex-col gap-buttons">
       <div className="flex gap-buttons *:flex-1">
-        <Button variant="outline" onClick={onReset}>
-          <RotateCcwIcon aria-hidden />
+        <Button variant="outline" disabled={atDefault} onClick={onReset}>
           {words.reset}
         </Button>
-        <Button variant="outline" onClick={onDiscard}>
+        <Button variant="outline" disabled={!dirty} onClick={onDiscard}>
           {words.discard}
         </Button>
       </div>
-      <Button className="w-full" onClick={onSave}>
+      <Button className="w-full" disabled={!dirty} onClick={onSave}>
         <CheckIcon aria-hidden />
         {words.save}
       </Button>

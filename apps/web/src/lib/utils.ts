@@ -350,7 +350,7 @@ export const spacingTokens = [
   "switch-inset",
 ] as const;
 export const radiusTokens = ["inset", "panel", "control", "tile", "chip", "frame", "more-item", "sheet", "tab", "rich-code", "menu", "item", "card", "input", "checkbox", "dialog", "key"] as const;
-export const opacityTokens = ["idle", "disabled", "menu-icon"] as const;
+export const opacityTokens = ["idle", "disabled", "inert", "menu-icon"] as const;
 
 export const cn = createCn({
   extend: {

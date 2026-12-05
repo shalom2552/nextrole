@@ -101,6 +101,8 @@ export function DashboardPage() {
                   beside={beside}
                   fit={fit}
                   entryId={entryId}
+                  dirty={draft.dirty}
+                  atDefault={draft.atDefault}
                   onLayout={onLayout}
                   onAdd={() => setAdding(true)}
                   onReset={draft.reset}
@@ -177,12 +179,10 @@ function DashboardWidgets({ dashboard, fit, register, edit, onAdd }: DashboardWi
   if (shown.size === 0)
     return (
       <EmptyState icon={LayoutDashboardIcon} title={words.empty.title} description={words.empty.description}>
-        {!edit && (
-          <Button variant="outline" onClick={onAdd}>
-            <PlusIcon aria-hidden />
-            {words.edit.addWidget}
-          </Button>
-        )}
+        <Button variant="outline" onClick={onAdd}>
+          <PlusIcon aria-hidden />
+          {words.edit.addWidget}
+        </Button>
       </EmptyState>
     );
   return <Board dashboard={dashboard} shown={shown} fit={fit} register={register} edit={edit} />;

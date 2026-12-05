@@ -173,7 +173,7 @@ test("Remove takes the card out of the draft with focus on the next card's Remov
   fireEvent.click(removeOf(quiet.title));
   expect(await screen.findByText(words.empty.title)).toBeDefined();
   expect(document.activeElement).toBe(button(edit.done));
-  expect(screen.getAllByRole("button", { name: edit.addWidget })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: edit.addWidget })).toHaveLength(2);
   expect(api.dashboard.writes).toEqual([]);
 });
 
@@ -200,15 +200,48 @@ test("Save sends exactly one PUT of the draft and leaves Edit mode, and the remo
   expect(api.dashboard.writes).toHaveLength(1);
 });
 
-test("Reset then Save writes the default, with no Undo toast when every Widget stays", async () => {
+test("Save and Discard are off with no change, and a Save that changed only the layout shows the change toast with Undo", async () => {
   const api = await editing({ ...defaultDashboard, columns: 3 });
+  expect(button(edit.save)).toHaveProperty("disabled", true);
+  expect(button(edit.discard)).toHaveProperty("disabled", true);
 
-  fireEvent.click(screen.getByRole("button", { name: edit.reset }));
+  fireEvent.click(button(edit.reset));
   fireEvent.click(button(edit.save));
 
   await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PUT", body: defaultDashboard }]));
   await screen.findByRole("button", { name: edit.editDashboard });
-  expect(screen.queryByRole("button", { name: copy.app.undo.button })).toBeNull();
+  expect(await screen.findByText(words.changes.saved)).toBeDefined();
+});
+
+test("Reset puts the default in the draft and stays in Edit mode, its Undo puts the draft back, and it is off at the default", async () => {
+  const api = await editing({ ...defaultDashboard, columns: 3 });
+
+  fireEvent.click(button(edit.reset));
+
+  expect(await screen.findByText(edit.resetDone)).toBeDefined();
+  expect(button(edit.reset)).toHaveProperty("disabled", true);
+  expect(button(edit.done)).toBeDefined();
+
+  fireEvent.click(await screen.findByRole("button", { name: copy.app.undo.button }));
+
+  await waitFor(() => expect(button(edit.reset)).toHaveProperty("disabled", false));
+  expect(button(edit.save)).toHaveProperty("disabled", true);
+  expect(api.dashboard.writes).toEqual([]);
+});
+
+test("an empty Dashboard keeps Add Widget in Edit mode, and Escape out of the window it opens puts focus back on it", async () => {
+  serve(holding([]));
+  await openDashboard();
+  const empty = await screen.findByRole("button", { name: edit.addWidget });
+
+  fireEvent.click(empty);
+  await screen.findByRole("dialog", { name: edit.addWidget });
+
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: edit.addWidget })).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(empty));
+  expect(button(edit.done)).toBeDefined();
 });
 
 test("Discard sends nothing and shows the saved layout, and its Undo brings the draft back in Edit mode", async () => {
@@ -327,7 +360,7 @@ const tile = (group: string, name: string) => within(tiles(group)).getByRole("ra
 const picked = (group: string) => within(tiles(group)).getAllByRole("radio").find((one) => one.getAttribute("aria-checked") === "true")?.textContent;
 const { layout, band } = edit;
 
-test("picking Side Columns, Main Columns and Card Heights changes the board at once, and Save sends them in one PUT", async () => {
+test("picking Side Columns, Main Columns and Widget Heights changes the board at once, and Save sends them in one PUT", async () => {
   const api = await editing();
   const panel = document.querySelector<HTMLElement>("[data-slot=dashboard-panel]");
   expect(panel?.closest("[data-slot=side-panel-slot]")).not.toBeNull();

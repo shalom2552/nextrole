@@ -68,7 +68,7 @@ export function WidgetFrame({ shown, strip }: WidgetFrameProps) {
             {strip}
           </div>
         )}
-        <div ref={body} inert={editing} data-slot="widget-body" className="flex min-w-0 flex-1 flex-col overflow-clip rounded-b-card">
+        <div ref={body} inert={editing} data-slot="widget-body" className="flex min-w-0 flex-1 flex-col overflow-clip rounded-b-card inert:opacity-inert">
           <LandedWidget.Provider value={widget.id}>
             <InCard.Provider value>
               <Body {...parts} />

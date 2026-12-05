@@ -1,6 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { createRootRoute, createRoute, createRouter, type RouterHistory, redirect } from "@tanstack/react-router";
-import { installLayers } from "./components/history-layers";
+import { installLayers, layerStepped } from "./components/history-layers";
 import { installTrail } from "./components/history-trail";
 import { pageScrollerSelectors } from "./components/page-scroller";
 import { entityNav as defaultEntityNav, entityPages as defaultEntityPages } from "./entities/parts";
@@ -63,7 +63,7 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
     routeTree: rootRoute.addChildren([...pageRoutes, ...redirects]),
     history,
     defaultErrorComponent: PageError,
-    scrollRestoration: true,
+    scrollRestoration: (): boolean => !layerStepped(router),
     scrollToTopSelectors: ["window", ...pageScrollerSelectors],
   });
   installLayers(router);

@@ -49,7 +49,7 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, kinds = widg
       open={open}
       onOpenChange={onOpenChange}
       title={words.edit.addWidget}
-      description={full ? words.gallery.full(dashboardWidgetLimit) : words.gallery.description}
+      description={full ? words.gallery.full(dashboardWidgetLimit) : undefined}
       wide
       tall
       afterClose={afterClose}
@@ -95,21 +95,21 @@ function KindTile({ kind, taken, full, onAdd, onLeave }: KindTileProps) {
       aria-label={kind.words.title}
       aria-disabled={unavailable || undefined}
       aria-describedby={taken ? `${reasonId} ${descriptionId}` : descriptionId}
-      className="group flex min-w-0 flex-col gap-rows rounded-card border bg-background p-card text-start transition-colors hover:bg-row-hover aria-disabled:cursor-default aria-disabled:hover:bg-background"
+      className="flex min-w-0 flex-col gap-rows rounded-card border bg-background p-card text-start transition-colors hover:bg-row-hover aria-disabled:cursor-default aria-disabled:opacity-disabled aria-disabled:hover:bg-background"
       onClick={pick}
     >
       <span className="flex w-full min-w-0 items-center gap-icon-label">
-        <span aria-hidden className="grid size-gallery-icon shrink-0 place-items-center rounded-item bg-primary-tint text-primary-ink group-aria-disabled:opacity-disabled">
+        <span aria-hidden className="grid size-gallery-icon shrink-0 place-items-center rounded-item bg-primary-tint text-primary-ink">
           <Icon className="size-icon" />
         </span>
-        <span className="min-w-0 flex-1 truncate text-row-title group-aria-disabled:opacity-disabled">{kind.words.title}</span>
+        <span className="min-w-0 flex-1 truncate text-row-title">{kind.words.title}</span>
         {taken && (
           <span id={reasonId} className="inline-flex h-chip shrink-0 items-center rounded-chip bg-surface-2 px-chip-x text-chip text-muted-foreground">
             {words.gallery.onDashboard}
           </span>
         )}
       </span>
-      <span id={descriptionId} data-slot="gallery-kind-description" className="text-caption text-muted-foreground group-aria-disabled:opacity-disabled">
+      <span id={descriptionId} data-slot="gallery-kind-description" className="text-caption text-muted-foreground">
         {kind.words.description}
       </span>
     </button>

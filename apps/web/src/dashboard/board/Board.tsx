@@ -1,5 +1,5 @@
 import { copy, type Dashboard, type DrawnCard, type DrawnMain, drawnLayout } from "@nextrole/shared";
-import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useId, useMemo, useState } from "react";
 import type { ShownWidget } from "../kinds";
 import { cn } from "@/lib/utils";
 import { useMasonry } from "./use-masonry";
@@ -98,10 +98,15 @@ function Stacks({ main, ...drawn }: Drawn & { main: DrawnMain }) {
 }
 
 function Zone({ zone, edit, style, className, children }: { zone: "left" | "main" | "right"; edit: CardEdit | undefined; style?: CSSProperties; className: string; children: ReactNode }) {
+  const labelId = useId();
   return (
-    <div style={style} className={cn("flex flex-col gap-label", className)}>
-      {edit && <span className="text-field-label text-muted-foreground">{copy.dashboard.edit.zones[zone]}</span>}
+    <fieldset aria-labelledby={edit && labelId} style={style} className={cn("flex flex-col gap-label", className)}>
+      {edit && (
+        <span id={labelId} className="text-field-label text-muted-foreground">
+          {copy.dashboard.edit.zones[zone]}
+        </span>
+      )}
       {children}
-    </div>
+    </fieldset>
   );
 }

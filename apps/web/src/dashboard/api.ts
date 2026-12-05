@@ -39,27 +39,17 @@ export function useOptionsSave(id: string) {
     );
 }
 
-interface Saving {
-  dashboard: Dashboard;
-  removes: boolean;
-}
-
 export function useSaveDashboard() {
-  const queryClient = useQueryClient();
   const save = useUndoableMutation({
-    mutationFn: ({ dashboard }: Saving) => apiRequest<Written<Dashboard>>(dashboardPath, { method: "PUT", body: dashboard }),
-    toastLabel: ({ removes }) => (removes ? undefined : null),
+    mutationFn: (dashboard: Dashboard) => apiRequest<Written<Dashboard>>(dashboardPath, { method: "PUT", body: dashboard }),
     undoable: true,
     cache: putDashboard,
     refetch: [dashboardKey],
     errorToast: copy.dashboard.saveError,
   });
-  return (dashboard: Dashboard): Promise<boolean> => {
-    const kept = new Set(dashboard.widgets.map((widget) => widget.id));
-    const removes = queryClient.getQueryData<Dashboard>(dashboardKey)?.widgets.some((widget) => !kept.has(widget.id)) ?? false;
-    return save.mutateAsync({ dashboard, removes }).then(
+  return (dashboard: Dashboard): Promise<boolean> =>
+    save.mutateAsync(dashboard).then(
       () => true,
       () => false,
     );
-  };
 }

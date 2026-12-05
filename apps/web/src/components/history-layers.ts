@@ -1,5 +1,5 @@
 import { type AnyRouter, type RouterHistory, useRouter } from "@tanstack/react-router";
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useMemo, useReducer, useRef } from "react";
 import { useBelow } from "../hooks/use-below";
 
 declare module "@tanstack/history" {
@@ -10,6 +10,7 @@ declare module "@tanstack/history" {
 
 interface Layer {
   id: string;
+  openedAt: number;
   onBack: () => void;
 }
 
@@ -19,6 +20,7 @@ export const layersAt = (location: Location): string[] => location.state.layers 
 const sameLayers = (a: string[], b: string[]) => a.length === b.length && a.every((id, at) => id === b[at]);
 const session = Math.random().toString(36).slice(2, 8);
 let lastId = 0;
+let lastOpened = 0;
 
 class Layers {
   private readonly open: Layer[] = [];
@@ -28,6 +30,8 @@ class Layers {
   private queued = 0;
   private reconciling = false;
   private waitingForPop: (() => void)[] = [];
+  private restacking = false;
+  stepped = false;
 
   constructor(private readonly router: AnyRouter) {
     const history: RouterHistory = router.history;
@@ -49,10 +53,11 @@ class Layers {
     });
   }
 
-  add(onBack: () => void): string {
+  add(openedAt: number, onBack: () => void): string {
     lastId += 1;
     const id = `${session}-${lastId}`;
-    this.open.push({ id, onBack });
+    const above = this.open.findIndex((layer) => layer.openedAt > openedAt);
+    this.open.splice(above < 0 ? this.open.length : above, 0, { id, openedAt, onBack });
     this.schedule();
     return id;
   }
@@ -85,7 +90,10 @@ class Layers {
     const entries = layersAt(this.history.location);
     let kept = 0;
     while (kept < entries.length && entries[kept] === this.open[kept]?.id) kept += 1;
-    await this.unwind(entries.length - kept);
+    this.restacking = true;
+    await this.unwind(entries.length - kept).finally(() => {
+      this.restacking = false;
+    });
     for (const layer of this.open.slice(kept)) {
       const { location } = this.history;
       await this.router.navigate({
@@ -110,10 +118,11 @@ class Layers {
     this.seen = location;
     const now = layersAt(location);
     const had = layersAt(before);
+    this.stepped = !sameLayers(had, now);
     if (traversed && had.length > now.length && before.pathname === location.pathname && before.href !== location.href) {
       this.history.replace(before.href, location.state, { ignoreBlocker: true });
     }
-    for (const layer of [...this.open].reverse()) {
+    for (const layer of this.restacking ? [] : [...this.open].reverse()) {
       if (now.includes(layer.id) || !had.includes(layer.id)) continue;
       this.open.splice(this.open.indexOf(layer), 1);
       layer.onBack();
@@ -133,10 +142,14 @@ export function installLayers(router: AnyRouter): Layers {
   return layers;
 }
 
+export const layerStepped = (router: AnyRouter): boolean => installed.get(router)?.stepped ?? false;
+
 export function useBackCloses(depth: number, onBack: () => void) {
   const router = useRouter({ warn: false }) as AnyRouter | undefined;
   const phone = useBelow("md");
   const wanted = router && phone ? depth : 0;
+  const open = wanted > 0;
+  const openedAt = useMemo(() => (open ? ++lastOpened : 0), [open]);
   const ids = useRef<string[]>([]);
   const latest = useRef(onBack);
   latest.current = onBack;
@@ -147,7 +160,7 @@ export function useBackCloses(depth: number, onBack: () => void) {
     if (!router) return;
     const layers = installLayers(router);
     while (ids.current.length < wanted) {
-      const id = layers.add(() => {
+      const id = layers.add(openedAt, () => {
         ids.current = ids.current.filter((other) => other !== id);
         latest.current();
         notePop();
@@ -155,7 +168,7 @@ export function useBackCloses(depth: number, onBack: () => void) {
       ids.current.push(id);
     }
     while (ids.current.length > wanted) layers.remove(ids.current.pop() as string);
-  }, [router, wanted, pops]);
+  }, [router, wanted, pops, openedAt]);
 
   useEffect(() => {
     if (!router) return;

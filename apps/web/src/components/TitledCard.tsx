@@ -20,7 +20,7 @@ interface TitledCardProps {
 export function TitledCard({ title, icon: Icon, count, hint, control, heading, tint, flush = false, fill = false, children }: TitledCardProps) {
   const headingId = useId();
   const titleText = (
-    <CardTitle id={headingId} role="heading" aria-level={2} className={cn("min-w-0 truncate text-card-title", heading !== undefined && "sr-only")}>
+    <CardTitle id={headingId} role="heading" aria-level={2} title={title} className={cn("min-w-0 truncate text-card-title", heading !== undefined && "sr-only")}>
       {title}
     </CardTitle>
   );

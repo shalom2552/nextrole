@@ -496,6 +496,7 @@
     --stroke-icon: 1.75;
     --opacity-idle: 40%;
     --opacity-disabled: 50%;
+    --opacity-inert: 70%;
     --opacity-menu-icon: 75%;
     --spacing-option-name-min: 6rem;
     --spacing-option-add-y: 0.5rem;

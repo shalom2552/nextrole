@@ -68,7 +68,7 @@ export function Actions({ actions, className }: { actions: readonly BarAction[];
         isControl(action) ? (
           <Fragment key={action.key}>{action.control}</Fragment>
         ) : (
-          <ActionButton key={action.label} action={action} labeled={!narrow && action.primary === true} />
+          <ActionButton key={action.label} action={action} labeled={action.primary === true} />
         ),
       )}
       {inMenu.length > 0 && <MoreMenu actions={inMenu} />}

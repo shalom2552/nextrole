@@ -196,6 +196,7 @@ export const dashboard = {
     discard: "Discard Changes",
     save: "Save Changes",
     discarded: "Changes discarded",
+    resetDone: "Layout reset",
     width: "Width",
     widths: { 1: "One Column", 2: "Two Columns" },
     remove: "Remove",
@@ -209,7 +210,7 @@ export const dashboard = {
       title: "Layout",
       sides: { label: "Side Columns", none: "None", left: "Left", right: "Right", both: "Both" },
       columns: { label: "Main Columns", 1: "One", 2: "Two", 3: "Three" },
-      heights: { label: "Card Heights", even: "Even Rows", masonry: "Masonry", stacks: "Stacks" },
+      heights: { label: `${widget.title.one} Heights`, even: "Even Rows", masonry: "Masonry", stacks: "Stacks" },
     },
     band: {
       title: "Top Band",
@@ -220,13 +221,12 @@ export const dashboard = {
     narrow: (picked: number, shown: number, folded: boolean) => {
       const columns = `${capitalized(countWords[picked] ?? String(picked))} columns show as ${countWords[shown] ?? shown}`;
       if (!folded) return `${columns} at this width.`;
-      if (picked === shown) return "The right column shows in Main at this width.";
-      return `At this width the right column shows in Main, and ${columns.toLowerCase()}.`;
+      if (picked === shown) return "The Right Column shows in Main at this width.";
+      return `At this width the Right Column shows in Main, and ${columns.toLowerCase()}.`;
     },
   },
 
   gallery: {
-    description: `New ${widget.sentence.many} go in Main.`,
     onDashboard: `On ${place.title}`,
     full: (max: number) => `${full(max)} Remove one to add another.`,
   },
