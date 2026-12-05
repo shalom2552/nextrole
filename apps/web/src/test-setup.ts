@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { cleanup, configure } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach } from "vitest";
@@ -43,12 +44,22 @@ window.scrollTo = () => {};
 Element.prototype.scrollTo = () => {};
 
 Element.prototype.scrollIntoView = () => {};
+Range.prototype.getClientRects = () => document.createElement("div").getClientRects();
+Range.prototype.getBoundingClientRect = () => new DOMRect();
 Element.prototype.hasPointerCapture = () => false;
 Element.prototype.releasePointerCapture = () => {};
 Element.prototype.setPointerCapture = () => {};
 
-for (const [token, value] of Object.entries({ "--spacing-dashboard-track": "14.5rem", "--spacing-stage-tile": "7rem", "--spacing-swatch-cell": "2rem", "--container-dashboard-panel": "54rem" })) {
-  document.documentElement.style.setProperty(token, value);
+const appCss = readFileSync(`${import.meta.dirname}/index.css`, "utf8");
+
+function tokenIn(name: string): string {
+  const value = new RegExp(`${name}:\\s*([^;]+);`).exec(appCss)?.[1] ?? "";
+  const alias = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
+  return alias ? tokenIn(alias) : value;
+}
+
+for (const token of ["--spacing-dashboard-track", "--spacing-stage-tile", "--spacing-swatch-cell", "--container-dashboard-panel"]) {
+  document.documentElement.style.setProperty(token, tokenIn(token));
 }
 
 window.ResizeObserver = class {

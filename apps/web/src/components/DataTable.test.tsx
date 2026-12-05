@@ -273,26 +273,17 @@ test.each([
   expect(focus.mock.calls[onLink]).toEqual([{ preventScroll: true }]);
 });
 
-test.each([
-  ["within 2 s gets the focus", 1000, "/people/p9"],
-  ["after 2 s does not", 2000, null],
-])("Back to a list whose opened row shows %s", async (_, wait, focused) => {
-  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
-  try {
-    const router = renderTable({}, { Table: TableWithLateRow });
-    await screen.findByText("Admiral");
-    await act(() => router.navigate({ to: "/people/p9" }));
-    await act(async () => router.history.back());
-    await screen.findByText("Admiral");
+test("Back to a list whose opened row shows late focuses that row when it is drawn", async () => {
+  const router = renderTable({}, { Table: TableWithLateRow });
+  await screen.findByText("Admiral");
+  await act(() => router.navigate({ to: "/people/p9" }));
+  await act(async () => router.history.back());
+  await screen.findByText("Admiral");
 
-    act(() => vi.advanceTimersByTime(wait));
-    await act(async () => showHedy());
+  await act(async () => showHedy());
 
-    await screen.findByText("Hedy");
-    expect(document.activeElement?.getAttribute("href") ?? null).toBe(focused);
-  } finally {
-    vi.useRealTimers();
-  }
+  await screen.findByText("Hedy");
+  expect(document.activeElement?.getAttribute("href")).toBe("/people/p9");
 });
 
 test("Back leaves alone a focus the user gave before the opened row showed", async () => {

@@ -14,7 +14,6 @@ import {
   type RefObject,
   type UIEvent,
   useCallback,
-  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -88,17 +87,25 @@ const oneLineClipped = cn(oneLine, "truncate");
 
 const shrinkBeforeScroll = 0.95;
 
-function useFits(table: RefObject<HTMLTableElement | null>, widths: number) {
+function useMeasuredBox(table: RefObject<HTMLTableElement | null>, widths: number, measure: (box: HTMLElement | null) => void) {
   const [fits, setFits] = useState(false);
   useLayoutEffect(() => {
-    const box = table.current?.parentElement;
-    if (!box) return;
-    const update = () => setFits(box.clientWidth >= widths * shrinkBeforeScroll);
+    const content = table.current;
+    const box = content?.parentElement;
+    if (!content || !box) return;
+    const update = () => {
+      setFits(box.clientWidth >= widths * shrinkBeforeScroll);
+      measure(box);
+    };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(box);
-    return () => observer.disconnect();
-  }, [table, widths]);
+    observer.observe(content);
+    return () => {
+      observer.disconnect();
+      measure(null);
+    };
+  }, [table, widths, measure]);
   return fits;
 }
 
@@ -215,34 +222,24 @@ export function DataTable<Row extends RowData>({
   const [more, setMore] = useState("");
   const drawn = useMemo(() => groups.data?.filter((group) => group.rows.length > 0) ?? [], [groups.data]);
   const frame = useRef<HTMLDivElement>(null);
-  const measure = useCallback(() => {
-    const box = frame.current?.querySelector<HTMLElement>("[data-slot=table-container]");
-    if (box) {
-      frame.current?.style.setProperty("--table-gutter-x", `${box.offsetWidth - box.clientWidth}px`);
-      frame.current?.style.setProperty("--table-gutter-y", `${box.offsetHeight - box.clientHeight}px`);
-    }
+  const measure = useCallback((box: HTMLElement | null) => {
+    frame.current?.style.setProperty("--table-gutter-x", box ? `${box.offsetWidth - box.clientWidth}px` : null);
+    frame.current?.style.setProperty("--table-gutter-y", box ? `${box.offsetHeight - box.clientHeight}px` : null);
     setMore(box ? scrollEdges(box) : "");
   }, []);
-  useLayoutEffect(measure);
-  useEffect(() => {
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [measure]);
   const scrolled = (event: UIEvent<HTMLElement>) => {
-    if ((event.target as HTMLElement).dataset.slot === "table-container") measure();
+    const target = event.target as HTMLElement;
+    if (target.dataset.slot === "table-container") measure(target);
   };
-  const root = useRef<HTMLDivElement>(null);
-  useFocusOpenedRow(root);
 
   return (
-    <div ref={root} className="flex flex-col md:min-h-0 md:flex-1">
+    <div className="flex flex-col md:min-h-0 md:flex-1">
       <div
         ref={frame}
         data-slot="table-frame"
         data-more={more || undefined}
         onScrollCapture={scrolled}
         className="relative md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head"
-        {...(stacked ? selection?.room : undefined)}
       >
         <Loaded
           query={groups}
@@ -251,7 +248,7 @@ export function DataTable<Row extends RowData>({
             stacked || columns.length === 0 ? (
               <StackedLoading boxed={selection !== undefined} />
             ) : (
-              <TableRows groups={[]} primary={primary} columns={columns} rowId={rowId} rowLink={rowLink} groupedBy={null} sort={sort} onSort={onSort} selection={selection} loading />
+              <TableRows groups={[]} primary={primary} columns={columns} rowId={rowId} rowLink={rowLink} groupedBy={null} sort={sort} onSort={onSort} selection={selection} measure={measure} loading />
             )
           }
         >
@@ -261,7 +258,7 @@ export function DataTable<Row extends RowData>({
             if (stacked) return none ? empty : <StackedRows {...rowsProps} days={days} />;
             return (
               <>
-                <TableRows {...rowsProps} sort={sort} onSort={onSort} />
+                <TableRows {...rowsProps} sort={sort} onSort={onSort} measure={measure} />
                 {none && empty}
               </>
             );
@@ -272,31 +269,15 @@ export function DataTable<Row extends RowData>({
   );
 }
 
-const openedRowWait = 2000;
-
-function useFocusOpenedRow(root: RefObject<HTMLElement | null>) {
-  const from = useReturnedFrom();
-  useEffect(() => {
-    const box = root.current;
-    if (!from || !box) return;
-    const place = () => {
-      if (!focusLost(document.activeElement)) return true;
-      const link = [...box.querySelectorAll<HTMLElement>("[data-kind=row] a[href]")].find((anchor) => anchor.getAttribute("href") === from);
-      link?.focus({ preventScroll: true });
-      return link !== undefined;
-    };
-    if (place()) return;
-    const observer = new MutationObserver(() => {
-      if (place()) stop();
-    });
-    const timer = setTimeout(() => stop(), openedRowWait);
-    function stop() {
-      observer.disconnect();
-      clearTimeout(timer);
-    }
-    observer.observe(box, { childList: true, subtree: true });
-    return stop;
-  }, [from, root]);
+function RowLink({ to, ...props }: { to: string; title?: string; className: string; children: ReactNode }) {
+  const returned = useReturnedFrom() === to;
+  const focusIfReturned = useCallback(
+    (link: HTMLAnchorElement | null) => {
+      if (link && returned && focusLost(document.activeElement)) link.focus({ preventScroll: true });
+    },
+    [returned],
+  );
+  return <Link ref={focusIfReturned} to={to} {...props} />;
 }
 
 function useOpenRow<Row>(rowLink: (row: Row) => string) {
@@ -342,6 +323,7 @@ const pinned = "sticky left-0 z-1";
 interface TableRowsProps<Row> extends RowsProps<Row> {
   sort: ListSort | undefined;
   onSort: ((column: string) => void) | undefined;
+  measure: (box: HTMLElement | null) => void;
   loading?: boolean;
 }
 
@@ -379,7 +361,7 @@ function nameIfCut({ currentTarget: box }: PointerEvent<HTMLElement>) {
   else box.removeAttribute("title");
 }
 
-function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, rowLink, sort, onSort, groupedBy, selection, bar, windowed = true, loading = false }: TableRowsProps<Row>) {
+function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, rowLink, sort, onSort, groupedBy, selection, bar, windowed = true, measure, loading = false }: TableRowsProps<Row>) {
   const columns = useMemo(() => all.filter((column) => column.id !== groupedBy || column === primary), [all, groupedBy, primary]);
   const definitions = useMemo<ColumnDef<typeof features, Row>[]>(
     () =>
@@ -388,9 +370,9 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
         header: column.header,
         cell: ({ row }) =>
           column === primary ? (
-            <Link to={rowLink(row.original)} title={titleOf(column.cell(row.original))} className="block min-w-0 truncate text-row-title leading-(--spacing-line)">
+            <RowLink to={rowLink(row.original)} title={titleOf(column.cell(row.original))} className="block min-w-0 truncate text-row-title leading-(--spacing-line)">
               {column.cell(row.original)}
-            </Link>
+            </RowLink>
           ) : (
             column.cell(row.original)
           ),
@@ -409,7 +391,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   const boxShare = useBoxShare(tableRef, selection !== undefined);
   const widthOf = (column: DataTableColumn<Row>) => column.minWidth + (column === primary ? boxShare : 0);
   const widths = columns.reduce((sum, column) => sum + widthOf(column), 0);
-  const fits = useFits(tableRef, widths);
+  const fits = useMeasuredBox(tableRef, widths, measure);
   const id = useId();
   const isTitle = (columnId: string) => columnId === primary?.id;
   const boxed = (columnId: string) => selection !== undefined && isTitle(columnId);
@@ -434,7 +416,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   );
 
   return (
-    <Table ref={tableRef} container={selection?.room} className="table-fixed [overflow-anchor:none]" style={{ minWidth: fits ? undefined : widths }} aria-rowcount={items.length + 1} onFocus={onFocus}>
+    <Table ref={tableRef} className="table-fixed [overflow-anchor:none]" style={{ minWidth: fits ? undefined : widths }} aria-rowcount={items.length + 1} onFocus={onFocus}>
       <colgroup>
         {columns.map((column) => (
           <col key={column.id} style={{ width: `${(widthOf(column) / widths) * 100}%` }} />
@@ -656,9 +638,9 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
         </div>
       )}
       <div data-slot="stacked-name" className="flex min-w-0 shrink-0 grow basis-stacked-name flex-col">
-        <Link to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
+        <RowLink to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
           {primary?.cell(row)}
-        </Link>
+        </RowLink>
         {subtitle && (
           <div data-slot="stacked-subtitle" data-none={subtitle.none} className={cn("text-caption text-muted-foreground", stackedLine)}>
             {subtitle.cell(row, true)}

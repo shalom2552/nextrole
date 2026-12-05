@@ -84,15 +84,15 @@ test("a tile says how many need you, by the Waiting rule, only when some do, and
   expect(words.needYou(1)).toBe("1 needs you");
 });
 
-test("a long Stage name wraps to two lines, then cuts, with the full name one step away", async () => {
+test("a Stage name uses the shared tile name: wraps at spaces, cuts a long word, full name one step away", async () => {
   open(all, messages);
 
   const [appliedTile] = (await tiles()) as HTMLElement[];
-  const name = appliedTile?.querySelector("[data-slot=stage-tile-title]");
+  const name = appliedTile?.querySelector("[data-slot=tile-name]");
   expect(name?.textContent).toBe("Applied");
   expect(name?.getAttribute("title")).toBe("Applied");
   expect(name?.className).toContain("line-clamp-2");
-  expect(name?.className).not.toContain("truncate");
+  expect(name?.className).not.toContain("wrap-break-word");
 });
 
 test("the tiles split into rows one tile apart that fill the Widget, by its width", async () => {

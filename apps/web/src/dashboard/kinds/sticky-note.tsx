@@ -1,7 +1,7 @@
 import { copy, type EntityRecord, type FieldDefinition, isArchived, noteType, readNoteColor, type RichTextDoc, titleFieldOf, uuidOrNull } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { StickyNoteIcon } from "lucide-react";
-import { type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type RefObject, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, type RefObject, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isGone } from "../../api/query-client";
@@ -119,13 +119,6 @@ function NoteLoading() {
 function NoteText({ record, label }: { record: EntityRecord; label: string }) {
   const save = useSaveEntityField(noteType, record.id);
   const text = useRef<RichTextEditorHandle>(null);
-  const [held, setHeld] = useState<number | null>(null);
-  const hold = (event: FocusEvent<HTMLDivElement>) => {
-    if (held === null) setHeld(event.currentTarget.querySelector<HTMLElement>("[data-capped]")?.getBoundingClientRect().height ?? null);
-  };
-  const release = (event: FocusEvent<HTMLDivElement>) => {
-    if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setHeld(null);
-  };
   return (
     <InlineField
       value={(record.values[bodyField.key] as RichTextDoc | null) ?? null}
@@ -137,16 +130,12 @@ function NoteText({ record, label }: { record: EntityRecord; label: string }) {
       onSave={(next) => save(bodyField, next)}
     >
       {(control) => (
-        // biome-ignore lint/a11y/noStaticElementInteractions: it hears Escape from the note's text box, and a press on its blank part moves focus into that box, which keys already reach; focus inside holds its height.
+        // biome-ignore lint/a11y/noStaticElementInteractions: it hears Escape from the note's text box, and a press on its blank part moves focus into that box, which keys already reach.
         <div
           data-slot="sticky-note"
-          data-held={held === null ? undefined : ""}
-          style={held === null ? undefined : ({ "--note-held": `${held}px` } as CSSProperties)}
           className="flex flex-1 cursor-text flex-col"
           onKeyDown={leaveOnEscape}
           onMouseDown={(event) => focusFromBlank(event, text)}
-          onFocus={hold}
-          onBlur={release}
         >
           <RichTextEditor
             ref={text}

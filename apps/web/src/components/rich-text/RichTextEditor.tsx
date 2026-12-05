@@ -130,5 +130,14 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
 function CappedContent({ editor }: { editor: Editor }) {
   const box = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(box, "y");
+  useEffect(() => {
+    const showCaret = () => {
+      if (editor.isFocused) editor.commands.scrollIntoView();
+    };
+    editor.on("selectionUpdate", showCaret);
+    return () => {
+      editor.off("selectionUpdate", showCaret);
+    };
+  }, [editor]);
   return <EditorContent editor={editor} innerRef={box} data-capped="" data-more={more || undefined} onScroll={measure} className={cn("edge-fade-y", richTextSize)} />;
 }

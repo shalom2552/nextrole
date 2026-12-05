@@ -7,7 +7,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
-import { Tiles } from "../components/Tiles";
+import { TileName, Tiles } from "../components/Tiles";
 import { useToday } from "../hooks/use-today";
 import { type DataWipe, useDataSummary, useDataWipe, useDownloadExport } from "./api";
 
@@ -73,7 +73,7 @@ function DataGroups({ summary }: { summary: DataSummary }) {
         <Tiles equal items={tiles}>
           {({ key, label, count }, span) => (
             <li key={key} style={span} className="col-span-(--tile-span) flex min-w-0 flex-col gap-label p-card shadow-tile-rule">
-              <span className="truncate text-field-label text-muted-foreground">{label}</span>
+              <TileName name={label ?? ""} className="text-field-label text-muted-foreground" />
               <span className="text-tile-count">{count.toLocaleString()}</span>
             </li>
           )}

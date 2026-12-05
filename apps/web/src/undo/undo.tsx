@@ -3,7 +3,7 @@ import { type MutationKey, type QueryClient, type QueryKey, useMutation, useQuer
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useBulkBarShown, useSheetOpen } from "@/components/open-sheets";
+import { useBottomBarShown, useSheetOpen } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { isTextEntry } from "@/lib/key-target";
@@ -331,7 +331,7 @@ const toastOverBarOffset = { ...toastOffset, bottom: "var(--spacing-toast-over-b
 
 export function UndoProvider({ children }: { children: ReactNode }) {
   const sheetOpen = useSheetOpen();
-  const offset = useBulkBarShown() ? toastOverBarOffset : toastOffset;
+  const offset = useBottomBarShown() ? toastOverBarOffset : toastOffset;
   return (
     <>
       {children}

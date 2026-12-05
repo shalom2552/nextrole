@@ -20,7 +20,6 @@ export interface RowPicking<Row> {
 
 export interface RowSelection<Row> extends Selection {
   picking: RowPicking<Row>;
-  room: { "data-bar-room"?: "" };
 }
 
 const none: ReadonlySet<string> = new Set();
@@ -74,14 +73,8 @@ export function useRowSelection<Row>(shown: readonly string[] | undefined, view:
     }),
     [name, phone, toggle],
   );
-  const [roomIn, setRoomIn] = useState<{ view: string | null } | null>(null);
-  if (all !== false && roomIn?.view !== view) setRoomIn({ view });
-  const room = roomIn?.view === view ? withRoom : noRoom;
-  return useMemo(() => ({ ids, has, toggle, all, setAll, clear, picking, room }), [ids, has, toggle, all, setAll, clear, picking, room]);
+  return useMemo(() => ({ ids, has, toggle, all, setAll, clear, picking }), [ids, has, toggle, all, setAll, clear, picking]);
 }
-
-const withRoom = { "data-bar-room": "" } as const;
-const noRoom = {};
 
 type SelectBoxKind = "all" | "row" | "bar";
 

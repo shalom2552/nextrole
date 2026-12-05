@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { SharedValue } from "@/lib/shared-value";
 
 const sheets = new SharedValue(0);
-const bulkBars = new SharedValue(0);
+const bottomBars = new SharedValue(0);
 
 function useMarkShown(of: SharedValue<number>, shown: boolean) {
   useEffect(() => {
@@ -22,10 +22,10 @@ export function useSheetOpen(): boolean {
   return useAnyShown(sheets);
 }
 
-export function useMarkBulkBarShown(shown: boolean) {
-  useMarkShown(bulkBars, shown);
+export function useMarkBottomBarShown() {
+  useMarkShown(bottomBars, true);
 }
 
-export function useBulkBarShown(): boolean {
-  return useAnyShown(bulkBars);
+export function useBottomBarShown(): boolean {
+  return useAnyShown(bottomBars);
 }

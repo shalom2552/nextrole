@@ -83,11 +83,10 @@ interface RowsBodyProps {
   data: ReturnType<typeof useRowsData>;
   records: readonly EntityRecord[] | undefined;
   none: { title: string; description: string };
-  room: RowSelection<EntityRecord>["room"];
   renderRow: (record: EntityRecord, place: RowPlace, identify: Identify) => ReactNode;
 }
 
-function RowsBody({ type, data, records, none, room, renderRow }: RowsBodyProps) {
+function RowsBody({ type, data, records, none, renderRow }: RowsBodyProps) {
   const { identify } = data;
   const items = useMemo(() => (records ?? []).map((record): TimelineItem => ({ kind: "row", record })), [records]);
   if (data.failure) return <LoadError title={copy.common.loadError(type.labels.title.many)} error={data.failure} onRetry={() => void data.retry()} />;
@@ -100,7 +99,7 @@ function RowsBody({ type, data, records, none, room, renderRow }: RowsBodyProps)
   }
   if (records.length === 0) return <EmptyState icon={ArchiveIcon} {...none} />;
   return (
-    <div {...room} className="px-edge pb-edge">
+    <div className="px-edge pb-edge">
       <OptionSources value={data.source}>
         <RowsCard>
           <TimelineRows items={items} rowShape={rowShape} renderRow={(record, place) => renderRow(record, place, identify)} />
@@ -137,7 +136,6 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
         data={data}
         records={records}
         none={{ title: words.none(type.labels), description: words.noneBody(type.labels) }}
-        room={selection.room}
         renderRow={(record, place, identify) => (
           <ArchivedRow
             key={record.id}

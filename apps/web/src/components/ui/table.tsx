@@ -1,10 +1,9 @@
 import * as React from "react"
 import { cn } from "cn"
 
-function Table({ className, container, ...props }: React.ComponentProps<"table"> & { container?: Record<`data-${string}`, string> }) {
+function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div
-      {...container}
       data-slot="table-container"
       className="relative w-full overflow-x-auto"
     >

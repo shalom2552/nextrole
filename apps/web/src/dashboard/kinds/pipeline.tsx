@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { bothLoaded } from "../../api/query-client";
 import { useStageCounts } from "../../applications/stage-counts-api";
 import { Loaded } from "../../components/LoadError";
-import { Tiles } from "../../components/Tiles";
+import { TileName, Tiles } from "../../components/Tiles";
 import { listPath } from "../../entities/paths";
 import { useOptionList } from "../../option-lists/api";
 import { useOptionHex } from "../../option-lists/colors";
@@ -37,9 +37,7 @@ function StageTiles({ stages, counts }: { stages: readonly Option[]; counts: Sta
                 <span className="flex h-lh shrink-0 items-center">
                   <ColorDot hex={hexOf(stage.color)} className="size-option-dot" />
                 </span>
-                <span data-slot="stage-tile-title" className="line-clamp-2 wrap-break-word" title={stage.name}>
-                  {stage.name}
-                </span>
+                <TileName name={stage.name} />
               </span>
               <span className="text-tile-count">{applications}</span>
               <span className="min-h-lh text-caption text-muted-foreground">{needing > 0 && words.needYou(needing)}</span>

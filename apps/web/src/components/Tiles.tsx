@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { type CSSProperties, type ReactNode, useLayoutEffect, useState } from "react";
 import { tokenWidth } from "../hooks/use-main-reaches";
 import { equalGrid, tileGrid, tilesAcross } from "./tile-rows";
@@ -35,5 +36,13 @@ export function Tiles<Item>({ items, equal = false, children }: TilesProps<Item>
     <ul ref={list} style={{ "--tile-columns": `repeat(${columns},minmax(0,1fr))` } as CSSProperties} className="grid auto-rows-fr grid-cols-(--tile-columns) gap-hairline">
       {items.map((item, index) => children(item, { "--tile-span": spans[index] } as CSSProperties))}
     </ul>
+  );
+}
+
+export function TileName({ name, className }: { name: string; className?: string }) {
+  return (
+    <span data-slot="tile-name" title={name} className={cn("line-clamp-2 min-w-0 text-ellipsis", className)}>
+      {name}
+    </span>
   );
 }
