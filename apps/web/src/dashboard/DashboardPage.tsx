@@ -19,6 +19,7 @@ import { useMainReaches } from "../hooks/use-main-reaches";
 import { useNoteTitles } from "../notes/api";
 import { useViewNames } from "../views/api";
 import { useDashboard } from "./api";
+import { TopBand } from "./band/TopBand";
 import { Board } from "./board/Board";
 import { type CardFocus, useCardFocus } from "./board/card-focus";
 import type { CardEdit } from "./board/WidgetCard";
@@ -110,6 +111,7 @@ export function DashboardPage() {
                   onSave={done}
                 />
               )}
+              <TopBand band={shown.band} editing={editing} />
               <DashboardWidgets
                 dashboard={shown}
                 fit={fit}

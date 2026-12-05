@@ -184,6 +184,15 @@ export const dashboard = {
 
   more: (shown: number, total: number) => `Showing ${shown} of ${total}.`,
 
+  band: {
+    label: "Today",
+    greeting: (part: string, name: string | undefined) => (name ? `Good ${part}, ${name}` : `Good ${part}`),
+    due: (n: string) => `${n} due`,
+    waiting: (n: number) => `${n} waiting on you`,
+    nothingDue: "Nothing due",
+    numbers: { due: "Due", waitingOnMe: terms.waitingOnMe.title, active: `Active ${application.title.many}`, quiet: quietThreads },
+  },
+
   empty: { title: `No ${widget.title.many}`, description: `${capitalized(widget.sentence.many)} you add show here.` },
 
   loadError: common.loadError(place.title),
@@ -215,8 +224,8 @@ export const dashboard = {
     band: {
       title: "Top Band",
       show: { label: "Show", hidden: "Hidden", greeting: "Greeting", numbers: "Numbers", buttons: "Buttons" },
-      look: { label: "Look", card: "In a Card", page: "On Page" },
-      buttons: { label: "Buttons", 1: "One", 2: "Two", 3: "Three" },
+      look: { label: "Look", card: "Framed", page: "On Page" },
+      buttons: { label: "Button Count", 1: "One", 2: "Two", 3: "Three" },
     },
     narrow: (picked: number, shown: number, folded: boolean) => {
       const columns = `${capitalized(countWords[picked] ?? String(picked))} columns show as ${countWords[shown] ?? shown}`;
@@ -269,7 +278,7 @@ export const dashboard = {
         heights: "Card heights",
         show: "Top band show",
         look: "Top band look",
-        buttons: "Top band buttons",
+        buttons: "Top band button count",
         width: "Width",
         home: "Home",
         stack: "Stack",
