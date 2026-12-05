@@ -38,7 +38,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
       <ResponsiveDialog open={moreOpen} onOpenChange={setMoreOpen} title={copy.app.nav.moreTitle}>
         <div className="flex min-h-0 flex-col gap-more-y overflow-y-auto overscroll-contain px-more-x py-more-y">
           {more.map((items, index) => (
-            <MoreSection key={items[0].path} items={items} divided={index > 0} pathname={pathname} current={currentInSheet} onClick={close} />
+            <MoreSection key={items[0]?.path} items={items} divided={index > 0} pathname={pathname} current={currentInSheet} onClick={close} />
           ))}
         </div>
       </ResponsiveDialog>
