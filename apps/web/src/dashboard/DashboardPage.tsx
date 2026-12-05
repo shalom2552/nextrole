@@ -14,7 +14,6 @@ import { EmptyState } from "../components/EmptyState";
 import { useBackCloses } from "../components/history-layers";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { Page } from "../components/Page";
-import { dashboardScrollerProps } from "../components/page-scroller";
 import { useTilesAcross } from "../components/Tiles";
 import { useMainReaches } from "../hooks/use-main-reaches";
 import { useNoteTitles } from "../notes/api";
@@ -75,8 +74,8 @@ export function DashboardPage() {
       : [editing ? { id: toggleId, label: words.edit.done, icon: CheckIcon, primary: true, onClick: done } : { id: toggleId, label: words.edit.editDashboard, icon: PencilIcon, onClick: edit }];
 
   return (
-    <Page title={copy.app.nav.dashboard} layout="collection" actions={actions}>
-      <div ref={boardRef} {...dashboardScrollerProps} className="flex flex-col gap-card p-edge outline-none md:min-h-0 md:flex-1 md:overflow-y-auto">
+    <Page title={copy.app.nav.dashboard} layout="dashboard" actions={actions}>
+      <div ref={boardRef} className="flex flex-col gap-card p-edge md:flex-1">
         <Loaded query={query} title={words.loadError} loading={dashboardLoading}>
           {(saved) => {
             const shown = draft.draft ?? saved;

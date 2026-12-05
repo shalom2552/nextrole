@@ -99,6 +99,7 @@ export const spacingTokens = [
   "collection",
   "panel-margin",
   "side-panel",
+  "dashboard-panel",
   "segment",
   "segment-choice",
   "segment-x",

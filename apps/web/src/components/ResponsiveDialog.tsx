@@ -348,7 +348,7 @@ export function ResponsiveDialog({
             inert={!open}
             aria-labelledby={titleId}
             aria-describedby={describedBy}
-            className="flex min-h-0 flex-1 flex-col"
+            className="flex min-h-0 w-side-panel flex-1 flex-col"
             onAnimationEnd={(event) => {
               if (!open && event.target === event.currentTarget) setDocked(false);
             }}

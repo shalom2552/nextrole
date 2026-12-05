@@ -252,6 +252,7 @@
     --spacing-panel-y: 1.5rem;
     --spacing-panel: 47.5rem;
     --spacing-side-panel: 24rem;
+    --spacing-dashboard-panel: 21rem;
     --spacing-picture: 2.75rem;
     --spacing-picture-tiles: 0.375rem;
     --spacing-picture-tile-x: 0.25rem;
@@ -329,7 +330,7 @@
     --container-note-three: 60rem;
     --container-widget-table: 30rem;
     --container-widget-rows: 30rem;
-    --container-dashboard-panel: 60rem;
+    --container-dashboard-panel: 54rem;
     --spacing-record-main: 56rem;
     --spacing-record-panel: 18rem;
     --spacing-record-panel-x: 1.125rem;

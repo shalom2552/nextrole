@@ -34,7 +34,7 @@ export function EditPanel(props: EditPanelProps) {
 function PanelAside(props: EditPanelProps) {
   const titleId = useId();
   return (
-    <aside data-slot="dashboard-panel" aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
+    <aside data-slot="dashboard-panel" aria-labelledby={titleId} className="flex min-h-0 w-dashboard-panel flex-1 flex-col">
       <h2 id={titleId} className="shrink-0 px-dialog-x pt-dialog-y text-dialog-title">
         {words.editDashboard}
       </h2>

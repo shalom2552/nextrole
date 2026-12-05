@@ -12,14 +12,14 @@ import { IconButton } from "./IconButton";
 import { useBelow } from "../hooks/use-below";
 import { PageNav, type PageNavProps } from "./PageNav";
 import { SegmentedNav } from "./SegmentedNav";
-import { configScrollerProps, recordMainScrollerProps, recordPanelScrollerProps } from "./page-scroller";
+import { configScrollerProps, dashboardScrollerProps, recordMainScrollerProps, recordPanelScrollerProps } from "./page-scroller";
 import { sectionAnchor } from "./section-anchor";
 import { useSavingToLeave } from "./UnsavedChangesGuard";
 
 export type SectionsNav = Omit<PageNavProps, "className">;
 
 type PageLayout =
-  | { layout: "collection"; nav?: never; panel?: never; banner?: never }
+  | { layout: "collection" | "dashboard"; nav?: never; panel?: never; banner?: never }
   | { layout: "record"; nav?: never; panel?: ReactNode; banner?: ReactNode }
   | { layout: "config"; nav: SectionsNav; panel?: never; banner?: never };
 
@@ -83,6 +83,12 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
         <ConfigPage nav={layout.nav}>{children}</ConfigPage>
       ) : layout.layout === "record" ? (
         <RecordColumns panel={layout.panel}>{children}</RecordColumns>
+      ) : layout.layout === "dashboard" ? (
+        <WithSidePanel>
+          <div {...dashboardScrollerProps} className="flex min-w-0 flex-1 flex-col outline-none md:overflow-y-auto">
+            <div className={cn(collection, "flex-1")}>{children}</div>
+          </div>
+        </WithSidePanel>
       ) : (
         <WithSidePanel>
           <div className={collection}>{children}</div>
@@ -128,7 +134,7 @@ function WithSidePanel({ slot, children }: { slot?: string; children: ReactNode 
   return (
     <div data-slot={slot} className="flex w-full flex-1 md:min-h-0">
       <SidePanelContext.Provider value={panel}>{children}</SidePanelContext.Provider>
-      <div ref={setPanel} data-slot="side-panel-slot" className="flex w-side-panel shrink-0 flex-col border-l empty:hidden" />
+      <div ref={setPanel} data-slot="side-panel-slot" className="flex shrink-0 flex-col border-l empty:hidden" />
     </div>
   );
 }
