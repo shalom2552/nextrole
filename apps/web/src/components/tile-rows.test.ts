@@ -12,7 +12,6 @@ test("as many tiles go across as fit at their least width, at least one", () => 
   expect(tilesAcross(296, tile, gap)).toBe(2);
   expect(tilesAcross(208, tile, gap)).toBe(1);
   expect(tilesAcross(0, tile, gap)).toBe(1);
-  expect(tilesAcross(640, Number.NaN, gap)).toBe(1);
 });
 
 test("six Stages come out six, three or two across, never four then two or five then one", () => {

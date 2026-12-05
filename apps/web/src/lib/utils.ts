@@ -138,7 +138,7 @@ export const spacingTokens = [
   "group-dot",
   "kanban-column",
   "widget-column",
-  "dashboard-side",
+  "dashboard-track",
   "masonry-unit",
   "widget-peek",
   "kanban-head",

@@ -1,7 +1,7 @@
-import { type Dashboard, type DrawnCard, type DrawnMain, drawnLayout, sideCount } from "@nextrole/shared";
+import { type Dashboard, type DrawnCard, type DrawnMain, drawnLayout } from "@nextrole/shared";
 import { type CSSProperties, useMemo, useState } from "react";
+import { useTilesAcross } from "../../components/Tiles";
 import type { ShownWidget } from "../kinds";
-import { useBoardFit } from "./use-board-fit";
 import { useMasonry } from "./use-masonry";
 import { WidgetCard } from "./WidgetCard";
 
@@ -13,7 +13,7 @@ interface BoardProps {
 }
 
 export function Board({ dashboard, shown }: BoardProps) {
-  const [board, fit] = useBoardFit(sideCount(dashboard.sides));
+  const [board, fit] = useTilesAcross("--spacing-dashboard-track", "main");
   const layout = useMemo(() => drawnLayout(dashboard, fit), [dashboard, fit]);
   return (
     <div ref={board} data-slot="dashboard-board" className="flex min-w-0 items-start gap-card p-edge">
@@ -41,7 +41,7 @@ function Cards({ cards, shown }: { cards: readonly DrawnCard[]; shown: Shown }) 
 
 function Side({ zone, cards, shown }: { zone: "left" | "right"; cards: readonly DrawnCard[]; shown: Shown }) {
   return (
-    <div data-slot="dashboard-zone" data-zone={zone} className="flex w-dashboard-side shrink-0 flex-col gap-card">
+    <div data-slot="dashboard-zone" data-zone={zone} className="flex w-dashboard-track shrink-0 flex-col gap-card">
       <Cards cards={cards} shown={shown} />
     </div>
   );

@@ -1,6 +1,5 @@
 export function tilesAcross(width: number, tile: number, gap: number): number {
-  const fit = Math.floor((width + gap) / (tile + gap));
-  return Number.isNaN(fit) ? 1 : Math.max(fit, 1);
+  return Math.max(Math.floor((width + gap) / (tile + gap)), 1);
 }
 
 export function tileRows(count: number, across: number): number[] {

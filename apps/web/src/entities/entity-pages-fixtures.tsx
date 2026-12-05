@@ -64,7 +64,8 @@ export function panelBeside() {
 }
 
 export function resetPanelBeside() {
-  document.documentElement.removeAttribute("style");
+  document.documentElement.style.removeProperty("--container-record-panel-beside");
+  document.documentElement.style.removeProperty("font-size");
   Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
 }
 

@@ -101,9 +101,6 @@ test("a both-sides layout draws left, main and right zones, and a narrow board d
   const placed = (n: number, kind: string, home: Widget["home"]) => ({ ...widget(n, kind), home });
   const both = { ...holding([placed(1, "quiet", "right"), placed(2, "waitingOnMe", "main"), placed(3, "reminders", "left"), placed(4, "followUpsDue", "main")]), sides: "both" as const };
   const { kinds } = words;
-  const root = document.documentElement.style;
-  root.setProperty("--spacing-widget-column", "16rem");
-  root.setProperty("--spacing-dashboard-side", "16rem");
   const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
   serve(both);
   const { unmount } = render(<App />);
@@ -117,12 +114,10 @@ test("a both-sides layout draws left, main and right zones, and a narrow board d
   expect(column()).toBeNull();
   unmount();
 
-  width.mockReturnValue(600);
+  width.mockReturnValue(400);
   serve(both);
   await openDashboard();
   await screen.findByRole("region", { name: kinds.followUpsDue.title });
   expect(document.querySelector("[data-slot=dashboard-zone]")).toBeNull();
   expect(cells().map((cell) => within(cell).getByRole("heading").textContent)).toEqual([kinds.reminders.title, waitingOnMe.title, kinds.followUpsDue.title, quiet.title]);
-  root.removeProperty("--spacing-widget-column");
-  root.removeProperty("--spacing-dashboard-side");
 });

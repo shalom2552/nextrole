@@ -2,17 +2,22 @@ import { type CSSProperties, type ReactNode, useLayoutEffect, useState } from "r
 import { tokenWidth } from "../hooks/use-main-reaches";
 import { equalGrid, tileGrid, tilesAcross } from "./tile-rows";
 
-export function useTilesAcross(token: string): [(element: HTMLElement | null) => void, number] {
+export function useTilesAcross(token: string, observe: "self" | "main" = "self"): [(element: HTMLElement | null) => void, number] {
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [across, setAcross] = useState(1);
   useLayoutEffect(() => {
-    if (!element) return;
-    const update = () => setAcross(tilesAcross(element.clientWidth, tokenWidth(token), Number.parseFloat(getComputedStyle(element).columnGap) || 0));
+    const observed = observe === "main" ? element?.closest("main") : element;
+    if (!element || !observed) return;
+    const update = () => {
+      const style = getComputedStyle(element);
+      const width = element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+      setAcross(tilesAcross(width, tokenWidth(token), Number.parseFloat(style.columnGap) || 0));
+    };
     update();
     const observer = new ResizeObserver(update);
-    observer.observe(element);
+    observer.observe(observed);
     return () => observer.disconnect();
-  }, [element, token]);
+  }, [element, token, observe]);
   return [setElement, across];
 }
 

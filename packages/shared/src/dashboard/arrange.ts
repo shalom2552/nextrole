@@ -79,7 +79,7 @@ function desktop(dashboard: Dashboard, columns: Columns): Extract<DrawnLayout, {
   return { phone: false, left: home("left"), right: home("right"), main: { heights: dashboard.heights, columns, cards } };
 }
 
-export const sideCount = (sides: Sides): number => ({ none: 0, left: 1, right: 1, both: 2 })[sides];
+const sideCount = (sides: Sides): number => ({ none: 0, left: 1, right: 1, both: 2 })[sides];
 
 function readingOrder(layout: Extract<DrawnLayout, { phone: false }>): Widget[] {
   const zones = [layout.left ?? [], ...Array.from({ length: layout.main.columns }, (_, column) => layout.main.cards.filter((card) => card.column === column)), layout.right ?? []];
@@ -93,10 +93,15 @@ export function phoneOrder(dashboard: Dashboard): Widget[] {
   return readingOrder(desktop(dashboard, dashboard.columns));
 }
 
+const drawnSides = (dashboard: Dashboard, fit: number): Dashboard => (fit - sideCount(dashboard.sides) < 1 ? { ...dashboard, sides: "left" } : dashboard);
+
 export function drawnLayout(dashboard: Dashboard, fit: number): DrawnLayout {
-  const room = fit - sideCount(dashboard.sides);
-  if (room < 1) return { phone: true, cards: columnCards(phoneOrder(dashboard)) };
-  return desktop(dashboard, Math.min(dashboard.columns, room) as Columns);
+  if (fit < 2) return { phone: true, cards: columnCards(phoneOrder(dashboard)) };
+  const shown = drawnSides(dashboard, fit);
+  const layout = desktop(shown, Math.min(shown.columns, fit - sideCount(shown.sides)) as Columns);
+  if (layout.main.columns > 1 || shown.heights !== "stacks") return layout;
+  const inMain = new Set(layout.main.cards.map((card) => card.widget));
+  return { ...layout, main: { ...layout.main, cards: columnCards(phoneOrder(dashboard).filter((widget) => inMain.has(widget))) } };
 }
 
 function drawnStack(dashboard: Dashboard, widget: Widget): Stack {
@@ -287,8 +292,15 @@ function phoneKey(dashboard: Dashboard, id: string, key: "up" | "down"): Dashboa
 }
 
 export function moveByKey(dashboard: Dashboard, id: string, key: "up" | "down" | "left" | "right", fit: number): Dashboard {
+  if (fit < 2) return key === "up" || key === "down" ? phoneKey(dashboard, id, key) : dashboard;
+  const shown = drawnSides(dashboard, fit);
+  const moved = moveShown(shown, id, key, fit);
+  return moved === shown ? dashboard : { ...moved, sides: dashboard.sides };
+}
+
+function moveShown(dashboard: Dashboard, id: string, key: "up" | "down" | "left" | "right", fit: number): Dashboard {
   const layout = drawnLayout(dashboard, fit);
-  if (layout.phone) return key === "up" || key === "down" ? phoneKey(dashboard, id, key) : dashboard;
+  if (layout.phone) return dashboard;
   const zones = zonesOf(layout);
   const at = zones.findIndex((zone) => zone.cards.some((card) => card.widget.id === id));
   const zone = zones[at];

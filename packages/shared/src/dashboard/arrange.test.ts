@@ -54,11 +54,32 @@ describe("drawn layout", () => {
     expect(desk(drawnLayout(dashboard, 3)).main.columns).toBe(2);
     expect(desk(drawnLayout(dashboard, 2)).main.columns).toBe(1);
     expect(drawnLayout(dashboard, 1).phone).toBe(true);
-    expect(drawnLayout({ ...dashboard, sides: "both" }, 2).phone).toBe(true);
+  });
+
+  test("both sides on a board of 2 columns fold the right side into main, then it goes phone", () => {
+    const both = board([card("l", { home: "left" }), card("a"), card("r", { home: "right" })], { sides: "both" });
+    const two = desk(drawnLayout(both, 2));
+    expect([names((two.left ?? []).map((one) => one.widget)), two.right, at(two)]).toEqual([
+      ["l"],
+      null,
+      [
+        ["a", 1, 0, 0],
+        ["r", 1, 0, 1],
+      ],
+    ]);
+    expect(drawnLayout(both, 1).phone).toBe(true);
+  });
+
+  test("Stacks in one main column read in phone order, with or without a side", () => {
+    const stacks = board([card("a"), card("b"), card("c", { stack: 1 }), card("r", { home: "right" })], { sides: "right", heights: "stacks" });
+    expect(at(drawnLayout(stacks, 2)).map(([kind]) => kind)).toEqual(["a", "c", "b"]);
+    const even = board([card("a"), card("b"), card("c"), card("d"), card("e")]);
+    const phone = drawnLayout(setLayout(even, { heights: "stacks" }), 1);
+    expect(phone.phone && names(phone.cards.map((one) => one.widget))).toEqual(names(phoneOrder(even)));
   });
 
   test("width 2 draws as 1 in one column, a stack past the columns draws in the last", () => {
-    expect(at(drawnLayout(board([card("a", { width: 2 })]), 1))).toEqual([["a", 1, 0, 0]]);
+    expect(at(drawnLayout(board([card("a", { width: 2 })], { sides: "right" }), 2))).toEqual([["a", 1, 0, 0]]);
     const stacks = board([card("a", { stack: 2 }), card("b")], { columns: 3, heights: "stacks" });
     expect(at(drawnLayout(stacks, 2))).toEqual([
       ["b", 1, 0, 0],
@@ -307,7 +328,7 @@ describe("moving by key", () => {
     const stacks = board([card("r", { home: "right" }), card("a"), card("b"), card("c", { stack: 1 })], { heights: "stacks" });
     expect(homeOf(moveByKey(stacks, idOf("b"), "right", 2), "main", 1)).toEqual(["c", "b"]);
     const one = board([card("r1", { home: "right" }), card("r2", { home: "right" }), card("a")], { columns: 1 });
-    expect(at(drawnLayout(moveByKey(one, idOf("r2"), "up", 1), 1)).map(([kind]) => kind)).toEqual(["a", "r2", "r1"]);
+    expect(at(drawnLayout(moveByKey(one, idOf("r2"), "up", 2), 2)).map(([kind]) => kind)).toEqual(["a", "r2", "r1"]);
   });
 
   test("in a merged column, a card keeps its stack past its own stack and takes the next stack past its edge", () => {
