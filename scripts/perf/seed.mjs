@@ -1,6 +1,6 @@
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
-import { copy, defaultLayout } from "../../packages/shared/src/index.ts";
+import { copy, defaultDashboard } from "../../packages/shared/src/index.ts";
 import { copyWorld } from "./copies.mjs";
 import { config, recreate, seedName, sizeArg, withClient } from "./db.mjs";
 
@@ -339,7 +339,7 @@ for (let i = 0; i < counts.notes; i++) {
 clock = new Date(now);
 const stickyNote = (await written("POST", "/api/entities/notes", { title: "Questions for the onsite", body: noteBody(4) })).id;
 const pinned = { id: crypto.randomUUID(), kind: "stickyNote", options: { note: stickyNote }, width: 1, home: "left", stack: 0 };
-await call("PUT", "/api/dashboard", { ...defaultLayout, sides: "both", widgets: [pinned, ...defaultLayout.widgets] });
+await call("PUT", "/api/dashboard", { ...defaultDashboard, sides: "both", widgets: [pinned, ...defaultDashboard.widgets] });
 
 const views = [
   ["organizations", "Top interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [priorities[0]] }] }],

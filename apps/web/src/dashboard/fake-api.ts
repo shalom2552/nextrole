@@ -1,14 +1,14 @@
 import {
-  applyEdit,
   changeLabel,
   copy,
   type Dashboard,
-  dashboardEditLabel,
-  defaultDashboard,
-  parseDashboardEdit,
+  parseDashboard,
+  parseOptionsEdit,
   readDashboard,
   refusalStatus,
-  type StoredDashboard,
+  sameDashboard,
+  setWidgetOptions,
+  widgetOptionsLabel,
   type Written,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
@@ -20,37 +20,40 @@ export const defaultRead: Dashboard = readDashboard(null);
 
 export interface FakeDashboardApi {
   fetch: Mock<Fetch>;
-  stored: StoredDashboard | null;
+  stored: Dashboard | null;
   writes: { method: string; body: unknown }[];
 }
 
-export function fakeDashboardApi(stored: StoredDashboard | null = null): FakeDashboardApi {
+export function fakeDashboardApi(stored: Dashboard | null = null): FakeDashboardApi {
   let nextChange = 1;
   const change = (label: string) => ({ id: `dashboard-change-${nextChange++}`, label });
   const written = (data: Dashboard, summary: Written<Dashboard>["change"]) => Response.json({ data, change: summary } satisfies Written<Dashboard>);
+  const refused = (message: string, status: number) => Response.json({ message }, { status });
 
   const api: FakeDashboardApi = {
     stored,
     writes: [],
     fetch: vi.fn(async (url: string, init?: RequestInit) => {
-      if (url !== dashboardPath) return Response.json({ message: copy.common.notFoundError }, { status: 404 });
+      if (url !== dashboardPath) return refused(copy.common.notFoundError, 404);
       const method = init?.method ?? "GET";
-      if (method === "GET") return Response.json(readDashboard(api.stored));
+      const before = readDashboard(api.stored);
+      if (method === "GET") return Response.json(before);
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       api.writes.push({ method, body });
-      if (method === "DELETE") {
-        const had = api.stored !== null;
-        api.stored = null;
-        return written(defaultRead, had ? change(changeLabel.dashboardReset) : null);
+      if (method === "PUT") {
+        const parsed = parseDashboard(body);
+        if (!parsed.ok) return refused(parsed.message, refusalStatus.invalid);
+        if (sameDashboard(parsed.value, before)) return written(before, null);
+        api.stored = parsed.value;
+        return written(parsed.value, change(changeLabel.dashboardSaved));
       }
-      const parsed = parseDashboardEdit(body);
-      if (!parsed.ok) return Response.json({ message: parsed.message }, { status: 400 });
-      const before = api.stored ?? defaultDashboard;
-      const result = applyEdit(before, parsed.value);
-      if (!result.ok) return Response.json({ message: result.message }, { status: refusalStatus[result.refusal] });
-      if (result.value === before) return written(readDashboard(api.stored), null);
+      const parsed = parseOptionsEdit(body);
+      if (!parsed.ok) return refused(parsed.message, refusalStatus.invalid);
+      const result = setWidgetOptions(before, parsed.value.id, parsed.value.options);
+      if (!result.ok) return refused(result.message, refusalStatus[result.refusal]);
+      if (result.value === before) return written(before, null);
       api.stored = result.value;
-      return written(readDashboard(api.stored), change(dashboardEditLabel(before, parsed.value)));
+      return written(result.value, change(widgetOptionsLabel(before, parsed.value)));
     }),
   };
   return api;

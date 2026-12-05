@@ -1,4 +1,4 @@
-import { applicationType, contactType, copy, emptyEntityValues, type EntityRecord, followUpsPath, localInstant, organizationType, showMax, type Widget } from "@nextrole/shared";
+import { applicationType, contactType, copy, emptyEntityValues, type EntityRecord, followUpsPath, localInstant, organizationType, showMax, type Widget, defaultDashboard } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -49,7 +49,7 @@ afterEach(() => {
   window.innerWidth = desktopWidth;
 });
 
-const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: followUpsDue.slug, span: 1, options });
+const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: followUpsDue.slug, width: 1, home: "main", stack: 0, options });
 
 type Answer = (url: string) => Response | Promise<Response> | undefined;
 
@@ -63,7 +63,7 @@ function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[
   api = fakeEntitiesApi({
     records: { contacts: [], organizations: [acme], applications: [], interactions: [], ...records },
     fallback: answerEmpty,
-    dashboard: { preset: "threeEven", widgets },
+    dashboard: { ...defaultDashboard, widgets },
   });
   const reads = serve(answer, write);
   const component = () => (
@@ -92,7 +92,7 @@ const rowTitles = (box: HTMLElement) => within(box).queryAllByText((_, element) 
 test("Follow-Ups Due is a known kind from its file alone, placed once", () => {
   expect(widgetKinds).toContain(followUpsDue);
   expect(followUpsDue.several).toBe(false);
-  expect(followUpsDue.span).toBe(1);
+  expect(followUpsDue.width).toBe(1);
 });
 
 test("it lists the Follow-Ups due, most overdue first, each saying how overdue, and leaves out the ones ahead", async () => {

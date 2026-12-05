@@ -1,4 +1,4 @@
-import { type LayoutDashboard, layoutRefusalStatus, type NameSource, type OptionsEdit, readLayout, type SourceNames, sameDashboard, setWidgetOptions, viewTitle, widgetOptionsLabel, widgetsNamed } from "@nextrole/shared";
+import { type Dashboard, refusalStatus, type NameSource, type OptionsEdit, readDashboard, type SourceNames, sameDashboard, setWidgetOptions, viewTitle, widgetOptionsLabel, widgetsNamed } from "@nextrole/shared";
 import { inArray } from "drizzle-orm";
 import { updateChanged } from "../db/update.js";
 import { apiEntityParts } from "../entities/parts.js";
@@ -8,13 +8,13 @@ import { savedViews } from "../views/table.js";
 import { dashboard } from "./table.js";
 
 export interface OptionsSet {
-  dashboard: LayoutDashboard;
+  dashboard: Dashboard;
   label: string;
 }
 
 export interface DashboardStore {
-  get: (db: JournalReader) => Promise<LayoutDashboard>;
-  save: (tx: JournalTx, layout: LayoutDashboard) => Promise<LayoutDashboard>;
+  get: (db: JournalReader) => Promise<Dashboard>;
+  save: (tx: JournalTx, layout: Dashboard) => Promise<Dashboard>;
   setOptions: (tx: JournalTx, edit: OptionsEdit) => Promise<OptionsSet>;
 }
 
@@ -29,9 +29,9 @@ async function sourceNames(tx: JournalTx, named: Record<NameSource, string[]>): 
   return new Map([...viewRows.map((row) => [row.id, viewTitle(row)] as const), ...(noteRows as { id: string; name: string }[]).map((row) => [row.id, row.name] as const)]);
 }
 
-async function change(tx: JournalTx, next: (stored: LayoutDashboard) => LayoutDashboard): Promise<{ before: LayoutDashboard; after: LayoutDashboard }> {
+async function change(tx: JournalTx, next: (stored: Dashboard) => Dashboard): Promise<{ before: Dashboard; after: Dashboard }> {
   const [row] = await tx.select().from(dashboard).for("update");
-  const before = readLayout(row?.layout);
+  const before = readDashboard(row?.layout);
   const after = next(before);
   if (sameDashboard(before, after)) return { before, after: before };
   if (row) {
@@ -46,7 +46,7 @@ export function createDashboardStore(): DashboardStore {
   return {
     async get(db) {
       const [row] = await db.select().from(dashboard);
-      return readLayout(row?.layout);
+      return readDashboard(row?.layout);
     },
     async save(tx, layout) {
       return (await change(tx, () => layout)).after;
@@ -54,7 +54,7 @@ export function createDashboardStore(): DashboardStore {
     async setOptions(tx, edit) {
       const { before, after } = await change(tx, (stored) => {
         const result = setWidgetOptions(stored, edit.id, edit.options);
-        if (!result.ok) throw new Refusal(layoutRefusalStatus[result.refusal], result.message);
+        if (!result.ok) throw new Refusal(refusalStatus[result.refusal], result.message);
         return result.value;
       });
       const label = after === before ? "" : widgetOptionsLabel(before, edit, await sourceNames(tx, widgetsNamed(before.widgets)));

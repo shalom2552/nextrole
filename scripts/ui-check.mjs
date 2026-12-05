@@ -50,7 +50,7 @@ async function railLinks(browser, path, prefix) {
 }
 
 async function targets(browser) {
-  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Edit Dashboard" }, { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", open: "Add Widget" }, { path: "/", label: "/ (Dashboard gallery, Choose Note)", press: "Edit Dashboard", open: "Add Widget", step: "Sticky Note" }, { path: "/", label: "/ (Dashboard layout menu)", press: "Edit Dashboard", open: "Dashboard Layout", desktop: true }];
+  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Edit Dashboard" }, { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", open: "Add Widget" }, { path: "/", label: "/ (Dashboard gallery, Choose Note)", press: "Edit Dashboard", open: "Add Widget", step: "Sticky Note" }];
   const logged = await getJson("/api/entities/interactions");
   const linked = (logged.find((record) => record.values.contacts.length && record.values.applications.length) ?? logged[0])?.values;
   for (const type of TYPES) {
@@ -596,7 +596,7 @@ const found = [];
 const blocked = new Set();
 for (const [theme, width, height] of themes.flatMap((theme) => widths.flatMap((width) => [[theme, width, TALL], [theme, width, SHORT]]))) {
   const phone = width < MD;
-  const shown = pages.filter((target) => (height === TALL || target.menu) && !(phone && target.desktop));
+  const shown = pages.filter((target) => height === TALL || target.menu);
   if (shown.length === 0) continue;
   const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
   await context.addInitScript((choice) => localStorage.setItem("theme", choice), theme);

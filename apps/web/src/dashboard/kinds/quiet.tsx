@@ -13,7 +13,7 @@ export default defineWidgetKind({
   slug: "quiet",
   icon: HourglassIcon,
   words,
-  span: 1,
+  width: 1,
   several: false,
   options: { show: showOption(words.shown) },
   Body: ({ options: { show } }) => <ThreadRows state="quiet" show={show} words={words} when={when} logIcon={SendIcon} />,

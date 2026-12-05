@@ -1,4 +1,4 @@
-import { contactType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, type Option, type Widget } from "@nextrole/shared";
+import { contactType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, type Option, type Widget, defaultDashboard } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -46,7 +46,7 @@ afterEach(() => {
   window.innerWidth = desktopWidth;
 });
 
-const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: recentInteractions.slug, span: 1, options });
+const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: recentInteractions.slug, width: 1, home: "main", stack: 0, options });
 
 function LogMessage() {
   const log = useLogInteraction();
@@ -63,7 +63,7 @@ function renderWidgets(interactions: EntityRecord[], widgets: Widget[], { answer
     records: { contacts: [lena, amit], organizations: [], applications: [], interactions: structuredClone(interactions) },
     fallback: async (url, init) => (url.startsWith("/api/option-lists") || url === "/api/settings" ? lists.fetch(url, init) : answerEmpty(url)),
     lists: lists.lists,
-    dashboard: { preset: "threeEven", widgets },
+    dashboard: { ...defaultDashboard, widgets },
   });
   const fetch = vi.fn(async (url: string, init?: RequestInit) => (url === recentInteractionsPath ? answer?.() : undefined) ?? api.fetch(url, init));
   vi.stubGlobal("fetch", fetch);
@@ -96,7 +96,7 @@ const rowTitles = (box: HTMLElement) => rows(box).map((link) => link.querySelect
 test("Recent Interactions is a known kind from its file alone, placed once, one column wide", () => {
   expect(widgetKinds).toContain(recentInteractions);
   expect(recentInteractions.several).toBe(false);
-  expect(recentInteractions.span).toBe(1);
+  expect(recentInteractions.width).toBe(1);
 });
 
 test("it lists the Interactions that happened, newest first, named with every record, and leaves out planned ones", async () => {

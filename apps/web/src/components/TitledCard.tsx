@@ -10,7 +10,6 @@ interface TitledCardProps {
   count?: number;
   hint?: ReactNode;
   control?: ReactNode;
-  lead?: ReactNode;
   heading?: ReactNode;
   tint?: string;
   flush?: boolean;
@@ -18,7 +17,7 @@ interface TitledCardProps {
   children?: ReactNode;
 }
 
-export function TitledCard({ title, icon: Icon, count, hint, control, lead, heading, tint, flush = false, fill = false, children }: TitledCardProps) {
+export function TitledCard({ title, icon: Icon, count, hint, control, heading, tint, flush = false, fill = false, children }: TitledCardProps) {
   const headingId = useId();
   const titleText = (
     <CardTitle id={headingId} role="heading" aria-level={2} className={cn("min-w-0 truncate text-card-title", heading !== undefined && "sr-only")}>
@@ -35,7 +34,6 @@ export function TitledCard({ title, icon: Icon, count, hint, control, lead, head
     >
       <CardHeader className={cn("flex h-card-header items-center justify-between gap-buttons", children && "shadow-rule-under")}>
         <div className={cn("flex min-w-0 items-center gap-icon-label", heading !== undefined && "flex-1")}>
-          {lead}
           {Icon && <Icon aria-hidden data-slot="card-icon" className="size-icon shrink-0 text-faint" />}
           {count === undefined && hint === undefined ? (
             titleText

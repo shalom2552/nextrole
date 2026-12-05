@@ -1,4 +1,4 @@
-import { copy, dashboardWidgetLimit, type Widget, type WidgetDraft } from "@nextrole/shared";
+import { copy, dashboardWidgetLimit, type Widget } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useRef } from "react";
 import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
@@ -7,6 +7,8 @@ import { widgetKinds } from "./kinds";
 import { WidgetPicker } from "./WidgetPicker";
 
 const words = copy.dashboard;
+
+export type WidgetDraft = Pick<Widget, "kind" | "width" | "options">;
 
 interface WidgetGalleryProps {
   open: boolean;
@@ -24,7 +26,7 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, kinds = widg
   const navigate = useNavigate();
 
   function add(kind: WidgetKind, options: Readonly<Record<string, unknown>> = {}) {
-    picked.current = { kind: kind.slug, span: kind.span, options: { ...options } };
+    picked.current = { kind: kind.slug, width: kind.width, options: { ...options } };
     onOpenChange(false);
   }
 

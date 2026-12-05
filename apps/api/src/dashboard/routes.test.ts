@@ -1,4 +1,4 @@
-import { changeLabel, copy, dashboardWidgetLimit, defaultLayout, type LayoutDashboard, type LayoutWidget, sideChoices, widthChoices } from "@nextrole/shared";
+import { changeLabel, copy, dashboardWidgetLimit, defaultDashboard, type Dashboard, type Widget, sideChoices, widthChoices } from "@nextrole/shared";
 import { count } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { withoutJournal } from "../journal/journal.js";
@@ -22,7 +22,7 @@ beforeEach(async () => {
 
 const inject = (method: "GET" | "PUT" | "PATCH" | "DELETE" | "POST", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
 
-const read = async (): Promise<LayoutDashboard> => (await inject("GET", "/api/dashboard")).json();
+const read = async (): Promise<Dashboard> => (await inject("GET", "/api/dashboard")).json();
 
 const save = (body: object) => inject("PUT", "/api/dashboard", body);
 
@@ -32,11 +32,11 @@ const undo = (id: string) => inject("POST", `/api/changes/${id}/undo`);
 
 const changeCount = async () => (await testApp.database.db.select({ n: count() }).from(changes))[0]?.n ?? 0;
 
-const [first, second, ...rest] = defaultLayout.widgets as [LayoutWidget, LayoutWidget, ...LayoutWidget[]];
+const [first, second, ...rest] = defaultDashboard.widgets as [Widget, Widget, ...Widget[]];
 
 let made = 0;
 
-const widget = (kind: string, options: Record<string, unknown> = {}): LayoutWidget => ({
+const widget = (kind: string, options: Record<string, unknown> = {}): Widget => ({
   id: `0190a1b2-0068-7000-8000-${(++made).toString(16).padStart(12, "0")}`,
   kind,
   options,
@@ -45,15 +45,15 @@ const widget = (kind: string, options: Record<string, unknown> = {}): LayoutWidg
   stack: 0,
 });
 
-const withWidgets = (...widgets: LayoutWidget[]): LayoutDashboard => ({ ...defaultLayout, widgets: [...defaultLayout.widgets, ...widgets] });
+const withWidgets = (...widgets: Widget[]): Dashboard => ({ ...defaultDashboard, widgets: [...defaultDashboard.widgets, ...widgets] });
 
-const threeColumns: LayoutDashboard = { ...defaultLayout, sides: "both", columns: 3, heights: "stacks", band: { show: "numbers", look: "page", buttons: 3 }, widgets: [{ ...second, stack: 2 }, first, ...rest] };
+const threeColumns: Dashboard = { ...defaultDashboard, sides: "both", columns: 3, heights: "stacks", band: { show: "numbers", look: "page", buttons: 3 }, widgets: [{ ...second, stack: 2 }, first, ...rest] };
 
 test("with no saved layout the Dashboard reads as the default", async () => {
   const response = await inject("GET", "/api/dashboard");
 
   expect(response.statusCode).toBe(200);
-  expect(response.json()).toEqual(defaultLayout);
+  expect(response.json()).toEqual(defaultDashboard);
 });
 
 test("a save writes the whole layout as one change and answers the read", async () => {
@@ -74,9 +74,9 @@ test("a save writes the whole layout as one change and answers the read", async 
 
 test("a save the same as the stored layout writes nothing, on the default and on a saved layout", async () => {
   const before = await changeCount();
-  expect((await save(defaultLayout)).json()).toEqual({ data: defaultLayout, change: null });
-  const sideFirst = { ...defaultLayout, widgets: defaultLayout.widgets.toSorted((a, b) => Number(b.home === "right") - Number(a.home === "right")) };
-  expect((await save(sideFirst)).json()).toEqual({ data: defaultLayout, change: null });
+  expect((await save(defaultDashboard)).json()).toEqual({ data: defaultDashboard, change: null });
+  const sideFirst = { ...defaultDashboard, widgets: defaultDashboard.widgets.toSorted((a, b) => Number(b.home === "right") - Number(a.home === "right")) };
+  expect((await save(sideFirst)).json()).toEqual({ data: defaultDashboard, change: null });
   expect(await changeCount()).toBe(before);
 
   await save(threeColumns);
@@ -91,20 +91,20 @@ test("a save is refused with the reason of the first rule it breaks and writes n
   const { layout: said } = errors;
   const { names } = said;
   const note = copy.dashboard.kinds.stickyNote.errors.note;
-  const withFirst = (change: Record<string, unknown>) => ({ ...defaultLayout, widgets: [{ ...first, ...change }, ...defaultLayout.widgets.slice(1)] });
+  const withFirst = (change: Record<string, unknown>) => ({ ...defaultDashboard, widgets: [{ ...first, ...change }, ...defaultDashboard.widgets.slice(1)] });
   const before = await changeCount();
   const refused: [body: unknown, message: string][] = [
     [[], said.layout],
-    [{ ...defaultLayout, sides: "top" }, said.choice(names.sides, sideChoices)],
-    [{ ...defaultLayout, columns: 4 }, said.choice(names.columns, [1, 2, 3])],
-    [{ ...defaultLayout, heights: "tall" }, said.choice(names.heights, ["even", "masonry", "stacks"])],
-    [{ ...defaultLayout, band: null }, said.band],
-    [{ ...defaultLayout, band: { ...defaultLayout.band, show: "all" } }, said.choice(names.show, ["hidden", "greeting", "numbers", "buttons"])],
-    [{ ...defaultLayout, band: { ...defaultLayout.band, look: "glass" } }, said.choice(names.look, ["card", "page"])],
-    [{ ...defaultLayout, band: { ...defaultLayout.band, buttons: 0 } }, said.choice(names.buttons, [1, 2, 3])],
-    [{ ...defaultLayout, widgets: {} }, said.widgets],
-    [withWidgets(...Array.from({ length: dashboardWidgetLimit - defaultLayout.widgets.length + 1 }, () => widget("quiet"))), errors.full(dashboardWidgetLimit)],
-    [{ ...defaultLayout, widgets: ["quiet"] }, said.widget],
+    [{ ...defaultDashboard, sides: "top" }, said.choice(names.sides, sideChoices)],
+    [{ ...defaultDashboard, columns: 4 }, said.choice(names.columns, [1, 2, 3])],
+    [{ ...defaultDashboard, heights: "tall" }, said.choice(names.heights, ["even", "masonry", "stacks"])],
+    [{ ...defaultDashboard, band: null }, said.band],
+    [{ ...defaultDashboard, band: { ...defaultDashboard.band, show: "all" } }, said.choice(names.show, ["hidden", "greeting", "numbers", "buttons"])],
+    [{ ...defaultDashboard, band: { ...defaultDashboard.band, look: "glass" } }, said.choice(names.look, ["card", "page"])],
+    [{ ...defaultDashboard, band: { ...defaultDashboard.band, buttons: 0 } }, said.choice(names.buttons, [1, 2, 3])],
+    [{ ...defaultDashboard, widgets: {} }, said.widgets],
+    [withWidgets(...Array.from({ length: dashboardWidgetLimit - defaultDashboard.widgets.length + 1 }, () => widget("quiet"))), errors.full(dashboardWidgetLimit)],
+    [{ ...defaultDashboard, widgets: ["quiet"] }, said.widget],
     [withFirst({ id: "nope" }), errors.id],
     [withFirst({ kind: "Quiet threads" }), said.kind],
     [withFirst({ options: [] }), errors.options],
@@ -122,7 +122,7 @@ test("a save is refused with the reason of the first rule it breaks and writes n
     expect(response.json()).toEqual({ message });
   }
   expect(await changeCount()).toBe(before);
-  expect(await read()).toEqual(defaultLayout);
+  expect(await read()).toEqual(defaultDashboard);
 });
 
 test("undoing a save restores the layout before it, and undoing the first brings the default back", async () => {
@@ -134,7 +134,7 @@ test("undoing a save restores the layout before it, and undoing the first brings
   expect(await read()).toEqual(threeColumns);
 
   expect((await undo(firstSave)).statusCode).toBe(200);
-  expect(await read()).toEqual(defaultLayout);
+  expect(await read()).toEqual(defaultDashboard);
 });
 
 test("a save keeps a kind it does not know, with its options as sent", async () => {
@@ -147,13 +147,13 @@ test("a save keeps a kind it does not know, with its options as sent", async () 
 
 test("a stored entry the reader cannot read is dropped from the read", async () => {
   const broken = { ...first, id: "0190a1b2-0068-7000-8000-00000000beef", width: 7 };
-  await withoutJournal(testApp.database.db, (tx) => tx.insert(dashboard).values({ layout: { ...defaultLayout, widgets: [broken, first] } }));
+  await withoutJournal(testApp.database.db, (tx) => tx.insert(dashboard).values({ layout: { ...defaultDashboard, widgets: [broken, first] } }));
 
   expect((await read()).widgets).toEqual([first]);
 });
 
 test("a first save racing another first save writes on top of it", async () => {
-  const oneColumn = { ...defaultLayout, columns: 1 as const };
+  const oneColumn = { ...defaultDashboard, columns: 1 as const };
   const racing = await whileHeld(
     testApp.database.db,
     (tx) => tx.insert(dashboard).values({ layout: threeColumns }),
@@ -180,7 +180,7 @@ test("an options change saves in place as one change named for its Widget, and o
   expect(await changeCount()).toBe(before + 1);
 
   expect((await undo(response.json().change.id)).statusCode).toBe(200);
-  expect(await read()).toEqual(defaultLayout);
+  expect(await read()).toEqual(defaultDashboard);
 });
 
 test("an options change names an unknown Widget with a 404 and a bad body with a 400, and writes nothing", async () => {
@@ -247,9 +247,9 @@ test("a Sticky Note option the reader refuses is a 400 at the field and writes n
 });
 
 test("reads, saves and options changes take the same statements for a few Widgets as for many", async () => {
-  const counts = async (layout: LayoutDashboard) => {
+  const counts = async (layout: Dashboard) => {
     await save(layout);
-    const last = layout.widgets.at(-1) as LayoutWidget;
+    const last = layout.widgets.at(-1) as Widget;
     return {
       read: await countStatements(() => inject("GET", "/api/dashboard")),
       save: await countStatements(() => save({ ...layout, columns: 3 })),
@@ -264,7 +264,7 @@ test("reads, saves and options changes take the same statements for a few Widget
 });
 
 test("names cost one statement per source, only on an options change while a Widget named by it is placed", async () => {
-  const counts = async (...placed: LayoutWidget[]) => {
+  const counts = async (...placed: Widget[]) => {
     const last = widget("quiet");
     await save(withWidgets(...placed, last));
     return countStatements(() => setOptions(last.id, { show: 20 }));

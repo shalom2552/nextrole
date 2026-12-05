@@ -186,44 +186,15 @@ export const dashboard = {
 
   loadError: common.loadError(place.title),
 
-  sizes: { 1: "One Column", 2: "Two Columns", 3: "Full Width" },
-
   edit: {
     editDashboard: `Edit ${place.title}`,
     addWidget: `Add ${widget.title.one}`,
-    done: "Done",
-    sizeLetters: { 1: "S", 2: "M", 3: "L" },
-    moveEarlier: "Move Earlier",
-    moveLater: "Move Later",
-    moveUp: "Move Up",
-    moveDown: "Move Down",
-    remove: `Remove ${widget.title.one}`,
-    named: {
-      width: (title: string) => `${title} Width`,
-      moveEarlier: (title: string) => `Move ${title} Earlier`,
-      moveLater: (title: string) => `Move ${title} Later`,
-      moveUp: (title: string) => `Move ${title} Up`,
-      moveDown: (title: string) => `Move ${title} Down`,
-      remove: (title: string) => `Remove ${title}`,
-    },
-    layout: `${place.title} Layout`,
-    twoColumns: "Three-column layouts show as two even columns at this width.",
-    resetLayout: "Reset Layout",
-    resetUnavailable: "Already the default layout.",
   },
 
   gallery: {
     description: `New ${widget.sentence.many} go at the end of the ${place.sentence}.`,
     onDashboard: `On ${place.title}`,
     full: (max: number) => `${full(max)} Remove one to add another.`,
-  },
-
-  presets: {
-    threeEven: "Three Even",
-    wideCenter: "Wide Center",
-    wideLeft: "Wide Left",
-    wideRight: "Wide Right",
-    twoEven: "Two Even",
   },
 
   settings: (title: string) => `${title} Settings`,
@@ -234,30 +205,18 @@ export const dashboard = {
 
   changes: {
     named: (kind: string, title: string) => `${kind} ${quote(title)}`,
-    added: (name: string) => `${name} added`,
-    removed: (name: string) => `${name} removed`,
-    moved: (name: string) => `${name} moved`,
-    resized: (name: string, size: string) => `${name} width set to ${size}`,
     optionsChanged: (name: string) => `${name} settings changed`,
-    presetSet: (preset: string) => `${place.title} layout set to ${preset}`,
-    reset: `${place.title} layout reset`,
     saved: `${place.title} layout changed`,
   },
 
   editError: `Couldn’t change the ${place.sentence} layout.`,
-  resetError: `Couldn’t reset the ${place.sentence} layout.`,
   editGone: gone,
 
   errors: {
     oneChange: `Name one ${place.sentence} change.`,
     unknownChange: (name: string) => `Unknown ${place.sentence} change ${quote(name)}.`,
-    add: `An added ${widget.sentence.one} must be a set of named values.`,
-    kind: `Name the type of ${widget.sentence.one} to add.`,
-    span: (max: number) => `Width must be a number from 1 to ${max}.`,
     options: `${widget.title.one} settings must be a set of named values.`,
     id: `Name the ${widget.sentence.one} by its ID.`,
-    moveTo: `Name the ${widget.sentence.one} whose place it takes.`,
-    preset: (name: string) => `Unknown layout ${quote(name)}.`,
     gone: `${gone} ${common.reload}`,
     full,
     layout: {

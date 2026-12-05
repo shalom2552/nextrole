@@ -379,7 +379,7 @@ export default defineWidgetKind<ViewOptions>({
   slug: "savedView",
   icon: ListFilterIcon,
   words,
-  span: 2,
+  width: 2,
   several: true,
   options: {
     view: {

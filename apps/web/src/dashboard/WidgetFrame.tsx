@@ -1,6 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { InCard } from "../components/EmptyState";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
@@ -8,23 +8,17 @@ import { useOptionsSave } from "./api";
 import { LandedWidget } from "./landed";
 import { isPickOption, isQueryOption, isWindowOption, readOptions, savingChanges, type WidgetBodyProps, type WidgetOption, type WindowOption } from "./kind";
 import type { ShownWidget } from "./kinds";
-import { widgetText } from "./use-edit-then-focus";
 import { WidgetOptionsMenu } from "./WidgetOptionsMenu";
 import { WidgetPicker } from "./WidgetPicker";
 
-interface WidgetFrameProps {
-  shown: ShownWidget;
-  editing?: boolean;
-  controls?: ReactNode;
-  grip?: ReactNode;
-  body?: boolean;
-}
+const widgetText = (id: string) =>
+  document.querySelector<HTMLElement>(`[data-slot=dashboard-widget][data-widget-id="${id}"] [data-slot=widget-body] :is([contenteditable=true], input, textarea)`);
 
 const noTint = () => undefined;
 
 const noIcon = () => undefined;
 
-export function WidgetFrame({ shown, editing = false, controls, grip, body = true }: WidgetFrameProps) {
+export function WidgetFrame({ shown }: { shown: ShownWidget }) {
   const { widget, kind, title } = shown;
   const options = readOptions(kind, widget.options);
   const useTint = kind.useTint ?? noTint;
@@ -52,13 +46,12 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
       <TitledCard
         title={title}
         icon={icon}
-        lead={grip}
-        heading={Heading && !editing ? <Heading {...parts} /> : undefined}
+        heading={Heading ? <Heading {...parts} /> : undefined}
         tint={tint}
         control={
-          (gear || (Action && !editing)) && (
+          (gear || Action) && (
             <div data-slot="widget-header-actions" className="flex shrink-0 items-center">
-              {Action && !editing && <Action {...parts} />}
+              {Action && <Action {...parts} />}
               {gear}
             </div>
           )
@@ -66,24 +59,13 @@ export function WidgetFrame({ shown, editing = false, controls, grip, body = tru
         flush
         fill
       >
-        {(controls || body) && (
-          <>
-            {controls && (
-              <div data-slot="widget-edit-bar" className="flex min-h-card-header flex-wrap items-center gap-buttons border-b px-card last:border-b-0">
-                {controls}
-              </div>
-            )}
-            {body && (
-              <div inert={editing} data-slot="widget-body" className="flex min-w-0 flex-1 flex-col overflow-clip rounded-b-card">
-                <LandedWidget.Provider value={widget.id}>
-                  <InCard.Provider value>
-                    <Body {...parts} />
-                  </InCard.Provider>
-                </LandedWidget.Provider>
-              </div>
-            )}
-          </>
-        )}
+        <div data-slot="widget-body" className="flex min-w-0 flex-1 flex-col overflow-clip rounded-b-card">
+          <LandedWidget.Provider value={widget.id}>
+            <InCard.Provider value>
+              <Body {...parts} />
+            </InCard.Provider>
+          </LandedWidget.Provider>
+        </div>
       </TitledCard>
       {pickers.map(([key, option]) => (
         <PickerDialog key={key} name={key} option={option} value={options[key]} pick={pick} open={picking === key} onOpenChange={(open) => setPicking(open ? key : null)} />

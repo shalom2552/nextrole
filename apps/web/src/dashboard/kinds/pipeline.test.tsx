@@ -1,4 +1,4 @@
-import { applicationType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, type Widget } from "@nextrole/shared";
+import { applicationType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, type Widget, defaultDashboard } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../../App";
@@ -30,7 +30,7 @@ const turnedDown = application(14, rejected.id);
 const all = [repliedTo, dueToday, waitingOnThem, wished, turnedDown];
 const messages = [message(20, repliedTo, "incoming"), message(21, waitingOnThem, "outgoing"), message(22, turnedDown, "incoming")];
 
-const widget: Widget = { id: testId(1), kind: pipeline.slug, span: 3, options: {} };
+const widget: Widget = { id: testId(1), kind: pipeline.slug, width: 2, home: "main", stack: 0, options: {} };
 
 beforeEach(() => {
   vi.useFakeTimers({ now, toFake: ["Date"] });
@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 function open(applications: EntityRecord[], interactions: EntityRecord[] = [], answer?: (url: string) => Response | Promise<Response> | undefined) {
-  const fields = setupApplications(applications, { records: { interactions }, dashboard: { preset: "threeEven", widgets: [widget] } });
+  const fields = setupApplications(applications, { records: { interactions }, dashboard: { ...defaultDashboard, widgets: [widget] } });
   const fetch = vi.fn(async (url: string, init?: RequestInit) => (await answer?.(url)) ?? fields.fetch(url, init));
   vi.stubGlobal("fetch", fetch);
   window.history.replaceState(null, "", "/");
@@ -62,7 +62,7 @@ const tileText = (tile: HTMLElement) => [...tile.children].map((line) => line.te
 test("Pipeline is a known kind from its file alone, placed once, full width, with no settings", () => {
   expect(widgetKinds).toContain(pipeline);
   expect(pipeline.several).toBe(false);
-  expect(pipeline.span).toBe(3);
+  expect(pipeline.width).toBe(2);
   expect(pipeline.options).toEqual({});
 });
 

@@ -21,7 +21,7 @@ export default defineWidgetKind({
   slug: "recentInteractions",
   icon: entityIcon(interactionType),
   words,
-  span: 1,
+  width: 1,
   several: false,
   options: { show: showOption(words.shown) },
   Action: ({ title }) => <OpenButton title={title} words={words} to={listPath(interactionType)} where={interactionType.labels.title.many} />,

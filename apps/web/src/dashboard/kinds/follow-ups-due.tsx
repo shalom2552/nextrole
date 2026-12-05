@@ -15,7 +15,7 @@ export default defineWidgetKind({
   slug: "followUpsDue",
   icon: BellRingIcon,
   words,
-  span: 1,
+  width: 1,
   several: false,
   options: { show: showOption(words.shown) },
   Body: function FollowUpsDue({ options: { show } }) {

@@ -13,8 +13,6 @@ export interface ShownWidget {
 
 const noNames: SourceNames = new Map();
 
-export const opensOnAdd = (slug: string) => widgetKinds.some((kind) => kind.slug === slug && kind.opensOnAdd === true);
-
 export function shownWidgets(widgets: readonly Widget[], kinds: readonly WidgetKind[] = widgetKinds, names: SourceNames = noNames): ShownWidget[] {
   const bySlug = new Map(kinds.map((kind) => [kind.slug, kind]));
   const known = widgets.flatMap((widget) => {

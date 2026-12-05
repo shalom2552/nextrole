@@ -1,4 +1,4 @@
-import { emptyProfile, type NotificationList, type RecentInteractions, type StageCounts, type WaitingRows } from "@nextrole/shared";
+import { emptyProfile, type NotificationList, type RecentInteractions, type RemindersCut, remindersPath, type StageCounts, type WaitingRows } from "@nextrole/shared";
 import { stageCountsPath } from "../applications/stage-counts-api";
 import { dashboardPath } from "../dashboard/api";
 import { defaultRead } from "../dashboard/fake-api";
@@ -15,11 +15,14 @@ const noStageCounts: StageCounts = { counts: {}, next: null };
 
 const noRecentInteractions: RecentInteractions = { interactions: [], next: null };
 
+const noReminders: RemindersCut = { reminders: [], total: 0 };
+
 export const answerEmpty = async (url: string) => {
   if (url.startsWith("/api/notifications?")) return Response.json(noNotifications);
   if (url === waitingPath) return Response.json(noWaiting);
   if (url === stageCountsPath) return Response.json(noStageCounts);
   if (url === recentInteractionsPath) return Response.json(noRecentInteractions);
   if (url === profilePath) return Response.json(emptyProfile);
+  if (url === remindersPath) return Response.json(noReminders);
   return Response.json(url === dashboardPath ? defaultRead : []);
 };

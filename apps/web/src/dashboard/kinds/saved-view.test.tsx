@@ -10,9 +10,10 @@ import {
   noneGroupKey,
   updatedKey,
   type SavedView,
-  type StoredDashboard,
+  type Dashboard,
   type ViewCut,
   type Widget,
+  defaultDashboard,
 } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -60,7 +61,7 @@ const groupedCut = cutOf(byKind, {
   total: 9,
 });
 
-const placed = (n: number, options: Record<string, unknown>): Widget => ({ id: testId(n), kind: savedView.slug, span: 2, options });
+const placed = (n: number, options: Record<string, unknown>): Widget => ({ id: testId(n), kind: savedView.slug, width: 2, home: "main", stack: 0, options });
 
 interface Served {
   cuts?: Record<string, ViewCut>;
@@ -92,7 +93,7 @@ afterEach(() => {
 });
 
 async function openDashboard(widgets: Widget[], { cuts = {}, views = allViews(), records = [], later }: Served = {}) {
-  const dashboard: StoredDashboard = { preset: "threeEven", widgets };
+  const dashboard: Dashboard = { ...defaultDashboard, widgets };
   const api = fakeEntitiesApi({
     records: { contacts: structuredClone(records) },
     dashboard,

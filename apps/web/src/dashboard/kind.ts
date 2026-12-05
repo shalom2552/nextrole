@@ -1,4 +1,4 @@
-import type { WidgetSpan } from "@nextrole/shared";
+import type { Width } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { LoadingQuery } from "../api/query-client";
@@ -93,9 +93,8 @@ export interface WidgetKind<Values extends WidgetOptionValues = WidgetOptionValu
   slug: string;
   icon: LucideIcon;
   words: WidgetWords;
-  span: WidgetSpan;
+  width: Width;
   several: boolean;
-  opensOnAdd?: true;
   options: { readonly [Key in keyof Values]: WidgetOption<Values[Key]> };
   useTint?(options: Values): string | undefined;
   useIcon?(options: Values): LucideIcon | undefined;

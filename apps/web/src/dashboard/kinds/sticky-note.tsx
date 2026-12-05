@@ -292,9 +292,8 @@ export default defineWidgetKind<NoteOptions>({
   slug: "stickyNote",
   icon: StickyNoteIcon,
   words,
-  span: 1,
+  width: 1,
   several: true,
-  opensOnAdd: true,
   options: {
     note: { title: words.choose, ask: true, Picker: NotePicker, read: uuidOrNull },
   },

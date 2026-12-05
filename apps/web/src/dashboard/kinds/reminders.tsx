@@ -45,7 +45,7 @@ export default defineWidgetKind({
   slug: "reminders",
   icon: reminderIcon,
   words,
-  span: 1,
+  width: 1,
   several: false,
   options: { show: showOption(words.shown) },
   Action: OpenReminders,

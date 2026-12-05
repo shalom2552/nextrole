@@ -85,7 +85,7 @@ import {
   happensAt,
   waitingRows,
   settingDefaults,
-  type StoredDashboard,
+  type Dashboard,
   subjectName,
   recordKey,
   type ThreadOutlook,
@@ -293,7 +293,7 @@ interface FakeEntitiesOptions {
   stageHistory?: Record<string, StageHistoryEntry[]>;
   lists?: Record<string, Option[]>;
   settings?: Record<string, unknown>;
-  dashboard?: StoredDashboard | null;
+  dashboard?: Dashboard | null;
 }
 
 export function fakeEntitiesApi({

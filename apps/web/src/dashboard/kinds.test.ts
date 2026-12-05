@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { copy, defaultDashboard, isWidgetKind, type Widget } from "@nextrole/shared";
+import { copy, defaultDashboard, parseDashboard, type Widget } from "@nextrole/shared";
 import { BoxIcon } from "lucide-react";
 import { expect, test } from "vitest";
 import { testId } from "../option-lists/fake-api";
@@ -12,7 +12,7 @@ const sample = defineWidgetKind({
   slug: "sampleBox",
   icon: BoxIcon,
   words: { title: "Sample Box", description: "Rows in a box." },
-  span: 1,
+  width: 1,
   several: true,
   options: {
     rows: { label: "Row Count", choices: [{ value: 3, label: "Three Rows" }, { value: 6, label: "Six Rows" }], default: 3 },
@@ -25,13 +25,13 @@ const noted = defineWidgetKind({
   slug: "notedBox",
   icon: BoxIcon,
   words: { title: "Noted Box", description: "A line it keeps." },
-  span: 1,
+  width: 1,
   several: true,
   options: { note: { read: (stored: unknown) => (typeof stored === "string" ? stored : null) } },
   Body: () => null,
 });
 
-const widget = (id: number, kind: string, options: Record<string, unknown> = {}): Widget => ({ id: testId(id), kind, span: 1, options });
+const widget = (id: number, kind: string, options: Record<string, unknown> = {}): Widget => ({ id: testId(id), kind, width: 1, home: "main", stack: 0, options });
 
 test("a Widget whose kind no file knows is left out, and the rest keep their order", () => {
   const widgets = [widget(1, "sampleBox"), widget(2, "goneKind"), widget(3, "sampleBox")];
@@ -95,7 +95,8 @@ test("every kind file has a slug the api takes, once, and its words from the cat
   const slugs = widgetKinds.map((kind) => kind.slug);
   const words: Readonly<Record<string, unknown>> = copy.dashboard.kinds;
 
-  expect(slugs.every(isWidgetKind)).toBe(true);
+  const placed = widgetKinds.map((kind, at): Widget => ({ id: testId(at + 1), kind: kind.slug, width: kind.width, home: "main", stack: 0, options: {} }));
+  expect(parseDashboard({ ...defaultDashboard, widgets: placed }).ok).toBe(true);
   expect(new Set(slugs).size).toBe(slugs.length);
   expect(widgetKinds.every((kind) => kind.words === words[kind.slug])).toBe(true);
 });
