@@ -1,5 +1,6 @@
-import { copy, type Dashboard, type DrawnLayout, type DropPlace, zonesOf } from "@nextrole/shared";
+import { copy, type Dashboard, type DrawnLayout, zonesOf } from "@nextrole/shared";
 import type { CardAim } from "../board/card-focus";
+import type { Arrow } from "./target";
 
 export type Place = (aim: CardAim, to: Dashboard) => void;
 
@@ -19,11 +20,29 @@ export interface Latest {
 
 const words = copy.dashboard.edit;
 
-export function whereText(layout: DrawnLayout, id: string, place: DropPlace): string {
-  const zone = zonesOf(layout).find((one) => one.home === place.home && one.stack === place.column);
-  const others = zone?.cards.filter((card) => card.widget.id !== id) ?? [];
-  const at = place.before === null ? others.length : others.findIndex((card) => card.widget.id === place.before);
-  if (layout.phone) return words.moving.where(at + 1, others.length + 1, null, null);
-  const stacked = place.home === "main" && layout.main.heights === "stacks" && layout.main.columns > 1;
-  return words.moving.where(at + 1, others.length + 1, words.zones[place.home], stacked ? place.column + 1 : null);
+function spotOf(layout: DrawnLayout, id: string) {
+  for (const zone of zonesOf(layout)) {
+    const card = zone.cards.find((one) => one.widget.id === id);
+    if (!card) continue;
+    const column = zone.flow ? zone.cards.filter((one) => one.column === card.column) : zone.cards;
+    const many = !layout.phone && zone.home === "main" && layout.main.columns > 1;
+    return {
+      zone: layout.phone ? null : words.zones[zone.home],
+      column: many ? (zone.flow ? card.column : zone.column) + 1 : null,
+      place: column.indexOf(card) + 1,
+      count: column.length,
+    };
+  }
+  return null;
+}
+
+export function whereText(layout: DrawnLayout, id: string): string {
+  const spot = spotOf(layout, id);
+  return spot ? words.moving.where(spot.place, spot.count, spot.zone, spot.column) : "";
+}
+
+export function edgeText(layout: DrawnLayout, id: string, key: Arrow): string {
+  if (key === "left" || key === "right") return words.moving[key];
+  const spot = spotOf(layout, id);
+  return words.moving[key === "up" ? "top" : "bottom"](spot?.zone ?? null, spot?.column ?? null);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addCard, type DrawnLayout, drawnLayout, drawnOrder, dropCard, moveByKey, moveCard, phoneOrder, removeCard, setLayout, setWidth, slotNear } from "./arrange.js";
+import { addCard, type DrawnLayout, drawnLayout, drawnOrder, dropCard, phoneOrder, removeCard, setLayout, setWidth } from "./arrange.js";
 import { type Dashboard, dashboardWidgetLimit, defaultDashboard, type Home, sameDashboard, type Widget } from "./model.js";
 
 const named: string[] = [];
@@ -128,70 +128,6 @@ describe("drawn layout", () => {
   });
 });
 
-describe("moving a card", () => {
-  const dashboard = board([card("a"), card("b"), card("r", { home: "right" }), card("c")], { sides: "right" });
-
-  test("within a home, keeping the other Widget objects", () => {
-    const moved = moveCard(dashboard, idOf("c"), { home: "main", stack: 0, before: idOf("a") });
-    expect(homeOf(moved, "main")).toEqual(["c", "a", "b"]);
-    expect(moved.widgets.find((one) => one.kind === "a")).toBe(dashboard.widgets[0]);
-  });
-
-  test("to where it already is gives back the same object", () => {
-    expect(moveCard(dashboard, idOf("a"), { home: "main", stack: 0, before: idOf("b") })).toBe(dashboard);
-    expect(moveCard(dashboard, idOf("c"), { home: "main", stack: 0, before: null })).toBe(dashboard);
-  });
-
-  test("from main to a side", () => {
-    const moved = moveCard(dashboard, idOf("a"), { home: "right", stack: 0, before: null });
-    expect([homeOf(moved, "main"), homeOf(moved, "right")]).toEqual([
-      ["b", "c"],
-      ["r", "a"],
-    ]);
-  });
-
-  test("into a stack, and onto an empty column", () => {
-    const stacks = board([card("a"), card("b", { stack: 1 }), card("c")], { columns: 3, heights: "stacks" });
-    expect(homeOf(moveCard(stacks, idOf("a"), { home: "main", stack: 1, before: idOf("b") }), "main", 1)).toEqual(["a", "b"]);
-    const empty = desk(drawnLayout(moveCard(stacks, idOf("c"), { home: "main", stack: 2, before: null }), 3));
-    expect(empty.main.cards.filter((one) => one.column === 2).map((one) => one.widget.kind)).toEqual(["c"]);
-    expect(homeOf(moveCard(stacks, idOf("a"), { home: "left", stack: 1, before: null }), "left")).toEqual(["a"]);
-    expect(moveCard(stacks, idOf("a"), { home: "left", stack: 1, before: null }).widgets.at(-1)?.stack).toBe(0);
-  });
-
-  test("a phone drop joins the column of the card it lands next to", () => {
-    const [reminders, , pipeline, , , quiet] = defaultDashboard.widgets as [Widget, Widget, Widget, Widget, Widget, Widget];
-    const slot = slotNear(defaultDashboard, reminders.id, quiet.id);
-    expect(slot).toEqual({ home: "right", stack: 0, before: quiet.id });
-    expect(homeOf(moveCard(defaultDashboard, pipeline.id, slot), "right")).toEqual(["pipeline", "quiet"]);
-    expect(slotNear(defaultDashboard, quiet.id, null)).toEqual({ home: "right", stack: 0, before: null });
-    expect(slotNear(defaultDashboard, reminders.id, null)).toEqual({ home: "main", stack: 0, before: defaultDashboard.widgets[1]?.id });
-    expect(slotNear(defaultDashboard, null, null)).toEqual({ home: "main", stack: 0, before: null });
-  });
-
-  test("a drop next to an off side's card lands at the end of the column that card draws in", () => {
-    const even = board([card("l", { home: "left" }), card("a"), card("b")]);
-    const slot = slotNear(even, idOf("b"), idOf("l"));
-    expect(slot).toEqual({ home: "main", stack: 0, before: null });
-    expect(names(phoneOrder(moveCard(even, idOf("a"), slot)))).toEqual(["b", "a", "l"]);
-    const stacks = board([card("l", { home: "left" }), card("a"), card("b"), card("c", { stack: 1 })], { heights: "stacks" });
-    expect(slotNear(stacks, idOf("c"), idOf("l"))).toEqual({ home: "main", stack: 1, before: null });
-  });
-
-  test("a move that changes no home or stack order gives back the same object", () => {
-    const stacks = board([card("a"), card("b", { stack: 1 }), card("c")], { heights: "stacks" });
-    expect(moveCard(stacks, idOf("b"), { home: "main", stack: 1, before: null })).toBe(stacks);
-  });
-
-  test("a card moved to a side and back is the same dashboard", () => {
-    const added = addCard(defaultDashboard, card("new"));
-    const away = moveCard(added, idOf("new"), { home: "right", stack: 0, before: null });
-    const back = moveCard(away, idOf("new"), { home: "main", stack: 0, before: null });
-    expect(back.widgets.map((one) => one.kind).slice(-2)).toEqual(["new", "quiet"]);
-    expect(sameDashboard(back, added)).toBe(true);
-  });
-});
-
 describe("adding, removing and resizing", () => {
   test("a new card goes to the end of main", () => {
     const added = addCard(defaultDashboard, card("new", { home: "right", stack: 2 }));
@@ -280,97 +216,6 @@ describe("layout changes", () => {
   });
 });
 
-describe("moving by key", () => {
-  const columns = board(
-    [card("l1", { home: "left" }), card("l2", { home: "left" }), card("a"), card("b"), card("c", { stack: 1 }), card("r1", { home: "right" })],
-    { sides: "both", heights: "stacks" },
-  );
-  const fit = 4;
-  const move = (dashboard: Dashboard, name: string, key: "up" | "down" | "left" | "right") => moveByKey(dashboard, idOf(name), key, fit);
-
-  test("in a column, up and down move one place and stop at the ends", () => {
-    expect(homeOf(move(columns, "l2", "up"), "left")).toEqual(["l2", "l1"]);
-    expect(homeOf(move(columns, "a", "down"), "main", 0)).toEqual(["b", "a"]);
-    expect(move(columns, "l1", "up")).toBe(columns);
-    expect(move(columns, "b", "down")).toBe(columns);
-    expect(move(columns, "r1", "down")).toBe(columns);
-  });
-
-  test("left and right go to the next column at the same rank, or its end", () => {
-    expect(homeOf(move(columns, "l2", "right"), "main", 0)).toEqual(["a", "l2", "b"]);
-    expect(homeOf(move(columns, "b", "right"), "main", 1)).toEqual(["c", "b"]);
-    expect(homeOf(move(columns, "r1", "left"), "main", 1)).toEqual(["r1", "c"]);
-    expect(move(columns, "l1", "left")).toBe(columns);
-    expect(move(columns, "r1", "right")).toBe(columns);
-  });
-
-  const grid = board([card("l", { home: "left" }), card("a"), card("b"), card("c"), card("r", { home: "right" })], { sides: "both" });
-
-  test("in a flowing grid, left and up go one earlier, right and down one later", () => {
-    expect(homeOf(move(grid, "a", "right"), "main")).toEqual(["b", "a", "c"]);
-    expect(homeOf(move(grid, "b", "up"), "main")).toEqual(["b", "a", "c"]);
-    expect(homeOf(move(grid, "b", "down"), "main")).toEqual(["a", "c", "b"]);
-  });
-
-  test("past the first or last main card it moves into the shown side, else stays", () => {
-    expect(homeOf(move(grid, "a", "left"), "left")).toEqual(["a", "l"]);
-    expect(homeOf(move(grid, "c", "down"), "right")).toEqual(["r", "c"]);
-    const none = { ...grid, sides: "none" as const, widgets: grid.widgets.filter((one) => one.home === "main") };
-    expect(move(none, "a", "up")).toBe(none);
-    expect(move(none, "c", "right")).toBe(none);
-  });
-
-  test("a main card does not move past an off side's cards", () => {
-    const leftOnly = { ...grid, sides: "left" as const };
-    expect(move(leftOnly, "c", "right")).toBe(leftOnly);
-  });
-
-  test("from a side into a flowing grid, at the side card's row", () => {
-    expect(homeOf(move(grid, "l", "right"), "main")).toEqual(["l", "a", "b", "c"]);
-    expect(homeOf(move(grid, "r", "left"), "main")).toEqual(["a", "b", "r", "c"]);
-  });
-
-  test("next to an off side's card, a card goes to the end of that card's column", () => {
-    const stacks = board([card("r", { home: "right" }), card("a"), card("b"), card("c", { stack: 1 })], { heights: "stacks" });
-    expect(homeOf(moveByKey(stacks, idOf("b"), "right", 2), "main", 1)).toEqual(["c", "b"]);
-    const one = board([card("r1", { home: "right" }), card("r2", { home: "right" }), card("a")], { columns: 1 });
-    expect(at(drawnLayout(moveByKey(one, idOf("r2"), "up", 2), 2)).map(([kind]) => kind)).toEqual(["a", "r2", "r1"]);
-  });
-
-  test("in a merged column, a card keeps its stack past its own stack and takes the next stack past its edge", () => {
-    const merged = board([card("a"), card("b", { stack: 1 }), card("c", { stack: 1 }), card("x", { stack: 2 })], { columns: 3, heights: "stacks" });
-    const down = moveByKey(merged, idOf("b"), "down", 2);
-    expect([homeOf(down, "main", 1), homeOf(down, "main", 2)]).toEqual([["c", "b"], ["x"]]);
-    const past = moveByKey(merged, idOf("c"), "down", 2);
-    expect([homeOf(past, "main", 1), homeOf(past, "main", 2)]).toEqual([["b"], ["x", "c"]]);
-  });
-
-  test("in a one-column Stacks main, up and down step past the drawn neighbor and stop at its ends", () => {
-    const narrow = board([card("l", { home: "left" }), card("a"), card("b", { stack: 1 }), card("c"), card("d", { stack: 1 }), card("r", { home: "right" })], {
-      sides: "both",
-      columns: 2,
-      heights: "stacks",
-    });
-    const drawnMain = (dashboard: Dashboard) => desk(drawnLayout(dashboard, 3)).main.cards.map((one) => one.widget.kind);
-    const step = (name: string, key: "up" | "down") => drawnMain(moveByKey(narrow, idOf(name), key, 3)).indexOf(name);
-    expect(drawnMain(narrow)).toEqual(["a", "b", "c", "d"]);
-    expect([step("c", "up"), step("b", "down"), step("b", "up"), step("c", "down")]).toEqual([1, 2, 0, 3]);
-    expect(moveByKey(narrow, idOf("a"), "up", 3)).toBe(narrow);
-    expect(moveByKey(narrow, idOf("d"), "down", 3)).toBe(narrow);
-  });
-
-  test("on a phone only up and down move, one step along the phone column", () => {
-    const phone = (dashboard: Dashboard, name: string, key: "up" | "down" | "left" | "right") => moveByKey(dashboard, idOf(name), key, 1);
-    const order = (dashboard: Dashboard) => names(phoneOrder(dashboard));
-    expect(order(grid)).toEqual(["l", "a", "b", "r", "c"]);
-    expect(order(phone(grid, "b", "down"))).toEqual(["l", "a", "c", "b", "r"]);
-    expect(order(phone(grid, "b", "up"))).toEqual(["l", "b", "a", "r", "c"]);
-    expect(phone(grid, "l", "up")).toBe(grid);
-    expect(phone(grid, "c", "down")).toBe(grid);
-    expect(phone(grid, "a", "right")).toBe(grid);
-  });
-});
-
 describe("dropping a card", () => {
   const drop = (dashboard: Dashboard, name: string, home: Home, column: number, before: string | null, fit = 4) => {
     const next = dropCard(dashboard, idOf(name), { home, column, before: before === null ? null : idOf(before) }, fit);
@@ -417,16 +262,50 @@ describe("dropping a card", () => {
     expect(dropCard(stacks, idOf("b"), { home: "main", column: 0, before: idOf("r1") }, 4)).toBeNull();
   });
 
-  test("in Stacks drawn as one column it joins a neighbor's stack where the slot showed, and every other card keeps its stack", () => {
+  const oneColumn = (dashboard: Dashboard, fit: number) => {
+    const shown = drawnNames(dashboard, fit).filter((name) => homeOf(dashboard, "main").includes(name) || fit < 2);
+    const homes = (next: Dashboard) => new Map(next.widgets.map((widget) => [widget.kind, `${widget.home} ${widget.stack}`]));
+    const offered: string[] = [];
+    for (const name of shown) {
+      const others = shown.filter((other) => other !== name);
+      for (const [at, before] of [...others, null].entries()) {
+        const next = dropCard(dashboard, idOf(name), { home: "main", column: 0, before: before === null ? null : idOf(before) }, fit);
+        if (!next) continue;
+        offered.push(`${name}>${before}`);
+        expect(drawnNames(next, fit).filter((one) => shown.includes(one))).toEqual(others.toSpliced(at, 0, name));
+        expect([...homes(next)].filter(([other]) => other !== name)).toEqual([...homes(dashboard)].filter(([other]) => other !== name));
+      }
+    }
+    return offered;
+  };
+
+  test("in Stacks drawn as one column every offered place lands exactly and no other card moves", () => {
     const stacks = board([card("a"), card("b", { stack: 1 }), card("c"), card("d", { stack: 1 }), card("r", { home: "right" })], { sides: "right", columns: 2, heights: "stacks" });
     expect(drawnNames(stacks, 2)).toEqual(["a", "b", "c", "d", "r"]);
-    const stackOf = (dashboard: Dashboard) => new Map(dashboard.widgets.map((widget) => [widget.kind, `${widget.home} ${widget.stack}`]));
-    for (const [name, before, landed] of [["d", "b", 1], ["a", null, 3], ["c", "a", 0]] as const) {
-      const moved = drop(stacks, name, "main", 0, before, 2);
-      expect(drawnNames(moved, 2).indexOf(name)).toBe(landed);
-      const kept = [...stackOf(stacks)].filter(([other]) => other !== name);
-      expect(kept.map(([other]) => [other, stackOf(moved).get(other)])).toEqual(kept);
-    }
+    expect(oneColumn(stacks, 2)).toEqual(["a>b", "c>b", "c>d", "c>null", "d>c", "d>null"]);
+  });
+
+  test("on the phone every offered place lands exactly, and a card dropped between a main and a side card stays in main", () => {
+    const mains = ["reminders", "recentInteractions", "followUpsDue", "waitingOnMe"];
+    const critic = board([...mains.map((name) => card(name)), card("quiet", { home: "right" }), card("pipeline", { home: "left", width: 2 })], { sides: "both", columns: 2, heights: "even" });
+    expect(drawnNames(critic, 1)).toEqual(["pipeline", "reminders", "recentInteractions", "quiet", "followUpsDue", "waitingOnMe"]);
+    expect(oneColumn(critic, 1)).toContain("reminders>quiet");
+    const moved = drop(critic, "reminders", "main", 0, "quiet", 1);
+    expect(drawnNames(moved, 1)).toEqual(["pipeline", "recentInteractions", "reminders", "quiet", "followUpsDue", "waitingOnMe"]);
+    expect(homeOf(moved, "right")).toEqual(["quiet"]);
+  });
+
+  test("within a home it keeps the other Widget objects, and a move back gives the same dashboard", () => {
+    const sides = board([card("a"), card("b"), card("r", { home: "right" }), card("c")], { sides: "right" });
+    const moved = drop(sides, "c", "main", 0, "a");
+    expect(homeOf(moved, "main")).toEqual(["c", "a", "b"]);
+    expect(moved.widgets.find((one) => one.kind === "a")).toBe(sides.widgets[0]);
+    expect(sameDashboard(drop(drop(sides, "a", "right", 0, null), "a", "main", 0, "b"), sides)).toBe(true);
+  });
+
+  test("a move that changes no home or stack order gives back the same object", () => {
+    const stacks = board([card("a"), card("b", { stack: 1 }), card("c")], { heights: "stacks" });
+    expect(drop(stacks, "b", "main", 1, null)).toBe(stacks);
   });
 
   test("on the phone it joins the column of the card it lands before", () => {

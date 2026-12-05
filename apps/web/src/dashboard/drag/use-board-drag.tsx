@@ -1,4 +1,4 @@
-import { addCard, copy, type Dashboard, type DropPlace, drawnOrder, dropCard, placeOf, samePlace, type Widget, zonesOf } from "@nextrole/shared";
+import { addCard, copy, type Dashboard, type DropPlace, drawnLayout, drawnOrder, dropCard, placeOf, samePlace, type Widget, zonesOf } from "@nextrole/shared";
 import { type ComponentProps, type PointerEvent as PressEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -173,10 +173,10 @@ function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board
     board.slide(root, { id: held.id, box: held.overlay.getBoundingClientRect() });
     ended.stop();
     board.show(null);
-    const { dashboard, fit, layout } = board.drawn();
+    const { dashboard, fit } = board.drawn();
     const place = dropped && ended.place && !(held.origin && samePlace(ended.place, held.origin)) ? ended.place : null;
     const to = place && dropCard(held.holding(dashboard), held.id, place, fit);
-    board.say(to && place ? words.dropped(held.title, whereText(layout, held.id, place)) : words.putBack(held.title));
+    board.say(to ? words.dropped(held.title, whereText(drawnLayout(to, fit), held.id)) : words.putBack(held.title));
     held.landed(to, place);
   };
   const begin = () => {
@@ -296,9 +296,11 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   const pointer = { ...start };
   let refused: DropPlace | null = null;
   let still = 0;
-  const offered = (next: DropPlace) => {
+  const landed = (next: DropPlace) => {
+    if (origin !== null && samePlace(next, origin)) return layout;
     const { dashboard, fit } = drawn();
-    return (origin !== null && samePlace(next, origin)) || dropCard(held.holding(dashboard), id, next, fit) !== null;
+    const to = dropCard(held.holding(dashboard), id, next, fit);
+    return to && drawnLayout(to, fit);
   };
   const aim = () => {
     if (performance.now() < still) return;
@@ -311,14 +313,15 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
     }
     const next = placeAt(hit, pointer.x, pointer.y, boxOf, id);
     if (!next || (session.place && samePlace(next, session.place)) || (refused && samePlace(next, refused))) return;
-    if (!offered(next)) {
+    const shown = landed(next);
+    if (!shown) {
       refused = next;
       return;
     }
     session.place = next;
     still = performance.now() + slide(root);
     show({ place: next, width, height });
-    say(words.moved(whereText(layout, id, next)));
+    say(words.moved(whereText(shown, id)));
   };
   let frame = 0;
   const tick = () => {
@@ -342,7 +345,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   };
   frame = requestAnimationFrame(tick);
   if (origin) show({ place: origin, width, height });
-  say(words.lifted(held.title, origin ? whereText(layout, id, origin) : undefined));
+  say(words.lifted(held.title, origin ? whereText(layout, id) : undefined));
   return session;
 }
 

@@ -1,4 +1,4 @@
-import type { DrawnZone, DropPlace } from "@nextrole/shared";
+import { type DrawnZone, type DropPlace, zoneAt } from "@nextrole/shared";
 
 export interface Box {
   left: number;
@@ -9,11 +9,13 @@ export interface Box {
 
 export type Hit = "slot" | "outside" | { zone: DrawnZone; card: string | null } | null;
 
+export type Arrow = "up" | "down" | "left" | "right";
+
 export function placeAt(hit: Hit, x: number, y: number, boxOf: (id: string) => Box, dragged: string): DropPlace | null {
   if (hit === null || typeof hit === "string") return null;
   const { zone, card } = hit;
   const ids = zone.cards.map((one) => one.widget.id).filter((id) => id !== dragged);
-  const end = { home: zone.home, column: zone.stack, before: null };
+  const end = { home: zone.home, column: zone.column, before: null };
   if (card !== null) {
     const box = boxOf(card);
     const after = zone.flow ? x > (box.left + box.right) / 2 : y > (box.top + box.bottom) / 2;
@@ -32,7 +34,48 @@ export function hitAt(root: Element, zones: readonly DrawnZone[], x: number, y: 
   if (!target || !root.contains(target)) return null;
   if (target.dataset.slot === "drop-slot") return "slot";
   const list = target.closest<HTMLElement>("[data-zone]");
-  const zone = list && zones.find((one) => one.home === list.dataset.zone && one.stack === Number(list.dataset.column ?? 0));
+  const zone = list && zoneAt(zones, { home: list.dataset.zone ?? "", column: Number(list.dataset.column ?? 0) });
   if (!zone) return null;
   return { zone, card: target === list ? null : (target.dataset.widgetId ?? null) };
+}
+
+function drawnColumns(zone: DrawnZone, boxOf: (id: string) => Box): string[][] {
+  const ids = zone.cards.map((card) => card.widget.id);
+  if (!zone.flow) return [ids];
+  const lefts = [...new Set(ids.map((id) => Math.round(boxOf(id).left)))].sort((a, b) => a - b);
+  return lefts.map((left) => ids.filter((id) => Math.round(boxOf(id).left) === left || (Math.round(boxOf(id).left) < left && boxOf(id).right > left + 1)).sort((a, b) => boxOf(a).top - boxOf(b).top));
+}
+
+const nearest = (count: number, from: number) => Array.from({ length: count }, (_, at) => at).sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
+
+export function keyPlaces(zones: readonly DrawnZone[], boxOf: (id: string) => Box, id: string, key: Arrow): DropPlace[] {
+  const at = zones.findIndex((zone) => zone.cards.some((card) => card.widget.id === id));
+  const zone = zones[at];
+  if (!zone) return [];
+  const placeIn = (target: DrawnZone, before: string | null): DropPlace => ({ home: target.home, column: target.column, before });
+  const after = (target: DrawnZone, card: string | undefined) => {
+    const ids = target.cards.map((one) => one.widget.id).filter((one) => one !== id);
+    return ids[ids.indexOf(card ?? "") + 1] ?? null;
+  };
+  const columns = drawnColumns(zone, boxOf);
+  const own = columns.filter((column) => column.includes(id));
+  const top = boxOf(id).top;
+  if (key === "up" || key === "down") {
+    const column = own[0] ?? [];
+    const index = column.indexOf(id);
+    if (key === "up") return column.slice(0, index).reverse().map((card) => placeIn(zone, card));
+    return column.slice(index + 1).map((card) => placeIn(zone, after(zone, card)));
+  }
+  const step = key === "left" ? -1 : 1;
+  const beside = columns[columns.indexOf(own.at(step < 0 ? 0 : -1) ?? []) + step];
+  if (beside) {
+    const cards = beside.filter((one) => one !== id);
+    const level = cards.findIndex((one) => boxOf(one).bottom > top);
+    return nearest(cards.length, level < 0 ? cards.length - 1 : level).map((spot) => placeIn(zone, step > 0 ? after(zone, cards[spot]) : (cards[spot] ?? null)));
+  }
+  const target = zones[at + step];
+  if (!target) return [];
+  const cards = (step < 0 ? drawnColumns(target, boxOf).at(-1) : drawnColumns(target, boxOf)[0]) ?? [];
+  const level = cards.filter((one) => (boxOf(one).top + boxOf(one).bottom) / 2 < top).length;
+  return nearest(cards.length + 1, level).map((spot) => placeIn(target, cards[spot] ?? (cards.length > 0 ? after(target, cards.at(-1)) : null)));
 }
