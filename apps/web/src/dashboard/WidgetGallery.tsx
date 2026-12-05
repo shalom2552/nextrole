@@ -1,9 +1,13 @@
 import { copy, dashboardWidgetLimit, type Widget } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { useId, useRef } from "react";
+import { type RefObject, useCallback, useId, useRef, useState } from "react";
 import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
-import { askedOption, type WidgetKind } from "./kind";
+import { SkeletonLines } from "../components/SkeletonLines";
+import { TitledCard } from "../components/TitledCard";
+import type { Carry, Landing } from "./drag/use-board-drag";
+import { type AskedOption, askedOption, type WidgetKind } from "./kind";
 import { widgetKinds } from "./kinds";
+import { PickerDialog, type WindowPick } from "./WidgetFrame";
 import { WidgetPicker } from "./WidgetPicker";
 
 const words = copy.dashboard;
@@ -14,54 +18,105 @@ interface WidgetGalleryProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   widgets: readonly Widget[];
-  onAdd: (draft: WidgetDraft) => void;
+  onAdd: (draft: WidgetDraft, at?: Landing) => void;
+  carry?: RefObject<Carry | null>;
   kinds?: readonly WidgetKind[];
 }
 
-export function WidgetGallery({ open, onOpenChange, widgets, onAdd, kinds = widgetKinds }: WidgetGalleryProps) {
+interface Picked {
+  draft: WidgetDraft;
+  at?: Landing;
+}
+
+interface Ask {
+  kind: WidgetKind;
+  asked: AskedOption;
+  at: Landing;
+}
+
+const draftOf = (kind: WidgetKind, options: Readonly<Record<string, unknown>> = {}): WidgetDraft => ({ kind: kind.slug, width: kind.width, options: { ...options } });
+
+export function WidgetGallery({ open, onOpenChange, widgets, onAdd, carry, kinds = widgetKinds }: WidgetGalleryProps) {
   const full = widgets.length >= dashboardWidgetLimit;
   const placed = new Set(widgets.map((widget) => widget.kind));
-  const picked = useRef<WidgetDraft | null>(null);
+  const picked = useRef<Picked | null>(null);
   const leaving = useRef<string | null>(null);
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const [asking, setAsking] = useState(false);
   const navigate = useNavigate();
+  const still = useCallback((grid: HTMLElement | null) => carry?.current?.still(grid), [carry]);
 
-  function add(kind: WidgetKind, options: Readonly<Record<string, unknown>> = {}) {
-    picked.current = { kind: kind.slug, width: kind.width, options: { ...options } };
+  function add(kind: WidgetKind, options?: Readonly<Record<string, unknown>>, at?: Landing) {
+    picked.current = { draft: draftOf(kind, options), at };
     onOpenChange(false);
+    setAsking(false);
   }
 
   function leave(to: string) {
     leaving.current = to;
     onOpenChange(false);
+    setAsking(false);
   }
 
   function afterClose() {
-    const draft = picked.current;
+    const held = picked.current;
     const to = leaving.current;
     picked.current = null;
     leaving.current = null;
-    if (draft) onAdd(draft);
+    if (held) onAdd(held.draft, held.at);
     if (to !== null) void navigate({ to });
   }
 
+  function landed(kind: WidgetKind, at: Landing | null) {
+    const asked = askedOption(kind);
+    if (!at) onOpenChange(true);
+    else if (!asked) onAdd(draftOf(kind), at);
+    else {
+      setAsk({ kind, asked, at });
+      setAsking(true);
+    }
+  }
+
+  function lift(kind: WidgetKind, down: PointerEvent, tile: HTMLElement) {
+    carry?.current?.start(down, tile, {
+      widget: draftOf(kind),
+      title: kind.words.title,
+      preview: (
+        <TitledCard title={kind.words.title} icon={kind.icon}>
+          <SkeletonLines captions={2} />
+        </TitledCard>
+      ),
+      lifted: () => onOpenChange(false),
+      landed: (at) => landed(kind, at),
+    });
+  }
+
+  const askPick: WindowPick = {
+    picker: () => ({ onPick: (value) => ask && add(ask.kind, { [ask.asked[0]]: value }, ask.at), onLeave: leave }),
+    afterClose,
+  };
+
   return (
-    <ResponsiveDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={words.edit.addWidget}
-      description={full ? words.gallery.full(dashboardWidgetLimit) : undefined}
-      wide
-      tall
-      afterClose={afterClose}
-    >
-      <DialogViewBody>
-        <div className="grid gap-buttons md:grid-cols-2">
-          {kinds.map((kind) => (
-            <KindTile key={kind.slug} kind={kind} taken={!kind.several && placed.has(kind.slug)} full={full} onAdd={add} onLeave={leave} />
-          ))}
-        </div>
-      </DialogViewBody>
-    </ResponsiveDialog>
+    <>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={words.edit.addWidget}
+        description={full ? words.gallery.full(dashboardWidgetLimit) : undefined}
+        wide
+        tall
+        afterClose={afterClose}
+      >
+        <DialogViewBody>
+          <div ref={still} data-vaul-no-drag className="grid gap-buttons md:grid-cols-2">
+            {kinds.map((kind) => (
+              <KindTile key={kind.slug} kind={kind} taken={!kind.several && placed.has(kind.slug)} full={full} onAdd={add} onLeave={leave} onLift={lift} />
+            ))}
+          </div>
+        </DialogViewBody>
+      </ResponsiveDialog>
+      {ask && <PickerDialog name={ask.asked[0]} option={ask.asked[1]} value={undefined} pick={askPick} open={asking} onOpenChange={setAsking} />}
+    </>
   );
 }
 
@@ -71,9 +126,10 @@ interface KindTileProps {
   full: boolean;
   onAdd: (kind: WidgetKind, options?: Readonly<Record<string, unknown>>) => void;
   onLeave: (to: string) => void;
+  onLift: (kind: WidgetKind, down: PointerEvent, tile: HTMLElement) => void;
 }
 
-function KindTile({ kind, taken, full, onAdd, onLeave }: KindTileProps) {
+function KindTile({ kind, taken, full, onAdd, onLeave, onLift }: KindTileProps) {
   const reasonId = useId();
   const descriptionId = useId();
   const stack = useDialogStack();
@@ -97,6 +153,7 @@ function KindTile({ kind, taken, full, onAdd, onLeave }: KindTileProps) {
       aria-describedby={taken ? `${reasonId} ${descriptionId}` : descriptionId}
       className="flex min-w-0 flex-col gap-rows rounded-card border bg-background p-card text-start transition-colors hover:bg-row-hover aria-disabled:cursor-default aria-disabled:opacity-disabled aria-disabled:hover:bg-background"
       onClick={pick}
+      onPointerDown={unavailable ? undefined : (event) => onLift(kind, event.nativeEvent, event.currentTarget)}
     >
       <span className="flex w-full min-w-0 items-center gap-icon-label">
         <span aria-hidden className="grid size-gallery-icon shrink-0 place-items-center rounded-item bg-primary-tint text-primary-ink">

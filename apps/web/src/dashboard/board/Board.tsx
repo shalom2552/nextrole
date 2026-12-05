@@ -1,8 +1,8 @@
 import { copy, type Dashboard, type DrawnCard, type DrawnMain, drawnLayout, type Home } from "@nextrole/shared";
-import { type CSSProperties, type ReactNode, useId, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, type Ref, useId, useImperativeHandle, useMemo, useState } from "react";
 import type { ShownWidget } from "../kinds";
 import { cn } from "@/lib/utils";
-import { DragRoot, type Drop, useBoardDrag } from "../drag/use-board-drag";
+import { type Carry, DragRoot, type Drop, useBoardDrag } from "../drag/use-board-drag";
 import { useMasonry } from "./use-masonry";
 import type { CardFocus } from "./card-focus";
 import { type CardEdit, WidgetCard } from "./WidgetCard";
@@ -15,6 +15,7 @@ interface BoardProps {
   fit: number;
   register: CardFocus["register"];
   edit?: CardEdit;
+  carry?: Ref<Carry | null>;
 }
 
 interface Drawn {
@@ -40,10 +41,11 @@ interface CardsProps extends Omit<Drawn, "drop"> {
 const slotIn = (drop: Drop | null, home: Home, column: number, columns: number): Slot | null =>
   drop && drop.place.home === home && drop.place.column === column ? { before: drop.place.before, width: Math.min(drop.width, columns), height: drop.height } : null;
 
-export function Board({ dashboard, shown, fit, register, edit }: BoardProps) {
+export function Board({ dashboard, shown, fit, register, edit, carry }: BoardProps) {
   const layout = useMemo(() => drawnLayout(dashboard, fit), [dashboard, fit]);
   const drag = useBoardDrag({ dashboard, fit, layout, titleOf: (id) => shown.get(id)?.title ?? "" }, edit?.place);
   const { drop } = drag;
+  useImperativeHandle<Carry | null, Carry | null>(carry, () => (edit ? drag.carry : null), [edit, drag.carry]);
   const { lifted } = drag.keys;
   const drawn = { shown, register, edit, drop, lifted };
   return (

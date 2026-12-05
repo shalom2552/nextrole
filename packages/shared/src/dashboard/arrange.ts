@@ -157,11 +157,11 @@ export function slotNear(dashboard: Dashboard, previous: string | null, next: st
   return { home: "main", stack: 0, before: null };
 }
 
-export function addCard(dashboard: Dashboard, widget: Widget, to?: Slot): Dashboard {
+export function addCard(dashboard: Dashboard, widget: Widget, to?: { place: DropPlace; fit: number }): Dashboard {
   if (dashboard.widgets.length >= dashboardWidgetLimit) return dashboard;
   const added: Widget = { ...widget, home: "main", stack: fewestStack(dashboard) };
   const next = { ...dashboard, widgets: [...dashboard.widgets, added] };
-  return to ? moveCard(next, added.id, to) : next;
+  return (to && dropCard(next, added.id, to.place, to.fit)) ?? next;
 }
 
 function fewestStack(dashboard: Dashboard): Stack {

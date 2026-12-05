@@ -217,7 +217,7 @@ export const dashboard = {
     moving: {
       where: (place: number, count: number, zone: string | null, column: number | null) =>
         `at place ${place} of ${count}${zone === null ? "" : ` in ${zone}`}${column === null ? "" : `, column ${column}`}`,
-      lifted: (title: string, where: string) => `${title} picked up ${where}.`,
+      lifted: (title: string, where?: string) => `${title} picked up${where === undefined ? "" : ` ${where}`}.`,
       keys: "Arrow keys move it, Space or Enter drops it, and Escape puts it back.",
       moved: (where: string) => `Now ${where}.`,
       dropped: (title: string, where: string) => `${title} dropped ${where}.`,

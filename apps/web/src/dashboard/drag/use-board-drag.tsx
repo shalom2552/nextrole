@@ -1,5 +1,8 @@
-import { copy, type DropPlace, dropCard, placeOf, samePlace, zonesOf } from "@nextrole/shared";
-import { type ComponentProps, type PointerEvent as PressEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { addCard, copy, type Dashboard, type DropPlace, drawnOrder, dropCard, placeOf, samePlace, type Widget, zonesOf } from "@nextrole/shared";
+import { type ComponentProps, type PointerEvent as PressEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { newId } from "@/lib/new-id";
 import { mouseDrag } from "../../components/SortableRows";
 import { tokenWidth } from "../../hooks/use-main-reaches";
 import { type BoardDrawn, type Latest, type Place, type Say, whereText } from "./board-move";
@@ -13,12 +16,31 @@ export interface Drop {
   height: number;
 }
 
+export interface Landing {
+  id: string;
+  place: DropPlace;
+}
+
+export interface Carried {
+  widget: Pick<Widget, "kind" | "width" | "options">;
+  title: string;
+  preview: ReactNode;
+  lifted: () => void;
+  landed: (at: Landing | null) => void;
+}
+
+export interface Carry {
+  start: (down: PointerEvent, tile: HTMLElement, carried: Carried) => void;
+  still: (element: HTMLElement | null) => void;
+}
+
 export interface BoardDrag {
   drop: Drop | null;
   start: (down: PointerEvent, cell: HTMLElement) => void;
   hold: (root: HTMLElement | null) => (() => void) | undefined;
   keys: KeyboardMove;
   region: (region: HTMLElement | null) => void;
+  carry: Carry;
 }
 
 interface Press {
@@ -26,12 +48,21 @@ interface Press {
   cancel: () => void;
 }
 
-interface Session {
+interface Held {
   id: string;
-  cell: HTMLElement;
+  title: string;
+  width: number;
+  origin: DropPlace | null;
   overlay: HTMLElement;
-  origin: DropPlace;
-  place: DropPlace;
+  height: number;
+  holding: (dashboard: Dashboard) => Dashboard;
+  stop: () => void;
+  landed: (to: Dashboard | null, place: DropPlace | null) => void;
+}
+
+interface Session {
+  held: Held;
+  place: DropPlace | null;
   move: (x: number, y: number) => void;
   stop: () => void;
 }
@@ -45,9 +76,10 @@ interface Lift {
 
 interface Board extends Lift {
   press: Press;
-  place: Place;
   done: () => void;
 }
+
+type Take = (lift: Lift) => Held | null;
 
 const handle = "[data-slot=dashboard-widget] > [data-slot=card] > [data-slot=card-header]";
 
@@ -75,19 +107,20 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
   }, []);
   const keys = useKeyboardMove(latest, place !== undefined, slide, say);
   const active = useRef<Press | null>(null);
+  const board = useRef<HTMLElement | null>(null);
   useEffect(() => () => active.current?.cancel(), []);
-  const start = useCallback(
-    (down: PointerEvent, cell: HTMLElement) => {
-      if (active.current || !down.isPrimary || down.button !== 0) return;
+  const run = useCallback(
+    (down: PointerEvent, take: Take) => {
+      const root = board.current;
+      if (!root || active.current || !down.isPrimary || down.button !== 0) return;
       const press: Press = { lifted: false, cancel: () => undefined };
       active.current = press;
-      pressCard(down, cell, {
+      pressOn(down, root, take, {
         press,
         drawn: () => latest.current.drawn,
         show: setDrop,
         slide,
         say,
-        place: (aim, to) => latest.current.place?.(aim, to),
         done: () => {
           active.current = null;
         },
@@ -95,26 +128,35 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
     },
     [slide, say],
   );
+  const start = useCallback(
+    (down: PointerEvent, cell: HTMLElement) => run(down, (lift) => cardHeld(cell, lift, (aim, to) => latest.current.place?.(aim, to))),
+    [run],
+  );
+  const halt = useCallback((event: TouchEvent) => {
+    if (active.current?.lifted) event.preventDefault();
+  }, []);
+  const still = useCallback((element: HTMLElement | null) => element?.addEventListener("touchmove", halt, { passive: false }), [halt]);
+  const carry = useMemo<Carry>(() => ({ start: (down, tile, carried) => run(down, () => carriedHeld(tile, carried)), still }), [run, still]);
   const { keyDown, blur } = keys;
   const hold = useCallback(
     (root: HTMLElement | null) => {
       if (!root) return;
+      board.current = root;
+      still(root);
       const off = new AbortController();
-      const still = (event: TouchEvent) => {
-        if (active.current?.lifted) event.preventDefault();
-      };
-      root.addEventListener("touchmove", still, { passive: false, signal: off.signal });
       root.addEventListener("keydown", (event) => keyDown(event, root), off);
       root.addEventListener("focusout", blur, off);
-      return () => off.abort();
+      return () => {
+        off.abort();
+        board.current = null;
+      };
     },
-    [keyDown, blur],
+    [keyDown, blur, still],
   );
-  return { drop, start, hold, keys, region };
+  return { drop, start, hold, keys, region, carry };
 }
 
-function pressCard(down: PointerEvent, cell: HTMLElement, board: Board) {
-  const root = cell.closest<HTMLElement>("[data-slot=dashboard-board]");
+function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board) {
   const touch = down.pointerType === "touch";
   const off = new AbortController();
   const on = { signal: off.signal };
@@ -126,19 +168,21 @@ function pressCard(down: PointerEvent, cell: HTMLElement, board: Board) {
     board.done();
     const ended = session;
     session = null;
-    if (!ended || !root) return;
-    board.slide(root, { id: ended.id, box: ended.overlay.getBoundingClientRect() });
+    if (!ended) return;
+    const { held } = ended;
+    board.slide(root, { id: held.id, box: held.overlay.getBoundingClientRect() });
     ended.stop();
     board.show(null);
-    const { dashboard, fit, layout, titleOf } = board.drawn();
-    const to = dropped && !samePlace(ended.place, ended.origin) ? dropCard(dashboard, ended.id, ended.place, fit) : null;
-    board.say(to ? words.dropped(titleOf(ended.id), whereText(layout, ended.id, ended.place)) : words.putBack(titleOf(ended.id)));
-    if (to) board.place({ id: ended.id }, to);
-    else ended.cell.focus({ preventScroll: true });
+    const { dashboard, fit, layout } = board.drawn();
+    const place = dropped && ended.place && !(held.origin && samePlace(ended.place, held.origin)) ? ended.place : null;
+    const to = place && dropCard(held.holding(dashboard), held.id, place, fit);
+    board.say(to && place ? words.dropped(held.title, whereText(layout, held.id, place)) : words.putBack(held.title));
+    held.landed(to, place);
   };
   const begin = () => {
-    session = root && lift(cell, root, { x: down.clientX, y: down.clientY }, board);
-    if (!session || !root) return end(false);
+    const held = take(board);
+    session = held && follow(root, held, { x: down.clientX, y: down.clientY }, board);
+    if (!session) return end(false);
     board.press.lifted = true;
     root.setPointerCapture(down.pointerId);
     root.addEventListener("lostpointercapture", () => end(false), on);
@@ -194,37 +238,86 @@ function scrollNear(scroller: Element, y: number, edge: number) {
   if (into !== 0) scroller.scrollTop += into * edgeSpeed;
 }
 
-function lift(cell: HTMLElement, root: Element, start: { x: number; y: number }, { drawn, show, slide, say }: Lift): Session | null {
+function cardHeld(cell: HTMLElement, { drawn }: Lift, place: Place): Held | null {
   const { layout, titleOf } = drawn();
   const id = cell.dataset.widgetId;
   const origin = id === undefined ? null : placeOf(layout, id);
   if (id === undefined || !origin) return null;
+  const width = drawnOrder(layout).find((card) => card.widget.id === id)?.widget.width ?? 1;
+  const box = cell.getBoundingClientRect();
+  const overlay = overlayAt(box, box.height);
+  overlay.append(cleanCopy(cell));
+  cell.hidden = true;
+  return {
+    id,
+    title: titleOf(id),
+    width,
+    origin,
+    overlay,
+    height: box.height,
+    holding: (dashboard) => dashboard,
+    stop: () => {
+      cell.hidden = false;
+    },
+    landed: (to) => {
+      if (to) place({ id }, to);
+      else cell.focus({ preventScroll: true });
+    },
+  };
+}
+
+function carriedHeld(tile: HTMLElement, carried: Carried): Held {
+  const id = newId();
+  const overlay = overlayAt(tile.getBoundingClientRect());
+  const preview = createRoot(overlay);
+  flushSync(() => preview.render(carried.preview));
+  carried.lifted();
+  return {
+    id,
+    title: carried.title,
+    width: carried.widget.width,
+    origin: null,
+    overlay,
+    height: overlay.getBoundingClientRect().height,
+    holding: (dashboard) => addCard(dashboard, { ...carried.widget, id, home: "main", stack: 0 }),
+    stop: () => preview.unmount(),
+    landed: (to, place) => carried.landed(to && place ? { id, place } : null),
+  };
+}
+
+function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, { drawn, show, slide, say }: Lift): Session {
+  const { layout } = drawn();
+  const { id, origin, width, height, overlay } = held;
   const zones = zonesOf(layout);
-  const width = zones.flatMap((zone) => zone.cards).find((card) => card.widget.id === id)?.widget.width ?? 1;
   const scroller = scrollerOf(root);
   const edge = tokenWidth("--spacing-drag-edge");
-  const box = cell.getBoundingClientRect();
-  const overlay = liftedCopy(cell, box);
   const cells = new Map([...root.querySelectorAll<HTMLElement>("[data-widget-id]")].map((one) => [one.dataset.widgetId, one]));
-  const boxOf = (other: string) => cells.get(other)?.getBoundingClientRect() ?? box;
+  const boxOf = (other: string) => cells.get(other)?.getBoundingClientRect() ?? overlay.getBoundingClientRect();
   const pointer = { ...start };
   let refused: DropPlace | null = null;
   let still = 0;
   const offered = (next: DropPlace) => {
     const { dashboard, fit } = drawn();
-    return samePlace(next, origin) || dropCard(dashboard, id, next, fit) !== null;
+    return (origin !== null && samePlace(next, origin)) || dropCard(held.holding(dashboard), id, next, fit) !== null;
   };
   const aim = () => {
     if (performance.now() < still) return;
-    const next = placeAt(hitAt(root, zones, pointer.x, pointer.y), pointer.x, pointer.y, boxOf, id);
-    if (!next || samePlace(next, session.place) || (refused && samePlace(next, refused))) return;
+    const hit = hitAt(root, zones, pointer.x, pointer.y);
+    if (hit === "outside" && origin === null && session.place) {
+      session.place = null;
+      still = performance.now() + slide(root);
+      show(null);
+      return;
+    }
+    const next = placeAt(hit, pointer.x, pointer.y, boxOf, id);
+    if (!next || (session.place && samePlace(next, session.place)) || (refused && samePlace(next, refused))) return;
     if (!offered(next)) {
       refused = next;
       return;
     }
     session.place = next;
     still = performance.now() + slide(root);
-    show({ place: next, width, height: box.height });
+    show({ place: next, width, height });
     say(words.moved(whereText(layout, id, next)));
   };
   let frame = 0;
@@ -234,10 +327,7 @@ function lift(cell: HTMLElement, root: Element, start: { x: number; y: number },
     frame = requestAnimationFrame(tick);
   };
   const session: Session = {
-    id,
-    cell,
-    overlay,
-    origin,
+    held,
     place: origin,
     move: (x, y) => {
       pointer.x = x;
@@ -247,27 +337,29 @@ function lift(cell: HTMLElement, root: Element, start: { x: number; y: number },
     stop: () => {
       cancelAnimationFrame(frame);
       overlay.remove();
-      cell.hidden = false;
+      held.stop();
     },
   };
   frame = requestAnimationFrame(tick);
-  cell.hidden = true;
-  show({ place: origin, width, height: box.height });
-  say(words.lifted(titleOf(id), whereText(layout, id, origin)));
+  if (origin) show({ place: origin, width, height });
+  say(words.lifted(held.title, origin ? whereText(layout, id, origin) : undefined));
   return session;
 }
 
-function liftedCopy(cell: HTMLElement, box: DOMRect): HTMLElement {
+function cleanCopy(cell: HTMLElement): HTMLElement {
   const clone = cell.cloneNode(true) as HTMLElement;
   for (const named of [clone, ...clone.querySelectorAll("[id]")]) named.removeAttribute("id");
+  return clone;
+}
+
+function overlayAt(box: DOMRect, height?: number): HTMLElement {
   const overlay = document.createElement("div");
   overlay.dataset.slot = "widget-overlay";
   overlay.dataset.lifted = "";
   overlay.inert = true;
   overlay.setAttribute("aria-hidden", "true");
   overlay.className = "pointer-events-none fixed z-50 rounded-card shadow-lg";
-  Object.assign(overlay.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
-  overlay.append(clone);
+  Object.assign(overlay.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: height === undefined ? "" : `${height}px` });
   document.body.append(overlay);
   return overlay;
 }

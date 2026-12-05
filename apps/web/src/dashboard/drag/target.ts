@@ -7,10 +7,10 @@ export interface Box {
   bottom: number;
 }
 
-export type Hit = "slot" | { zone: DrawnZone; card: string | null } | null;
+export type Hit = "slot" | "outside" | { zone: DrawnZone; card: string | null } | null;
 
 export function placeAt(hit: Hit, x: number, y: number, boxOf: (id: string) => Box, dragged: string): DropPlace | null {
-  if (hit === null || hit === "slot") return null;
+  if (hit === null || typeof hit === "string") return null;
   const { zone, card } = hit;
   const ids = zone.cards.map((one) => one.widget.id).filter((id) => id !== dragged);
   const end = { home: zone.home, column: zone.stack, before: null };
@@ -26,7 +26,9 @@ export function placeAt(hit: Hit, x: number, y: number, boxOf: (id: string) => B
 }
 
 export function hitAt(root: Element, zones: readonly DrawnZone[], x: number, y: number): Hit {
-  const target = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-slot=drop-slot], [data-widget-id], [data-zone]");
+  const over = document.elementFromPoint(x, y);
+  if (!over || !root.contains(over)) return "outside";
+  const target = over.closest<HTMLElement>("[data-slot=drop-slot], [data-widget-id], [data-zone]");
   if (!target || !root.contains(target)) return null;
   if (target.dataset.slot === "drop-slot") return "slot";
   const list = target.closest<HTMLElement>("[data-zone]");

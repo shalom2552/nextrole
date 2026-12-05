@@ -312,7 +312,44 @@ test("Escape during a card drag puts the card back and stays in Edit mode", asyn
   expect(api.dashboard.writes).toEqual([]);
 });
 
-const gripOf = (title: string) => within(cellNamed(title)).getByRole("button", { name: edit.named.move(title) });
+test("a Widget dragged out of Add Widget closes the window and lands where it is dropped, and Escape opens the window again and adds nothing", async () => {
+  let over: Element | null = null;
+  Object.assign(Element.prototype, { setPointerCapture: vi.fn() });
+  Object.assign(document, { elementFromPoint: () => over });
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, "setPointerCapture");
+    Reflect.deleteProperty(document, "elementFromPoint");
+  });
+  const api = await editing();
+  const gallery = () => screen.queryByRole("dialog", { name: edit.addWidget });
+  const lift = async (title: string) => {
+    fireEvent.click(button(edit.addWidget));
+    const tile = within(await screen.findByRole("dialog", { name: edit.addWidget })).getByRole("button", { name: title });
+    fireEvent.pointerDown(tile, { pointerId: 1, isPrimary: true, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
+    await waitFor(() => expect(gallery()).toBeNull());
+  };
+
+  await lift(words.kinds.pipeline.title);
+  over = cellNamed(quiet.title);
+  await waitFor(() => expect(document.querySelector("[data-slot=drop-slot]")).not.toBeNull());
+  fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
+
+  await waitFor(() => expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.pipeline.title, words.kinds.followUpsDue.title]));
+  expect(document.querySelectorAll("[data-slot=drop-slot], [data-slot=widget-overlay]")).toHaveLength(0);
+
+  await lift(words.kinds.reminders.title);
+  await waitFor(() => expect(document.querySelector("[data-slot=drop-slot]")).not.toBeNull());
+  fireEvent.keyDown(document.body, { key: "Escape" });
+
+  expect(await screen.findByRole("dialog", { name: edit.addWidget })).toBeDefined();
+  expect(cells()).toHaveLength(4);
+  expect(document.querySelectorAll("[data-slot=drop-slot], [data-slot=widget-overlay]")).toHaveLength(0);
+  expect(screen.getByRole("button", { name: edit.done, hidden: true })).toBeDefined();
+  expect(api.dashboard.writes).toEqual([]);
+});
+
+const gripOf = (title: string) =>within(cellNamed(title)).getByRole("button", { name: edit.named.move(title) });
 const spoken = () => document.querySelector("[data-slot=dashboard-board] > [aria-live]")?.textContent;
 
 test("Space lifts a card by its grip, arrows move it with focus kept on the grip, Space drops it, and Save sends the moved order in one PUT", async () => {

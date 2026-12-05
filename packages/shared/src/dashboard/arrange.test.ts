@@ -209,8 +209,9 @@ describe("adding, removing and resizing", () => {
     expect(homeOf(addCard(stacks, card("new")), "main", 1)).toEqual(["b", "new"]);
   });
 
-  test("with a slot it lands there", () => {
-    expect(homeOf(addCard(defaultDashboard, card("new"), { home: "right", stack: 0, before: null }), "right")).toEqual(["quiet", "new"]);
+  test("with a drop place it lands there, and a place not offered leaves it at the end of main", () => {
+    expect(homeOf(addCard(defaultDashboard, card("new"), { place: { home: "right", column: 0, before: null }, fit: 4 }), "right")).toEqual(["quiet", "new"]);
+    expect(addCard(defaultDashboard, card("new"), { place: { home: "left", column: 0, before: null }, fit: 4 }).widgets.at(-1)).toEqual(card("new"));
   });
 
   test("a full dashboard stays as it is", () => {

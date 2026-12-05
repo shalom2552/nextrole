@@ -1,7 +1,7 @@
 import { addCard, copy, type Dashboard, drawnLayout, drawnOrder, removeCard, type SourceNames, setLayout, setWidth, type Widget, widgetNamedBy } from "@nextrole/shared";
 import { useLocation } from "@tanstack/react-router";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { matchesChord } from "@/lib/chord";
 import { focusLost } from "@/lib/focus-lost";
@@ -23,6 +23,7 @@ import { TopBand } from "./band/TopBand";
 import { Board } from "./board/Board";
 import { type CardFocus, useCardFocus } from "./board/card-focus";
 import type { CardEdit } from "./board/WidgetCard";
+import type { Carry, Landing } from "./drag/use-board-drag";
 import { EditPanel, type LayoutChange } from "./edit/EditPanel";
 import { editRequest, takeArrival } from "./edit-mode";
 import { shownWidgets, widgetKinds } from "./kinds";
@@ -45,6 +46,7 @@ export function DashboardPage() {
   }, [board, contentWidth]);
   const beside = useMainReaches("--container-dashboard-panel");
   const [adding, setAdding] = useState(false);
+  const carry = useRef<Carry | null>(null);
   const arrived = useLocation({ select: (location) => location.state.editDashboard });
   const { edit, save, change } = draft;
   useLayoutEffect(() => {
@@ -81,10 +83,10 @@ export function DashboardPage() {
 
   const onLayout = (layout: LayoutChange) => change((current) => setLayout(current, layout));
 
-  function add(picked: WidgetDraft) {
-    const id = newId();
+  function add(picked: WidgetDraft, at?: Landing) {
+    const id = at?.id ?? newId();
     focus.focusCard({ id });
-    change((current) => addCard(current, { ...picked, id, home: "main", stack: 0 }));
+    change((current) => addCard(current, { ...picked, id, home: "main", stack: 0 }, at && { place: at.place, fit: drawn.current.fit }));
   }
 
   const actions: BarAction[] =
@@ -121,12 +123,13 @@ export function DashboardPage() {
                 fit={fit}
                 register={focus.register}
                 edit={editing ? cardEdit : undefined}
+                carry={carry}
                 onAdd={() => {
                   edit();
                   setAdding(true);
                 }}
               />
-              <WidgetGallery open={adding} onOpenChange={setAdding} widgets={shown.widgets} onAdd={add} />
+              <WidgetGallery open={adding} onOpenChange={setAdding} widgets={shown.widgets} onAdd={add} carry={carry} />
               </>
             );
           }}
@@ -175,10 +178,11 @@ interface DashboardWidgetsProps {
   fit: number;
   register: CardFocus["register"];
   edit: CardEdit | undefined;
+  carry: RefObject<Carry | null>;
   onAdd: () => void;
 }
 
-function DashboardWidgets({ dashboard, fit, register, edit, onAdd }: DashboardWidgetsProps) {
+function DashboardWidgets({ dashboard, fit, register, edit, carry, onAdd }: DashboardWidgetsProps) {
   const names = useSourceNames(dashboard.widgets);
   const shown = useMemo(() => new Map(shownWidgets(dashboard.widgets, widgetKinds, names).map((widget) => [widget.widget.id, widget])), [dashboard, names]);
   if (names === undefined) return dashboardLoading;
@@ -191,5 +195,5 @@ function DashboardWidgets({ dashboard, fit, register, edit, onAdd }: DashboardWi
         </Button>
       </EmptyState>
     );
-  return <Board dashboard={dashboard} shown={shown} fit={fit} register={register} edit={edit} />;
+  return <Board dashboard={dashboard} shown={shown} fit={fit} register={register} edit={edit} carry={carry} />;
 }

@@ -143,7 +143,7 @@ interface PickerDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-function PickerDialog({ name, option, value, pick, open, onOpenChange }: PickerDialogProps) {
+export function PickerDialog({ name, option, value, pick, open, onOpenChange }: PickerDialogProps) {
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange} title={option.title} wide tall afterClose={pick.afterClose}>
       <WidgetPicker name={name} option={option} value={value} {...pick.picker(name, () => onOpenChange(false))} />
