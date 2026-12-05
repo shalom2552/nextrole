@@ -71,7 +71,7 @@ test("a save naming a Widget gone elsewhere toasts why without asking for a relo
 
   await act(() => result.current.save({ show: 5 }));
 
-  expect(await screen.findByText(failedBecause(copy.dashboard.editError, copy.dashboard.editGone))).toBeDefined();
+  expect(await screen.findByText(failedBecause(copy.dashboard.optionsError, copy.dashboard.editGone))).toBeDefined();
   await waitFor(() => expect(reads()).toBe(before + 1));
 });
 

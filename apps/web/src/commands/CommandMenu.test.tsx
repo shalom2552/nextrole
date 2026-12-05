@@ -130,6 +130,14 @@ test("on desktop the page bar's Search or Create opens the menu, and focus goes 
 test("on desktop the page bar holds Back, the centered bar, page controls, the end bar, the icon and Notifications, in that order", async () => {
   await openAddress(`/contacts/${lena.id}`);
   expect(buttonNames(await pageBar("Lena Hartmann"))).toEqual([copy.common.back, words.title, words.title, words.title, bellName]);
+  cleanup();
+
+  await openAddress("/");
+  const header = await pageBar(copy.app.nav.dashboard);
+  fireEvent.click(await within(header).findByRole("button", { name: copy.dashboard.edit.editDashboard }));
+  await within(header).findByRole("button", { name: copy.dashboard.edit.done });
+
+  expect(buttonNames(header)).toEqual([words.title, copy.dashboard.edit.done, words.title, words.title, bellName]);
 });
 
 test("each opener is named Search or Create and says Ctrl+K, or ⌘K on a Mac", async () => {
@@ -251,6 +259,36 @@ test("Open Notifications opens the inbox from any page", async () => {
 
   expect(await screen.findByRole("dialog", { name: copy.app.notifications.title })).toBeDefined();
   expect(path()).toBe("/contacts");
+});
+
+test("Edit Dashboard opens the Dashboard in Edit mode from any page", async () => {
+  await openContacts();
+
+  await runRow(copy.dashboard.edit.editDashboard);
+
+  await pageTitle(copy.app.nav.dashboard);
+  expect(await screen.findByRole("button", { name: copy.dashboard.edit.done })).toBeDefined();
+});
+
+const discard = copy.common.components.discardChanges;
+
+test("Edit Dashboard held back by a leave prompt, then Keep Editing, does not open Edit mode on a later visit", async () => {
+  await openAddress("/contacts/new");
+  await pageTitle(copy.records.page.new(copy.terms.contact));
+  const name = screen.getByRole("textbox", { name: copy.records.fields.name });
+  fireEvent.change(name, { target: { value: "Ira" } });
+  act(() => name.blur());
+
+  await runRow(copy.dashboard.edit.editDashboard);
+  const prompt = await screen.findByRole("alertdialog", { name: discard.title });
+  fireEvent.click(within(prompt).getByRole("button", { name: discard.cancelButton }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+
+  press("d", {}, document.body);
+  fireEvent.click(within(await screen.findByRole("alertdialog", { name: discard.title })).getByRole("button", { name: discard.confirmButton }));
+  await pageTitle(copy.app.nav.dashboard);
+  expect(await screen.findByRole("button", { name: copy.dashboard.edit.editDashboard })).toBeDefined();
+  expect(screen.queryByRole("button", { name: copy.dashboard.edit.done })).toBeNull();
 });
 
 test("Open Notifications on a page with no bell does nothing, then or later", async () => {

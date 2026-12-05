@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BoxIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
@@ -44,13 +45,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderFrame(kind: WidgetKind, options: Record<string, unknown> = {}, props: { width?: number } = {}) {
+function renderFrame(kind: WidgetKind, options: Record<string, unknown> = {}, props: { width?: number; strip?: ReactNode } = {}) {
   window.innerWidth = props.width ?? 1024;
   const widget: Widget = { id: testId(1), kind: kind.slug, width: kind.width, home: "main", stack: 0, options };
   api = fakeDashboardApi({ ...defaultDashboard, widgets: [widget] });
   vi.stubGlobal("fetch", api.fetch);
   const shown = shownWidgets([widget], [kind])[0] as ShownWidget;
-  const component = () => <WidgetFrame shown={shown} />;
+  const component = () => <WidgetFrame shown={shown} strip={props.strip} />;
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -225,6 +226,23 @@ test("a kind's own heading takes the title's place, and the region keeps its nam
   const region = await screen.findByRole("region", { name: noted.words.title });
   expect(within(region).getByRole("textbox", { name: `${noted.words.title} Name` })).toBeDefined();
   expect(within(region).getByRole("heading", { name: noted.words.title })).toBeDefined();
+});
+
+test("in Edit mode the header holds the icon and title only, the strip sits under it, and the body is inert", async () => {
+  renderFrame(headed, { line: "first" }, { strip: <button type="button">Strip Control</button> });
+
+  const region = await screen.findByRole("region", { name: noted.words.title });
+  expect(within(region).queryByRole("textbox")).toBeNull();
+  const outsideBody = within(region).getAllByRole("button").filter((button) => !button.closest("[data-slot=widget-body]"));
+  expect(outsideBody.map((button) => button.textContent)).toEqual(["Strip Control"]);
+  expect(within(region).getByRole("button", { name: "Strip Control" }).closest("[data-slot=widget-edit-bar]")?.closest("[data-slot=card-header]")).toBeNull();
+  expect(region.querySelector("[data-slot=widget-body]")?.hasAttribute("inert")).toBe(true);
+});
+
+test("out of Edit mode the body is not inert", async () => {
+  renderFrame(plain);
+
+  expect((await screen.findByRole("link", { name: "Inside Link" })).closest("[inert]")).toBeNull();
 });
 
 test("a kind's own menu fills the gear and can close it", async () => {

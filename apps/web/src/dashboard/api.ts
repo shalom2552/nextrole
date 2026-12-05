@@ -30,11 +30,36 @@ export function useOptionsSave(id: string) {
     toastLabel: () => null,
     cache: putDashboard,
     refetch: [dashboardKey],
-    errorToast: copy.dashboard.editError,
+    errorToast: copy.dashboard.optionsError,
   });
   return (options: Readonly<Record<string, unknown>>): Promise<void> =>
     save.mutateAsync({ id, options }).then(
       () => undefined,
       () => undefined,
     );
+}
+
+interface Saving {
+  dashboard: Dashboard;
+  removes: boolean;
+}
+
+export function useSaveDashboard() {
+  const queryClient = useQueryClient();
+  const save = useUndoableMutation({
+    mutationFn: ({ dashboard }: Saving) => apiRequest<Written<Dashboard>>(dashboardPath, { method: "PUT", body: dashboard }),
+    toastLabel: ({ removes }) => (removes ? undefined : null),
+    undoable: true,
+    cache: putDashboard,
+    refetch: [dashboardKey],
+    errorToast: copy.dashboard.saveError,
+  });
+  return (dashboard: Dashboard): Promise<boolean> => {
+    const kept = new Set(dashboard.widgets.map((widget) => widget.id));
+    const removes = queryClient.getQueryData<Dashboard>(dashboardKey)?.widgets.some((widget) => !kept.has(widget.id)) ?? false;
+    return save.mutateAsync({ dashboard, removes }).then(
+      () => true,
+      () => false,
+    );
+  };
 }

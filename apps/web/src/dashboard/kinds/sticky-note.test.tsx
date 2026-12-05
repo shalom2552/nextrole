@@ -400,3 +400,32 @@ test("New Note from the typed text makes the Note, puts the Widget on it and put
   const box = await editor("Call Dana");
   await waitFor(() => expect(document.activeElement).toBe(box));
 });
+
+test("in Edit mode the title is plain text and the Note can't be typed in", async () => {
+  await openDashboard([sticky(1, { note: salary.id })]);
+  await editor("Salary research");
+  fireEvent.click(screen.getByRole("button", { name: copy.dashboard.edit.editDashboard }));
+
+  const region = await screen.findByRole("region", { name: "Salary research" });
+  await waitFor(() => expect(within(region).queryByRole("textbox", { name: words.titleLabel("Salary research") })).toBeNull());
+  expect(within(region).getByRole("heading", { name: "Salary research" })).toBeDefined();
+  expect(region.querySelector("[contenteditable]")?.closest("[inert]")).not.toBeNull();
+});
+
+test("a Sticky Note added from the gallery asks for its Note first, then lands in the draft with focus on its card", async () => {
+  const api = await openDashboard([]);
+  fireEvent.click(await screen.findByRole("button", { name: copy.dashboard.edit.addWidget }));
+  const gallery = await screen.findByRole("dialog", { name: copy.dashboard.edit.addWidget });
+  fireEvent.click(within(gallery).getByRole("button", { name: words.title }));
+
+  fireEvent.click(await within(gallery).findByRole("option", { name: /Weekly review/ }));
+
+  const region = await screen.findByRole("region", { name: "Weekly review" });
+  const card = region.closest("[data-slot=dashboard-widget]");
+  await waitFor(() => expect(document.activeElement).toBe(card));
+  expect(api.dashboard.writes).toEqual([]);
+
+  fireEvent.click(screen.getByRole("button", { name: copy.dashboard.edit.save }));
+  await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PUT", body: { ...defaultDashboard, widgets: [{ id: card?.getAttribute("data-widget-id"), kind: stickyNote.slug, width: 1, home: "main", stack: 0, options: { note: weekly.id } }] } }]));
+  expect(await screen.findByRole("button", { name: copy.dashboard.edit.editDashboard })).toBeDefined();
+});

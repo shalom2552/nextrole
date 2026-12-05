@@ -1,9 +1,11 @@
 import { copy, type Dashboard, defaultDashboard, type Widget } from "@nextrole/shared";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { fakeEntitiesApi } from "../entities/fake-api";
 import { answerEmpty } from "../notifications/fake-api";
+import { failedBecause } from "../api/client";
 import { testId } from "../option-lists/fake-api";
 import { dashboardPath } from "./api";
 
@@ -12,8 +14,11 @@ const { waitingOnMe, quiet } = words.kinds;
 
 const widget = (n: number, kind: string, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind, options, width: 1, home: "main", stack: 0 });
 const holding = (widgets: Widget[]): Dashboard => ({ ...defaultDashboard, widgets });
+const desktopWidth = window.innerWidth;
 
 afterEach(() => {
+  window.innerWidth = desktopWidth;
+  focusManager.setFocused(undefined);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
@@ -120,4 +125,183 @@ test("a both-sides layout draws left, main and right zones, and a narrow board d
   await screen.findByRole("region", { name: kinds.followUpsDue.title });
   expect(document.querySelector("[data-slot=dashboard-zone]")).toBeNull();
   expect(cells().map((cell) => within(cell).getByRole("heading").textContent)).toEqual([kinds.reminders.title, waitingOnMe.title, kinds.followUpsDue.title, quiet.title]);
+});
+
+const edit = words.edit;
+const three = holding([widget(1, "waitingOnMe"), widget(2, "quiet"), widget(3, "followUpsDue")]);
+const titles = () => cells().map((cell) => within(cell).getByRole("heading").textContent);
+const cellNamed = (title: string) => screen.getByRole("region", { name: title }).closest<HTMLElement>("[data-slot=dashboard-widget]") as HTMLElement;
+const removeOf = (title: string) => within(cellNamed(title)).getByRole("button", { name: edit.named.remove(title) });
+const button = (name: string) => screen.getByRole("button", { name });
+
+type Answer = (url: string, init?: RequestInit) => Response | undefined;
+
+async function editing(dashboard: Dashboard = three, answer?: Answer) {
+  const api = fakeEntitiesApi({ records: {}, fallback: answerEmpty, dashboard });
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => answer?.(url, init) ?? api.fetch(url, init)));
+  await openDashboard();
+  fireEvent.click(await screen.findByRole("button", { name: edit.editDashboard }));
+  await screen.findByRole("button", { name: edit.done });
+  return api;
+}
+
+test("Edit Dashboard turns Edit mode on with focus on Done, each card shows a labeled Remove and an inert body, and Done with no change sends nothing", async () => {
+  const api = await editing();
+
+  expect(document.activeElement).toBe(button(edit.done));
+  expect(screen.queryByRole("button", { name: edit.editDashboard })).toBeNull();
+  expect(within(cellNamed(quiet.title)).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual([edit.named.remove(quiet.title)]);
+  expect(removeOf(quiet.title).textContent).toBe(edit.remove);
+  expect(cells().every((cell) => cell.querySelector("[data-slot=widget-body]")?.hasAttribute("inert"))).toBe(true);
+
+  fireEvent.click(button(edit.done));
+
+  expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
+  expect(screen.queryByRole("button", { name: edit.named.remove(quiet.title) })).toBeNull();
+  expect(api.dashboard.writes).toEqual([]);
+});
+
+test("Remove takes the card out of the draft with focus on the next card's Remove, the last one leaves focus on Done, and nothing is sent", async () => {
+  const api = await editing(holding([widget(1, "waitingOnMe"), widget(2, "quiet")]));
+
+  fireEvent.click(removeOf(waitingOnMe.title));
+  await waitFor(() => expect(titles()).toEqual([quiet.title]));
+  expect(document.activeElement).toBe(removeOf(quiet.title));
+
+  fireEvent.click(removeOf(quiet.title));
+  expect(await screen.findByText(words.empty.title)).toBeDefined();
+  expect(document.activeElement).toBe(button(edit.done));
+  expect(screen.getAllByRole("button", { name: edit.addWidget })).toHaveLength(1);
+  expect(api.dashboard.writes).toEqual([]);
+});
+
+test("Save sends exactly one PUT of the draft and leaves Edit mode, and the removal's toast Undo brings the Widget back", async () => {
+  let undone = 0;
+  const api = await editing(three, (url) => {
+    if (url !== "/api/changes/dashboard-change-1/undo") return undefined;
+    undone += 1;
+    api.dashboard.stored = three;
+    return Response.json({ undone: { id: "dashboard-change-1", label: words.changes.saved } });
+  });
+
+  fireEvent.click(removeOf(quiet.title));
+  fireEvent.click(button(edit.save));
+
+  expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
+  expect(api.dashboard.writes).toEqual([{ method: "PUT", body: holding([widget(1, "waitingOnMe"), widget(3, "followUpsDue")]) }]);
+  expect(titles()).toEqual([waitingOnMe.title, words.kinds.followUpsDue.title]);
+
+  fireEvent.click(await screen.findByRole("button", { name: copy.app.undo.button }));
+
+  await waitFor(() => expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]));
+  expect(undone).toBe(1);
+  expect(api.dashboard.writes).toHaveLength(1);
+});
+
+test("Reset then Save writes the default, with no Undo toast when every Widget stays", async () => {
+  const api = await editing({ ...defaultDashboard, columns: 3 });
+
+  fireEvent.click(screen.getByRole("button", { name: edit.reset }));
+  fireEvent.click(button(edit.save));
+
+  await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PUT", body: defaultDashboard }]));
+  await screen.findByRole("button", { name: edit.editDashboard });
+  expect(screen.queryByRole("button", { name: copy.app.undo.button })).toBeNull();
+});
+
+test("Discard sends nothing and shows the saved layout, and its Undo brings the draft back in Edit mode", async () => {
+  const api = await editing();
+  fireEvent.click(removeOf(quiet.title));
+  await waitFor(() => expect(titles()).toEqual([waitingOnMe.title, words.kinds.followUpsDue.title]));
+
+  fireEvent.click(button(edit.discard));
+
+  expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
+  expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]);
+  expect(await screen.findByText(edit.discarded)).toBeDefined();
+
+  fireEvent.click(await screen.findByRole("button", { name: copy.app.undo.button }));
+
+  expect(await screen.findByRole("button", { name: edit.done })).toBeDefined();
+  expect(titles()).toEqual([waitingOnMe.title, words.kinds.followUpsDue.title]);
+  expect(api.dashboard.writes).toEqual([]);
+});
+
+test("a refetch during Edit mode keeps the draft", async () => {
+  const api = await editing();
+  fireEvent.click(removeOf(quiet.title));
+  const reads = () => api.dashboard.fetch.mock.calls.filter(([, init]) => (init?.method ?? "GET") === "GET").length;
+  const before = reads();
+  api.dashboard.stored = holding([widget(1, "waitingOnMe"), widget(2, "quiet"), widget(3, "followUpsDue"), widget(4, "reminders")]);
+
+  focusManager.setFocused(false);
+  act(() => focusManager.setFocused(true));
+
+  await waitFor(() => expect(reads()).toBeGreaterThan(before));
+  await act(async () => {});
+  expect(titles()).toEqual([waitingOnMe.title, words.kinds.followUpsDue.title]);
+  expect(button(edit.done)).toBeDefined();
+});
+
+test("Escape saves the draft and leaves Edit mode", async () => {
+  const api = await editing();
+  fireEvent.click(removeOf(quiet.title));
+
+  fireEvent.keyDown(document.body, { key: "Escape" });
+
+  expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
+  expect(api.dashboard.writes).toEqual([{ method: "PUT", body: holding([widget(1, "waitingOnMe"), widget(3, "followUpsDue")]) }]);
+  expect(document.activeElement).toBe(button(edit.editDashboard));
+});
+
+test("on a phone Back saves the draft, leaves Edit mode and stays on the Dashboard", async () => {
+  window.innerWidth = 400;
+  const api = await editing();
+  await waitFor(() => expect(window.history.state?.layers?.length).toBe(1));
+  fireEvent.click(removeOf(quiet.title));
+
+  act(() => window.history.back());
+
+  expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
+  expect(api.dashboard.writes).toHaveLength(1);
+  expect(window.location.pathname).toBe("/");
+});
+
+test("a failed save stays in Edit mode with the draft and says why", async () => {
+  const api = await editing(three, (url, init) => (url === dashboardPath && init?.method === "PUT" ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : undefined));
+  fireEvent.click(removeOf(quiet.title));
+
+  fireEvent.click(button(edit.save));
+
+  expect(await screen.findByText(failedBecause(words.saveError, copy.common.unexpectedError))).toBeDefined();
+  expect(button(edit.done)).toBeDefined();
+  expect(titles()).toEqual([waitingOnMe.title, words.kinds.followUpsDue.title]);
+  expect(api.dashboard.writes).toEqual([]);
+});
+
+test("Ctrl+Z during Edit mode leaves the draft alone", async () => {
+  await editing();
+  fireEvent.click(removeOf(quiet.title));
+
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  await act(async () => {});
+
+  expect(button(edit.done)).toBeDefined();
+  expect(titles()).toEqual([waitingOnMe.title, words.kinds.followUpsDue.title]);
+});
+
+test("on a wide board each main card in Even rows offers Width, a side card does not, and Save sends the width picked", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+  const api = await editing({ ...three, widgets: [widget(1, "waitingOnMe"), widget(2, "quiet"), { ...widget(3, "followUpsDue"), home: "right" }] });
+
+  expect(within(cellNamed(words.kinds.followUpsDue.title)).queryByRole("radiogroup")).toBeNull();
+  const width = within(cellNamed(quiet.title)).getByRole("radiogroup", { name: edit.named.width(quiet.title) });
+  fireEvent.click(within(width).getByRole("radio", { name: edit.widths[2] }));
+  await waitFor(() => expect(within(width).getByRole("radio", { name: edit.widths[2] }).getAttribute("aria-checked")).toBe("true"));
+
+  fireEvent.click(button(edit.save));
+
+  await waitFor(() => expect(api.dashboard.writes).toHaveLength(1));
+  const sent = api.dashboard.writes[0]?.body as Dashboard;
+  expect(sent.widgets.map((one) => one.width)).toEqual([1, 2, 1]);
 });

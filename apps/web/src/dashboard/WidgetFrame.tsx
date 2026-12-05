@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { InCard } from "../components/EmptyState";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
@@ -14,7 +14,12 @@ const noTint = () => undefined;
 
 const noIcon = () => undefined;
 
-export function WidgetFrame({ shown }: { shown: ShownWidget }) {
+interface WidgetFrameProps {
+  shown: ShownWidget;
+  strip?: ReactNode;
+}
+
+export function WidgetFrame({ shown, strip }: WidgetFrameProps) {
   const { widget, kind, title } = shown;
   const options = readOptions(kind, widget.options);
   const useTint = kind.useTint ?? noTint;
@@ -36,6 +41,7 @@ export function WidgetFrame({ shown }: { shown: ShownWidget }) {
   const body = useRef<HTMLDivElement>(null);
   const pick = useWindowPick(body, save, widget.options);
   const gear = configurable && <WidgetOptionsMenu shown={shown} parts={parts} pick={pick} open={menu} onOpenChange={setMenu} />;
+  const editing = strip !== undefined;
   const pickers = Object.entries(all).flatMap(([key, option]) => (isWindowOption(option) ? [[key, option] as const] : []));
 
   return (
@@ -43,9 +49,10 @@ export function WidgetFrame({ shown }: { shown: ShownWidget }) {
       <TitledCard
         title={title}
         icon={icon}
-        heading={Heading ? <Heading {...parts} /> : undefined}
+        heading={Heading && !editing ? <Heading {...parts} /> : undefined}
         tint={tint}
         control={
+          !editing &&
           (gear || Action) && (
             <div data-slot="widget-header-actions" className="flex shrink-0 items-center">
               {Action && <Action {...parts} />}
@@ -56,7 +63,12 @@ export function WidgetFrame({ shown }: { shown: ShownWidget }) {
         flush
         fill
       >
-        <div ref={body} data-slot="widget-body" className="flex min-w-0 flex-1 flex-col overflow-clip rounded-b-card">
+        {editing && (
+          <div data-slot="widget-edit-bar" className="flex min-h-card-header items-center gap-buttons border-b px-card">
+            {strip}
+          </div>
+        )}
+        <div ref={body} inert={editing} data-slot="widget-body" className="flex min-w-0 flex-1 flex-col overflow-clip rounded-b-card">
           <LandedWidget.Provider value={widget.id}>
             <InCard.Provider value>
               <Body {...parts} />

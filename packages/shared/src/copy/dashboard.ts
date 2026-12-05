@@ -188,7 +188,19 @@ export const dashboard = {
 
   edit: {
     editDashboard: `Edit ${place.title}`,
+    done: "Done",
     addWidget: `Add ${widget.title.one}`,
+    reset: "Reset",
+    discard: "Discard Changes",
+    save: "Save Changes",
+    discarded: "Changes discarded",
+    width: "Width",
+    widths: { 1: "One Column", 2: "Two Columns" },
+    remove: "Remove",
+    named: {
+      width: (title: string) => `${title} Width`,
+      remove: (title: string) => `Remove ${title}`,
+    },
   },
 
   gallery: {
@@ -209,7 +221,8 @@ export const dashboard = {
     saved: `${place.title} layout changed`,
   },
 
-  editError: `Couldn’t change the ${place.sentence} layout.`,
+  saveError: `Couldn’t save the ${place.sentence} layout.`,
+  optionsError: `Couldn’t change the ${widget.sentence.one} settings.`,
   editGone: gone,
 
   errors: {

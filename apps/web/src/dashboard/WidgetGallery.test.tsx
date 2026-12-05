@@ -1,10 +1,13 @@
-import { copy, dashboardWidgetLimit, type Widget } from "@nextrole/shared";
+import { copy, type Dashboard, dashboardWidgetLimit, defaultDashboard, type Widget } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BoxIcon, SquareIcon } from "lucide-react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { App } from "../App";
+import { fakeEntitiesApi } from "../entities/fake-api";
+import { answerEmpty } from "../notifications/fake-api";
 import { testId } from "../option-lists/fake-api";
 import { defineWidgetKind, type WidgetKind, type WidgetQueryOption } from "./kind";
 import { widgetKinds } from "./kinds";
@@ -203,4 +206,49 @@ test("a kind's question opens in the picker window, its X closes the gallery, an
 
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   expect(onAdd).not.toHaveBeenCalled();
+});
+
+async function openDashboard(widgets: Widget[]) {
+  const api = fakeEntitiesApi({ records: {}, fallback: answerEmpty, dashboard: { ...defaultDashboard, widgets } });
+  vi.stubGlobal("fetch", api.fetch);
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard });
+  return api;
+}
+
+const cells = () => [...document.querySelectorAll<HTMLElement>("[data-slot=dashboard-widget]")];
+const followUpsDue = words.kinds.followUpsDue;
+
+test("in Edit mode Add Widget opens the gallery, a pick lands the Widget at the end with focus on it, and Save sends it", async () => {
+  const api = await openDashboard([placed(1, "quiet")]);
+  fireEvent.click(await screen.findByRole("button", { name: words.edit.editDashboard }));
+  fireEvent.click(await screen.findByRole("button", { name: words.edit.addWidget }));
+
+  const dialog = await gallery();
+  expect(within(dialog).getByText(followUpsDue.description)).toBeDefined();
+  fireEvent.click(within(dialog).getByRole("button", { name: followUpsDue.title }));
+
+  await waitFor(() => expect(cells()).toHaveLength(2));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: words.edit.addWidget })).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(cells()[1]));
+  expect(api.dashboard.writes).toEqual([]);
+
+  fireEvent.click(screen.getByRole("button", { name: words.edit.save }));
+  await waitFor(() => expect(api.dashboard.writes).toHaveLength(1));
+  const sent = api.dashboard.writes[0]?.body as Dashboard;
+  expect(sent.widgets).toEqual([placed(1, "quiet"), { id: cells()[1]?.dataset.widgetId, kind: "followUpsDue", width: 1, home: "main", stack: 0, options: {} }]);
+});
+
+test("an empty Dashboard's own Add Widget enters Edit mode and opens the gallery", async () => {
+  const api = await openDashboard([]);
+  expect(await screen.findByText(words.empty.title)).toBeDefined();
+
+  fireEvent.click(await screen.findByRole("button", { name: words.edit.addWidget }));
+  fireEvent.click(await tile(followUpsDue.title));
+
+  await waitFor(() => expect(cells()).toHaveLength(1));
+  await waitFor(() => expect(document.activeElement).toBe(cells()[0]));
+  expect(screen.queryByText(words.empty.title)).toBeNull();
+  expect(screen.getByRole("button", { name: words.edit.done })).toBeDefined();
+  expect(api.dashboard.writes).toEqual([]);
 });
