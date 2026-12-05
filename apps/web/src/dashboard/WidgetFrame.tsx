@@ -1,3 +1,4 @@
+import { copy } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { GripVerticalIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
@@ -49,7 +50,7 @@ export function WidgetFrame({ shown, strip }: WidgetFrameProps) {
     <>
       <TitledCard
         title={title}
-        icon={editing ? GripVerticalIcon : icon}
+        icon={editing ? <MoveGrip title={title} /> : icon}
         heading={Heading && !editing ? <Heading {...parts} /> : undefined}
         tint={tint}
         control={
@@ -81,6 +82,14 @@ export function WidgetFrame({ shown, strip }: WidgetFrameProps) {
         <PickerDialog key={key} name={key} option={option} value={options[key]} pick={pick} open={picking === key} onOpenChange={(open) => setPicking(open ? key : null)} />
       ))}
     </>
+  );
+}
+
+function MoveGrip({ title }: { title: string }) {
+  return (
+    <button type="button" aria-label={copy.dashboard.edit.named.move(title)} data-edit-control="move" className="flex shrink-0 rounded-chip outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <GripVerticalIcon aria-hidden data-slot="card-icon" className="size-icon text-faint" />
+    </button>
   );
 }
 

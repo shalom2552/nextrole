@@ -344,6 +344,20 @@ describe("moving by key", () => {
     expect([homeOf(past, "main", 1), homeOf(past, "main", 2)]).toEqual([["b"], ["x", "c"]]);
   });
 
+  test("in a one-column Stacks main, up and down step past the drawn neighbor and stop at its ends", () => {
+    const narrow = board([card("l", { home: "left" }), card("a"), card("b", { stack: 1 }), card("c"), card("d", { stack: 1 }), card("r", { home: "right" })], {
+      sides: "both",
+      columns: 2,
+      heights: "stacks",
+    });
+    const drawnMain = (dashboard: Dashboard) => desk(drawnLayout(dashboard, 3)).main.cards.map((one) => one.widget.kind);
+    const step = (name: string, key: "up" | "down") => drawnMain(moveByKey(narrow, idOf(name), key, 3)).indexOf(name);
+    expect(drawnMain(narrow)).toEqual(["a", "b", "c", "d"]);
+    expect([step("c", "up"), step("b", "down"), step("b", "up"), step("c", "down")]).toEqual([1, 2, 0, 3]);
+    expect(moveByKey(narrow, idOf("a"), "up", 3)).toBe(narrow);
+    expect(moveByKey(narrow, idOf("d"), "down", 3)).toBe(narrow);
+  });
+
   test("on a phone only up and down move, one step along the phone column", () => {
     const phone = (dashboard: Dashboard, name: string, key: "up" | "down" | "left" | "right") => moveByKey(dashboard, idOf(name), key, 1);
     const order = (dashboard: Dashboard) => names(phoneOrder(dashboard));

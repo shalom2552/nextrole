@@ -1,4 +1,4 @@
-import { addCard, copy, type Dashboard, drawnLayout, drawnOrder, dropCard, removeCard, type SourceNames, setLayout, setWidth, type Widget, widgetNamedBy } from "@nextrole/shared";
+import { addCard, copy, type Dashboard, drawnLayout, drawnOrder, removeCard, type SourceNames, setLayout, setWidth, type Widget, widgetNamedBy } from "@nextrole/shared";
 import { useLocation } from "@tanstack/react-router";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -71,9 +71,9 @@ export function DashboardPage() {
         else focus.focusCard({ id: next, control: "remove" });
         change((current) => removeCard(current, id));
       },
-      drop: (id, place) => {
-        focus.focusCard({ id });
-        change((current) => dropCard(current, id, place, drawn.current.fit) ?? current);
+      place: (aim, to) => {
+        focus.focusCard(aim);
+        change(() => to);
       },
     }),
     [change, focus, toggleId],

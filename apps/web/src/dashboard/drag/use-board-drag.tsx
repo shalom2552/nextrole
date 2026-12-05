@@ -1,9 +1,11 @@
-import { type Dashboard, type DrawnLayout, type DropPlace, dropCard, placeOf, samePlace, zonesOf } from "@nextrole/shared";
+import { copy, type DropPlace, dropCard, placeOf, samePlace, zonesOf } from "@nextrole/shared";
 import { type ComponentProps, type PointerEvent as PressEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { mouseDrag } from "../../components/SortableRows";
 import { tokenWidth } from "../../hooks/use-main-reaches";
+import { type BoardDrawn, type Latest, type Place, type Say, whereText } from "./board-move";
 import { hitAt, placeAt } from "./target";
 import { type Slide, useFlip } from "./use-flip";
+import { type KeyboardMove, useKeyboardMove } from "./use-keyboard-move";
 
 export interface Drop {
   place: DropPlace;
@@ -11,18 +13,12 @@ export interface Drop {
   height: number;
 }
 
-export type OnDrop = (id: string, place: DropPlace) => void;
-
-export interface BoardDrawn {
-  dashboard: Dashboard;
-  fit: number;
-  layout: DrawnLayout;
-}
-
 export interface BoardDrag {
   drop: Drop | null;
   start: (down: PointerEvent, cell: HTMLElement) => void;
   hold: (root: HTMLElement | null) => (() => void) | undefined;
+  keys: KeyboardMove;
+  region: (region: HTMLElement | null) => void;
 }
 
 interface Press {
@@ -44,11 +40,12 @@ interface Lift {
   drawn: () => BoardDrawn;
   show: (drop: Drop | null) => void;
   slide: Slide;
+  say: Say;
 }
 
 interface Board extends Lift {
   press: Press;
-  drop: OnDrop;
+  place: Place;
   done: () => void;
 }
 
@@ -60,13 +57,23 @@ const touchStart = { delay: 250, tolerance: 8 };
 
 const edgeSpeed = 0.25;
 
-export function useBoardDrag(drawn: BoardDrawn, onDrop: OnDrop | undefined): BoardDrag {
+const words = copy.dashboard.edit.moving;
+
+export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): BoardDrag {
   const [drop, setDrop] = useState<Drop | null>(null);
   const slide = useFlip();
-  const latest = useRef({ drawn, onDrop });
+  const latest = useRef<Latest>({ drawn, place });
   useLayoutEffect(() => {
-    latest.current = { drawn, onDrop };
+    latest.current = { drawn, place };
   });
+  const spoken = useRef<HTMLElement | null>(null);
+  const region = useCallback((element: HTMLElement | null) => {
+    spoken.current = element;
+  }, []);
+  const say = useCallback((text: string) => {
+    if (spoken.current) spoken.current.textContent = text;
+  }, []);
+  const keys = useKeyboardMove(latest, place !== undefined, slide, say);
   const active = useRef<Press | null>(null);
   useEffect(() => () => active.current?.cancel(), []);
   const start = useCallback(
@@ -79,23 +86,31 @@ export function useBoardDrag(drawn: BoardDrawn, onDrop: OnDrop | undefined): Boa
         drawn: () => latest.current.drawn,
         show: setDrop,
         slide,
-        drop: (id, place) => latest.current.onDrop?.(id, place),
+        say,
+        place: (aim, to) => latest.current.place?.(aim, to),
         done: () => {
           active.current = null;
         },
       });
     },
-    [slide],
+    [slide, say],
   );
-  const hold = useCallback((root: HTMLElement | null) => {
-    if (!root) return;
-    const still = (event: TouchEvent) => {
-      if (active.current?.lifted) event.preventDefault();
-    };
-    root.addEventListener("touchmove", still, { passive: false });
-    return () => root.removeEventListener("touchmove", still);
-  }, []);
-  return { drop, start, hold };
+  const { keyDown, blur } = keys;
+  const hold = useCallback(
+    (root: HTMLElement | null) => {
+      if (!root) return;
+      const off = new AbortController();
+      const still = (event: TouchEvent) => {
+        if (active.current?.lifted) event.preventDefault();
+      };
+      root.addEventListener("touchmove", still, { passive: false, signal: off.signal });
+      root.addEventListener("keydown", (event) => keyDown(event, root), off);
+      root.addEventListener("focusout", blur, off);
+      return () => off.abort();
+    },
+    [keyDown, blur],
+  );
+  return { drop, start, hold, keys, region };
 }
 
 function pressCard(down: PointerEvent, cell: HTMLElement, board: Board) {
@@ -115,7 +130,10 @@ function pressCard(down: PointerEvent, cell: HTMLElement, board: Board) {
     board.slide(root, { id: ended.id, box: ended.overlay.getBoundingClientRect() });
     ended.stop();
     board.show(null);
-    if (dropped && !samePlace(ended.place, ended.origin)) board.drop(ended.id, ended.place);
+    const { dashboard, fit, layout, titleOf } = board.drawn();
+    const to = dropped && !samePlace(ended.place, ended.origin) ? dropCard(dashboard, ended.id, ended.place, fit) : null;
+    board.say(to ? words.dropped(titleOf(ended.id), whereText(layout, ended.id, ended.place)) : words.putBack(titleOf(ended.id)));
+    if (to) board.place({ id: ended.id }, to);
     else ended.cell.focus({ preventScroll: true });
   };
   const begin = () => {
@@ -176,8 +194,8 @@ function scrollNear(scroller: Element, y: number, edge: number) {
   if (into !== 0) scroller.scrollTop += into * edgeSpeed;
 }
 
-function lift(cell: HTMLElement, root: Element, start: { x: number; y: number }, { drawn, show, slide }: Lift): Session | null {
-  const { layout } = drawn();
+function lift(cell: HTMLElement, root: Element, start: { x: number; y: number }, { drawn, show, slide, say }: Lift): Session | null {
+  const { layout, titleOf } = drawn();
   const id = cell.dataset.widgetId;
   const origin = id === undefined ? null : placeOf(layout, id);
   if (id === undefined || !origin) return null;
@@ -207,6 +225,7 @@ function lift(cell: HTMLElement, root: Element, start: { x: number; y: number },
     session.place = next;
     still = performance.now() + slide(root);
     show({ place: next, width, height: box.height });
+    say(words.moved(whereText(layout, id, next)));
   };
   let frame = 0;
   const tick = () => {
@@ -234,6 +253,7 @@ function lift(cell: HTMLElement, root: Element, start: { x: number; y: number },
   frame = requestAnimationFrame(tick);
   cell.hidden = true;
   show({ place: origin, width, height: box.height });
+  say(words.lifted(titleOf(id), whereText(layout, id, origin)));
   return session;
 }
 
@@ -242,6 +262,7 @@ function liftedCopy(cell: HTMLElement, box: DOMRect): HTMLElement {
   for (const named of [clone, ...clone.querySelectorAll("[id]")]) named.removeAttribute("id");
   const overlay = document.createElement("div");
   overlay.dataset.slot = "widget-overlay";
+  overlay.dataset.lifted = "";
   overlay.inert = true;
   overlay.setAttribute("aria-hidden", "true");
   overlay.className = "pointer-events-none fixed z-50 rounded-card shadow-lg";
@@ -251,11 +272,21 @@ function liftedCopy(cell: HTMLElement, box: DOMRect): HTMLElement {
   return overlay;
 }
 
-export function DragRoot({ drag, movable, ...props }: ComponentProps<"div"> & { drag: BoardDrag; movable: boolean }) {
+export function DragRoot({ drag, movable, children, ...props }: ComponentProps<"div"> & { drag: BoardDrag; movable: boolean }) {
   const lift = (event: PressEvent<HTMLDivElement>) => {
     const header = event.target instanceof Element ? event.target.closest(handle) : null;
     const cell = header?.closest<HTMLElement>("[data-widget-id]");
     if (cell && event.currentTarget.contains(cell)) drag.start(event.nativeEvent, cell);
   };
-  return <div ref={movable ? drag.hold : undefined} data-movable={movable ? "" : undefined} onPointerDown={movable ? lift : undefined} {...props} />;
+  return (
+    <div
+      ref={movable ? drag.hold : undefined}
+      data-movable={movable ? "" : undefined}
+      onPointerDown={movable ? lift : undefined}
+      {...props}
+    >
+      {children}
+      <p ref={drag.region} aria-live="polite" className="sr-only" />
+    </div>
+  );
 }

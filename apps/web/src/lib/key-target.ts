@@ -9,6 +9,6 @@ export function isTextEntry(target: EventTarget | null): boolean {
 export const isComposingKey = (event: KeyboardEvent): boolean => event.isComposing || event.keyCode === 229;
 
 export const openLayer =
-  "[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [data-slot=side-panel][data-state=open], [data-slot=widget-overlay]";
+  "[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [data-slot=side-panel][data-state=open], [data-lifted]";
 
 export const layerOpen = (): boolean => document.querySelector(openLayer) !== null;

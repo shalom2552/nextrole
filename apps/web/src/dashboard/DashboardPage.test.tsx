@@ -152,7 +152,7 @@ test("Edit Dashboard turns Edit mode on with focus on the panel's Add Widget, ea
 
   expect(document.activeElement).toBe(button(edit.addWidget));
   expect(screen.queryByRole("button", { name: edit.editDashboard })).toBeNull();
-  expect(within(cellNamed(quiet.title)).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual([edit.named.remove(quiet.title)]);
+  expect(within(cellNamed(quiet.title)).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual([edit.named.move(quiet.title), edit.named.remove(quiet.title)]);
   expect(removeOf(quiet.title).textContent).toBe(edit.remove);
   expect(cells().every((cell) => cell.querySelector("[data-slot=widget-body]")?.hasAttribute("inert"))).toBe(true);
 
@@ -309,6 +309,51 @@ test("Escape during a card drag puts the card back and stays in Edit mode", asyn
   expect([cell.hidden, document.querySelectorAll("[data-slot=drop-slot], [data-slot=widget-overlay]").length]).toEqual([false, 0]);
   expect(button(edit.done)).toBeDefined();
   expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]);
+  expect(api.dashboard.writes).toEqual([]);
+});
+
+const gripOf = (title: string) => within(cellNamed(title)).getByRole("button", { name: edit.named.move(title) });
+const spoken = () => document.querySelector("[data-slot=dashboard-board] > [aria-live]")?.textContent;
+
+test("Space lifts a card by its grip, arrows move it with focus kept on the grip, Space drops it, and Save sends the moved order in one PUT", async () => {
+  const api = await editing();
+
+  fireEvent.keyDown(gripOf(quiet.title), { key: " " });
+  expect(cellNamed(quiet.title).hasAttribute("data-lifted")).toBe(true);
+  expect(spoken()).toContain(edit.moving.keys);
+  fireEvent.keyDown(gripOf(quiet.title), { key: "ArrowDown" });
+
+  await waitFor(() => expect(titles()).toEqual([waitingOnMe.title, words.kinds.followUpsDue.title, quiet.title]));
+  await waitFor(() => expect(document.activeElement).toBe(gripOf(quiet.title)));
+  expect(spoken()).toMatch(/^Now /);
+
+  fireEvent.keyDown(gripOf(quiet.title), { key: " " });
+  expect(cellNamed(quiet.title).hasAttribute("data-lifted")).toBe(false);
+  expect(spoken()).toMatch(new RegExp(`^${quiet.title} dropped`));
+  expect(api.dashboard.writes).toEqual([]);
+
+  fireEvent.click(button(edit.save));
+
+  expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
+  expect(api.dashboard.writes).toEqual([{ method: "PUT", body: holding([widget(1, "waitingOnMe"), widget(3, "followUpsDue"), widget(2, "quiet")]) }]);
+});
+
+test("Escape after arrows puts the lifted card back and stays in Edit mode, and Escape with nothing lifted leaves it", async () => {
+  const api = await editing();
+
+  fireEvent.keyDown(gripOf(quiet.title), { key: "Enter" });
+  fireEvent.keyDown(gripOf(quiet.title), { key: "ArrowDown" });
+  await waitFor(() => expect(titles()).toEqual([waitingOnMe.title, words.kinds.followUpsDue.title, quiet.title]));
+  fireEvent.keyDown(gripOf(quiet.title), { key: "Escape" });
+
+  await waitFor(() => expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]));
+  expect(button(edit.done)).toBeDefined();
+  expect(document.activeElement).toBe(gripOf(quiet.title));
+  expect(spoken()).toBe(edit.moving.putBack(quiet.title));
+
+  fireEvent.keyDown(gripOf(quiet.title), { key: "Escape" });
+
+  expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
   expect(api.dashboard.writes).toEqual([]);
 });
 

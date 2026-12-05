@@ -22,6 +22,7 @@ interface Drawn {
   register: CardFocus["register"];
   edit: CardEdit | undefined;
   drop: Drop | null;
+  lifted: string | null;
 }
 
 interface Slot {
@@ -41,14 +42,15 @@ const slotIn = (drop: Drop | null, home: Home, column: number, columns: number):
 
 export function Board({ dashboard, shown, fit, register, edit }: BoardProps) {
   const layout = useMemo(() => drawnLayout(dashboard, fit), [dashboard, fit]);
-  const drag = useBoardDrag({ dashboard, fit, layout }, edit?.drop);
+  const drag = useBoardDrag({ dashboard, fit, layout, titleOf: (id) => shown.get(id)?.title ?? "" }, edit?.place);
   const { drop } = drag;
-  const drawn = { shown, register, edit, drop };
+  const { lifted } = drag.keys;
+  const drawn = { shown, register, edit, drop, lifted };
   return (
     <DragRoot drag={drag} movable={edit !== undefined} data-slot="dashboard-board" className="flex min-w-0 gap-card">
         {layout.phone ? (
           <div data-slot="dashboard-column" data-zone="main" className="grid min-w-0 flex-1 grid-cols-1 content-start gap-card">
-            <Cards cards={layout.cards} slot={slotIn(drop, "main", 0, 1)} shown={shown} register={register} edit={edit} />
+            <Cards cards={layout.cards} slot={slotIn(drop, "main", 0, 1)} shown={shown} register={register} edit={edit} lifted={lifted} />
           </div>
         ) : (
           <>
@@ -63,10 +65,10 @@ export function Board({ dashboard, shown, fit, register, edit }: BoardProps) {
   );
 }
 
-function Cards({ cards, shown, register, edit, slot, sizable }: CardsProps) {
+function Cards({ cards, shown, register, edit, lifted, slot, sizable }: CardsProps) {
   const drawn = cards.map((card) => {
     const one = shown.get(card.widget.id);
-    return one && <WidgetCard key={card.widget.id} widget={one.widget} kind={one.kind} title={one.title} width={card.width} register={register} edit={edit} sizable={sizable} />;
+    return one && <WidgetCard key={card.widget.id} widget={one.widget} kind={one.kind} title={one.title} width={card.width} register={register} edit={edit} sizable={sizable} lifted={lifted === card.widget.id} />;
   });
   if (!slot) return drawn;
   const at = slot.before === null ? -1 : cards.findIndex((card) => card.widget.id === slot.before);

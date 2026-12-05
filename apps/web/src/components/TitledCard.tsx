@@ -1,12 +1,12 @@
 import type { LucideIcon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { isValidElement, type ReactElement, type ReactNode, useId } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { colorStyle } from "../option-lists/OptionBadge";
 
 interface TitledCardProps {
   title: string;
-  icon?: LucideIcon;
+  icon?: LucideIcon | ReactElement;
   count?: number;
   hint?: ReactNode;
   control?: ReactNode;
@@ -34,7 +34,7 @@ export function TitledCard({ title, icon: Icon, count, hint, control, heading, t
     >
       <CardHeader className={cn("flex h-card-header items-center justify-between gap-buttons", children && "shadow-rule-under")}>
         <div className={cn("flex min-w-0 items-center gap-icon-label", heading !== undefined && "flex-1")}>
-          {Icon && <Icon aria-hidden data-slot="card-icon" className="size-icon shrink-0 text-faint" />}
+          {isValidElement(Icon) ? Icon : Icon && <Icon aria-hidden data-slot="card-icon" className="size-icon shrink-0 text-faint" />}
           {count === undefined && hint === undefined ? (
             titleText
           ) : (

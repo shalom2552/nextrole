@@ -4,7 +4,7 @@ import { type CSSProperties, memo } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SegmentedControl } from "../../components/SegmentedControl";
-import type { OnDrop } from "../drag/use-board-drag";
+import type { Place } from "../drag/board-move";
 import type { WidgetKind } from "../kind";
 import { WidgetFrame } from "../WidgetFrame";
 import type { CardFocus } from "./card-focus";
@@ -12,7 +12,7 @@ import type { CardFocus } from "./card-focus";
 export interface CardEdit {
   setWidth: (id: string, width: Width) => void;
   remove: (id: string) => void;
-  drop: OnDrop;
+  place: Place;
 }
 
 interface WidgetCardProps {
@@ -23,6 +23,7 @@ interface WidgetCardProps {
   register: CardFocus["register"];
   edit?: CardEdit;
   sizable?: boolean;
+  lifted?: boolean;
 }
 
 const words = copy.dashboard.edit;
@@ -31,16 +32,17 @@ const widthIcons = { 1: SquareIcon, 2: RectangleHorizontalIcon };
 
 const widths = widthChoices.map((width) => ({ value: String(width), label: words.widths[width], icon: widthIcons[width] }));
 
-export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width, register, edit, sizable = false }: WidgetCardProps) {
+export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width, register, edit, sizable = false, lifted = false }: WidgetCardProps) {
   const shown = { widget, kind, title };
   return (
     <div
       ref={(cell) => register(widget.id, cell)}
       data-slot="dashboard-widget"
       data-widget-id={widget.id}
+      data-lifted={lifted ? "" : undefined}
       tabIndex={-1}
       style={{ "--card-width": width } as CSSProperties}
-      className="col-span-(--card-width) grid min-w-0 rounded-card"
+      className="col-span-(--card-width) grid min-w-0 rounded-card data-lifted:shadow-lg"
     >
       <WidgetFrame shown={shown} strip={edit && <CardStrip widget={widget} title={title} edit={edit} sizable={sizable} />} />
     </div>

@@ -212,6 +212,16 @@ export const dashboard = {
     named: {
       width: (title: string) => `${title} Width`,
       remove: (title: string) => `Remove ${title}`,
+      move: (title: string) => `Move ${title}`,
+    },
+    moving: {
+      where: (place: number, count: number, zone: string | null, column: number | null) =>
+        `at place ${place} of ${count}${zone === null ? "" : ` in ${zone}`}${column === null ? "" : `, column ${column}`}`,
+      lifted: (title: string, where: string) => `${title} picked up ${where}.`,
+      keys: "Arrow keys move it, Space or Enter drops it, and Escape puts it back.",
+      moved: (where: string) => `Now ${where}.`,
+      dropped: (title: string, where: string) => `${title} dropped ${where}.`,
+      putBack: (title: string) => `${title} put back.`,
     },
     options: `${place.title} Options`,
     zones: { left: "Left Column", main: "Main", right: "Right Column" },

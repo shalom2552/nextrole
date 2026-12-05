@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 export interface CardAim {
   id: string;
-  control?: "remove";
+  control?: "remove" | "move";
 }
 
 export interface CardFocus {

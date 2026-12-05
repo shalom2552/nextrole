@@ -317,8 +317,8 @@ export function dropCard(dashboard: Dashboard, id: string, place: DropPlace, fit
   return null;
 }
 
-function phoneKey(dashboard: Dashboard, id: string, key: "up" | "down"): Dashboard {
-  const order = phoneOrder(dashboard);
+function stepKey(dashboard: Dashboard, id: string, key: "up" | "down", orderOf: (dashboard: Dashboard) => Widget[]): Dashboard {
+  const order = orderOf(dashboard);
   const at = order.findIndex((widget) => widget.id === id);
   if (at < 0) return dashboard;
   const nearest = order.toSorted((a, b) => Math.abs(order.indexOf(a) - at) - Math.abs(order.indexOf(b) - at));
@@ -328,7 +328,7 @@ function phoneKey(dashboard: Dashboard, id: string, key: "up" | "down"): Dashboa
     if (other.id === id) continue;
     for (const slot of [slotNear(dashboard, null, other.id), slotNear(dashboard, other.id, null)]) {
       const next = moveCard(dashboard, id, slot);
-      const moved = phoneOrder(next).findIndex((widget) => widget.id === id);
+      const moved = orderOf(next).findIndex((widget) => widget.id === id);
       const nearer = key === "up" ? moved < at && (best === dashboard || moved > bestAt) : moved > at && (best === dashboard || moved < bestAt);
       if (nearer) {
         best = next;
@@ -339,8 +339,14 @@ function phoneKey(dashboard: Dashboard, id: string, key: "up" | "down"): Dashboa
   return best;
 }
 
+const mainOrder = (layout: DrawnLayout): Widget[] => (layout.phone ? layout.cards : layout.main.cards).map((card) => card.widget);
+
 export function moveByKey(dashboard: Dashboard, id: string, key: "up" | "down" | "left" | "right", fit: number): Dashboard {
-  if (fit < 2) return key === "up" || key === "down" ? phoneKey(dashboard, id, key) : dashboard;
+  const vertical = key === "up" || key === "down";
+  if (fit < 2) return vertical ? stepKey(dashboard, id, key, phoneOrder) : dashboard;
+  const layout = drawnLayout(dashboard, fit);
+  if (vertical && !layout.phone && readsAsPhone(layout.main) && mainOrder(layout).some((widget) => widget.id === id))
+    return stepKey(dashboard, id, key, (next) => mainOrder(drawnLayout(next, fit)));
   const shown = drawnSides(dashboard, fit);
   const moved = moveShown(shown, id, key, fit);
   return moved === shown ? dashboard : { ...moved, sides: dashboard.sides };

@@ -228,13 +228,13 @@ test("a kind's own heading takes the title's place, and the region keeps its nam
   expect(within(region).getByRole("heading", { name: noted.words.title })).toBeDefined();
 });
 
-test("in Edit mode the header holds the icon and title only, the strip sits under it, and the body is inert", async () => {
+test("in Edit mode the header holds the Move grip and title only, the strip sits under it, and the body is inert", async () => {
   renderFrame(headed, { line: "first" }, { strip: <button type="button">Strip Control</button> });
 
   const region = await screen.findByRole("region", { name: noted.words.title });
   expect(within(region).queryByRole("textbox")).toBeNull();
   const outsideBody = within(region).getAllByRole("button").filter((button) => !button.closest("[data-slot=widget-body]"));
-  expect(outsideBody.map((button) => button.textContent)).toEqual(["Strip Control"]);
+  expect(outsideBody.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([copy.dashboard.edit.named.move(noted.words.title), "Strip Control"]);
   expect(within(region).getByRole("button", { name: "Strip Control" }).closest("[data-slot=widget-edit-bar]")?.closest("[data-slot=card-header]")).toBeNull();
   expect(region.querySelector("[data-slot=widget-body]")?.hasAttribute("inert")).toBe(true);
 });
