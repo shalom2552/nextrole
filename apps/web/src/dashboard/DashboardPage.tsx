@@ -73,7 +73,7 @@ export function DashboardPage() {
       },
       drop: (id, place) => {
         focus.focusCard({ id });
-        change((current) => dropCard(current, id, place, drawn.current.fit));
+        change((current) => dropCard(current, id, place, drawn.current.fit) ?? current);
       },
     }),
     [change, focus, toggleId],

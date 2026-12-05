@@ -357,8 +357,12 @@ describe("moving by key", () => {
 });
 
 describe("dropping a card", () => {
-  const drop = (dashboard: Dashboard, name: string, home: Home, column: number, before: string | null, fit = 4) =>
-    dropCard(dashboard, idOf(name), { home, column, before: before === null ? null : idOf(before) }, fit);
+  const drop = (dashboard: Dashboard, name: string, home: Home, column: number, before: string | null, fit = 4) => {
+    const next = dropCard(dashboard, idOf(name), { home, column, before: before === null ? null : idOf(before) }, fit);
+    if (!next) throw new Error("not offered");
+    return next;
+  };
+  const drawnNames = (dashboard: Dashboard, fit: number) => names(drawnOrder(drawnLayout(dashboard, fit)).map((one) => one.widget));
 
   test("in a flowing grid it goes before the card it was dropped on", () => {
     const grid = board([card("a"), card("b"), card("c")], { columns: 2 });
@@ -385,6 +389,31 @@ describe("dropping a card", () => {
     const grid = board([card("a"), card("b"), card("c")], { columns: 2 });
     expect(drop(grid, "a", "main", 0, "b")).toBe(grid);
     expect(drop(grid, "c", "main", 0, null)).toBe(grid);
+  });
+
+  test("next to a side card drawn in main it joins that side, so it lands where the slot showed", () => {
+    const grid = board([card("a"), card("b"), card("r1", { home: "right" }), card("r2", { home: "right" })], { columns: 2 });
+    expect(drawnNames(drop(grid, "a", "main", 0, "r2"), 4)).toEqual(["b", "r1", "a", "r2"]);
+    expect(drawnNames(drop(grid, "a", "main", 0, null), 4)).toEqual(["b", "r1", "r2", "a"]);
+  });
+
+  test("a place no stored move can reach exactly is not offered", () => {
+    const stacks = board([card("a"), card("b", { stack: 1 }), card("r1", { home: "right" }), card("r2", { home: "right" })], { columns: 2, heights: "stacks" });
+    expect(dropCard(stacks, idOf("b"), { home: "main", column: 0, before: idOf("r1") }, 4)).toBeNull();
+  });
+
+  test("in Stacks drawn as one column it lands where the slot showed", () => {
+    const stacks = board([card("a"), card("b", { stack: 1 }), card("c"), card("d", { stack: 1 }), card("r", { home: "right" })], { sides: "right", columns: 2, heights: "stacks" });
+    expect(drawnNames(stacks, 2)).toEqual(["a", "b", "c", "d", "r"]);
+    const moved = drop(stacks, "d", "main", 0, "b", 2);
+    expect(drawnNames(moved, 2)).toEqual(["a", "d", "b", "c", "r"]);
+    expect([homeOf(moved, "main", 0), homeOf(moved, "main", 1)]).toEqual([["a", "b"], ["d", "c"]]);
+    expect(drawnNames(drop(stacks, "a", "main", 0, null, 2), 2)).toEqual(["b", "c", "d", "a", "r"]);
+  });
+
+  test("on the phone it joins the column of the card it lands before", () => {
+    const sides = board([card("a"), card("q", { home: "right" })], { sides: "right" });
+    expect(homeOf(drop(sides, "q", "main", 0, "a", 1), "main")).toEqual(["q", "a"]);
   });
 
   test("with both sides drawn as one side, a drop keeps both sides", () => {

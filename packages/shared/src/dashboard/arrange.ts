@@ -245,7 +245,8 @@ export interface DrawnZone {
   cards: DrawnCard[];
 }
 
-export function zonesOf(layout: Extract<DrawnLayout, { phone: false }>): DrawnZone[] {
+export function zonesOf(layout: DrawnLayout): DrawnZone[] {
+  if (layout.phone) return [{ home: "main", stack: 0, flow: false, cards: layout.cards }];
   const side = (home: Home, cards: DrawnCard[] | null): DrawnZone[] => (cards ? [{ home, stack: 0, flow: false, cards }] : []);
   const { main } = layout;
   const flow = main.heights !== "stacks" && main.columns > 1;
@@ -255,7 +256,7 @@ export function zonesOf(layout: Extract<DrawnLayout, { phone: false }>): DrawnZo
   return [...side("left", layout.left), ...mains, ...side("right", layout.right)];
 }
 
-export const drawnOrder = (layout: DrawnLayout): DrawnCard[] => (layout.phone ? layout.cards : zonesOf(layout).flatMap((zone) => zone.cards));
+export const drawnOrder = (layout: DrawnLayout): DrawnCard[] => zonesOf(layout).flatMap((zone) => zone.cards);
 
 const stackBeside = (zone: DrawnZone, card: DrawnCard): number => (card.widget.home === "main" ? card.widget.stack : zone.stack);
 
@@ -277,15 +278,46 @@ export interface DropPlace {
   before: string | null;
 }
 
-export function dropCard(dashboard: Dashboard, id: string, place: DropPlace, fit: number): Dashboard {
+export const samePlace = (a: DropPlace, b: DropPlace): boolean => a.home === b.home && a.column === b.column && a.before === b.before;
+
+const zoneAt = (layout: DrawnLayout, place: DropPlace): DrawnZone | undefined => zonesOf(layout).find((zone) => zone.home === place.home && zone.stack === place.column);
+
+export function placeOf(layout: DrawnLayout, id: string): DropPlace | null {
+  for (const zone of zonesOf(layout)) {
+    const at = zone.cards.findIndex((card) => card.widget.id === id);
+    if (at >= 0) return { home: zone.home, column: zone.stack, before: zone.cards[at + 1]?.widget.id ?? null };
+  }
+  return null;
+}
+
+function* dropTries(dashboard: Dashboard, id: string, zone: DrawnZone, wanted: readonly string[], before: string | null): Generator<Dashboard> {
+  const others = zone.cards.filter((card) => card.widget.id !== id);
+  const anchor = before === null ? others.at(-1) : others.find((card) => card.widget.id === before);
+  if (anchor && !isShown(dashboard, anchor.widget.home)) yield relocate(dashboard, id, anchor.widget.home, anchor.widget.stack, before === null ? { after: anchor.widget.id } : { before });
+  const beside = before === null ? others.findLast((card) => card.widget.home === "main") : anchor;
+  const moved = relocate(dashboard, id, zone.home, beside ? stackBeside(zone, beside) : zone.stack, before === null ? null : { before });
+  yield moved;
+  if (zone.home !== "main" || dashboard.heights !== "stacks") return;
+  const byId = new Map(moved.widgets.map((widget) => [widget.id, widget]));
+  const order = wanted.flatMap((one) => byId.get(one) ?? []).filter((widget) => widget.home === "main");
+  if (order.length === mainWidgets(moved).length) yield { ...moved, widgets: withMain(moved, order, (_, at) => (at % dashboard.columns) as Stack) };
+}
+
+export function dropCard(dashboard: Dashboard, id: string, place: DropPlace, fit: number): Dashboard | null {
   const layout = drawnLayout(dashboard, fit);
-  if (layout.phone) return dashboard;
-  const zone = zonesOf(layout).find((one) => one.home === place.home && one.stack === place.column);
-  if (!zone) return dashboard;
-  const anchor = place.before === null ? zone.cards.findLast((card) => card.widget.home === "main") : zone.cards.find((card) => card.widget.id === place.before);
+  const zone = zoneAt(layout, place);
+  const others = zone?.cards.map((card) => card.widget.id).filter((one) => one !== id) ?? [];
+  const at = place.before === null ? others.length : others.indexOf(place.before);
+  if (!zone || at < 0) return null;
+  if (layout.phone) return moveCard(dashboard, id, slotNear(dashboard, others[at - 1] ?? null, place.before));
+  const wanted = others.toSpliced(at, 0, id);
   const shown = drawnSides(dashboard, fit);
-  const moved = moveCard(shown, id, { home: zone.home, stack: anchor ? stackBeside(zone, anchor) : zone.stack, before: place.before });
-  return moved === shown ? dashboard : { ...moved, sides: dashboard.sides };
+  for (const moved of dropTries(shown, id, zone, wanted, place.before)) {
+    const next = moved === shown ? dashboard : { ...moved, sides: dashboard.sides };
+    const landed = zoneAt(drawnLayout(next, fit), place)?.cards ?? [];
+    if (landed.length === wanted.length && landed.every((card, index) => card.widget.id === wanted[index])) return next;
+  }
+  return null;
 }
 
 function phoneKey(dashboard: Dashboard, id: string, key: "up" | "down"): Dashboard {

@@ -489,6 +489,7 @@
     --spacing-grabber-height: 0.25rem;
     --spacing-grabber-top: 0.25rem;
     --spacing-grabber-bottom: 0.625rem;
+    --spacing-drag-edge: 4rem;
     --spacing-focus-ring: 3px;
     --spacing-focus-outline: 2px;
     --spacing-focus-offset: 1px;

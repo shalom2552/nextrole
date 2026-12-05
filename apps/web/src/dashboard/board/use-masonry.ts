@@ -20,7 +20,11 @@ export function useMasonry(grid: HTMLElement | null, cards: string): void {
         if (height !== undefined && entry.target instanceof HTMLElement) place(entry.target, height);
       }
     });
-    for (const child of children) observer.observe(child);
+    const heights = children.map((child) => child.getBoundingClientRect().height);
+    for (const [at, child] of children.entries()) {
+      place(child, heights[at] ?? 0);
+      observer.observe(child);
+    }
     return () => {
       observer.disconnect();
       for (const child of children) child.style.removeProperty("--card-rows");

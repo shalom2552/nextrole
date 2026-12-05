@@ -205,6 +205,7 @@ export const spacingTokens = [
   "chip",
   "chip-x",
   "dot",
+  "drag-edge",
   "option-dot",
   "option-dot-gap",
   "swatch",

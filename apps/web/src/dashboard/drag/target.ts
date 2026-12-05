@@ -1,4 +1,4 @@
-import { type DrawnLayout, type DrawnZone, type DropPlace, zonesOf } from "@nextrole/shared";
+import type { DrawnZone, DropPlace } from "@nextrole/shared";
 
 export interface Box {
   left: number;
@@ -8,16 +8,6 @@ export interface Box {
 }
 
 export type Hit = "slot" | { zone: DrawnZone; card: string | null } | null;
-
-export const samePlace = (a: DropPlace, b: DropPlace): boolean => a.home === b.home && a.column === b.column && a.before === b.before;
-
-export function placeOf(layout: Extract<DrawnLayout, { phone: false }>, id: string): DropPlace | null {
-  for (const zone of zonesOf(layout)) {
-    const at = zone.cards.findIndex((card) => card.widget.id === id);
-    if (at >= 0) return { home: zone.home, column: zone.stack, before: zone.cards[at + 1]?.widget.id ?? null };
-  }
-  return null;
-}
 
 export function placeAt(hit: Hit, x: number, y: number, boxOf: (id: string) => Box, dragged: string): DropPlace | null {
   if (hit === null || hit === "slot") return null;

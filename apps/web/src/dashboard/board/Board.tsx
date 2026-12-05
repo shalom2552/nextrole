@@ -42,15 +42,14 @@ const slotIn = (drop: Drop | null, home: Home, column: number, columns: number):
 
 export function Board({ dashboard, shown, fit, register, edit }: BoardProps) {
   const layout = useMemo(() => drawnLayout(dashboard, fit), [dashboard, fit]);
-  const onDrop = edit && !layout.phone ? edit.drop : undefined;
-  const { drop, context } = useBoardDrag(layout, onDrop);
+  const { drop, context } = useBoardDrag({ dashboard, fit, layout }, edit?.drop);
   const drawn = { shown, register, edit, drop };
   return (
     <DndContext {...context}>
-      <DragRoot movable={onDrop !== undefined} data-slot="dashboard-board" className="flex min-w-0 gap-card">
+      <DragRoot movable={edit !== undefined} data-slot="dashboard-board" className="flex min-w-0 gap-card">
         {layout.phone ? (
-          <div data-slot="dashboard-column" className="grid min-w-0 flex-1 grid-cols-1 gap-card">
-            <Cards cards={layout.cards} slot={null} shown={shown} register={register} edit={edit} />
+          <div data-slot="dashboard-column" data-zone="main" className="grid min-w-0 flex-1 grid-cols-1 content-start gap-card">
+            <Cards cards={layout.cards} slot={slotIn(drop, "main", 0, 1)} shown={shown} register={register} edit={edit} />
           </div>
         ) : (
           <>
