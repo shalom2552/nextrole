@@ -8,12 +8,12 @@ export interface Box {
   bottom: number;
 }
 
-export type Hit = "slot" | { zone: DrawnZone; card: string | null } | null;
+export type Hit = { zone: DrawnZone; card: string | null } | null;
 
 export type Arrow = "up" | "down" | "left" | "right";
 
 export function placeAt(hit: Hit, x: number, y: number, boxOf: (id: string) => Box, dragged: string): DropPlace | null {
-  if (hit === null || typeof hit === "string") return null;
+  if (hit === null) return null;
   const { zone, card } = hit;
   const ids = zone.cards.map((one) => one.widget.id).filter((id) => id !== dragged);
   const end: DropPlace = { home: zone.home, column: zone.column, before: null, joins: "previous" };
@@ -32,11 +32,22 @@ const landings = "[data-drop-slot], [data-widget-id]";
 
 export const overBoard = (root: Element, x: number, y: number): boolean => document.elementFromPoint(x, y)?.closest(dashboardScrollerSelector)?.contains(root) ?? false;
 
+export interface Scrolled {
+  scrollTop: number;
+  clientHeight: number;
+  scrollHeight: number;
+}
+
+export function scrollsToward(y: number, span: { top: number; bottom: number }, scroller: Scrolled): boolean {
+  if (y < span.top) return scroller.scrollTop > 0;
+  return y >= span.bottom && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1;
+}
+
 export function hitAt(root: Element, zones: readonly DrawnZone[], x: number, y: number): Hit {
   const over = document.elementFromPoint(x, y);
   const target = over && root.contains(over) ? over.closest<HTMLElement>(`${landings}, [data-zone]`) : nearestLanding(root, x, y);
   if (!target || !root.contains(target)) return null;
-  if (target.dataset.dropSlot !== undefined) return "slot";
+  if (target.dataset.dropSlot !== undefined) return null;
   const list = target.closest<HTMLElement>("[data-zone]");
   const zone = list && zoneAt(zones, { home: list.dataset.zone ?? "", column: Number(list.dataset.column ?? 0) });
   if (!zone) return null;

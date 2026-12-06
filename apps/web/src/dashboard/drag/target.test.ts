@@ -1,6 +1,6 @@
 import { type Dashboard, type DrawnLayout, type DrawnZone, type DropPlace, defaultDashboard, drawnLayout, dropCard, type Home, type Stack, type Widget, zonesOf } from "@nextrole/shared";
 import { describe, expect, test } from "vitest";
-import { type Arrow, type Box, columnOf, keyPlaces, placeAt } from "./target";
+import { type Arrow, type Box, columnOf, keyPlaces, placeAt, scrollsToward } from "./target";
 
 const zone = (home: Home, columns: number, ids: string[], stack: Stack = 0): DrawnZone => ({
   home,
@@ -52,8 +52,7 @@ describe("drop target", () => {
     expect(placeAt({ zone: zone("main", 1, ["x"], 2), card: null }, 5, 5, boxes({}), "x")).toEqual({ home: "main", column: 2, before: null, joins: "previous" });
   });
 
-  test("over the slot or outside the board nothing changes", () => {
-    expect(placeAt("slot", 10, 10, boxes(row), "x")).toBeNull();
+  test("with no hit nothing changes", () => {
     expect(placeAt(null, 10, 10, boxes(row), "x")).toBeNull();
   });
 });
@@ -65,6 +64,22 @@ const keys: Arrow[] = ["up", "down", "left", "right"];
 const widget = (id: string, more: Partial<Widget> = {}): Widget => ({ id, kind: "quiet", options: {}, width: 1, home: "main", stack: 0, ...more });
 const dashboardOf = (widgets: Widget[], more: Partial<Dashboard>): Dashboard => ({ ...defaultDashboard, sides: "none", ...more, widgets });
 const firstKeys = (layout: DrawnLayout, all: Record<string, Box>, id: string) => keys.map((key) => named(keyPlaces(layout, boxes(all), rowsOf(all), id, key)[0]) ?? "-");
+
+describe("pointer past the scroller", () => {
+  const span = { top: 60, bottom: 780 };
+  const scrolled = (scrollTop: number) => ({ scrollTop, clientHeight: 844, scrollHeight: 2000 });
+
+  test("over the header or tab bar while the scroller can still scroll that way, it keeps aiming", () => {
+    expect(scrollsToward(20, span, scrolled(300))).toBe(true);
+    expect(scrollsToward(815, span, scrolled(300))).toBe(true);
+  });
+
+  test("past an end the scroller has reached, or beside it, it is off the board", () => {
+    expect(scrollsToward(20, span, scrolled(0))).toBe(false);
+    expect(scrollsToward(815, span, scrolled(1156))).toBe(false);
+    expect(scrollsToward(400, span, scrolled(300))).toBe(false);
+  });
+});
 
 describe("key places", () => {
   test("in a 2-column Masonry main up and down give the drawn neighbor, left and right the place in the next column nearest the card's height", () => {

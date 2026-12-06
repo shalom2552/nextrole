@@ -70,7 +70,6 @@ function Cards({ cards, shown, register, edit, lifted, drop, columns }: CardsPro
 function DropSlot({ width, height }: { width: number; height: number }) {
   return (
     <div
-      data-slot="drop-slot"
       data-drop-slot
       aria-hidden
       style={{ "--card-width": width, "--slot-height": `${height}px` } as CSSProperties}

@@ -2,7 +2,7 @@ import { copy, type Dashboard, type DrawnLayout } from "@nextrole/shared";
 import type { CardAim } from "../board/card-focus";
 import { type Arrow, columnOf, type RowsOf } from "./target";
 
-export type Place = (aim: CardAim, to: Dashboard) => void;
+export type Place = (aim: CardAim, to: Dashboard | null) => void;
 
 export type Say = (text: string) => void;
 

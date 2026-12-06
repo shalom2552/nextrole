@@ -13,9 +13,9 @@ interface Taken {
   boxes: Map<string, DOMRect>;
 }
 
-const sliding = "[data-widget-id], [data-slot=drop-slot]";
+const sliding = "[data-widget-id], [data-drop-slot]";
 
-const keyOf = (element: HTMLElement) => element.dataset.widgetId ?? element.dataset.slot ?? "";
+const keyOf = (element: HTMLElement) => element.dataset.widgetId ?? "drop-slot";
 
 export function useFlip(): Slide {
   const taken = useRef<Taken | null>(null);

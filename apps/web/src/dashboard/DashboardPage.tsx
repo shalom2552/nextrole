@@ -88,7 +88,7 @@ export function DashboardPage() {
       },
       place: (aim, to) => {
         focus.focusCard(aim);
-        change(() => to);
+        if (to) change(() => to);
       },
     }),
     [change, focus, toggleId],

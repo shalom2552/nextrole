@@ -330,6 +330,7 @@ test("Escape during a card drag puts the card back and stays in Edit mode, every
     fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
 
     expect([cell.hasAttribute("data-drop-slot"), lifted()]).toEqual([false, 0]);
+    expect(document.activeElement).toBe(cell);
     expect(button(edit.done)).toBeDefined();
   }
   expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]);
@@ -393,19 +394,19 @@ test("a Widget dragged out of Add Widget closes the window and lands where it is
 
   await lift(words.kinds.pipeline.title);
   over = cellNamed(quiet.title);
-  await waitFor(() => expect(document.querySelector("[data-slot=drop-slot]")).not.toBeNull());
+  await waitFor(() => expect(document.querySelector("[data-drop-slot]")).not.toBeNull());
   fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
 
   await waitFor(() => expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.pipeline.title, words.kinds.followUpsDue.title]));
-  expect(document.querySelectorAll("[data-slot=drop-slot], [data-slot=widget-overlay]")).toHaveLength(0);
+  expect(document.querySelectorAll("[data-drop-slot], [data-slot=widget-overlay]")).toHaveLength(0);
 
   await lift(words.kinds.reminders.title);
-  await waitFor(() => expect(document.querySelector("[data-slot=drop-slot]")).not.toBeNull());
+  await waitFor(() => expect(document.querySelector("[data-drop-slot]")).not.toBeNull());
   fireEvent.keyDown(document.body, { key: "Escape" });
 
   expect(await screen.findByRole("dialog", { name: edit.addWidget })).toBeDefined();
   expect(cells()).toHaveLength(4);
-  expect(document.querySelectorAll("[data-slot=drop-slot], [data-slot=widget-overlay]")).toHaveLength(0);
+  expect(document.querySelectorAll("[data-drop-slot], [data-slot=widget-overlay]")).toHaveLength(0);
   expect(screen.getByRole("button", { name: edit.done, hidden: true })).toBeDefined();
   expect(api.dashboard.writes).toEqual([]);
 });

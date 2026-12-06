@@ -1,4 +1,4 @@
-import { addCard, copy, type Dashboard, type DrawnLayout, type DropPlace, drawnLayout, dropCard, placeOf, samePlace, type Widget, zonesOf } from "@nextrole/shared";
+import { addCard, copy, type Dashboard, type DrawnLayout, type DropPlace, drawnLayout, dropCard, placeOf, sameDashboard, samePlace, type Widget, zonesOf } from "@nextrole/shared";
 import { type ComponentProps, type PointerEvent as PressEvent, type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { newId } from "@/lib/new-id";
@@ -6,7 +6,7 @@ import { dragStart } from "../../components/drag-start";
 import { scrollerOf, shownSpan } from "../../components/page-scroller";
 import { tokenWidth } from "../../hooks/use-main-reaches";
 import { type BoardDrawn, type Latest, type Place, type Say, type Tell, whereText } from "./board-move";
-import { drawnBoxes, drawnRows, hitAt, overBoard, placeAt } from "./target";
+import { drawnBoxes, drawnRows, hitAt, overBoard, placeAt, scrollsToward } from "./target";
 import { type Slide, useFlip } from "./use-flip";
 import { type KeyboardMove, useKeyboardMove } from "./use-keyboard-move";
 
@@ -67,9 +67,15 @@ interface Held {
   landed: (to: Dashboard | null, place: DropPlace | null) => void;
 }
 
+interface Landed {
+  place: DropPlace;
+  to: Dashboard | null;
+  layout: DrawnLayout;
+}
+
 interface Session {
   held: Held;
-  place: DropPlace | null;
+  landed: Landed | null;
   move: (x: number, y: number) => void;
   stop: () => void;
 }
@@ -198,14 +204,12 @@ function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board
       board.show(null);
       return;
     }
-    const { dashboard, fit } = board.drawn();
-    const place = how === "drop" && ended.place && !(held.origin && samePlace(ended.place, held.origin)) ? ended.place : null;
-    const to = place && dropCard(held.holding(dashboard), held.id, place, fit);
-    board.say(to ? words.dropped(held.title, whereText(drawnLayout(to, fit), held.id, drawnRows(root))) : words.putBack(held.title));
+    const landed = how === "drop" && ended.landed?.to ? ended.landed : null;
+    board.say(landed ? words.dropped(held.title, whereText(landed.layout, held.id, drawnRows(root))) : words.putBack(held.title));
     board.slide(root, { id: held.id, box: held.overlay.getBoundingClientRect() });
     ended.stop();
     board.show(null);
-    held.landed(to, place);
+    held.landed(landed?.to ?? null, landed?.place ?? null);
   };
   const begin = () => {
     const held = take(board);
@@ -277,10 +281,7 @@ function cardHeld(cell: HTMLElement, { drawn }: Lift, place: Place): Held | null
     overlay,
     height: box.height,
     holding: (dashboard) => dashboard,
-    landed: (to) => {
-      if (to) place({ id }, to);
-      else cell.focus({ preventScroll: true });
-    },
+    landed: (to) => place({ id }, to),
   };
 }
 
@@ -310,38 +311,42 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   const pointer = { ...start };
   let refused: DropPlace | null = null;
   let still = 0;
-  const showAt = (shown: DrawnLayout | null) => show(shown && { layout: shown, held: id, height });
-  const landed = (next: DropPlace) => {
-    if (origin !== null && samePlace(next, origin)) return layout;
+  const home: Landed | null = origin && { place: origin, to: null, layout };
+  const landedAt = (next: DropPlace): Landed | null => {
+    if (home && samePlace(next, home.place)) return home;
     const { dashboard, fit } = drawn();
     const to = dropCard(held.holding(dashboard), id, next, fit);
-    return to && drawnLayout(to, fit);
+    return to && { place: next, to, layout: drawnLayout(to, fit) };
+  };
+  const redraw = (landed: Landed | null) => {
+    session.landed = landed;
+    still = performance.now() + slide(root);
+    show(landed && { layout: landed.layout, held: id, height });
   };
   const aim = () => {
     if (performance.now() < still) return;
-    if (!overBoard(root, pointer.x, pointer.y)) {
-      if (session.place === origin) return;
-      session.place = origin;
-      still = performance.now() + slide(root);
-      showAt(origin && layout);
-      return;
-    }
     const span = shownSpan(scroller);
     const y = Math.min(Math.max(pointer.y, span.top), span.bottom - 1);
-    const hit = hitAt(root, zones, pointer.x, y);
-    const next = placeAt(hit, pointer.x, y, drawnBoxes(root), id);
-    if (!next || (session.place && samePlace(next, session.place)) || (refused && samePlace(next, refused))) return;
-    const shown = landed(next);
-    if (!shown) {
+    const aimed = overBoard(root, pointer.x, pointer.y) || (scrollsToward(pointer.y, span, scroller) && overBoard(root, pointer.x, y));
+    if (!aimed) {
+      if (session.landed !== home) redraw(home);
+      return;
+    }
+    const now = session.landed;
+    const next = placeAt(hitAt(root, zones, pointer.x, y), pointer.x, y, drawnBoxes(root), id);
+    if (!next || (now && samePlace(next, now.place)) || (refused && samePlace(next, refused))) return;
+    const landed = landedAt(next);
+    if (!landed) {
       refused = next;
       return;
     }
-    const slotKept = session.place !== null && samePlace({ ...next, joins: session.place.joins }, session.place);
-    session.place = next;
-    if (slotKept) return;
-    still = performance.now() + slide(root);
-    showAt(shown);
-    tell(() => words.moved(whereText(shown, id, drawnRows(root))));
+    const base = drawn().dashboard;
+    if (now && sameDashboard(now.to ?? base, landed.to ?? base)) {
+      session.landed = landed;
+      return;
+    }
+    redraw(landed);
+    tell(() => words.moved(whereText(landed.layout, id, drawnRows(root))));
   };
   let frame = 0;
   const tick = () => {
@@ -353,7 +358,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   };
   const session: Session = {
     held,
-    place: origin,
+    landed: home,
     move: (x, y) => {
       pointer.x = x;
       pointer.y = y;
@@ -366,7 +371,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
     },
   };
   frame = requestAnimationFrame(tick);
-  showAt(origin && layout);
+  show(home && { layout, held: id, height });
   say(words.lifted(held.title, origin ? whereText(layout, id, drawnRows(root)) : undefined));
   return session;
 }
