@@ -122,15 +122,20 @@ function gridPlaces(zone: DrawnZone, rowsOf: RowsOf, fill: boolean, id: string, 
   const from = spotsIn(zone, ids, rowsOf, fill).get(id);
   if (!from) return [];
   const goal = key === "left" ? from.column - 1 : from.column + from.width;
+  const rows = rowsOf(id);
   const fits = (to: GridSpot) => {
-    if (key === "up") return to.column === from.column && to.row < from.row;
-    if (key === "down") return to.column === from.column && to.row > from.row;
-    return to.column !== from.column && to.column <= goal && goal < to.column + to.width;
+    const kept = to.column === from.column;
+    if (key === "up") return kept ? to.row < from.row : to.row + rows <= from.row;
+    if (key === "down") return kept ? to.row > from.row : to.row >= from.row + rows;
+    const onward = key === "left" ? to.column < from.column : to.column > from.column;
+    return onward && to.column <= goal && goal < to.column + to.width;
   };
   const others = ids.filter((one) => one !== id);
+  const moved = (to: GridSpot) => Number(to.column !== from.column);
+  const away = (to: GridSpot) => Math.abs(to.row - from.row);
   return Array.from({ length: others.length + 1 }, (_, at) => ({ at, to: spotsIn(zone, others.toSpliced(at, 0, id), rowsOf, fill).get(id) }))
     .flatMap(({ at, to }) => (to && fits(to) ? [{ at, to }] : []))
-    .sort((a, b) => Math.abs(a.to.row - from.row) - Math.abs(b.to.row - from.row))
+    .sort((a, b) => moved(a.to) - moved(b.to) || away(a.to) - away(b.to) || Math.abs(a.to.column - from.column) - Math.abs(b.to.column - from.column))
     .map(({ at }) => {
       const before = others[at] ?? null;
       return { home: zone.home, column: zone.column, before, joins: before === null ? "previous" : "next" };

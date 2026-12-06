@@ -123,6 +123,26 @@ describe("key places", () => {
     expect(wide && spot(wide, "w")?.column).toBe(1);
   });
 
+  test("Masonry: down past a wide card that holds the column goes to the nearest place under the card in a column it can keep", () => {
+    const short = dashboardOf([widget("a"), widget("b"), widget("c"), widget("x"), widget("p", { width: 2 }), widget("r", { width: 2 }), widget("d")], { columns: 3, heights: "masonry" });
+    const heights: Record<string, number> = { a: 200, b: 300, c: 250, x: 200, p: 400, r: 300, d: 100 };
+    const of = (id: string) => heights[id] ?? 1;
+    const layout = drawnLayout(short, 4);
+    expect(columnOf(layout, "x", of)?.column).toBe(0);
+    const place = keyPlaces(layout, boxes({}), of, "x", "down")[0];
+    const moved = place && dropCard(short, "x", place, 4);
+    const found = moved && columnOf(drawnLayout(moved, 4), "x", of);
+    expect(found && [found.column, found.ids.indexOf("x") + 1]).toEqual([2, 2]);
+  });
+
+  test("Even rows: right never lands on a row the card fills from its own column or one to its left", () => {
+    const even = dashboardOf([...["a", "b", "c", "d", "e", "f"].map((id) => widget(id)), widget("p", { width: 3 }), widget("g"), widget("x")], { columns: 3 });
+    const place = keyPlaces(drawnLayout(even, 4), boxes({}), () => 1, "x", "right")[0];
+    const moved = place && dropCard(even, "x", place, 4);
+    const found = moved && columnOf(drawnLayout(moved, 4), "x", () => 1);
+    expect(found && [found.column, found.ids.indexOf("x") + 1]).toEqual([2, 2]);
+  });
+
   test("Even rows: right on a card the fill widened goes to the next row's place, not past the zone", () => {
     const even = dashboardOf([widget("a"), widget("b", { width: 2 }), widget("c"), widget("d")], { columns: 2 });
     expect(keys.map((key) => named(keyPlaces(drawnLayout(even, 4), boxes({}), () => 1, "a", key)[0]) ?? "-")).toEqual(["-", "main:0:c", "-", "-"]);

@@ -316,6 +316,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   const pointer = { ...start };
   let refused: DropPlace | null = null;
   let still = 0;
+  const showAt = (place: DropPlace | null) => show(place && { place, held: id, width, height });
   const landed = (next: DropPlace) => {
     if (origin !== null && samePlace(next, origin)) return layout;
     const { dashboard, fit } = drawn();
@@ -325,10 +326,11 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   const aim = () => {
     if (performance.now() < still) return;
     const hit = hitAt(root, zones, pointer.x, pointer.y);
-    if (hit === "outside" && origin === null && session.place) {
-      session.place = null;
+    if (hit === "outside") {
+      if (session.place === origin) return;
+      session.place = origin;
       still = performance.now() + slide(root);
-      show(null);
+      showAt(origin);
       return;
     }
     const next = placeAt(hit, pointer.x, pointer.y, drawnBoxes(root), id);
@@ -342,7 +344,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
     session.place = next;
     if (slotKept) return;
     still = performance.now() + slide(root);
-    show({ place: next, held: id, width, height });
+    showAt(next);
     tell(() => words.moved(whereText(shown, id, drawnRows(root))));
   };
   let frame = 0;
@@ -366,7 +368,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
     },
   };
   frame = requestAnimationFrame(tick);
-  if (origin) show({ place: origin, held: id, width, height });
+  showAt(origin);
   say(words.lifted(held.title, origin ? whereText(layout, id, drawnRows(root)) : undefined));
   return session;
 }
