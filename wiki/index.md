@@ -38,7 +38,7 @@ Read the pages whose "Read when" matches your task, and only those. On long page
 
 ## Open
 
-- Not checked on a real device: date boxes, the date filter sheet under a keyboard, board Rename on iOS, the list toolkit on iOS Safari and with a screen reader, the native date picker popup in light, Search or Create on a Mac (Cmd+K) and under a phone keyboard; on iOS, Dashboard long press against scroll, the jump when Edit mode opens (Safari has no scroll anchoring), and the safe-area inset under the Dashboard Options bar.
+- Not checked on a real device: date boxes, the date filter sheet under a keyboard, board Rename on iOS, the list toolkit on iOS Safari and with a screen reader, the native date picker popup in light, Search or Create on a Mac (Cmd+K) and under a phone keyboard; on iOS, long press against scroll (Dashboard, boards, sortable rows), the jump when Edit mode opens (Safari has no scroll anchoring), and the safe-area inset under the Dashboard Options bar.
 - Android Chrome bugs parked by the user: pull-to-refresh lost after a dialog closes; a picker sheet's first swipe with the keyboard up.
 - Not built: filtering or grouping by a link with a Role (a Contact's Organizations, an Application's People); a custom field in a record header or phone row; a Note's own second line under Mentioned In (it reads only "Note": `subtitles.ts` cannot word a `reminder`).
 - Offline, a record not viewed lately does not open (TanStack's default `gcTime` dropped it); `PageError` Retry only resets the error boundary, so a crash caused by cached data repeats; server unreachable, once retries are used up the error stays until Retry, a refocus or another answered read.

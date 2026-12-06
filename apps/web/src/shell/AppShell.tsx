@@ -120,7 +120,7 @@ export function AppShell({ nav }: AppShellProps) {
           {level !== "phone" && (
             <Sidebar variant="inset" collapsible="icon" className="data-[side=left]:left-safe-left p-0 group-data-[collapsible=icon]:w-sidebar-icon">
               <SidebarHeader className={cn("relative h-sidebar-header flex-row items-center px-sidebar-x pt-inset pb-0", full && "group/toggle")}>
-                <Brand />
+                <Brand toggle={full} />
                 {full && <SidebarToggle />}
               </SidebarHeader>
               <MenuOpener look="sidebar" />
@@ -153,7 +153,7 @@ export function AppShell({ nav }: AppShellProps) {
   );
 }
 
-const collapsedShowsToggle = "group-data-[collapsible=icon]:group-hover/toggle:opacity-0 group-data-[collapsible=icon]:group-has-focus-visible/toggle:opacity-0";
+const collapsedShowsToggle = "group-data-[collapsible=icon]:group-hover/toggle:opacity-0 group-data-[collapsible=icon]:group-has-focus-visible/toggle:opacity-0 group-data-[collapsible=icon]:pointer-coarse:opacity-0";
 
 function SidebarToggle() {
   const { state } = useSidebar();
@@ -161,7 +161,7 @@ function SidebarToggle() {
   return (
     <span
       data-sidebar-fade
-      className="absolute top-inset right-sidebar-toggle flex h-bar items-center group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:group-hover/toggle:opacity-100 group-data-[collapsible=icon]:group-has-focus-visible/toggle:opacity-100"
+      className="absolute top-inset right-sidebar-toggle flex h-bar items-center group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:group-hover/toggle:opacity-100 group-data-[collapsible=icon]:group-has-focus-visible/toggle:opacity-100 group-data-[collapsible=icon]:pointer-coarse:opacity-100"
     >
       <Tooltip>
         <TooltipTrigger asChild>
@@ -173,13 +173,13 @@ function SidebarToggle() {
   );
 }
 
-function Brand() {
+function Brand({ toggle }: { toggle: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-nav-gap px-brand-x text-page-title text-foreground">
       <span
         aria-hidden
         data-sidebar-fade
-        className={cn("flex size-brand shrink-0 items-center justify-center rounded-item bg-primary text-primary-foreground", collapsedShowsToggle)}
+        className={cn("flex size-brand shrink-0 items-center justify-center rounded-item bg-primary text-primary-foreground", toggle && collapsedShowsToggle)}
       >
         <BriefcaseBusinessIcon className="size-brand-icon" />
       </span>

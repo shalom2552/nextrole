@@ -8,7 +8,6 @@ import {
   KeyboardSensor,
   type Modifier,
   type Over,
-  PointerSensor,
   type UniqueIdentifier,
   useSensor,
   useSensors,
@@ -21,6 +20,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { cardRow } from "./CardRow";
 import { IconButton } from "./IconButton";
+import { usePressSensors } from "./drag-start";
 
 export const ruledRow = cn(cardRow, "col-span-full grid grid-cols-subgrid items-center px-option-row-x py-option-row-y");
 
@@ -62,7 +62,7 @@ function sortableWords(ids: readonly string[]): DragWords {
 }
 
 export function SortableRows({ ids, onMove, children }: { ids: readonly string[]; onMove: (event: DragEndEvent) => void; children: ReactNode }) {
-  const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(...usePressSensors(), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const announcements = useDragAnnouncements(sortableWords(ids), ownRow);
   return (
     <DndContext
@@ -87,14 +87,11 @@ export function useSortableRow(id: string, label: string, disabled = false) {
         label={copy.common.components.sortable.move(label)}
         tooltip={copy.common.components.sortable.moveTooltip}
         icon={GripVerticalIcon}
-        className="cursor-grab touch-none row-idle:opacity-idle"
+        className="cursor-grab row-idle:opacity-idle"
         disabled={disabled}
         {...attributes}
         {...listeners}
-        onPointerDown={(event) => {
-          listeners?.onPointerDown?.(event);
-          event.stopPropagation();
-        }}
+        onPointerDown={(event) => event.stopPropagation()}
         onContextMenu={(event) => event.stopPropagation()}
       />
     </TooltipProvider>
