@@ -1,4 +1,4 @@
-import { copy, type Dashboard, drawnLayout, dropCard, zonesOf } from "@nextrole/shared";
+import { copy, type Dashboard, drawnLayout, dropCard } from "@nextrole/shared";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { edgeText, type Latest, type Say, type Tell, whereText } from "./board-move";
 import { type Arrow, drawnBoxes, drawnRows, keyPlaces } from "./target";
@@ -38,7 +38,7 @@ export function useKeyboardMove(latest: RefObject<Latest>, board: RefObject<HTML
       if (!now || !root) return;
       hold(null);
       const { layout, titleOf } = latest.current.drawn;
-      say(words.dropped(titleOf(now.id), whereText(layout, now.id, drawnBoxes(root))));
+      say(words.dropped(titleOf(now.id), whereText(layout, now.id, drawnRows(root))));
     };
     const put = (root: Element, id: string, to: Dashboard) => {
       slide(root);
@@ -56,7 +56,7 @@ export function useKeyboardMove(latest: RefObject<Latest>, board: RefObject<HTML
           event.preventDefault();
           if (now) return drop();
           hold({ id, from: dashboard });
-          say(`${words.lifted(titleOf(id), whereText(layout, id, drawnBoxes(root)))} ${words.keys}`);
+          say(`${words.lifted(titleOf(id), whereText(layout, id, drawnRows(root)))} ${words.keys}`);
           return;
         }
         if (now?.id !== id) return;
@@ -70,14 +70,14 @@ export function useKeyboardMove(latest: RefObject<Latest>, board: RefObject<HTML
         const key = arrows[event.key];
         if (key === undefined) return;
         event.preventDefault();
-        const boxOf = drawnBoxes(root);
-        for (const place of keyPlaces(zonesOf(layout), boxOf, drawnRows(root), id, key)) {
+        const rowsOf = drawnRows(root);
+        for (const place of keyPlaces(layout, drawnBoxes(root), rowsOf, id, key)) {
           const to = dropCard(dashboard, id, place, fit);
           if (!to || to === dashboard) continue;
           put(root, id, to);
-          return tell(() => words.moved(whereText(drawnLayout(to, fit), id, drawnBoxes(root))));
+          return tell(() => words.moved(whereText(drawnLayout(to, fit), id, drawnRows(root))));
         }
-        say(edgeText(layout, id, key, boxOf));
+        say(edgeText(layout, id, key, rowsOf));
       },
       blur: (event: FocusEvent) => {
         const now = held.current;

@@ -6,7 +6,7 @@ import { dragStart } from "../../components/drag-start";
 import { scrollerOf, shownSpan } from "../../components/page-scroller";
 import { tokenWidth } from "../../hooks/use-main-reaches";
 import { type BoardDrawn, type Latest, type Place, type Say, type Tell, whereText } from "./board-move";
-import { drawnBoxes, hitAt, placeAt } from "./target";
+import { drawnBoxes, drawnRows, hitAt, placeAt } from "./target";
 import { type Slide, useFlip } from "./use-flip";
 import { type KeyboardMove, useKeyboardMove } from "./use-keyboard-move";
 
@@ -203,7 +203,7 @@ function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board
     const { dashboard, fit } = board.drawn();
     const place = how === "drop" && ended.place && !(held.origin && samePlace(ended.place, held.origin)) ? ended.place : null;
     const to = place && dropCard(held.holding(dashboard), held.id, place, fit);
-    board.say(to ? words.dropped(held.title, whereText(drawnLayout(to, fit), held.id, drawnBoxes(root))) : words.putBack(held.title));
+    board.say(to ? words.dropped(held.title, whereText(drawnLayout(to, fit), held.id, drawnRows(root))) : words.putBack(held.title));
     board.slide(root, { id: held.id, box: held.overlay.getBoundingClientRect() });
     ended.stop();
     board.show(null);
@@ -343,7 +343,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
     if (slotKept) return;
     still = performance.now() + slide(root);
     show({ place: next, held: id, width, height });
-    tell(() => words.moved(whereText(shown, id, drawnBoxes(root))));
+    tell(() => words.moved(whereText(shown, id, drawnRows(root))));
   };
   let frame = 0;
   const tick = () => {
@@ -367,7 +367,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   };
   frame = requestAnimationFrame(tick);
   if (origin) show({ place: origin, held: id, width, height });
-  say(words.lifted(held.title, origin ? whereText(layout, id, drawnBoxes(root)) : undefined));
+  say(words.lifted(held.title, origin ? whereText(layout, id, drawnRows(root)) : undefined));
   return session;
 }
 

@@ -15,8 +15,8 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 - Why: the layout follows the user between phone and desktop and undoes like any change; the user approved this shape. (user)
 - One `parseDashboard` checks it on `PUT /api/dashboard`; nothing queries it by field. No row means `defaultDashboard`.
 - Each Widget is one entry with id, kind, options, `home`, `stack` and `width`: the prototype's three maps keyed by id drift on add and remove.
-- `home` is the zone (Left Column, Main, Right Column); `stack` is a Main card's column under Stacks only; array order is the order within a home.
-- Stored is what was asked; `drawnLayout` clamps: a card whose side column is off draws in Main and goes home when it returns, so nothing is lost.
+- `home` is the zone (Left Column, Main, Right Column); `stack` is a card's column in Main under Stacks only; array order is the order within a home.
+- A card whose side column is off draws in Main at its own place (array order, its `stack`) and goes home when the side returns. `setLayout` deals its stack once when the user turns the side off, so a drop next to it lands exactly; a drop never moves a card into an off side.
 - `readDashboard` drops an unreadable entry, so the next Save removes it; a kind with no file stays stored and undrawn.
 - Rejected: a row per Widget, because a move rewrites many rows and gains nothing for one user.
 - Rejected: a JSON setting, because settings are typed columns (decisions D19); browser storage, because it neither follows the user between phone and desktop nor undoes.

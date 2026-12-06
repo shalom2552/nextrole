@@ -45,6 +45,8 @@ export interface Dashboard {
 
 export const dashboardWidgetLimit = 40;
 
+export const sideShown = (sides: Sides, home: Home): boolean => home !== "main" && (sides === "both" || sides === home);
+
 const main = (n: number, kind: string, width: Width = 1): Widget => ({
   id: `0190a1b2-0068-7000-8000-00000000000${n}`,
   kind,
@@ -89,7 +91,6 @@ function readWidget(value: unknown): ParseResult<Widget> {
   if (!isChoice(widthChoices, width)) return fail(layoutErrors.choice(names.width, widthChoices));
   if (!isChoice(homeChoices, home)) return fail(layoutErrors.choice(names.home, homeChoices));
   if (!isChoice(stackChoices, stack)) return fail(layoutErrors.choice(names.stack, stackChoices));
-  if (home !== "main" && stack !== 0) return fail(layoutErrors.sideStack);
   return ok({ id, kind, options, width, home, stack });
 }
 
@@ -175,9 +176,10 @@ function sameJson(a: unknown, b: unknown): boolean {
 function lanes(dashboard: Dashboard): unknown[][] {
   const stacks = dashboard.heights === "stacks";
   const mainLanes = stacks ? stackChoices.length : 1;
-  const laneOf = (widget: Widget) => (widget.home === "left" ? 0 : widget.home === "right" ? mainLanes + 1 : 1 + (stacks ? widget.stack : 0));
+  const stackOf = (widget: Widget) => (stacks && !sideShown(dashboard.sides, widget.home) ? widget.stack : 0);
+  const laneOf = (widget: Widget) => (!sideShown(dashboard.sides, widget.home) ? 1 + stackOf(widget) : widget.home === "left" ? 0 : mainLanes + 1);
   const all: unknown[][] = Array.from({ length: mainLanes + 2 }, () => []);
-  for (const widget of dashboard.widgets) all[laneOf(widget)]?.push({ ...widget, stack: stacks && widget.home === "main" ? widget.stack : 0 });
+  for (const widget of dashboard.widgets) all[laneOf(widget)]?.push({ ...widget, stack: stackOf(widget) });
   return all;
 }
 

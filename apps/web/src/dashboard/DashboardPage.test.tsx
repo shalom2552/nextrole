@@ -413,15 +413,15 @@ test("a Widget dragged out of Add Widget closes the window and lands where it is
 const gripOf = (title: string) =>within(cellNamed(title)).getByRole("button", { name: edit.named.move(title) });
 const spoken = () => document.querySelector("[data-slot=dashboard-board] > [aria-live]")?.textContent;
 
-test("Space lifts a card by its grip, arrows move it with focus kept on the grip, Space drops it, and Save sends the moved order in one PUT", async () => {
+test("Space lifts a card by its grip, an arrow moves it with focus kept on the grip, Space drops it, and Save sends the moved order in one PUT", async () => {
   const api = await editing();
 
   fireEvent.keyDown(gripOf(quiet.title), { key: " " });
   expect(cellNamed(quiet.title).hasAttribute("data-lifted")).toBe(true);
   expect(spoken()).toContain(edit.moving.keys);
-  fireEvent.keyDown(gripOf(quiet.title), { key: "ArrowDown" });
+  fireEvent.keyDown(gripOf(quiet.title), { key: "ArrowLeft" });
 
-  await waitFor(() => expect(titles()).toEqual([waitingOnMe.title, words.kinds.followUpsDue.title, quiet.title]));
+  await waitFor(() => expect(titles()).toEqual([quiet.title, waitingOnMe.title, words.kinds.followUpsDue.title]));
   await waitFor(() => expect(document.activeElement).toBe(gripOf(quiet.title)));
   expect(spoken()).toMatch(/^Now /);
 
@@ -433,15 +433,15 @@ test("Space lifts a card by its grip, arrows move it with focus kept on the grip
   fireEvent.click(button(edit.save));
 
   expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
-  expect(api.dashboard.writes).toEqual([{ method: "PUT", body: holding([widget(1, "waitingOnMe"), widget(3, "followUpsDue"), widget(2, "quiet")]) }]);
+  expect(api.dashboard.writes).toEqual([{ method: "PUT", body: holding([widget(2, "quiet"), widget(1, "waitingOnMe"), widget(3, "followUpsDue")]) }]);
 });
 
 test("Escape after arrows puts the lifted card back and stays in Edit mode, and Escape with nothing lifted leaves it", async () => {
   const api = await editing();
 
   fireEvent.keyDown(gripOf(quiet.title), { key: "Enter" });
-  fireEvent.keyDown(gripOf(quiet.title), { key: "ArrowDown" });
-  await waitFor(() => expect(titles()).toEqual([waitingOnMe.title, words.kinds.followUpsDue.title, quiet.title]));
+  fireEvent.keyDown(gripOf(quiet.title), { key: "ArrowLeft" });
+  await waitFor(() => expect(titles()).toEqual([quiet.title, waitingOnMe.title, words.kinds.followUpsDue.title]));
   fireEvent.keyDown(gripOf(quiet.title), { key: "Escape" });
 
   await waitFor(() => expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]));

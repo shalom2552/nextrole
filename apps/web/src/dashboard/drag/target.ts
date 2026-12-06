@@ -1,4 +1,4 @@
-import { type DrawnZone, type DropPlace, zoneAt } from "@nextrole/shared";
+import { type DrawnLayout, type DrawnZone, type DropPlace, type GridSpot, placeGrid, zoneAt, zonesOf } from "@nextrole/shared";
 import { dashboardScrollerSelector } from "../../components/page-scroller";
 
 export interface Box {
@@ -85,96 +85,100 @@ export function drawnBoxes(root: Element): (id: string) => Box {
   };
 }
 
-export function drawnRows(root: Element): (id: string) => number {
+export type RowsOf = (id: string) => number;
+
+export function drawnRows(root: Element): RowsOf {
   const cells = new Map([...root.querySelectorAll<HTMLElement>("[data-widget-id]")].map((cell) => [cell.dataset.widgetId, cell]));
-  return (id) => Number(cells.get(id)?.style.getPropertyValue("--card-rows")) || 1;
+  const slot = root.querySelector<HTMLElement>("[data-slot=drop-slot]");
+  return (id) => {
+    const cell = cells.get(id);
+    const shown = cell && !cell.hidden ? cell : slot;
+    return Number(shown?.style.getPropertyValue("--card-rows")) || 1;
+  };
 }
 
-interface Spot {
-  row: number;
-  column: number;
-  width: number;
+const fills = (layout: DrawnLayout): boolean => !layout.phone && layout.main.heights === "even";
+
+function spotsIn(zone: DrawnZone, ids: readonly string[], rowsOf: RowsOf, fill: boolean): Map<string, GridSpot> {
+  const widths = new Map(zone.cards.map((card) => [card.widget.id, card.widget.width]));
+  return new Map(placeGrid(ids.map((id) => ({ id, width: widths.get(id) ?? 1, rows: rowsOf(id) })), zone.columns, fill).map((spot) => [spot.card.id, spot]));
 }
 
-function gridSpots(cards: readonly { id: string; width: number; rows: number }[], columns: number): Map<string, Spot> {
-  const taken = new Set<string>();
-  const free = (row: number, column: number, width: number, rows: number) =>
-    Array.from({ length: rows }, (_, down) => row + down).every((line) => Array.from({ length: width }, (_, across) => column + across).every((cell) => !taken.has(`${line}:${cell}`)));
-  const spots = new Map<string, Spot>();
-  let row = 0;
-  let column = 0;
-  for (const card of cards) {
-    const width = Math.min(card.width, columns);
-    while (column + width > columns || !free(row, column, width, card.rows)) {
-      column += 1;
-      if (column + width > columns) {
-        row += 1;
-        column = 0;
-      }
-    }
-    for (let down = 0; down < card.rows; down += 1) for (let across = 0; across < width; across += 1) taken.add(`${row + down}:${column + across}`);
-    spots.set(card.id, { row, column, width });
-    column += width;
-  }
-  return spots;
+const idsOf = (zone: DrawnZone): string[] => zone.cards.map((card) => card.widget.id);
+
+export function drawnColumns(zone: DrawnZone, rowsOf: RowsOf, fill: boolean): string[][] {
+  const ids = idsOf(zone);
+  if (zone.columns < 2) return [ids];
+  const spots = spotsIn(zone, ids, rowsOf, fill);
+  const covers = (id: string, column: number) => {
+    const spot = spots.get(id);
+    return spot !== undefined && spot.column <= column && column < spot.column + spot.width;
+  };
+  return Array.from({ length: zone.columns }, (_, column) => ids.filter((id) => covers(id, column)).sort((a, b) => (spots.get(a)?.row ?? 0) - (spots.get(b)?.row ?? 0)));
 }
 
-function gridPlaces(zone: DrawnZone, rowsOf: (id: string) => number, id: string, step: number): DropPlace[] {
-  const cards = zone.cards.map((card) => ({ id: card.widget.id, width: card.widget.width, rows: rowsOf(card.widget.id) }));
-  const own = cards.find((card) => card.id === id);
-  const from = gridSpots(cards, zone.columns).get(id);
-  if (!own || !from) return [];
-  const goal = step < 0 ? from.column - 1 : from.column + from.width;
-  const others = cards.filter((card) => card !== own);
-  return Array.from({ length: others.length + 1 }, (_, at) => others.toSpliced(at, 0, own))
-    .flatMap((order, at) => {
-      const to = gridSpots(order, zone.columns).get(id);
-      const lands = to && to.column !== from.column && to.column <= goal && goal < to.column + to.width;
-      return lands ? [{ at, off: Math.abs(to.row - from.row) }] : [];
-    })
-    .sort((a, b) => a.off - b.off)
+function gridPlaces(zone: DrawnZone, rowsOf: RowsOf, fill: boolean, id: string, key: Arrow): DropPlace[] {
+  const ids = idsOf(zone);
+  const from = spotsIn(zone, ids, rowsOf, fill).get(id);
+  if (!from) return [];
+  const goal = key === "left" ? from.column - 1 : from.column + from.width;
+  const fits = (to: GridSpot) => {
+    if (key === "up") return to.column === from.column && to.row < from.row;
+    if (key === "down") return to.column === from.column && to.row > from.row;
+    return to.column !== from.column && to.column <= goal && goal < to.column + to.width;
+  };
+  const others = ids.filter((one) => one !== id);
+  return Array.from({ length: others.length + 1 }, (_, at) => ({ at, to: spotsIn(zone, others.toSpliced(at, 0, id), rowsOf, fill).get(id) }))
+    .flatMap(({ at, to }) => (to && fits(to) ? [{ at, to }] : []))
+    .sort((a, b) => Math.abs(a.to.row - from.row) - Math.abs(b.to.row - from.row))
     .map(({ at }) => {
-      const before = others[at]?.id ?? null;
+      const before = others[at] ?? null;
       return { home: zone.home, column: zone.column, before, joins: before === null ? "previous" : "next" };
     });
 }
 
-export function drawnColumns(zone: DrawnZone, boxOf: (id: string) => Box): string[][] {
-  const ids = zone.cards.map((card) => card.widget.id);
-  if (zone.columns < 2) return [ids];
-  const lefts = [...new Set(ids.map((id) => Math.round(boxOf(id).left)))].sort((a, b) => a - b);
-  return lefts.map((left) => ids.filter((id) => Math.round(boxOf(id).left) === left || (Math.round(boxOf(id).left) < left && boxOf(id).right > left + 1)).sort((a, b) => boxOf(a).top - boxOf(b).top));
-}
-
 const nearest = (count: number, from: number) => Array.from({ length: count }, (_, at) => at).sort((a, b) => Math.abs(a - from) - Math.abs(b - from));
 
-export function keyPlaces(zones: readonly DrawnZone[], boxOf: (id: string) => Box, rowsOf: (id: string) => number, id: string, key: Arrow): DropPlace[] {
+export function keyPlaces(layout: DrawnLayout, boxOf: (id: string) => Box, rowsOf: RowsOf, id: string, key: Arrow): DropPlace[] {
+  const zones = zonesOf(layout);
+  const fill = fills(layout);
   const at = zones.findIndex((zone) => zone.cards.some((card) => card.widget.id === id));
   const zone = zones[at];
   if (!zone) return [];
   const placeIn = (target: DrawnZone, before: string | null, joins: DropPlace["joins"]): DropPlace => ({ home: target.home, column: target.column, before, joins });
   const after = (target: DrawnZone, card: string | undefined) => {
-    const ids = target.cards.map((one) => one.widget.id).filter((one) => one !== id);
+    const ids = idsOf(target).filter((one) => one !== id);
     return ids[ids.indexOf(card ?? "") + 1] ?? null;
   };
-  const columns = drawnColumns(zone, boxOf);
-  const own = columns.filter((column) => column.includes(id));
-  const top = boxOf(id).top;
-  if (key === "up" || key === "down") {
-    const column = own[0] ?? [];
+  const vertical = key === "up" || key === "down";
+  if (zone.columns > 1) {
+    const inZone = gridPlaces(zone, rowsOf, fill, id, key);
+    if (inZone.length > 0 || vertical) return inZone;
+  } else if (vertical) {
+    const column = idsOf(zone);
     const index = column.indexOf(id);
     if (key === "up") return column.slice(0, index).reverse().map((card) => placeIn(zone, card, "next"));
     return column.slice(index + 1).map((card) => placeIn(zone, after(zone, card), "previous"));
   }
   const step = key === "left" ? -1 : 1;
-  const inZone = zone.columns > 1 ? gridPlaces(zone, rowsOf, id, step) : [];
-  if (inZone.length > 0) return inZone;
   const target = zones[at + step];
   if (!target) return [];
-  const cards = (step < 0 ? drawnColumns(target, boxOf).at(-1) : drawnColumns(target, boxOf)[0]) ?? [];
+  const columns = drawnColumns(target, rowsOf, fill);
+  const cards = (step < 0 ? columns.at(-1) : columns[0]) ?? [];
+  const top = boxOf(id).top;
   const level = cards.filter((one) => (boxOf(one).top + boxOf(one).bottom) / 2 < top).length;
   return nearest(cards.length + 1, level).map((spot) => {
     const card = cards[spot];
     return card === undefined ? placeIn(target, cards.length > 0 ? after(target, cards.at(-1)) : null, "previous") : placeIn(target, card, "next");
   });
+}
+
+export function columnOf(layout: DrawnLayout, id: string, rowsOf: RowsOf): { zone: DrawnZone; column: number; ids: string[] } | null {
+  for (const zone of zonesOf(layout)) {
+    if (!zone.cards.some((card) => card.widget.id === id)) continue;
+    const columns = drawnColumns(zone, rowsOf, fills(layout));
+    const column = columns.findIndex((one) => one.includes(id));
+    return { zone, column, ids: columns[column] ?? [] };
+  }
+  return null;
 }

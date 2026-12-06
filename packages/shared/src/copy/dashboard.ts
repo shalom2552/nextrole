@@ -286,7 +286,6 @@ export const dashboard = {
       widget: `Each ${widget.sentence.one} must be a set of named values.`,
       kind: `Name each ${widget.sentence.one}’s type.`,
       repeated: `Each ${widget.sentence.one} needs its own ID.`,
-      sideStack: `A ${widget.sentence.one} in a side column must have stack 0.`,
       choice: (name: string, choices: readonly (string | number)[]) => `${name} must be ${joined(choices.map(String), "or")}.`,
       names: {
         sides: "Side columns",

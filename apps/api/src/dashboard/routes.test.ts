@@ -111,7 +111,6 @@ test("a save is refused with the reason of the first rule it breaks and writes n
     [withFirst({ width: 4 }), said.choice(names.width, widthChoices)],
     [withFirst({ home: "top" }), said.choice(names.home, ["left", "main", "right"])],
     [withFirst({ stack: 3 }), said.choice(names.stack, [0, 1, 2])],
-    [withFirst({ home: "left", stack: 1 }), said.sideStack],
     [withWidgets({ ...first, id: first.id.toUpperCase() }), said.repeated],
     [withWidgets(widget("stickyNote", { note: "Call Dana" })), note],
   ];

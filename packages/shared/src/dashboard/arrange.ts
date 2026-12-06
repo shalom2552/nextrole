@@ -1,4 +1,4 @@
-import { type Band, type Columns, type Dashboard, dashboardWidgetLimit, type Heights, type Home, type Sides, type Stack, sameDashboard, type Widget, type Width } from "./model.js";
+import { type Band, type Columns, type Dashboard, dashboardWidgetLimit, type Heights, type Home, type Sides, type Stack, sameDashboard, sideShown, type Widget, type Width } from "./model.js";
 
 export interface DrawnCard {
   widget: Widget;
@@ -17,57 +17,60 @@ export type DrawnLayout =
   | { phone: true; cards: DrawnCard[] }
   | { phone: false; left: DrawnCard[] | null; right: DrawnCard[] | null; main: DrawnMain };
 
-const shownSides = (sides: Sides): { left: boolean; right: boolean } => ({
-  left: sides === "left" || sides === "both",
-  right: sides === "right" || sides === "both",
-});
-
-const isShown = (dashboard: Dashboard, home: Home): boolean => home === "main" || shownSides(dashboard.sides)[home];
-
-const mainWidgets = (dashboard: Dashboard): Widget[] => dashboard.widgets.filter((widget) => widget.home === "main");
+const mainWidgets = (dashboard: Dashboard): Widget[] => dashboard.widgets.filter((widget) => !sideShown(dashboard.sides, widget.home));
 
 const lastColumn = (columns: number, stack: number): number => Math.min(stack, columns - 1);
 
-function packRows(widgets: readonly Widget[], columns: number, fill: boolean): DrawnCard[] {
-  const cards: DrawnCard[] = [];
-  let row = 0;
-  let at = 0;
-  for (const widget of widgets) {
-    const width = Math.min(widget.width, columns) as Width;
-    const last = cards.at(-1);
-    if (at + width > columns) {
-      if (last && fill) last.width = (last.width + columns - at) as Width;
-      row += 1;
-      at = 0;
-    }
-    cards.push({ widget, width, column: at, rank: row });
-    at += width;
-    if (at === columns) {
-      row += 1;
-      at = 0;
-    }
-  }
-  return cards;
+export interface GridSpot {
+  row: number;
+  column: number;
+  width: number;
 }
 
-function dealStacks(widgets: readonly Widget[], folded: readonly Widget[], columns: number): DrawnCard[] {
+export function placeGrid<T extends { width: number; rows: number }>(cards: readonly T[], columns: number, fill: boolean): (GridSpot & { card: T })[] {
+  const taken = new Set<string>();
+  const free = (row: number, column: number, width: number, rows: number) =>
+    Array.from({ length: rows }, (_, down) => row + down).every((line) => Array.from({ length: width }, (_, across) => column + across).every((cell) => !taken.has(`${line}:${cell}`)));
+  const spots: (GridSpot & { card: T })[] = [];
+  let row = 0;
+  let column = 0;
+  for (const card of cards) {
+    const width = Math.min(card.width, columns);
+    while (column + width > columns || !free(row, column, width, card.rows)) {
+      column += 1;
+      if (column + width > columns) {
+        row += 1;
+        column = 0;
+      }
+    }
+    for (let down = 0; down < card.rows; down += 1) for (let across = 0; across < width; across += 1) taken.add(`${row + down}:${column + across}`);
+    const last = spots.at(-1);
+    if (fill && last && row > last.row) last.width = columns - last.column;
+    spots.push({ card, row, column, width });
+    column += width;
+  }
+  return spots;
+}
+
+const packRows = (widgets: readonly Widget[], columns: number, fill: boolean): DrawnCard[] =>
+  placeGrid(
+    widgets.map((widget) => ({ widget, width: widget.width, rows: 1 })),
+    columns,
+    fill,
+  ).map(({ card, row, column, width }) => ({ widget: card.widget, width: width as Width, column, rank: row }));
+
+function dealStacks(widgets: readonly Widget[], columns: number): DrawnCard[] {
   const stacks: Widget[][] = Array.from({ length: columns }, () => []);
   for (const widget of widgets.toSorted((a, b) => a.stack - b.stack)) stacks[lastColumn(columns, widget.stack)]?.push(widget);
-  for (const widget of folded) {
-    const fewest = stacks.reduce((best, stack, at) => (stack.length < (stacks[best]?.length ?? 0) ? at : best), 0);
-    stacks[fewest]?.push(widget);
-  }
   return stacks.flatMap((stack, column) => stack.map((widget, rank) => ({ widget, width: 1 as const, column, rank })));
 }
 
 const columnCards = (widgets: readonly Widget[]): DrawnCard[] => widgets.map((widget, rank) => ({ widget, width: 1, column: 0, rank }));
 
 function desktop(dashboard: Dashboard, columns: Columns): Extract<DrawnLayout, { phone: false }> {
-  const sides = shownSides(dashboard.sides);
-  const home = (side: "left" | "right") => (sides[side] ? columnCards(dashboard.widgets.filter((widget) => widget.home === side)) : null);
-  const folded = dashboard.widgets.filter((widget) => !isShown(dashboard, widget.home));
+  const home = (side: "left" | "right") => (sideShown(dashboard.sides, side) ? columnCards(dashboard.widgets.filter((widget) => widget.home === side)) : null);
   const own = mainWidgets(dashboard);
-  const cards = dashboard.heights === "stacks" ? dealStacks(own, folded, columns) : packRows([...own, ...folded], columns, dashboard.heights === "even");
+  const cards = dashboard.heights === "stacks" ? dealStacks(own, columns) : packRows(own, columns, dashboard.heights === "even");
   return { phone: false, left: home("left"), right: home("right"), main: { heights: dashboard.heights, columns, cards } };
 }
 
@@ -83,15 +86,13 @@ export function drawnLayout(dashboard: Dashboard, fit: number): DrawnLayout {
 
 export function addCard(dashboard: Dashboard, widget: Widget, to?: { place: DropPlace; fit: number }): Dashboard {
   if (dashboard.widgets.length >= dashboardWidgetLimit) return dashboard;
-  const added: Widget = { ...widget, home: "main", stack: fewestStack(dashboard) };
+  const added: Widget = { ...widget, home: "main", stack: dashboard.heights === "stacks" ? fewestStack(mainWidgets(dashboard), dashboard.columns) : 0 };
   const next = { ...dashboard, widgets: [...dashboard.widgets, added] };
   return (to && dropCard(next, added.id, to.place, to.fit)) ?? next;
 }
 
-function fewestStack(dashboard: Dashboard): Stack {
-  if (dashboard.heights !== "stacks") return 0;
-  const { cards } = desktop(dashboard, dashboard.columns).main;
-  const counts = Array.from({ length: dashboard.columns }, (_, column) => cards.filter((card) => card.column === column).length);
+function fewestStack(widgets: readonly Widget[], columns: number): Stack {
+  const counts = Array.from({ length: columns }, (_, column) => widgets.filter((widget) => lastColumn(columns, widget.stack) === column).length);
   return counts.indexOf(Math.min(...counts)) as Stack;
 }
 
@@ -110,7 +111,7 @@ export function setWidth(dashboard: Dashboard, id: string, width: Width): Dashbo
 function withMain(dashboard: Dashboard, ordered: readonly Widget[], stackOf: (widget: Widget, at: number) => Stack): Widget[] {
   let at = 0;
   return dashboard.widgets.map((widget) => {
-    if (widget.home !== "main") return widget;
+    if (sideShown(dashboard.sides, widget.home)) return widget;
     const next = ordered[at] ?? widget;
     const stack = stackOf(next, at);
     at += 1;
@@ -123,7 +124,7 @@ function evenColumns(dashboard: Dashboard): Map<Widget, number> {
 }
 
 const stacksOrder = (dashboard: Dashboard, columns: Columns): Widget[] =>
-  dealStacks(mainWidgets(dashboard), [], columns)
+  dealStacks(mainWidgets(dashboard), columns)
     .toSorted((a, b) => a.rank - b.rank || a.column - b.column)
     .map((card) => card.widget);
 
@@ -158,9 +159,23 @@ function setBand(dashboard: Dashboard, change: Partial<Band>): Dashboard {
   return same ? dashboard : { ...dashboard, band };
 }
 
+function setSides(dashboard: Dashboard, sides: Sides): Dashboard {
+  const next = { ...dashboard, sides };
+  if (dashboard.heights !== "stacks") return next;
+  const dealt = mainWidgets(dashboard);
+  const widgets = dashboard.widgets.map((widget) => {
+    if (dealt.includes(widget) || sideShown(sides, widget.home)) return widget;
+    const stack = fewestStack(dealt, dashboard.columns);
+    const folded = widget.stack === stack ? widget : { ...widget, stack };
+    dealt.push(folded);
+    return folded;
+  });
+  return { ...next, widgets };
+}
+
 export function setLayout(dashboard: Dashboard, change: { sides?: Sides; columns?: Columns; heights?: Heights; band?: Partial<Band> }): Dashboard {
   let next = change.band ? setBand(dashboard, change.band) : dashboard;
-  if (change.sides !== undefined && change.sides !== next.sides) next = { ...next, sides: change.sides };
+  if (change.sides !== undefined && change.sides !== next.sides) next = setSides(next, change.sides);
   if (change.heights !== undefined && change.heights !== next.heights) next = setHeights(next, change.heights);
   if (change.columns !== undefined && change.columns !== next.columns) next = setColumns(next, change.columns);
   return next;
@@ -226,7 +241,8 @@ export function dropCard(dashboard: Dashboard, id: string, place: DropPlace, fit
   const previous = others[at - 1];
   const next = others[at];
   const beside = (place.joins === "next" ? next : previous) ?? next ?? previous;
-  const home = beside?.home ?? zone.home;
+  const intoMain = beside ? !sideShown(dashboard.sides, beside.home) : zone.home === "main";
+  const home = !intoMain ? (beside?.home ?? zone.home) : sideShown(dashboard.sides, own.home) ? "main" : own.home;
   const stack = beside?.stack ?? (zone.column as Stack);
   const placed = home === own.home && stack === own.stack ? own : { ...own, home, stack };
   const rest = dashboard.widgets.filter((widget) => widget !== own);

@@ -1,14 +1,12 @@
-import { copy, type Dashboard, type DrawnLayout, zonesOf } from "@nextrole/shared";
+import { copy, type Dashboard, type DrawnLayout } from "@nextrole/shared";
 import type { CardAim } from "../board/card-focus";
-import { type Arrow, type Box, drawnColumns } from "./target";
+import { type Arrow, columnOf, type RowsOf } from "./target";
 
 export type Place = (aim: CardAim, to: Dashboard) => void;
 
 export type Say = (text: string) => void;
 
 export type Tell = (text: () => string) => void;
-
-type BoxOf = (id: string) => Box;
 
 export interface BoardDrawn {
   dashboard: Dashboard;
@@ -24,30 +22,26 @@ export interface Latest {
 
 const words = copy.dashboard.edit;
 
-function spotOf(layout: DrawnLayout, id: string, boxOf: BoxOf) {
-  for (const zone of zonesOf(layout)) {
-    if (!zone.cards.some((one) => one.widget.id === id)) continue;
-    const columns = drawnColumns(zone, boxOf);
-    const at = columns.findIndex((one) => one.includes(id));
-    const column = columns[at] ?? [];
-    const many = !layout.phone && zone.home === "main" && layout.main.columns > 1;
-    return {
-      zone: layout.phone ? null : words.zones[zone.home],
-      column: many ? (zone.columns > 1 ? at : zone.column) + 1 : null,
-      place: column.indexOf(id) + 1,
-      count: column.length,
-    };
-  }
-  return null;
+function spotOf(layout: DrawnLayout, id: string, rowsOf: RowsOf) {
+  const found = columnOf(layout, id, rowsOf);
+  if (!found) return null;
+  const { zone, column, ids } = found;
+  const many = !layout.phone && zone.home === "main" && layout.main.columns > 1;
+  return {
+    zone: layout.phone ? null : words.zones[zone.home],
+    column: many ? (zone.columns > 1 ? column : zone.column) + 1 : null,
+    place: ids.indexOf(id) + 1,
+    count: ids.length,
+  };
 }
 
-export function whereText(layout: DrawnLayout, id: string, boxOf: BoxOf): string {
-  const spot = spotOf(layout, id, boxOf);
+export function whereText(layout: DrawnLayout, id: string, rowsOf: RowsOf): string {
+  const spot = spotOf(layout, id, rowsOf);
   return spot ? words.moving.where(spot.place, spot.count, spot.zone, spot.column) : "";
 }
 
-export function edgeText(layout: DrawnLayout, id: string, key: Arrow, boxOf: BoxOf): string {
+export function edgeText(layout: DrawnLayout, id: string, key: Arrow, rowsOf: RowsOf): string {
   if (key === "left" || key === "right") return words.moving[key];
-  const spot = spotOf(layout, id, boxOf);
+  const spot = spotOf(layout, id, rowsOf);
   return words.moving[key === "up" ? "top" : "bottom"](spot?.zone ?? null, spot?.column ?? null);
 }
