@@ -41,7 +41,7 @@ export function Tiles<Item>({ items, equal = false, children }: TilesProps<Item>
 
 export function TileName({ name, className }: { name: string; className?: string }) {
   return (
-    <span data-slot="tile-name" title={name} className={cn("line-clamp-2 min-w-0 text-ellipsis", className)}>
+    <span data-slot="tile-name" title={name} className={cn("line-clamp-2 min-w-0 text-ellipsis hyphens-auto", className)}>
       {name}
     </span>
   );

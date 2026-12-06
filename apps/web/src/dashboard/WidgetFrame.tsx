@@ -2,6 +2,7 @@ import { copy } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { GripVerticalIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { InCard } from "../components/EmptyState";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
@@ -66,7 +67,7 @@ export function WidgetFrame({ shown, strip }: WidgetFrameProps) {
         fill
       >
         {editing && (
-          <div data-slot="widget-edit-bar" className="@container/strip flex [overflow-anchor:none] min-h-card-header items-center gap-buttons border-b px-card">
+          <div data-slot="widget-edit-bar" className="@container/strip flex min-h-card-header items-center gap-buttons border-b px-card">
             {strip}
           </div>
         )}
@@ -87,9 +88,9 @@ export function WidgetFrame({ shown, strip }: WidgetFrameProps) {
 
 function MoveGrip({ title }: { title: string }) {
   return (
-    <button type="button" aria-label={copy.dashboard.edit.named.move(title)} data-edit-control="move" className="flex shrink-0 rounded-chip outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+    <Button variant="ghost" size="icon-sm" aria-label={copy.dashboard.edit.named.move(title)} data-edit-control="move" className="size-icon shrink-0 rounded-chip">
       <GripVerticalIcon aria-hidden data-slot="card-icon" className="size-icon text-faint" />
-    </button>
+    </Button>
   );
 }
 

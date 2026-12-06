@@ -74,7 +74,7 @@ function focusFromBlank(event: MouseEvent<HTMLDivElement>, text: RefObject<RichT
 
 function NoteBody({ title, options: { note }, openMenu }: WidgetBodyProps<NoteOptions>) {
   const query = useShownNote(note);
-  if (!query) return <NoteGone openMenu={openMenu} />;
+  if (!query) return <NoteGone state={note === null ? words.noNote : words.gone} openMenu={openMenu} />;
   return (
     <Loaded query={query} title={words.loadError} loading={<NoteLoading />}>
       {(record) => <NoteLanded record={record} label={title} />}
@@ -82,11 +82,11 @@ function NoteBody({ title, options: { note }, openMenu }: WidgetBodyProps<NoteOp
   );
 }
 
-function NoteGone({ openMenu }: Pick<WidgetBodyProps, "openMenu">) {
+function NoteGone({ state, openMenu }: Pick<WidgetBodyProps, "openMenu"> & { state: { title: string; description: string } }) {
   const keep = useKeepHeight();
   return (
     <div ref={keep}>
-      <WidgetEmpty title={words.gone.title} description={words.gone.description}>
+      <WidgetEmpty title={state.title} description={state.description}>
         <Button variant="outline" onClick={() => openMenu("note")}>
           <StickyNoteIcon />
           {words.choose}

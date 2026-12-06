@@ -118,7 +118,7 @@ class Layers {
     this.seen = location;
     const now = layersAt(location);
     const had = layersAt(before);
-    this.stepped = !sameLayers(had, now);
+    this.stepped = before.pathname === location.pathname && !sameLayers(had, now);
     if (traversed && had.length > now.length && before.pathname === location.pathname && before.href !== location.href) {
       this.history.replace(before.href, location.state, { ignoreBlocker: true });
     }

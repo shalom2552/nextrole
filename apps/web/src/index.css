@@ -708,7 +708,6 @@
     border-color: transparent;
     background-color: transparent;
     font-size: var(--text-card-title);
-    line-height: var(--text-card-title--line-height);
     font-weight: var(--text-card-title--font-weight);
 }
 [data-slot="line-input"][data-widget-title]::placeholder {
@@ -1832,21 +1831,21 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     inherits: false;
     initial-value: 0px;
 }
-body:has([data-slot="record-form-bar"]) [data-tab-bar] {
-    display: none;
-}
 [data-slot="record-form-bar"] {
     bottom: 0;
     padding-bottom: calc(var(--spacing-inset) + var(--spacing-safe-bottom));
 }
-body:has([data-slot="record-form-bar"]) [data-sidebar-inset] {
-    padding-bottom: var(--spacing-form-bar-clear);
-}
 html {
     scroll-padding-top: var(--spacing-bar-clear);
 }
-html:has([data-slot="record-form-bar"]) {
+:root[data-form-bar-shown] {
     scroll-padding-bottom: var(--spacing-form-bar-clear);
+    & [data-tab-bar] {
+        display: none;
+    }
+    & [data-sidebar-inset] {
+        padding-bottom: var(--spacing-form-bar-clear);
+    }
 }
 
 :focus-visible:not(input, textarea, [contenteditable="true"], [data-slot="input-group-control"]) {

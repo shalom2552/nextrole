@@ -1,9 +1,15 @@
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { SharedValue } from "@/lib/shared-value";
 
+function markedOnRoot(attribute: string): SharedValue<number> {
+  const count = new SharedValue(0);
+  count.subscribe(() => document.documentElement.toggleAttribute(attribute, count.get() > 0));
+  return count;
+}
+
 const sheets = new SharedValue(0);
-const bottomBars = new SharedValue(0);
-bottomBars.subscribe(() => document.documentElement.toggleAttribute("data-bottom-bar-shown", bottomBars.get() > 0));
+const bottomBars = markedOnRoot("data-bottom-bar-shown");
+const formBars = markedOnRoot("data-form-bar-shown");
 
 function useMarkShown(of: SharedValue<number>, shown: boolean) {
   useLayoutEffect(() => {
@@ -25,6 +31,10 @@ export function useSheetOpen(): boolean {
 
 export function useMarkBottomBarShown() {
   useMarkShown(bottomBars, true);
+}
+
+export function useMarkFormBarShown() {
+  useMarkShown(formBars, true);
 }
 
 export function useBottomBarShown(): boolean {

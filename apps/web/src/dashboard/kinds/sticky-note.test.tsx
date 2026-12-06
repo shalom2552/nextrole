@@ -207,13 +207,15 @@ test("Open leads to the Note's page", async () => {
   expect(open.getAttribute("href")).toBe(`/notes/${salary.id}`);
 });
 
-test("a deleted Note, or none, shows that it doesn't exist with Choose Note, and no Open", async () => {
+test("a deleted Note shows that it doesn't exist and none shows No Note Chosen, both with Choose Note and no Open", async () => {
   await openDashboard([sticky(1, { note: testId(99) }), sticky(2, {})]);
 
   const regions = await screen.findAllByRole("region", { name: new RegExp(`^${words.title}`) });
   expect(regions).toHaveLength(2);
+  const [deleted, none] = regions as [HTMLElement, HTMLElement];
+  expect(await within(deleted).findByText(words.gone.description)).toBeDefined();
+  expect(await within(none).findByText(words.noNote.title)).toBeDefined();
   for (const region of regions) {
-    expect(await within(region).findByText(words.gone.description)).toBeDefined();
     expect(within(region).getByRole("button", { name: words.choose })).toBeDefined();
     expect(region.querySelector("a")).toBeNull();
   }

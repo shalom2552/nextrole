@@ -36,11 +36,15 @@ export function TopBand({ band, editing }: { band: Band; editing: boolean }) {
   );
 }
 
+const failed = (...reads: { isError: boolean }[]) => (reads.some((read) => read.isError) ? null : undefined);
+
 function useDue() {
   const today = useToday();
-  const waiting = useWaitingRows().data;
-  const reminders = useReminders().data;
-  if (!waiting || !reminders) return undefined;
+  const waitingRead = useWaitingRows();
+  const remindersRead = useReminders();
+  const waiting = waitingRead.data;
+  const reminders = remindersRead.data;
+  if (!waiting || !reminders) return failed(waitingRead, remindersRead);
   return { due: dueCount(reminders, today, waiting.states.followUpDue.total), waiting: waiting.states.waitingOnMe.total, quiet: waiting.states.quiet.total };
 }
 
@@ -54,7 +58,7 @@ function Greeting() {
     <div className="flex min-w-0 flex-col gap-label">
       <p className="text-body text-muted-foreground">{formatLocal(localDate(today), { weekday: "long", month: "long", day: "numeric" })}</p>
       <h2 className="truncate text-record-title">{words.greeting(greetingPart(now.getHours()), name)}</h2>
-      <p className="min-h-lh text-body">{summary && (summary.length > 0 ? summary.join(" · ") : words.nothingDue)}</p>
+      {counts !== null && <p className="min-h-lh text-body">{summary && (summary.length > 0 ? summary.join(" · ") : words.nothingDue)}</p>}
     </div>
   );
 }
@@ -77,14 +81,16 @@ function NewButtons({ count }: { count: Band["buttons"] }) {
 
 function Numbers() {
   const counts = useDue();
-  const stageCounts = useStageCounts().data;
-  const stages = useOptionList(stagesList).data;
-  const active = stageCounts && stages && activeCount(stages, stageCounts.counts);
+  const stageRead = useStageCounts();
+  const stagesRead = useOptionList(stagesList);
+  const stageCounts = stageRead.data;
+  const stages = stagesRead.data;
+  const active = stageCounts && stages ? activeCount(stages, stageCounts.counts) : failed(stageRead, stagesRead);
   const tiles = [
-    { key: "due", label: words.numbers.due, value: counts?.due },
-    { key: "waiting", label: words.numbers.waitingOnMe, value: counts?.waiting },
+    { key: "due", label: words.numbers.due, value: counts === null ? null : counts?.due },
+    { key: "waiting", label: words.numbers.waitingOnMe, value: counts === null ? null : counts?.waiting },
     { key: "active", label: words.numbers.active, value: active },
-    { key: "quiet", label: words.numbers.quiet, value: counts?.quiet },
+    { key: "quiet", label: words.numbers.quiet, value: counts === null ? null : counts?.quiet },
   ];
   return (
     <div className="overflow-hidden rounded-card border">
@@ -92,7 +98,7 @@ function Numbers() {
         {({ key, label, value }, span) => (
           <li key={key} style={span} className="col-span-(--tile-span) flex min-w-0 flex-col-reverse gap-label p-card shadow-tile-rule">
             <TileName name={label} className="text-field-label text-muted-foreground" />
-            <span className="flex h-lh items-center text-tile-count tabular-nums">{value === undefined ? <Skeleton className="h-inbox-skeleton-title w-dot" /> : value}</span>
+            <span className="flex h-lh items-center text-tile-count tabular-nums">{value === undefined ? <Skeleton className="h-inbox-skeleton-title w-dot" /> : (value ?? words.noCount)}</span>
           </li>
         )}
       </Tiles>

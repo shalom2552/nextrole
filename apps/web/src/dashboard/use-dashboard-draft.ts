@@ -39,8 +39,9 @@ export function useDashboardDraft(saved: Dashboard | undefined): DashboardDraft 
       return true;
     },
     discard: () => {
-      setDraft(null);
-      if (dirty) showUndoToast(copy.dashboard.edit.discarded, () => setDraft(draft), { outsideJournal: true });
+      if (!dirty || saved === undefined) return;
+      setDraft(saved);
+      showUndoToast(copy.dashboard.edit.discarded, () => setDraft(draft), { outsideJournal: true });
     },
     reset: () => {
       if (draft === null || atDefault) return;

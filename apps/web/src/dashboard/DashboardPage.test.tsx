@@ -244,15 +244,16 @@ test("an empty Dashboard keeps Add Widget in Edit mode, and Escape out of the wi
   expect(button(edit.done)).toBeDefined();
 });
 
-test("Discard sends nothing and shows the saved layout, and its Undo brings the draft back in Edit mode", async () => {
+test("Discard stays in Edit mode with the saved layout, sends nothing, and its Undo brings the draft back", async () => {
   const api = await editing();
   fireEvent.click(removeOf(quiet.title));
   await waitFor(() => expect(titles()).toEqual([waitingOnMe.title, words.kinds.followUpsDue.title]));
 
   fireEvent.click(button(edit.discard));
 
-  expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
-  expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]);
+  await waitFor(() => expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]));
+  expect(button(edit.done)).toBeDefined();
+  expect(button(edit.discard)).toHaveProperty("disabled", true);
   expect(await screen.findByText(edit.discarded)).toBeDefined();
 
   fireEvent.click(await screen.findByRole("button", { name: copy.app.undo.button }));

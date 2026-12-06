@@ -1,7 +1,7 @@
 import { addCard, copy, type Dashboard, drawnLayout, drawnOrder, removeCard, type SourceNames, setLayout, setWidth, type Widget, widgetNamedBy } from "@nextrole/shared";
 import { useLocation } from "@tanstack/react-router";
 import { CheckIcon, LayoutDashboardIcon, PencilIcon, PlusIcon } from "lucide-react";
-import { type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { matchesChord } from "@/lib/chord";
 import { focusLost } from "@/lib/focus-lost";
@@ -52,12 +52,26 @@ export function DashboardPage() {
   useLayoutEffect(() => {
     if (query.data && takeArrival(arrived)) edit();
   }, [arrived, query.data, edit]);
-  useTakeRequest(editRequest, edit);
-  const done = () => void save();
+  const focus = useCardFocus();
+  const { holdPlace, placeBack } = focus;
+  const enter = useCallback(() => {
+    holdPlace();
+    edit();
+  }, [holdPlace, edit]);
+  useTakeRequest(editRequest, enter);
+  const done = () => {
+    holdPlace();
+    void save();
+  };
+  const placedFor = useRef(editing);
+  useLayoutEffect(() => {
+    if (placedFor.current === editing) return;
+    placedFor.current = editing;
+    placeBack();
+  }, [editing, placeBack]);
   useBackCloses(editing ? 1 : 0, done);
   useEscapeLeaves(editing, done, carry);
   useFocusOnToggle(editing && !adding, editing, toggleId, entryId);
-  const focus = useCardFocus();
   const drawn = useRef({ dashboard: draft.draft, fit });
   useLayoutEffect(() => {
     drawn.current = { dashboard: draft.draft, fit };
@@ -92,7 +106,7 @@ export function DashboardPage() {
   const actions: BarAction[] =
     query.data === undefined
       ? []
-      : [editing ? { id: toggleId, label: words.edit.done, icon: CheckIcon, primary: true, onClick: done } : { id: toggleId, label: words.edit.editDashboard, icon: PencilIcon, onClick: edit }];
+      : [editing ? { id: toggleId, label: words.edit.done, icon: CheckIcon, primary: true, onClick: done } : { id: toggleId, label: words.edit.editDashboard, icon: PencilIcon, onClick: enter }];
 
   return (
     <Page title={copy.app.nav.dashboard} layout="dashboard" onContentWidth={setContentWidth} actions={actions}>

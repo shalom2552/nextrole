@@ -38,6 +38,7 @@ import { ApiError } from "../api/client";
 import { loadFailure } from "../api/query-client";
 import { ActionRow } from "../components/page-parts";
 import { LoadError } from "../components/LoadError";
+import { useMarkFormBarShown } from "../components/open-sheets";
 import { Page } from "../components/Page";
 import { useListDefinitionOf, useOptionLists } from "../option-lists/api";
 import { showErrorToast } from "../undo/undo";
@@ -142,6 +143,7 @@ function focusControl(element: HTMLElement | null) {
 }
 
 function FormBar({ children }: { children: ReactNode }) {
+  useMarkFormBarShown();
   return (
     <ActionRow data-slot="record-form-bar" data-fill-row="" className="fixed inset-x-0 z-20 border-t bg-background px-edge py-inset">
       {children}
