@@ -55,6 +55,7 @@ export const spacingTokens = [
   "chips",
   "card-join",
   "icon-label",
+  "icon-pitch",
   "option-columns",
   "option-row",
   "setting-columns",
