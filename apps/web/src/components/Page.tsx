@@ -12,7 +12,7 @@ import { IconButton } from "./IconButton";
 import { useBelow } from "../hooks/use-below";
 import { PageNav, type PageNavProps } from "./PageNav";
 import { SegmentedNav } from "./SegmentedNav";
-import { configScrollerProps, dashboardScrollerProps, recordMainScrollerProps, recordPanelScrollerProps } from "./page-scroller";
+import { configScrollerProps, dashboardScrollerProps, recordMainScrollerProps, recordPanelScrollerProps, useInnerScrollsPage } from "./page-scroller";
 import { sectionAnchor } from "./section-anchor";
 import { useSavingToLeave } from "./UnsavedChangesGuard";
 
@@ -128,6 +128,7 @@ function DashboardFrame({ onContentWidth, children }: { onContentWidth: (width: 
   const [frame, setFrame] = useState<HTMLElement | null>(null);
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const [content, setContent] = useState<HTMLElement | null>(null);
+  const scrollsPage = useInnerScrollsPage();
   useLayoutEffect(() => {
     if (!frame || !scroller || !content) return;
     const update = () => {
@@ -143,7 +144,7 @@ function DashboardFrame({ onContentWidth, children }: { onContentWidth: (width: 
   }, [frame, scroller, content, onContentWidth]);
   return (
     <WithSidePanel frame={setFrame}>
-      <div ref={setScroller} {...dashboardScrollerProps} className="flex min-w-0 flex-1 flex-col outline-none md:overflow-y-auto">
+      <div ref={setScroller} {...dashboardScrollerProps} {...scrollsPage} className="flex min-w-0 flex-1 flex-col outline-none md:overflow-y-auto">
         <div ref={setContent} className={cn(collection, "flex-1")}>
           {children}
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 export class SharedValue<T> {
   private readonly listeners = new Set<() => void>();
@@ -18,6 +18,16 @@ export class SharedValue<T> {
 export function useSharedValue<T>(of: SharedValue<T>): T {
   return useSyncExternalStore(of.subscribe, of.get);
 }
+
+export function useCountWhile(of: SharedValue<number>, on: boolean) {
+  useLayoutEffect(() => {
+    if (!on) return;
+    of.set(of.get() + 1);
+    return () => of.set(of.get() - 1);
+  }, [of, on]);
+}
+
+export const useAnyCounted = (of: SharedValue<number>): boolean => useSyncExternalStore(of.subscribe, () => of.get() > 0);
 
 export class Request {
   private readonly takers = new Set<() => void>();

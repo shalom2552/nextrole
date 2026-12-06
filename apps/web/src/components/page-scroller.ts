@@ -1,3 +1,6 @@
+import { SharedValue, useAnyCounted, useCountWhile } from "@/lib/shared-value";
+import { useBelow } from "../hooks/use-below";
+
 const attribute = "data-page-scroller";
 const marked = `[${attribute}]`;
 export const pageScrollerProps = { [attribute]: "" };
@@ -20,4 +23,17 @@ export const pageScrollerSelectors = [marked, `[${configAttribute}]`, `[${record
 export function focusMainColumnIfLost() {
   if (document.activeElement && document.activeElement !== document.body) return;
   document.querySelector<HTMLElement>(mainColumnSelector)?.focus({ preventScroll: true });
+}
+
+const scrollsPage = { "data-scrolls-page": "" };
+const innerScrollers = new SharedValue(0);
+
+export function useScrollsPage() {
+  return useAnyCounted(innerScrollers) ? undefined : scrollsPage;
+}
+
+export function useInnerScrollsPage(scrolls = true) {
+  const wide = !useBelow("md");
+  useCountWhile(innerScrollers, scrolls && wide);
+  return scrolls && wide ? scrollsPage : undefined;
 }

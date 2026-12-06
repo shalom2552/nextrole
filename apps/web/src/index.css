@@ -794,16 +794,9 @@
 }
 :root[data-bottom-bar-shown] {
     scroll-padding-bottom: var(--spacing-toast-over-bar);
-    @variant max-md {
-        & [data-page-scroller] {
-            padding-bottom: var(--spacing-toast-over-bar);
-        }
-    }
-    @variant md {
-        & :is([data-dashboard-scroller], [data-slot="table-frame"] > [data-slot="table-container"], [data-page-scroller]:not(:has([data-dashboard-scroller], [data-slot="table-frame"]))) {
-            padding-bottom: var(--spacing-toast-over-bar);
-            scroll-padding-bottom: var(--spacing-toast-over-bar);
-        }
+    & [data-scrolls-page] {
+        padding-bottom: var(--spacing-toast-over-bar);
+        scroll-padding-bottom: var(--spacing-toast-over-bar);
     }
 }
 [data-select]::after {

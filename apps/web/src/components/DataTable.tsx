@@ -30,6 +30,7 @@ import type { LoadingQuery } from "../api/query-client";
 import { useReturnedFrom } from "./history-trail";
 import { useFocusKeptWindow, useListTop } from "./list-window";
 import { Loaded } from "./LoadError";
+import { useInnerScrollsPage } from "./page-scroller";
 import { SkeletonLines } from "./SkeletonLines";
 import { bandFill, GroupBand, GroupName, groupName } from "./GroupBand";
 import { focusLost } from "./return-focus";
@@ -408,6 +409,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
     return () => observer.disconnect();
   }, []);
   const virtualizer = useVirtualizer({ ...options, getScrollElement: () => tableRef.current?.parentElement ?? null, scrollMargin: headHeight });
+  const scrollsPage = useInnerScrollsPage(windowed);
   const shown = windowOf(virtualizer, items, firsts);
   const spacer = (height: number, key: string) => (
     <tr key={key} aria-hidden style={{ height }}>
@@ -416,7 +418,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   );
 
   return (
-    <Table ref={tableRef} className="table-fixed [overflow-anchor:none]" style={{ minWidth: fits ? undefined : widths }} aria-rowcount={items.length + 1} onFocus={onFocus}>
+    <Table ref={tableRef} container={scrollsPage} className="table-fixed [overflow-anchor:none]" style={{ minWidth: fits ? undefined : widths }} aria-rowcount={items.length + 1} onFocus={onFocus}>
       <colgroup>
         {columns.map((column) => (
           <col key={column.id} style={{ width: `${(widthOf(column) / widths) * 100}%` }} />

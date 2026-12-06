@@ -5,7 +5,7 @@ import { type CSSProperties, type ReactNode, useId, useMemo, useRef, useState } 
 import { storedValue, storeValue } from "@/lib/stored";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { mainColumnSelector, pageScrollerProps } from "@/components/page-scroller";
+import { mainColumnSelector, pageScrollerProps, useScrollsPage } from "@/components/page-scroller";
 import { CommandMenu } from "../commands/CommandMenu";
 import { appCommands } from "../commands/commands";
 import { CommandsProvider } from "../commands/context";
@@ -102,6 +102,7 @@ function ShellSidebarProvider({ full, children }: { full: boolean; children: Rea
 export function AppShell({ nav }: AppShellProps) {
   const level = useShellLevel();
   const content = useRef<HTMLElement>(null);
+  const scrollsPage = useScrollsPage();
   const full = level === "full";
   const sidebarItems = useMemo(() => [...navItems(nav), profileNavItem], [nav]);
   const commands = useMemo(() => appCommands(nav), [nav]);
@@ -136,7 +137,7 @@ export function AppShell({ nav }: AppShellProps) {
               </SidebarFooter>
             </Sidebar>
           )}
-          <SidebarInset ref={content} tabIndex={-1} {...pageScrollerProps} className={panelClasses}>
+          <SidebarInset ref={content} tabIndex={-1} {...pageScrollerProps} {...scrollsPage} className={panelClasses}>
             <PageBarParts value={level === "phone" ? phoneBar : desktopBar}>
               <UnsavedChangesGuard saveOnLeave>
                 <Outlet />
