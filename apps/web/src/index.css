@@ -786,8 +786,19 @@
     bottom: var(--spacing-toast-offset);
     max-width: calc(100vw - 2 * var(--spacing-edge));
     translate: -50% 0;
-    transition: opacity var(--duration-surface) var(--ease-out), translate var(--duration-surface) var(--ease-out);
-    @starting-style {
+    animation: bottom-bar-in var(--duration-surface) var(--ease-out);
+    &[data-state="closed"] {
+        animation: bottom-bar-out var(--duration-surface) var(--ease-out) forwards;
+    }
+}
+@keyframes bottom-bar-in {
+    from {
+        opacity: 0;
+        translate: -50% var(--spacing-bottom-bar-y);
+    }
+}
+@keyframes bottom-bar-out {
+    to {
         opacity: 0;
         translate: -50% var(--spacing-bottom-bar-y);
     }
@@ -2069,9 +2080,14 @@ html {
     animation-duration: var(--duration-sheet);
 }
 :is([data-slot="side-panel"], [data-slot="dashboard-panel"]) {
+    border-inline-start: 1px solid var(--color-border);
+    background-color: var(--color-background);
     animation: side-panel-in var(--duration-surface) var(--ease-out);
 }
-[data-slot="side-panel"][data-state="closed"] {
+:is([data-slot="side-panel"], [data-slot="dashboard-panel"])[data-state="closed"] {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
     animation: side-panel-out var(--duration-surface) var(--ease-out) forwards;
 }
 @keyframes side-panel-in {

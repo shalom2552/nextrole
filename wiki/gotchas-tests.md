@@ -28,6 +28,7 @@ Traps in Vitest, jsdom, Testing Library, the test fakes and browser scripts.
 - dnd-kit cannot be driven in jsdom (every rect is zero): drag is checked in a browser script, about 200 ms between key presses or the drag never drops.
 - jsdom cannot type into ProseMirror: editor tests use key commands (Ctrl+A, Backspace) and the toolbar. Typing is checked in a browser script.
 - jsdom keeps a closing vaul sheet mounted, so its close focus never runs: dispatch `animationend` (`finishClosing`, `ViewTabs.test.tsx`).
+- jsdom has no `AnimationEvent`, so React's `onAnimationEnd` hears only `webkitAnimationEnd` there; `fireEvent.animationEnd` does nothing (`BulkBar.test.tsx`).
 
 ## Testing Library and TanStack
 

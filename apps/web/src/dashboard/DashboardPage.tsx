@@ -115,21 +115,19 @@ export function DashboardPage() {
             const shown = draft.draft ?? saved;
             return (
               <>
-              {draft.draft && (
-                <EditPanel
-                  dashboard={draft.draft}
-                  beside={beside}
-                  fit={fit}
-                  entryId={entryId}
-                  dirty={draft.dirty}
-                  atDefault={draft.atDefault}
-                  onLayout={onLayout}
-                  onAdd={() => setAdding(true)}
-                  onReset={draft.reset}
-                  onDiscard={draft.discard}
-                  onSave={done}
-                />
-              )}
+              <EditPanel
+                dashboard={draft.draft}
+                beside={beside}
+                fit={fit}
+                entryId={entryId}
+                dirty={draft.dirty}
+                atDefault={draft.atDefault}
+                onLayout={onLayout}
+                onAdd={() => setAdding(true)}
+                onReset={draft.reset}
+                onDiscard={draft.discard}
+                onSave={done}
+              />
               <TopBand band={shown.band} editing={editing} />
               <DashboardWidgets
                 dashboard={shown}

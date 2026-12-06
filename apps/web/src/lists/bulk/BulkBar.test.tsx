@@ -2,7 +2,7 @@ import { bulkLimit, copy, organizationType, resolveEntityType } from "@nextrole/
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BellIcon, StarIcon } from "lucide-react";
 import { useState } from "react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { testRecord } from "../../entities/fake-api";
 import { WithQueries } from "../../test-queries";
@@ -127,6 +127,28 @@ test("Clear selection clears, and focus goes to Select all rather than falling t
 
   expect(screen.queryByRole("toolbar")).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: copy.lists.bulk.selectAll })));
+});
+
+test("while the bar leaves it keeps its count, takes no clicks or focus, and is gone after its animation", async () => {
+  Element.prototype.getAnimations = () => [{} as Animation];
+  onTestFinished(() => {
+    delete (Element.prototype as Partial<Element>).getAnimations;
+  });
+  render(<Harness />);
+
+  const clear = screen.getByRole("button", { name: copy.lists.bulk.clearSelection });
+  clear.focus();
+  fireEvent.click(clear);
+
+  const bar = document.querySelector("[data-bottom-bar]") as HTMLElement;
+  expect(bar.dataset.state).toBe("closed");
+  expect(bar.hasAttribute("inert")).toBe(true);
+  expect(bar.textContent).toContain(copy.lists.bulk.selected(2));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: copy.lists.bulk.selectAll })));
+  act(() => {
+    bar.dispatchEvent(new Event("webkitAnimationEnd", { bubbles: true }));
+  });
+  expect(document.querySelector("[data-bottom-bar]")).toBeNull();
 });
 
 test("Escape clears, unless something else took it", () => {

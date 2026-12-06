@@ -36,7 +36,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - `crypto.randomUUID` is missing over plain http (no secure context), so adding a Widget failed silently in dev: use `newId` (`lib/new-id.ts`).
 - React bubbles events from a portaled menu to its React parents: row handlers skip targets outside the row (`outsideRowOnly`).
 - `ResponsiveDialog` clears its dirty map with `flushSync`, since a view often navigates right after closing.
-- With reduced motion no exit animation runs, so a docked panel unmounts when `getAnimations()` is empty.
+- With reduced motion no exit animation runs, so `useExit` drops a leaving piece when `getAnimations()` is empty.
 - A control that builds its change from the current list state passes `onChange` a function, or quick changes are lost.
 - A color input's `onChange` fires per picker move and only native `change` is final; a date or time box fires `change` per typed segment, so `usePicks` (`controls.tsx`) also wants no key press.
 - `onWheel` is passive, so `preventDefault` there does nothing: add the listener by hand (`useSidewaysWheel`).

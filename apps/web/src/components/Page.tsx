@@ -158,7 +158,7 @@ function WithSidePanel({ slot, frame, children }: { slot?: string; frame?: (elem
   return (
     <div ref={frame} data-slot={slot} className="flex w-full flex-1 md:min-h-0">
       <SidePanelContext.Provider value={panel}>{children}</SidePanelContext.Provider>
-      <div ref={setPanel} data-slot="side-panel-slot" className="flex shrink-0 flex-col border-l empty:hidden" />
+      <div ref={setPanel} data-slot="side-panel-slot" className="relative flex shrink-0 flex-col empty:hidden" />
     </div>
   );
 }

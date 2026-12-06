@@ -12,6 +12,7 @@ import { BottomBar } from "../../components/BottomBar";
 import type { PickerOpener } from "../../components/picker/PickerSurface";
 import { ownChords } from "../../commands/keys";
 import { useBelow } from "../../hooks/use-below";
+import { useExit } from "../../hooks/use-exit";
 import type { BulkAction, BulkLaunch } from "./registry";
 import { focusSelectAll, type Selection, SelectBox } from "./row-selection";
 
@@ -73,9 +74,11 @@ interface BulkBarProps {
 }
 
 export function BulkBar({ type, records, total, selection, actions: every }: BulkBarProps) {
-  const actions = every.filter((action) => action.offered?.(records) ?? true);
-  const count = records.length;
-  const shown = count > 0;
+  const exit = useExit(records.length > 0 ? records : null);
+  const shown = exit.shown;
+  const held = exit.value ?? records;
+  const actions = every.filter((action) => action.offered?.(held) ?? true);
+  const count = held.length;
   const amount = count === bulkLimit && total > count ? copy.lists.bulk.of(count, total) : String(count);
   const selected = copy.lists.bulk.selected(amount);
   const { clear, setAll, all } = selection;
@@ -95,25 +98,23 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
   }, [shown, clear]);
 
   const holdsFocus = useRef(false);
-  const barRef = useCallback((bar: HTMLDivElement | null) => {
-    if (!bar) return;
-    return () => {
-      if (!holdsFocus.current && !bar.contains(document.activeElement)) return;
-      holdsFocus.current = false;
-      setTimeout(() => {
-        if (!document.activeElement || document.activeElement === document.body) focusSelectAll();
-      });
-    };
-  }, []);
+  const bar = exit.node;
+  useEffect(() => {
+    if (shown || (!holdsFocus.current && !bar.current?.contains(document.activeElement))) return;
+    holdsFocus.current = false;
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body || bar.current?.contains(active)) focusSelectAll();
+    });
+  }, [shown, bar]);
 
   return (
     <>
       <span role="status" className="sr-only">
         {shown ? selected : ""}
       </span>
-      {shown && (
-        <BottomBar
-          ref={barRef}
+      <BottomBar
+          exit={exit}
           role="toolbar"
           aria-label={selected}
           data-slot="bulk-bar"
@@ -135,7 +136,7 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
           </span>
           <ActionRow className="min-w-0 empty:hidden">
             {inBar.map(({ key, Control }) => (
-              <Control key={key} type={type} records={records} done={clear} />
+              <Control key={key} type={type} records={held} done={clear} />
             ))}
             {inMenu.length > 0 && (
               <MoreMenu
@@ -153,14 +154,13 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
             <Control
               key={key}
               type={type}
-              records={records}
+              records={held}
               done={clear}
               launch={{ at: launched?.key === key ? launched.at : null, open: launched?.key === key && launched.open, close: closeLaunched }}
             />
           ))}
           <IconButton label={copy.lists.bulk.clearSelection} icon={XIcon} size="icon" onClick={clear} />
         </BottomBar>
-      )}
     </>
   );
 }

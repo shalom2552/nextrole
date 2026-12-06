@@ -7,6 +7,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/u
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
+import { useExit } from "../hooks/use-exit";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { useBackCloses } from "./history-layers";
 import { IconButton } from "./IconButton";
@@ -148,15 +149,17 @@ export function ResponsiveDialog({
   const nextId = useRef(rootId + 1);
   const [wasOpen, setWasOpen] = useState(open);
   const focus = useReturnFocus(open);
-  const contentNode = useRef<HTMLElement | null>(null);
+  const exit = useExit(open || null);
+  const contentNode = exit.node;
+  const exitRef = exit.props.ref;
   const [surface, setSurface] = useState<HTMLElement | null>(null);
   const contentRef = useCallback(
     (node: HTMLElement | null) => {
-      contentNode.current = node;
+      exitRef(node);
       setSurface(node);
       focus.ref(node);
     },
-    [focus.ref],
+    [exitRef, focus.ref],
   );
   const turn = useHeldSheetHeight(open && mobile && !dock ? surface : null);
   const onCloseAutoFocus = (event: Event) => {
@@ -164,9 +167,6 @@ export function ResponsiveDialog({
     focus.restore(backToField);
     afterClose?.();
   };
-
-  const [docked, setDocked] = useState(open);
-  if (open && !docked) setDocked(true);
 
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -262,15 +262,11 @@ export function ResponsiveDialog({
     };
   }, [area, viewAction]);
 
-  useEffect(() => {
-    if (!open && docked && !contentNode.current?.getAnimations?.().length) setDocked(false);
-  }, [open, docked]);
-
   const restoreFocus = focus.restore;
   useEffect(() => {
     const active = document.activeElement;
     if (!open && dock && (active === document.body || contentNode.current?.contains(active))) restoreFocus();
-  }, [open, dock, restoreFocus]);
+  }, [open, dock, restoreFocus, contentNode]);
 
   const back = pushed.length > 0 ? () => request("back") : onBack;
   const header = (
@@ -339,19 +335,15 @@ export function ResponsiveDialog({
   return (
     <>
       {dock ? (
-        docked &&
+        exit.value &&
         createPortal(
           <section
+            {...exit.props}
             ref={contentRef}
             data-slot="side-panel"
-            data-state={open ? "open" : "closed"}
-            inert={!open}
             aria-labelledby={titleId}
             aria-describedby={describedBy}
             className="flex min-h-0 w-side-panel flex-1 flex-col"
-            onAnimationEnd={(event) => {
-              if (!open && event.target === event.currentTarget) setDocked(false);
-            }}
           >
             {top.description ? (
               <div className="flex shrink-0 flex-col border-b px-dialog-x pb-dialog-y">

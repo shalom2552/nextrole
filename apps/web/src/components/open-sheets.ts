@@ -18,8 +18,8 @@ export function useSheetOpen(): boolean {
   return useAnyCounted(sheets);
 }
 
-export function useMarkBottomBarShown() {
-  useCountWhile(bottomBars, true);
+export function useMarkBottomBarShown(shown: boolean) {
+  useCountWhile(bottomBars, shown);
 }
 
 export function useMarkFormBarShown() {
