@@ -1,6 +1,6 @@
 import { copy, dashboardWidgetLimit, type Widget } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { type RefObject, useCallback, useId, useRef, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { DialogViewBody, ResponsiveDialog, useDialogStack } from "../components/ResponsiveDialog";
 import { SkeletonLines } from "../components/SkeletonLines";
 import { TitledCard } from "../components/TitledCard";
@@ -44,7 +44,6 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, carry, kinds
   const [ask, setAsk] = useState<Ask | null>(null);
   const [asking, setAsking] = useState(false);
   const navigate = useNavigate();
-  const still = useCallback((grid: HTMLElement | null) => carry?.current?.still(grid), [carry]);
 
   function add(kind: WidgetKind, options?: Readonly<Record<string, unknown>>, at?: Landing) {
     picked.current = { draft: draftOf(kind, options), at };
@@ -108,7 +107,7 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, carry, kinds
         afterClose={afterClose}
       >
         <DialogViewBody>
-          <div ref={still} data-vaul-no-drag className="grid gap-buttons md:grid-cols-2">
+          <div data-vaul-no-drag className="grid gap-buttons md:grid-cols-2">
             {kinds.map((kind) => (
               <KindTile key={kind.slug} kind={kind} taken={!kind.several && placed.has(kind.slug)} full={full} onAdd={add} onLeave={leave} onLift={lift} />
             ))}

@@ -32,7 +32,6 @@ export interface Carried {
 
 export interface Carry {
   start: (down: PointerEvent, tile: HTMLElement, carried: Carried) => void;
-  still: (element: HTMLElement | null) => (() => void) | undefined;
   escape: () => boolean;
 }
 
@@ -151,42 +150,28 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
     (down: PointerEvent, cell: HTMLElement) => run(down, (lift) => cardHeld(cell, lift, (aim, to) => latest.current.place?.(aim, to))),
     [run],
   );
-  const halt = useCallback((event: TouchEvent) => {
-    if (active.current?.lifted) event.preventDefault();
-  }, []);
-  const still = useCallback(
-    (element: HTMLElement | null) => {
-      if (!element) return;
-      const off = new AbortController();
-      element.addEventListener("touchmove", halt, { passive: false, signal: off.signal });
-      return () => off.abort();
-    },
-    [halt],
-  );
   const putBack = useCallback(() => {
     const press = active.current;
     if (!press?.lifted) return false;
     press.end("back");
     return true;
   }, []);
-  const carry = useMemo<Carry>(() => ({ start: (down, tile, carried) => run(down, (lift) => carriedHeld(tile, carried, lift)), still, escape: putBack }), [run, still, putBack]);
+  const carry = useMemo<Carry>(() => ({ start: (down, tile, carried) => run(down, (lift) => carriedHeld(tile, carried, lift)), escape: putBack }), [run, putBack]);
   const { keyDown, blur } = keys;
   const hold = useCallback(
     (root: HTMLElement | null) => {
       if (!root) return;
       board.current = root;
       const off = new AbortController();
-      const unstill = still(root);
       root.addEventListener("keydown", (event) => keyDown(event, root), off);
       root.addEventListener("focusout", blur, off);
       return () => {
         off.abort();
-        unstill?.();
         active.current?.end("gone");
         board.current = null;
       };
     },
-    [keyDown, blur, still],
+    [keyDown, blur],
   );
   return { drop, start, hold, keys, region, carry, preview: preview && createPortal(preview.node, preview.overlay) };
 }
@@ -225,7 +210,7 @@ function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board
     if (!session) return end("back");
     board.press.lifted = true;
     root.setPointerCapture(down.pointerId);
-    root.addEventListener("lostpointercapture", () => end("back"), on);
+    root.addEventListener("lostpointercapture", (event) => event.target === root && end("back"), on);
     document.getSelection()?.removeAllRanges();
   };
   const ours = (event: PointerEvent) => event.pointerId === down.pointerId;
@@ -251,17 +236,20 @@ function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board
   if (touch) {
     window.addEventListener("contextmenu", (event) => event.preventDefault(), on);
     timer = window.setTimeout(begin, dragStart.delay);
+    const pressed = down.target;
     const lift = new AbortController();
     const touchOn = { signal: lift.signal, passive: false };
-    window.addEventListener(
+    const hold = (event: Event) => board.press.lifted && event.preventDefault();
+    pressed?.addEventListener("touchmove", hold, touchOn);
+    pressed?.addEventListener(
       "touchend",
       (event) => {
         lift.abort();
-        if (board.press.lifted) event.preventDefault();
+        hold(event);
       },
       touchOn,
     );
-    window.addEventListener("touchcancel", () => lift.abort(), touchOn);
+    pressed?.addEventListener("touchcancel", () => lift.abort(), touchOn);
   }
   board.press.end = end;
 }
