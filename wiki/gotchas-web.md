@@ -18,7 +18,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Radix closes on Escape from a `document` capture listener, so `SubViews` goes back a view from a `window` one.
 - A `SubViews` sheet shows its list again while it closes (history unwinds through `useBackCloses`), so a quick second tap picks a list item: `DayMenu` takes the first pick only.
 - Child effects run first, so a sheet opened inside an overlay registered its Back entry under its parent's and closing it closed both: `history-layers.ts` stacks entries by open order, taken in render.
-- Dashboard Edit mode's Escape listens in `window` capture, before Radix, so it still sees an open menu and leaves it alone (`useEscapeLeaves`).
+- Dashboard Edit mode's Escape listens in `window` capture, before Radix, so it still sees an open menu and leaves it alone; Escape and phone Back ask the board first, so they end a drag before Edit mode (`useLeaveEdit`). A touch drag released over a link clicks it unless that touch's `touchend` is canceled (`pressOn`).
 - Sonner refocuses what had focus before the toaster when focus leaves it, so focus moved off a toast's Undo needs a second try (`focusPastToast`); a toast button removed while focused fires no blur, so Sonner refocuses later when the toaster empties: `ToastButton` blurs itself on press.
 - Radix Tabs switches on mousedown, which fights pressing the current tab for its menu: view tabs are hand-built.
 - `SegmentedControl` chooses on arrow keys, so `DateFilter` moves focus to its box only after a pointer pick, or the next arrow leaves the group.

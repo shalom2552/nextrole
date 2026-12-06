@@ -362,6 +362,7 @@
     --spacing-avatar: 1.75rem;
     --spacing-gallery-icon: 1.75rem;
     --spacing-stage-tile: 7rem;
+    --spacing-tile-x: 0.625rem;
     --shadow-tile-rule: var(--spacing-hairline) 0 0 var(--border), 0 var(--spacing-hairline) 0 var(--border), var(--spacing-hairline) var(--spacing-hairline) 0 var(--border);
     --spacing-linked-row: 0.625rem;
     --spacing-linked-row-y: 0.5rem;
@@ -547,6 +548,7 @@
         --spacing-control: 2.5rem;
         --spacing-control-sm: 2.125rem;
         --spacing-list-toolbar-rows: 0.5rem;
+        --spacing-stage-tile: 7.5rem;
         --text-page-title: var(--text-step-phone-title);
         --text-record-title: var(--text-step-phone-record);
         --text-section-title: var(--text-step-phone-record);

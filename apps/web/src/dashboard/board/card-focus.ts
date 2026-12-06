@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { scrollerOf, shownSpan } from "../../components/page-scroller";
 
 export interface CardAim {
   id: string;
@@ -16,6 +17,12 @@ export interface CardFocus {
 interface Held {
   id: string;
   top: number;
+}
+
+function hidden(element: Element): boolean {
+  const box = element.getBoundingClientRect();
+  const shown = shownSpan(scrollerOf(element));
+  return box.bottom <= shown.top || box.top >= shown.bottom;
 }
 
 function holdAt(cell: HTMLElement, top: number) {
@@ -47,6 +54,7 @@ export function useCardFocus(): CardFocus {
     if (!cell) return;
     const target = aim.control ? cell.querySelector<HTMLElement>(`[data-edit-control=${aim.control}]`) : cell;
     target?.focus({ preventScroll: true });
+    if (!hidden(target ?? cell)) return;
     cell.scrollIntoView({ block: cell.getBoundingClientRect().height > window.innerHeight ? "start" : "nearest" });
   }, [aim]);
   const holdPlace = useCallback(() => {

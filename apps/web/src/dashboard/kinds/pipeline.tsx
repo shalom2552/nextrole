@@ -31,7 +31,7 @@ function StageTiles({ stages, counts }: { stages: readonly Option[]; counts: Sta
               to={listPath(applicationType)}
               search={{ filters: stageFilter(stage) }}
               aria-label={words.tile(stage.name, applications, needing)}
-              className="flex min-w-0 flex-1 flex-col items-start gap-label p-card"
+              className="flex min-w-0 flex-1 flex-col items-start gap-label px-tile-x py-card"
             >
               <span className="flex min-w-0 max-w-full items-start gap-option-dot-gap text-field-label text-muted-foreground">
                 <span className="flex h-lh shrink-0 items-center">
@@ -54,7 +54,7 @@ function TilesLoading({ tiles }: { tiles: number }) {
     <div role="status" aria-label={copy.common.loadingLabel}>
       <Tiles items={Array.from({ length: tiles }, (_, at) => at)}>
         {(tile, span) => (
-          <li key={tile} style={span} className="col-span-(--tile-span) flex flex-col gap-label p-card shadow-tile-rule">
+          <li key={tile} style={span} className="col-span-(--tile-span) flex flex-col gap-label px-tile-x py-card shadow-tile-rule">
             <div className="flex h-lh items-center text-field-label">
               <Skeleton className="h-inbox-skeleton-detail w-loading-short max-w-full" />
             </div>

@@ -445,6 +445,23 @@ test("on a phone Back saves the draft, leaves Edit mode and stays on the Dashboa
   expect(window.location.pathname).toBe("/");
 });
 
+test("on a phone Back during a card drag puts the card back and stays in Edit mode", async () => {
+  stubPointer();
+  window.innerWidth = 400;
+  const api = await editing();
+  await waitFor(() => expect(window.history.state?.layers?.length).toBe(1));
+  fireEvent.click(removeOf(quiet.title));
+  const cell = cellNamed(waitingOnMe.title);
+  liftCard(cell);
+
+  act(() => window.history.back());
+
+  await waitFor(() => expect([cell.hidden, lifted()]).toEqual([false, 0]));
+  await waitFor(() => expect(window.history.state?.layers?.length).toBe(1));
+  expect(button(edit.done)).toBeDefined();
+  expect(api.dashboard.writes).toEqual([]);
+});
+
 test("a failed save stays in Edit mode with the draft and says why", async () => {
   const api = await editing(three, (url, init) => (url === dashboardPath && init?.method === "PUT" ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : undefined));
   fireEvent.click(removeOf(quiet.title));

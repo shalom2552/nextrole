@@ -197,6 +197,7 @@ export const spacingTokens = [
   "avatar",
   "gallery-icon",
   "stage-tile",
+  "tile-x",
   "linked-row",
   "linked-row-y",
   "linked-row-x",

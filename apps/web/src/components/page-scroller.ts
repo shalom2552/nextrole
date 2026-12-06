@@ -25,6 +25,20 @@ export function focusMainColumnIfLost() {
   document.querySelector<HTMLElement>(mainColumnSelector)?.focus({ preventScroll: true });
 }
 
+export function scrollerOf(element: Element): Element {
+  for (let at = element.parentElement; at; at = at.parentElement) {
+    const { overflowY } = getComputedStyle(at);
+    if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight) return at;
+  }
+  return document.scrollingElement ?? document.documentElement;
+}
+
+export function shownSpan(scroller: Element): { top: number; bottom: number } {
+  const { top, bottom } = scroller === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+  const style = getComputedStyle(scroller);
+  return { top: top + (Number.parseFloat(style.scrollPaddingTop) || 0), bottom: bottom - (Number.parseFloat(style.scrollPaddingBottom) || 0) };
+}
+
 const scrollsPage = { "data-scrolls-page": "" };
 const innerScrollers = new SharedValue(0);
 

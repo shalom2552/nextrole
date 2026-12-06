@@ -3,6 +3,7 @@ import { type ComponentProps, type PointerEvent as PressEvent, type ReactNode, u
 import { createPortal, flushSync } from "react-dom";
 import { newId } from "@/lib/new-id";
 import { dragStart } from "../../components/drag-start";
+import { scrollerOf, shownSpan } from "../../components/page-scroller";
 import { tokenWidth } from "../../hooks/use-main-reaches";
 import { type BoardDrawn, type Latest, type Place, type Say, type Tell, whereText } from "./board-move";
 import { drawnBoxes, hitAt, placeAt } from "./target";
@@ -250,20 +251,23 @@ function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board
   if (touch) {
     window.addEventListener("contextmenu", (event) => event.preventDefault(), on);
     timer = window.setTimeout(begin, dragStart.delay);
+    const lift = new AbortController();
+    const touchOn = { signal: lift.signal, passive: false };
+    window.addEventListener(
+      "touchend",
+      (event) => {
+        lift.abort();
+        if (board.press.lifted) event.preventDefault();
+      },
+      touchOn,
+    );
+    window.addEventListener("touchcancel", () => lift.abort(), touchOn);
   }
   board.press.end = end;
 }
 
-function scrollerOf(root: Element): Element {
-  for (let at = root.parentElement; at; at = at.parentElement) {
-    const { overflowY } = getComputedStyle(at);
-    if ((overflowY === "auto" || overflowY === "scroll") && at.scrollHeight > at.clientHeight) return at;
-  }
-  return document.scrollingElement ?? document.documentElement;
-}
-
 function scrollNear(scroller: Element, y: number, edge: number) {
-  const { top, bottom } = scroller === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+  const { top, bottom } = shownSpan(scroller);
   const into = y < top + edge ? Math.max(-edge, y - top - edge) : y > bottom - edge ? Math.min(edge, y - bottom + edge) : 0;
   if (into !== 0) scroller.scrollTop += into * edgeSpeed;
 }

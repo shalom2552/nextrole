@@ -72,7 +72,7 @@ function DataGroups({ summary }: { summary: DataSummary }) {
       <RowGroup title={words.records}>
         <Tiles equal items={tiles}>
           {({ key, label, count }, span) => (
-            <li key={key} style={span} className="col-span-(--tile-span) flex min-w-0 flex-col gap-label p-card shadow-tile-rule">
+            <li key={key} style={span} className="col-span-(--tile-span) flex min-w-0 flex-col gap-label px-tile-x py-card shadow-tile-rule">
               <TileName name={label ?? ""} className="text-field-label text-muted-foreground" />
               <span className="text-tile-count">{count.toLocaleString()}</span>
             </li>

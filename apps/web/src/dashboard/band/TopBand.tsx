@@ -96,7 +96,7 @@ function Numbers() {
     <div className="overflow-hidden rounded-card border">
       <Tiles equal items={tiles}>
         {({ key, label, value }, span) => (
-          <li key={key} style={span} className="col-span-(--tile-span) flex min-w-0 flex-col-reverse gap-label p-card shadow-tile-rule">
+          <li key={key} style={span} className="col-span-(--tile-span) flex min-w-0 flex-col-reverse gap-label px-tile-x py-card shadow-tile-rule">
             <TileName name={label} className="text-field-label text-muted-foreground" />
             <span className="flex h-lh items-center text-tile-count tabular-nums">{value === undefined ? <Skeleton className="h-inbox-skeleton-title w-dot" /> : (value ?? words.noCount)}</span>
           </li>

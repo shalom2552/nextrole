@@ -69,8 +69,7 @@ export function DashboardPage() {
     placedFor.current = editing;
     placeBack();
   }, [editing, placeBack]);
-  useBackCloses(editing ? 1 : 0, done);
-  useEscapeLeaves(editing, done, carry);
+  useLeaveEdit(editing, done, carry);
   useFocusOnToggle(editing && !adding, editing, toggleId, entryId);
   const drawn = useRef({ dashboard: draft.draft, fit });
   useLayoutEffect(() => {
@@ -155,19 +154,25 @@ export function DashboardPage() {
 
 const dashboardLoading = <LoadingBlock size="card" />;
 
-function useEscapeLeaves(editing: boolean, leave: () => void, drag: RefObject<Carry | null>) {
-  const latest = useRef(leave);
-  latest.current = leave;
+function useLeaveEdit(editing: boolean, done: () => void, drag: RefObject<Carry | null>) {
+  const latest = useRef(done);
+  latest.current = done;
+  const leave = useCallback(
+    (key?: KeyboardEvent) => {
+      if (drag.current?.escape()) key?.preventDefault();
+      else if (!key || !layerOpen()) latest.current();
+    },
+    [drag],
+  );
+  useBackCloses(editing ? 1 : 0, leave);
   useEffect(() => {
     if (!editing) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!matchesChord(event, ownChords.stopEditing) || event.defaultPrevented) return;
-      if (drag.current?.escape()) event.preventDefault();
-      else if (!layerOpen()) latest.current();
+      if (matchesChord(event, ownChords.stopEditing) && !event.defaultPrevented) leave(event);
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [editing, drag]);
+  }, [editing, leave]);
 }
 
 function useFocusOnToggle(toPanel: boolean, editing: boolean, toggleId: string, entryId: string) {
