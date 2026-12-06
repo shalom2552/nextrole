@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { ArrowLeftIcon, XIcon } from "lucide-react";
 import { createPortal, flushSync } from "react-dom";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -162,7 +162,8 @@ export function ResponsiveDialog({
     },
     [exitRef, focus.ref],
   );
-  const turn = useHeldSheetHeight(open && mobile && !dock ? surface : null);
+  const sheet = open && mobile && !dock ? surface : null;
+  const turn = useHeldSheetHeight(sheet);
   const onCloseAutoFocus = (event: Event) => {
     event.preventDefault();
     focus.restore(backToField);
@@ -262,6 +263,16 @@ export function ResponsiveDialog({
       area.removeEventListener("keydown", closeOnEscape);
     };
   }, [area, viewAction]);
+
+  useLayoutEffect(() => {
+    if (!sheet) return;
+    sheet.dataset.entering = "";
+    const timer = window.setTimeout(() => delete sheet.dataset.entering, Number.parseFloat(getComputedStyle(sheet).getPropertyValue("--duration-sheet")) || 0);
+    return () => {
+      window.clearTimeout(timer);
+      delete sheet.dataset.entering;
+    };
+  }, [sheet]);
 
   const restoreFocus = focus.restore;
   useEffect(() => {

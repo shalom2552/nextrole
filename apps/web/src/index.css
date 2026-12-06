@@ -2077,6 +2077,9 @@ html {
     transition-duration: var(--duration-sheet);
     animation-duration: var(--duration-sheet);
 }
+[data-slot="drawer-content"][data-entering] * {
+    pointer-events: none;
+}
 [data-slot="drawer-overlay"][data-vaul-overlay][data-state] {
     transition-duration: var(--duration-sheet);
     animation-duration: var(--duration-sheet);

@@ -259,10 +259,9 @@ function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board
   board.press.end = end;
 }
 
-function scrollNear(scroller: Element, y: number, edge: number) {
+function edgeDepth(scroller: Element, y: number, edge: number) {
   const { top, bottom } = shownSpan(scroller);
-  const into = y < top + edge ? Math.max(-edge, y - top - edge) : y > bottom - edge ? Math.min(edge, y - bottom + edge) : 0;
-  if (into !== 0) scroller.scrollTop += into * edgeSpeed;
+  return y < top + edge ? Math.max(-edge, y - top - edge) : y > bottom - edge ? Math.min(edge, y - bottom + edge) : 0;
 }
 
 function cardHeld(cell: HTMLElement, { drawn }: Lift, place: Place): Held | null {
@@ -314,6 +313,8 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   const scroller = scrollerOf(root);
   const edge = tokenWidth("--spacing-drag-edge");
   const pointer = { ...start };
+  let moved = false;
+  let rest = edgeDepth(scroller, start.y, edge);
   let refused: DropPlace | null = null;
   let still = 0;
   const showAt = (place: DropPlace | null) => show(place && { place, held: id, width, height });
@@ -349,7 +350,9 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   };
   let frame = 0;
   const tick = () => {
-    scrollNear(scroller, pointer.y, edge);
+    const depth = edgeDepth(scroller, pointer.y, edge);
+    if (Math.sign(depth) !== Math.sign(rest)) rest = 0;
+    if (moved && Math.abs(depth) > Math.abs(rest)) scroller.scrollTop += (depth - rest) * edgeSpeed;
     aim();
     frame = requestAnimationFrame(tick);
   };
@@ -359,6 +362,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
     move: (x, y) => {
       pointer.x = x;
       pointer.y = y;
+      moved ||= Math.hypot(x - start.x, y - start.y) > dragStart.tolerance;
       overlay.style.setProperty("translate", `${x - start.x}px ${y - start.y}px`);
     },
     stop: () => {
