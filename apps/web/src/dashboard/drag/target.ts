@@ -30,7 +30,11 @@ export function placeAt(hit: Hit, x: number, y: number, boxOf: (id: string) => B
 
 const landings = "[data-drop-slot], [data-widget-id]";
 
-export const overBoard = (root: Element, x: number, y: number): boolean => document.elementFromPoint(x, y)?.closest(dashboardScrollerSelector)?.contains(root) ?? false;
+export function overBoard(root: Element, x: number, y: number): boolean {
+  const over = document.elementFromPoint(x, y);
+  const page = root.closest(dashboardScrollerSelector);
+  return over !== null && page !== null && (page.contains(over) || over.contains(page));
+}
 
 export interface Scrolled {
   scrollTop: number;
