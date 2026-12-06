@@ -34,3 +34,6 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Why: the Calendar Week view and Tasks cover planning, and the Goals Widget's Last week covers looking back; a page can come later if missed.
 - Focus is a starter checkbox on Applications with a starter saved view; a week's review is an ordinary Note.
 - Rejected: the design's Planner, because it brought a page, a hidden type and a Notification for what Widgets already show.
+
+## D100 The dated read (`GET /api/dated`) answers every dated value in the range, past Interactions and done one-time Reminders included; only archived records are left out
+- Rejected: leaving out past or done items, because the Calendar also shows what happened; a done mark on dated items comes with Tasks (#33).

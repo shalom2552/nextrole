@@ -76,7 +76,7 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Month), Dashboard Widgets for today, Tasks and Goals, and busy times from another calendar. Run the day and the week from inside the app. Ordered so each step is usable: the day first, then Tasks, then the repeating week, then Goals, then extras.
 
 - [x] #27 Phase 2 data model
-- [ ] #107 Dated fields in the registry
+- [x] #107 Dated fields in the registry
 - [ ] #29 Calendar page with Week view and Blocks
 - [ ] #33 Tasks
 - [ ] #37 Today Widget
