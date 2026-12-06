@@ -25,31 +25,31 @@ describe("drop target", () => {
   const side = zone("right", false, ["a", "b"]);
 
   test("over a card in a flowing grid, the middle along y picks before or after, wherever x is", () => {
-    expect(placeAt({ zone: grid, card: "b" }, 210, 30, boxes(row), "c")).toEqual({ home: "main", column: 0, before: "b" });
-    expect(placeAt({ zone: grid, card: "a" }, 10, 40, boxes(row), "c")).toEqual({ home: "main", column: 0, before: "b" });
-    expect(placeAt({ zone: grid, card: "b" }, 130, 60, boxes(row), "c")).toEqual({ home: "main", column: 0, before: null });
+    expect(placeAt({ zone: grid, card: "b" }, 210, 30, boxes(row), "c")).toEqual({ home: "main", column: 0, before: "b", joins: "next" });
+    expect(placeAt({ zone: grid, card: "a" }, 10, 40, boxes(row), "c")).toEqual({ home: "main", column: 0, before: "b", joins: "previous" });
+    expect(placeAt({ zone: grid, card: "b" }, 130, 60, boxes(row), "c")).toEqual({ home: "main", column: 0, before: null, joins: "previous" });
   });
 
-  test("over a card in a column, the middle along y picks before or after", () => {
-    expect(placeAt({ zone: side, card: "a" }, 90, 40, boxes(column), "x")).toEqual({ home: "right", column: 0, before: "a" });
-    expect(placeAt({ zone: side, card: "a" }, 10, 60, boxes(column), "x")).toEqual({ home: "right", column: 0, before: "b" });
-    expect(placeAt({ zone: side, card: "b" }, 10, 190, boxes(column), "x")).toEqual({ home: "right", column: 0, before: null });
+  test("over a card in a column, the upper half lands before it and the lower half after it, joining that card", () => {
+    expect(placeAt({ zone: side, card: "a" }, 90, 40, boxes(column), "x")).toEqual({ home: "right", column: 0, before: "a", joins: "next" });
+    expect(placeAt({ zone: side, card: "a" }, 10, 60, boxes(column), "x")).toEqual({ home: "right", column: 0, before: "b", joins: "previous" });
+    expect(placeAt({ zone: side, card: "b" }, 10, 190, boxes(column), "x")).toEqual({ home: "right", column: 0, before: null, joins: "previous" });
   });
 
   test("after a card skips the dragged card", () => {
-    expect(placeAt({ zone: side, card: "a" }, 10, 60, boxes(column), "b")).toEqual({ home: "right", column: 0, before: null });
+    expect(placeAt({ zone: side, card: "a" }, 10, 60, boxes(column), "b")).toEqual({ home: "right", column: 0, before: null, joins: "previous" });
   });
 
   test("past the last card of a zone is its end; a gap between cards changes nothing", () => {
-    expect(placeAt({ zone: side, card: null }, 10, 300, boxes(column), "x")).toEqual({ home: "right", column: 0, before: null });
+    expect(placeAt({ zone: side, card: null }, 10, 300, boxes(column), "x")).toEqual({ home: "right", column: 0, before: null, joins: "previous" });
     expect(placeAt({ zone: side, card: null }, 10, 110, boxes(column), "x")).toBeNull();
-    expect(placeAt({ zone: grid, card: null }, 300, 120, boxes(row), "x")).toEqual({ home: "main", column: 0, before: null });
+    expect(placeAt({ zone: grid, card: null }, 300, 120, boxes(row), "x")).toEqual({ home: "main", column: 0, before: null, joins: "previous" });
     expect(placeAt({ zone: grid, card: null }, 110, 20, boxes(row), "x")).toBeNull();
   });
 
   test("an empty zone takes the card at its end", () => {
-    expect(placeAt({ zone: zone("left", false, []), card: null }, 5, 5, boxes({}), "x")).toEqual({ home: "left", column: 0, before: null });
-    expect(placeAt({ zone: zone("main", false, ["x"], 2), card: null }, 5, 5, boxes({}), "x")).toEqual({ home: "main", column: 2, before: null });
+    expect(placeAt({ zone: zone("left", false, []), card: null }, 5, 5, boxes({}), "x")).toEqual({ home: "left", column: 0, before: null, joins: "previous" });
+    expect(placeAt({ zone: zone("main", false, ["x"], 2), card: null }, 5, 5, boxes({}), "x")).toEqual({ home: "main", column: 2, before: null, joins: "previous" });
   });
 
   test("over the slot or outside the board nothing changes", () => {
@@ -86,6 +86,13 @@ describe("key places", () => {
   test("on one column only up and down move", () => {
     const all = { a: box(0, 0, 100), b: box(0, 110, 200) };
     expect(firstKeys([zone("main", false, ["a", "b"])], all, "a")).toEqual(["-", "main:0:null", "-", "-"]);
+  });
+
+  test("up joins the card it passes above, down the card it passes below", () => {
+    const zones = [zone("main", false, ["a", "b", "c"])];
+    const all = { a: box(0, 0, 100), b: box(0, 110, 200), c: box(0, 210, 300) };
+    expect(keyPlaces(zones, boxes(all), "b", "up")[0]).toEqual({ home: "main", column: 0, before: "a", joins: "next" });
+    expect(keyPlaces(zones, boxes(all), "b", "down")[0]).toEqual({ home: "main", column: 0, before: null, joins: "previous" });
   });
 
   test("a key step and a pointer drop to the same place give the same Dashboard", () => {

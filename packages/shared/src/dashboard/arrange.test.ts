@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addCard, type DrawnLayout, drawnLayout, drawnOrder, dropCard, phoneOrder, removeCard, setLayout, setWidth } from "./arrange.js";
+import { addCard, type DrawnLayout, type DropPlace, drawnLayout, drawnOrder, dropCard, phoneOrder, removeCard, setLayout, setWidth } from "./arrange.js";
 import { type Dashboard, dashboardWidgetLimit, defaultDashboard, type Home, sameDashboard, type Widget } from "./model.js";
 
 const named: string[] = [];
@@ -19,16 +19,16 @@ const desk = (layout: DrawnLayout) => {
 const at = (layout: DrawnLayout) => desk(layout).main.cards.map(({ widget, width, column, rank }) => [widget.kind, width, column, rank]);
 
 describe("phone order", () => {
-  test("the default reads first of each column, then second", () => {
-    expect(names(phoneOrder(defaultDashboard))).toEqual(["reminders", "followUpsDue", "quiet", "pipeline", "waitingOnMe", "recentInteractions"]);
+  test("the default reads main in its saved order, then the right side", () => {
+    expect(names(phoneOrder(defaultDashboard))).toEqual(["reminders", "followUpsDue", "pipeline", "waitingOnMe", "recentInteractions", "quiet"]);
   });
 
-  test("a both-sides Stacks layout reads left side, stacks, right side, rank by rank", () => {
+  test("a both-sides Stacks layout reads the left side, each stack top to bottom, then the right side", () => {
     const dashboard = board([card("a"), card("l1", { home: "left" }), card("b", { stack: 1 }), card("c"), card("r1", { home: "right" }), card("l2", { home: "left" })], {
       sides: "both",
       heights: "stacks",
     });
-    expect(names(phoneOrder(dashboard))).toEqual(["l1", "a", "b", "r1", "l2", "c"]);
+    expect(names(phoneOrder(dashboard))).toEqual(["l1", "l2", "a", "c", "b", "r1"]);
   });
 
   test("a width 3 card reads after the row above it and before the row below", () => {
@@ -38,12 +38,11 @@ describe("phone order", () => {
 });
 
 describe("drawn layout", () => {
-  test("a phone reads the full columns, whatever the width", () => {
-    const dashboard = board([card("a"), card("b"), card("c", { stack: 1 }), card("d", { stack: 2 })], { sides: "right", columns: 3, heights: "stacks" });
+  test("a phone reads main stack by stack, whatever the width", () => {
+    const dashboard = board([card("a"), card("c", { stack: 1 }), card("b"), card("d", { stack: 2 })], { sides: "right", columns: 3, heights: "stacks" });
     const phone = drawnLayout(dashboard, 1);
-    expect(phone.phone && names(phone.cards.map((one) => one.widget))).toEqual(["a", "c", "d", "b"]);
+    expect(phone.phone && names(phone.cards.map((one) => one.widget))).toEqual(["a", "b", "c", "d"]);
   });
-
 
   test("an off side's cards draw at the end of main and go home when it comes back", () => {
     const off = board([card("r", { home: "right" }), card("a"), card("b")]);
@@ -80,12 +79,10 @@ describe("drawn layout", () => {
     expect(drawnLayout(both, 1).phone).toBe(true);
   });
 
-  test("Stacks in one main column read in phone order, with or without a side", () => {
-    const stacks = board([card("a"), card("b"), card("c", { stack: 1 }), card("r", { home: "right" })], { sides: "right", heights: "stacks" });
-    expect(at(drawnLayout(stacks, 2)).map(([kind]) => kind)).toEqual(["a", "c", "b"]);
-    const even = board([card("a"), card("b"), card("c"), card("d"), card("e")]);
-    const phone = drawnLayout(setLayout(even, { heights: "stacks" }), 1);
-    expect(phone.phone && names(phone.cards.map((one) => one.widget))).toEqual(names(phoneOrder(even)));
+  test("Stacks in one main column read stack by stack, as the phone does", () => {
+    const stacks = board([card("a"), card("c", { stack: 1 }), card("b"), card("r", { home: "right" })], { sides: "right", heights: "stacks" });
+    expect(at(drawnLayout(stacks, 2)).map(([kind]) => kind)).toEqual(["a", "b", "c"]);
+    expect(names(phoneOrder(stacks))).toEqual(["a", "b", "c", "r"]);
   });
 
   test("width 2 draws as 1 in one column, a stack past the columns draws in the last", () => {
@@ -179,7 +176,7 @@ describe("adding, removing and resizing", () => {
   test("a new card goes to the end of main", () => {
     const added = addCard(defaultDashboard, card("new", { home: "right", stack: 2 }));
     expect(added.widgets.at(-1)).toEqual(card("new"));
-    expect(names(phoneOrder(added)).at(-1)).toBe("new");
+    expect(names(phoneOrder(added)).slice(-2)).toEqual(["new", "quiet"]);
   });
 
   test("in Stacks it goes to the end of the stack with fewest cards, leftmost on a tie", () => {
@@ -193,8 +190,8 @@ describe("adding, removing and resizing", () => {
   });
 
   test("with a drop place it lands there, and a place not offered leaves it at the end of main", () => {
-    expect(homeOf(addCard(defaultDashboard, card("new"), { place: { home: "right", column: 0, before: null }, fit: 4 }), "right")).toEqual(["quiet", "new"]);
-    expect(addCard(defaultDashboard, card("new"), { place: { home: "left", column: 0, before: null }, fit: 4 }).widgets.at(-1)).toEqual(card("new"));
+    expect(homeOf(addCard(defaultDashboard, card("new"), { place: { home: "right", column: 0, before: null, joins: "previous" }, fit: 4 }), "right")).toEqual(["quiet", "new"]);
+    expect(addCard(defaultDashboard, card("new"), { place: { home: "left", column: 0, before: null, joins: "previous" }, fit: 4 }).widgets.at(-1)).toEqual(card("new"));
   });
 
   test("a full dashboard stays as it is", () => {
@@ -265,8 +262,8 @@ describe("layout changes", () => {
 });
 
 describe("dropping a card", () => {
-  const drop = (dashboard: Dashboard, name: string, home: Home, column: number, before: string | null, fit = 4) => {
-    const next = dropCard(dashboard, idOf(name), { home, column, before: before === null ? null : idOf(before) }, fit);
+  const drop = (dashboard: Dashboard, name: string, home: Home, column: number, before: string | null, fit = 4, joins: DropPlace["joins"] = "next") => {
+    const next = dropCard(dashboard, idOf(name), { home, column, before: before === null ? null : idOf(before), joins }, fit);
     if (!next) throw new Error("not offered");
     return next;
   };
@@ -318,68 +315,52 @@ describe("dropping a card", () => {
 
   test("a place no stored move can reach exactly is not offered", () => {
     const stacks = board([card("a"), card("b", { stack: 1 }), card("r1", { home: "right" }), card("r2", { home: "right" })], { columns: 2, heights: "stacks" });
-    expect(dropCard(stacks, idOf("b"), { home: "main", column: 0, before: idOf("r1") }, 4)).toBeNull();
+    expect(dropCard(stacks, idOf("b"), { home: "main", column: 0, before: idOf("r1"), joins: "next" }, 4)).toBeNull();
   });
 
-  const misses = (dashboard: Dashboard, fit: number) => {
-    const shown = drawnNames(dashboard, fit).filter((name) => fit < 2 || homeOf(dashboard, "main").includes(name));
-    const missed: string[] = [];
-    for (const name of shown) {
-      const others = shown.filter((other) => other !== name);
-      for (const [at, before] of [...others, null].entries()) {
-        const landed = drawnNames(drop(dashboard, name, "main", 0, before, fit), fit).filter((one) => shown.includes(one));
-        if (landed.indexOf(name) !== at) missed.push(`${name}>${before}`);
-      }
-    }
-    return missed;
-  };
-
-  test("in Stacks drawn as one column next to a side, every card lands at every gap", () => {
-    const stacks = board([card("a"), card("b", { stack: 1 }), card("c"), card("d", { stack: 1 }), card("r", { home: "right" })], { sides: "right", columns: 2, heights: "stacks" });
-    expect(drawnNames(stacks, 2)).toEqual(["a", "b", "c", "d", "r"]);
-    expect(misses(stacks, 2)).toEqual([]);
-  });
-
-  test("on the phone a card dropped between a main and a side card lands there and stays in main", () => {
+  test("on the phone a drop between two zones joins the one the user aimed at", () => {
     const mains = ["reminders", "recentInteractions", "followUpsDue", "waitingOnMe"];
     const critic = board([...mains.map((name) => card(name)), card("quiet", { home: "right" }), card("pipeline", { home: "left", width: 2 })], { sides: "both", columns: 2, heights: "even" });
-    expect(drawnNames(critic, 1)).toEqual(["pipeline", "reminders", "recentInteractions", "quiet", "followUpsDue", "waitingOnMe"]);
-    const moved = drop(critic, "reminders", "main", 0, "quiet", 1);
-    expect(drawnNames(moved, 1)).toEqual(["pipeline", "recentInteractions", "reminders", "quiet", "followUpsDue", "waitingOnMe"]);
-    expect(homeOf(moved, "right")).toEqual(["quiet"]);
+    expect(drawnNames(critic, 1)).toEqual(["pipeline", "reminders", "recentInteractions", "followUpsDue", "waitingOnMe", "quiet"]);
+    const after = drop(critic, "reminders", "main", 0, "quiet", 1, "previous");
+    const before = drop(critic, "reminders", "main", 0, "quiet", 1, "next");
+    expect([drawnNames(after, 1), drawnNames(before, 1)]).toEqual([drawnNames(before, 1), ["pipeline", "recentInteractions", "followUpsDue", "waitingOnMe", "reminders", "quiet"]]);
+    expect([homeOf(after, "main"), homeOf(before, "right")]).toEqual([["recentInteractions", "followUpsDue", "waitingOnMe", "reminders"], ["reminders", "quiet"]]);
   });
 
-  const sweep = [
-    card("a"),
-    card("l1", { home: "left" }),
-    card("b", { width: 2, stack: 1 }),
-    card("c", { stack: 2 }),
-    card("r1", { home: "right" }),
-    card("d", { stack: 1 }),
-    card("l2", { home: "left" }),
-    card("e"),
-    card("f", { width: 2, stack: 2 }),
-    card("r2", { home: "right" }),
-    card("g", { stack: 1 }),
-  ];
-  const fullRow = {
-    2: ["r1>r2", "b>r1", "b>d", "r2>b", "c>b", "d>b", "e>b", "g>b"],
-    3: ["b>l2", "f>e"],
-  };
+  const lanes = (dashboard: Dashboard, moved: string) => dashboard.widgets.filter((one) => one.kind !== moved).map((one) => `${one.kind}:${one.home}:${one.stack}`);
+  const idIn = (dashboard: Dashboard, name: string) => dashboard.widgets.find((one) => one.kind === name)?.id ?? "";
+  const without = (order: string[], moved: string) => order.filter((one) => one !== moved);
+  const bothStacks = board(
+    [card("a"), card("l1", { home: "left" }), card("b", { width: 2, stack: 1 }), card("c", { stack: 2 }), card("r1", { home: "right" }), card("d", { stack: 1 }), card("l2", { home: "left" }), card("e"), card("f", { width: 3, stack: 2 }), card("r2", { home: "right" })],
+    { sides: "both", columns: 3, heights: "stacks" },
+  );
 
-  for (const heights of ["even", "masonry", "stacks"] as const) {
-    for (const columns of [2, 3] as const) {
-      test(`on the phone, ${heights} with ${columns} columns and both sides: every card lands at every gap a single move can reach`, () => {
-        expect(misses(board(sweep, { sides: "both", columns, heights }), 1)).toEqual(heights === "stacks" ? [] : fullRow[columns]);
-      });
-    }
+  for (const [title, dashboard] of [
+    ["the default", defaultDashboard],
+    ["both-sides Stacks", bothStacks],
+  ] as const) {
+    test(`on the phone, ${title}: every card lands at every gap and no other card moves, on the phone or on desktop`, () => {
+      const phone = drawnNames(dashboard, 1);
+      const wrong: string[] = [];
+      for (const name of phone) {
+        const others = without(phone, name);
+        for (const [at, before] of [...others, null].entries()) {
+          for (const joins of ["previous", "next"] as const) {
+            const moved = dropCard(dashboard, idIn(dashboard, name), { home: "main", column: 0, before: before === null ? null : idIn(dashboard, before), joins }, 1);
+            const same =
+              moved !== null &&
+              drawnNames(moved, 1).indexOf(name) === at &&
+              lanes(moved, name).join() === lanes(dashboard, name).join() &&
+              without(drawnNames(moved, 1), name).join() === others.join() &&
+              without(drawnNames(moved, 4), name).join() === without(drawnNames(dashboard, 4), name).join();
+            if (!same) wrong.push(`${name}>${before}:${joins}`);
+          }
+        }
+      }
+      expect(wrong).toEqual([]);
+    });
   }
-
-  test("on the phone a gap no move can reach takes the nearest one", () => {
-    const even = board(sweep, { sides: "both", columns: 2 });
-    expect(drawnNames(even, 1)).toEqual(["l1", "a", "r1", "l2", "b", "r2", "c", "d", "e", "f", "g"]);
-    expect(drawnNames(drop(even, "c", "main", 0, "b", 1), 1)).toEqual(["l1", "a", "r1", "c", "b", "r2", "l2", "d", "e", "f", "g"]);
-  });
 
   test("within a home it keeps the other Widget objects, and a move back gives the same dashboard", () => {
     const sides = board([card("a"), card("b"), card("r", { home: "right" }), card("c")], { sides: "right" });

@@ -1,4 +1,4 @@
-import { type Band, type Columns, type Dashboard, dashboardWidgetLimit, type Heights, type Home, homeChoices, type Sides, type Stack, sameDashboard, stackChoices, type Widget, type Width } from "./model.js";
+import { type Band, type Columns, type Dashboard, dashboardWidgetLimit, type Heights, type Home, type Sides, type Stack, sameDashboard, type Widget, type Width } from "./model.js";
 
 export interface DrawnCard {
   widget: Widget;
@@ -73,29 +73,12 @@ function desktop(dashboard: Dashboard, columns: Columns): Extract<DrawnLayout, {
 
 const sideCount = (sides: Sides): number => ({ none: 0, left: 1, right: 1, both: 2 })[sides];
 
-function readingOrder(layout: Extract<DrawnLayout, { phone: false }>): Widget[] {
-  const zones = [layout.left ?? [], ...Array.from({ length: layout.main.columns }, (_, column) => layout.main.cards.filter((card) => card.column === column)), layout.right ?? []];
-  return zones
-    .flatMap((cards, zone) => cards.map((card) => ({ card, zone })))
-    .sort((a, b) => a.card.rank - b.card.rank || a.zone - b.zone)
-    .map(({ card }) => card.widget);
-}
-
-export function phoneOrder(dashboard: Dashboard): Widget[] {
-  return readingOrder(desktop(dashboard, dashboard.columns));
-}
-
-const readsAsPhone = (main: DrawnMain): boolean => main.columns === 1 && main.heights === "stacks";
-
 const drawnSides = (dashboard: Dashboard, fit: number): Dashboard => (fit >= 2 && fit - sideCount(dashboard.sides) < 1 ?{ ...dashboard, sides: "left" } : dashboard);
 
 export function drawnLayout(dashboard: Dashboard, fit: number): DrawnLayout {
   if (fit < 2) return { phone: true, cards: columnCards(phoneOrder(dashboard)) };
   const shown = drawnSides(dashboard, fit);
-  const layout = desktop(shown, Math.min(shown.columns, fit - sideCount(shown.sides)) as Columns);
-  if (!readsAsPhone(layout.main)) return layout;
-  const inMain = new Set(layout.main.cards.map((card) => card.widget));
-  return { ...layout, main: { ...layout.main, cards: columnCards(phoneOrder(dashboard).filter((widget) => inMain.has(widget))) } };
+  return desktop(shown, Math.min(shown.columns, fit - sideCount(shown.sides)) as Columns);
 }
 
 export function addCard(dashboard: Dashboard, widget: Widget, to?: { place: DropPlace; fit: number }): Dashboard {
@@ -140,7 +123,9 @@ function evenColumns(dashboard: Dashboard): Map<Widget, number> {
 }
 
 const stacksOrder = (dashboard: Dashboard, columns: Columns): Widget[] =>
-  readingOrder({ phone: false, left: null, right: null, main: { heights: "stacks", columns, cards: dealStacks(mainWidgets(dashboard), [], columns) } });
+  dealStacks(mainWidgets(dashboard), [], columns)
+    .toSorted((a, b) => a.rank - b.rank || a.column - b.column)
+    .map((card) => card.widget);
 
 const filled = (dashboard: Dashboard, columns: Columns): boolean => new Set(mainWidgets(dashboard).map((widget) => lastColumn(columns, widget.stack))).size === columns;
 
@@ -201,84 +186,53 @@ export function zonesOf(layout: DrawnLayout): DrawnZone[] {
 
 export const drawnOrder = (layout: DrawnLayout): DrawnCard[] => zonesOf(layout).flatMap((zone) => zone.cards);
 
+export function phoneOrder(dashboard: Dashboard): Widget[] {
+  return drawnOrder(desktop(dashboard, dashboard.columns)).map((card) => card.widget);
+}
+
 export interface DropPlace {
   home: Home;
   column: number;
   before: string | null;
+  joins: "previous" | "next";
 }
 
-export const samePlace = (a: DropPlace, b: DropPlace): boolean => a.home === b.home && a.column === b.column && a.before === b.before;
+export const samePlace = (a: DropPlace, b: DropPlace): boolean => a.home === b.home && a.column === b.column && a.before === b.before && a.joins === b.joins;
 
 export const zoneAt = (zones: readonly DrawnZone[], at: { home: string; column: number }): DrawnZone | undefined =>
   zones.find((zone) => zone.home === at.home && zone.column === at.column);
 
+const sameLane = (a: Widget | undefined, b: Widget): boolean => a !== undefined && a.home === b.home && a.stack === b.stack;
+
 export function placeOf(layout: DrawnLayout, id: string): DropPlace | null {
   for (const zone of zonesOf(layout)) {
-    const at = zone.cards.findIndex((card) => card.widget.id === id);
-    if (at >= 0) return { home: zone.home, column: zone.column, before: zone.cards[at + 1]?.widget.id ?? null };
+    const cards = zone.cards.map((card) => card.widget);
+    const at = cards.findIndex((widget) => widget.id === id);
+    const own = cards[at];
+    if (!own) continue;
+    const next = cards[at + 1];
+    const joins = !sameLane(cards[at - 1], own) && sameLane(next, own) ? "next" : "previous";
+    return { home: zone.home, column: zone.column, before: next?.id ?? null, joins };
   }
   return null;
 }
 
-interface Insertion {
-  next: Dashboard;
-  placed: Widget;
-}
-
-function* insertions(dashboard: Dashboard, own: Widget): Generator<Insertion> {
-  const rest = dashboard.widgets.filter((other) => other !== own);
-  const ownStack: Stack[] = own.home === "main" ? [own.stack] : [];
-  for (const home of homeChoices) {
-    const stacks: Stack[] = home !== "main" ? [0] : dashboard.heights === "stacks" ? [...new Set([...ownStack, ...stackChoices])] : [own.home === "main" ? own.stack : 0];
-    for (const stack of stacks) {
-      const placed = own.home === home && own.stack === stack ? own : { ...own, home, stack };
-      for (let at = 0; at <= rest.length; at += 1) yield { next: { ...dashboard, widgets: rest.toSpliced(at, 0, placed) }, placed };
-    }
-  }
-}
-
-function reordered(before: readonly string[], after: readonly string[]): number {
-  const position = new Map(before.map((id, at) => [id, at]));
-  const tails: number[] = [];
-  for (const id of after) {
-    const at = position.get(id);
-    if (at === undefined) continue;
-    let low = 0;
-    let high = tails.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if ((tails[middle] ?? 0) < at) low = middle + 1;
-      else high = middle;
-    }
-    tails[low] = at;
-  }
-  return Math.max(before.length, after.length) - tails.length;
-}
-
-const sameLane = (dashboard: Dashboard, a: Widget, b: Widget): boolean => a.home === b.home && (a.home !== "main" || dashboard.heights !== "stacks" || a.stack === b.stack);
-
-const lower = (a: readonly number[], b: readonly number[]): boolean => {
-  const at = a.findIndex((value, index) => value !== b[index]);
-  return at >= 0 && (a[at] ?? 0) < (b[at] ?? 0);
-};
-
 export function dropCard(dashboard: Dashboard, id: string, place: DropPlace, fit: number): Dashboard | null {
-  const layout = drawnLayout(dashboard, fit);
-  const zone = zoneAt(zonesOf(layout), place);
-  const others = zone?.cards.map((card) => card.widget.id).filter((one) => one !== id) ?? [];
-  const at = place.before === null ? others.length : others.indexOf(place.before);
+  const zone = zoneAt(zonesOf(drawnLayout(dashboard, fit)), place);
   const own = dashboard.widgets.find((widget) => widget.id === id);
+  const others = zone?.cards.map((card) => card.widget).filter((widget) => widget !== own) ?? [];
+  const at = place.before === null ? others.length : others.findIndex((widget) => widget.id === place.before);
   if (!zone || !own || at < 0) return null;
-  const oneColumn = layout.phone || (place.home === "main" && readsAsPhone(layout.main));
-  let best: { next: Dashboard; score: number[] } | null = null;
-  for (const { next, placed } of insertions(dashboard, own)) {
-    const landed = zoneAt(zonesOf(drawnLayout(next, fit)), place)?.cards.map((card) => card.widget.id) ?? [];
-    const index = landed.indexOf(id);
-    if (index < 0) continue;
-    const beside = next.widgets.find((widget) => widget.id === (landed[index + 1] ?? landed[index - 1]));
-    const score = [Math.abs(index - at), reordered(others, landed.toSpliced(index, 1)), placed.home === own.home ? 0 : 1, placed.stack === own.stack ? 0 : 1, beside && sameLane(next, beside, placed) ? 0 : 1];
-    if (!oneColumn && (score[0] !== 0 || score[1] !== 0)) continue;
-    if (best === null || lower(score, best.score)) best = { next, score };
-  }
-  return best && (sameDashboard(best.next, dashboard) ? dashboard : best.next);
+  const previous = others[at - 1];
+  const next = others[at];
+  const beside = (place.joins === "next" ? next : previous) ?? next ?? previous;
+  const home = beside?.home ?? zone.home;
+  const stack = beside?.stack ?? (zone.column as Stack);
+  const placed = home === own.home && stack === own.stack ? own : { ...own, home, stack };
+  const rest = dashboard.widgets.filter((widget) => widget !== own);
+  const index = beside === undefined ? dashboard.widgets.indexOf(own) : rest.indexOf(beside) + (beside === next ? 0 : 1);
+  const moved = { ...dashboard, widgets: rest.toSpliced(index, 0, placed) };
+  const landed = zoneAt(zonesOf(drawnLayout(moved, fit)), place)?.cards.map((card) => card.widget.id) ?? [];
+  if (landed.join() !== others.map((widget) => widget.id).toSpliced(at, 0, id).join()) return null;
+  return sameDashboard(moved, dashboard) ? dashboard : moved;
 }

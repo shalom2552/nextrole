@@ -54,11 +54,13 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 - Rejected: each edit written on the server as its own undo step, the old way, because Discard would then need many undos.
 
 ## D93 The phone column is built from the saved desktop layout, not stored on its own
-- Why: one layout serves both, and the phone order stays the same at any phone width (`phoneOrder`: rank 0 of each column left to right, then rank 1).
+- Why: one layout serves both, and the phone order stays the same at any phone width.
+- The phone reads the left side, then Main, then the right side (`phoneOrder`), so a phone drop changes only the dropped card: it takes the home and stack of the neighbor on the half it was aimed at (`DropPlace.joins`). This replaces the first "Phone" line of `docs/design/dashboard/behavior.md` (user, 2026-12-06).
 - Edit mode keeps the columns view mode draws: `DashboardFrame` (`Page.tsx`) measures the frame holding board and panel, so cards do not reflow when the panel opens.
 - Masonry sets each card's row span from a `ResizeObserver` (`use-masonry.ts`): native masonry (`display: grid-lanes`) is not in Chromium (as of 2026-12-04).
 - A wide Masonry card starts under the tallest column it covers; the card above the hole stretches down to the next card by `min-height`, not row span, so the stretch never moves a card (user, 2026-12-06).
 - Rejected: CSS columns for Masonry, because order runs down each column and no card can be two wide.
+- Rejected: reading the columns rank by rank on the phone (the design's line), because one phone drop then reordered other cards and moved them between Main and a side.
 
 ## D94 The board drag runs on Pointer Events with a live layout, not dnd-kit
 - Why: dnd-kit's context re-rendered nested dnd-kit users (Saved View boards) on every pointer move (`use-board-drag.tsx`); dnd-kit stays for Kanban and `SortableRows`.

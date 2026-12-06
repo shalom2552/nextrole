@@ -15,11 +15,11 @@ export function placeAt(hit: Hit, x: number, y: number, boxOf: (id: string) => B
   if (hit === null || typeof hit === "string") return null;
   const { zone, card } = hit;
   const ids = zone.cards.map((one) => one.widget.id).filter((id) => id !== dragged);
-  const end = { home: zone.home, column: zone.column, before: null };
+  const end: DropPlace = { home: zone.home, column: zone.column, before: null, joins: "previous" };
   if (card !== null) {
     const box = boxOf(card);
     const after = y > (box.top + box.bottom) / 2;
-    return { ...end, before: after ? (ids[ids.indexOf(card) + 1] ?? null) : card };
+    return after ? { ...end, before: ids[ids.indexOf(card) + 1] ?? null } : { ...end, before: card, joins: "next" };
   }
   const last = ids.at(-1);
   if (last === undefined) return end;
@@ -75,7 +75,7 @@ export function keyPlaces(zones: readonly DrawnZone[], boxOf: (id: string) => Bo
   const at = zones.findIndex((zone) => zone.cards.some((card) => card.widget.id === id));
   const zone = zones[at];
   if (!zone) return [];
-  const placeIn = (target: DrawnZone, before: string | null): DropPlace => ({ home: target.home, column: target.column, before });
+  const placeIn = (target: DrawnZone, before: string | null, joins: DropPlace["joins"]): DropPlace => ({ home: target.home, column: target.column, before, joins });
   const after = (target: DrawnZone, card: string | undefined) => {
     const ids = target.cards.map((one) => one.widget.id).filter((one) => one !== id);
     return ids[ids.indexOf(card ?? "") + 1] ?? null;
@@ -86,19 +86,22 @@ export function keyPlaces(zones: readonly DrawnZone[], boxOf: (id: string) => Bo
   if (key === "up" || key === "down") {
     const column = own[0] ?? [];
     const index = column.indexOf(id);
-    if (key === "up") return column.slice(0, index).reverse().map((card) => placeIn(zone, card));
-    return column.slice(index + 1).map((card) => placeIn(zone, after(zone, card)));
+    if (key === "up") return column.slice(0, index).reverse().map((card) => placeIn(zone, card, "next"));
+    return column.slice(index + 1).map((card) => placeIn(zone, after(zone, card), "previous"));
   }
   const step = key === "left" ? -1 : 1;
   const beside = columns[columns.indexOf(own.at(step < 0 ? 0 : -1) ?? []) + step];
   if (beside) {
     const cards = beside.filter((one) => one !== id);
     const level = cards.findIndex((one) => boxOf(one).bottom > top);
-    return nearest(cards.length, level < 0 ? cards.length - 1 : level).map((spot) => placeIn(zone, step > 0 ? after(zone, cards[spot]) : (cards[spot] ?? null)));
+    return nearest(cards.length, level < 0 ? cards.length - 1 : level).map((spot) => (step > 0 ? placeIn(zone, after(zone, cards[spot]), "previous") : placeIn(zone, cards[spot] ?? null, "next")));
   }
   const target = zones[at + step];
   if (!target) return [];
   const cards = (step < 0 ? drawnColumns(target, boxOf).at(-1) : drawnColumns(target, boxOf)[0]) ?? [];
   const level = cards.filter((one) => (boxOf(one).top + boxOf(one).bottom) / 2 < top).length;
-  return nearest(cards.length + 1, level).map((spot) => placeIn(target, cards[spot] ?? (cards.length > 0 ? after(target, cards.at(-1)) : null)));
+  return nearest(cards.length + 1, level).map((spot) => {
+    const card = cards[spot];
+    return card === undefined ? placeIn(target, cards.length > 0 ? after(target, cards.at(-1)) : null, "previous") : placeIn(target, card, "next");
+  });
 }

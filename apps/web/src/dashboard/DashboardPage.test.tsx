@@ -74,7 +74,7 @@ test("with nothing saved it shows the default Widgets in one column, in phone or
   await openDashboard();
 
   const { kinds } = words;
-  const titles = [kinds.reminders.title, kinds.followUpsDue.title, kinds.quiet.title, kinds.pipeline.title, kinds.waitingOnMe.title, kinds.recentInteractions.title];
+  const titles = [kinds.reminders.title, kinds.followUpsDue.title, kinds.pipeline.title, kinds.waitingOnMe.title, kinds.recentInteractions.title, kinds.quiet.title];
   await screen.findByRole("region", { name: kinds.recentInteractions.title });
   expect(cells().map((cell) => within(cell).getByRole("heading").textContent)).toEqual(titles);
 });

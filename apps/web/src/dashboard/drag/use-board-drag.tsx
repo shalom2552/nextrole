@@ -333,7 +333,9 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
       refused = next;
       return;
     }
+    const slotKept = session.place !== null && samePlace({ ...next, joins: session.place.joins }, session.place);
     session.place = next;
+    if (slotKept) return;
     still = performance.now() + slide(root);
     show({ place: next, held: id, width, height });
     tell(() => words.moved(whereText(shown, id, drawnBoxes(root))));
