@@ -313,8 +313,6 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   const scroller = scrollerOf(root);
   const edge = tokenWidth("--spacing-drag-edge");
   const pointer = { ...start };
-  let moved = false;
-  let rest = edgeDepth(scroller, start.y, edge);
   let refused: DropPlace | null = null;
   let still = 0;
   const showAt = (place: DropPlace | null) => show(place && { place, held: id, width, height });
@@ -326,7 +324,9 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   };
   const aim = () => {
     if (performance.now() < still) return;
-    const hit = hitAt(root, zones, pointer.x, pointer.y);
+    const span = shownSpan(scroller);
+    const y = Math.min(Math.max(pointer.y, span.top), span.bottom - 1);
+    const hit = hitAt(root, zones, pointer.x, y);
     if (hit === "outside") {
       if (session.place === origin) return;
       session.place = origin;
@@ -334,7 +334,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
       showAt(origin);
       return;
     }
-    const next = placeAt(hit, pointer.x, pointer.y, drawnBoxes(root), id);
+    const next = placeAt(hit, pointer.x, y, drawnBoxes(root), id);
     if (!next || (session.place && samePlace(next, session.place)) || (refused && samePlace(next, refused))) return;
     const shown = landed(next);
     if (!shown) {
@@ -351,8 +351,8 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   let frame = 0;
   const tick = () => {
     const depth = edgeDepth(scroller, pointer.y, edge);
-    if (Math.sign(depth) !== Math.sign(rest)) rest = 0;
-    if (moved && Math.abs(depth) > Math.abs(rest)) scroller.scrollTop += (depth - rest) * edgeSpeed;
+    const toward = (pointer.y - start.y) * Math.sign(depth);
+    if (toward > dragStart.tolerance) scroller.scrollTop += Math.sign(depth) * Math.min(Math.abs(depth), toward) * edgeSpeed;
     aim();
     frame = requestAnimationFrame(tick);
   };
@@ -362,7 +362,6 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
     move: (x, y) => {
       pointer.x = x;
       pointer.y = y;
-      moved ||= Math.hypot(x - start.x, y - start.y) > dragStart.tolerance;
       overlay.style.setProperty("translate", `${x - start.x}px ${y - start.y}px`);
     },
     stop: () => {
