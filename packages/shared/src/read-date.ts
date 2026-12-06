@@ -1,5 +1,6 @@
 import { copy, formatLocal, formatTime } from "./copy/index.js";
-import { dayNumber, localDay } from "./lists/filters.js";
+import { dayNumber } from "./days.js";
+import { localDay } from "./lists/filters.js";
 
 export interface NearDays {
   today: string;

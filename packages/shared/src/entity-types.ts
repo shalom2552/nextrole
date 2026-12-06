@@ -20,7 +20,7 @@ export type FieldKind =
   | "reminder"
   | "fixedOption";
 
-export type DateRole = "start" | "end" | "due";
+type DateRole = "start" | "end" | "due";
 
 interface FieldBase<Key extends string> {
   key: Key;

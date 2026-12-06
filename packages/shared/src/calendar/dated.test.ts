@@ -6,7 +6,7 @@ import { organizationType } from "../entities/organizations.js";
 import { defineEntityType, type EntityType } from "../entity-types.js";
 import { type CustomFieldDefinition, resolveEntityType, switchesOff } from "../fields/custom-fields.js";
 import type { EntitySlug } from "../registry.js";
-import { cutPerDay, datedBounds, datedDays, datedFieldsOf, datedItemsOf, datedOrder, datedQuery, type DatedRange, monthPerDay, type UnnamedDatedItem } from "./dated.js";
+import { cutPerDay, datedBounds, datedDays, datedFieldsOf, datedItemsOf, datedQuery, type DatedRange, monthPerDay, type UnnamedDatedItem } from "./dated.js";
 
 const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
 
@@ -60,57 +60,57 @@ const timed = (at: string, more: object = {}) => ({ at, timed: true, ...more });
 
 describe("datedFieldsOf", () => {
   test("is every stored field with a start or due role, and every custom date shown on the Calendar", () => {
-    expect(datedFieldsOf(applications).map((field) => field.key)).toEqual(["followUp", "deadline"]);
-    expect(datedFieldsOf(plain(interactionType)).map((field) => field.key)).toEqual(["occurredAt"]);
-    expect(datedFieldsOf(plain(noteType)).map((field) => field.key)).toEqual(["reminder"]);
-    expect(datedFieldsOf(plain(organizationType))).toEqual([]);
+    expect(datedFieldsOf(applications).dates.map((field) => field.key)).toEqual(["followUp", "deadline"]);
+    expect(datedFieldsOf(plain(interactionType)).dates.map((field) => field.key)).toEqual(["occurredAt"]);
+    expect(datedFieldsOf(plain(noteType)).dates.map((field) => field.key)).toEqual(["reminder"]);
+    expect(datedFieldsOf(plain(organizationType)).dates).toEqual([]);
   });
 
   test("leaves out an end, which only times its start", () => {
-    expect(datedFieldsOf(plain(slotType)).map((field) => field.key)).toEqual(["starts"]);
+    expect(datedFieldsOf(plain(slotType)).dates.map((field) => field.key)).toEqual(["starts"]);
   });
 });
 
 describe("datedItemsOf", () => {
   test("a made-up type with a due date answers it with no other change", () => {
     const shifts = plain(shiftType);
-    expect(datedItemsOf(shifts, { id: "s1", values: { name: "Late", closes: "2026-12-09", opens: "2026-12-08" } }, week)).toEqual([
+    expect(datedItemsOf(datedFieldsOf(shifts), { id: "s1", values: { name: "Late", closes: "2026-12-09", opens: "2026-12-08" } }, week)).toEqual([
       { type: "desk-shifts", id: "s1", field: "closes", day: "2026-12-09", at: null, end: null },
     ]);
   });
 
   test("a Follow-Up answers its day, with its time only when it has one", () => {
     const type = plain(applicationType);
-    expect(datedItemsOf(type, { id: "a", values: { followUp: timed("2026-12-08T14:30:00.000Z", { note: null }) } }, week)).toEqual([
+    expect(datedItemsOf(datedFieldsOf(type), { id: "a", values: { followUp: timed("2026-12-08T14:30:00.000Z", { note: null }) } }, week)).toEqual([
       { type: "applications", id: "a", field: "followUp", day: "2026-12-08", at: "2026-12-08T14:30:00.000Z", end: null },
     ]);
-    expect(datedItemsOf(type, { id: "b", values: { followUp: dayOnly("2026-12-10T00:00:00.000Z", { note: "Call" }) } }, week)).toEqual([
+    expect(datedItemsOf(datedFieldsOf(type), { id: "b", values: { followUp: dayOnly("2026-12-10T00:00:00.000Z", { note: "Call" }) } }, week)).toEqual([
       { type: "applications", id: "b", field: "followUp", day: "2026-12-10", at: null, end: null },
     ]);
   });
 
   test("a repeating Reminder answers each of its dates in the range, a done one-time one its one date", () => {
     const notes = plain(noteType);
-    const daily = datedItemsOf(notes, { id: "n", values: { reminder: timed("2026-11-01T09:00:00.000Z", { repeat: "daily", days: [], anchor: null }) } }, week);
+    const daily = datedItemsOf(datedFieldsOf(notes), { id: "n", values: { reminder: timed("2026-11-01T09:00:00.000Z", { repeat: "daily", days: [], anchor: null }) } }, week);
     expect(daily.map((item) => item.at)).toEqual([7, 8, 9, 10, 11, 12, 13].map((day) => `2026-12-${String(day).padStart(2, "0")}T09:00:00.000Z`));
 
-    const weekly = datedItemsOf(notes, { id: "w", values: { reminder: dayOnly("2026-11-02T00:00:00.000Z", { repeat: "weekly", days: [1, 4], anchor: null }) } }, week);
+    const weekly = datedItemsOf(datedFieldsOf(notes), { id: "w", values: { reminder: dayOnly("2026-11-02T00:00:00.000Z", { repeat: "weekly", days: [1, 4], anchor: null }) } }, week);
     expect(weekly.map(({ day, at }) => [day, at])).toEqual([
       ["2026-12-07", null],
       ["2026-12-10", null],
     ]);
 
-    const done = datedItemsOf(notes, { id: "d", values: { reminder: timed("2026-12-11T08:15:30.000Z", { repeat: "never", days: [], anchor: null }), state: "done" } }, week);
+    const done = datedItemsOf(datedFieldsOf(notes), { id: "d", values: { reminder: timed("2026-12-11T08:15:30.000Z", { repeat: "never", days: [], anchor: null }), state: "done" } }, week);
     expect(done.map(({ day, at }) => [day, at])).toEqual([["2026-12-11", "2026-12-11T08:15:30.000Z"]]);
   });
 
   test("a start with an end answers one item carrying the end, moved along with each date of a repeating start", () => {
     const slots = plain(slotType);
-    const once = datedItemsOf(slots, { id: "o", values: { starts: timed("2026-12-08T09:00:00.000Z", { repeat: "never", days: [], anchor: null }), ends: "2026-12-08T10:30:00.000Z" } }, week);
+    const once = datedItemsOf(datedFieldsOf(slots), { id: "o", values: { starts: timed("2026-12-08T09:00:00.000Z", { repeat: "never", days: [], anchor: null }), ends: "2026-12-08T10:30:00.000Z" } }, week);
     expect(once).toEqual([{ type: "desk-slots", id: "o", field: "starts", day: "2026-12-08", at: "2026-12-08T09:00:00.000Z", end: "2026-12-08T10:30:00.000Z" }]);
 
     const daily = datedItemsOf(
-      slots,
+      datedFieldsOf(slots),
       { id: "r", values: { starts: timed("2026-12-01T09:00:00.000Z", { repeat: "daily", days: [], anchor: null }), ends: "2026-12-01T10:30:00.000Z" } },
       { ...week, to: "2026-12-09" },
     );
@@ -120,39 +120,39 @@ describe("datedItemsOf", () => {
       ["2026-12-09T09:00:00.000Z", "2026-12-09T10:30:00.000Z"],
     ]);
 
-    const open = datedItemsOf(slots, { id: "x", values: { starts: timed("2026-12-08T09:00:00.000Z", { repeat: "never" }), ends: null } }, week);
+    const open = datedItemsOf(datedFieldsOf(slots), { id: "x", values: { starts: timed("2026-12-08T09:00:00.000Z", { repeat: "never" }), ends: null } }, week);
     expect(open.map((item) => item.end)).toEqual([null]);
   });
 
   test("a custom date answers only when shown on the Calendar, timed or not", () => {
     const values = { deadline: "2026-12-12", opened: "2026-12-08" };
-    expect(datedItemsOf(applications, { id: "a", values }, week)).toEqual([{ type: "applications", id: "a", field: "deadline", day: "2026-12-12", at: null, end: null }]);
+    expect(datedItemsOf(datedFieldsOf(applications), { id: "a", values }, week)).toEqual([{ type: "applications", id: "a", field: "deadline", day: "2026-12-12", at: null, end: null }]);
 
     const timedDeadline = resolveEntityType(applicationType, [dateField("deadline", "Deadline", true, true)]);
-    expect(datedItemsOf(timedDeadline, { id: "a", values: { deadline: "2026-12-12T17:00:00.000Z" } }, week)).toEqual([
+    expect(datedItemsOf(datedFieldsOf(timedDeadline), { id: "a", values: { deadline: "2026-12-12T17:00:00.000Z" } }, week)).toEqual([
       { type: "applications", id: "a", field: "deadline", day: "2026-12-12", at: "2026-12-12T17:00:00.000Z", end: null },
     ]);
   });
 
   test("values outside the range, or that cannot be read, answer nothing", () => {
     const outside = { followUp: timed("2026-12-06T23:59:00.000Z"), deadline: "2026-12-14" };
-    expect(datedItemsOf(applications, { id: "a", values: outside }, week)).toEqual([]);
+    expect(datedItemsOf(datedFieldsOf(applications), { id: "a", values: outside }, week)).toEqual([]);
     const after = { reminder: timed("2026-12-14T00:00:00.000Z", { repeat: "daily", days: [], anchor: null }) };
-    expect(datedItemsOf(plain(noteType), { id: "n", values: after }, week)).toEqual([]);
+    expect(datedItemsOf(datedFieldsOf(plain(noteType)), { id: "n", values: after }, week)).toEqual([]);
 
     for (const followUp of [null, "2026-12-08", { at: "soon", timed: true }, { at: 5 }, 7]) {
-      expect(datedItemsOf(applications, { id: "a", values: { followUp, deadline: "2026-02-30" } }, week)).toEqual([]);
+      expect(datedItemsOf(datedFieldsOf(applications), { id: "a", values: { followUp, deadline: "2026-02-30" } }, week)).toEqual([]);
     }
-    expect(datedItemsOf(applications, { id: "a", values: { deadline: ["2026-12-08"] } }, week)).toEqual([]);
-    expect(datedItemsOf(plain(noteType), { id: "n", values: { reminder: { at: "later", timed: true, repeat: "daily" } } }, week)).toEqual([]);
+    expect(datedItemsOf(datedFieldsOf(applications), { id: "a", values: { deadline: ["2026-12-08"] } }, week)).toEqual([]);
+    expect(datedItemsOf(datedFieldsOf(plain(noteType)), { id: "n", values: { reminder: { at: "later", timed: true, repeat: "daily" } } }, week)).toEqual([]);
   });
 
   test("a value left in the other shape by an undo still answers on its day", () => {
     const timedDeadline = resolveEntityType(applicationType, [dateField("deadline", "Deadline", true, true)]);
-    expect(datedItemsOf(timedDeadline, { id: "a", values: { deadline: "2026-12-09" } }, week)).toEqual([
+    expect(datedItemsOf(datedFieldsOf(timedDeadline), { id: "a", values: { deadline: "2026-12-09" } }, week)).toEqual([
       { type: "applications", id: "a", field: "deadline", day: "2026-12-09", at: null, end: null },
     ]);
-    expect(datedItemsOf(applications, { id: "a", values: { deadline: "2026-12-09T10:00:00.000Z" } }, week)).toEqual([
+    expect(datedItemsOf(datedFieldsOf(applications), { id: "a", values: { deadline: "2026-12-09T10:00:00.000Z" } }, week)).toEqual([
       { type: "applications", id: "a", field: "deadline", day: "2026-12-09", at: "2026-12-09T10:00:00.000Z", end: null },
     ]);
   });
@@ -160,16 +160,16 @@ describe("datedItemsOf", () => {
   test("the same instant lands on the day it is in the asked zone", () => {
     const values = { occurredAt: "2026-12-09T20:00:00.000Z" };
     const range = { from: "2026-12-07", to: "2026-12-13" };
-    const dayIn = (timeZone: string) => datedItemsOf(plain(interactionType), { id: "i", values }, { ...range, timeZone }).map((item) => item.day);
+    const dayIn = (timeZone: string) => datedItemsOf(datedFieldsOf(plain(interactionType)), { id: "i", values }, { ...range, timeZone }).map((item) => item.day);
 
     expect(dayIn("Pacific/Auckland")).toEqual(["2026-12-10"]);
     expect(dayIn("America/Los_Angeles")).toEqual(["2026-12-09"]);
-    expect(datedItemsOf(plain(interactionType), { id: "i", values }, { from: "2026-12-10", to: "2026-12-10", timeZone: "America/Los_Angeles" })).toEqual([]);
+    expect(datedItemsOf(datedFieldsOf(plain(interactionType)), { id: "i", values }, { from: "2026-12-10", to: "2026-12-10", timeZone: "America/Los_Angeles" })).toEqual([]);
   });
 
   test("a day-only Reminder repeats on local midnight across a DST change", () => {
     const reminder = dayOnly("2026-10-30T04:00:00.000Z", { repeat: "daily", days: [], anchor: null });
-    const items = datedItemsOf(plain(noteType), { id: "n", values: { reminder } }, { from: "2026-10-31", to: "2026-11-02", timeZone: "America/New_York" });
+    const items = datedItemsOf(datedFieldsOf(plain(noteType)), { id: "n", values: { reminder } }, { from: "2026-10-31", to: "2026-11-02", timeZone: "America/New_York" });
     expect(items.map(({ day, at }) => [day, at])).toEqual([
       ["2026-10-31", null],
       ["2026-11-01", null],
@@ -199,7 +199,7 @@ test("items sort by day, day-only first, then by time, type, field and id, with 
     item("2026-12-08", "2026-12-08T09:00:00.000Z", "c1", "contacts", "followUp"),
   ];
 
-  expect(items.toSorted(datedOrder).map((one) => `${one.type}.${one.field}.${one.id}`)).toEqual([
+  expect(cutPerDay(items, week).items.map((one) => `${one.type}.${one.field}.${one.id}`)).toEqual([
     "notes.reminder.late",
     "applications.deadline.a1",
     "applications.followUp.a1",

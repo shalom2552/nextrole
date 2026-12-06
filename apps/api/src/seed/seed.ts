@@ -4,11 +4,15 @@ import {
   type CustomFieldDefinition,
   dayMs,
   dayOf,
+  dayParts,
+  daysAfter,
   defaultDashboard,
+  type EntitySlug,
   type FollowUp,
   type InteractionDirection,
+  lastDateOf,
+  monthDay,
   needingStates,
-  resolveFilterDay,
   type SalaryPeriod,
   type WaitingState,
   waitingField,
@@ -18,7 +22,7 @@ const names = copy.starter.fields;
 
 const base = process.env.SEED_API_URL ?? "http://api:3000";
 
-const daysFromNow = (days: number) => resolveFilterDay({ days }, dayOf(new Date()));
+const daysFromNow = (days: number) => daysAfter(dayOf(new Date()), days);
 
 type Json = Record<string, unknown>;
 
@@ -159,7 +163,7 @@ const afterApplied: Record<string, (index: number) => string[]> = {
 
 const paragraph = (...content: Json[]) => ({ type: "paragraph", content });
 const text = (value: string) => ({ type: "text", text: value });
-const mention = (type: "contacts" | "organizations" | "applications" | "notes", id: string, label: string) => ({
+const mention = (type: EntitySlug, id: string, label: string) => ({
   type: "mention",
   attrs: { type, id, label },
 });
@@ -406,7 +410,7 @@ async function main() {
     return pick(mediums, names[index % names.length] as string);
   };
   let interactionCount = 0;
-  let oldestInteraction = "";
+  let oldestInteraction = { id: "", at: "" };
   for (let index = 0; index < 36; index++) {
     const kind = interactionKinds[index % 3] as string;
     const link: Json =
@@ -418,15 +422,17 @@ async function main() {
             ? { organizations: [orgIds[index % orgIds.length]], contacts: [contactIds[index % contactIds.length]] }
             : { contacts: [contactIds[index % contactIds.length]] };
     const medium = mediumFor(index, kind);
-    oldestInteraction = (await written<Record_>("POST", "/api/entities/interactions", {
+    const occurredAt = stamp(-1 - index * 2, 9 + (index % 8));
+    const { id } = await written<Record_>("POST", "/api/entities/interactions", {
       kind,
       direction: index % 3 === 1 || index % 4 === 0 ? "incoming" : "outgoing",
-      occurredAt: stamp(-1 - index * 2, 9 + (index % 8)),
+      occurredAt,
       ...(medium && { medium }),
       ...(index % 3 !== 2 && { notes: about(index) }),
       ...(index % 6 === 4 && { [roundField.id]: pick(rounds, "Technical") }),
       ...link,
-    })).id;
+    });
+    if (oldestInteraction.id === "" || occurredAt < oldestInteraction.at) oldestInteraction = { id, at: occurredAt };
     interactionCount++;
   }
   const planned: [kind: string, days: number, contact: number, application?: number][] = [
@@ -514,15 +520,18 @@ async function main() {
   ];
   const ownNoteIds: string[] = [];
   for (const values of ownNotes) ownNoteIds.push((await written<Record_>("POST", "/api/entities/notes", values)).id);
+  const ownNoteNamed = (title: string) => ownNoteIds[ownNotes.findIndex((values) => values.title === title)] as string;
+  const warmUp = "Practice system design";
   const prep = await written<Record_>("POST", "/api/entities/notes", {
     title: "Brightwave system design prep",
-    body: note(paragraph(text("For the second round at "), mention("applications", applicationIds[0] as string, organizations[0]?.[0] as string), text(". Warm up with "), mention("notes", ownNoteIds[5] as string, ownNotes[5]?.title as string), text(" first."))),
+    body: note(paragraph(text("For the second round at "), mention("applications", applicationIds[0] as string, organizations[0]?.[0] as string), text(". Warm up with "), mention("notes", ownNoteNamed(warmUp), warmUp), text(" first."))),
   });
   ownNoteIds.push(prep.id);
 
   const needsMe = { field: waitingField.key, type: "fixed", values: [...needingStates] };
-  const monthStart = `${daysFromNow(0).slice(0, 8)}01`;
-  const monthEnd = resolveFilterDay({ days: -1 }, resolveFilterDay({ days: 31 }, monthStart).slice(0, 8) + "01");
+  const [year, month] = dayParts(daysFromNow(0));
+  const monthStart = monthDay(year, month - 1, 1);
+  const monthEnd = monthDay(year, month - 1, lastDateOf(year, month - 1));
   const monthName = new Date(`${monthStart}T00:00:00.000Z`).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
   const stageList = await call<(Option & { extras: { category: string } })[]>("GET", "/api/option-lists/stages");
   const lostStages = stageList.filter((stage) => stage.extras.category === "lost").map((stage) => stage.id);
@@ -563,8 +572,8 @@ async function main() {
     ["applications", applicationIds[applications.findIndex(([, , stage]) => stage === "Rejected")] as string],
     ["contacts", contactNamed("Marcus Lindqvist")],
     ["organizations", orgIds[organizations.findIndex(([name]) => name === "Evergreen Careers Club")] as string],
-    ["interactions", oldestInteraction],
-    ["notes", ownNoteIds[ownNotes.findIndex((values) => values.title === "Cover letter draft for Paperplane")] as string],
+    ["interactions", oldestInteraction.id],
+    ["notes", ownNoteNamed("Cover letter draft for Paperplane")],
   ];
   for (const [type, id] of archived) await call("POST", `/api/entities/${type}/${id}/archive`);
 
@@ -601,7 +610,8 @@ async function main() {
     workAuthorization: "EU citizen",
   });
 
-  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNoteIds.length} notes of your own, ${interactionCount} interactions, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`);
+  const customFields = await call<unknown[]>("GET", "/api/custom-fields");
+  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNoteIds.length} notes of your own, ${interactionCount} interactions, ${customFields.length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`);
 }
 
 main().catch((error) => {

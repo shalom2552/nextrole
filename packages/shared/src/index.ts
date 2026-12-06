@@ -5,6 +5,7 @@ export * from "./archive.js";
 export * from "./bulk.js";
 export * from "./calendar/dated.js";
 export * from "./data.js";
+export { dayParts, daysAfter, lastDateOf, monthDay } from "./days.js";
 export * from "./dashboard/index.js";
 export * from "./entities/applications.js";
 export * from "./entities/contacts.js";

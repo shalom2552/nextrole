@@ -1,41 +1,19 @@
+import { dayParts, daysAfter, lastDateOf, monthDay, weekdayOf } from "../days.js";
 import { localDateTime, zonedInstant } from "../zone.js";
 import { isWeekday, type Reminder } from "./reminder.js";
 
-const pad = (part: number) => String(part).padStart(2, "0");
-
-const partsOf = (day: string) => day.split("-").map(Number) as [number, number, number];
-
-const isoDay = (at: Date) => `${String(at.getUTCFullYear()).padStart(4, "0")}-${pad(at.getUTCMonth() + 1)}-${pad(at.getUTCDate())}`;
-
-function utcDay(year: number, month: number, date: number): Date {
-  const at = new Date(0);
-  at.setUTCFullYear(year, month, date);
-  return at;
-}
-
-const weekdayOf = (day: string) => {
-  const [year, month, date] = partsOf(day);
-  return utcDay(year, month - 1, date).getUTCDay();
-};
-
-export function daysAfter(day: string, days: number): string {
-  const [year, month, date] = partsOf(day);
-  return isoDay(utcDay(year, month - 1, date + days));
-}
-
 function stepped(day: string, anchor: number, times: number): string {
-  const [year, month] = partsOf(day);
-  const last = utcDay(year, month - 1 + times + 1, 0).getUTCDate();
-  return isoDay(utcDay(year, month - 1 + times, Math.min(anchor, last)));
+  const [year, month] = dayParts(day);
+  return monthDay(year, month - 1 + times, Math.min(anchor, lastDateOf(year, month - 1 + times)));
 }
 
 function monthsBetween(day: string, later: string): number {
-  const [year, month] = partsOf(day);
-  const [laterYear, laterMonth] = partsOf(later);
+  const [year, month] = dayParts(day);
+  const [laterYear, laterMonth] = dayParts(later);
   return (laterYear - year) * 12 + laterMonth - month;
 }
 
-const anchorOf = (reminder: Reminder, day: string) => reminder.anchor ?? partsOf(day)[2];
+const anchorOf = (reminder: Reminder, day: string) => reminder.anchor ?? dayParts(day)[2];
 
 function* daysFrom(reminder: Reminder, day: string, from: string): Generator<string> {
   if (day >= from) yield day;
@@ -75,5 +53,5 @@ export function nextReminder(reminder: Reminder, today: string, timeZone: string
   const [day, clock] = storedDay(reminder, timeZone);
   const next = daysFrom(reminder, day, daysAfter(day > today ? day : today, 1)).next().value as string;
   const anchor = reminder.repeat === "monthly" ? anchorOf(reminder, day) : null;
-  return { ...reminder, at: instantOf(reminder, next, clock, timeZone), anchor: anchor !== null && partsOf(next)[2] !== anchor ? anchor : null };
+  return { ...reminder, at: instantOf(reminder, next, clock, timeZone), anchor: anchor !== null && dayParts(next)[2] !== anchor ? anchor : null };
 }

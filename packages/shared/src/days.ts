@@ -1,0 +1,32 @@
+import { dayMs } from "./clock.js";
+
+export const weekDays = 7;
+
+const pad = (part: number, width = 2) => String(part).padStart(width, "0");
+
+export const dayText = (year: number, month: number, date: number) => `${pad(year, 4)}-${pad(month + 1)}-${pad(date)}`;
+
+export const dayParts = (day: string) => day.split("-").map(Number) as [number, number, number];
+
+function utcDay(year: number, month: number, date: number): Date {
+  const at = new Date(0);
+  at.setUTCFullYear(year, month, date);
+  return at;
+}
+
+const utcDayText = (at: Date) => dayText(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+
+const dateOf = (day: string, days = 0) => {
+  const [year, month, date] = dayParts(day);
+  return utcDay(year, month - 1, date + days);
+};
+
+export const daysAfter = (day: string, days: number) => utcDayText(dateOf(day, days));
+
+export const dayNumber = (day: string) => dateOf(day).getTime() / dayMs;
+
+export const weekdayOf = (day: string) => dateOf(day).getUTCDay();
+
+export const lastDateOf = (year: number, month: number) => utcDay(year, month + 1, 0).getUTCDate();
+
+export const monthDay = (year: number, month: number, date: number) => utcDayText(utcDay(year, month, date));

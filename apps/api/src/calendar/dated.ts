@@ -6,7 +6,6 @@ import {
   type DatedRange,
   datedBounds,
   datedDays,
-  datedEndOf,
   datedFieldsOf,
   datedItemsOf,
   datedMaxDays,
@@ -42,12 +41,7 @@ interface DatedParts {
   stores: readonly Pick<EntityStore, "type" | "related">[];
 }
 
-interface Bounds {
-  from: string;
-  to: string;
-  start: string;
-  end: string;
-}
+type Bounds = DatedRange & ReturnType<typeof datedBounds>;
 
 function rangeOf({ from, to, timeZone }: DatedQuery): DatedRange {
   if (!isCalendarDay(from) || !isCalendarDay(to)) throw new Refusal(400, copy.server.dated.dayError);
@@ -81,27 +75,26 @@ function inRange(field: ResolvedField, table: EntityTable, bounds: Bounds): SQL 
 }
 
 async function datedOf(db: Db, { table }: EntityRegistration, type: ResolvedEntityType, range: DatedRange): Promise<UnnamedDatedItem[]> {
-  const fields = datedFieldsOf(type);
-  if (fields.length === 0) return [];
-  const end = datedEndOf(type);
-  const read = end ? [...fields, end] : fields;
+  const dated = datedFieldsOf(type);
+  if (dated.dates.length === 0) return [];
+  const fieldsToRead = dated.end ? [...dated.dates, dated.end] : dated.dates;
   const bounds = { ...range, ...datedBounds(range) };
   const columns: Record<string, PgColumn | SQL> = { id: table.id };
-  for (const field of read) {
+  for (const field of fieldsToRead) {
     if (field.custom !== null) columns[field.key] = storedValue(field.key);
     else for (const key of columnKeys(field)) columns[key] = table[key] as PgColumn;
   }
   const rows = (await db
     .select(columns)
     .from(table)
-    .where(and(live(table), or(...fields.map((field) => inRange(field, table, bounds)))))) as Row[];
+    .where(and(live(table), or(...dated.dates.map((field) => inRange(field, table, bounds)))))) as Row[];
   return rows.flatMap((row) => {
-    const values = Object.fromEntries(read.map((field) => [field.key, field.custom !== null ? row[field.key] : kindPart(field).read(field, row)]));
-    return datedItemsOf(type, { id: row.id as string, values }, range);
+    const values = Object.fromEntries(fieldsToRead.map((field) => [field.key, field.custom !== null ? row[field.key] : kindPart(field).read(field, row)]));
+    return datedItemsOf(dated, { id: row.id as string, values }, range);
   });
 }
 
-async function named(db: Db, stores: DatedParts["stores"], items: readonly UnnamedDatedItem[]): Promise<DatedItem[]> {
+async function withTitles(db: Db, stores: DatedParts["stores"], items: readonly UnnamedDatedItem[]): Promise<DatedItem[]> {
   const idsByType = new Map<string, Set<string>>();
   for (const item of items) idsByType.set(item.type, (idsByType.get(item.type) ?? new Set()).add(item.id));
   const names = new Map(await Promise.all([...idsByType].map(async ([slug, ids]) => [slug, await registrationOf(stores, slug).related(db, [...ids])] as const)));
@@ -118,7 +111,7 @@ export function datedRoutes(db: Db, { registrations, stores }: DatedParts) {
       const definitions = await readDefinitions(db);
       const found = await Promise.all(registrations.map((registration) => datedOf(db, registration, resolveEntityType(registration.type, definitions), range)));
       const { items, more } = cutPerDay(found.flat(), range);
-      return { items: await named(db, stores, items), more };
+      return { items: await withTitles(db, stores, items), more };
     });
   };
 }
