@@ -18,7 +18,7 @@ const weekdayOf = (day: string) => {
   return utcDay(year, month - 1, date).getUTCDay();
 };
 
-function daysAfter(day: string, days: number): string {
+export function daysAfter(day: string, days: number): string {
   const [year, month, date] = partsOf(day);
   return isoDay(utcDay(year, month - 1, date + days));
 }

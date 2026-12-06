@@ -1,0 +1,243 @@
+import { copy, type CustomFieldDefinition, type DatedAnswer, type DatedRange, datedQuery, defineEntityType, type EntityRecord } from "@nextrole/shared";
+import Fastify from "fastify";
+import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { applications, contacts, interactions, notes, organizations } from "../db/schema.js";
+import { relatedRecords } from "../entities/registration.js";
+import { entityTables } from "../entities/table.js";
+import { withoutJournal } from "../journal/journal.js";
+import { apiOptionListParts } from "../option-lists/parts.js";
+import { countStatements, createTestApp, optionNamed, type TestApp } from "../test-app.js";
+import { datedRoutes } from "./dated.js";
+
+const shiftType = defineEntityType({
+  slug: "desk-shifts",
+  labels: { title: { one: "Shift", many: "Shifts" }, sentence: { one: "shift", many: "shifts" } },
+  titleField: "name",
+  fields: [
+    { key: "name", label: "Name", kind: "text" },
+    { key: "closes", label: "Closes", kind: "date", role: "due" },
+  ],
+  searchable: ["name"],
+  recordPage: { facts: [] },
+  capabilities: { taggable: false, linkable: false, inNav: false, savedViews: false },
+});
+const shifts = { type: shiftType, ...entityTables(shiftType, apiOptionListParts) };
+
+let testApp: TestApp;
+let deadline: CustomFieldDefinition;
+
+const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
+const at = (day: number, time = "12:00") => `2026-12-${String(day).padStart(2, "0")}T${time}:00.000Z`;
+
+beforeAll(async () => {
+  testApp = await createTestApp({ schema: { deskShifts: shifts.table } });
+  const fields: CustomFieldDefinition[] = (await inject("GET", "/api/custom-fields?entityType=applications")).json();
+  const found = fields.find((field) => field.label === "Deadline");
+  if (!found) throw new Error("no starter Deadline");
+  deadline = found;
+});
+
+afterAll(async () => {
+  await testApp.close();
+});
+
+beforeEach(async () => {
+  await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.delete(interactions);
+    await tx.delete(applications);
+    await tx.delete(organizations);
+    await tx.delete(contacts);
+    await tx.delete(notes);
+    await tx.delete(shifts.table);
+  });
+});
+
+function inject(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) {
+  return testApp.app.inject({ method, url, payload });
+}
+
+async function create(slug: string, values: object): Promise<EntityRecord> {
+  const response = await inject("POST", `/api/entities/${slug}`, values);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json().data;
+}
+
+async function dated(range: DatedRange = week): Promise<DatedAnswer> {
+  const response = await inject("GET", datedQuery(range));
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json();
+}
+
+const lines = async (range?: DatedRange) =>
+  (await dated(range)).items.map((item) => `${item.day} ${item.at?.slice(11, 16) ?? "--:--"} ${item.type}.${item.field === deadline.id ? "deadline" : item.field} ${item.title}`);
+
+const when = (on: string, timed: boolean, more: object = {}) => ({ at: on, timed, ...more });
+
+async function application(name: string, values: object) {
+  const { id } = await create("organizations", { name });
+  return create("applications", { organization: id, ...values });
+}
+
+test("a week answers every dated value of every type with a role, in order, past and done ones too, and nothing the day before or after", async () => {
+  await application("Acme", { followUp: when(at(8, "14:30"), true), [deadline.id]: "2026-12-10" });
+  await application("Bolt", { followUp: when(at(6, "00:00"), false), [deadline.id]: "2026-12-14" });
+  const dana = await create("contacts", { name: "Dana", followUp: when(at(11, "00:00"), false) });
+  await create("notes", { title: "Rent", reminder: when(at(12, "00:00"), false) });
+  await create("notes", { title: "Send CV", reminder: when(at(9, "09:00"), true), state: "done" });
+  await create("notes", { title: "Standup", reminder: when("2026-11-02T09:15:00.000Z", true, { repeat: "daily" }) });
+  await create("notes", { title: "Gym", reminder: when("2026-11-03T00:00:00.000Z", false, { repeat: "weekly", days: [2, 4] }) });
+  await create("notes", { title: "Later", reminder: when(at(14, "00:00"), false) });
+  await create("notes", { title: "Ideas" });
+  const call = await create("interactions", { kind: "call", direction: "outgoing", occurredAt: at(7, "10:00"), contacts: [dana.id] });
+  const meeting = await create("interactions", { kind: "meeting", direction: "outgoing", occurredAt: at(13, "23:59"), contacts: [dana.id] });
+  await create("interactions", { kind: "message", direction: "incoming", occurredAt: "2026-12-06T23:59:00.000Z", contacts: [dana.id] });
+  await create("interactions", { kind: "message", direction: "incoming", occurredAt: at(14, "00:00"), contacts: [dana.id] });
+
+  expect(await lines()).toEqual([
+    `2026-12-07 09:15 notes.reminder Standup`,
+    `2026-12-07 10:00 interactions.occurredAt ${call.values.title}`,
+    `2026-12-08 --:-- notes.reminder Gym`,
+    `2026-12-08 09:15 notes.reminder Standup`,
+    `2026-12-08 14:30 applications.followUp Acme`,
+    `2026-12-09 09:00 notes.reminder Send CV`,
+    `2026-12-09 09:15 notes.reminder Standup`,
+    `2026-12-10 --:-- applications.deadline Acme`,
+    `2026-12-10 --:-- notes.reminder Gym`,
+    `2026-12-10 09:15 notes.reminder Standup`,
+    `2026-12-11 --:-- contacts.followUp Dana`,
+    `2026-12-11 09:15 notes.reminder Standup`,
+    `2026-12-12 --:-- notes.reminder Rent`,
+    `2026-12-12 09:15 notes.reminder Standup`,
+    `2026-12-13 09:15 notes.reminder Standup`,
+    `2026-12-13 23:59 interactions.occurredAt ${meeting.values.title}`,
+  ]);
+  expect((await dated()).more).toEqual({});
+});
+
+test("an item names its record as one line, so two Applications at one Organization read apart", async () => {
+  const { id } = await create("organizations", { name: "Acme" });
+  await create("applications", { organization: id, role: await optionNamed(testApp, "roles", "Engineer"), [deadline.id]: "2026-12-08" });
+  await create("applications", { organization: id, role: await optionNamed(testApp, "roles", "Designer"), [deadline.id]: "2026-12-08" });
+
+  expect((await dated()).items.map((item) => item.title)).toEqual([`Acme${copy.common.separator}Designer`, `Acme${copy.common.separator}Engineer`]);
+});
+
+test("archived records are left out", async () => {
+  const acme = await application("Acme", { followUp: when(at(8, "14:30"), true), [deadline.id]: "2026-12-10" });
+  const rent = await create("notes", { title: "Rent", reminder: when(at(12, "00:00"), false, { repeat: "daily" }) });
+  await create("notes", { title: "Gym", reminder: when(at(12, "00:00"), false) });
+
+  for (const [slug, id] of [["applications", acme.id], ["notes", rent.id]]) expect((await inject("POST", `/api/entities/${slug}/${id}/archive`)).statusCode).toBe(200);
+
+  expect(await lines()).toEqual(["2026-12-12 --:-- notes.reminder Gym"]);
+});
+
+test("a Deadline switched off the Calendar is left out", async () => {
+  await application("Acme", { followUp: when(at(8, "14:30"), true), [deadline.id]: "2026-12-10" });
+
+  expect((await inject("PATCH", `/api/custom-fields/${deadline.id}`, { showOnCalendar: false })).statusCode).toBe(200);
+  try {
+    expect(await lines()).toEqual(["2026-12-08 14:30 applications.followUp Acme"]);
+  } finally {
+    expect((await inject("POST", "/api/changes/undo-latest", {})).statusCode).toBe(200);
+  }
+});
+
+test("a custom date with a time answers on its day in the asked zone", async () => {
+  const added = await inject("POST", "/api/custom-fields", { entityType: "contacts", label: "Interview", kind: "date", time: true, showOnCalendar: true });
+  expect(added.statusCode, added.body).toBe(200);
+  const interview: CustomFieldDefinition = added.json().data;
+  try {
+    await create("contacts", { name: "Dana", [interview.id]: at(13, "20:00") });
+    await create("contacts", { name: "Eli", [interview.id]: "2026-12-06T23:30:00.000Z" });
+
+    expect(await lines()).toEqual([`2026-12-13 20:00 contacts.${interview.id} Dana`]);
+    expect(await lines({ ...week, timeZone: "Pacific/Auckland" })).toEqual([`2026-12-07 23:30 contacts.${interview.id} Eli`]);
+  } finally {
+    expect((await inject("DELETE", `/api/custom-fields/${interview.id}`)).statusCode).toBe(200);
+  }
+});
+
+test("days are the asked zone's, and a daily Reminder keeps its local time across a DST change", async () => {
+  const dana = await create("contacts", { name: "Dana", followUp: when("2026-12-07T11:00:00.000Z", false) });
+  await create("interactions", { kind: "call", direction: "outgoing", occurredAt: at(13, "20:00"), contacts: [dana.id] });
+
+  expect(await lines({ ...week, timeZone: "Pacific/Auckland" })).toEqual(["2026-12-08 --:-- contacts.followUp Dana"]);
+  expect((await lines({ ...week, timeZone: "America/Los_Angeles" })).map((line) => line.slice(0, 16))).toEqual(["2026-12-07 --:--", "2026-12-13 20:00"]);
+
+  await withoutJournal(testApp.database.db, (tx) => tx.delete(interactions));
+  await create("notes", { title: "Standup", reminder: when("2026-10-26T13:15:00.000Z", true, { repeat: "daily" }) });
+  const items = (await dated({ from: "2026-10-31", to: "2026-11-02", timeZone: "America/New_York" })).items.filter((item) => item.type === "notes");
+  expect(items.map((item) => [item.day, item.at])).toEqual([
+    ["2026-10-31", "2026-10-31T13:15:00.000Z"],
+    ["2026-11-01", "2026-11-01T14:15:00.000Z"],
+    ["2026-11-02", "2026-11-02T14:15:00.000Z"],
+  ]);
+});
+
+test.each<[string, Record<string, string | undefined>, string]>([
+  ["no from", { from: undefined }, copy.server.dated.dayError],
+  ["a to that is no day", { to: "2026-02-30" }, copy.server.dated.dayError],
+  ["a from in words", { from: "today" }, copy.server.dated.dayError],
+  ["a to before the from", { from: "2026-12-13", to: "2026-12-12" }, copy.server.dated.orderError],
+  ["43 days", { from: "2026-12-01", to: "2027-01-12" }, copy.server.dated.lengthError(42)],
+  ["no time zone", { timeZone: undefined }, copy.server.noTimeZoneError],
+  ["an unknown time zone", { timeZone: "Mars/Base" }, copy.server.fields.timeZoneError("Mars/Base")],
+])("%s is a 400", async (_, query, message) => {
+  const params = Object.fromEntries(Object.entries({ ...week, ...query }).filter((entry): entry is [string, string] => entry[1] !== undefined));
+  const response = await inject("GET", `/api/dated?${new URLSearchParams(params)}`);
+  expect(response.statusCode).toBe(400);
+  expect(response.json().message).toBe(message);
+});
+
+test("42 days and one day are both answered", async () => {
+  await create("notes", { title: "Rent", reminder: when(at(1, "00:00"), false) });
+
+  expect((await dated({ from: "2026-12-01", to: "2027-01-11", timeZone: "UTC" })).items.map((item) => item.day)).toEqual(["2026-12-01"]);
+  expect((await dated({ from: "2026-12-01", to: "2026-12-01", timeZone: "UTC" })).items).toHaveLength(1);
+});
+
+test("takes the same statements for two dated records of each type as for fifteen of each", async () => {
+  const add = async (n: number) => {
+    const dana = await create("contacts", { name: `Dana ${n}`, followUp: when(at(8, "09:00"), true) });
+    await application(`Acme ${n}`, { followUp: when(at(9, "00:00"), false), [deadline.id]: "2026-12-10" });
+    await create("notes", { title: `Standup ${n}`, reminder: when("2026-11-02T09:15:00.000Z", true, { repeat: "daily" }) });
+    await create("interactions", { kind: "call", direction: "outgoing", occurredAt: at(11, "10:00"), contacts: [dana.id] });
+  };
+  const read = () => inject("GET", datedQuery(week));
+  for (let n = 0; n < 2; n++) await add(n);
+  const few = await countStatements(read);
+
+  for (let n = 2; n < 15; n++) await add(n);
+  expect((await dated()).items).toHaveLength(15 * 11);
+  expect(await countStatements(read)).toBe(few);
+});
+
+test("a type that gains a date role is answered with no change to the read", async () => {
+  await withoutJournal(testApp.database.db, (tx) =>
+    tx.insert(shifts.table).values([
+      { name: "Late", closes: "2026-12-09" },
+      { name: "Early", closes: "2026-12-07" },
+      { name: "Next week", closes: "2026-12-14" },
+      { name: "Gone", closes: "2026-12-10", archivedAt: new Date() },
+    ] as never),
+  );
+  const app = Fastify();
+  app.register(
+    datedRoutes(testApp.database.db, {
+      registrations: [shifts],
+      stores: [{ type: shiftType, related: async (db, ids) => new Map((await relatedRecords(shifts, db, ids)).map((record) => [record.id, record])) }],
+    }),
+  );
+
+  try {
+    const response = await app.inject({ method: "GET", url: datedQuery(week) });
+    expect(response.statusCode, response.body).toBe(200);
+    expect((response.json() as DatedAnswer).items.map(({ day, field, title }) => [day, field, title])).toEqual([
+      ["2026-12-07", "closes", "Early"],
+      ["2026-12-09", "closes", "Late"],
+    ]);
+  } finally {
+    await app.close();
+  }
+});

@@ -1,0 +1,122 @@
+import {
+  copy,
+  type DatedAnswer,
+  type DatedItem,
+  type DatedRange,
+  datedBounds,
+  datedEndOf,
+  datedFieldsOf,
+  datedItemsOf,
+  datedMaxDays,
+  datedOrder,
+  datedPath,
+  dayNumber,
+  isCalendarDay,
+  type Repeat,
+  type ResolvedEntityType,
+  type ResolvedField,
+  resolveEntityType,
+} from "@nextrole/shared";
+import { and, between, gte, lt, ne, or, type SQL, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
+import type { FastifyInstance } from "fastify";
+import { readDefinitions } from "../custom-fields/store.js";
+import { storedValue } from "../custom-fields/values-sql.js";
+import type { Db } from "../db/database.js";
+import { dayTimeKeys, kindPart, type Row, reminderKeys } from "../entities/kinds.js";
+import { type EntityRegistration, registrationOf } from "../entities/registration.js";
+import type { EntityStore } from "../entities/store.js";
+import { type EntityTable, live } from "../entities/table.js";
+import { Refusal } from "../errors.js";
+import { queryOf, timeZoneOf } from "../query.js";
+
+interface DatedQuery {
+  from?: string;
+  to?: string;
+  timeZone?: string;
+}
+
+interface DatedParts {
+  registrations: readonly EntityRegistration[];
+  stores: readonly Pick<EntityStore, "type" | "related">[];
+}
+
+interface Bounds {
+  from: string;
+  to: string;
+  start: string;
+  end: string;
+}
+
+function rangeOf({ from, to, timeZone }: DatedQuery): DatedRange {
+  if (!isCalendarDay(from) || !isCalendarDay(to)) throw new Refusal(400, copy.server.dated.dayError);
+  if (to < from) throw new Refusal(400, copy.server.dated.orderError);
+  if (dayNumber(to) - dayNumber(from) + 1 > datedMaxDays) throw new Refusal(400, copy.server.dated.lengthError(datedMaxDays));
+  return { from, to, timeZone: timeZoneOf(timeZone) };
+}
+
+function columnKeys(field: ResolvedField): string[] {
+  if (field.kind === "reminder") return Object.values(reminderKeys(field));
+  if (field.kind === "followUp") return Object.values(dayTimeKeys(field));
+  return [field.key];
+}
+
+function customInRange(id: string, { from, to, start, end }: Bounds): SQL {
+  const value = sql`(custom ->> ${id}::text)`;
+  const text = sql`${value} COLLATE "C"`;
+  return sql`(jsonb_typeof(${storedValue(id)}) = 'string' AND CASE WHEN length(${value}) = 10 THEN ${text} BETWEEN ${from} AND ${to} ELSE ${text} >= ${start} AND ${text} < ${end} END)`;
+}
+
+function inRange(field: ResolvedField, table: EntityTable, bounds: Bounds): SQL | undefined {
+  if (field.custom !== null) return customInRange(field.key, bounds);
+  const start = new Date(bounds.start);
+  const end = new Date(bounds.end);
+  const column = (key: string) => table[key] as PgColumn;
+  if (field.kind === "date") return field.time ? and(gte(column(field.key), start), lt(column(field.key), end)) : between(column(field.key), bounds.from, bounds.to);
+  const at = column(dayTimeKeys(field).at);
+  if (field.kind === "followUp") return and(gte(at, start), lt(at, end));
+  if (field.kind === "reminder") return and(lt(at, end), or(gte(at, start), ne(column(reminderKeys(field).repeat), "never" satisfies Repeat)));
+  throw new Error(`${field.key} is a ${field.kind}, which holds no date`);
+}
+
+async function datedOf(db: Db, { table }: EntityRegistration, store: DatedParts["stores"][number], type: ResolvedEntityType, range: DatedRange): Promise<DatedItem[]> {
+  const fields = datedFieldsOf(type);
+  if (fields.length === 0) return [];
+  const end = datedEndOf(type);
+  const read = end ? [...fields, end] : fields;
+  const bounds = { ...range, ...datedBounds(range) };
+  const columns: Record<string, PgColumn | SQL> = { id: table.id };
+  for (const field of read) {
+    if (field.custom !== null) columns[field.key] = storedValue(field.key);
+    else for (const key of columnKeys(field)) columns[key] = table[key] as PgColumn;
+  }
+  const rows = (await db
+    .select(columns)
+    .from(table)
+    .where(and(live(table), or(...fields.map((field) => inRange(field, table, bounds)))))) as Row[];
+  const found = rows.flatMap((row) => {
+    const values = Object.fromEntries(read.map((field) => [field.key, field.custom !== null ? row[field.key] : kindPart(field).read(field, row)]));
+    return datedItemsOf(type, { id: row.id as string, values }, range);
+  });
+  if (found.length === 0) return [];
+  const names = await store.related(db, [...new Set(found.map((item) => item.id))]);
+  return found.flatMap((item) => {
+    const named = names.get(item.id);
+    return named ? [{ ...item, title: named.oneLine }] : [];
+  });
+}
+
+export function datedRoutes(db: Db, { registrations, stores }: DatedParts) {
+  return async (app: FastifyInstance) => {
+    app.get<{ Querystring: DatedQuery }>(datedPath, { schema: queryOf("from", "to", "timeZone") }, async (request): Promise<DatedAnswer> => {
+      const range = rangeOf(request.query);
+      const definitions = await readDefinitions(db);
+      const found = await Promise.all(
+        registrations.map((registration) =>
+          datedOf(db, registration, registrationOf(stores, registration.type.slug), resolveEntityType(registration.type, definitions), range),
+        ),
+      );
+      return { items: found.flat().toSorted(datedOrder), more: {} };
+    });
+  };
+}

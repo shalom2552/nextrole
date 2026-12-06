@@ -65,6 +65,12 @@ export const server = {
     showError: `Name show as ${joined(showChoices.map(String), "or")}.`,
   },
 
+  dated: {
+    dayError: "Name from and to as dates (YYYY-MM-DD).",
+    orderError: "End the range on or after its first day.",
+    lengthError: (max: number) => `Ask for at most ${max} days at a time.`,
+  },
+
   followUps: {
     recordsError: `Name the ${record.sentence.many} as a list.`,
     refError: `Name each ${record.sentence.one} by its type and ID.`,

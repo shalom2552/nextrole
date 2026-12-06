@@ -2,6 +2,7 @@ import { applicationType, interactionType } from "@nextrole/shared";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { archiveRoutes } from "./archive/routes.js";
+import { datedRoutes } from "./calendar/dated.js";
 import type { Database } from "./db/database.js";
 import { compress } from "./compress.js";
 import { answerErrors } from "./errors.js";
@@ -149,6 +150,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(waitingRoutes(database.db, { list: waiting, stageCounts: stageCounts(parts.entities) }, settings.read, now));
   const reminders = reminderLoader(parts.entities);
   app.register(reminderRoutes(database.db, parts.entities));
+  app.register(datedRoutes(database.db, { registrations: parts.entities, stores: entities }));
   const facts = notificationFacts({ entities: parts.entities, waiting, reminders, settings: settings.read });
   app.register(notificationRoutes(database.db, createNotificationStore(facts, now)));
   app.register(dataRoutes(createDataStore(database.db, { tables: parts.tables, entities: parts.entities, stores: entities, links, lockRank, now })));

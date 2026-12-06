@@ -20,7 +20,7 @@ export type FieldKind =
   | "reminder"
   | "fixedOption";
 
-type DateRole = "start" | "end" | "due";
+export type DateRole = "start" | "end" | "due";
 
 interface FieldBase<Key extends string> {
   key: Key;
@@ -58,7 +58,8 @@ export type FieldDefinition<Key extends string = string, List extends OptionList
   | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "fixedOption"; fixedList: FixedListSlug; holds?: readonly string[] }>)
-  | (FieldBase<Key> & SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption"> }>);
+  | (FieldBase<Key> & SettingsFor<{ kind: "followUp" | "reminder"; role?: DateRole }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption" | "followUp" | "reminder"> }>);
 
 type BuiltInField<Key extends string> = FieldDefinition<Key, OptionListSlug>;
 

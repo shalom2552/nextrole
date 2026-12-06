@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
-import { defineEntityType, type EntitySlugOf } from "./entity-types.js";
-import type { EntityParts } from "./registry.js";
+import { applicationType } from "./entities/applications.js";
+import { contactType } from "./entities/contacts.js";
+import { interactionType } from "./entities/interactions.js";
+import { noteType } from "./entities/notes.js";
+import { organizationType } from "./entities/organizations.js";
+import { defineEntityType, type EntitySlugOf, type EntityType, isStoredField } from "./entity-types.js";
+import { type EntityParts, entityTypes } from "./registry.js";
 
 const fixtureTypes = [
   defineEntityType({
@@ -82,21 +87,43 @@ test("a record page places only declared fields", () => {
   });
 });
 
-test("only date fields take a date role", () => {
+test("only date, Follow-Up and Reminder fields take a date role", () => {
   const type = defineEntityType({
     ...shapeBase,
     titleField: "roleTitle",
     fields: [
       { key: "roleTitle", label: "Role title", kind: "text" },
-      { key: "followUp", label: "Follow-up", kind: "date", role: "due" },
+      { key: "closes", label: "Closes", kind: "date", role: "due" },
+      { key: "followUp", label: "Follow-up", kind: "followUp", role: "due" },
+      { key: "reminder", label: "Reminder", kind: "reminder", role: "start" },
       // @ts-expect-error a role on a non-date field
       { key: "salary", label: "Salary", kind: "number", role: "start" },
+      // @ts-expect-error a role that is no date role
+      { key: "opens", label: "Opens", kind: "date", role: "soon" },
     ],
     searchable: ["roleTitle"],
     recordPage: { facts: [] },
   });
 
-  expect(type.fields).toHaveLength(3);
+  expect(type.fields).toHaveLength(6);
+});
+
+test("every date role sits on a stored field, and a type with an end has exactly one start", () => {
+  for (const type of entityTypes) {
+    const roles = type.fields.flatMap((field) => (field.role ? [{ role: field.role, stored: isStoredField(field) }] : []));
+    expect(roles.filter((role) => !role.stored), type.slug).toEqual([]);
+    if (roles.some(({ role }) => role === "end")) expect(roles.filter(({ role }) => role === "start"), type.slug).toHaveLength(1);
+  }
+});
+
+test("Follow-Ups and Reminders are due dates, and an Interaction's date is its start", () => {
+  const rolesOf = (type: EntityType) => Object.fromEntries(type.fields.flatMap((field) => (field.role ? [[field.key, field.role]] : [])));
+
+  expect(rolesOf(applicationType)).toEqual({ followUp: "due" });
+  expect(rolesOf(contactType)).toEqual({ followUp: "due" });
+  expect(rolesOf(noteType)).toEqual({ reminder: "due" });
+  expect(rolesOf(interactionType)).toEqual({ occurredAt: "start" });
+  expect(rolesOf(organizationType)).toEqual({});
 });
 
 test("option fields name their Option list; other fields cannot", () => {

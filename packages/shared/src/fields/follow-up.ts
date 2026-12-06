@@ -8,7 +8,7 @@ export interface FollowUp extends DayTime {
   note: string | null;
 }
 
-export const followUpField = { key: "followUp", label: terms.followUp.title.one, kind: "followUp" } as const satisfies FieldOfKind<"followUp">;
+export const followUpField = { key: "followUp", label: terms.followUp.title.one, kind: "followUp", role: "due" } as const satisfies FieldOfKind<"followUp">;
 
 export function soonestFollowUp(records: readonly EntityRecord[], now: number): number | null {
   let next: number | null = null;

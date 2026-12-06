@@ -58,7 +58,7 @@ const keyed = (field: FieldDefinition, column: PgColumnBuilderBase & { notNull: 
 
 const salaryKeys = (field: FieldDefinition) => ({ amount: `${field.key}Amount`, period: `${field.key}Period` });
 
-const dayTimeKeys = (field: FieldDefinition) => ({ at: `${field.key}At`, timed: `${field.key}Timed` });
+export const dayTimeKeys = (field: FieldDefinition) => ({ at: `${field.key}At`, timed: `${field.key}Timed` });
 
 const followUpKeys = (field: FieldDefinition) => ({ ...dayTimeKeys(field), note: `${field.key}Note` });
 

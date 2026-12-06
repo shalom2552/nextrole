@@ -3,6 +3,7 @@ export * from "./mentions.js";
 export * from "./name-match.js";
 export * from "./archive.js";
 export * from "./bulk.js";
+export * from "./calendar/dated.js";
 export * from "./data.js";
 export * from "./dashboard/index.js";
 export * from "./entities/applications.js";
