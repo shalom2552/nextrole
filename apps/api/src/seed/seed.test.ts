@@ -33,6 +33,8 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
     ownOnCards.push(...fields.slice(starters.length).filter((field) => field.showOnCards).map((field) => field.label));
   }
   expect(ownOnCards.length).toBeGreaterThan(0);
+  const applicationFields = (await testApp.app.inject({ url: "/api/custom-fields?entityType=applications" })).json<CustomFieldDefinition[]>();
+  expect(applicationFields.find((field) => field.label === copy.starter.fields.deadline)?.showOnCalendar).toBe(true);
   const userLists = (await testApp.app.inject({ url: "/api/option-lists" })).json<UserOptionList[]>();
   expect(userLists.some((list) => list.colored)).toBe(true);
   expect(userLists.some((list) => !list.colored)).toBe(true);

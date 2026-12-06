@@ -24,6 +24,7 @@ const custom = (id: string, settings: CustomFieldSettings): CustomFieldDefinitio
   position: 0,
   showInTable: false,
   showOnCards: false,
+  showOnCalendar: false,
   ...settings,
 });
 const definitions = [

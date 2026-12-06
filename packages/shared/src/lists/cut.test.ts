@@ -14,7 +14,7 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const [employer, agency, staffing, health, fin] = [1, 2, 3, 11, 12].map(uuid) as [string, string, string, string, string];
 
 const definitions: CustomFieldDefinition[] = [
-  { id: "sectors", entityType: "organizations", label: "Sectors", position: 0, showInTable: false, showOnCards: false, kind: "list", list: "sectors", several: true },
+  { id: "sectors", entityType: "organizations", label: "Sectors", position: 0, showInTable: false, showOnCards: false, showOnCalendar: false, kind: "list", list: "sectors", several: true },
 ];
 const fields = listFieldsOf(resolveEntityType(organizationType, definitions));
 

@@ -169,7 +169,7 @@ test("a date in place reads in words at rest, as lists show it, and its box take
   expect(words()).toHaveLength(2);
 });
 
-const salaryField = { id: "0190a1b2-0000-7000-8000-000000000001", entityType: "applications", label: "Salary", kind: "salary", position: 0, showInTable: true, showOnCards: false } as const;
+const salaryField = { id: "0190a1b2-0000-7000-8000-000000000001", entityType: "applications", label: "Salary", kind: "salary", position: 0, showInTable: true, showOnCards: false, showOnCalendar: false } as const;
 const salaryType = resolveEntityType(applicationType, [salaryField]);
 const salary = salaryType.fields.find((field) => field.key === salaryField.id) as EntityType["fields"][number];
 

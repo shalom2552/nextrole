@@ -71,7 +71,7 @@ export const starterFields: EntityParts<readonly StarterField[]> = {
     { key: "referrer", label: names.referrer, kind: "relation", target: "contacts", several: false, showInTable: true, showOnCards: true },
     { key: "posting", label: names.posting, kind: "url" },
     { key: "priority", label: names.priority, kind: "list", list: priorities, several: false, showInTable: true },
-    { key: "deadline", label: names.deadline, kind: "date", time: false },
+    { key: "deadline", label: names.deadline, kind: "date", time: false, showOnCalendar: true },
     {
       key: "employmentType",
       label: names.employmentType,

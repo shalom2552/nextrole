@@ -133,6 +133,26 @@ test("the Show on Cards switch sits right under Show in Table and saves at once,
   expect(await within(row).findByRole("img", { name: copy.fields.rows.shownOnCards, hidden: true })).toBeDefined();
 });
 
+test("a date field has a Show on Calendar switch that saves at once, without a toast; other kinds have none", async () => {
+  api.definitions = [...api.definitions, testCustomField(3, { entityType: "organizations", label: "Founded", kind: "date", time: false })];
+  const sheet = await openSheet("Founded");
+
+  const onCalendar = within(sheet).getByRole("switch", { name: copy.fields.settings.showOnCalendar });
+  expect(within(sheet).getByText(copy.fields.settingDescriptions.showOnCalendar)).toBeDefined();
+  fireEvent.click(onCalendar);
+
+  await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ showOnCalendar: true })]));
+  await waitFor(() => expect(onCalendar.getAttribute("aria-checked")).toBe("true"));
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
+});
+
+test("a field that is not a date has no Show on Calendar switch", async () => {
+  const sheet = await openSheet("Salary range");
+
+  expect(within(sheet).getByRole("switch", { name: copy.fields.settings.showOnCards })).toBeDefined();
+  expect(within(sheet).queryByRole("switch", { name: copy.fields.settings.showOnCalendar })).toBeNull();
+});
+
 test("Show on Cards is left out where the field can never be a card line: the only field a board can be grouped by", async () => {
   vi.stubGlobal(
     "fetch",

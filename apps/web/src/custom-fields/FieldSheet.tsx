@@ -95,6 +95,7 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
         <FieldSettings field={field} onSetting={save} />
         <SwitchRow label={customFieldSettingLabels.showInTable} description={copy.fields.settingDescriptions.showInTable} value={field.showInTable} onSave={(showInTable) => save({ showInTable })} />
         {cardLine && <SwitchRow label={customFieldSettingLabels.showOnCards} description={copy.fields.settingDescriptions.showOnCards} value={field.showOnCards} onSave={(showOnCards) => save({ showOnCards })} />}
+        {field.kind === "date" && <SwitchRow label={customFieldSettingLabels.showOnCalendar} description={copy.fields.settingDescriptions.showOnCalendar} value={field.showOnCalendar} onSave={(showOnCalendar) => save({ showOnCalendar })} />}
       </RowGroup>
     </DialogViewBody>
   );

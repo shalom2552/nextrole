@@ -65,6 +65,12 @@ describe("a fresh install", () => {
     expect(installed).toEqual(starterFields[type].map(({ key: _key, ...draft }) => ({ ...switchesOff, ...draft })));
   });
 
+  test("a fresh install shows the starter Deadline on the Calendar, and no other starter field", async () => {
+    const onCalendar = (await Promise.all((["organizations", "contacts", "applications"] as const).map(fields))).flat().filter((field) => field.showOnCalendar);
+
+    expect(onCalendar.map((field) => [field.entityType, field.label, field.kind])).toEqual([["applications", copy.starter.fields.deadline, "date"]]);
+  });
+
   test("a fresh database has each built-in list's starter options in order, each with its color", async () => {
     const colors = await request<Option[]>("GET", "/api/option-lists/palette");
     const colorName = new Map(colors.map((color) => [color.id, color.name]));

@@ -1,5 +1,5 @@
 {
-  "id": "a226505b-58ca-4257-af78-f1074fb13d77",
+  "id": "d2a528a6-210d-49c0-809a-81f80232483b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1058,6 +1058,13 @@
         },
         "show_on_cards": {
           "name": "show_on_cards",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "show_on_calendar": {
+          "name": "show_on_calendar",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

@@ -55,7 +55,7 @@ export type CustomFieldSettings<List extends ListChoice = OptionListRef> =
   | { kind: "list"; list: List; several: boolean }
   | { kind: "relation"; target: EntitySlug; several: boolean };
 
-const switchErrors = { showInTable: copy.fields.errors.showInTableOnOff, showOnCards: copy.fields.errors.showOnCardsOnOff } as const;
+const switchErrors = { showInTable: copy.fields.errors.showInTableOnOff, showOnCards: copy.fields.errors.showOnCardsOnOff, showOnCalendar: copy.fields.errors.showOnCalendarOnOff } as const;
 
 export type CustomFieldSwitch = keyof typeof switchErrors;
 
