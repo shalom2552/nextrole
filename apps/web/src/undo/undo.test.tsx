@@ -229,7 +229,7 @@ test("a toast keeps the user's text apart, so a phone can cut a long name and ke
 
   fireEvent.keyDown(window, { key: "z", ctrlKey: true });
 
-  const label = await screen.findByText(new RegExp(`^${copy.changes.undo.undoneToast("Contact “A very long name indeed” deleted").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+  const label = await screen.findByText(copy.changes.undo.undone);
   expect(label.closest("[data-sonner-toast]")?.querySelector("[data-slot=toast-name]")?.textContent).toBe("A very long name indeed");
 });
 
@@ -280,7 +280,7 @@ test("Ctrl+Z in a text box is left to the browser's own undo, and on any other c
 
 test.each([
   ["the api's reason", new ApiError(copy.server.links.noLinkError, 404), copy.server.links.noLinkError],
-  ["check the connection", new ApiError(copy.common.unreachableError, 0), copy.common.checkConnection],
+  ["check the connection", new ApiError(copy.common.unreachableError, 0), copy.common.shortReason.checkConnection],
   ["Try again", new TypeError("x is undefined"), copy.common.tryAgain],
 ])("a failed write's toast says what failed, then why: %s", async (_name, error, why) => {
   render(
@@ -296,7 +296,7 @@ test.each([
 });
 
 test.each([
-  ["a refused undo shows the api's toast alone", 409, copy.changes.undo.nothingToUndoError, copy.changes.undo.nothingToUndoError],
+  ["a refused undo shows the api's toast alone", 409, copy.changes.undo.goneError, copy.changes.undo.goneError],
   ["an undo that got no answer says it couldn't undo, then why", 503, copy.server.busyError, `${copy.app.undo.error} ${copy.server.busyError}`],
   ["a redo that got no answer says it couldn't redo, then why", 503, copy.server.busyError, `${copy.app.undo.redoError} ${copy.server.busyError}`, true],
 ])("%s", async (_name, status, message, toastText, shiftKey = false) => {

@@ -22,5 +22,7 @@ export function usePickerHighlight({ ids, waiting = false, current, none = false
   const found = waiting ? [] : ids;
   const values = [...(none ? [pickerValues.none] : []), ...found, ...(more ? [pickerValues.more] : []), ...(canCreate ? [pickerValues.create] : []), ...(failure ? [pickerValues.retry] : []), ...rest];
   const highlighted = values.includes(active) ? active : current !== undefined && values.includes(current) ? current : (values[0] ?? "");
-  return { highlighted, setActive: (value: string) => setChosen({ value, rowsFor }) };
+  const [held, setHeld] = useState(highlighted);
+  if (!waiting && held !== highlighted) setHeld(highlighted);
+  return { highlighted, held: waiting ? held : highlighted, setActive: (value: string) => setChosen({ value, rowsFor }) };
 }

@@ -22,7 +22,7 @@ export function HitRow({ value, type, record, checked, mixed = true, old = false
   const { title, subtitle } = recordIdentity(type, record);
   const twoLines = subtitle !== null || mixed;
   return (
-    <PickerChoiceItem value={value} checked={checked} disabled={old} touch={touch} className={twoLines ? pickerTwoLines : undefined} lead={<Icon className="size-icon opacity-menu-icon" aria-hidden />} onSelect={onSelect}>
+    <PickerChoiceItem value={value} checked={checked} disabled={old} touch={touch} className={twoLines ? pickerTwoLines : undefined} lead={<Icon className="size-icon opacity-menu-icon" />} onSelect={onSelect}>
       <PickerItemLines name={title} detail={<SubtitleCell subtitle={subtitle} values={record.values} fallback={mixed ? type.labels.title.one : null} />} />
       {isArchived(record) && <ArchivedMark />}
     </PickerChoiceItem>

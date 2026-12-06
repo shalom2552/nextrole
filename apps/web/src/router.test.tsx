@@ -5,7 +5,7 @@ import { copy, defineEntityType } from "@nextrole/shared";
 import { Building2, MessageSquare, Users } from "lucide-react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { entityNavItems, entityPageRoutes } from "./entities/parts";
-import type { NavItem, PageRoute } from "./shell/nav";
+import type { EntityNav, PageRoute } from "./shell/nav";
 import { createAppRouter } from "./router";
 import { answerEmpty } from "./notifications/fake-api";
 
@@ -18,7 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderApp(entityNav: readonly NavItem[] = [], entityPages: readonly PageRoute[] = []) {
+function renderApp(entityNav: EntityNav = { records: [], library: [] }, entityPages: readonly PageRoute[] = []) {
   const router = createAppRouter({
     entityNav,
     entityPages,
@@ -43,16 +43,16 @@ function fixtureType<const Slug extends string>(slug: Slug, singular: string, pl
   });
 }
 
-test("each Workspace entry opens its page", async () => {
+test("each Workspace and Library entry opens its page", async () => {
   renderApp();
 
-  for (const name of [copy.app.nav.calendar, copy.app.nav.pipeline, copy.app.nav.docs, copy.app.nav.stats, copy.app.nav.dashboard]) {
+  for (const name of [copy.app.nav.calendar, copy.app.nav.pipeline, copy.app.nav.docs, copy.app.nav.projects, copy.app.nav.stats, copy.app.nav.dashboard]) {
     fireEvent.click(await screen.findByRole("link", { name }));
     expect(await screen.findByRole("heading", { level: 1, name })).toBeDefined();
   }
 });
 
-test("each entity type in nav gets a Collections entry that opens its page", async () => {
+test("each entity type in nav gets a Records entry that opens its page", async () => {
   const types = [
     fixtureType("organizations", "Organization", "Organizations", true),
     fixtureType("interactions", "Interaction", "Interactions", false),
@@ -63,12 +63,12 @@ test("each entity type in nav gets a Collections entry that opens its page", asy
     interactions: { icon: MessageSquare, shortcut: "i" },
     contacts: { icon: Users, shortcut: "c" },
   };
-  renderApp(entityNavItems(types, parts), entityPageRoutes(types, parts));
+  renderApp({ records: entityNavItems(types, parts), library: [] }, entityPageRoutes(types, parts));
 
-  const collections = await screen.findByRole("group", { name: copy.app.nav.collections });
+  const records = await screen.findByRole("group", { name: copy.app.nav.records });
   expect(screen.queryByRole("link", { name: "Interactions" })).toBeNull();
   for (const name of ["Organizations", "Contacts"]) {
-    fireEvent.click(within(collections).getByRole("link", { name }));
+    fireEvent.click(within(records).getByRole("link", { name }));
     expect(await screen.findByRole("heading", { level: 1, name })).toBeDefined();
   }
 });
@@ -82,7 +82,7 @@ test("a page that fails to render shows an error inside the shell, without the b
   vi.spyOn(console, "warn").mockImplementation(() => {});
   let broken = true;
   const page = () => (broken ? <Broken /> : <h1>Recovered</h1>);
-  renderApp([{ path: "/flaky", label: "Flaky", icon: Users }], [{ path: "/flaky", page }]);
+  renderApp({ records: [{ path: "/flaky", label: "Flaky", icon: Users }], library: [] }, [{ path: "/flaky", page }]);
 
   fireEvent.click(await screen.findByRole("link", { name: "Flaky" }));
 
@@ -101,7 +101,7 @@ test("a page that fails to render shows an error inside the shell, without the b
 test("when the shell itself fails, the app shows an error with a retry button instead of a blank page", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  renderApp([{ path: "/broken", label: "Broken", icon: Broken as unknown as typeof Users }]);
+  renderApp({ records: [{ path: "/broken", label: "Broken", icon: Broken as unknown as typeof Users }], library: [] });
 
   const alert = await screen.findByRole("alert");
   expect(within(alert).getByRole("button", { name: copy.common.retry })).toBeDefined();

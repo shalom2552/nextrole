@@ -19,6 +19,6 @@ export function readDate(at: string, today: string, { near = copy.common.when, t
   const words = ago === 0 ? near.today : ago === 1 ? near.yesterday : ago === -1 ? near.tomorrow : null;
   const date =
     words ??
-    formatLocal(localDate(day), ago > 1 && ago < 7 ? { weekday: "long" } : { month: "short", day: "numeric", ...(day.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" }) });
+    formatLocal(localDate(day), ago < -1 && ago > -7 ? { weekday: "long" } : { month: "short", day: "numeric", ...(day.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" }) });
   return time ? `${date}, ${formatTime(at)}` : date;
 }

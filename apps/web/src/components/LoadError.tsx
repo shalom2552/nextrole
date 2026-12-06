@@ -1,25 +1,26 @@
 import { copy } from "@nextrole/shared";
 import { TriangleAlertIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { errorMessage } from "../api/client";
+import { errorReason } from "../api/client";
 import { type LoadingQuery, loadFailure } from "../api/query-client";
-import { EmptyState } from "./EmptyState";
+import { CardState, EmptyState, InCard } from "./EmptyState";
 
 interface LoadedProps<T> {
   query: LoadingQuery<T>;
   title: string;
   loading: ReactNode;
   inline?: boolean;
+  reasonOnly?: boolean;
   className?: string;
   children: (data: T) => ReactNode;
 }
 
-export function Loaded<T>({ query, title, loading, inline, className, children }: LoadedProps<T>) {
+export function Loaded<T>({ query, title, loading, inline, reasonOnly, className, children }: LoadedProps<T>) {
   const failure = loadFailure(query);
-  if (failure) return <LoadError title={title} error={failure} onRetry={() => void query.refetch()} inline={inline} className={className} />;
+  if (failure) return <LoadError title={title} error={failure} onRetry={() => void query.refetch()} inline={inline} reasonOnly={reasonOnly} className={className} />;
   return query.data === undefined ? loading : children(query.data);
 }
 
@@ -34,28 +35,40 @@ interface LoadErrorProps {
   error: unknown;
   onRetry: () => void;
   inline?: boolean;
+  reasonOnly?: boolean;
   fallback?: string;
   className?: string;
 }
 
-export function LoadError({ title, error, onRetry, inline = false, fallback = copy.common.unexpectedError, className }: LoadErrorProps) {
+export function LoadError({ title, error, onRetry, inline = false, reasonOnly = false, fallback = copy.common.shortReason.wentWrong, className }: LoadErrorProps) {
+  const reason = errorReason(error);
+  const inCard = useContext(InCard);
+  const retry = (
+    <Button variant="outline" onClick={onRetry}>
+      {copy.common.retry}
+    </Button>
+  );
   if (inline) {
     return (
       <div role="alert" className={cn("flex min-w-0 items-center gap-buttons", className)}>
-        <p className="min-w-0 flex-1 text-body text-destructive">{errorMessage(error, title)}</p>
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          {copy.common.retry}
-        </Button>
+        <p className="flex min-w-0 flex-1 text-body">
+          <span className={reasonOnly ? "sr-only" : "min-w-0 truncate text-row-title"}>{title}</span>
+          <span className={reasonOnly ? "min-w-0 truncate text-faint" : "sr-only"}>{reason ?? fallback}</span>
+        </p>
+        {retry}
       </div>
     );
   }
+  if (inCard) {
+    return (
+      <CardState role="alert" title={title} description={reason ?? fallback}>
+        {retry}
+      </CardState>
+    );
+  }
   return (
-    <div role="alert" className={className}>
-      <EmptyState icon={TriangleAlertIcon} title={title} description={errorMessage(error, fallback)}>
-        <Button variant="outline" onClick={onRetry}>
-          {copy.common.retry}
-        </Button>
-      </EmptyState>
-    </div>
+    <EmptyState role="alert" className={className} icon={TriangleAlertIcon} title={title} description={reason ?? fallback}>
+      {retry}
+    </EmptyState>
   );
 }

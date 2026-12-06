@@ -1,5 +1,5 @@
 import { common, type OptionUserCounts as Users, optionHolders, optionUsersParts } from "./common.js";
-import { article, capitalized, count, list, quote } from "./format.js";
+import { article, capitalized, count, formatOverdue, list, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const usedOnce = (users: Users) => optionHolders(users) === 1;
@@ -173,7 +173,7 @@ export const optionLists = {
       title: "Waiting States",
       why: `Who acts next on ${article(terms.application.sentence.one)} ${terms.application.sentence.one} or ${terms.contact.sentence.one}, from its ${list([terms.interaction.sentence.many, terms.followUp.sentence.one, `latest ${terms.stage.sentence.one} change`], "and")}.`,
       followUpDue: `${terms.followUp.title.one} Due`,
-      followUpOverdue: (days: string) => `${terms.followUp.title.one} ${days} Overdue`,
+      followUpOverdue: (days: number) => `${terms.followUp.title.one} ${formatOverdue(days)}`,
       waitingOnMe: terms.waitingOnMe.title,
       quiet: terms.quiet.title,
       waitingOnThem: terms.waitingOnThem.title,

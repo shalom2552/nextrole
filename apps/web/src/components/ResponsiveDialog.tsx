@@ -1,12 +1,14 @@
 import { copy } from "@nextrole/shared";
 import { ArrowLeftIcon, XIcon } from "lucide-react";
 import { createPortal, flushSync } from "react-dom";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { focusLost } from "@/lib/focus-lost";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
+import { useExit } from "../hooks/use-exit";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { useBackCloses } from "./history-layers";
 import { IconButton } from "./IconButton";
@@ -94,6 +96,7 @@ interface ResponsiveDialogProps {
   heading?: ReactNode;
   side?: boolean;
   wide?: boolean;
+  tall?: boolean;
   routed?: boolean;
   autoFocus?: boolean;
   titleIcon?: ReactNode;
@@ -109,7 +112,6 @@ interface ResponsiveDialogProps {
 interface StackedView extends DialogViewContent {
   id: number;
   opener: HTMLElement[];
-  held?: number | undefined;
 }
 
 type Leaving = "back" | "out";
@@ -124,6 +126,7 @@ export function ResponsiveDialog({
   heading,
   side = false,
   wide = false,
+  tall = false,
   routed = false,
   autoFocus = true,
   titleIcon,
@@ -147,25 +150,25 @@ export function ResponsiveDialog({
   const nextId = useRef(rootId + 1);
   const [wasOpen, setWasOpen] = useState(open);
   const focus = useReturnFocus(open);
-  const contentNode = useRef<HTMLElement | null>(null);
+  const exit = useExit(open || null);
+  const contentNode = exit.node;
+  const exitRef = exit.props.ref;
   const [surface, setSurface] = useState<HTMLElement | null>(null);
   const contentRef = useCallback(
     (node: HTMLElement | null) => {
-      contentNode.current = node;
+      exitRef(node);
       setSurface(node);
       focus.ref(node);
     },
-    [focus.ref],
+    [exitRef, focus.ref],
   );
-  const turn = useHeldSheetHeight(open && mobile && !dock ? surface : null);
+  const sheet = open && mobile && !dock ? surface : null;
+  const turn = useHeldSheetHeight(sheet);
   const onCloseAutoFocus = (event: Event) => {
     event.preventDefault();
     focus.restore(backToField);
     afterClose?.();
   };
-
-  const [docked, setDocked] = useState(open);
-  if (open && !docked) setDocked(true);
 
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -199,8 +202,7 @@ export function ResponsiveDialog({
         const id = nextId.current;
         nextId.current += 1;
         const opener = pressedOpener();
-        const held = view.step ? contentNode.current?.getBoundingClientRect().height : undefined;
-        const add = () => setPushed((current) => [...current, { ...view, id, opener, held }]);
+        const add = () => setPushed((current) => [...current, { ...view, id, opener }]);
         if (view.step) add();
         else turn(add);
       },
@@ -262,19 +264,25 @@ export function ResponsiveDialog({
     };
   }, [area, viewAction]);
 
-  useEffect(() => {
-    if (!open && docked && !contentNode.current?.getAnimations?.().length) setDocked(false);
-  }, [open, docked]);
+  useLayoutEffect(() => {
+    if (!sheet) return;
+    sheet.dataset.entering = "";
+    const timer = window.setTimeout(() => delete sheet.dataset.entering, Number.parseFloat(getComputedStyle(sheet).getPropertyValue("--duration-sheet")) || 0);
+    return () => {
+      window.clearTimeout(timer);
+      delete sheet.dataset.entering;
+    };
+  }, [sheet]);
 
   const restoreFocus = focus.restore;
   useEffect(() => {
     const active = document.activeElement;
-    if (!open && dock && (active === document.body || contentNode.current?.contains(active))) restoreFocus();
-  }, [open, dock, restoreFocus]);
+    if (!open && dock && (focusLost(active) || contentNode.current?.contains(active))) restoreFocus();
+  }, [open, dock, restoreFocus, contentNode]);
 
   const back = pushed.length > 0 ? () => request("back") : onBack;
   const header = (
-    <div className="flex min-w-0 flex-1 items-center gap-buttons">
+    <div className="flex min-h-control min-w-0 flex-1 items-center gap-buttons">
       {back && (
         <TooltipProvider>
           <IconButton
@@ -289,7 +297,7 @@ export function ResponsiveDialog({
           />
         </TooltipProvider>
       )}
-      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : cn("min-w-0 text-dialog-title", onBack || headEnd ? "truncate" : "wrap-break-word")}>
+      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : cn("min-w-0 text-start text-dialog-title", (onBack || headEnd) && !(mobile && !dock) ? "truncate" : "wrap-break-word")}>
         {top.title}
       </ViewTitle>
       {top.heading}
@@ -302,7 +310,7 @@ export function ResponsiveDialog({
   const described = (row: ReactNode) =>
     top.description ? (
       <>
-        <div className="flex h-dialog-head shrink-0 items-center justify-between gap-buttons">{row}</div>
+        <div className="flex min-h-dialog-head shrink-0 items-center justify-between gap-buttons">{row}</div>
         <SectionDescription id={descriptionId} className="-mt-card-hint text-start">
           {top.description}
         </SectionDescription>
@@ -339,19 +347,15 @@ export function ResponsiveDialog({
   return (
     <>
       {dock ? (
-        docked &&
+        exit.value &&
         createPortal(
           <section
+            {...exit.props}
             ref={contentRef}
             data-slot="side-panel"
-            data-state={open ? "open" : "closed"}
-            inert={!open}
             aria-labelledby={titleId}
             aria-describedby={describedBy}
-            className="flex min-h-0 flex-1 flex-col"
-            onAnimationEnd={(event) => {
-              if (!open && event.target === event.currentTarget) setDocked(false);
-            }}
+            className="flex min-h-0 w-side-panel flex-1 flex-col"
           >
             {top.description ? (
               <div className="flex shrink-0 flex-col border-b px-dialog-x pb-dialog-y">
@@ -374,8 +378,8 @@ export function ResponsiveDialog({
         )
       ) : mobile ? (
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false} autoFocus={focusFirstOnPhone}>
-          <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={escapeKeyDown} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus ? undefined : focusDialog} onCloseAutoFocus={onCloseAutoFocus}>
-            <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-start" : "h-dialog-head shrink-0 justify-center border-b px-dialog-x py-0 text-start"}>
+          <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={escapeKeyDown} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus && focusFirstOnPhone ? undefined : focusDialog} onCloseAutoFocus={onCloseAutoFocus}>
+            <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-start" : "min-h-dialog-head shrink-0 justify-center border-b px-dialog-x py-dialog-foot-y text-start"}>
               {described(header)}
             </DrawerHeader>
             {content}
@@ -386,8 +390,7 @@ export function ResponsiveDialog({
           <DialogContent
             ref={contentRef}
             aria-describedby={describedBy}
-            className={cn("flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0", wide ? "sm:max-w-dialog-wide" : "sm:max-w-dialog")}
-            style={top.held === undefined ? undefined : { height: top.held }}
+            className={cn("flex max-h-dialog-height flex-col gap-0 overflow-hidden p-0", wide ? "sm:max-w-dialog-wide" : "sm:max-w-dialog", tall && "h-dialog-tall")}
             onEscapeKeyDown={escapeKeyDown}
             onInteractOutside={keepForToast}
             onOpenAutoFocus={autoFocus ? undefined : focusDialog}

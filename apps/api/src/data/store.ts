@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import { writeStarters } from "../custom-fields/starter-fields.js";
 import { installedStarterFields } from "../custom-fields/table.js";
+import { dashboard } from "../dashboard/table.js";
 import { pgErrorCode, pgErrors } from "../db/errors.js";
 import type { LockRank } from "../db/lock-order.js";
 import { foreignKeyRanks, insertCarried } from "../db/rows.js";
@@ -137,7 +138,11 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
       if (!Array.isArray(rows)) throw new Refusal(400, errors.rowsError(name));
       if (!rows.every((row) => isRecord(row) && isUuid(row.id))) throw new Refusal(400, errors.rowIdError(name));
     }
-    return body.tables as TableRows;
+    const tables = body.tables as TableRows;
+    const dashboardName = nameOf(dashboard);
+    const dashboardRows = tables[dashboardName];
+    if (!dashboardRows) return tables;
+    return { ...tables, [dashboardName]: dashboardRows.filter((row) => row.layout !== undefined) };
   }
 
   return {

@@ -51,8 +51,8 @@ test("undo latest steps back through changes, then reports nothing to undo", asy
   expect(await getSettings()).toEqual(defaults);
 
   const none = await undo();
-  expect(none.statusCode).toBe(404);
-  expect(none.json()).toEqual({ message: copy.changes.undo.nothingToUndoError });
+  expect(none.statusCode).toBe(200);
+  expect(none.json()).toEqual({ nothing: copy.changes.undo.nothingToUndoError });
 });
 
 test("redo latest brings an undone change back, then reports nothing to redo", async () => {
@@ -68,8 +68,8 @@ test("redo latest brings an undone change back, then reports nothing to redo", a
   expect(await getSettings()).toEqual({ ...defaults, accentColor: "green" });
 
   const none = await redo();
-  expect(none.statusCode).toBe(404);
-  expect(none.json()).toEqual({ message: copy.changes.undo.nothingToRedoError });
+  expect(none.statusCode).toBe(200);
+  expect(none.json()).toEqual({ nothing: copy.changes.undo.nothingToRedoError });
   await testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest" });
   await testApp.app.inject({ method: "POST", url: "/api/changes/undo-latest" });
 });

@@ -70,7 +70,7 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
       onMouseDown={(event) => event.preventDefault()}
       className="h-auto w-relation-picker rounded-menu! p-menu-pad text-body shadow-md"
     >
-      {failure && <PickerError error={failure} fallback={copy.common.components.relationPicker.searchError} />}
+      {failure && <PickerError error={failure} title={copy.common.components.relationPicker.searchError} />}
       <CommandList className="max-h-picker-list scroll-py-0">
         {hits.map((hit) => (
           <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} old={!found.current} touch={touch} onSelect={() => pick(hit)} />

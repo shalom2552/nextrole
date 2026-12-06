@@ -1,13 +1,12 @@
-import { copy, type NoteChoice, noteType, type RichTextDoc } from "@nextrole/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { copy, type NoteChoice, notePreviewOf, noteType } from "@nextrole/shared";
+import { useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { CommandGroup } from "@/components/ui/command";
 import { canAdd, pickerValues, usePickerHighlight } from "../components/picker/picker-highlight";
 import { cn } from "@/lib/utils";
 import { loadFailure } from "../api/query-client";
 import { inputName } from "../components/native-input";
-import { PickerChoiceItem, PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerItemName, PickerList, PickerLoading, PickerRetry, pickerNote, pickerTwoLines } from "../components/picker/PickerMenu";
-import { RichTextView } from "../components/rich-text/RichTextView";
-import { useDebounced } from "../hooks/use-debounced";
+import { PickerChoiceItem, PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerItemLines, PickerList, PickerLoading, PickerRetry, pickerGroup, pickerNote, pickerTwoLines } from "../components/picker/PickerMenu";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import { recordQuery, useCreateEntity } from "../entities/api";
 import { useMinuteClock } from "../hooks/use-minute-clock";
@@ -15,10 +14,12 @@ import { useToday } from "../hooks/use-today";
 import { showErrorToast } from "../undo/undo";
 import { useNoteChoices } from "./api";
 import { ColorDot } from "../option-lists/OptionBadge";
-import { whenLine } from "./note-cards";
+import { splitNotes, whenLine } from "./note-cards";
 import { usePaletteHex } from "../option-lists/colors";
-import { editedText } from "./EditedLine";
 import { WhenText } from "./WhenText";
+import { EditedLine } from "./EditedLine";
+import { RichTextView } from "../components/rich-text/RichTextView";
+import { richTextSize } from "../components/rich-text/RichTextFrame";
 
 const words = copy.dashboard.kinds.stickyNote;
 const relationWords = copy.common.components.relationPicker;
@@ -34,15 +35,17 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
   const found = useNoteChoices(search);
   const create = useCreateEntity(noteType);
   const notes = found.data?.notes ?? [];
+  const groups = useMemo(() => groupChoices(notes), [notes]);
+  const ordered = groups.flatMap((group) => group.notes);
   const typed = search.trim();
   const canCreate = found.current && canAdd(
     typed,
     notes.map((note) => note.title),
   );
   const failure = loadFailure(found);
-  const { highlighted, setActive } = usePickerHighlight({ ids: notes.map((note) => note.id), waiting: !found.current, current: value ?? undefined, canCreate, failure: failure !== null });
-  const highlightedNote = notes.find((note) => note.id === highlighted);
-  const shown = highlightedNote ?? (highlighted === pickerValues.create ? { title: typed, preview: "" } : undefined);
+  const { highlighted, held: previewed, setActive } = usePickerHighlight({ ids: ordered.map((note) => note.id), waiting: !found.current, current: value ?? undefined, canCreate, failure: failure !== null });
+  const highlightedNote = notes.find((note) => note.id === previewed);
+  const shown = highlightedNote ?? (previewed === pickerValues.create ? { title: typed } : undefined);
   const more = found.data !== undefined && found.data.total > notes.length;
   const queryClient = useQueryClient();
   const tintOf = usePaletteHex();
@@ -63,18 +66,22 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col md:h-note-picker">
-      <PickerCommand shouldFilter={false} value={highlighted} onValueChange={setActive} className="flex min-h-0 flex-1 flex-col gap-picker-x">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PickerCommand shouldFilter={false} value={highlighted} onValueChange={setActive} className="flex min-h-0 flex-1 flex-col">
         <PickerSearch value={search} onValueChange={setSearch} name={inputName("note-picker", "search")} label={words.search} placeholder={relationWords.searchOrCreate} />
-        {failure && <PickerError error={failure} fallback={words.choicesError} />}
+        {failure && <PickerError error={failure} title={words.choicesError} />}
         <div className="flex min-h-0 flex-1 md:gap-dialog-x">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col md:max-w-note-picker-rows">
             <PickerList label={words.choose} touch={touch}>
-              {found.current && !canCreate && <PickerEmpty>{typed === "" ? words.noNotes : copy.common.noMatches}</PickerEmpty>}
+              {found.current && <PickerEmpty>{typed === "" ? words.noNotes : copy.common.noMatches}</PickerEmpty>}
               {!found.current && !failure && <PickerLoading label={copy.common.loading} />}
               {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
-              {notes.map((note) => (
-                <NoteRow key={note.id} note={note} hex={tintOf(note.color)} checked={note.id === value} old={!found.current} touch={touch} onSelect={() => void pick(note.id)} />
+              {groups.map((group) => (
+                <CommandGroup key={group.key} heading={copy.records.notes.segments[group.key]} className={pickerGroup}>
+                  {group.notes.map((note) => (
+                    <NoteRow key={note.id} note={note} hex={tintOf(note.color)} checked={value ? note.id === value : undefined} old={!found.current} touch={touch} onSelect={() => void pick(note.id)} />
+                  ))}
+                </CommandGroup>
               ))}
               {canCreate && <PickerCreateItem label={relationWords.create(noteType.labels.title.one, typed)} touch={touch} disabled={create.isPending} onSelect={() => void makeNote()} />}
               {more && found.data && <p className={pickerNote}>{words.more(notes.length, found.data.total)}</p>}
@@ -87,10 +94,23 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
   );
 }
 
+type ChoiceGroup = { key: "notes" | "reminders"; notes: NoteChoice[] };
+
+const valuesOf = (note: Partial<NoteChoice>) => ({ reminder: note.reminder, state: note.state });
+
+function groupChoices(notes: readonly NoteChoice[]): ChoiceGroup[] {
+  const split = splitNotes(notes, (note) => ({ id: note.id, title: note.title, values: valuesOf(note) }));
+  const groups: ChoiceGroup[] = [
+    { key: "notes", notes: split.notes },
+    { key: "reminders", notes: split.reminders },
+  ];
+  return groups.filter((group) => group.notes.length > 0);
+}
+
 interface NoteRowProps {
   note: NoteChoice;
   hex: string | undefined;
-  checked: boolean;
+  checked: boolean | undefined;
   old: boolean;
   touch: boolean;
   onSelect: () => void;
@@ -99,54 +119,46 @@ interface NoteRowProps {
 function NoteRow({ note, hex, checked, old, touch, onSelect }: NoteRowProps) {
   const today = useToday();
   const now = useMinuteClock();
-  const line = note.preview ? null : whenOf(note, today, now);
-  const second = note.preview !== "" || line !== null;
+  const line = whenOf(note, today, now);
   return (
-    <PickerChoiceItem value={note.id} checked={checked} disabled={old} touch={touch} className={cn("items-start", second && pickerTwoLines)} onSelect={onSelect}>
-      <span className="flex min-w-0 flex-1 flex-col self-center">
-        <span className="flex min-w-0 items-center gap-option-dot-gap">
-          {hex && <ColorDot hex={hex} className="size-option-dot" />}
-          <PickerItemName name={note.title} />
-        </span>
-        {note.preview && <span className="line-clamp-2 text-caption wrap-break-word whitespace-pre-line text-muted-foreground normal-nums">{note.preview}</span>}
-        {line && <WhenText line={line} />}
-      </span>
+    <PickerChoiceItem
+      value={note.id}
+      checked={checked}
+      disabled={old}
+      touch={touch}
+      className={pickerTwoLines}
+      lead={hex ? <ColorDot hex={hex} className="size-option-dot" /> : null}
+      onSelect={onSelect}
+    >
+      <PickerItemLines
+        stacked
+        name={note.title}
+        detail={line ? <WhenText line={line} /> : notePreviewOf(note.body) || <span className="text-faint">{words.noText}</span>}
+      />
     </PickerChoiceItem>
   );
 }
 
 const whenOf = (note: Partial<NoteChoice>, today: string, now: Date) =>
-  note.reminder ? whenLine({ reminder: note.reminder, state: note.state }, today, now) : null;
+  note.reminder ? whenLine(valuesOf(note), today, now) : null;
 
-const previewPauseMs = 200;
-
-function NotePreview({ note, hex }: { note: (Pick<NoteChoice, "title" | "preview"> & Partial<NoteChoice>) | undefined; hex: string | undefined }) {
+function NotePreview({ note, hex }: { note: (Pick<NoteChoice, "title"> & Partial<NoteChoice>) | undefined; hex: string | undefined }) {
   const today = useToday();
   const now = useMinuteClock();
-  const settled = useDebounced(note?.id ?? null, previewPauseMs);
-  const read = useQuery({ ...recordQuery(noteType, settled ?? ""), enabled: settled !== null && settled === note?.id, staleTime: Number.POSITIVE_INFINITY });
-  const record = read.data && read.data.id === note?.id ? read.data : undefined;
   const line = note ? whenOf(note, today, now) : null;
-  const body = record ? ((record.values.body as RichTextDoc | null) ?? null) : undefined;
   return (
-    <div aria-hidden data-slot="note-picker-preview" className="flex min-h-0 min-w-0 flex-1 flex-col gap-rows overflow-hidden rounded-card bg-surface-2 p-card">
+    <div aria-hidden inert data-slot="note-picker-preview" className="mt-picker-x flex min-h-0 min-w-0 flex-1 flex-col gap-rows overflow-hidden rounded-card bg-surface-2 p-card">
       {note && (
         <>
-          <p className="line-clamp-2 text-section-title wrap-break-word">
+          <p dir="auto" className="line-clamp-2 text-section-title wrap-break-word">
             {hex && <ColorDot hex={hex} className="me-option-dot-gap size-option-dot align-middle" />}
             {note.title}
           </p>
           {line && <WhenText line={line} />}
-          <div className="min-h-0 flex-1 overflow-hidden wrap-break-word text-body">
-            {body === undefined ? (
-              <p className={cn("whitespace-pre-line normal-nums", note.preview ? "text-muted-foreground" : "text-faint")}>{note.preview || words.noText}</p>
-            ) : body === null ? (
-              <p className="text-faint">{words.noText}</p>
-            ) : (
-              <RichTextView value={body} />
-            )}
+          <div data-more="end" className="min-h-0 flex-1 overflow-hidden edge-fade-y">
+            {note.body ? <RichTextView value={note.body} className={richTextSize} /> : <p className={cn("text-faint", richTextSize)}>{words.noText}</p>}
           </div>
-          <p className="min-h-lh text-caption text-faint">{record && editedText(record, today)}</p>
+          {note.createdAt && note.updatedAt && <EditedLine record={{ createdAt: note.createdAt, updatedAt: note.updatedAt }} />}
         </>
       )}
     </div>

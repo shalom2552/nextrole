@@ -93,14 +93,9 @@ export const records = {
   archive: {
     title: common.archive,
     sectionsLabel: `${common.archive} Sections`,
-    finished: `Finished ${application.title.many}`,
-    archiveAll: (n: number) => `${common.archive} ${n} Finished`,
-    archiveRow: (name: string) => `${common.archive} ${quote(name)}`,
     restoreRow: (name: string) => `${common.restore} ${quote(name)}`,
     none: (things: Noun) => `No Archived ${things.title.many}`,
     noneBody: (things: Noun) => `Archive ${things.sentence.many} from their page or by selecting rows in a list.`,
-    noFinished: `No Finished ${application.title.many}`,
-    noFinishedBody: `${capitalized(application.sentence.many)} show here once their ${stage.sentence.one} is won or lost.`,
   },
 
   applications: {
@@ -158,6 +153,7 @@ export const records = {
     doneMark: optionLists.fixed.reminderStates.done,
     groups: { pinned, others: "Others", overdue: "Overdue", today: "Today", upcoming, done: optionLists.fixed.reminderStates.done },
     markDone: {
+      button: "Done",
       tooltip: "Mark as Done",
       label: (title: string) => `Mark ${title} as Done`,
       error: `Couldn’t mark the ${terms.reminder.sentence.one} as done.`,
@@ -194,6 +190,7 @@ export const records = {
   applied: {
     none: `Not ${terms.applied.title} Yet`,
     openHint: `Fills in at a later ${stage.sentence.one}.`,
+    loadError: common.loadError("Date"),
     afterError: (label: string, stageName: string) => `${label} must be after ${quote(stageName)}.`,
     beforeError: (label: string, stageName: string) => `${label} must be before ${quote(stageName)}.`,
   },

@@ -16,9 +16,13 @@ const pushTooltip = "Push to a Later Day";
 
 const quietThreads = `${quiet.title} ${thread.title.many}`;
 
+const waitingThreads = `${thread.title.many} ${terms.waitingOnMe.title}`;
+
 const stickyNote = "Sticky Note";
 
 const show = "Show";
+
+const countWords: Readonly<Record<number, string>> = { 1: "one", 2: "two", 3: "three" };
 
 const needYou = { one: "needs you", many: "need you" };
 
@@ -28,14 +32,18 @@ const later = {
   error: `Couldn’t set the ${followUp.sentence.one}.`,
 };
 
-const since = (days: number) => (days === 0 ? common.when.today : formatDays(days));
+const since = (state: string) => (days: number) => (days === 0 ? common.when.today : `${formatDays(days)} ${state}`);
 
 const gone = `This ${widget.sentence.one} doesn’t exist.`;
 
-const shows = (shown: Noun) => ({
+const opens = {
   open: (title: string) => `${common.open} ${title}`,
   openIn: (where: string) => `${common.open} in ${where}`,
-  gone: { title: `${shown.title.one} Not Found`, description: `This ${shown.sentence.one} doesn’t exist. Choose another one to show here.` },
+};
+
+const shows = (shown: Noun) => ({
+  ...opens,
+  gone: { title: records.page.notFound(shown), description: `This ${shown.sentence.one} doesn’t exist. Choose another one to show here.` },
 });
 
 const full = (max: number) => `The ${place.sentence} holds at most ${max} ${widget.sentence.many}.`;
@@ -64,9 +72,9 @@ export const dashboard = {
       description: `${capitalized(note.sentence.many)} with a date, most overdue first, then the ones ahead.`,
       shown: (n: number) => count(n, reminder.title),
       empty: records.notes.empty.reminders,
+      add: `New ${reminder.title.one}`,
       loadError: common.loadError(reminder.title.many),
-      open: (title: string) => `${common.open} ${title}`,
-      openIn: (where: string) => `${common.open} in ${where}`,
+      ...opens,
       done: { tooltip: markDone.tooltip, label: (title: string) => `Mark ${reminder.title.one} ${title} as Done`, error: markDone.error },
       push: {
         tooltip: pushTooltip,
@@ -80,9 +88,9 @@ export const dashboard = {
       title: terms.waitingOnMe.title,
       description: `${capitalized(thread.sentence.many)} where they wrote last, oldest reply first.`,
       shown: (n: number) => count(n, thread.title),
-      since,
-      empty: { title: `No ${thread.title.many} ${terms.waitingOnMe.title}`, description: `${capitalized(thread.sentence.many)} waiting on your reply show here.` },
-      loadError: common.loadError(thread.title.many),
+      since: since(terms.waiting.sentence),
+      empty: { title: `No ${waitingThreads}`, description: `${capitalized(thread.sentence.many)} waiting on your reply show here.` },
+      loadError: common.loadError(waitingThreads),
       log: { tooltip: "Log Reply", label: (name: string) => `Log Reply to ${name}` },
       later,
     },
@@ -90,9 +98,9 @@ export const dashboard = {
       title: quietThreads,
       description: `${capitalized(thread.sentence.many)} ${terms.waitingOnThem.sentence} past ${app.settings.quietDays.label}, longest ${quiet.sentence} first.`,
       shown: (n: number) => count(n, thread.title),
-      since,
+      since: since(quiet.sentence),
       empty: { title: `No ${quietThreads}`, description: `${capitalized(thread.sentence.many)} that go ${quiet.sentence} show here.` },
-      loadError: common.loadError(thread.title.many),
+      loadError: common.loadError(quietThreads),
       log: { tooltip: "Log Nudge", label: (name: string) => `Log Nudge to ${name}` },
       later,
     },
@@ -104,6 +112,7 @@ export const dashboard = {
         [stage, count(applications, application.sentence), ...(needing > 0 ? [count(needing, needYou)] : [])].join(", "),
       empty: { title: lists.empty.none(application.title.many), description: lists.empty.noneBody(application.title.many) },
       loadError: common.loadError(application.title.many),
+      ...opens,
     },
     recentInteractions: {
       title: `Recent ${interaction.title.many}`,
@@ -111,6 +120,7 @@ export const dashboard = {
       shown: (n: number) => count(n, interaction.title),
       empty: { title: lists.empty.none(interaction.title.many), description: `${capitalized(interaction.sentence.many)} you log show here.` },
       loadError: common.loadError(interaction.title.many),
+      ...opens,
     },
     stickyNote: {
       title: stickyNote,
@@ -121,6 +131,7 @@ export const dashboard = {
       noNotes: `No ${note.sentence.many} yet. Type a title to add one.`,
       more: (shown: number, total: number) => `${app.notifications.more(shown, total)} Search to find others.`,
       noText: "No text",
+      noNote: { title: `No ${note.title.one} Chosen`, description: `Choose a ${note.sentence.one} to read and edit here.` },
       ...shows(note),
       loadError: common.loadError(note.title.one),
       choicesError: common.loadError(note.title.many),
@@ -143,7 +154,7 @@ export const dashboard = {
       saveOne: (types: string) => `Save a ${view.title.one} in ${types}`,
       ...shows(view),
       noView: { title: `No ${view.title.one} Chosen`, description: `Choose a saved ${view.sentence.one} to show its rows here.` },
-      noMatches: (types: string, name: string) => ({ title: common.noMatchesTitle, description: `No ${types} match ${quote(name)} right now.` }),
+      noMatches: (types: string, name: string) => ({ title: lists.empty.noMatches, description: `No ${types} match ${quote(name)} right now.` }),
       columnMore: (n: number) => `${n} more`,
       previousColumn: "Previous Column",
       nextColumn: "Next Column",
@@ -174,48 +185,76 @@ export const dashboard = {
 
   more: (shown: number, total: number) => `Showing ${shown} of ${total}.`,
 
+  band: {
+    label: "Today",
+    greeting: (part: string, name: string | undefined) => (name ? `Good ${part}, ${name}` : `Good ${part}`),
+    due: (n: string) => `${n} due`,
+    noCount: "–",
+    waiting: (n: number) => `${n} waiting on you`,
+    nothingDue: "Nothing due",
+    numbers: { due: "Due", waitingOnMe: terms.waitingOnMe.title, active: `Active ${application.title.many}`, quiet: quietThreads },
+  },
+
   empty: { title: `No ${widget.title.many}`, description: `${capitalized(widget.sentence.many)} you add show here.` },
 
   loadError: common.loadError(place.title),
 
-  sizes: { 1: "One Column", 2: "Two Columns", 3: "Full Width" },
-
   edit: {
     editDashboard: `Edit ${place.title}`,
-    addWidget: `Add ${widget.title.one}`,
     done: "Done",
-    sizeLetters: { 1: "S", 2: "M", 3: "L" },
-    moveEarlier: "Move Earlier",
-    moveLater: "Move Later",
-    moveUp: "Move Up",
-    moveDown: "Move Down",
-    remove: `Remove ${widget.title.one}`,
+    addWidget: `Add ${widget.title.one}`,
+    reset: "Reset",
+    discard: "Discard Changes",
+    save: "Save Changes",
+    discarded: "Changes discarded",
+    resetDone: "Layout reset",
+    width: "Width",
+    widths: { 1: "One Column", 2: "Two Columns", 3: "Three Columns" },
+    remove: "Remove",
     named: {
       width: (title: string) => `${title} Width`,
-      moveEarlier: (title: string) => `Move ${title} Earlier`,
-      moveLater: (title: string) => `Move ${title} Later`,
-      moveUp: (title: string) => `Move ${title} Up`,
-      moveDown: (title: string) => `Move ${title} Down`,
       remove: (title: string) => `Remove ${title}`,
+      move: (title: string) => `Move ${title}`,
     },
-    layout: `${place.title} Layout`,
-    twoColumns: "Three-column layouts show as two even columns at this width.",
-    resetLayout: "Reset Layout",
-    resetUnavailable: "Already the default layout.",
+    moving: {
+      where: (place: number, count: number, zone: string | null, column: number | null) =>
+        `at place ${place} of ${count}${zone === null ? "" : ` in ${zone}`}${column === null ? "" : `, column ${column}`}`,
+      lifted: (title: string, where?: string) => `${title} picked up${where === undefined ? "" : ` ${where}`}.`,
+      keys: "Arrow keys move it, Space or Enter drops it, and Escape puts it back.",
+      moved: (where: string) => `Now ${where}.`,
+      dropped: (title: string, where: string) => `${title} dropped ${where}.`,
+      putBack: (title: string) => `${title} put back.`,
+      outside: "Off the board. Dropping here puts it back.",
+      top: (zone: string | null, column: number | null) => `Already at the top${zone === null ? "" : ` of ${zone}`}${column === null ? "" : `, column ${column}`}.`,
+      bottom: (zone: string | null, column: number | null) => `Already at the bottom${zone === null ? "" : ` of ${zone}`}${column === null ? "" : `, column ${column}`}.`,
+      left: "No column to the left.",
+      right: "No column to the right.",
+    },
+    options: `${place.title} Options`,
+    zones: { left: "Left Column", main: "Main", right: "Right Column" },
+    layout: {
+      title: "Layout",
+      sides: { label: "Side Columns", none: "None", left: "Left", right: "Right", both: "Both" },
+      columns: { label: "Main Columns", 1: "One", 2: "Two", 3: "Three" },
+      heights: { label: `${widget.title.one} Heights`, even: "Even Rows", masonry: "Masonry", stacks: "Stacks" },
+    },
+    band: {
+      title: "Top Band",
+      show: { label: "Show", hidden: "Hidden", greeting: "Greeting", numbers: "Numbers", buttons: "Buttons" },
+      look: { label: "Look", card: "Framed", page: "On Page" },
+      buttons: { label: "Button Count", 1: "One", 2: "Two", 3: "Three" },
+    },
+    narrow: (picked: number, shown: number, folded: boolean) => {
+      const columns = `${capitalized(countWords[picked] ?? String(picked))} columns show as ${countWords[shown] ?? shown}`;
+      if (!folded) return `${columns} at this width.`;
+      if (picked === shown) return "The Right Column shows in Main at this width.";
+      return `At this width the Right Column shows in Main, and ${columns.toLowerCase()}.`;
+    },
   },
 
   gallery: {
-    description: `New ${widget.sentence.many} go at the end of the ${place.sentence}.`,
     onDashboard: `On ${place.title}`,
     full: (max: number) => `${full(max)} Remove one to add another.`,
-  },
-
-  presets: {
-    threeEven: "Three Even",
-    wideCenter: "Wide Center",
-    wideLeft: "Wide Left",
-    wideRight: "Wide Right",
-    twoEven: "Two Even",
   },
 
   settings: (title: string) => `${title} Settings`,
@@ -226,30 +265,40 @@ export const dashboard = {
 
   changes: {
     named: (kind: string, title: string) => `${kind} ${quote(title)}`,
-    added: (name: string) => `${name} added`,
-    removed: (name: string) => `${name} removed`,
-    moved: (name: string) => `${name} moved`,
-    resized: (name: string, size: string) => `${name} width set to ${size}`,
     optionsChanged: (name: string) => `${name} settings changed`,
-    presetSet: (preset: string) => `${place.title} layout set to ${preset}`,
-    reset: `${place.title} layout reset`,
+    saved: `${place.title} layout changed`,
   },
 
-  editError: `Couldn’t change the ${place.sentence} layout.`,
-  resetError: `Couldn’t reset the ${place.sentence} layout.`,
+  saveError: `Couldn’t save the ${place.sentence} layout.`,
+  optionsError: `Couldn’t change the ${widget.sentence.one} settings.`,
   editGone: gone,
 
   errors: {
     oneChange: `Name one ${place.sentence} change.`,
     unknownChange: (name: string) => `Unknown ${place.sentence} change ${quote(name)}.`,
-    add: `An added ${widget.sentence.one} must be a set of named values.`,
-    kind: `Name the type of ${widget.sentence.one} to add.`,
-    span: (max: number) => `Width must be a number from 1 to ${max}.`,
     options: `${widget.title.one} settings must be a set of named values.`,
     id: `Name the ${widget.sentence.one} by its ID.`,
-    moveTo: `Name the ${widget.sentence.one} whose place it takes.`,
-    preset: (name: string) => `Unknown layout ${quote(name)}.`,
     gone: `${gone} ${common.reload}`,
     full,
+    layout: {
+      layout: `A ${place.sentence} layout must be a set of named values.`,
+      band: "Top band must be a set of named values.",
+      widgets: `${widget.title.many} must be a list.`,
+      widget: `Each ${widget.sentence.one} must be a set of named values.`,
+      kind: `Name each ${widget.sentence.one}’s type.`,
+      repeated: `Each ${widget.sentence.one} needs its own ID.`,
+      choice: (name: string, choices: readonly (string | number)[]) => `${name} must be ${joined(choices.map(String), "or")}.`,
+      names: {
+        sides: "Side columns",
+        columns: "Columns",
+        heights: "Card heights",
+        show: "Top band show",
+        look: "Top band look",
+        buttons: "Top band button count",
+        width: "Width",
+        home: "Home",
+        stack: "Stack",
+      },
+    },
   },
 } as const;

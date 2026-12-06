@@ -1,4 +1,4 @@
-import { copy, type Dashboard, type DashboardEdit, type Written } from "@nextrole/shared";
+import { copy, type Dashboard, type OptionsEdit, type Written } from "@nextrole/shared";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiRequest } from "../api/client";
 import { isGone } from "../api/query-client";
@@ -15,45 +15,41 @@ export function useDashboard() {
   return useQuery({ queryKey: dashboardKey, queryFn: () => apiRequest<Dashboard>(dashboardPath) });
 }
 
-function useEdit(errorToast: string | undefined) {
+export function useOptionsSave(id: string) {
   const queryClient = useQueryClient();
-  return useUndoableMutation({
-    mutationFn: async (edit: DashboardEdit) => {
+  const save = useUndoableMutation({
+    mutationFn: async (edit: OptionsEdit) => {
       try {
-        return await apiRequest<Written<Dashboard>>(dashboardPath, { method: "PATCH", body: edit });
+        return await apiRequest<Written<Dashboard>>(dashboardPath, { method: "PATCH", body: { options: edit } });
       } catch (error) {
         if (!isGone(error)) throw error;
         void queryClient.invalidateQueries({ queryKey: dashboardKey });
         throw new ApiError(copy.dashboard.editGone, 404);
       }
     },
-    toastLabel: (edit) => ("remove" in edit ? undefined : null),
-    undoable: (edit) => "remove" in edit,
+    toastLabel: () => null,
     cache: putDashboard,
     refetch: [dashboardKey],
-    errorToast,
+    errorToast: copy.dashboard.optionsError,
   });
-}
-
-export const useDashboardEdit = () => useEdit(copy.dashboard.editError);
-
-export function useOptionsSave(id: string, errorToast?: string) {
-  const edit = useEdit(errorToast);
   return (options: Readonly<Record<string, unknown>>): Promise<void> =>
-    edit.mutateAsync({ options: { id, options } }).then(
+    save.mutateAsync({ id, options }).then(
       () => undefined,
-      (error: unknown) => {
-        if (errorToast === undefined) throw error;
-      },
+      () => undefined,
     );
 }
 
-export function useResetDashboard() {
-  return useUndoableMutation({
-    mutationFn: () => apiRequest<Written<Dashboard>>(dashboardPath, { method: "DELETE", body: {} }),
+export function useSaveDashboard() {
+  const save = useUndoableMutation({
+    mutationFn: (dashboard: Dashboard) => apiRequest<Written<Dashboard>>(dashboardPath, { method: "PUT", body: dashboard }),
     undoable: true,
     cache: putDashboard,
     refetch: [dashboardKey],
-    errorToast: copy.dashboard.resetError,
+    errorToast: copy.dashboard.saveError,
   });
+  return (dashboard: Dashboard): Promise<boolean> =>
+    save.mutateAsync(dashboard).then(
+      () => true,
+      () => false,
+    );
 }

@@ -1,4 +1,4 @@
-import type { WidgetSpan } from "@nextrole/shared";
+import type { Width } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { LoadingQuery } from "../api/query-client";
@@ -14,7 +14,6 @@ interface WidgetChoice<Value> {
 export interface WidgetChoiceGroup<Value> {
   key: string;
   heading: string;
-  icon?: LucideIcon;
   choices: readonly WidgetChoice<Value>[];
   empty?: { label: string; to: string };
 }
@@ -59,11 +58,15 @@ export const isQueryOption = (option: WidgetOption): option is WidgetQueryOption
 
 export const isPickerOption = (option: WidgetOption): option is WidgetPickerOption<unknown> => "Picker" in option;
 
-export type AskedOption = [string, WidgetQueryOption<unknown> | WidgetPickerOption<unknown>];
+export type WindowOption = WidgetQueryOption<unknown> | WidgetPickerOption<unknown>;
+
+export const isWindowOption = (option: WidgetOption): option is WindowOption => isQueryOption(option) || isPickerOption(option);
+
+export type AskedOption = [string, WindowOption];
 
 export function askedOption(kind: WidgetKind): AskedOption | undefined {
   const options: Readonly<Record<string, WidgetOption>> = kind.options;
-  for (const [key, option] of Object.entries(options)) if ((isQueryOption(option) || isPickerOption(option)) && option.ask) return [key, option];
+  for (const [key, option] of Object.entries(options)) if (isWindowOption(option) && option.ask) return [key, option];
   return undefined;
 }
 
@@ -83,15 +86,15 @@ export interface WidgetBodyProps<Values extends WidgetOptionValues = WidgetOptio
 export interface WidgetMenuProps<Values extends WidgetOptionValues = WidgetOptionValues> extends WidgetBodyProps<Values> {
   touch: boolean;
   close(): void;
+  openOption(option: string): void;
 }
 
 export interface WidgetKind<Values extends WidgetOptionValues = WidgetOptionValues> {
   slug: string;
   icon: LucideIcon;
   words: WidgetWords;
-  span: WidgetSpan;
+  width: Width;
   several: boolean;
-  opensOnAdd?: true;
   options: { readonly [Key in keyof Values]: WidgetOption<Values[Key]> };
   useTint?(options: Values): string | undefined;
   useIcon?(options: Values): LucideIcon | undefined;

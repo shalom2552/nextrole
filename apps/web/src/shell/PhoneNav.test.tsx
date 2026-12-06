@@ -20,7 +20,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const entityNav = [{ path: "/organizations", label: "Organizations", icon: Building2 }];
+const entityNav = { records: [{ path: "/organizations", label: "Organizations", icon: Building2 }], library: [] };
 
 function renderApp(path = "/") {
   const router = createAppRouter({ entityNav, history: createMemoryHistory({ initialEntries: [path] }) });
@@ -64,13 +64,15 @@ test("a tab opens its page", async () => {
   expect(await screen.findByRole("heading", { level: 1, name: copy.app.nav.pipeline })).toBeDefined();
 });
 
-test("More opens a sheet with every other entry, and an entry there opens its page and closes the sheet", async () => {
+test("More opens a sheet with every other entry in one grid, the footer last, and an entry there opens its page and closes the sheet", async () => {
   const router = renderApp();
 
   fireEvent.click(within(await tabBar()).getByRole("button", { name: copy.app.nav.more }));
 
   const sheet = await screen.findByRole("dialog", { name: copy.app.nav.more });
-  expect(within(sheet).getAllByRole("link").map((link) => link.textContent)).toEqual([copy.app.nav.docs, copy.app.nav.stats, "Organizations", copy.app.nav.archive, copy.terms.fieldsAndLists.title, copy.app.nav.settings]);
+  const lists = within(sheet).getAllByRole("list").map((list) => within(list).getAllByRole("link").map((link) => link.textContent));
+  expect(lists).toEqual([[copy.app.nav.stats, "Organizations", copy.app.nav.docs, copy.app.nav.projects], [copy.app.nav.archive, copy.app.nav.fields, copy.app.nav.settings]]);
+  expect(within(sheet).getAllByRole("link").map((link) => link.textContent).slice(-3)).toEqual([copy.app.nav.archive, copy.app.nav.fields, copy.app.nav.settings]);
 
   fireEvent.click(within(sheet).getByRole("link", { name: copy.app.nav.stats }));
 

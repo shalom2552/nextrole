@@ -4,7 +4,7 @@ import { CheckIcon, ChevronsDownIcon, type LucideIcon, PlusIcon, RotateCwIcon } 
 import { type ComponentProps, createContext, type KeyboardEvent, type ReactNode, type RefObject, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { errorMessage } from "../../api/client";
+import { errorReason } from "../../api/client";
 import { useScrollEdges } from "../scroll-edges";
 import { pickerValues } from "./picker-highlight";
 
@@ -18,17 +18,25 @@ export const pickerTwoLines = "max-md:min-h-linked-row-min";
 
 export function PickerItemName({ name }: { name: string }) {
   return (
-    <span className="min-w-0 truncate normal-nums max-md:whitespace-normal max-md:wrap-break-word" title={name}>
+    <span className="min-w-0 max-w-full truncate max-md:whitespace-normal max-md:wrap-break-word" title={name}>
       {name}
     </span>
   );
 }
 
-export function PickerItemLines({ name, detail }: { name: string; detail: ReactNode }) {
+export function PickerItemLines({ name, detail, stacked = false }: { name: string; detail: ReactNode; stacked?: boolean }) {
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-icon-label max-md:flex-col max-md:items-start max-md:gap-0">
+    <span className={cn("flex min-w-0 flex-1", stacked ? "flex-col items-start" : "items-center gap-icon-label max-md:flex-col max-md:items-start max-md:gap-0")}>
       <PickerItemName name={name} />
-      <span className="min-w-0 max-w-full flex-1 truncate text-muted-foreground max-md:text-caption">{detail}</span>
+      <span className={cn("min-w-0 max-w-full truncate text-muted-foreground", stacked ? "w-full text-caption" : "flex-1 max-md:text-caption")}>{detail}</span>
+    </span>
+  );
+}
+
+function PickerLead({ className, children }: { className?: string; children?: ReactNode }) {
+  return (
+    <span aria-hidden data-slot="picker-lead" className={cn("flex size-icon shrink-0 items-center justify-center", className)}>
+      {children}
     </span>
   );
 }
@@ -51,7 +59,7 @@ export function PickerCheckBox({ checked }: { checked: boolean }) {
 }
 
 export const pickerGroup =
-  "p-0 **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint";
+  "p-0 [:is([cmdk-group]:not([hidden]),[cmdk-item])~&]:mt-group-gap **:[[cmdk-group-heading]]:px-picker-item-x **:[[cmdk-group-heading]]:pt-picker-item-y **:[[cmdk-group-heading]]:pb-0 **:[[cmdk-group-heading]]:text-menu-note **:[[cmdk-group-heading]]:text-faint";
 
 export function pickerRow(touch: boolean): string {
   return cn(pickerItem(touch), "flex w-full items-center text-start text-body outline-none hover:bg-muted focus-visible:bg-muted");
@@ -77,7 +85,7 @@ export function useSearchBox() {
   }, [setShown]);
 }
 
-function useActiveDescendant(root: RefObject<HTMLDivElement | null>, value: string | undefined) {
+function useHighlightedRow(root: RefObject<HTMLDivElement | null>, value: string | undefined, picked: RefObject<string | undefined>) {
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return;
@@ -86,17 +94,29 @@ function useActiveDescendant(root: RefObject<HTMLDivElement | null>, value: stri
       if (row?.id) owner.setAttribute("aria-activedescendant", row.id);
       else owner.removeAttribute("aria-activedescendant");
     }
+    if (!row || value === picked.current) return;
+    picked.current = value;
+    row.scrollIntoView({ block: "nearest" });
   });
 }
 
-export function PickerCommand({ className, ...props }: ComponentProps<typeof Command>) {
+export function PickerCommand({ className, onValueChange, ...props }: ComponentProps<typeof Command>) {
   const [shown, setShown] = useState(false);
   const searchBox = useMemo(() => ({ shown, setShown }), [shown]);
   const root = useRef<HTMLDivElement>(null);
-  useActiveDescendant(root, props.value);
+  const picked = useRef<string | undefined>(undefined);
+  useHighlightedRow(root, props.value, picked);
   return (
     <SearchBox.Provider value={searchBox}>
-      <Command ref={root} className={cn("min-h-0 overflow-visible rounded-none! bg-transparent p-0", className)} {...props} />
+      <Command
+        ref={root}
+        className={cn("min-h-0 overflow-visible rounded-none! bg-transparent p-0", className)}
+        onValueChange={(value) => {
+          picked.current = value;
+          onValueChange?.(value);
+        }}
+        {...props}
+      />
     </SearchBox.Provider>
   );
 }
@@ -149,25 +169,34 @@ export const bleed = cn(bleedVar, "-mx-(--bleed) px-(--bleed)");
 
 export const sheetRules = "**:data-[slot=menu-rule]:-mx-display-x";
 
-export const pickerNote = "px-picker-item-x py-picker-x text-start text-menu-note text-faint";
+const pickerNoteBox = "px-picker-item-x py-picker-x text-start";
+
+export const pickerNote = `${pickerNoteBox} text-body text-faint`;
 
 export function PickerEmpty({ children = copy.common.noMatches }: { children?: ReactNode }) {
-  return <CommandEmpty className={pickerNote}>{children}</CommandEmpty>;
+  return (
+    <CommandEmpty className={cn(pickerNote, "flex items-center gap-icon-label")}>
+      <PickerLead className="hidden [[cmdk-list]:has([cmdk-item]:not([data-value=none])>:is(svg:first-child,[data-slot=picker-lead]))_&]:flex" />
+      <span className="min-w-0">{children}</span>
+    </CommandEmpty>
+  );
 }
 
 export function PickerLoading({ label }: { label: string }) {
   return (
-    <CommandPrimitive.Loading label={label} className={pickerNote}>
+    <CommandPrimitive.Loading label={label} className={cn(pickerNote, "[&:has(~[cmdk-item]:not([data-value=none]),~[cmdk-group]_[cmdk-item])]:sr-only")}>
       {label}
     </CommandPrimitive.Loading>
   );
 }
 
-export function PickerError({ error, fallback }: { error: unknown; fallback: string }) {
+export function PickerError({ error, title }: { error: unknown; title: string }) {
+  const reason = errorReason(error);
   return (
-    <p role="alert" className={cn(pickerNote, "text-destructive")}>
-      {errorMessage(error, fallback)}
-    </p>
+    <div role="alert" className={cn(pickerNoteBox, "flex flex-col gap-rows")}>
+      <p className="text-row-title">{title}</p>
+      {reason && <p className="text-body text-faint">{reason}</p>}
+    </div>
   );
 }
 
@@ -215,15 +244,15 @@ export function PickerChoiceItem({ value, checked, disabled, box = false, keywor
       value={value}
       disabled={disabled}
       keywords={keywords}
-      data-checked={!box && checked}
       aria-checked={checked}
       onSelect={onSelect}
       className={cn(pickerItem(touch), className)}
     >
       {box && <PickerCheckBox checked={checked === true} />}
-      {lead}
+      {lead !== undefined && <PickerLead>{lead}</PickerLead>}
       {name !== undefined && <PickerItemName name={name} />}
       {children}
+      {!box && checked !== undefined && <CheckIcon aria-hidden className={cn("ml-auto", !checked && "opacity-0")} />}
     </CommandItem>
   );
 }
@@ -231,6 +260,7 @@ export function PickerChoiceItem({ value, checked, disabled, box = false, keywor
 export function PickerNoneItem({ touch, checked, onSelect }: { touch: boolean; checked: boolean; onSelect: () => void }) {
   return (
     <PickerChoiceItem value={pickerValues.none} checked={checked} touch={touch} onSelect={onSelect}>
+      <PickerLead className="hidden [[cmdk-list]:has([cmdk-item]:not([data-value=none])_[data-slot=picker-lead])_&]:flex" />
       <span className="min-w-0 truncate text-faint">{copy.common.none}</span>
     </PickerChoiceItem>
   );

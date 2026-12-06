@@ -1,13 +1,9 @@
 import { expect, test } from "vitest";
-import { notePreviewLength, notePreviewOf } from "./choices.js";
+import { notePreviewOf } from "./choices.js";
+
+const doc = (...lines: string[]) => ({ type: "doc", content: lines.map((line) => (line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" })) });
 
 test("a preview drops blank lines and the space around each line", () => {
-  expect(notePreviewOf("\n  Ask @Maya about on-call  \n\n\nBring the story.\n")).toBe("Ask @Maya about on-call\nBring the story.");
-  expect(notePreviewOf("")).toBe("");
-});
-
-test("a long text is cut at a word near the limit, with an ellipsis", () => {
-  const preview = notePreviewOf("word ".repeat(200));
-  expect(preview.length).toBeLessThanOrEqual(notePreviewLength + 1);
-  expect(preview.endsWith("word…")).toBe(true);
+  expect(notePreviewOf(doc("", "  Ask about on-call  ", "", "", "Bring the story."))).toBe("Ask about on-call\nBring the story.");
+  expect(notePreviewOf(null)).toBe("");
 });

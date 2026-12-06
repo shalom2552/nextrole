@@ -82,13 +82,13 @@ export function InteractionsSection({ of, record }: { of: EntityType; record: En
           </div>
         }
       >
-        {(records) =>
+        {([records, options]) =>
           records.length === 0 ? (
             <div className={pad}>
               <RecordSectionEmpty>{copy.common.components.record.empty(interactionType.labels)}</RecordSectionEmpty>
             </div>
           ) : (
-            <Timeline of={of} id={id} records={records} options={mediumOptions.data} />
+            <Timeline of={of} id={id} records={records} options={options} />
           )
         }
       </Loaded>
@@ -304,7 +304,7 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
               aria-label={words.directionLine(from, to)}
               aria-describedby={hint}
               data-slot="direction-line"
-              className="col-span-2 min-w-0 shrink justify-start max-md:h-button-hit"
+              className="col-span-2 min-w-0 shrink justify-start pointer-coarse:h-button-hit"
               onClick={() => setDirection(direction === "outgoing" ? "incoming" : "outgoing")}
             >
               {side(from)}
@@ -317,13 +317,13 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
           </TooltipTrigger>
           <TooltipContent>{words.swapDirection}</TooltipContent>
         </Tooltip>
-        {logButton("message", "min-w-0 max-md:h-button-hit")}
-        {logButton("call", "min-w-0 max-md:h-button-hit")}
+        {logButton("message", "min-w-0 pointer-coarse:h-button-hit")}
+        {logButton("call", "min-w-0 pointer-coarse:h-button-hit")}
       </div>
       <span id={hint} hidden>
         {words.swapDirection}
       </span>
-      {logButton("meeting", "max-md:h-button-hit")}
+      {logButton("meeting", "pointer-coarse:h-button-hit")}
     </div>
   );
 }

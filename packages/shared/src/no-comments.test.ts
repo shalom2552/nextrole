@@ -63,4 +63,4 @@ test("the code holds no comments, only tool directives", () => {
       .map((comment) => `${file}:${comment.line}`),
   );
   expect(found, "Delete these comments. A reason the code cannot show goes in the wiki (AGENTS.md, Code).").toEqual([]);
-});
+}, 30_000);

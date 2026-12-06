@@ -1,4 +1,4 @@
-import { copy, dayOf, emptyEntityValues, type EntityRecord, formatDayDate, localInstant, nextReminder, noteType, remindersPath, showMax, type Widget } from "@nextrole/shared";
+import { copy, dayOf, emptyEntityValues, type EntityRecord, formatDayDate, localInstant, nextReminder, noteType, remindersPath, showMax, type Widget, defaultDashboard } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -43,12 +43,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: reminders.slug, span: 1, options });
+const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: reminders.slug, width: 1, home: "main", stack: 0, options });
 
 type Answer = (url: string, init?: RequestInit) => Response | Promise<Response> | undefined;
 
 function renderWidgets(records: EntityRecord[], widgets: Widget[], answer?: Answer, write?: Answer) {
-  api = fakeEntitiesApi({ records: { notes: records }, fallback: answerEmpty, dashboard: { preset: "threeEven", widgets } });
+  api = fakeEntitiesApi({ records: { notes: records }, fallback: answerEmpty, dashboard: { ...defaultDashboard, widgets } });
   const fetch = vi.fn(
     async (url: string, init?: RequestInit) =>
       (url === remindersPath ? answer?.(url) : init?.method === "PATCH" && url.startsWith("/api/entities/notes/") ? write?.(url, init) : undefined) ?? api.fetch(url, init),
@@ -109,7 +109,7 @@ const three = () => [dated(1, "Update CV", at(-50)), dated(2, "Pay rent", at(-26
 test("Reminders is a known kind from its file alone, placed once, with the inbox's bell", () => {
   expect(widgetKinds).toContain(reminders);
   expect(reminders.several).toBe(false);
-  expect(reminders.span).toBe(1);
+  expect(reminders.width).toBe(1);
   expect(reminders.icon).toBe(reminderIcon);
   expect(reminders.words).toBe(copy.dashboard.kinds.reminders);
 });
@@ -134,7 +134,7 @@ test("it lists the open Reminders, the due ones oldest first in the overdue and 
   const whens = links.map((link) => link.querySelector("[data-tone]") as HTMLElement);
   expect(whens.map((when) => when.getAttribute("data-tone"))).toEqual(["overdue", "overdue", "overdue", "due", "ahead", "ahead"]);
   expect(whens.slice(0, 4).map((when) => when.textContent)).toEqual([due.overdue(2), due.overdue(1), due.overdue(1), due.dueToday]);
-  expect(whens[4]?.textContent).toBe(new Date(midnight(2)).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+  expect(whens[4]?.textContent).toBe(new Date(midnight(2)).toLocaleDateString(undefined, { weekday: "long" }));
   expect(whens[5]?.textContent).toBe(new Date(localInstant("2026-12-04", 9, 0)).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
   expect(within(links[1] as HTMLElement).getByText(notes.repeats("weekly"))).toBeDefined();
   expect(links[0]?.textContent).not.toContain("Repeats");
@@ -169,13 +169,13 @@ test("Open leads to the Notes page with Reminders chosen", async () => {
   expect(open.getAttribute("href")).toBe("/notes?show=reminders");
 });
 
-test("with no open Reminder it says how they get here, and New Note starts on today", async () => {
+test("with no open Reminder it says how they get here, and New Reminder starts on today", async () => {
   renderWidgets([note(1, "Salary research"), dated(2, "Book a mock interview", midnight(-2), false, { state: "done" })], [widget(1)]);
   const box = await region();
 
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(within(box).getByText(words.empty.description)).toBeDefined();
-  const add = within(box).getByRole("link", { name: copy.records.page.new(noteType.labels) });
+  const add = within(box).getByRole("link", { name: words.add });
   expect(add.getAttribute("href")).toBe(`/notes/new?reminder=${dayOf(now)}`);
 });
 
@@ -357,7 +357,7 @@ test("after Undo brings a row back with focus on its Done, the toasts closing mo
   const menu = await dayMenu("Update CV");
   await act(() => vi.advanceTimersByTimeAsync(4000));
 
-  expect(screen.queryByText(copy.changes.undo.undoneToast(notes.markDone.done("Pay rent")))).toBeNull();
+  expect(screen.queryByText(copy.changes.undo.undone)).toBeNull();
   expect(menu.isConnected).toBe(true);
   fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
   await waitFor(() => expect(menu.isConnected).toBe(false));

@@ -7,16 +7,29 @@ import StarterKit from "@tiptap/starter-kit";
 import { fail, isRecord, ok, type ParseResult, storableText } from "../parse.js";
 import { linkableTypeOf } from "../registry.js";
 
+const storedMention = Mention.extend({
+  addAttributes() {
+    return { ...this.parent?.(), type: { default: null } };
+  },
+});
+
 export const richTextExtensions = [
   StarterKit,
-  Mention.extend({
+  storedMention.extend({
     addAttributes() {
-      return { ...this.parent?.(), type: { default: null } };
+      return {
+        ...this.parent?.(),
+        gone: {
+          default: false,
+          parseHTML: (element) => element.hasAttribute("data-gone"),
+          renderHTML: (attributes) => (attributes.gone ? { "data-gone": "" } : {}),
+        },
+      };
     },
   }),
 ];
 
-const schema = getSchema(richTextExtensions);
+const schema = getSchema([StarterKit, storedMention]);
 const textSerializers = getTextSerializersFromSchema(schema);
 
 export type RichTextDoc = JSONContent;
@@ -106,12 +119,50 @@ export function richTextFirstLine(input: unknown): string {
   return "";
 }
 
+export function richTextExcerpt(input: RichTextDoc, chars: number, blocks: number): RichTextDoc {
+  const doc = schema.nodeFromJSON(input);
+  let left = chars;
+  let count = 0;
+  let end: number | null = null;
+  let lastEnd = 0;
+  doc.descendants((node, pos) => {
+    if (end !== null) return false;
+    if (node.isTextblock) {
+      count += 1;
+      if (count > blocks) {
+        end = lastEnd;
+        return false;
+      }
+      lastEnd = pos + node.nodeSize - 1;
+    }
+    if (node.isText && node.text) {
+      if (node.text.length > left) end = pos + left;
+      else left -= node.text.length;
+    }
+    return true;
+  });
+  return end === null ? input : doc.cut(0, end).toJSON();
+}
+
+export function withMentionLabels(doc: RichTextDoc, labelOf: (id: string) => string | undefined): RichTextDoc {
+  if (doc.type === "mention" && typeof doc.attrs?.id === "string") {
+    const label = labelOf(doc.attrs.id);
+    const { gone, ...attrs } = doc.attrs;
+    if (label === undefined) return gone === true ? doc : { ...doc, attrs: { ...attrs, gone: true } };
+    return label === attrs.label && gone === undefined ? doc : { ...doc, attrs: { ...attrs, label } };
+  }
+  if (!doc.content) return doc;
+  const content = doc.content.map((child) => withMentionLabels(child, labelOf));
+  return content.every((child, index) => child === doc.content?.[index]) ? doc : { ...doc, content };
+}
+
 export function mentionTargets(doc: RichTextDoc): { type: string; id: string }[] {
   const targets = new Map<string, { type: string; id: string }>();
-  schema.nodeFromJSON(doc).descendants((node) => {
-    if (node.type.name === "mention" && !targets.has(node.attrs.id)) {
-      targets.set(node.attrs.id, { type: node.attrs.type, id: node.attrs.id });
-    }
-  });
+  const walk = (node: RichTextDoc) => {
+    const id = node.attrs?.id;
+    if (node.type === "mention" && typeof id === "string" && !targets.has(id)) targets.set(id, { type: node.attrs?.type, id });
+    node.content?.forEach(walk);
+  };
+  walk(doc);
   return [...targets.values()];
 }

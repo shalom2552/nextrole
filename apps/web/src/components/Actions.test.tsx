@@ -57,11 +57,11 @@ test("a primary action sits in the bar with its label", () => {
   expect(within(bar).queryByRole("button", { name: copy.common.moreActions })).toBeNull();
 });
 
-test("below sm a primary action shows its icon only, named by its label", () => {
+test("below sm a primary action keeps its label", () => {
   window.innerWidth = 500;
   const bar = renderPage([{ label: "New thing", icon: PlusIcon, onClick: () => {}, primary: true }]);
 
-  expect(within(bar).getByRole("button", { name: "New thing" }).textContent).toBe("");
+  expect(within(bar).getByRole("button", { name: "New thing" }).textContent).toBe("New thing");
 });
 
 test("an action that is not primary is a bordered icon button, even alone", () => {
@@ -107,7 +107,7 @@ test("below sm, past two actions the rest go into the more menu", () => {
     copy.common.edit,
     copy.common.moreActions,
   ]);
-  expect(within(bar).getByRole("button", { name: "New thing" }).textContent).toBe("");
+  expect(within(bar).getByRole("button", { name: "New thing" }).textContent).toBe("New thing");
 });
 
 test("a control sits in the bar as it is drawn, with no label or icon of its own", () => {

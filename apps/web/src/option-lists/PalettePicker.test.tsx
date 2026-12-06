@@ -73,7 +73,7 @@ test("colors that failed to load say why, with Retry", async () => {
   await openPicker();
 
   const alert = await screen.findByRole("alert");
-  expect(alert.textContent).toContain(copy.common.unexpectedError);
+  expect(alert.textContent).toContain(copy.common.shortReason.wentWrong);
   expect(within(alert).getByRole("button", { name: copy.common.retry })).toBeDefined();
 });
 

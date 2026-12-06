@@ -12,17 +12,18 @@ test("near days read as words, before and after today", () => {
   expect(readDate("2026-11-29", today)).toBe(copy.common.when.yesterday);
 });
 
-test("the last week reads as a weekday, then a short day", () => {
-  expect(readDate("2026-11-28", today)).toBe("Saturday");
-  expect(readDate("2026-11-24", today)).toBe("Tuesday");
-  expect(readDate("2026-11-23", today)).toBe("Nov 23");
-  expect(readDate("2026-12-02", today)).toBe("Dec 2");
+test("the coming week reads as a weekday, past days and later ones as a short day", () => {
+  expect(readDate("2026-12-02", today)).toBe("Wednesday");
+  expect(readDate("2026-12-06", today)).toBe("Sunday");
+  expect(readDate("2026-12-07", today)).toBe("Dec 7");
+  expect(readDate("2026-11-28", today)).toBe("Nov 28");
+  expect(readDate("2026-11-24", today)).toBe("Nov 24");
 });
 
 test("the year shows only when it is not this year", () => {
   expect(readDate("2026-01-01", today)).toBe("Jan 1");
   expect(readDate("2025-12-31", "2026-01-01")).toBe(copy.common.when.yesterday);
-  expect(readDate("2025-12-27", "2026-01-01")).toBe("Saturday");
+  expect(readDate("2025-12-27", "2026-01-01")).toBe("Dec 27, 2025");
   expect(readDate("2025-12-20", "2026-01-01")).toBe("Dec 20, 2025");
   expect(readDate("2027-01-05", today)).toBe("Jan 5, 2027");
 });

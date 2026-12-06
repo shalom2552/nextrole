@@ -9,7 +9,9 @@ import {
   type EntityRecord,
   type EntityType,
   entityTypes,
+  libraryTypes,
   organizationType,
+  recordTypes,
   type RecordRef,
 } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
@@ -26,10 +28,10 @@ import { EditedLine } from "../notes/EditedLine";
 import { RecordMarkDone } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
 import { useNoteMenu } from "../notes/use-mark-done";
-import type { NavItem, PageRoute } from "../shell/nav";
+import type { EntityNav, NavItem, PageRoute } from "../shell/nav";
 import { dependentsQuery } from "./api";
 import { EntityDetailPage, type Related, type SectionRead } from "./EntityDetailPage";
-import type { ActionLook, ComputedControls } from "./EntityRecordView";
+import type { ComputedControls } from "./EntityRecordView";
 import type { Action } from "../components/Actions";
 import { EntityListPage } from "./EntityListPage";
 import { EntityNewPage } from "./EntityNewPage";
@@ -45,7 +47,6 @@ export interface WebEntityPart {
   newFrom?: PrefillFrom;
   list?: () => ReactElement;
   action?: Related;
-  actionLook?: ActionLook;
   caption?: Related;
   cards?: Related;
   related?: Related;
@@ -107,7 +108,6 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     shortcut: "n",
     list: () => <NotesPage />,
     action: (record) => <RecordMarkDone record={record} />,
-    actionLook: "icon",
     caption: (record) => <EditedLine record={record} />,
     useMenu: useNoteMenu,
   },
@@ -133,5 +133,8 @@ export function entityPageRoutes<Slug extends string>(types: readonly EntityType
   ]);
 }
 
-export const entityNav = entityNavItems(entityTypes, webEntityParts);
+export const entityNav: EntityNav = {
+  records: entityNavItems(recordTypes, webEntityParts),
+  library: entityNavItems(libraryTypes, webEntityParts),
+};
 export const entityPages = entityPageRoutes(entityTypes, webEntityParts);

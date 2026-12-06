@@ -49,9 +49,9 @@ function useNameCut() {
 export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, switches, notes, caption, children }: RecordLayoutProps) {
   const nameRef = useNameCut();
   const actions = (action || menu) && (
-    <div data-slot="record-end" className="col-start-3 row-span-2 row-start-1 flex flex-col items-end gap-buttons pt-(--record-control-top)">
+    <div data-slot="record-end" className="col-start-3 row-start-1 flex items-start gap-buttons pt-(--record-control-top)">
+      {action}
       {menu}
-      {action && <div className="flex min-h-control gap-buttons">{action}</div>}
     </div>
   );
   return (
@@ -71,7 +71,7 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
         </div>
         {!switches && actions}
         {facts && (
-          <div data-slot="record-facts" className={cn("col-start-2 row-start-2 flex flex-wrap items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center", !action && "col-end-4")}>
+          <div data-slot="record-facts" className="col-start-2 col-end-4 row-start-2 flex flex-wrap items-start gap-x-fact-gap gap-y-fact-row-gap max-md:items-center">
             {facts}
           </div>
         )}
@@ -143,7 +143,7 @@ export function RecordSection({ title, count, control, children }: RecordSection
       <div className="flex min-h-control items-center justify-between gap-buttons">
         <div className="flex min-w-0 items-baseline gap-card-hint text-field-label text-faint">
           <h2 id={titleId}>{title}</h2>
-          {count !== undefined && <span>{count}</span>}
+          {count !== undefined && <span className="tabular-nums">{count}</span>}
         </div>
         {control}
       </div>

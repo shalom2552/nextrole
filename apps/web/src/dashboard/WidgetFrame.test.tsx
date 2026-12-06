@@ -1,8 +1,9 @@
-import { copy, type Widget } from "@nextrole/shared";
+import { copy, type Widget, defaultDashboard } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BoxIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
@@ -17,7 +18,7 @@ const sample = defineWidgetKind({
   slug: "sampleBox",
   icon: BoxIcon,
   words: { title: "Sample Box", description: "Rows in a box." },
-  span: 1,
+  width: 1,
   several: true,
   options: {
     rows: { label: "Row Count", choices: [{ value: 3, label: "Three Rows" }, { value: 6, label: "Six Rows" }], default: 3 },
@@ -30,7 +31,7 @@ const plain = defineWidgetKind({
   slug: "plainBox",
   icon: BoxIcon,
   words: { title: "Plain Box", description: "A link in a box." },
-  span: 2,
+  width: 2,
   several: false,
   options: {},
   Body: () => <a href="/somewhere">Inside Link</a>,
@@ -44,13 +45,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderFrame(kind: WidgetKind, options: Record<string, unknown> = {}, props: { editing?: boolean; controls?: React.ReactNode; width?: number } = {}) {
+function renderFrame(kind: WidgetKind, options: Record<string, unknown> = {}, props: { width?: number; editControls?: ReactNode } = {}) {
   window.innerWidth = props.width ?? 1024;
-  const widget: Widget = { id: testId(1), kind: kind.slug, span: kind.span, options };
-  api = fakeDashboardApi({ preset: "threeEven", widgets: [widget] });
+  const widget: Widget = { id: testId(1), kind: kind.slug, width: kind.width, home: "main", stack: 0, options };
+  api = fakeDashboardApi({ ...defaultDashboard, widgets: [widget] });
   vi.stubGlobal("fetch", api.fetch);
   const shown = shownWidgets([widget], [kind])[0] as ShownWidget;
-  const component = () => <WidgetFrame shown={shown} editing={props.editing} controls={props.controls} />;
+  const component = () => <WidgetFrame shown={shown} editControls={props.editControls} />;
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -151,21 +152,6 @@ test("picking the default over an unreadable value saves it", async () => {
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", body: { options: { id: widget.id, options: { rows: 3 } } } }]));
 });
 
-test("while editing, the body is inert and the controls sit in a bar under the header, after the gear", async () => {
-  renderFrame(sample, {}, { editing: true, controls: <button type="button">Edit Control</button> });
-
-  expect((await screen.findByText("Showing 3 plain")).closest("[inert]")).not.toBeNull();
-  const buttons = within(screen.getByRole("region", { name: sample.words.title })).getAllByRole("button");
-  expect(buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([copy.dashboard.settings(sample.words.title), "Edit Control"]);
-  expect(screen.getByRole("button", { name: "Edit Control" }).closest("[data-slot=widget-edit-bar]")?.closest("[data-slot=card-header]")).toBeNull();
-});
-
-test("out of edit mode the body is not inert", async () => {
-  renderFrame(plain);
-
-  expect((await screen.findByRole("link", { name: "Inside Link" })).closest("[inert]")).toBeNull();
-});
-
 test("on a phone the gear opens a sheet, and a pick there sends the edit", async () => {
   const widget = renderFrame(sample, {}, { width: 400 });
   const sheet = await openMenu(sample.words.title);
@@ -180,7 +166,7 @@ const noted = defineWidgetKind({
   slug: "notedBox",
   icon: BoxIcon,
   words: { title: "Noted Box", description: "A line it keeps." },
-  span: 1,
+  width: 1,
   several: true,
   options: { line: { read: (stored: unknown) => (typeof stored === "string" ? stored : "") } },
   useTint: ({ line }) => (line === "red" ? "#ef4444" : undefined),
@@ -242,11 +228,21 @@ test("a kind's own heading takes the title's place, and the region keeps its nam
   expect(within(region).getByRole("heading", { name: noted.words.title })).toBeDefined();
 });
 
-test("in edit mode a kind's own heading gives way to the plain title", async () => {
-  renderFrame(headed, { line: "first" }, { editing: true });
+test("in Edit mode the header holds the Move grip, the title and the edit controls in place of its actions, and the body is inert", async () => {
+  renderFrame(headed, { line: "first" }, { editControls: <button type="button">Edit Control</button> });
 
   const region = await screen.findByRole("region", { name: noted.words.title });
   expect(within(region).queryByRole("textbox")).toBeNull();
+  const outsideBody = within(region).getAllByRole("button").filter((button) => !button.closest("[data-slot=widget-body]"));
+  expect(outsideBody.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([copy.dashboard.edit.named.move(noted.words.title), "Edit Control"]);
+  expect(within(region).getByRole("button", { name: "Edit Control" }).closest("[data-slot=widget-header-actions]")?.closest("[data-slot=card-header]")).not.toBeNull();
+  expect(region.querySelector("[data-slot=widget-body]")?.hasAttribute("inert")).toBe(true);
+});
+
+test("out of Edit mode the body is not inert", async () => {
+  renderFrame(plain);
+
+  expect((await screen.findByRole("link", { name: "Inside Link" })).closest("[inert]")).toBeNull();
 });
 
 test("a kind's own menu fills the gear and can close it", async () => {

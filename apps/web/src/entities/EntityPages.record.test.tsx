@@ -46,7 +46,11 @@ test("a record's page: the name and its facts in the header, the notes box, the 
   const details = screen.getByRole("region", { name: copy.records.page.detailsTitle });
   expect(within(details).getAllByRole("textbox")).toHaveLength(2);
   expect(within(details).getByRole("textbox", { name: "Website" })).toHaveProperty("value", "acme.com");
-  expect(within(details).getByRole("textbox", { name: "LinkedIn page" }).getAttribute("placeholder")).toBe(copy.records.fields.urlPlaceholder);
+  const linkedIn = within(details).getByRole("textbox", { name: "LinkedIn page" });
+  expect(linkedIn.getAttribute("placeholder")).toBe(copy.common.none);
+  fireEvent.focus(linkedIn);
+  expect(linkedIn.getAttribute("placeholder")).toBe(copy.records.fields.urlPlaceholder);
+  fireEvent.blur(linkedIn);
   expect(within(details).getByRole("link", { name: copy.terms.field.title.many }).getAttribute("href")).toBe("/fields/organizations");
   expect(screen.queryByRole("button", { name: copy.common.edit })).toBeNull();
   expect(screen.queryByRole("button", { name: copy.common.save })).toBeNull();

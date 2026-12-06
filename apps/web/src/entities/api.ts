@@ -1,8 +1,6 @@
 import {
-  applicationType,
   type ArchiveCounts,
   archiveCountsPath,
-  archiveFinishedPath,
   type BulkSet,
   type ClearedFollowUp,
   copy,
@@ -292,16 +290,6 @@ export function useBulkArchiveEntities(type: EntityType, archived: boolean) {
     cache: (queryClient, records) => {
       for (const record of records) cacheRecord(queryClient, type, record);
     },
-    refetch: [entitiesKey],
-  });
-}
-
-export function useArchiveFinished(count: number) {
-  return useUndoableMutation({
-    mutationFn: () => apiRequest<Written<number>>(archiveFinishedPath, { method: "POST", body: {} }),
-    undoable: true,
-    errorToast: copy.lists.bulk.archiveError(count, applicationType.labels),
-    cache: () => {},
     refetch: [entitiesKey],
   });
 }

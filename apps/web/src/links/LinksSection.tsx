@@ -19,6 +19,7 @@ import { InlineField } from "../components/InlineField";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { RecordSection, RecordSectionEmpty } from "../components/RecordLayout";
 import { RelationPicker } from "../components/RelationPicker";
+import { RowsCard } from "../components/RowsCard";
 import { SettingRow } from "../components/SettingRow";
 import { DialogViewBody, ResponsiveDialog, useDialogView } from "../components/ResponsiveDialog";
 import { useListDefinition } from "../option-lists/api";
@@ -151,7 +152,8 @@ function EditLinkView({ link, row }: { link: LinkDefinition; row: LinkRowOf }) {
         </Button>
       }
     >
-      <SettingRow label={list.labels.title.one} htmlFor={id}>
+      <RowsCard>
+        <SettingRow label={list.labels.title.one} htmlFor={id}>
         <InlineField id={id} value={row.role?.id ?? null} saveOn="change" onSave={saveRole}>
           {(field) => (
             <OptionPicker
@@ -164,7 +166,8 @@ function EditLinkView({ link, row }: { link: LinkDefinition; row: LinkRowOf }) {
             />
           )}
         </InlineField>
-      </SettingRow>
+        </SettingRow>
+      </RowsCard>
     </DialogViewBody>
   );
 }

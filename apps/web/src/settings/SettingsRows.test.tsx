@@ -270,7 +270,7 @@ test("the menu lists each color with its own dot, the saved one checked", async 
 
   const options = await screen.findAllByRole("option");
   expect(options.map((option) => option.textContent)).toEqual(["White", "Blue", "Red"]);
-  expect(options.map((option) => option.getAttribute("data-checked"))).toEqual(["false", "true", "false"]);
+  expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
   const red = options[2]?.querySelector<HTMLElement>("[data-slot=color-dot]");
   expect(red?.style.getPropertyValue("--option-color")).toBe("oklch(0.68 0.17 25)");
 });

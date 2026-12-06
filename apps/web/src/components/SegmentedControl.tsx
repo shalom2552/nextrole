@@ -18,11 +18,25 @@ interface SegmentedControlProps<V extends string> extends Pick<ComponentProps<"d
 
 export const segmentedTrack = "inline-flex max-w-full gap-segment rounded-control border bg-panel-tint p-segment";
 export const segmentedChoice =
-  "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground max-md:min-w-button-hit";
+  "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground pointer-coarse:min-w-button-hit";
 export const segmentedCurrent = "bg-segment-thumb text-foreground";
 export const segmentedFill = "flex w-full shrink-0 *:flex-auto";
 
 const arrowSteps: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+
+export function chooseRadioByArrow<V>(event: KeyboardEvent<HTMLElement>, options: readonly { value: V }[], value: V, onChange: (value: V) => void): boolean {
+  const step = arrowSteps[event.key];
+  const radios = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
+  const at = radios.indexOf(event.target as HTMLElement);
+  if (step === undefined || at < 0) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  const next = (at + step + radios.length) % radios.length;
+  radios[next]?.focus();
+  const option = options[next];
+  if (option && option.value !== value) onChange(option.value);
+  return true;
+}
 
 export function SegmentedControl<V extends string>({ id, label, options, value, onChange, disabled, invalid, describedBy, className, onPointerDown, onKeyDown }: SegmentedControlProps<V>) {
   const root = useRef<HTMLDivElement>(null);
@@ -48,17 +62,7 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
   }, [chosen]);
 
   function chooseByArrow(event: KeyboardEvent<HTMLDivElement>) {
-    const step = arrowSteps[event.key];
-    const radios = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
-    const at = radios.indexOf(event.target as HTMLElement);
-    if (step === undefined || at < 0 || disabled) return;
-    event.preventDefault();
-    event.stopPropagation();
-    onKeyDown?.(event);
-    const next = (at + step + radios.length) % radios.length;
-    radios[next]?.focus();
-    const option = options[next];
-    if (option && option.value !== value) onChange(option.value);
+    if (!disabled && chooseRadioByArrow(event, options, value, onChange)) onKeyDown?.(event);
   }
 
   return (

@@ -1,4 +1,4 @@
-import { applicationType, contactType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, organizationType, type Widget } from "@nextrole/shared";
+import { applicationType, contactType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, organizationType, type Widget, defaultDashboard } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -50,7 +50,7 @@ afterEach(() => {
   window.innerWidth = desktopWidth;
 });
 
-const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: quiet.slug, span: 1, options });
+const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: quiet.slug, width: 1, home: "main", stack: 0, options });
 
 function QuietAfter({ days }: { days: number }) {
   const update = useUpdateSettings();
@@ -69,7 +69,7 @@ function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[
     fallback: answerEmpty,
     lists: { stages: [applied] },
     stageHistory: Object.fromEntries(Object.entries(stageMoves).map(([id, enteredAt]) => [id, [{ id: `${id}-applied`, stageId: applied.id, enteredAt }]])),
-    dashboard: { preset: "threeEven", widgets },
+    dashboard: { ...defaultDashboard, widgets },
   });
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url !== "/api/settings" || init?.method !== "PATCH") return api.fetch(url, init);
@@ -104,7 +104,7 @@ const rowTitles = (box: HTMLElement) => within(box).queryAllByText((_, element) 
 test("Quiet Threads is a known kind from its file alone, placed once", () => {
   expect(widgetKinds).toContain(quiet);
   expect(quiet.several).toBe(false);
-  expect(quiet.span).toBe(1);
+  expect(quiet.width).toBe(1);
 });
 
 test("it lists the threads past Quiet After, longest quiet first, each with the days since the last touch and the last message", async () => {

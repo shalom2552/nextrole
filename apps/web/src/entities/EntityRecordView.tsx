@@ -51,8 +51,6 @@ export const fieldControlId = (idPrefix: string, field: FieldDefinition) => `${i
 
 const unknownRows = ["a", "b", "c", "d", "e"];
 
-export type ActionLook = "icon" | "labeled";
-
 export const recordMenuSelector = "[data-record-menu]";
 
 const recordMenu = { "data-record-menu": "" };
@@ -65,7 +63,7 @@ export function EntityRecordSkeleton({
   action,
   caption = false,
   cards = false,
-}: { type: EntityType; icon: LucideIcon; saved?: boolean; menu?: boolean; action?: ActionLook; caption?: boolean; cards?: boolean }) {
+}: { type: EntityType; icon: LucideIcon; saved?: boolean; menu?: boolean; action?: boolean; caption?: boolean; cards?: boolean }) {
   const { facts, switches, notes, fieldCards, card } = recordPageFields(type);
   const beside = usePanelBeside();
   const switchRow =
@@ -113,7 +111,7 @@ export function EntityRecordSkeleton({
               ))
             : undefined
         }
-        action={action && <Skeleton className={action === "icon" ? "size-control" : "h-control w-loading-value max-sm:w-control"} />}
+        action={action && <Skeleton className="h-control w-loading-value max-sm:w-control" />}
         menu={menu && <Skeleton className="size-control" />}
         switches={!beside && switchRow}
         notes={notes && <Skeleton className={cn("box-content w-full rounded-card border border-transparent", type.recordPage.tallNotes ? "h-note-body" : "h-rich-text", richTextSize)} />}

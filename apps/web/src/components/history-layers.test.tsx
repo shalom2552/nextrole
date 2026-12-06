@@ -3,7 +3,7 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Link, 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { installLayers } from "./history-layers";
+import { installLayers, useBackCloses } from "./history-layers";
 import { PickerSurface } from "./picker/PickerSurface";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogStack, useDialogView } from "./ResponsiveDialog";
 
@@ -69,9 +69,37 @@ function Sheet({ dirty }: { dirty: boolean }) {
   );
 }
 
-function renderPage({ dirty = false } = {}) {
+function Nested() {
+  const [outer, setOuter] = useState(false);
+  const [inner, setInner] = useState(false);
+  useBackCloses(outer ? 1 : 0, () => setOuter(false));
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOuter(true);
+          setInner(true);
+        }}
+      >
+        Both
+      </button>
+      <p>{outer ? "Outer open" : "Outer closed"}</p>
+      <p>{inner ? "Inner open" : "Inner closed"}</p>
+      <ResponsiveDialog open={inner} onOpenChange={setInner} title="Inner">
+        <DialogViewBody>
+          <button type="button" onClick={() => setInner(false)}>
+            Close inner
+          </button>
+        </DialogViewBody>
+      </ResponsiveDialog>
+    </>
+  );
+}
+
+function renderPage({ dirty = false, nested = false } = {}) {
   const root = createRootRoute({ component: Outlet });
-  const page = createRoute({ getParentRoute: () => root, path: "/", component: () => <Sheet dirty={dirty} /> });
+  const page = createRoute({ getParentRoute: () => root, path: "/", component: () => (nested ? <Nested /> : <Sheet dirty={dirty} />) });
   const other = createRoute({ getParentRoute: () => root, path: "/other", component: () => <p>Other page</p> });
   const router = createRouter({ routeTree: root.addChildren([page, other]), history: createMemoryHistory({ initialEntries: ["/"] }) });
   installLayers(router);
@@ -105,6 +133,32 @@ test("on a phone a sheet takes one entry, and Back closes it and stays on the pa
   userBack();
   await waitFor(() => expect(sheet()).toBeNull());
   expect(at()).toEqual({ path: "/", index: 0 });
+});
+
+test("a layer and a dialog inside it opened in one press stack in open order", async () => {
+  const { at, userBack } = renderPage({ nested: true });
+  fireEvent.click(await screen.findByRole("button", { name: "Both" }));
+  await screen.findByRole("dialog", { name: "Inner" });
+  await waitFor(() => expect(at().index).toBe(2));
+
+  userBack();
+  await waitFor(() => expect(screen.getByText("Inner closed")).toBeTruthy());
+  expect(screen.getByText("Outer open")).toBeTruthy();
+  await waitFor(() => expect(at().index).toBe(1));
+
+  userBack();
+  await waitFor(() => expect(screen.getByText("Outer closed")).toBeTruthy());
+  expect(at().index).toBe(0);
+});
+
+test("closing the dialog over a layer opened with it keeps the layer and its entry", async () => {
+  const { at } = renderPage({ nested: true });
+  fireEvent.click(await screen.findByRole("button", { name: "Both" }));
+  await waitFor(() => expect(at().index).toBe(2));
+
+  fireEvent.click(screen.getByRole("button", { name: "Close inner" }));
+  await waitFor(() => expect(at().index).toBe(1));
+  expect(screen.getByText("Outer open")).toBeTruthy();
 });
 
 test("closed any other way, the sheet steps back over its entry", async () => {

@@ -3,7 +3,7 @@ import { daysSince } from "@nextrole/shared";
 export type WhenTone = "overdue" | "due" | "ahead" | "done";
 
 export const whenTones: Record<WhenTone, string> = {
-  overdue: "text-primary-ink",
+  overdue: "text-overdue",
   due: "text-muted-foreground",
   ahead: "text-muted-foreground",
   done: "text-faint",

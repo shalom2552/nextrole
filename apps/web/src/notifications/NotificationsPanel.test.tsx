@@ -59,7 +59,7 @@ function serveLists(...answers: (NotificationList | Response)[]) {
 
 async function renderShell(width = 1440) {
   window.innerWidth = width;
-  const router = createAppRouter({ entityNav: [], history: createMemoryHistory({ initialEntries: ["/"] }) });
+  const router = createAppRouter({ entityNav: { records: [], library: [] }, history: createMemoryHistory({ initialEntries: ["/"] }) });
   render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />

@@ -1,4 +1,4 @@
-import { contactType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, type Option, type Widget } from "@nextrole/shared";
+import { contactType, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, type Option, type Widget, defaultDashboard } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -7,7 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../../api/query-client";
 import { applicationLists } from "../../entities/entity-pages-fixtures";
 import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
-import { newLabel, newPath } from "../../entities/paths";
+import { listPath, newLabel, newPath } from "../../entities/paths";
 import { recentInteractionsPath, useLogInteraction } from "../../interactions/api";
 import { answerEmpty } from "../../notifications/fake-api";
 import { testId, testPalette } from "../../option-lists/fake-api";
@@ -46,7 +46,7 @@ afterEach(() => {
   window.innerWidth = desktopWidth;
 });
 
-const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: recentInteractions.slug, span: 1, options });
+const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: recentInteractions.slug, width: 1, home: "main", stack: 0, options });
 
 function LogMessage() {
   const log = useLogInteraction();
@@ -63,7 +63,7 @@ function renderWidgets(interactions: EntityRecord[], widgets: Widget[], { answer
     records: { contacts: [lena, amit], organizations: [], applications: [], interactions: structuredClone(interactions) },
     fallback: async (url, init) => (url.startsWith("/api/option-lists") || url === "/api/settings" ? lists.fetch(url, init) : answerEmpty(url)),
     lists: lists.lists,
-    dashboard: { preset: "threeEven", widgets },
+    dashboard: { ...defaultDashboard, widgets },
   });
   const fetch = vi.fn(async (url: string, init?: RequestInit) => (url === recentInteractionsPath ? answer?.() : undefined) ?? api.fetch(url, init));
   vi.stubGlobal("fetch", fetch);
@@ -89,13 +89,14 @@ function renderWidgets(interactions: EntityRecord[], widgets: Widget[], { answer
 }
 
 const region = () => screen.findByRole("region", { name: words.title });
-const rows = (box: HTMLElement) => within(box).queryAllByRole("link");
+const bodyOf = (box: HTMLElement) => box.querySelector<HTMLElement>("[data-slot=widget-body]") as HTMLElement;
+const rows = (box: HTMLElement) => within(bodyOf(box)).queryAllByRole("link");
 const rowTitles = (box: HTMLElement) => rows(box).map((link) => link.querySelector("[data-slot=linked-row-title]")?.textContent);
 
 test("Recent Interactions is a known kind from its file alone, placed once, one column wide", () => {
   expect(widgetKinds).toContain(recentInteractions);
   expect(recentInteractions.several).toBe(false);
-  expect(recentInteractions.span).toBe(1);
+  expect(recentInteractions.width).toBe(1);
 });
 
 test("it lists the Interactions that happened, newest first, named with every record, and leaves out planned ones", async () => {
@@ -168,7 +169,8 @@ test("with nothing logged, or only planned ones, it says how Interactions get he
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(within(box).getByText(words.empty.description)).toBeDefined();
   const add = within(box).getByRole("link", { name: newLabel(interactionType) });
-  expect(within(box).getAllByRole("link")).toEqual([add]);
+  expect(within(bodyOf(box)).getAllByRole("link")).toEqual([add]);
+  expect(within(box).getByRole("link", { name: words.open(words.title) }).getAttribute("href")).toBe(listPath(interactionType));
   expect(add.getAttribute("href")).toBe(newPath(interactionType));
 });
 
@@ -203,7 +205,7 @@ test("it shows loading rows, then a failed load with Retry that reads again", as
   expect(within(box).getByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
   fail(Response.json({ message: copy.common.unexpectedError }, { status: 500 }));
   const alert = await within(box).findByRole("alert");
-  expect(within(alert).getByText(copy.common.unexpectedError)).toBeDefined();
+  expect(within(alert).getByText(copy.common.shortReason.wentWrong)).toBeDefined();
   fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
   expect(await within(box).findByRole("link", { name: /Lena Hartmann/ })).toBeDefined();
 });

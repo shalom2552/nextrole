@@ -35,16 +35,16 @@ const names = (card: HTMLElement) =>
 
 test("Fields & Lists opens from the sidebar on the first record type, with Fields, Lists, Stages, Colors and Built-In", async () => {
   render(<App />);
-  fireEvent.click(await screen.findByRole("link", { name: copy.terms.fieldsAndLists.title }));
+  fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.fields }));
   const tabs = await screen.findByRole("navigation", { name: copy.optionLists.page.navLabel });
 
   expect(screen.getByRole("heading", { level: 1, name: copy.terms.fieldsAndLists.title })).toBeDefined();
-  expect(window.location.pathname).toBe("/fields/organizations");
+  expect(window.location.pathname).toBe("/fields/applications");
   expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual([copy.optionLists.sections.fields, copy.optionLists.sections.lists, copy.optionLists.sections.stages, copy.optionLists.sections.colors, copy.optionLists.sections.builtIn]);
   expect(within(tabs).getByRole("link", { name: copy.optionLists.sections.fields }).getAttribute("aria-current")).toBe("page");
   const types = screen.getByRole("navigation", { name: copy.optionLists.page.recordTypesLabel });
-  expect(within(types).getByRole("link", { name: copy.terms.organization.title.many }).getAttribute("aria-current")).toBe("page");
-  expect(await screen.findByRole("button", { name: copy.records.fields.name })).toBeDefined();
+  expect(within(types).getByRole("link", { name: copy.terms.application.title.many }).getAttribute("aria-current")).toBe("page");
+  expect(await screen.findByRole("button", { name: copy.terms.organization.title.one })).toBeDefined();
   expect(screen.getByText(copy.optionLists.fields.description)).toBeDefined();
 
   fireEvent.click(within(tabs).getByRole("link", { name: copy.optionLists.sections.builtIn }));
@@ -93,7 +93,7 @@ test("on a phone the sections stay as tabs: the bare address opens the first", a
   render(<App />);
 
   const tabs = await screen.findByRole("navigation", { name: copy.optionLists.page.navLabel });
-  expect(window.location.pathname).toBe("/fields/organizations");
+  expect(window.location.pathname).toBe("/fields/applications");
   fireEvent.click(within(tabs).getByRole("link", { name: copy.optionLists.sections.colors }));
 
   expect(await screen.findByRole("region", { name: copy.optionLists.sections.colors })).toBeDefined();

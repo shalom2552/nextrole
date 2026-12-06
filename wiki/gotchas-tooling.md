@@ -22,7 +22,7 @@ Traps in Docker, compose, Vite, TypeScript config, the service worker, Tailscale
 - A tsconfig `paths` entry for an installed package fails in the dev server: use `resolve.alias` in `apps/web/vite.config.ts`.
 - The dev proxy stays in object form (`apiProxy`, `apps/web/vite.config.ts`): Vite's string shorthand rewrites `Host`, and the api's Origin check needs the browser's.
 - A package installed while `web-dev` runs leaves Vite's prebundled deps stale (blank page, 504 "Outdated Optimize Dep"): `docker compose restart web-dev`.
-- Vite's watcher in `web-dev` twice missed an edit made by `sed -i` or a script: `touch` the file to reload (as of 2026-11-29).
+- Vite's watcher in `web-dev` misses some edits made by `sed -i` or a script, and then serves the old module (`index.css` too): `touch` the file (as of 2026-12-05).
 - A new `@tiptap/*` package must pin `@tiptap/core`'s exact version, or it nests a second core.
 - `public/theme.js` and `public/startup.js` are files, not inline scripts: the built app's CSP blocks inline scripts and the dev server's does not.
 

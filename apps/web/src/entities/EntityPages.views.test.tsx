@@ -211,7 +211,7 @@ test("a switch takes the entry's place; a record opened from a view returns to i
   await waitFor(() => expect(titles()).toEqual(scored));
   expect(selected()).toBe("Mine");
 
-  fireEvent.click(within(screen.getByRole("group", { name: copy.app.nav.collections })).getByRole("link", { name: organizationsTitle }));
+  fireEvent.click(within(screen.getByRole("group", { name: copy.app.nav.records })).getByRole("link", { name: organizationsTitle }));
   await waitFor(() => expect(titles()).toEqual(all));
   expect(selected()).toBe(copy.lists.views.all);
   expect(params()).toEqual({});
@@ -276,7 +276,7 @@ test("on All, a views load that fails and is still retrying shows the rows at on
   await waitFor(() => expect(titles()).toEqual(all));
 });
 
-const spoken = { ignore: "[aria-hidden=true], script, style" };
+const spoken = { ignore: "[aria-hidden=true], [aria-hidden=true] *, script, style" };
 
 test("a failed save or delete says why once", async () => {
   const mine = viewOf(1, "Mine");

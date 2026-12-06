@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import { ActionRow } from "../components/page-parts";
+import { cn } from "@/lib/utils";
 import { type ListCreate, ListNewButton } from "./ListNewButton";
 import { SearchField } from "./SearchField";
 import type { ListStateHandle } from "./use-list-state";
@@ -37,27 +38,23 @@ export function ToolbarShell({ phone, search, searching, searchRef, create, abov
   }
 
   const searchRow = (
-    <ActionRow className="flex-wrap">
+    <ActionRow className={cn("min-w-0 flex-wrap", above === undefined ? "col-span-2 row-1" : "row-2")}>
       <div className="max-w-list-search min-w-0 grow basis-list-search-min">{field}</div>
       {tools}
     </ActionRow>
   );
   return (
     <div data-slot="list-toolbar" className="flex flex-col gap-list-toolbar-rows py-list-toolbar-y">
-      <div className="flex items-start gap-buttons">
-        <div data-slot="toolbar-side" className="flex min-w-0 flex-1 flex-col gap-list-toolbar-rows">
-          {above !== undefined && <ActionRow>{above}</ActionRow>}
-          {searchRow}
-        </div>
-        {(newButton || after || aside) && (
-          <div data-slot="toolbar-side" className="flex shrink-0 flex-col items-end gap-list-toolbar-rows">
-            <ActionRow data-slot="page-actions">
-              {newButton}
-              {after}
-            </ActionRow>
-            {aside && <ActionRow>{aside}</ActionRow>}
-          </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-x-buttons gap-y-list-toolbar-rows">
+        {above !== undefined && <ActionRow className="col-span-2 row-1 min-w-0">{above}</ActionRow>}
+        {searchRow}
+        {(newButton || after) && (
+          <ActionRow data-slot="page-actions" className="col-start-3 row-1 justify-self-end">
+            {newButton}
+            {after}
+          </ActionRow>
         )}
+        {aside && <ActionRow className="col-[2/4] row-2 justify-self-end">{aside}</ActionRow>}
       </div>
       {below}
     </div>

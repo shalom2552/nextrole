@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { copy, type CustomFieldDefinition, type Dashboard, dayMs, defaultDashboard, dormantDaysAfterQuiet, isEmptyValue, optionListColorSettings, type Profile, type RecentInteractions, type RemindersCut, remindersPath, settingDefinitions, showChoices, starterFields, type UserOptionList, type WaitingRows } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, dayMs, defaultDashboard, dormantDaysAfterQuiet, isEmptyValue, type Dashboard, optionListColorSettings, type Profile, type RecentInteractions, type RemindersCut, remindersPath, settingDefinitions, showChoices, starterFields, type UserOptionList, type WaitingRows } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createTestApp, type TestApp } from "../test-app.js";
 
@@ -104,13 +104,12 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   for (const [key, value] of Object.entries(profile)) expect(isEmptyValue(value), key).toBe(false);
 
   const dashboard = (await testApp.app.inject({ url: "/api/dashboard" })).json<Dashboard>();
-  expect(dashboard.custom).toBe(true);
-  expect(dashboard.preset).not.toBe(defaultDashboard.preset);
+  expect(dashboard.sides).toBe("both");
   for (const { kind } of defaultDashboard.widgets) expect(dashboard.widgets.some((widget) => widget.kind === kind), kind).toBe(true);
   const sticky = dashboard.widgets.find((widget) => widget.kind === "stickyNote");
+  expect(sticky?.home).toBe("left");
   const pinned = (await testApp.app.inject({ url: `/api/entities/notes/${sticky?.options.note}` })).json<{ values: { body: unknown } }>();
   expect(JSON.stringify(pinned.values.body)).toContain('"mention"');
-  expect(dashboard.widgets.some((widget) => widget.kind === "reminders")).toBe(true);
   const shown = (await testApp.app.inject({ url: remindersPath })).json<RemindersCut>().reminders;
   expect(shown.some((reminder) => Date.parse(reminder.at) <= Date.now())).toBe(true);
   expect(shown.some((reminder) => Date.parse(reminder.at) > Date.now())).toBe(true);

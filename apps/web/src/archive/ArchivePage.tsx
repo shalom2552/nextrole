@@ -1,10 +1,10 @@
-import { applicationStageField, applicationType, copy, type EntityRecord, type EntityType, entityTypes, type RecordIdentity, readDate } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type RecordIdentity, readDate, shownTypes } from "@nextrole/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ArchiveIcon, ArchiveRestoreIcon, type LucideIcon } from "lucide-react";
+import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
 import { type ComponentProps, memo, type ReactNode, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { allLoaded, loadFailure } from "../api/query-client";
-import { ApplicationStage } from "../applications/ApplicationsSection";
 import { EmptyState } from "../components/EmptyState";
 import { useFocusHandoff } from "../components/focus-handoff";
 import { IconButton } from "../components/IconButton";
@@ -14,7 +14,7 @@ import type { PageNavItem } from "../components/PageNav";
 import { ActionRow } from "../components/page-parts";
 import { RowsCard } from "../components/RowsCard";
 import { SegmentedNav } from "../components/SegmentedNav";
-import { type ArchiveTarget, useArchiveCounts, useArchivedList, useArchiveEntity, useArchiveFinished, useEntityList } from "../entities/api";
+import { type ArchiveTarget, useArchiveCounts, useArchivedList, useArchiveEntity } from "../entities/api";
 import { useResolvedType } from "../custom-fields/api";
 import { OptionSources } from "../entities/fields/cells";
 import { SubtitleCell } from "../entities/SubtitleCell";
@@ -23,46 +23,44 @@ import { useBelow } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
 import { type RowPlace, samePlace, type TimelineItem, TimelineRows } from "../interactions/TimelineRows";
 import { LinkedRecordRow } from "../links/LinkedRecordRow";
+import { BulkBar } from "../lists/bulk/BulkBar";
+import { restoreAction } from "../lists/bulk/ArchiveAction";
+import { deleteAction } from "../lists/bulk/DeleteAction";
+import { RowBox, type RowPicking, type RowSelection, SelectAllBox, useRowSelection } from "../lists/bulk/row-selection";
 import { optionSourceOf } from "../lists/entity-columns";
 import { useTypeOptions } from "../lists/use-list-data";
 import { useListDefinitionOf } from "../option-lists/api";
 import { useOptionColors } from "../option-lists/colors";
-import { finishedApplications } from "./finished";
 
 const words = copy.records.archive;
 
 export const archivePagePath = "/archive";
-export const finishedPath = `${archivePagePath}/finished`;
 export const archivedPath = (type: EntityType) => `${archivePagePath}/${type.slug}`;
 
-export function ArchivePage({ type }: { type?: EntityType }) {
+export function ArchivePage({ type }: { type: EntityType }) {
   const counts = useArchiveCounts().data;
-  const tabs = useMemo<PageNavItem[]>(
-    () => [
-      { label: words.finished, to: finishedPath, count: counts?.finished },
-      ...entityTypes.map((each) => ({ label: each.labels.title.many, to: archivedPath(each), count: counts?.archived[each.slug] })),
-    ],
-    [counts],
-  );
+  const tabs = useMemo<PageNavItem[]>(() => shownTypes.map((each) => ({ label: each.labels.title.many, to: archivedPath(each), count: counts?.[each.slug] })), [counts]);
   return (
     <Page title={words.title} layout="collection">
       <div className="flex flex-col md:flex-1">
-        <TabStrip tabs={tabs} finished={type === undefined} />
-        {type ? <ArchivedTab key={type.slug} type={type} /> : <FinishedTab />}
+        <ArchivedTab type={type} tabs={tabs} />
       </div>
     </Page>
   );
 }
 
-function TabStrip({ tabs, finished }: { tabs: readonly PageNavItem[]; finished: boolean }) {
+function TabStrip({ tabs, selection, disabled, empty }: { tabs: readonly PageNavItem[]; selection: RowSelection<EntityRecord>; disabled: boolean; empty: boolean }) {
   const phone = useBelow("md");
   return (
     <div className="flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y">
       <ActionRow data-fill-row="">
+        {!phone && (
+          <div className={cn("flex shrink-0 items-center ps-card", empty && "invisible")}>
+            <SelectAllBox selection={selection} disabled={disabled || empty} />
+          </div>
+        )}
         <SegmentedNav label={words.sectionsLabel} items={tabs} />
-        {!phone && finished && <ArchiveAll phone={false} />}
       </ActionRow>
-      {phone && finished && <ArchiveAll phone />}
     </div>
   );
 }
@@ -75,7 +73,7 @@ function useRowsData(type: EntityType, list: UseQueryResult<EntityRecord[]>) {
   const source = useMemo(() => optionSourceOf(options, definitionOf, colorOf), [options, definitionOf, colorOf]);
   const identify = useRecordIdentity();
   const loaded = allLoaded<unknown>([list, fields, ...lists]);
-  return { identify: loaded.data === undefined ? undefined : identify, failure: loadFailure(loaded), retry: loaded.refetch, options, source };
+  return { type: resolved, identify: loaded.data === undefined ? undefined : identify, failure: loadFailure(loaded), retry: loaded.refetch, source };
 }
 
 type Identify = (type: EntityType, record: EntityRecord) => RecordIdentity;
@@ -115,68 +113,56 @@ const rowShape = () => "archive";
 
 const newestArchivedFirst = (a: EntityRecord, b: EntityRecord) => (b.archivedAt ?? "").localeCompare(a.archivedAt ?? "");
 
-function ArchivedTab({ type }: { type: EntityType }) {
+function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavItem[] }) {
   const list = useArchivedList(type);
   const data = useRowsData(type, list);
   const records = useMemo(() => list.data?.toSorted(newestArchivedFirst), [list.data]);
   const phone = useBelow("md");
   const today = useToday();
-  const restore = useArchiveRow(type, false, records);
+  const restore = useArchiveRow(type, records);
+  const ids = useMemo(() => records?.map((record) => record.id), [records]);
+  const { identify } = data;
+  const name = useMemo(() => (record: EntityRecord) => identify?.(type, record).oneLine ?? "", [identify, type]);
+  const selection = useRowSelection(identify ? ids : undefined, type.slug, name);
+  const picked = useMemo(() => {
+    const byId = new Map(records?.map((record) => [record.id, record]));
+    return selection.ids.flatMap((id) => byId.get(id) ?? []);
+  }, [records, selection.ids]);
   return (
-    <RowsBody
-      type={type}
-      data={data}
-      records={records}
-      none={{ title: words.none(type.labels), description: words.noneBody(type.labels) }}
-      renderRow={(record, place, identify) => (
-        <ArchivedRow key={record.id} type={type} record={record} identify={identify} phone={phone} today={today} place={place} busy={restore.busyId === record.id} onRestore={restore.run} />
-      )}
-    />
+    <>
+      <TabStrip tabs={tabs} selection={selection} disabled={!identify} empty={!records?.length} />
+      <RowsBody
+        type={type}
+        data={data}
+        records={records}
+        none={{ title: words.none(type.labels), description: words.noneBody(type.labels) }}
+        renderRow={(record, place, identify) => (
+          <ArchivedRow
+            key={record.id}
+            type={type}
+            record={record}
+            identify={identify}
+            phone={phone}
+            today={today}
+            place={place}
+            busy={restore.busyId === record.id}
+            onRestore={restore.run}
+            picking={selection.picking}
+            selected={selection.has(record.id)}
+          />
+        )}
+      />
+      <BulkBar type={data.type} records={picked} total={records?.length ?? 0} selection={selection} actions={archiveActions} />
+    </>
   );
 }
 
-function useFinished() {
-  const list = useEntityList(applicationType);
-  const data = useRowsData(applicationType, list);
-  const stages = data.options(applicationStageField.list);
-  const records = useMemo(() => list.data && finishedApplications(list.data, stages), [list.data, stages]);
-  return { data, records: data.identify ? records : undefined };
-}
-
-function ArchiveAll({ phone }: { phone: boolean }) {
-  const { records } = useFinished();
-  const archiveAll = useArchiveFinished(records?.length ?? 0);
-  if (!records || records.length === 0) return null;
-  const button = (
-    <Button variant="outline" disabled={archiveAll.isPending} onClick={() => archiveAll.mutate()}>
-      <ArchiveIcon />
-      {words.archiveAll(records.length)}
-    </Button>
-  );
-  return phone ? <ActionRow data-fill-row="">{button}</ActionRow> : <div className="ms-auto flex shrink-0">{button}</div>;
-}
-
-function FinishedTab() {
-  const { data, records } = useFinished();
-  const archive = useArchiveRow(applicationType, true, records);
-  const phone = useBelow("md");
-  return (
-    <RowsBody
-      type={applicationType}
-      data={data}
-      records={records}
-      none={{ title: words.noFinished, description: words.noFinishedBody }}
-      renderRow={(record, place, identify) => (
-        <FinishedRow key={record.id} record={record} identify={identify} phone={phone} place={place} busy={archive.busyId === record.id} onArchive={archive.run} />
-      )}
-    />
-  );
-}
+const archiveActions = [restoreAction, deleteAction];
 
 const rowSelector = (id: string) => `[data-archive-row="${CSS.escape(id)}"]`;
 
-function useArchiveRow(type: EntityType, archived: boolean, records: readonly EntityRecord[] | undefined) {
-  const write = useArchiveEntity(type, archived);
+function useArchiveRow(type: EntityType, records: readonly EntityRecord[] | undefined) {
+  const write = useArchiveEntity(type, false);
   const keys = useMemo(() => (records ?? []).map((record) => record.id), [records]);
   const handoff = useFocusHandoff({
     keys,
@@ -195,31 +181,28 @@ function useArchiveRow(type: EntityType, archived: boolean, records: readonly En
   return { run, busyId: write.isPending ? write.variables?.id : undefined };
 }
 
-const placed = (id: string, { index, position, total }: RowPlace) => ({ "data-archive-row": id, "data-index": index, "aria-setsize": total, "aria-posinset": position }) as ComponentProps<"li">;
+const placed = (id: string, { index, position, total }: RowPlace, selected: boolean) =>
+  ({ "data-archive-row": id, "data-index": index, "data-state": selected ? "selected" : undefined, "aria-setsize": total, "aria-posinset": position }) as ComponentProps<"li">;
 
-interface RowButtonProps {
+interface RestoreButtonProps {
   label: string;
-  look: { label: string; icon: LucideIcon };
   phone: boolean;
   busy: boolean;
   onClick: () => void;
 }
 
-function RowButton({ label, look: { label: text, icon: Icon }, phone, busy, onClick }: RowButtonProps) {
+function RestoreButton({ label, phone, busy, onClick }: RestoreButtonProps) {
   const press = () => {
     if (!busy) onClick();
   };
-  if (phone) return <IconButton label={label} tooltip={text} icon={Icon} tone="default" data-edge="end" data-row-action="" aria-disabled={busy || undefined} onClick={press} />;
+  if (phone) return <IconButton label={label} tooltip={copy.common.restore} icon={ArchiveRestoreIcon} tone="default" data-edge="end" data-row-action="" aria-disabled={busy || undefined} onClick={press} />;
   return (
     <Button variant="ghost" size="sm" aria-label={label} data-row-action="" aria-disabled={busy || undefined} onClick={press}>
-      <Icon />
-      {text}
+      <ArchiveRestoreIcon />
+      {copy.common.restore}
     </Button>
   );
 }
-
-const archiveLook = { label: copy.common.archive, icon: ArchiveIcon };
-const restoreLook = { label: copy.common.restore, icon: ArchiveRestoreIcon };
 
 interface ArchivedRowProps {
   type: EntityType;
@@ -230,9 +213,11 @@ interface ArchivedRowProps {
   place: RowPlace;
   busy: boolean;
   onRestore: (target: ArchiveTarget) => void;
+  picking: RowPicking<EntityRecord>;
+  selected: boolean;
 }
 
-const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, today, place, busy, onRestore }: ArchivedRowProps) {
+const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, today, place, busy, onRestore, picking, selected }: ArchivedRowProps) {
   const { title, subtitle, oneLine } = identify(type, record);
   return (
     <LinkedRecordRow
@@ -241,36 +226,11 @@ const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, t
       title={title}
       subtitle={subtitle ? <SubtitleCell subtitle={subtitle} values={record.values} today={today} /> : undefined}
       note={record.archivedAt ? copy.records.archived.on(readDate(record.archivedAt, today, { near: copy.common.near })) : undefined}
-      actions={<RowButton label={words.restoreRow(oneLine)} look={restoreLook} phone={phone} busy={busy} onClick={() => onRestore({ id: record.id, name: oneLine })} />}
+      actions={<RestoreButton label={words.restoreRow(oneLine)} phone={phone} busy={busy} onClick={() => onRestore({ id: record.id, name: oneLine })} />}
+      select={<RowBox picking={picking} row={record} id={record.id} checked={selected} />}
       inCard
       ref={place.measure}
-      item={placed(record.id, place)}
-    />
-  );
-}, samePlace);
-
-interface FinishedRowProps {
-  record: EntityRecord;
-  identify: Identify;
-  phone: boolean;
-  place: RowPlace;
-  busy: boolean;
-  onArchive: (target: ArchiveTarget) => void;
-}
-
-const FinishedRow = memo(function FinishedRow({ record, identify, phone, place, busy, onArchive }: FinishedRowProps) {
-  const { title, subtitle, oneLine } = identify(applicationType, record);
-  return (
-    <LinkedRecordRow
-      type={applicationType}
-      id={record.id}
-      title={title}
-      subtitle={subtitle ? <SubtitleCell subtitle={subtitle} values={record.values} /> : undefined}
-      trailing={<ApplicationStage values={record.values} />}
-      actions={<RowButton label={words.archiveRow(oneLine)} look={archiveLook} phone={phone} busy={busy} onClick={() => onArchive({ id: record.id, name: oneLine })} />}
-      inCard
-      ref={place.measure}
-      item={placed(record.id, place)}
+      item={{ ...placed(record.id, place, selected), onClickCapture: picking.tap(record.id) }}
     />
   );
 }, samePlace);

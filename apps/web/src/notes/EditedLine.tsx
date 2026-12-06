@@ -9,7 +9,7 @@ type Stamped = Pick<EntityRecord, "updatedAt" | "createdAt">;
 
 const neverEdited = (record: Stamped) => record.updatedAt === record.createdAt;
 
-export const editedText = (record: Stamped, today: string) =>
+const editedText = (record: Stamped, today: string) =>
   neverEdited(record) ? words.created(readDate(record.createdAt, today, { time: true })) : words.edited(readDate(record.updatedAt, today, { time: true }));
 
 export function EditedLine({ record, className }: { record: Stamped; className?: string }) {

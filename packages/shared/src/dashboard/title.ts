@@ -7,7 +7,7 @@ interface WidgetName {
   own: boolean;
 }
 
-interface NamedWidget {
+export interface NamedWidget {
   kind: string;
   options: Readonly<Record<string, unknown>>;
 }

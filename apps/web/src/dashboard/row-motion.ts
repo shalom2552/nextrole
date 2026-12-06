@@ -33,7 +33,7 @@ export function nextRows<Item>(previous: readonly ListRow<Item>[], shown: readon
 
 export const canMove = (element: Element) => typeof element.animate === "function" && !motionIsReduced();
 
-function timing() {
+export function timing() {
   const root = getComputedStyle(document.documentElement);
   return {
     fade: Number.parseFloat(root.getPropertyValue("--duration-quick")) || 0,

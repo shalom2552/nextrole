@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { type LoadingQuery, loadFailure } from "../../api/query-client";
 import { HiddenNames, OverflowList } from "../../components/OverflowList";
-import { whenTones } from "../../components/when-tone";
+import { dueTone, whenTones } from "../../components/when-tone";
 import { FixedValueMark, fixedListMarks } from "../../fixed-lists/marks";
 import { useListDefinition, useOptionList } from "../../option-lists/api";
 import { isColored, useOptionHex } from "../../option-lists/colors";
@@ -33,14 +33,19 @@ export function TextCell({ value }: FieldCellProps<"text" | "longText">) {
 export const numberText = (value: unknown): string | null => (typeof value === "number" ? value.toLocaleString() : null);
 
 export function NumberCell({ value }: FieldCellProps<"number">) {
-  return numberText(value);
+  const shown = numberText(value);
+  return shown && <span className="tabular-nums">{shown}</span>;
 }
 
 export function SalaryCell({ field, value }: FieldCellProps<"salary">) {
   const parsed = parseSalary(field.label, value);
   if (!parsed.ok || !parsed.value) return null;
   const shown = salaryText(parsed.value);
-  return <span title={shown}>{shown}</span>;
+  return (
+    <span title={shown} className="tabular-nums">
+      {shown}
+    </span>
+  );
 }
 
 const shownToday = (today: string | undefined) => today ?? dayOf(new Date());
@@ -51,21 +56,30 @@ export function dateText(field: FieldOfKind<"date">, value: unknown, today: stri
 }
 
 export function DateCell({ field, value, today }: FieldCellProps<"date">) {
-  return dateText(field, value, shownToday(today));
+  const shown = dateText(field, value, shownToday(today));
+  return shown && <span className="tabular-nums">{shown}</span>;
 }
 
 const dayTimeWhen = ({ at, timed }: DayTime, today: string) => readDate(at, today, { time: timed });
 
-export function followUpText(value: unknown, today: string): string | null {
+function followUpParts(value: unknown, today: string) {
   const followUp = readFollowUp(value);
   if (!followUp) return null;
   const when = dayTimeWhen(followUp, today);
-  return followUp.note ? copy.records.fields.withNote(when, followUp.note) : when;
+  return { when, overdue: dueTone(followUp.at, today) === "overdue", note: followUp.note, text: followUp.note ? copy.records.fields.withNote(when, followUp.note) : when };
 }
 
+export const followUpText = (value: unknown, today: string): string | null => followUpParts(value, today)?.text ?? null;
+
 export function FollowUpCell({ value, today }: FieldCellProps<"followUp">) {
-  const shown = followUpText(value, shownToday(today));
-  return shown && <span title={shown}>{shown}</span>;
+  const parts = followUpParts(value, shownToday(today));
+  if (!parts) return null;
+  return (
+    <span title={parts.text}>
+      <span className={cn("tabular-nums", parts.overdue && whenTones.overdue)}>{parts.when}</span>
+      {parts.note && `${copy.common.separator}${parts.note}`}
+    </span>
+  );
 }
 
 export function dayTimeText(value: unknown, today: string): string | null {
@@ -76,7 +90,13 @@ export function dayTimeText(value: unknown, today: string): string | null {
 export function ReminderCell({ value, values, today }: FieldCellProps<"reminder">) {
   if (values && isDoneReminder(values)) return <span className={whenTones.done}>{copy.records.notes.doneMark}</span>;
   const shown = dayTimeText(value, shownToday(today));
-  return shown && <span title={shown}>{shown}</span>;
+  return (
+    shown && (
+      <span title={shown} className="tabular-nums">
+        {shown}
+      </span>
+    )
+  );
 }
 
 export function FixedOptionCell({ field, value, values, today }: FieldCellProps<"fixedOption">) {

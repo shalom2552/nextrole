@@ -177,9 +177,9 @@ function ChoiceMenu<V extends string>({ label, value, choices, footer, search, c
   return (
     <PickerCommand filter={matchesName} defaultValue={value ?? undefined}>
       {search && <PickerSearch value={typed} onValueChange={setTyped} name={search.name} label={copy.optionLists.picker.searchLabel(label)} placeholder={search.placeholder} />}
-      {load?.failure ? <PickerError error={load.failure} fallback={load.failed} /> : null}
+      {load?.failure ? <PickerError error={load.failure} title={load.failed} /> : null}
       <PickerList label={label} touch={touch}>
-        {search && known && !canCreate && <PickerEmpty />}
+        {search && known && <PickerEmpty />}
         {load?.pending && <PickerLoading label={copy.common.loading} />}
         {load?.failure ? <PickerRetry touch={touch} onRetry={load.retry} /> : null}
         {clearable && typed === "" && <PickerNoneItem touch={touch} checked={value === null} onSelect={() => pick(null)} />}

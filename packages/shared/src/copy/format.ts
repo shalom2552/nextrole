@@ -9,13 +9,6 @@ export const plural = (n: number, forms: Forms) => (plurals.select(n) === "one" 
 
 export const count = (n: number, forms: Forms) => `${n.toLocaleString("en-US")} ${plural(n, forms)}`;
 
-export function shortened(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const head = text.slice(0, max);
-  const space = head.lastIndexOf(" ");
-  return `${(space > max / 2 ? head.slice(0, space) : head).trimEnd()}…`;
-}
-
 export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const joiners = {
@@ -55,3 +48,5 @@ export const formatDayDate = (at: string) => formatLocal(new Date(at), { weekday
 export const dayForms: Forms = { one: "day", many: "days" };
 
 export const formatDays = (days: number, length: "long" | "short" = "long") => (length === "short" ? `${days}d` : count(days, dayForms));
+
+export const formatOverdue = (days: number) => `${formatDays(days)} overdue`;

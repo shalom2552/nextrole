@@ -1,5 +1,5 @@
 import { common } from "./common.js";
-import { article, capitalized, count, formatDays, list, quote } from "./format.js";
+import { article, capitalized, count, formatDays, formatOverdue, list, quote } from "./format.js";
 import { lists } from "./lists.js";
 import { terms } from "./terms.js";
 
@@ -29,12 +29,15 @@ export const app = {
 
   nav: {
     workspace: "Workspace",
-    collections: "Collections",
+    records: terms.record.title.many,
+    library: "Library",
     dashboard: terms.dashboard.title,
     calendar: "Calendar",
     pipeline: pipeline.title,
     docs: "Docs",
     stats: "Stats",
+    projects: "Projects",
+    fields: terms.field.title.many,
     settings: settingsTitle,
     archive: common.archive,
     main: "Main",
@@ -274,7 +277,7 @@ export const app = {
       title: (name: string) => `Follow Up with ${name}`,
       dueToday,
       dueTodayAt: (time: string) => `${dueToday}, ${time}`,
-      overdue: (days: number) => `${formatDays(days)} overdue`,
+      overdue: formatOverdue,
       kind: followUp.title.one,
     },
     reminderDue: {

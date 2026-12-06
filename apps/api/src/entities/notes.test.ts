@@ -1,4 +1,4 @@
-import { copy, type EntityRecord } from "@nextrole/shared";
+import { copy, type EntityRecord, type RichTextDoc } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { changes, contacts, mentions, notes } from "../db/schema.js";
@@ -196,4 +196,18 @@ test("a Note's text mentions records, which list the Note under Mentioned In unt
   expect(await mentionedIn()).toEqual([]);
   await undo();
   expect(await mentionedIn()).toEqual([["notes", "Coffee"]]);
+});
+
+test("every read of a Note gives each mention its record's current name, and marks a deleted record's mention gone with the saved name", async () => {
+  const lena = await create("contacts", { name: "Lena Hartmann" });
+  const note = await create("notes", { title: "Coffee", body: mentioning(lena.id, "Lena") });
+  const mention = (record: EntityRecord) => (record.values.body as RichTextDoc).content?.[0]?.content?.[1]?.attrs;
+  expect((await request("PATCH", `/api/entities/contacts/${lena.id}`, { name: "Lena Weber" })).statusCode).toBe(200);
+  const listed = (await request("GET", "/api/entities/notes")).json() as EntityRecord[];
+  const live = mention(listed.find((record) => record.id === note.id) as EntityRecord);
+  expect(live).toMatchObject({ label: "Lena Weber" });
+  expect(live).not.toHaveProperty("gone");
+
+  expect((await request("DELETE", `/api/entities/contacts/${lena.id}`)).statusCode).toBe(200);
+  expect(mention(await get(note.id))).toMatchObject({ label: "Lena", gone: true });
 });

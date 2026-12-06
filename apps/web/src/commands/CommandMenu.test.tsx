@@ -137,7 +137,7 @@ test("on desktop the page bar holds Back, the centered bar, page controls, the e
   fireEvent.click(await within(header).findByRole("button", { name: copy.dashboard.edit.editDashboard }));
   await within(header).findByRole("button", { name: copy.dashboard.edit.done });
 
-  expect(buttonNames(header)).toEqual([words.title, copy.dashboard.edit.addWidget, copy.dashboard.edit.done, copy.common.moreActions, words.title, words.title, bellName]);
+  expect(buttonNames(header)).toEqual([words.title, copy.dashboard.edit.done, words.title, words.title, bellName]);
 });
 
 test("each opener is named Search or Create and says Ctrl+K, or ⌘K on a Mac", async () => {
@@ -261,7 +261,7 @@ test("Open Notifications opens the inbox from any page", async () => {
   expect(path()).toBe("/contacts");
 });
 
-test("Edit Dashboard opens the Dashboard in edit mode from any page", async () => {
+test("Edit Dashboard opens the Dashboard in Edit mode from any page", async () => {
   await openContacts();
 
   await runRow(copy.dashboard.edit.editDashboard);
@@ -272,7 +272,7 @@ test("Edit Dashboard opens the Dashboard in edit mode from any page", async () =
 
 const discard = copy.common.components.discardChanges;
 
-test("Edit Dashboard held back by a leave prompt, then Keep Editing, does not open edit mode on a later visit", async () => {
+test("Edit Dashboard held back by a leave prompt, then Keep Editing, does not open Edit mode on a later visit", async () => {
   await openAddress("/contacts/new");
   await pageTitle(copy.records.page.new(copy.terms.contact));
   const name = screen.getByRole("textbox", { name: copy.records.fields.name });

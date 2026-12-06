@@ -8,25 +8,25 @@ export const InSettingRow = createContext(false);
 export type SettingRowLayout = "inline" | "wrap" | "under-on-phone" | "fill" | "under";
 
 const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel: string; control: string; hint: string }> = {
-  inline: { row: "", label: "min-w-setting-label", phoneLabel: "max-md:min-w-setting-label max-md:flex-1", control: "", hint: "max-md:order-last max-md:mb-label" },
-  wrap: { row: "flex-wrap", label: "basis-setting-label", phoneLabel: "max-md:grow max-md:basis-auto max-md:min-w-setting-label", control: "max-w-full shrink-0 grow", hint: "max-md:order-last max-md:mb-label" },
+  inline: { row: "", label: "min-w-setting-label", phoneLabel: "", control: "", hint: "" },
+  wrap: { row: "flex-wrap", label: "basis-setting-label max-md:contents", phoneLabel: "max-md:grow max-md:basis-auto max-md:min-w-setting-label", control: "max-w-full shrink-0 grow", hint: "max-md:order-last max-md:mb-label" },
   "under-on-phone": {
     row: "flex-wrap md:gap-y-label",
-    label: "basis-setting-text",
+    label: "basis-setting-text max-md:contents",
     phoneLabel: "max-md:basis-full max-md:mt-label",
     control: "max-w-full shrink-0 max-md:my-label max-md:grid max-md:basis-full",
     hint: "",
   },
   fill: {
     row: "max-md:flex-wrap",
-    label: "flex-none min-w-setting-label",
+    label: "flex-none min-w-setting-label max-md:contents",
     phoneLabel: "max-md:basis-full max-md:mt-label",
     control: "flex-1 items-stretch max-md:my-label max-md:basis-full **:data-[slot=option-picker-trigger]:px-input-x",
     hint: "",
   },
   under: {
     row: "flex-wrap md:gap-y-label",
-    label: "basis-full",
+    label: "basis-full max-md:contents",
     phoneLabel: "max-md:mt-label",
     control: "basis-full items-stretch max-md:my-label **:data-[slot=option-picker-trigger]:px-input-x",
     hint: "",
@@ -65,7 +65,7 @@ export function SettingRow({ label, htmlFor, description, descriptionId, layout 
         className,
       )}
     >
-      <FieldContent className={cn("min-w-0 max-md:contents", grow && "flex-none", classes.label)}>
+      <FieldContent className={cn("min-w-0", grow && "flex-none", classes.label)}>
         <FieldLabel id={labelId} htmlFor={htmlFor} className={cn("max-w-full text-setting-title max-md:min-w-0", grow ? "max-md:flex-none" : classes.phoneLabel)}>
           <span className="min-w-0 wrap-break-word">{label}</span>
         </FieldLabel>

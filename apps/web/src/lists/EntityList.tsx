@@ -32,7 +32,7 @@ import { useOptionColors } from "../option-lists/colors";
 import { useSavedViews } from "../views/api";
 import { BulkBar } from "./bulk/BulkBar";
 import { bulkActionsOf } from "./bulk/registry";
-import { useSelection } from "./bulk/use-selection";
+import { useRowSelection } from "./bulk/row-selection";
 import { ListToolbar } from "./ListToolbar";
 import { useListData } from "./use-list-data";
 import { useListState, useListUrl } from "./use-list-state";
@@ -118,16 +118,15 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
   const phone = useBelow("md");
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
-  const selection = useSelection(waiting ? undefined : shown, `${list.current ?? ""}|${state.viewType}`);
   const name = useMemo(
     () => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""),
     [type, identify],
   );
+  const selection = useRowSelection(waiting ? undefined : shown, `${list.current ?? ""}|${state.viewType}`, name);
   const picked = useMemo(() => {
     const byId = new Map(data?.records.map((record) => [record.id, record]));
     return selection.ids.flatMap((id) => byId.get(id) ?? []);
   }, [data, selection.ids]);
-  const tableSelection = useMemo(() => type && { ...selection, name }, [type, selection, name]);
   const shownCount = shown?.length ?? 0;
   const bar = useMemo(
     () => data && <BulkBar type={data.type} records={picked} total={shownCount} selection={selection} actions={bulkActionsOf(data.type)} />,
@@ -157,7 +156,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
 
   const searched = !!deferredState && deferredState.search.trim() !== "";
   const filtered = !!deferredState && deferredState.filters.length > 0;
-  const hiding = searched && filtered ? "both" : filtered ? "filters" : "search";
+  const hiding = searched && filtered ? "both" : filtered ? "filters" : searched ? "search" : null;
 
   const errorTitle = copy.common.loadError(labels.title.many);
   const toolbar = (
@@ -177,10 +176,10 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
       menu={pageMenu}
       archived={archivedShown}
       searching={list}
-      create={result?.total === 0 ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
+      create={result?.total === 0 && !hiding ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
     />
   );
-  const empty = <ListEmpty type={builtIn} hiding={result && result.total > 0 ? hiding : null} onClear={clearFilters} />;
+  const empty = <ListEmpty type={builtIn} hiding={hiding} onClear={clearFilters} />;
 
   const allHidden = (
     <EmptyState icon={EyeOffIcon} title={copy.lists.board.allHidden(boardTitle ?? "")} description={copy.lists.board.allHiddenBody}>
@@ -212,7 +211,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
           />
         ) : (
           <DataTable
-            selection={tableSelection}
+            selection={type && selection}
             groups={groupsQuery}
             columns={columns}
             rowId={rowId}

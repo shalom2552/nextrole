@@ -26,9 +26,8 @@ import {
   viewTitle,
   visibleFields,
 } from "@nextrole/shared";
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRightIcon, KanbanSquareIcon, ListFilterIcon, TableIcon } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
+import { KanbanSquareIcon, ListFilterIcon, TableIcon } from "lucide-react";
+import { type ReactNode, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -37,12 +36,11 @@ import { pipelinePath } from "../../applications/PipelinePage";
 import { DataTable } from "../../components/DataTable";
 import { GroupBand } from "../../components/GroupBand";
 import { SkeletonLines } from "../../components/SkeletonLines";
-import { IconButton } from "../../components/IconButton";
 import { BoardLoading, type KanbanCut } from "../../components/Kanban";
 import { Loaded } from "../../components/LoadError";
 import { useResolvedType } from "../../custom-fields/api";
 import { OptionSources } from "../../entities/fields/cells";
-import { entityIcon, entityLooks } from "../../entities/look";
+import { entityLooks } from "../../entities/look";
 import { listPath, recordPath } from "../../entities/paths";
 import { useBelow } from "../../hooks/use-below";
 import { useReaches } from "../../hooks/use-main-reaches";
@@ -55,10 +53,12 @@ import { useListOptions } from "../../lists/use-list-data";
 import { useListDefinitionOf, useOptionLists } from "../../option-lists/api";
 import { useOptionColors } from "../../option-lists/colors";
 import { useEverySavedView, useViewCut } from "../../views/api";
-import { placedOn } from "../api";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetChoiceGroup, type WidgetOptionValues, type WidgetPickOption } from "../kind";
 import { showOption } from "../show";
+import { OpenButton } from "../OpenButton";
 import { WidgetEmpty } from "../WidgetEmpty";
+import { useKeepHeight } from "../landed";
+import { WidgetLoadingBox } from "../WidgetLoading";
 import { WidgetMore, WidgetMoreSpace } from "../WidgetList";
 
 const words = copy.dashboard.kinds.savedView;
@@ -99,8 +99,7 @@ function useViewChoices(): LoadingQuery<WidgetChoiceGroup<string | null>[]> {
       every.data?.map(({ type, views }) => ({
         key: type.slug,
         heading: type.labels.title.many,
-        icon: entityIcon(type),
-        choices: views.map((view) => ({ value: view.id, label: viewTitle(view), icon: viewIcon(view) })),
+        choices: views.map((view) => ({ value: view.id, label: viewTitle(view), ...(isBoard(view) && { icon: KanbanSquareIcon }) })),
         empty: { label: words.saveOne(type.labels.title.many), to: listPath(type) },
       })),
     [every.data],
@@ -120,7 +119,7 @@ function OpenView({ title, options: { view, show } }: WidgetBodyProps<ViewOption
   const cut = useViewCut(view, show);
   if (!found || isGone(cut.error)) return null;
   const { to, search, place } = opening(found);
-  return <IconButton label={words.open(title)} tooltip={words.openIn(place)} icon={ArrowUpRightIcon} to={to} search={search} />;
+  return <OpenButton title={title} words={words} to={to} search={search} where={place} />;
 }
 
 function useViewIcon({ view }: ViewOptions) {
@@ -133,34 +132,7 @@ function useShowWords(options: WidgetOptionValues) {
   return found && isBoard(found.view) ? (value: unknown) => words.shownCards(Number(value)) : undefined;
 }
 
-type Mode = "board" | "rows" | "table";
-
-const keptHeights = new Map<string, Map<Mode, number>>();
-
-function useKeptHeight(widgetId: string, mode: Mode) {
-  const queryClient = useQueryClient();
-  useEffect(
-    () => () => {
-      if (!placedOn(queryClient, widgetId)) keptHeights.delete(widgetId);
-    },
-    [queryClient, widgetId],
-  );
-  const keep = useCallback(
-    (node: HTMLElement | null) => {
-      if (!node) return;
-      const observer = new ResizeObserver(() => {
-        const heights = keptHeights.get(widgetId) ?? new Map<Mode, number>();
-        keptHeights.set(widgetId, heights.set(mode, node.offsetHeight));
-      });
-      observer.observe(node);
-      return () => observer.disconnect();
-    },
-    [widgetId, mode],
-  );
-  return { height: keptHeights.get(widgetId)?.get(mode), keep };
-}
-
-function SavedViewBody({ widgetId, options: { view, show }, openMenu }: WidgetBodyProps<ViewOptions>) {
+function SavedViewBody({ options: { view, show }, openMenu }: WidgetBodyProps<ViewOptions>) {
   const box = useRef<HTMLDivElement>(null);
   const wide = useReaches(box, "--container-widget-table");
   const narrow = useBelow("md") || !wide;
@@ -172,7 +144,7 @@ function SavedViewBody({ widgetId, options: { view, show }, openMenu }: WidgetBo
       {view === null ? (
         <Choose state={words.noView} action={words.choose} openMenu={openMenu} />
       ) : (
-        <ViewRows widgetId={widgetId} id={view} show={show} narrow={narrow} looks={looks} openMenu={openMenu} />
+        <ViewRows id={view} show={show} narrow={narrow} looks={looks} openMenu={openMenu} />
       )}
     </div>
   );
@@ -196,7 +168,6 @@ function Choose({ state, action, openMenu }: ChooseProps) {
 }
 
 interface ViewRowsProps {
-  widgetId: string;
   id: string;
   show: number;
   narrow: boolean;
@@ -204,24 +175,24 @@ interface ViewRowsProps {
   openMenu: (option?: string) => void;
 }
 
-function ViewRows({ widgetId, id, show, narrow, looks, openMenu }: ViewRowsProps) {
+function ViewRows({ id, show, narrow, looks, openMenu }: ViewRowsProps) {
   const found = useSavedView(id);
   const cut = useViewCut(id, show);
   const shown = found?.view ?? cut.data?.view;
   const board = shown !== undefined && isBoard(shown);
-  const kept = useKeptHeight(widgetId, board ? "board" : narrow ? "rows" : "table");
+  const keep = useKeepHeight();
   if (isGone(cut.error)) return <Choose state={words.gone} action={words.chooseAnother} openMenu={openMenu} />;
   const loading = (
-    <div style={{ height: kept.height }} className="flex flex-col overflow-hidden">
+    <WidgetLoadingBox>
       {board ? <BoardLoading cards={show} fitted={false} /> : <RowsLoading show={show} narrow={narrow} banded={shown !== undefined && viewState(shown).group !== null} />}
       <WidgetMoreSpace />
-    </div>
+    </WidgetLoadingBox>
   );
   return (
-    <Loaded query={cut} title={words.loadError} inline className="p-card" loading={loading}>
+    <Loaded query={cut} title={words.loadError} loading={loading}>
       {(data) => {
         const type = found?.type ?? entityTypeOf(data.view.entityType);
-        return type && <CutRows type={type} cut={data} answeredAt={cut.dataUpdatedAt} show={show} narrow={narrow} looks={looks} loading={loading} keep={kept.keep} />;
+        return type && <CutRows type={type} cut={data} answeredAt={cut.dataUpdatedAt} show={show} narrow={narrow} looks={looks} loading={loading} keep={keep} />;
       }}
     </Loaded>
   );
@@ -294,12 +265,13 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const rowLink = useCallback((record: EntityRecord) => recordPath(type, record.id), [type]);
   const shown = useMemo(() => new Set(cut.groups.flatMap((group) => group.rows.map(rowId))).size, [cut.groups]);
   const plural = type.labels.title.many;
+  const narrowed = state.filters.length > 0 || state.search.trim() !== "";
 
   return (
-    <Loaded query={loaded} title={words.loadError} inline className="p-card" loading={loading}>
+    <Loaded query={loaded} title={words.loadError} loading={loading}>
       {() => (
         <div ref={keep} className="flex min-w-0 flex-col">
-          {cut.total === 0 ? (
+          {cut.total === 0 && !narrowed ? (
             <WidgetEmpty title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(plural)} adds={type} />
           ) : cut.matched === 0 ? (
             <WidgetEmpty {...words.noMatches(type.labels.sentence.many, viewTitle(cut.view))} />
@@ -407,7 +379,7 @@ export default defineWidgetKind<ViewOptions>({
   slug: "savedView",
   icon: ListFilterIcon,
   words,
-  span: 2,
+  width: 2,
   several: true,
   options: {
     view: {

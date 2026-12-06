@@ -2,6 +2,7 @@ import { copy } from "@nextrole/shared";
 import { Link, useLocation } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { Separator } from "@/components/ui/separator";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { currentItem, isCurrent, type Nav, type NavItem, navLink, phoneNav } from "./nav";
 
@@ -12,7 +13,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const { tabs, more } = phoneNav(nav);
-  const currentInSheet = currentItem(more, pathname);
+  const currentInSheet = currentItem(more.flat(), pathname);
   const close = () => setMoreOpen(false);
 
   return (
@@ -35,13 +36,11 @@ export function PhoneNav({ nav }: { nav: Nav }) {
         </button>
       </nav>
       <ResponsiveDialog open={moreOpen} onOpenChange={setMoreOpen} title={copy.app.nav.moreTitle}>
-        <ul className="grid min-h-0 grid-cols-3 gap-more-gap overflow-y-auto overscroll-contain px-more-x py-more-y">
-          {more.map((item) => (
-            <li key={item.path}>
-              <MoreLink item={item} pathname={pathname} current={item === currentInSheet} onClick={close} />
-            </li>
+        <div className="flex min-h-0 flex-col gap-more-y overflow-y-auto overscroll-contain px-more-x py-more-y">
+          {more.map((items, index) => (
+            <MoreSection key={items[0]?.path} items={items} divided={index > 0} pathname={pathname} current={currentInSheet} onClick={close} />
           ))}
-        </ul>
+        </div>
       </ResponsiveDialog>
     </>
   );
@@ -55,6 +54,21 @@ function TabLabel({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
       </span>
       <span className="max-w-full truncate">{label}</span>
     </>
+  );
+}
+
+function MoreSection({ items, divided, pathname, current, onClick }: { items: NavItem[]; divided: boolean; pathname: string; current: NavItem | undefined; onClick: () => void }) {
+  return (
+    <div className="flex flex-col gap-more-gap">
+      {divided && <Separator />}
+      <ul className="grid grid-cols-3 gap-more-gap">
+        {items.map((item) => (
+          <li key={item.path}>
+            <MoreLink item={item} pathname={pathname} current={item === current} onClick={onClick} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

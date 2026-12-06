@@ -154,7 +154,7 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
           </span>
         )}
       </div>
-      {failure && <PickerError error={failure} fallback={copy.common.components.relationPicker.searchError} />}
+      {failure && <PickerError error={failure} title={copy.common.components.relationPicker.searchError} />}
       <PickerList label={words.title} touch={touch}>
         {!waiting && <PickerEmpty />}
         {searching && (

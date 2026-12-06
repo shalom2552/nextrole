@@ -33,8 +33,8 @@ test("offline, the failure says the device is offline", async () => {
 
 test("a failed action with no answer gives the short reason, so the toast keeps to two lines", () => {
   const failed = copy.optionLists.sheet.deleteError;
-  expect(failureMessage(new ApiError(copy.common.offlineError, 0), failed)).toBe(`${failed} ${copy.common.offlineReason}`);
-  expect(failureMessage(new ApiError(copy.common.unreachableError, 0), failed)).toBe(`${failed} ${copy.common.checkConnection}`);
+  expect(failureMessage(new ApiError(copy.common.offlineError, 0), failed)).toBe(`${failed} ${copy.common.shortReason.offline}`);
+  expect(failureMessage(new ApiError(copy.common.unreachableError, 0), failed)).toBe(`${failed} ${copy.common.shortReason.checkConnection}`);
 });
 
 test("a request with no answer in time is given up and says so", async () => {

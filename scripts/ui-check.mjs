@@ -50,7 +50,7 @@ async function railLinks(browser, path, prefix) {
 }
 
 async function targets(browser) {
-  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Edit Dashboard" }, { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", open: "Add Widget" }, { path: "/", label: "/ (Dashboard gallery, Choose Note)", press: "Edit Dashboard", open: "Add Widget", step: "Sticky Note" }, { path: "/", label: "/ (Dashboard layout menu)", press: "Edit Dashboard", open: "Dashboard Layout", desktop: true }];
+  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Edit Dashboard" }, { path: "/", label: "/ (Dashboard options sheet)", press: "Edit Dashboard", open: "Dashboard Options", optional: true }, { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", via: "Dashboard Options", open: "Add Widget" }, { path: "/", label: "/ (Dashboard gallery, Choose Note)", press: "Edit Dashboard", via: "Dashboard Options", open: "Add Widget", step: "Sticky Note" }];
   const logged = await getJson("/api/entities/interactions");
   const linked = (logged.find((record) => record.values.contacts.length && record.values.applications.length) ?? logged[0])?.values;
   for (const type of TYPES) {
@@ -353,6 +353,12 @@ function measure() {
       }
     }
   }
+
+  const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (/\p{L}-\p{L}/u.test(n.textContent) ? 1 : 2) });
+  for (let n = words.nextNode(); n; n = words.nextNode()) {
+    const owner = n.parentElement;
+    if (visible(owner) && getComputedStyle(owner).fontVariantNumeric.includes("tabular-nums")) add("tabular-prose", `"${n.textContent.trim().slice(0, 30)}" is prose drawn with tabular numbers, so its hyphen is wide`);
+  }
   return issues;
 }
 
@@ -590,7 +596,7 @@ const found = [];
 const blocked = new Set();
 for (const [theme, width, height] of themes.flatMap((theme) => widths.flatMap((width) => [[theme, width, TALL], [theme, width, SHORT]]))) {
   const phone = width < MD;
-  const shown = pages.filter((target) => (height === TALL || target.menu) && !(phone && target.desktop));
+  const shown = pages.filter((target) => height === TALL || target.menu);
   if (shown.length === 0) continue;
   const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
   await context.addInitScript((choice) => localStorage.setItem("theme", choice), theme);
@@ -621,8 +627,15 @@ for (const [theme, width, height] of themes.flatMap((theme) => widths.flatMap((w
           await page.getByRole("button", { name: target.press, exact: true }).filter({ visible: true }).first().click();
           await settle(page);
         }
+        const visibleButton = (name) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
+        if (target.via && (await visibleButton(target.via).isVisible())) {
+          await visibleButton(target.via).click();
+          await page.locator("[role=dialog]").first().waitFor();
+          await settle(page);
+        }
         if (target.open) {
-          await page.getByRole("button", { name: target.open, exact: true }).filter({ visible: true }).first().click();
+          if (target.optional && !(await visibleButton(target.open).isVisible())) break;
+          await visibleButton(target.open).click();
           await page.locator("[role=dialog]").first().waitFor();
           await settle(page);
           if (target.step) {

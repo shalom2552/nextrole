@@ -7,8 +7,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 ## Tailwind and specificity
 
 - Tailwind's `@theme` drops a variant's value for a name it does not own, so the phone `--text-sm` sits in a plain `:root` block.
-- The ghost button's color is unlayered and beats a class: an accent or radius on one needs `!`.
-- `[data-slot=card]`'s border is unlayered too, so a Tailwind border class on a card loses: the Widget edit border is a rule on `data-editing`.
+- The ghost button's color and `[data-slot=card]`'s border are unlayered and beat a class: an accent or radius on a ghost button needs `!`.
 - A Radix trigger replaces a button's `data-slot`, so the button look keys on `data-variant` and `data-size`.
 - `Field` spreads props last, so a `data-slot` passed to it replaces its own: use another `data-*` hook.
 - vaul and Sonner inject styles after the app's, so overrides repeat their attributes and stay unlayered.
@@ -19,8 +18,8 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 ## Phone tap areas
 
 - Phone controls have an `::after` tap area taller than them, which scrolls an `overflow-x-auto` box: use `SegmentedScroller`.
-- A tap-target check that reads a button's box flags falsely: check with `elementFromPoint`.
-- Tap areas grow with negative insets: a translated box still overflows where it was laid out.
+- A tap-target check that reads a button's box flags falsely: check with `elementFromPoint`, on an enabled button (a disabled `Button` has `pointer-events: none`).
+- Tap areas grow with negative insets: a translated box still overflows where it was laid out. A card sliding past the phone page width grew the layout viewport and cut the scroll, so the Dashboard scroller clips x (`Page.tsx`).
 - iOS Safari zooms on a focused input under 16px, so phone input text stays at the phone body step or larger.
 
 ## Layout
@@ -36,7 +35,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - Container query units (`cqw`) inside a size container resolve against the nearest container: the page bar passes a width down through a registered `<length>` custom property (`--bar-whole`, `--bar-lead`).
 - Chrome leaves a textarea's end padding out of its scroll width, so long text ends under the cap: the picker search draws its end space as a transparent border (`--line-end`, `data-picker-search`).
 - A wrapped `max-content` box stays as wide as its `max-width`: `fitToLines` narrows the toast title.
-- A phone sheet is bottom-anchored, so a height change moves its top under the thumb: a picker page never shrinks while shown (`usePageHeights`). `Comparison` keeps the height of its tallest state likewise, with an inert copy of the Between layout.
+- A phone sheet is bottom-anchored, so a height change moves its top under the thumb: a picker page never shrinks while shown (`held-height.ts`). `Comparison` keeps the height of its tallest state likewise, with an inert copy of the Between layout.
 - On the phone New page the tab bar stays hidden after a field blurs, or it jumps under the finger on Save.
 - Pipeline tiles get their columns from `tileGrid` and a `ResizeObserver`, not `auto-fit`: `auto-fit` leaves a framed empty cell or a lone tile.
 - `LinkedRecordRow` with `twoLines` puts the min height on the link too: the li's min height includes its border, so a one-line row came out 1px short.
@@ -57,4 +56,5 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - `[data-tint]` clamps lightness with `oklab(from …)`: Chrome read `oklch(from …)` at chroma near 0.02 as hue `none` and drew it red (as of 2026-11-29).
 - In forced colors only borders draw: the thumb's transparent border marks the chosen choice.
 - Chrome draws a border under 1px as 1px, so animating `border-width` to 0 jumps at the end: `row-motion.ts` animates height down to the border with a matching negative margin.
-- `--removed-body-scroll-bar-size` is 0px on `:root` (`index.css`): Radix's scroll lock sets it on `body`, restyling every element; `--held-height` is `inherits: false` likewise.
+- Page-wide restyles: Radix sets `--removed-body-scroll-bar-size` on `body` (0px on `:root` stops it; `--held-height` is `inherits: false`); a `:root:has()` rule ran on every DOM insert (`markedOnRoot` sets an attribute instead).
+- A size container nothing queries made Chrome skip a header's relayout when its contents swapped (blank Widget titles): shadcn's `CardHeader` lost its `@container` (`components/ui/card.tsx`).

@@ -1,4 +1,4 @@
-import { applicationType, contactType, copy, dayMs, emptyEntityValues, type EntityRecord, followUpsPath, interactionType, localInstant, organizationType, type Widget } from "@nextrole/shared";
+import { applicationType, contactType, copy, dayMs, emptyEntityValues, type EntityRecord, followUpsPath, interactionType, localInstant, organizationType, type Widget, defaultDashboard } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -46,7 +46,7 @@ afterEach(() => {
   window.innerWidth = desktopWidth;
 });
 
-const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: waitingOnMe.slug, span: 1, options });
+const widget = (n: number, options: Record<string, unknown> = {}): Widget => ({ id: testId(n), kind: waitingOnMe.slug, width: 1, home: "main", stack: 0, options });
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 
@@ -54,7 +54,7 @@ function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[
   api = fakeEntitiesApi({
     records: { contacts: [], organizations: [acme], applications: [], interactions: [], ...records },
     fallback: answerEmpty,
-    dashboard: { preset: "threeEven", widgets },
+    dashboard: { ...defaultDashboard, widgets },
   });
   const fetch = vi.fn((url: string, init?: RequestInit) => api.fetch(url, init));
   vi.stubGlobal("fetch", fetch);
@@ -84,7 +84,7 @@ const rowTitles = (box: HTMLElement) => within(box).queryAllByText((_, element) 
 test("Waiting on Me is a known kind from its file alone, placed once", () => {
   expect(widgetKinds).toContain(waitingOnMe);
   expect(waitingOnMe.several).toBe(false);
-  expect(waitingOnMe.span).toBe(1);
+  expect(waitingOnMe.width).toBe(1);
 });
 
 test("it lists the threads where they wrote last, oldest reply first, each with the days since and the owed message", async () => {
@@ -132,7 +132,7 @@ test("on a phone the days since go on the second line before the owed message, s
 
   const row = await within(box).findByRole("link", { name: /Daniel Ross/ });
   const second = row.querySelector("[data-slot=linked-row-title]")?.nextElementSibling;
-  expect([...(second?.children ?? [])].map((part) => part.textContent)).toEqual([words.since(4), "·", copy.records.interactions.name("message", "incoming", ["Daniel Ross"])]);
+  expect([...(second?.children ?? [])].map((part) => part.textContent)).toEqual([words.since(4), `·${copy.records.interactions.name("message", "incoming", ["Daniel Ross"])}`]);
   expect(row.children).toHaveLength(1);
 });
 

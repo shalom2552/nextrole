@@ -161,7 +161,7 @@ function PickerMenu(props: PickerMenuProps) {
         keywords={[option.name]}
         checked={selected.includes(option.id)}
         box={props.multiple}
-        lead={hex && <ColorDot hex={hex} className="size-option-dot" />}
+        lead={hex ? <ColorDot hex={hex} className="size-option-dot" /> : undefined}
         name={option.name}
         touch={touch}
         onSelect={() => choose(option.id)}
@@ -203,9 +203,9 @@ function PickerMenu(props: PickerMenuProps) {
         label={text.searchLabel(label)}
         placeholder={pickOnly ? text.search : text.searchOrCreate}
       />
-      {failure && <PickerError error={failure} fallback={text.loadError(definition.labels)} />}
+      {failure && <PickerError error={failure} title={text.loadError(definition.labels)} />}
       <PickerList label={label} touch={touch}>
-        {known && !canCreate && <PickerEmpty />}
+        {known && <PickerEmpty />}
         {!known && !failure && <PickerLoading label={text.loading} />}
         {failure && <PickerRetry touch={touch} onRetry={() => void list.refetch()} />}
         {!props.multiple && !props.required && search === "" && (

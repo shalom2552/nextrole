@@ -144,7 +144,7 @@ export function PickerSurface({ open, onOpenChange, title, shortTitle, trigger, 
           if (afterClose?.() === true) event.preventDefault();
         }}
         collisionPadding={pageGutter()}
-        style={belowRoom(open ? (anchor ?? triggerRef.current) : null)}
+        {...placement(open ? (anchor ?? triggerRef.current) : null)}
         className={cn(
           "w-[clamp(var(--spacing-picker-menu),var(--radix-popover-trigger-width),var(--spacing-picker-menu-max))] max-w-(--radix-popover-content-available-width) max-h-[min(var(--menu-room,var(--radix-popover-content-available-height)),var(--spacing-menu-cap))] gap-0 rounded-menu p-menu-pad ring-0",
           (footer || form) && "p-0",
@@ -231,11 +231,14 @@ function focusList(content: HTMLElement) {
 
 const popoverOffset = 4;
 
-function belowRoom(trigger: HTMLElement | null): CSSProperties | undefined {
-  if (!trigger) return undefined;
+function placement(trigger: HTMLElement | null): { side?: "top" | "bottom"; style?: CSSProperties } {
+  if (!trigger) return {};
   const root = getComputedStyle(document.documentElement);
   const rem = parseFloat(root.fontSize) || 0;
-  const room = window.innerHeight - trigger.getBoundingClientRect().bottom - popoverOffset - pageGutter();
+  const box = trigger.getBoundingClientRect();
+  const below = window.innerHeight - box.bottom - popoverOffset - pageGutter();
+  const above = box.top - popoverOffset - pageGutter();
   const least = (parseFloat(root.getPropertyValue("--spacing-picker-room")) || 0) * rem;
-  return room >= least ? ({ "--menu-room": `${room}px` } as CSSProperties) : undefined;
+  if (below >= least) return { side: "bottom", style: { "--menu-room": `${below}px` } as CSSProperties };
+  return { side: above > below ? "top" : "bottom" };
 }

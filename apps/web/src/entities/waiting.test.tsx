@@ -111,14 +111,22 @@ test("an Application with nothing logged reads Not Started in its header", async
 });
 
 test("a Follow-Up that comes due while the list is open turns the row to Follow-Up Due with no reload", async () => {
-  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
-  const soon = { at: new Date(Date.now() + 300).toISOString(), timed: true, note: null };
-  serve({ records: { contacts: [testRecord(1, { ...emptyEntityValues(contactType), name: "Aaron Abel", followUp: soon })], interactions: [] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
-  await openAddress("/contacts");
-  await loadedRows();
-  await waitFor(() => expect(waitingCell("Aaron Abel")).toBe(states.waitingOnThem));
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  try {
+    vi.setSystemTime(new Date(2026, 10, 23, 10, 0));
+    const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
+    const soon = { at: new Date(2026, 10, 23, 10, 5).toISOString(), timed: true, note: null };
+    serve({ records: { contacts: [testRecord(1, { ...emptyEntityValues(contactType), name: "Aaron Abel", followUp: soon })], interactions: [] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+    await openAddress("/contacts");
+    await loadedRows();
+    await waitFor(() => expect(waitingCell("Aaron Abel")).toBe(states.waitingOnThem));
 
-  await waitFor(() => expect(waitingCell("Aaron Abel")).toBe(states.followUpDue));
+    act(() => vi.advanceTimersByTime(10 * 60_000));
+
+    await waitFor(() => expect(waitingCell("Aaron Abel")).toBe(states.followUpDue));
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("the Contacts Waiting filter offers only the states a Contact can hold", async () => {
@@ -146,7 +154,7 @@ test("a due Follow-Up on an open list says it is a day overdue once midnight pas
     act(() => vi.advanceTimersByTime(60_000));
 
     const row = screen.getAllByRole("row").find((one) => within(one).queryAllByRole("cell")[0]?.textContent === "Aaron Abel") as HTMLElement;
-    await waitFor(() => expect(within(row).getByText(states.followUpOverdue("1d"))).toBeDefined());
+    await waitFor(() => expect(within(row).getByText(states.followUpOverdue(1))).toBeDefined());
   } finally {
     vi.useRealTimers();
   }

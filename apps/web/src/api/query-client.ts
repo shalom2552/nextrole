@@ -62,8 +62,8 @@ export function loadFailure(query: Omit<LoadingQuery, "refetch">): Error | null 
   return query.error;
 }
 
-export function bothLoaded<A, B>(main: LoadingQuery<A>, also: LoadingQuery<B>): LoadingQuery<A> {
-  return { ...allLoaded<unknown>([main, also]), data: also.data === undefined ? undefined : main.data };
+export function bothLoaded<A, B>(main: LoadingQuery<A>, also: LoadingQuery<B>): LoadingQuery<readonly [A, B]> {
+  return { ...allLoaded<unknown>([main, also]), data: main.data === undefined || also.data === undefined ? undefined : [main.data, also.data] };
 }
 
 export function allLoaded<T>(queries: readonly LoadingQuery<T>[]): LoadingQuery<T[]> {

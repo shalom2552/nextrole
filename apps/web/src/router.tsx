@@ -1,29 +1,30 @@
 import { copy } from "@nextrole/shared";
 import { createRootRoute, createRoute, createRouter, type RouterHistory, redirect } from "@tanstack/react-router";
-import { archiveNavItem } from "./archive/nav";
-import { installLayers } from "./components/history-layers";
+import { installLayers, layerStepped } from "./components/history-layers";
 import { installTrail } from "./components/history-trail";
 import { pageScrollerSelectors } from "./components/page-scroller";
 import { entityNav as defaultEntityNav, entityPages as defaultEntityPages } from "./entities/parts";
 import { footerPages } from "./footer";
 import { AppShell } from "./shell/AppShell";
-import type { Nav, NavItem, PageRoute } from "./shell/nav";
+import { libraryPages } from "./library";
+import type { EntityNav, Nav, NavItem, PageRoute } from "./shell/nav";
 import { NotFoundPage } from "./shell/NotFoundPage";
 import { PlaceholderPage } from "./shell/PlaceholderPage";
 import { AppError, PageError } from "./shell/RouteError";
 import { workspacePages } from "./workspace";
 
 interface AppRouterOptions {
-  entityNav?: readonly NavItem[];
+  entityNav?: EntityNav;
   entityPages?: readonly PageRoute[];
   history?: RouterHistory;
 }
 
-export function appNav(entityNav: readonly NavItem[] = defaultEntityNav): Nav {
+export function appNav(entityNav: EntityNav = defaultEntityNav): Nav {
   return {
     sections: [
       { label: copy.app.nav.workspace, items: workspacePages },
-      { label: copy.app.nav.collections, items: [...entityNav, archiveNavItem] },
+      { label: copy.app.nav.records, items: entityNav.records },
+      { label: copy.app.nav.library, items: [...entityNav.library, ...libraryPages] },
     ],
     footer: footerPages,
   };
@@ -38,7 +39,7 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
     errorComponent: AppError,
     notFoundComponent: home && (() => <NotFoundPage home={home} />),
   });
-  const navItems = [...workspacePages, archiveNavItem, ...footerPages];
+  const navItems: NavItem[] = [...workspacePages, ...libraryPages, ...footerPages];
   const pages: PageRoute[] = [
     ...navItems.flatMap((item) => item.pages ?? [{ path: item.path, page: item.page ?? (() => <PlaceholderPage title={item.label} />) }]),
     ...entityPages,
@@ -62,7 +63,7 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
     routeTree: rootRoute.addChildren([...pageRoutes, ...redirects]),
     history,
     defaultErrorComponent: PageError,
-    scrollRestoration: true,
+    scrollRestoration: (): boolean => !layerStepped(router),
     scrollToTopSelectors: ["window", ...pageScrollerSelectors],
   });
   installLayers(router);

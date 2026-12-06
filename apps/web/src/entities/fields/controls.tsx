@@ -167,6 +167,7 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
         parse={parseNumber}
         display={localNumber}
         placeholder={placeholder}
+        hint={copy.records.fields.amountPlaceholder}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         onChange={typeAmount}
@@ -267,7 +268,7 @@ interface DateControlProps extends FieldControlProps<"date"> {
   onLeave?: () => void;
 }
 
-export function DateControl({ id, name, field, value, invalid, describedBy, required, inPlace, max, picksSave, onChange, onCommit, onLeave }: DateControlProps) {
+export function DateControl({ id, name, field, value, invalid, placeholder, describedBy, required, inPlace, max, picksSave, onChange, onCommit, onLeave }: DateControlProps) {
   const [focused, setFocused] = useState(false);
   const today = useToday();
   const shown = field.time ? localDateTime(value) : asText(value);
@@ -282,7 +283,8 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
     },
     onKeyDown: picks.onKeyDown,
   };
-  const text = inPlace && shown !== "" && !invalid ? readDate(field.time ? String(value) : shown, today, { time: field.time }) : null;
+  const read = inPlace && shown !== "" && !invalid ? readDate(field.time ? String(value) : shown, today, { time: field.time }) : null;
+  const text = read ?? (inPlace && shown === "" ? (placeholder ?? "") : null);
   const words = focused ? null : text;
   function clear() {
     void (onCommit ?? onChange)(null);
@@ -291,7 +293,7 @@ export function DateControl({ id, name, field, value, invalid, describedBy, requ
   return (
     <DateBox clearable={!required} worded={words !== null}>
       {text !== null && (
-        <span data-slot="date-words" data-date-words="" aria-hidden className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", focused && "invisible")}>
+        <span data-slot="date-words" data-date-words="" aria-hidden className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", read === null && "text-faint", focused && "invisible")}>
           {text}
         </span>
       )}
@@ -338,7 +340,7 @@ type DayTimeBoxesProps = Omit<FieldControlProps<"followUp">, "field" | "value" |
   onCommit?: (value: DayTime | null) => Promise<boolean>;
 };
 
-export function DayTimeBoxes({ id, name, field, value, invalid, describedBy, required, inPlace, picksSave, onChange, onCommit }: DayTimeBoxesProps) {
+export function DayTimeBoxes({ id, name, field, value, invalid, placeholder, describedBy, required, inPlace, picksSave, onChange, onCommit }: DayTimeBoxesProps) {
   const [timeFocused, setTimeFocused] = useState(false);
   const [dayTyped, setDayTyped] = useState(false);
   const [cleared, setCleared] = useState(false);
@@ -366,6 +368,7 @@ export function DayTimeBoxes({ id, name, field, value, invalid, describedBy, req
         field={{ key: field.key, label: field.label, kind: "date" }}
         value={dayTyped ? null : day}
         invalid={invalid}
+        placeholder={placeholder}
         describedBy={describedBy}
         required={required}
         inPlace={inPlace}
@@ -427,7 +430,7 @@ export function DayTimeBoxes({ id, name, field, value, invalid, describedBy, req
   );
 }
 
-export function FollowUpControl({ id, name, field, value, invalid, describedBy, inPlace, onChange, onCommit }: FieldControlProps<"followUp">) {
+export function FollowUpControl({ id, name, field, value, invalid, placeholder, describedBy, inPlace, onChange, onCommit }: FieldControlProps<"followUp">) {
   const followUp = readFollowUp(value);
   const withNote = (next: DayTime | null): FollowUp | null => next && { ...next, note: followUp?.note ?? null };
 
@@ -439,6 +442,7 @@ export function FollowUpControl({ id, name, field, value, invalid, describedBy, 
         field={field}
         value={followUp}
         invalid={invalid}
+        placeholder={placeholder}
         describedBy={describedBy}
         inPlace={inPlace}
         onChange={(next) => onChange(withNote(next))}
@@ -487,12 +491,13 @@ export function CheckboxControl({ id, value, invalid, describedBy, onChange }: F
 
 interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone"> {
   native: (typeof nativeInput)["url" | "email" | "phone"];
+  hint: string;
   icon: LucideIcon;
   linkName: (fieldLabel: string, value: string) => string;
   linkTooltip: string;
 }
 
-function ContactInput({ id, name, field, value, saved, invalid, placeholder, describedBy, inPlace, onChange, native, icon: Icon, linkName, linkTooltip }: ContactInputProps) {
+function ContactInput({ id, name, field, value, saved, invalid, placeholder, describedBy, inPlace, onChange, native, hint, icon: Icon, linkName, linkTooltip }: ContactInputProps) {
   const [focused, setFocused] = useState(false);
   const linkOf = (shown: unknown) => {
     const parsed = parseFieldValue(field, shown);
@@ -507,6 +512,7 @@ function ContactInput({ id, name, field, value, saved, invalid, placeholder, des
     name,
     ...native,
     placeholder,
+    hint,
     value: short ? bareUrl(href) : asText(value),
     title: inPlace && !focused && href !== null ? (short ? href : asText(value)) : undefined,
     onFocus: () => setFocused(true),
@@ -533,15 +539,15 @@ function ContactInput({ id, name, field, value, saved, invalid, placeholder, des
 }
 
 export function UrlControl(props: FieldControlProps<"url">) {
-  return <ContactInput {...props} native={nativeInput.url} icon={ExternalLinkIcon} linkName={(label) => copy.records.fields.openLink(label)} linkTooltip={copy.records.fields.openLinkTooltip} />;
+  return <ContactInput {...props} native={nativeInput.url} hint={copy.records.fields.urlPlaceholder} icon={ExternalLinkIcon} linkName={(label) => copy.records.fields.openLink(label)} linkTooltip={copy.records.fields.openLinkTooltip} />;
 }
 
 export function EmailControl(props: FieldControlProps<"email">) {
-  return <ContactInput {...props} native={nativeInput.email} icon={MailIcon} linkName={(_, address) => copy.records.fields.emailLink(address)} linkTooltip={copy.records.fields.emailLinkTooltip} />;
+  return <ContactInput {...props} native={nativeInput.email} hint={copy.records.fields.emailPlaceholder} icon={MailIcon} linkName={(_, address) => copy.records.fields.emailLink(address)} linkTooltip={copy.records.fields.emailLinkTooltip} />;
 }
 
 export function PhoneControl(props: FieldControlProps<"phone">) {
-  return <ContactInput {...props} native={nativeInput.phone} icon={PhoneIcon} linkName={(_, number) => copy.records.fields.callLink(number)} linkTooltip={copy.records.fields.callLinkTooltip} />;
+  return <ContactInput {...props} native={nativeInput.phone} hint={copy.records.fields.phonePlaceholder} icon={PhoneIcon} linkName={(_, number) => copy.records.fields.callLink(number)} linkTooltip={copy.records.fields.callLinkTooltip} />;
 }
 
 export function SingleOptionControl(props: FieldControlProps<"singleOption">) {

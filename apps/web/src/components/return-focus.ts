@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { focusLost } from "@/lib/focus-lost";
 import { isTextEntry } from "@/lib/key-target";
 
 const control =
@@ -25,6 +26,8 @@ function openerChain(start: Element | null): HTMLElement[] {
   let at = start;
   while (at instanceof HTMLElement && !chain.includes(at)) {
     chain.push(at);
+    const list = listOf(at);
+    if (list) chain.push(list);
     at = layerTrigger(at);
   }
   const last = chain.at(-1);
@@ -32,6 +35,10 @@ function openerChain(start: Element | null): HTMLElement[] {
   if (holder && holder !== last) chain.push(holder);
   if (holder) chain.push(...(openers.get(holder)?.current ?? []));
   return chain;
+}
+
+function listOf(element: Element): HTMLElement | null {
+  return element.closest("[cmdk-item]")?.closest("[cmdk-root]")?.querySelector<HTMLElement>("[cmdk-list]") ?? null;
 }
 
 function layerTrigger(element: Element): Element | null {
@@ -65,10 +72,6 @@ function focusAtEnd(field: HTMLElement): boolean {
 
 export function pressedOpener(): HTMLElement[] {
   return [...latest];
-}
-
-export function focusLost(element: EventTarget | null): boolean {
-  return element === null || element === document.body || element === document.querySelector("main");
 }
 
 export function focusFirst(candidates: readonly (Element | null | undefined)[]): boolean {
@@ -110,7 +113,7 @@ export function useReturnFocus(open: boolean) {
     if (!opened.current) return;
     opened.current = false;
     const active = document.activeElement;
-    if (active instanceof HTMLElement && active !== document.body && active.isConnected && !contentNode.current?.contains(active)) return;
+    if (!focusLost(active) && active?.isConnected && !contentNode.current?.contains(active)) return;
     if (toField && field.current?.isConnected && focusAtEnd(field.current)) return;
     focusFirst([...opener.current, atOpen.current, document.querySelector("main")]);
   }, []);

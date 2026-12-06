@@ -1,5 +1,5 @@
 {
-  "id": "d40ec285-a470-4df8-891e-a5a9921c37ba",
+  "id": "a226505b-58ca-4257-af78-f1074fb13d77",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1176,14 +1176,8 @@
           "notNull": true,
           "default": "now()"
         },
-        "preset": {
-          "name": "preset",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "widgets": {
-          "name": "widgets",
+        "layout": {
+          "name": "layout",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true

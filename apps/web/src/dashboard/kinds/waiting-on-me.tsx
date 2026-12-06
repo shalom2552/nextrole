@@ -13,7 +13,7 @@ export default defineWidgetKind({
   slug: "waitingOnMe",
   icon: ReplyIcon,
   words,
-  span: 1,
+  width: 1,
   several: false,
   options: { show: showOption(words.shown) },
   Body: ({ options: { show } }) => <ThreadRows state="waitingOnMe" show={show} words={words} when={when} logIcon={MessageSquarePlusIcon} />,

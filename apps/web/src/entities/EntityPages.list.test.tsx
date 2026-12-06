@@ -35,10 +35,10 @@ import {
 beforeEach(() => setup());
 afterEach(resetPage);
 
-test("Organizations opens from Collections with every Organization and its main fields", async () => {
+test("Organizations opens from Records with every Organization and its main fields", async () => {
   render(<App />);
-  const collections = await screen.findByRole("group", { name: copy.app.nav.collections });
-  fireEvent.click(await within(collections).findByRole("link", { name: organizationsTitle }));
+  const records = await screen.findByRole("group", { name: copy.app.nav.records });
+  fireEvent.click(await within(records).findByRole("link", { name: organizationsTitle }));
   await screen.findByRole("heading", { level: 1, name: organizationsTitle });
 
   const rows = await loadedRows();

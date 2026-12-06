@@ -20,7 +20,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 ## Editing
 
-- Press the thing to edit it: a value saves in place, with no Save button. (user)
+- Press the thing to edit it: a value saves in place, with no Save button. (user) The one exception is Dashboard Edit mode, with Save Changes and Discard Changes (decisions-dashboard D92).
 - New opens the record's full page as a draft, never a create dialog. (user)
 
 ## Containers
@@ -65,7 +65,7 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`. A date that is read: `readDate`. Loading: `LoadingBlock`, `SkeletonLines`. Empty: `ListEmpty`, `RecordSectionEmpty`.
 - A list screen's search row and New: `ToolbarShell`. A heading that folds: `FoldButton`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
-- Dashboard Widgets: a kind file in `dashboard/kinds/`, framed by `WidgetFrame`. Built once, by its issue: generic link display (#28), Calendar component (#29).
+- Dashboard Widgets: a kind file in `dashboard/kinds/` made with `defineWidgetKind`, framed by `WidgetFrame`. Its body uses the shared pieces, never its own: `Loaded` with `WidgetLoading` (loading, error), `WidgetList` and `WidgetRecordRow` (rows, with `WidgetEmpty` when none), `RowActionButton` (row icons). Built once, by its issue: generic link display (#28), Calendar component (#29).
 
 ## Self-check
 

@@ -1,31 +1,31 @@
-import { useEffect, useSyncExternalStore } from "react";
-import { SharedValue } from "@/lib/shared-value";
+import { SharedValue, useAnyCounted, useCountWhile } from "@/lib/shared-value";
 
-const sheets = new SharedValue(0);
-const bulkBars = new SharedValue(0);
-
-function useMarkShown(of: SharedValue<number>, shown: boolean) {
-  useEffect(() => {
-    if (!shown) return;
-    of.set(of.get() + 1);
-    return () => of.set(of.get() - 1);
-  }, [of, shown]);
+function markedOnRoot(attribute: string): SharedValue<number> {
+  const count = new SharedValue(0);
+  count.subscribe(() => document.documentElement.toggleAttribute(attribute, count.get() > 0));
+  return count;
 }
 
-const useAnyShown = (of: SharedValue<number>): boolean => useSyncExternalStore(of.subscribe, () => of.get() > 0);
+const sheets = new SharedValue(0);
+const bottomBars = markedOnRoot("data-bottom-bar-shown");
+const formBars = markedOnRoot("data-form-bar-shown");
 
 export function useMarkSheetOpen(open: boolean) {
-  useMarkShown(sheets, open);
+  useCountWhile(sheets, open);
 }
 
 export function useSheetOpen(): boolean {
-  return useAnyShown(sheets);
+  return useAnyCounted(sheets);
 }
 
-export function useMarkBulkBarShown(shown: boolean) {
-  useMarkShown(bulkBars, shown);
+export function useMarkBottomBarShown(shown: boolean) {
+  useCountWhile(bottomBars, shown);
 }
 
-export function useBulkBarShown(): boolean {
-  return useAnyShown(bulkBars);
+export function useMarkFormBarShown() {
+  useCountWhile(formBars, true);
+}
+
+export function useBottomBarShown(): boolean {
+  return useAnyCounted(bottomBars);
 }

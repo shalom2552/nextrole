@@ -336,11 +336,11 @@ test("a single picker offers None first, checked while nothing is chosen, and ch
   let list = await open("Work mode");
   const none = within(list).getAllByRole("option")[0] as HTMLElement;
   expect(none.textContent).toBe(copy.common.none);
-  expect(none.getAttribute("data-checked")).toBe("true");
+  expect(none.getAttribute("aria-checked")).toBe("true");
   fireEvent.click(within(list).getByRole("option", { name: "Office" }));
 
   list = await open("Work mode");
-  expect(within(list).getByRole("option", { name: copy.common.none }).getAttribute("data-checked")).toBe("false");
+  expect(within(list).getByRole("option", { name: copy.common.none }).getAttribute("aria-checked")).toBe("false");
   fireEvent.click(within(list).getByRole("option", { name: copy.common.none }));
 
   expect(screen.queryByRole("listbox")).toBeNull();

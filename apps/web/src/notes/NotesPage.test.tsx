@@ -75,7 +75,6 @@ test("All lists every Note newest made first, a done Reminder in its place, as c
   await openNotes();
   expect(cardTitles()).toEqual(["Book a mock interview", "Weekly review", "Renew the domain", "Update CV", "Ideas"]);
   expect(within(cardOf("Ideas")).getByText("Ship the CLI first")).toBeDefined();
-  expect(within(cardOf("Ideas")).getByText("Ship the CLI first").className).toContain("normal-nums");
   expect(within(cardOf("Update CV")).getByText(copy.app.notifications.followUpDue.overdue(3))).toBeDefined();
   expect(cardOf("Update CV").querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("overdue");
   expect(cardOf("Weekly review").textContent).toContain(words.repeats("weekly"));
@@ -419,18 +418,20 @@ async function openReminder(record: EntityRecord) {
 
 const leaveReminder = () => act(() => screen.getByRole("button", { name: copy.common.moreActions }).focus());
 
-test("a Note's page has Mark as Done right under More; pressed it turns to Mark as Not Done with its done mark, with focus on it; it asks what mentions it, as any linkable record", async () => {
+test("a Note's page has Mark as Done before More; pressed it turns to Mark as Not Done, pressed, with its done mark, with focus on it; it asks what mentions it, as any linkable record", async () => {
   await openAddress(`/notes/${cv.id}`);
   await screen.findByRole("heading", { level: 1, name: "Update CV" });
   const done = markDone() as HTMLElement;
   expect(done.closest("[data-slot=reminder]")).toBeNull();
-  expect(done.closest("[data-slot=record-end]")?.firstElementChild).toBe(screen.getByRole("button", { name: copy.common.moreActions }));
+  expect(done.nextElementSibling).toBe(screen.getByRole("button", { name: copy.common.moreActions }));
+  expect(done.getAttribute("aria-pressed")).toBe("false");
   act(() => done.focus());
   fireEvent.click(done);
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${cv.id}`, body: { state: "done" } }));
   await waitFor(() => expect(markNotDone()).not.toBeNull());
   expect(markDone()).toBeNull();
   expect(markNotDone()?.querySelector("[data-slot=done-mark]")).not.toBeNull();
+  expect(markNotDone()?.getAttribute("aria-pressed")).toBe("true");
   expect(document.activeElement).toBe(markNotDone());
   expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/mentions/), expect.anything());
 });
@@ -543,7 +544,11 @@ test("a colored Note's text box on its page is tinted by its color, as its card 
   setup([note(1, "Ideas", { body: text("Ship the CLI first"), color: red.id }, 9)]);
   await openAddress(`/notes/${testId(1)}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
-  const frame = await waitFor(() => document.querySelector("[data-slot=tall-notes] [data-slot=rich-text-frame][data-tint]") as HTMLElement);
+  const frame = await waitFor(() => {
+    const found = document.querySelector<HTMLElement>("[data-slot=tall-notes] [data-slot=rich-text-frame][data-tint]");
+    expect(found).not.toBeNull();
+    return found as HTMLElement;
+  });
   expect(frame.style.getPropertyValue("--option-color")).toBe(red.color);
 });
 

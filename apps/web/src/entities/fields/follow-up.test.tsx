@@ -181,7 +181,7 @@ test("a day and its time read in words at rest", () => {
 
 test("a list shows the day, the time when it has one, and the note after it", () => {
   const { rerender, container } = render(<FollowUpCell field={followUpField} value={{ at: nov26, timed: false, note: null }} today="2026-11-30" />);
-  expect(container.textContent).toBe("Thursday");
+  expect(container.textContent).toBe("Nov 26");
 
   rerender(<FollowUpCell field={followUpField} value={{ at: nov26At1530, timed: true, note: "Ask" }} today="2026-11-30" />);
   expect(container.textContent).toContain(readDate(nov26At1530, "2026-11-30", { time: true }));

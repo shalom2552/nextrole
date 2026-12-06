@@ -21,7 +21,7 @@ function fakeApi() {
   const patches: unknown[] = [];
 
   function undo(change: Change | undefined) {
-    if (!change) return Response.json({ message: copy.changes.undo.nothingToUndoError }, { status: 404 });
+    if (!change) return Response.json({ nothing: copy.changes.undo.nothingToUndoError });
     journal.splice(journal.indexOf(change), 1);
     undone.push({ ...change, after: String(state.accentColor) });
     state.accentColor = change.before;
@@ -30,7 +30,7 @@ function fakeApi() {
 
   function redo() {
     const change = undone.pop();
-    if (!change) return Response.json({ message: copy.changes.undo.nothingToRedoError }, { status: 404 });
+    if (!change) return Response.json({ nothing: copy.changes.undo.nothingToRedoError });
     journal.push(change);
     state.accentColor = change.after;
     return Response.json({ redone: { id: change.id, label: change.label } });
@@ -146,12 +146,12 @@ test("a saved setting shows itself, with no toast; Ctrl+Z undoes it and Ctrl+Shi
   expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
-  expect(await screen.findByText(copy.changes.undo.undoneToast("Changed Accent color"))).toBeDefined();
+  expect(await screen.findByText(copy.changes.undo.undone)).toBeDefined();
   await waitFor(() => expect(accent()).toBe(copy.app.settings.accentColor.white));
   expect(api.requests).toContain("POST /api/changes/undo-latest");
 
   fireEvent.keyDown(document.body, { key: "Z", ctrlKey: true, shiftKey: true });
-  expect(await screen.findByText(copy.changes.undo.redoneToast("Changed Accent color"))).toBeDefined();
+  expect(await screen.findByText(copy.changes.undo.redone)).toBeDefined();
   await waitFor(() => expect(accent()).toBe(copy.app.settings.accentColor.blue));
   expect(api.requests).toContain("POST /api/changes/redo-latest");
 });

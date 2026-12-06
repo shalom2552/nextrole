@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type NoteChoices, noteChoicesMax, noteChoicesShown, notePreviewLength } from "@nextrole/shared";
+import { copy, type EntityRecord, type NoteChoices, noteChoicesMax, noteChoicesShown } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { notes } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -34,18 +34,46 @@ const choices = async (query = ""): Promise<NoteChoices> => {
   return response.json();
 };
 
-test("choices are the newest edited Notes first, each with its title, a short preview and its reminder", async () => {
-  const older = await create({ title: "Salary research", body: doc("", "  Berlin pays 85K.  ", "", "Remote pays more.") });
+test("choices are the open Reminders, then the newest edited Notes, each with its title, text and reminder", async () => {
+  const older = await create({ title: "Salary research", body: doc("Berlin pays 85K.") });
   const dated = await create({ title: "Renew domain", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false, repeat: "monthly" } });
   expect((await inject("PATCH", `/api/entities/notes/${older.id}`, { title: "Salary notes" })).statusCode).toBe(200);
 
   expect(await choices()).toEqual({
     notes: [
-      { id: older.id, title: "Salary notes", preview: "Berlin pays 85K.\nRemote pays more.", reminder: null, state: "open", color: null },
-      { id: dated.id, title: "Renew domain", preview: "", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false, repeat: "monthly", days: [], anchor: null }, state: "open", color: null },
+      {
+        id: dated.id,
+        title: "Renew domain",
+        reminder: { at: "2026-12-01T00:00:00.000Z", timed: false, repeat: "monthly", days: [], anchor: null },
+        state: "open",
+        color: null,
+        body: null,
+        createdAt: dated.createdAt,
+        updatedAt: dated.updatedAt,
+      },
+      { id: older.id, title: "Salary notes", reminder: null, state: "open", color: null, body: older.values.body, createdAt: older.createdAt, updatedAt: expect.any(String) },
     ],
     total: 2,
   });
+});
+
+test("every open Reminder is offered, however long ago its Note was edited", async () => {
+  const old = await create({ title: "Old reminder", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false } });
+  for (let n = 0; n < noteChoicesShown; n++) await create({ title: `Note ${n}` });
+
+  const shown = await choices();
+  expect(shown.notes[0]?.id).toBe(old.id);
+  expect(shown.notes).toHaveLength(noteChoicesShown + 1);
+});
+
+test("a mention reads its record's current name", async () => {
+  const contact = (await inject("POST", "/api/entities/contacts", { name: "Dana Levi" })).json().data as EntityRecord;
+  const mention = { type: "mention", attrs: { id: contact.id, type: "contacts", label: "Dana" } };
+  await create({ title: "Call", body: { type: "doc", content: [{ type: "paragraph", content: [mention] }] } });
+  expect((await inject("PATCH", `/api/entities/contacts/${contact.id}`, { name: "Dana Cohen" })).statusCode).toBe(200);
+
+  const [call] = (await choices()).notes;
+  expect(call?.body?.content?.[0]?.content?.[0]?.attrs?.label).toBe("Dana Cohen");
 });
 
 test("a choice carries its Note's color, so the picker shows it", async () => {
@@ -65,12 +93,17 @@ test("pinned Notes come first, each part newest edited first", async () => {
   ]);
 });
 
-test("a long text is cut to the preview length", async () => {
+test("done Reminders come last, so they do not take the places of open ones", async () => {
+  const done = await create({ title: "Book a mock", pinned: true, state: "done", reminder: { at: "2026-12-01T00:00:00.000Z", timed: false } });
+  const open = await create({ title: "Salary research" });
+  expect((await choices()).notes.map((note) => note.id)).toEqual([open.id, done.id]);
+});
+
+test("a long text is cut to the excerpt", async () => {
   await create({ title: "Long", body: doc("word ".repeat(400)) });
 
   const [long] = (await choices()).notes;
-  expect(long?.preview.length).toBeLessThanOrEqual(notePreviewLength + 1);
-  expect(long?.preview.endsWith("…")).toBe(true);
+  expect(JSON.stringify(long?.body).length).toBeLessThan(2000);
 });
 
 test("a search matches the title or the text, any case, with % and _ taken as typed", async () => {

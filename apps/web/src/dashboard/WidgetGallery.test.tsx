@@ -1,4 +1,4 @@
-import { copy, dashboardWidgetLimit, type StoredDashboard, type Widget } from "@nextrole/shared";
+import { copy, type Dashboard, dashboardWidgetLimit, defaultDashboard, type Widget } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BoxIcon, SquareIcon } from "lucide-react";
@@ -14,13 +14,12 @@ import { widgetKinds } from "./kinds";
 import { WidgetGallery } from "./WidgetGallery";
 
 const words = copy.dashboard;
-const followUpsDue = words.kinds.followUpsDue;
 
 const single = defineWidgetKind({
   slug: "singleBox",
   icon: BoxIcon,
   words: { title: "Single Box", description: "Only one fits." },
-  span: 2,
+  width: 2,
   several: false,
   options: {},
   Body: () => null,
@@ -30,7 +29,7 @@ const many = defineWidgetKind({
   slug: "manyBox",
   icon: SquareIcon,
   words: { title: "Many Box", description: "As many as you like." },
-  span: 3,
+  width: 2,
   several: true,
   options: {},
   Body: () => null,
@@ -55,13 +54,13 @@ const asking = defineWidgetKind({
   slug: "askingBox",
   icon: BoxIcon,
   words: { title: "Asking Box", description: "Asks what to hold." },
-  span: 1,
+  width: 1,
   several: true,
   options: { item },
   Body: () => null,
 });
 
-const placed = (n: number, kind: string): Widget => ({ id: testId(n), kind, span: 1, options: {} });
+const placed = (n: number, kind: string): Widget => ({ id: testId(n), kind, width: 1, home: "main", stack: 0, options: {} });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -126,7 +125,7 @@ test("a pick closes the gallery, then sends one add at the kind's own width", as
   fireEvent.click(await tile(many.words.title));
 
   await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
-  expect(onAdd).toHaveBeenCalledWith({ kind: many.slug, span: many.span, options: {} });
+  expect(onAdd).toHaveBeenCalledWith({ kind: many.slug, width: many.width, options: {} }, undefined);
   expect(onOpenChange).toHaveBeenCalledWith(false);
 });
 
@@ -175,7 +174,7 @@ test("a kind that asks pushes its question, adds the answer once the gallery has
   fireEvent.click(within(await screen.findByRole("dialog", { name: item.title })).getByRole("option", { name: "Jam Jar" }));
 
   await waitFor(() => expect(onAdd).toHaveBeenCalledTimes(1));
-  expect(onAdd).toHaveBeenCalledWith({ kind: asking.slug, span: asking.span, options: { item: "jam" } });
+  expect(onAdd).toHaveBeenCalledWith({ kind: asking.slug, width: asking.width, options: { item: "jam" } }, undefined);
 });
 
 test("closing the gallery on a kind's question adds nothing", async () => {
@@ -191,14 +190,13 @@ test("closing the gallery on a kind's question adds nothing", async () => {
   expect(onAdd).not.toHaveBeenCalled();
 });
 
-test("a kind's question keeps the gallery's height, its X closes the gallery, and Escape goes back to the kinds", async () => {
+test("a kind's question opens in the picker window, its X closes the gallery, and Escape goes back to the kinds", async () => {
   const { onAdd, onOpenChange } = renderGallery([], [single, asking]);
-  const first = await gallery();
-  vi.spyOn(first, "getBoundingClientRect").mockReturnValue(DOMRect.fromRect({ width: 600, height: 590 }));
+  await gallery();
 
   fireEvent.click(await tile(asking.words.title));
   const step = await screen.findByRole("dialog", { name: item.title });
-  expect(step.style.height).toBe("590px");
+  expect(step.querySelector("[data-slot=widget-picker]")).not.toBeNull();
   fireEvent.keyDown(step, { key: "Escape" });
   expect(await tile(single.words.title)).toBeDefined();
   expect(onOpenChange).not.toHaveBeenCalled();
@@ -210,8 +208,8 @@ test("a kind's question keeps the gallery's height, its X closes the gallery, an
   expect(onAdd).not.toHaveBeenCalled();
 });
 
-async function openDashboard(dashboard: StoredDashboard) {
-  const api = fakeEntitiesApi({ records: {}, fallback: answerEmpty, dashboard });
+async function openDashboard(widgets: Widget[]) {
+  const api = fakeEntitiesApi({ records: {}, fallback: answerEmpty, dashboard: { ...defaultDashboard, widgets } });
   vi.stubGlobal("fetch", api.fetch);
   render(<App />);
   await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard });
@@ -219,9 +217,11 @@ async function openDashboard(dashboard: StoredDashboard) {
 }
 
 const cells = () => [...document.querySelectorAll<HTMLElement>("[data-slot=dashboard-widget]")];
+const followUpsDue = words.kinds.followUpsDue;
 
-test("in edit mode Add Widget opens the gallery, and a pick lands the Widget at the end with focus on it", async () => {
-  const api = await openDashboard({ preset: "threeEven", widgets: [placed(1, "quiet")] });
+test("in Edit mode Add Widget opens the gallery, a pick lands the Widget at the end with focus on it, and Save sends it", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+  const api = await openDashboard([placed(1, "quiet")]);
   fireEvent.click(await screen.findByRole("button", { name: words.edit.editDashboard }));
   fireEvent.click(await screen.findByRole("button", { name: words.edit.addWidget }));
 
@@ -230,21 +230,26 @@ test("in edit mode Add Widget opens the gallery, and a pick lands the Widget at 
   fireEvent.click(within(dialog).getByRole("button", { name: followUpsDue.title }));
 
   await waitFor(() => expect(cells()).toHaveLength(2));
-  expect(api.dashboard.writes).toEqual([{ method: "PATCH", body: { add: { kind: "followUpsDue", span: 1, options: {} } } }]);
   await waitFor(() => expect(screen.queryByRole("dialog", { name: words.edit.addWidget })).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(cells()[1]));
-  expect(cells()[1]?.dataset.widgetId).not.toBe(testId(1));
+  expect(api.dashboard.writes).toEqual([]);
+
+  fireEvent.click(screen.getByRole("button", { name: words.edit.save }));
+  await waitFor(() => expect(api.dashboard.writes).toHaveLength(1));
+  const sent = api.dashboard.writes[0]?.body as Dashboard;
+  expect(sent.widgets).toEqual([placed(1, "quiet"), { id: cells()[1]?.dataset.widgetId, kind: "followUpsDue", width: 1, home: "main", stack: 0, options: {} }]);
 });
 
-test("an empty Dashboard adds its first Widget from its own button", async () => {
-  const api = await openDashboard({ preset: "threeEven", widgets: [] });
+test("an empty Dashboard's own Add Widget enters Edit mode and opens the gallery", async () => {
+  const api = await openDashboard([]);
   expect(await screen.findByText(words.empty.title)).toBeDefined();
 
   fireEvent.click(await screen.findByRole("button", { name: words.edit.addWidget }));
   fireEvent.click(await tile(followUpsDue.title));
 
   await waitFor(() => expect(cells()).toHaveLength(1));
-  expect(api.dashboard.writes).toHaveLength(1);
   await waitFor(() => expect(document.activeElement).toBe(cells()[0]));
   expect(screen.queryByText(words.empty.title)).toBeNull();
+  expect(screen.getByRole("button", { name: words.edit.done })).toBeDefined();
+  expect(api.dashboard.writes).toEqual([]);
 });

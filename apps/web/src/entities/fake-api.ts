@@ -1,15 +1,14 @@
 import {
   type ArchiveCounts,
   archiveCountsPath,
-  archiveFinishedPath,
-  type EntitySlug,
   holdsDayTime,
   noteText,
   type NoteChoices,
   noteChoicesMax,
   noteChoicesShown,
-  notePreviewOf,
+  noteBodyOf,
   pinnedFirst,
+  reminderOrder,
   type ReminderState,
   applicationStageField,
   appliedAt,
@@ -52,6 +51,7 @@ import {
   relatedRecord,
   applicationType,
   interactionType,
+  isDated,
   isDoneReminder,
   isRequiredField,
   noteType,
@@ -85,7 +85,7 @@ import {
   happensAt,
   waitingRows,
   settingDefaults,
-  type StoredDashboard,
+  type Dashboard,
   subjectName,
   recordKey,
   type ThreadOutlook,
@@ -105,7 +105,6 @@ import {
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
-import { finishedApplications } from "../archive/finished";
 import { dashboardPath } from "../dashboard/api";
 import { type FakeDashboardApi, fakeDashboardApi } from "../dashboard/fake-api";
 import { profilePath } from "../profile/api";
@@ -294,7 +293,7 @@ interface FakeEntitiesOptions {
   stageHistory?: Record<string, StageHistoryEntry[]>;
   lists?: Record<string, Option[]>;
   settings?: Record<string, unknown>;
-  dashboard?: StoredDashboard | null;
+  dashboard?: Dashboard | null;
 }
 
 export function fakeEntitiesApi({
@@ -328,10 +327,6 @@ export function fakeEntitiesApi({
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === archiveCountsPath) return archiveCountsRoute(api);
-    if (url === archiveFinishedPath && init?.method === "POST") {
-      writes.push({ method: "POST", url, body: undefined });
-      return archiveFinishedRoute(api, nextChangeId);
-    }
     const archivedList = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/?]+)\?archived=(true|false)$/);
     if (archivedList) return listRoute(api, archivedList[1] as string, archivedList[2] === "true");
     if (url === followUpsPath && init?.method === "PATCH") {
@@ -423,9 +418,7 @@ function listRoute(world: RecordsAndLists, slug: string, archived: boolean): Res
 
 function archiveCountsRoute(world: RecordsAndLists): Response {
   const archived = Object.fromEntries(entityTypes.map((type) => [type.slug, (world.records[type.slug] ?? []).filter(isArchived).length]));
-  const stages = world.lists[applicationStageField.list] ?? [];
-  const finished = finishedApplications(world.records[applicationType.slug] ?? [], stages).length;
-  return Response.json({ archived: archived as Record<EntitySlug, number>, finished } satisfies ArchiveCounts);
+  return Response.json(archived as ArchiveCounts);
 }
 
 function archiveIn(world: RecordsAndLists, type: EntityType, ids: readonly string[], archived: boolean, changeId: () => string) {
@@ -453,18 +446,6 @@ function archiveRoute(world: RecordsAndLists, slug: string, ids: readonly string
   const { written, change } = archiveIn(world, type, ids, archived, changeId);
   const data = one ? (written[0] ?? record) : written;
   return Response.json({ data: Array.isArray(data) ? data.map((each) => withRelated(each, world, type)) : withRelated(data as EntityRecord, world, type), change });
-}
-
-function archiveFinishedRoute(world: RecordsAndLists, changeId: () => string): Response {
-  const finished = finishedApplications(world.records[applicationType.slug] ?? [], world.lists[applicationStageField.list] ?? []);
-  const { written, change } = archiveIn(
-    world,
-    applicationType,
-    finished.map((record) => record.id),
-    true,
-    changeId,
-  );
-  return Response.json({ data: written.length, change });
 }
 
 const waitingTypes: WaitingSubjectType[] = ["contacts", "applications"];
@@ -592,23 +573,26 @@ function stageCountsRoute(world: RecordsAndLists): Response {
 function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Response {
   const term = (params.get("search") ?? "").trim().toLowerCase();
   const limit = Math.min(Number(params.get("limit") ?? noteChoicesShown), noteChoicesMax);
-  const texts = (world.records.notes ?? []).map((record) => ({ record, text: noteText(record.values.body) }));
-  const found = texts
-    .filter(({ record, text }) => term === "" || `${record.values.title}\n${text}`.toLowerCase().includes(term))
-    .toSorted((a, b) => pinnedFirst(a.record.values, b.record.values) || b.record.updatedAt.localeCompare(a.record.updatedAt) || b.record.id.localeCompare(a.record.id));
-  const notes = found.slice(0, limit).map(({ record, text }) => ({
+  const found = (world.records.notes ?? []).filter((record) => term === "" || `${record.values.title}\n${noteText(record.values.body)}`.toLowerCase().includes(term));
+  const open = found.filter((record) => isDated(record.values) && !isDoneReminder(record.values));
+  const others = found
+    .filter((record) => !open.includes(record))
+    .toSorted((a, b) => Number(isDoneReminder(a.values)) - Number(isDoneReminder(b.values)) || pinnedFirst(a.values, b.values) || b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id));
+  const notes = [...open.slice(0, noteChoicesMax), ...others.slice(0, limit)].map((record) => ({
     id: record.id,
     title: String(record.values.title),
-    preview: notePreviewOf(text),
     reminder: readReminder(record.values.reminder),
     state: (record.values.state ?? ("open" satisfies ReminderState)) as ReminderState,
     color: readNoteColor(record.values.color),
+    body: noteBodyOf(record.values.body),
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
   }));
   return Response.json({ notes, total: found.length } satisfies NoteChoices);
 }
 
 function remindersRoute(world: RecordsAndLists): Response {
-  const open = notificationFactsIn(world, new Date()).reminders.toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+  const open = notificationFactsIn(world, new Date()).reminders.toSorted(reminderOrder);
   return Response.json({ reminders: open.slice(0, showMax), total: open.length } satisfies RemindersCut);
 }
 

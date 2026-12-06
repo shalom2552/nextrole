@@ -7,6 +7,10 @@ import type { EntitySlugOf, EntityType } from "./entity-types.js";
 
 export const entityTypes = [organizationType, contactType, applicationType, interactionType, noteType] as const satisfies readonly EntityType[];
 
+export const recordTypes = [applicationType, organizationType, contactType, interactionType] as const satisfies readonly EntityType[];
+export const libraryTypes = [noteType] as const satisfies readonly EntityType[];
+export const shownTypes = [...recordTypes, ...libraryTypes] as const;
+
 export type EntitySlug = EntitySlugOf<typeof entityTypes>;
 
 export type EntityParts<Part, Slug extends string = EntitySlug> = { readonly [S in Slug]: Part };

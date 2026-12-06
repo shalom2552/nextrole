@@ -3,8 +3,8 @@ import type { Node } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
-const directed = new Set(["paragraph", "heading", "listItem", "blockquote"]);
-const holders = new Set(["listItem", "blockquote"]);
+export const directed = new Set(["paragraph", "heading", "listItem", "blockquote"]);
+export const holders = new Set(["listItem", "blockquote"]);
 
 function directions(doc: Node): DecorationSet {
   const marks: Decoration[] = [];

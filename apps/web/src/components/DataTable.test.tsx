@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { OptionCell, type OptionSource, OptionSources } from "../entities/fields/cells";
-import { useSelection } from "../lists/bulk/use-selection";
+import { useRowSelection } from "../lists/bulk/row-selection";
 import { EmptyState } from "./EmptyState";
 import { type DataTableColumn, DataTable, type DataTableProps, type TableGroup } from "./DataTable";
 import { installTrail } from "./history-trail";
@@ -62,11 +62,12 @@ function PeopleTable(props: Partial<DataTableProps<Person>>) {
 }
 
 function SelectableTable(props: Partial<DataTableProps<Person>>) {
-  const selection = useSelection(
+  const selection = useRowSelection(
     people.map((person) => person.id),
     null,
+    personName,
   );
-  return <PeopleTable selection={{ ...selection, name: personName }} {...props} />;
+  return <PeopleTable selection={selection} {...props} />;
 }
 
 const personName = (person: Person) => person.name;
@@ -272,26 +273,17 @@ test.each([
   expect(focus.mock.calls[onLink]).toEqual([{ preventScroll: true }]);
 });
 
-test.each([
-  ["within 2 s gets the focus", 1000, "/people/p9"],
-  ["after 2 s does not", 2000, null],
-])("Back to a list whose opened row shows %s", async (_, wait, focused) => {
-  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
-  try {
-    const router = renderTable({}, { Table: TableWithLateRow });
-    await screen.findByText("Admiral");
-    await act(() => router.navigate({ to: "/people/p9" }));
-    await act(async () => router.history.back());
-    await screen.findByText("Admiral");
+test("Back to a list whose opened row shows late focuses that row when it is drawn", async () => {
+  const router = renderTable({}, { Table: TableWithLateRow });
+  await screen.findByText("Admiral");
+  await act(() => router.navigate({ to: "/people/p9" }));
+  await act(async () => router.history.back());
+  await screen.findByText("Admiral");
 
-    act(() => vi.advanceTimersByTime(wait));
-    await act(async () => showHedy());
+  await act(async () => showHedy());
 
-    await screen.findByText("Hedy");
-    expect(document.activeElement?.getAttribute("href") ?? null).toBe(focused);
-  } finally {
-    vi.useRealTimers();
-  }
+  await screen.findByText("Hedy");
+  expect(document.activeElement?.getAttribute("href")).toBe("/people/p9");
 });
 
 test("Back leaves alone a focus the user gave before the opened row showed", async () => {
@@ -649,11 +641,11 @@ const crowd: Person[] = Array.from({ length: 1000 }, (_, index) => ({ id: `c${in
 const crowdIds = crowd.map((person) => person.id);
 
 function CrowdTable() {
-  const selection = useSelection(crowdIds, null);
+  const selection = useRowSelection(crowdIds, null, personName);
   return (
     <>
       <output>{selection.ids.length}</output>
-      <PeopleTable groups={loaded([{ key: null, label: null, rows: crowd }])} selection={{ ...selection, name: personName }} rowId={personId} rowLink={personLink} />
+      <PeopleTable groups={loaded([{ key: null, label: null, rows: crowd }])} selection={selection} rowId={personId} rowLink={personLink} />
     </>
   );
 }

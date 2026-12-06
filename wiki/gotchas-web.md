@@ -17,7 +17,8 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Sonner's `visibleToasts` only hides older toasts, whose timers keep running, so one shows again when the front one closes: `showToast` dismisses the last toast first.
 - Radix closes on Escape from a `document` capture listener, so `SubViews` goes back a view from a `window` one.
 - A `SubViews` sheet shows its list again while it closes (history unwinds through `useBackCloses`), so a quick second tap picks a list item: `DayMenu` takes the first pick only.
-- Dashboard edit mode's Escape listens in `window` capture, before Radix, so it still sees an open menu and leaves it alone (`useEscapeLeaves`).
+- Child effects run first, so a sheet opened inside an overlay registered its Back entry under its parent's and closing it closed both: `history-layers.ts` stacks entries by open order, taken in render.
+- Dashboard Edit mode's Escape listens in `window` capture, before Radix, so it still sees an open menu and leaves it alone; Escape and phone Back ask the board first, so they end a drag before Edit mode (`useLeaveEdit`). A touch drag released over a link clicks it unless that touch's `touchend` is canceled (`pressOn`; dnd-kit boards and rows: `HoldTouchSensor`). Chrome decides at touchstart whether a touch's moves can be canceled, so a listener added on pointerdown is too late: `hold` keeps a no-op one on window, and the press cancels from the pressed element, which a detached Add Widget tile still reaches.
 - Sonner refocuses what had focus before the toaster when focus leaves it, so focus moved off a toast's Undo needs a second try (`focusPastToast`); a toast button removed while focused fires no blur, so Sonner refocuses later when the toaster empties: `ToastButton` blurs itself on press.
 - Radix Tabs switches on mousedown, which fights pressing the current tab for its menu: view tabs are hand-built.
 - `SegmentedControl` chooses on arrow keys, so `DateFilter` moves focus to its box only after a pointer pick, or the next arrow leaves the group.
@@ -25,18 +26,17 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - cmdk: `forceMount` on a `CommandGroup` also force-shows every item in it, so search stops filtering them: force-mount single items, or a group of its own.
 - Search hits arrive after the text changes, and cmdk selects the first enabled row on a change and on mount, even a gone one: pickers control it with `usePickerHighlight`, and a row it must never take is `disabled` (`HitRow` `old`).
 - A `@tiptap/suggestion` list mounts at the end of `body` and jumps the page: start it fixed and hidden (`MentionList`).
-- dnd-kit moves a dragged item on both axes whatever the strategy: `verticalOnly` (`SortableRows`).
-- dnd-kit blocks the click after a drag for only 50 ms, so a second drag inside it opens the card link (`Kanban`).
+- dnd-kit moves a dragged item on both axes whatever the strategy (`verticalOnly`, `SortableRows`), and blocks the click after a drag for only 50 ms, so a quick second drag opened a card (`Kanban`).
 - Columns revealed at drag start moved the origin column under the pointer: `useStillColumn` holds it still.
 - dnd-kit's KeyboardSensor scrolls an ancestor instead of moving, and stalls: `ColumnKeyboardSensor` hides the ancestors.
 - The on-screen keyboard already resizes the page (`interactive-widget`), so vaul's `repositionInputs` stays false.
-- React StrictMode remounts tiptap's editor in dev and moves its DOM, so focus given in a layout effect is lost: focus a tick later (`use-edit-then-focus.ts`).
 
 ## React
 
+- `crypto.randomUUID` is missing over plain http (no secure context), so adding a Widget failed silently in dev: use `newId` (`lib/new-id.ts`).
 - React bubbles events from a portaled menu to its React parents: row handlers skip targets outside the row (`outsideRowOnly`).
 - `ResponsiveDialog` clears its dirty map with `flushSync`, since a view often navigates right after closing.
-- With reduced motion no exit animation runs, so a docked panel unmounts when `getAnimations()` is empty.
+- With reduced motion no exit animation runs, so `useExit` drops a leaving piece when `getAnimations()` is empty.
 - A control that builds its change from the current list state passes `onChange` a function, or quick changes are lost.
 - A color input's `onChange` fires per picker move and only native `change` is final; a date or time box fires `change` per typed segment, so `usePicks` (`controls.tsx`) also wants no key press.
 - `onWheel` is passive, so `preventDefault` there does nothing: add the listener by hand (`useSidewaysWheel`).

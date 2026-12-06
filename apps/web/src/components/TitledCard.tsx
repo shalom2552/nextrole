@@ -1,26 +1,26 @@
 import type { LucideIcon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { isValidElement, type ReactElement, type ReactNode, useId } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { colorStyle } from "../option-lists/OptionBadge";
 
 interface TitledCardProps {
   title: string;
-  icon?: LucideIcon;
+  icon?: LucideIcon | ReactElement;
   count?: number;
   hint?: ReactNode;
   control?: ReactNode;
-  lead?: ReactNode;
   heading?: ReactNode;
   tint?: string;
   flush?: boolean;
+  fill?: boolean;
   children?: ReactNode;
 }
 
-export function TitledCard({ title, icon: Icon, count, hint, control, lead, heading, tint, flush = false, children }: TitledCardProps) {
+export function TitledCard({ title, icon: Icon, count, hint, control, heading, tint, flush = false, fill = false, children }: TitledCardProps) {
   const headingId = useId();
   const titleText = (
-    <CardTitle id={headingId} role="heading" aria-level={2} className={cn("min-w-0 truncate text-card-title", heading !== undefined && "sr-only")}>
+    <CardTitle id={headingId} role="heading" aria-level={2} title={title} className={cn("min-w-0 truncate text-card-title", heading !== undefined && "sr-only")}>
       {title}
     </CardTitle>
   );
@@ -34,14 +34,13 @@ export function TitledCard({ title, icon: Icon, count, hint, control, lead, head
     >
       <CardHeader className={cn("flex h-card-header items-center justify-between gap-buttons", children && "shadow-rule-under")}>
         <div className={cn("flex min-w-0 items-center gap-icon-label", heading !== undefined && "flex-1")}>
-          {lead}
-          {Icon && <Icon aria-hidden data-slot="card-icon" className="size-icon shrink-0 text-faint" />}
+          {isValidElement(Icon) ? Icon : Icon && <Icon aria-hidden data-slot="card-icon" className="size-icon shrink-0 text-faint" />}
           {count === undefined && hint === undefined ? (
             titleText
           ) : (
             <div className="flex min-w-0 items-baseline gap-card-hint">
               {titleText}
-              {count !== undefined && <span className="text-field-label text-faint">{count}</span>}
+              {count !== undefined && <span className="text-field-label text-faint tabular-nums">{count}</span>}
               {hint}
             </div>
           )}
@@ -49,7 +48,7 @@ export function TitledCard({ title, icon: Icon, count, hint, control, lead, head
         </div>
         {control}
       </CardHeader>
-      {children && <CardContent className={cn(flush && "px-0")}>{children}</CardContent>}
+      {children && <CardContent className={cn(flush && "px-0", fill && "flex min-h-0 flex-1 flex-col")}>{children}</CardContent>}
     </Card>
   );
 }

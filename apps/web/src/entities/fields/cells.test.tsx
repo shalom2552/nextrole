@@ -133,12 +133,11 @@ test("a record with no state shows nothing", () => {
   expect(container.textContent).toBe("");
 });
 
-test("a Follow-Up due days ago says how many, in short and in full for a screen reader", () => {
+test("a Follow-Up due days ago says how many", () => {
   const followUp = { at: new Date(2026, 10, 20).toISOString(), timed: false, note: null };
   render(<FixedOptionCell field={waitingField} value="followUpDue" values={{ followUp }} today="2026-11-23" />);
 
-  expect(screen.getByText(stateLabels.followUpOverdue("3d"))).toBeDefined();
-  expect(screen.getByText(stateLabels.followUpOverdue("3 days"))).toBeDefined();
+  expect(screen.getByText(stateLabels.followUpOverdue(3))).toBeDefined();
 });
 
 test("a Follow-Up due today shows the state's name alone", () => {

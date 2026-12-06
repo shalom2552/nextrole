@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { CheckIcon, EllipsisIcon, type LucideIcon } from "lucide-react";
-import { Fragment, type MouseEvent, type ReactElement, type ReactNode, type Ref, useId, useRef, useState } from "react";
+import { createElement, Fragment, isValidElement, type MouseEvent, type ReactElement, type ReactNode, type Ref, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
@@ -24,8 +24,11 @@ interface ActionLook {
   afterClose?: (opener: HTMLElement) => void;
 }
 
-export type Action = ActionLook &
-  ({ onClick: () => void; to?: never } | { to: string; search?: Record<string, unknown>; onClick?: never } | { afterClose: (opener: HTMLElement) => void; onClick?: never; to?: never });
+type ActionTarget = { onClick: () => void; to?: never } | { to: string; search?: Record<string, unknown>; onClick?: never } | { afterClose: (opener: HTMLElement) => void; onClick?: never; to?: never };
+
+export type Action = ActionLook & ActionTarget;
+
+type ButtonAction = Omit<ActionLook, "icon"> & ActionTarget & { icon: LucideIcon | ReactElement; pressed?: boolean; text?: string };
 
 interface ControlAction {
   key: string;
@@ -65,7 +68,7 @@ export function Actions({ actions, className }: { actions: readonly BarAction[];
         isControl(action) ? (
           <Fragment key={action.key}>{action.control}</Fragment>
         ) : (
-          <ActionButton key={action.label} action={action} labeled={!narrow && action.primary === true} />
+          <ActionButton key={action.label} action={action} labeled={action.primary === true} />
         ),
       )}
       {inMenu.length > 0 && <MoreMenu actions={inMenu} />}
@@ -161,7 +164,7 @@ function MenuChoiceGroup({ choice, touch, onChoose }: { choice: MenuChoice; touc
   );
 }
 
-const linked = (action: Action, content: ReactNode) =>
+const linked = (action: ButtonAction, content: ReactNode) =>
   action.to !== undefined ? (
     <Link to={action.to} search={action.search}>
       {content}
@@ -170,24 +173,25 @@ const linked = (action: Action, content: ReactNode) =>
     content
   );
 
-export function ActionButton({ ref, action, labeled }: { ref?: Ref<HTMLButtonElement>; action: Action; labeled: boolean }) {
-  const { id, label, icon: Icon, variant = "default", primary, disabled, busy } = action;
+export function ActionButton({ ref, action, labeled }: { ref?: Ref<HTMLButtonElement>; action: ButtonAction; labeled: boolean }) {
+  const { id, label, icon, variant = "default", primary, disabled, busy, pressed, text } = action;
   const look = primary || variant === "destructive" ? variant : "outline";
   const press = {
     ref,
     id,
     disabled,
     "aria-disabled": busy || undefined,
+    "aria-pressed": pressed,
     onClick: action.onClick ?? ((event: MouseEvent<HTMLButtonElement>) => action.afterClose?.(event.currentTarget)),
   };
-  if (!labeled) return <IconButton {...press} label={label} icon={Icon} variant={look} size="icon" tone="default" to={action.to} search={action.to !== undefined ? action.search : undefined} />;
+  if (!labeled) return <IconButton {...press} label={label} icon={icon} variant={look} size="icon" tone="default" to={action.to} search={action.to !== undefined ? action.search : undefined} />;
   return (
-    <Button {...press} variant={look} size="default" asChild={action.to !== undefined}>
+    <Button {...press} aria-label={text && label} variant={look} size="default" asChild={action.to !== undefined}>
       {linked(
         action,
         <>
-          <Icon />
-          {label}
+          {isValidElement(icon) ? icon : createElement(icon)}
+          {text ?? label}
         </>,
       )}
     </Button>

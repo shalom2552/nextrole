@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon, LoaderCircleIcon } from "lucide-react";
-import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useState } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
@@ -12,16 +12,17 @@ import { IconButton } from "./IconButton";
 import { useBelow } from "../hooks/use-below";
 import { PageNav, type PageNavProps } from "./PageNav";
 import { SegmentedNav } from "./SegmentedNav";
-import { configScrollerProps, recordMainScrollerProps, recordPanelScrollerProps } from "./page-scroller";
+import { configScrollerProps, dashboardScrollerProps, recordMainScrollerProps, recordPanelScrollerProps, useInnerScrollsPage } from "./page-scroller";
 import { sectionAnchor } from "./section-anchor";
 import { useSavingToLeave } from "./UnsavedChangesGuard";
 
 export type SectionsNav = Omit<PageNavProps, "className">;
 
 type PageLayout =
-  | { layout: "collection"; nav?: never; panel?: never; banner?: never }
-  | { layout: "record"; nav?: never; panel?: ReactNode; banner?: ReactNode }
-  | { layout: "config"; nav: SectionsNav; panel?: never; banner?: never };
+  | { layout: "collection"; nav?: never; panel?: never; banner?: never; onContentWidth?: never }
+  | { layout: "dashboard"; nav?: never; panel?: never; banner?: never; onContentWidth: (width: number) => void }
+  | { layout: "record"; nav?: never; panel?: ReactNode; banner?: ReactNode; onContentWidth?: never }
+  | { layout: "config"; nav: SectionsNav; panel?: never; banner?: never; onContentWidth?: never };
 
 export interface PageParent {
   to: string;
@@ -45,7 +46,7 @@ const PageBarContext = createContext<BarParts>({ end: null });
 
 export const PageBarParts = PageBarContext.Provider;
 
-const collection = "mx-auto flex w-full max-w-collection flex-col gap-sections md:min-h-0 md:flex-1";
+const collection = "mx-auto flex w-full min-w-0 max-w-collection flex-col gap-sections";
 const pageTitle = "min-w-0 truncate text-page-title";
 
 const home: PageParent = { to: "/", label: "" };
@@ -83,8 +84,10 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
         <ConfigPage nav={layout.nav}>{children}</ConfigPage>
       ) : layout.layout === "record" ? (
         <RecordColumns panel={layout.panel}>{children}</RecordColumns>
+      ) : layout.layout === "dashboard" ? (
+        <DashboardFrame onContentWidth={layout.onContentWidth}>{children}</DashboardFrame>
       ) : (
-        <div className={collection}>{children}</div>
+        <div className={cn(collection, "md:min-h-0 md:flex-1")}>{children}</div>
       )}
     </>
   );
@@ -121,20 +124,55 @@ function RecordColumns({ panel, children }: { panel?: ReactNode; children: React
   );
 }
 
-function ConfigPage({ nav, children }: { nav: SectionsNav; children: ReactNode }) {
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
+function DashboardFrame({ onContentWidth, children }: { onContentWidth: (width: number) => void; children: ReactNode }) {
+  const [frame, setFrame] = useState<HTMLElement | null>(null);
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  const [content, setContent] = useState<HTMLElement | null>(null);
+  const scrollsPage = useInnerScrollsPage();
+  useLayoutEffect(() => {
+    if (!frame || !scroller || !content) return;
+    const update = () => {
+      const scrollbar = Math.max(0, scroller.offsetWidth - scroller.clientWidth);
+      const cap = Number.parseFloat(getComputedStyle(content).maxWidth) || Number.POSITIVE_INFINITY;
+      onContentWidth(Math.min(frame.clientWidth - scrollbar, cap));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(frame);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [frame, scroller, content, onContentWidth]);
   return (
-    <div data-slot="config-page" className="flex w-full flex-1 md:min-h-0">
+    <WithSidePanel frame={setFrame}>
+      <div ref={setScroller} {...dashboardScrollerProps} {...scrollsPage} className="flex min-w-0 flex-1 flex-col overflow-x-clip outline-none [overflow-anchor:none] md:overflow-y-auto">
+        <div ref={setContent} className={cn(collection, "flex-1")}>
+          {children}
+        </div>
+      </div>
+    </WithSidePanel>
+  );
+}
+
+function WithSidePanel({ slot, frame, children }: { slot?: string; frame?: (element: HTMLElement | null) => void; children: ReactNode }) {
+  const [panel, setPanel] = useState<HTMLElement | null>(null);
+  return (
+    <div ref={frame} data-slot={slot} className="flex w-full flex-1 md:min-h-0">
+      <SidePanelContext.Provider value={panel}>{children}</SidePanelContext.Provider>
+      <div ref={setPanel} data-slot="side-panel-slot" className="relative flex shrink-0 flex-col empty:hidden" />
+    </div>
+  );
+}
+
+function ConfigPage({ nav, children }: { nav: SectionsNav; children: ReactNode }) {
+  return (
+    <WithSidePanel slot="config-page">
       <div className="@container/config flex min-w-0 flex-1 flex-col">
         <div className="flex flex-1 flex-col md:min-h-0 @rail-beside/config:flex-row">
           <ConfigNav nav={nav} />
-          <ConfigPanel>
-            <SidePanelContext.Provider value={slot}>{children}</SidePanelContext.Provider>
-          </ConfigPanel>
+          <ConfigPanel>{children}</ConfigPanel>
         </div>
       </div>
-      <div ref={setSlot} data-slot="side-panel-slot" className="flex w-side-panel shrink-0 flex-col border-l empty:hidden" />
-    </div>
+    </WithSidePanel>
   );
 }
 

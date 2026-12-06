@@ -40,6 +40,7 @@ import { compareKeys, inIdOrder } from "../db/lock-order.js";
 import { updateChangedMany } from "../db/update.js";
 import { Refusal } from "../errors.js";
 import type { JournalDb, JournalReader, JournalTx } from "../journal/journal.js";
+import { currentMentions } from "../mentions/labels.js";
 import { mentions } from "../mentions/table.js";
 import { builtInOptions, type ListsContext, optionSource, startingOption } from "../option-lists/parts.js";
 import { hasColumn, kindPart, type Row } from "./kinds.js";
@@ -243,7 +244,20 @@ export function createEntityStore(
     if (computed) await readComputed(db, records);
     await readCustomOptions(db, records, custom);
     await attachRelated(db, records, custom);
+    await labelMentions(db, records);
     return records.map(withDerived);
+  }
+
+  async function labelMentions(db: JournalReader, records: EntityRecord[]) {
+    const docs = records.flatMap((record) => richTextFields.flatMap((field) => (record.values[field.key] as RichTextDoc | null) ?? []));
+    if (docs.length === 0) return;
+    const current = await currentMentions(db, relations, docs);
+    for (const record of records) {
+      for (const field of richTextFields) {
+        const doc = record.values[field.key] as RichTextDoc | null;
+        if (doc) record.values[field.key] = current(doc);
+      }
+    }
   }
 
   async function attachRelated(db: JournalReader, records: EntityRecord[], custom: readonly ResolvedField[]) {

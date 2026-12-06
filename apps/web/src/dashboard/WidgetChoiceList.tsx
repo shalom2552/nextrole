@@ -21,61 +21,68 @@ const itemValue = (group: WidgetChoiceGroup<unknown>, value: unknown) => `${grou
 export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }: WidgetChoiceListProps) {
   const query = option.useChoices();
   const [search, setSearch] = useState("");
+  const [active, setActive] = useState<string>();
   const groups = query.data ?? [];
   const current = groups.find((group) => group.choices.some((choice) => choice.value === value));
-  const item = pickerItem(touch);
+  const iconSlot = groups.some((group) => group.choices.some((choice) => choice.icon));
+  const matches = (group: WidgetChoiceGroup<unknown>, label: string) => matchesName("", search, [label, group.heading]) > 0;
+  const shown = groups.map((group) => ({
+    group,
+    choices: group.choices.filter((choice) => matches(group, choice.label)),
+    leave: group.choices.length === 0 && group.empty !== undefined && matches(group, group.empty.label),
+  }));
+  const none = !shown.some(({ choices, leave }) => choices.length > 0 || leave);
 
   return (
-    <PickerCommand filter={matchesName} defaultValue={current && itemValue(current, value)}>
+    <PickerCommand shouldFilter={false} value={active ?? (current ? itemValue(current, value) : "")} onValueChange={setActive}>
       <PickerSearch value={search} onValueChange={setSearch} name={inputName("widget-choices", name)} label={option.search} placeholder={copy.common.search} />
       <PickerList label={option.title} touch={touch}>
         {query.error ? (
           <>
-            <PickerError error={query.error} fallback={option.loadError} />
+            <PickerError error={query.error} title={option.loadError} />
             <PickerRetry touch={touch} onRetry={() => void query.refetch()} />
           </>
         ) : (
           query.data === undefined && <PickerLoading label={copy.common.loading} />
         )}
         {query.data && <PickerEmpty />}
-        {groups.map((group) => {
-          const { icon: Icon } = group;
-          return (
-            <CommandGroup
-              key={group.key}
-              heading={
-                <span className="flex min-w-0 items-center gap-icon-label">
-                  {Icon && <Icon aria-hidden className="size-icon shrink-0" />}
-                  <span className="min-w-0 truncate">{group.heading}</span>
-                </span>
-              }
-              className={pickerGroup}
-            >
-              {group.choices.map((choice) => {
-                const { icon: ChoiceIcon } = choice;
-                return (
-                  <PickerChoiceItem
-                    key={itemValue(group, choice.value)}
-                    value={itemValue(group, choice.value)}
-                    keywords={[choice.label, group.heading]}
-                    checked={choice.value === value}
-                    lead={ChoiceIcon && <ChoiceIcon aria-hidden className="size-icon opacity-menu-icon" />}
-                    name={choice.label}
-                    touch={touch}
-                    onSelect={() => onPick(choice.value)}
-                  />
-                );
-              })}
-              {group.choices.length === 0 && group.empty && (
-                <CommandItem value={`${group.key}:empty`} keywords={[group.empty.label, group.heading]} onSelect={() => group.empty && onLeave(group.empty.to)} className={item}>
-                  <ArrowUpRightIcon aria-hidden className="size-icon opacity-menu-icon" />
-                  <span className="min-w-0 truncate text-muted-foreground">{group.empty.label}</span>
-                </CommandItem>
-              )}
-            </CommandGroup>
-          );
-        })}
+        {shown.map(({ group, choices, leave }) => (none ? group.empty !== undefined : choices.length > 0 || leave) && (
+          <CommandGroup key={group.key} forceMount={none} heading={group.heading} className={pickerGroup}>
+            {choices.map((choice) => {
+              const { icon: ChoiceIcon } = choice;
+              return (
+                <PickerChoiceItem
+                  key={itemValue(group, choice.value)}
+                  value={itemValue(group, choice.value)}
+                  checked={choice.value === value}
+                  lead={iconSlot ? ChoiceIcon ? <ChoiceIcon className="size-icon opacity-menu-icon" /> : null : undefined}
+                  name={choice.label}
+                  touch={touch}
+                  onSelect={() => onPick(choice.value)}
+                />
+              );
+            })}
+            {(none || leave) && <LeaveItem group={group} touch={touch} onLeave={onLeave} />}
+          </CommandGroup>
+        ))}
       </PickerList>
     </PickerCommand>
+  );
+}
+
+interface LeaveItemProps {
+  group: WidgetChoiceGroup<unknown>;
+  touch: boolean;
+  onLeave: (to: string) => void;
+}
+
+function LeaveItem({ group, touch, onLeave }: LeaveItemProps) {
+  const { empty } = group;
+  if (!empty) return null;
+  return (
+    <CommandItem value={`${group.key}:leave`} onSelect={() => onLeave(empty.to)} className={pickerItem(touch)}>
+      <ArrowUpRightIcon aria-hidden className="size-icon opacity-menu-icon" />
+      <span className="min-w-0 truncate text-muted-foreground">{empty.label}</span>
+    </CommandItem>
   );
 }

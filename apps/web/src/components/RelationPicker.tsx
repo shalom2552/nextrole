@@ -83,9 +83,9 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
         label={label}
         placeholder={createType ? copy.common.components.relationPicker.searchOrCreate : copy.common.search}
       />
-      {failure && <PickerError error={failure} fallback={copy.common.components.relationPicker.searchError} />}
+      {failure && <PickerError error={failure} title={copy.common.components.relationPicker.searchError} />}
       <PickerList label={label} touch={touch}>
-        {!canCreate && found.current && <PickerEmpty />}
+        {found.current && <PickerEmpty />}
         {!found.current && !failure && <PickerLoading label={copy.common.components.relationPicker.searching} />}
         {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
         {none && <PickerNoneItem touch={touch} checked={current === undefined} onSelect={clear} />}

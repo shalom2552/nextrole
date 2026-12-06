@@ -1,21 +1,20 @@
-import { applicationStageField, applicationType, copy, type ListFilter, type Option, type StageCounts, stagesList } from "@nextrole/shared";
+import { applicationStageField, applicationType, copy, type ListFilter, type Option, type StageCounts, stagesList, starterOptions } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { KanbanSquareIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { bothLoaded } from "../../api/query-client";
 import { useStageCounts } from "../../applications/stage-counts-api";
 import { Loaded } from "../../components/LoadError";
-import { Tiles } from "../../components/Tiles";
+import { TileName, Tiles } from "../../components/Tiles";
 import { listPath } from "../../entities/paths";
 import { useOptionList } from "../../option-lists/api";
 import { useOptionHex } from "../../option-lists/colors";
 import { ColorDot } from "../../option-lists/OptionBadge";
-import { defineWidgetKind } from "../kind";
+import { defineWidgetKind, type WidgetBodyProps } from "../kind";
+import { OpenButton } from "../OpenButton";
 import { WidgetEmpty } from "../WidgetEmpty";
 
 const words = copy.dashboard.kinds.pipeline;
-
-const loadingTiles = ["first", "second", "third", "fourth"];
 
 const stageFilter = (stage: Option): ListFilter[] => [{ field: applicationStageField.key, type: "options", ids: [stage.id] }];
 
@@ -32,15 +31,13 @@ function StageTiles({ stages, counts }: { stages: readonly Option[]; counts: Sta
               to={listPath(applicationType)}
               search={{ filters: stageFilter(stage) }}
               aria-label={words.tile(stage.name, applications, needing)}
-              className="flex min-w-0 flex-1 flex-col items-start gap-label p-card"
+              className="flex min-w-0 flex-1 flex-col items-start gap-label px-tile-x py-card"
             >
               <span className="flex min-w-0 max-w-full items-start gap-option-dot-gap text-field-label text-muted-foreground">
                 <span className="flex h-lh shrink-0 items-center">
                   <ColorDot hex={hexOf(stage.color)} className="size-option-dot" />
                 </span>
-                <span data-slot="stage-tile-title" className="line-clamp-2 wrap-break-word" title={stage.name}>
-                  {stage.name}
-                </span>
+                <TileName name={stage.name} />
               </span>
               <span className="text-tile-count">{applications}</span>
               <span className="min-h-lh text-caption text-muted-foreground">{needing > 0 && words.needYou(needing)}</span>
@@ -52,12 +49,12 @@ function StageTiles({ stages, counts }: { stages: readonly Option[]; counts: Sta
   );
 }
 
-function TilesLoading() {
+function TilesLoading({ tiles }: { tiles: number }) {
   return (
     <div role="status" aria-label={copy.common.loadingLabel}>
-      <Tiles items={loadingTiles}>
+      <Tiles items={Array.from({ length: tiles }, (_, at) => at)}>
         {(tile, span) => (
-          <li key={tile} style={span} className="col-span-(--tile-span) flex flex-col gap-label p-card shadow-tile-rule">
+          <li key={tile} style={span} className="col-span-(--tile-span) flex flex-col gap-label px-tile-x py-card shadow-tile-rule">
             <div className="flex h-lh items-center text-field-label">
               <Skeleton className="h-inbox-skeleton-detail w-loading-short max-w-full" />
             </div>
@@ -76,8 +73,8 @@ function PipelineBody() {
   const counts = useStageCounts();
   const stages = useOptionList(stagesList);
   return (
-    <Loaded query={bothLoaded(counts, stages)} title={words.loadError} inline className="p-card" loading={<TilesLoading />}>
-      {(data) => <StageTiles stages={stages.data ?? []} counts={data.counts} />}
+    <Loaded query={bothLoaded(counts, stages)} title={words.loadError} loading={<TilesLoading tiles={stages.data?.length ?? starterOptions.stages.length} />}>
+      {([{ counts: byStage }, options]) => <StageTiles stages={options} counts={byStage} />}
     </Loaded>
   );
 }
@@ -86,8 +83,9 @@ export default defineWidgetKind({
   slug: "pipeline",
   icon: KanbanSquareIcon,
   words,
-  span: 3,
+  width: 2,
   several: false,
   options: {},
+  Action: ({ title }: WidgetBodyProps) => <OpenButton title={title} words={words} to={listPath(applicationType)} where={applicationType.labels.title.many} />,
   Body: PipelineBody,
 });

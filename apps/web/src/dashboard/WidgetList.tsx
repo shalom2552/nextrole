@@ -1,10 +1,11 @@
 import { copy, type EntityType, entityTypeOf, type RecordRef } from "@nextrole/shared";
-import { createContext, Fragment, type ReactNode, useContext, useLayoutEffect, useRef, useState } from "react";
+import { createContext, Fragment, type ReactNode, useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { useReaches } from "../hooks/use-main-reaches";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { canMove, type Handoff, type ListRow, moveRows, noMoves, nextRows, type RowMoves, resize } from "./row-motion";
+import { useKeepHeight } from "./landed";
 import { WidgetEmpty } from "./WidgetEmpty";
 import { type RowWrite, useRowWrite } from "../components/RowActions";
 import type { WhenTone } from "../components/when-tone";
@@ -17,6 +18,7 @@ interface WidgetListProps<Item> {
   empty: { title: string; description: string };
   adds?: EntityType;
   addSearch?: Readonly<Record<string, string>>;
+  addLabel?: string;
   more?: ((shown: number, total: number) => string) | null;
   children: (item: Item) => ReactNode;
 }
@@ -31,7 +33,7 @@ const NarrowRows = createContext(false);
 
 export const useNarrowRows = () => useContext(NarrowRows);
 
-export function WidgetList<Item>({ items, rowKey, show, total = items.length, empty, adds, addSearch, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
+export function WidgetList<Item>({ items, rowKey, show, total = items.length, empty, adds, addSearch, addLabel, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
   const shown = items.slice(0, show);
   const keys = shown.map(rowKey).join("\n");
   const [tracked, setTracked] = useState<Tracked<Item>>(() => ({ keys, rows: shown.map((item) => ({ key: rowKey(item), item, leaving: false })), moves: noMoves }));
@@ -46,6 +48,18 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
   const phone = useBelow("md");
   const wide = useReaches(box, "--container-widget-rows");
   const narrow = phone || !wide;
+  const keep = useKeepHeight();
+  const keepBox = useCallback(
+    (node: HTMLDivElement | null) => {
+      box.current = node;
+      const stop = keep(node);
+      return () => {
+        box.current = null;
+        stop?.();
+      };
+    },
+    [keep],
+  );
 
   useLayoutEffect(() => {
     const frame = box.current;
@@ -71,9 +85,9 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
 
   const current = new Map(shown.map((item) => [rowKey(item), item]));
   return (
-    <div ref={box} data-slot="widget-list">
+    <div ref={keepBox} data-slot="widget-list">
       {tracked.rows.length === 0 ? (
-        <WidgetEmpty title={empty.title} description={empty.description} adds={adds} addSearch={addSearch} />
+        <WidgetEmpty title={empty.title} description={empty.description} adds={adds} addSearch={addSearch} addLabel={addLabel} />
       ) : (
         <NarrowRows.Provider value={narrow}>
           <ul ref={list} className="flex flex-col">

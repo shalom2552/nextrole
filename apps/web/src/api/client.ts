@@ -78,7 +78,7 @@ export async function apiFile(path: string): Promise<{ file: Blob; name: string 
   }
 }
 
-export function isRefusal(error: unknown): boolean {
+export function isRefusal(error: unknown): error is ApiError {
   return error instanceof ApiError && error.status >= 400 && error.status < 500;
 }
 
@@ -91,16 +91,25 @@ export function errorMessage(error: unknown, fallback: string = copy.common.save
 }
 
 const shortReasons = new Map<string, string>([
-  [copy.common.unreachableError, copy.common.checkConnection],
-  [copy.common.offlineError, copy.common.offlineReason],
+  [copy.common.unreachableError, copy.common.shortReason.checkConnection],
+  [copy.common.offlineError, copy.common.shortReason.offline],
+  [copy.common.unexpectedError, copy.common.shortReason.wentWrong],
+  [copy.common.timedOutError, copy.common.shortReason.tookTooLong],
+  [copy.common.serverDownError, copy.common.shortReason.serverDown],
 ]);
+
+const shortReason = (why: string) => shortReasons.get(why) ?? why;
+
+export function errorReason(error: unknown): string | undefined {
+  return error instanceof ApiError ? shortReason(error.message) : undefined;
+}
 
 export function failureMessage(error: unknown, failed: string): string {
   return failedBecause(failed, errorMessage(error, copy.common.tryAgain));
 }
 
 export function failedBecause(failed: string, why: string): string {
-  return `${failed} ${shortReasons.get(why) ?? why}`;
+  return `${failed} ${shortReason(why)}`;
 }
 
 export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
