@@ -310,7 +310,7 @@ function stubPointer() {
   });
 }
 
-const lifted = () => document.querySelectorAll("[data-slot=drop-slot], [data-slot=widget-overlay]").length;
+const lifted = () => document.querySelectorAll("[data-drop-slot], [data-slot=widget-overlay]").length;
 
 function liftCard(cell: HTMLElement) {
   fireEvent.pointerDown(cell.querySelector("[data-slot=card-header]") as HTMLElement, { pointerId: 1, isPrimary: true, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
@@ -324,12 +324,12 @@ test("Escape during a card drag puts the card back and stays in Edit mode, every
 
   for (const _ of [1, 2]) {
     liftCard(cell);
-    expect([cell.hidden, lifted()]).toEqual([true, 2]);
+    expect([cell.hasAttribute("data-drop-slot"), lifted()]).toEqual([true, 2]);
 
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
 
-    expect([cell.hidden, lifted()]).toEqual([false, 0]);
+    expect([cell.hasAttribute("data-drop-slot"), lifted()]).toEqual([false, 0]);
     expect(button(edit.done)).toBeDefined();
   }
   expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]);
@@ -356,7 +356,7 @@ test("leaving Edit mode mid-drag puts a card back and drops a carried Widget wit
   liftCard(cell);
   fireEvent.click(button(edit.done));
   expect(await screen.findByRole("button", { name: edit.editDashboard })).toBeDefined();
-  expect([cell.hidden, lifted()]).toEqual([false, 0]);
+  expect([cell.hasAttribute("data-drop-slot"), lifted()]).toEqual([false, 0]);
 
   fireEvent.click(button(edit.editDashboard));
   fireEvent.click(await screen.findByRole("button", { name: edit.addWidget }));
@@ -407,6 +407,29 @@ test("a Widget dragged out of Add Widget closes the window and lands where it is
   expect(cells()).toHaveLength(4);
   expect(document.querySelectorAll("[data-slot=drop-slot], [data-slot=widget-overlay]")).toHaveLength(0);
   expect(screen.getByRole("button", { name: edit.done, hidden: true })).toBeDefined();
+  expect(api.dashboard.writes).toEqual([]);
+});
+
+test("a card dragged off the scroller, as over the page header, aims back at its own place and lands there", async () => {
+  Object.assign(Element.prototype, { setPointerCapture: vi.fn() });
+  Object.assign(document, { elementFromPoint: (_: number, at: number) => (at < 0 ? document.body : cellNamed(words.kinds.followUpsDue.title)) });
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, "setPointerCapture");
+    Reflect.deleteProperty(document, "elementFromPoint");
+  });
+  const api = await editing();
+  const order = () => [...document.querySelectorAll<HTMLElement>("[data-slot=dashboard-board] [data-widget-id]")].map((cell) => cell.dataset.widgetId);
+  const move = (y: number) => fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: y });
+
+  liftCard(cellNamed(quiet.title));
+  move(300);
+  await waitFor(() => expect(order()).toEqual([testId(1), testId(3), testId(2)]));
+  move(-10);
+  await waitFor(() => expect(order()).toEqual([testId(1), testId(2), testId(3)]));
+  fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: -10 });
+
+  expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]);
+  expect(lifted()).toBe(0);
   expect(api.dashboard.writes).toEqual([]);
 });
 
@@ -479,7 +502,7 @@ test("on a phone Back during a card drag puts the card back and stays in Edit mo
 
   act(() => window.history.back());
 
-  await waitFor(() => expect([cell.hidden, lifted()]).toEqual([false, 0]));
+  await waitFor(() => expect([cell.hasAttribute("data-drop-slot"), lifted()]).toEqual([false, 0]));
   await waitFor(() => expect(window.history.state?.layers?.length).toBe(1));
   expect(button(edit.done)).toBeDefined();
   expect(api.dashboard.writes).toEqual([]);

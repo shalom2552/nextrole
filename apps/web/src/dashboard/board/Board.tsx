@@ -1,11 +1,11 @@
-import { copy, type Dashboard, type DrawnCard, type DrawnMain, drawnLayout, type Home } from "@nextrole/shared";
+import { copy, type Dashboard, type DrawnCard, type DrawnMain, drawnLayout } from "@nextrole/shared";
 import { type CSSProperties, type ReactNode, type Ref, useId, useImperativeHandle, useMemo, useState } from "react";
 import type { ShownWidget } from "../kinds";
 import { cn } from "@/lib/utils";
 import { type Carry, DragRoot, type Drop, useBoardDrag } from "../drag/use-board-drag";
 import { useMasonry } from "./use-masonry";
 import type { CardFocus } from "./card-focus";
-import { type CardEdit, WidgetCard } from "./WidgetCard";
+import { type CardEdit, slotLook, WidgetCard } from "./WidgetCard";
 
 type Shown = ReadonlyMap<string, ShownWidget>;
 
@@ -24,37 +24,26 @@ interface Drawn {
   edit: CardEdit | undefined;
   drop: Drop | null;
   lifted: string | null;
-  held: string | null;
 }
 
-interface Slot {
-  before: string | null;
-  width: number;
-  height: number;
-}
-
-interface CardsProps extends Omit<Drawn, "drop"> {
+interface CardsProps extends Drawn {
   cards: readonly DrawnCard[];
-  slot: Slot | null;
   columns?: number;
 }
 
-const slotIn = (drop: Drop | null, home: Home, column: number, columns: number): Slot | null =>
-  drop && drop.place.home === home && drop.place.column === column ? { before: drop.place.before, width: Math.min(drop.width, columns), height: drop.height } : null;
-
 export function Board({ dashboard, shown, fit, register, edit, carry }: BoardProps) {
-  const layout = useMemo(() => drawnLayout(dashboard, fit), [dashboard, fit]);
-  const drag = useBoardDrag({ dashboard, fit, layout, titleOf: (id) => shown.get(id)?.title ?? "" }, edit?.place);
+  const saved = useMemo(() => drawnLayout(dashboard, fit), [dashboard, fit]);
+  const drag = useBoardDrag({ dashboard, fit, layout: saved, titleOf: (id) => shown.get(id)?.title ?? "" }, edit?.place);
   const { drop } = drag;
+  const layout = drop?.layout ?? saved;
   useImperativeHandle<Carry | null, Carry | null>(carry, () => (edit ? drag.carry : null), [edit, drag.carry]);
   const { lifted } = drag.keys;
-  const held = drop?.held ?? null;
-  const drawn = { shown, register, edit, drop, lifted, held };
+  const drawn = { shown, register, edit, drop, lifted };
   return (
     <DragRoot drag={drag} movable={edit !== undefined} data-slot="dashboard-board" className="flex min-w-0 gap-card">
         {layout.phone ? (
           <div data-slot="dashboard-column" data-zone="main" className="grid min-w-0 flex-1 grid-cols-1 content-start gap-card">
-            <Cards cards={layout.cards} slot={slotIn(drop, "main", 0, 1)} shown={shown} register={register} edit={edit} lifted={lifted} held={held} />
+            <Cards cards={layout.cards} {...drawn} />
           </div>
         ) : (
           <>
@@ -69,42 +58,41 @@ export function Board({ dashboard, shown, fit, register, edit, carry }: BoardPro
   );
 }
 
-function Cards({ cards, shown, register, edit, lifted, held, slot, columns }: CardsProps) {
-  const drawn = cards.map((card) => {
+function Cards({ cards, shown, register, edit, lifted, drop, columns }: CardsProps) {
+  return cards.map((card) => {
     const one = shown.get(card.widget.id);
-    return one && <WidgetCard key={card.widget.id} widget={one.widget} kind={one.kind} title={one.title} width={card.width} register={register} edit={edit} columns={columns} lifted={lifted === card.widget.id} hidden={held === card.widget.id} />;
+    const held = drop?.held === card.widget.id;
+    if (!one) return held ? <DropSlot key="drop-slot" width={card.width} height={drop.height} /> : null;
+    return <WidgetCard key={card.widget.id} widget={one.widget} kind={one.kind} title={one.title} width={card.width} register={register} edit={edit} columns={columns} lifted={lifted === card.widget.id} held={held} />;
   });
-  if (!slot) return drawn;
-  const at = slot.before === null ? -1 : cards.findIndex((card) => card.widget.id === slot.before);
-  return drawn.toSpliced(at < 0 ? drawn.length : at, 0, <DropSlot key="drop-slot" slot={slot} />);
 }
 
-function DropSlot({ slot }: { slot: Slot }) {
+function DropSlot({ width, height }: { width: number; height: number }) {
   return (
     <div
       data-slot="drop-slot"
+      data-drop-slot
       aria-hidden
-      style={{ "--card-width": slot.width, "--slot-height": `${slot.height}px` } as CSSProperties}
-      className="col-span-(--card-width) min-h-(--slot-height) rounded-card border border-dashed border-rule-strong"
+      style={{ "--card-width": width, "--slot-height": `${height}px` } as CSSProperties}
+      className={cn("col-span-(--card-width) min-h-(--slot-height)", slotLook)}
     />
   );
 }
 
-function Side({ zone, cards, drop, ...drawn }: Drawn & { zone: "left" | "right"; cards: readonly DrawnCard[] }) {
+function Side({ zone, cards, ...drawn }: Drawn & { zone: "left" | "right"; cards: readonly DrawnCard[] }) {
   return (
     <Zone zone={zone} edit={drawn.edit} className="w-dashboard-track min-w-0">
       <div data-slot="dashboard-zone" data-zone={zone} className="flex grow flex-col gap-card">
-        <Cards cards={cards} slot={slotIn(drop, zone, 0, 1)} {...drawn} />
+        <Cards cards={cards} {...drawn} />
       </div>
     </Zone>
   );
 }
 
-function Grid({ main, drop, ...drawn }: Drawn & { main: DrawnMain }) {
+function Grid({ main, ...drawn }: Drawn & { main: DrawnMain }) {
   const [grid, setGrid] = useState<HTMLElement | null>(null);
   const masonry = main.heights === "masonry";
-  const slot = slotIn(drop, "main", 0, main.columns);
-  useMasonry(masonry ? grid : null, [...main.cards.map((card) => card.widget.id), slot ? `drop-slot ${slot.before}` : ""].join());
+  useMasonry(masonry ? grid : null, main.cards.map((card) => card.widget.id).join());
   return (
     <div
       ref={setGrid}
@@ -114,18 +102,18 @@ function Grid({ main, drop, ...drawn }: Drawn & { main: DrawnMain }) {
       style={{ "--board-columns": `repeat(${main.columns},minmax(0,1fr))` } as CSSProperties}
       className="grid grow grid-cols-(--board-columns) content-start gap-card data-[heights=masonry]:auto-rows-(--spacing-masonry-unit) data-[heights=masonry]:gap-y-0 data-[heights=masonry]:*:row-span-(--card-rows) data-[heights=masonry]:*:self-start"
     >
-      <Cards cards={main.cards} slot={slot} columns={main.columns} {...drawn} />
+      <Cards cards={main.cards} columns={main.columns} {...drawn} />
     </div>
   );
 }
 
-function Stacks({ main, drop, ...drawn }: Drawn & { main: DrawnMain }) {
+function Stacks({ main, ...drawn }: Drawn & { main: DrawnMain }) {
   const stacks = Array.from({ length: main.columns }, (_, column) => ({ column, cards: main.cards.filter((card) => card.column === column) }));
   return (
     <div data-slot="dashboard-stacks" className="flex grow gap-card">
       {stacks.map(({ column, cards }) => (
         <div key={column} data-slot="dashboard-stack" data-zone="main" data-column={column} className="flex min-w-0 flex-1 basis-0 flex-col gap-card">
-          <Cards cards={cards} slot={slotIn(drop, "main", column, 1)} {...drawn} />
+          <Cards cards={cards} {...drawn} />
         </div>
       ))}
     </div>

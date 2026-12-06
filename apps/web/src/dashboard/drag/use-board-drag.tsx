@@ -1,4 +1,4 @@
-import { addCard, copy, type Dashboard, type DropPlace, drawnLayout, drawnOrder, dropCard, placeOf, samePlace, type Widget, zonesOf } from "@nextrole/shared";
+import { addCard, copy, type Dashboard, type DrawnLayout, type DropPlace, drawnLayout, dropCard, placeOf, samePlace, type Widget, zonesOf } from "@nextrole/shared";
 import { type ComponentProps, type PointerEvent as PressEvent, type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { newId } from "@/lib/new-id";
@@ -6,14 +6,13 @@ import { dragStart } from "../../components/drag-start";
 import { scrollerOf, shownSpan } from "../../components/page-scroller";
 import { tokenWidth } from "../../hooks/use-main-reaches";
 import { type BoardDrawn, type Latest, type Place, type Say, type Tell, whereText } from "./board-move";
-import { drawnBoxes, drawnRows, hitAt, placeAt } from "./target";
+import { drawnBoxes, drawnRows, hitAt, overBoard, placeAt } from "./target";
 import { type Slide, useFlip } from "./use-flip";
 import { type KeyboardMove, useKeyboardMove } from "./use-keyboard-move";
 
 export interface Drop {
-  place: DropPlace;
+  layout: DrawnLayout;
   held: string;
-  width: number;
   height: number;
 }
 
@@ -60,7 +59,6 @@ interface Preview {
 interface Held {
   id: string;
   title: string;
-  width: number;
   origin: DropPlace | null;
   overlay: HTMLElement;
   height: number;
@@ -269,14 +267,12 @@ function cardHeld(cell: HTMLElement, { drawn }: Lift, place: Place): Held | null
   const id = cell.dataset.widgetId;
   const origin = id === undefined ? null : placeOf(layout, id);
   if (id === undefined || !origin) return null;
-  const width = drawnOrder(layout).find((card) => card.widget.id === id)?.widget.width ?? 1;
   const box = cell.getBoundingClientRect();
   const overlay = overlayAt(box, box.height);
   overlay.append(cleanCopy(cell));
   return {
     id,
     title: titleOf(id),
-    width,
     origin,
     overlay,
     height: box.height,
@@ -296,7 +292,6 @@ function carriedHeld(tile: HTMLElement, carried: Carried, { paint }: Lift): Held
   return {
     id,
     title: carried.title,
-    width: carried.widget.width,
     origin: null,
     overlay,
     height: overlay.getBoundingClientRect().height,
@@ -308,14 +303,14 @@ function carriedHeld(tile: HTMLElement, carried: Carried, { paint }: Lift): Held
 
 function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, { drawn, show, slide, say, tell }: Lift): Session {
   const { layout } = drawn();
-  const { id, origin, width, height, overlay } = held;
+  const { id, origin, height, overlay } = held;
   const zones = zonesOf(layout);
   const scroller = scrollerOf(root);
   const edge = tokenWidth("--spacing-drag-edge");
   const pointer = { ...start };
   let refused: DropPlace | null = null;
   let still = 0;
-  const showAt = (place: DropPlace | null) => show(place && { place, held: id, width, height });
+  const showAt = (shown: DrawnLayout | null) => show(shown && { layout: shown, held: id, height });
   const landed = (next: DropPlace) => {
     if (origin !== null && samePlace(next, origin)) return layout;
     const { dashboard, fit } = drawn();
@@ -324,16 +319,16 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   };
   const aim = () => {
     if (performance.now() < still) return;
-    const span = shownSpan(scroller);
-    const y = Math.min(Math.max(pointer.y, span.top), span.bottom - 1);
-    const hit = hitAt(root, zones, pointer.x, y);
-    if (hit === "outside") {
+    if (!overBoard(root, pointer.x, pointer.y)) {
       if (session.place === origin) return;
       session.place = origin;
       still = performance.now() + slide(root);
-      showAt(origin);
+      showAt(origin && layout);
       return;
     }
+    const span = shownSpan(scroller);
+    const y = Math.min(Math.max(pointer.y, span.top), span.bottom - 1);
+    const hit = hitAt(root, zones, pointer.x, y);
     const next = placeAt(hit, pointer.x, y, drawnBoxes(root), id);
     if (!next || (session.place && samePlace(next, session.place)) || (refused && samePlace(next, refused))) return;
     const shown = landed(next);
@@ -345,7 +340,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
     session.place = next;
     if (slotKept) return;
     still = performance.now() + slide(root);
-    showAt(next);
+    showAt(shown);
     tell(() => words.moved(whereText(shown, id, drawnRows(root))));
   };
   let frame = 0;
@@ -371,7 +366,7 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
     },
   };
   frame = requestAnimationFrame(tick);
-  showAt(origin);
+  showAt(origin && layout);
   say(words.lifted(held.title, origin ? whereText(layout, id, drawnRows(root)) : undefined));
   return session;
 }

@@ -143,6 +143,18 @@ describe("key places", () => {
     expect(found && [found.column, found.ids.indexOf("x") + 1]).toEqual([2, 2]);
   });
 
+  test("left and right reach a place whose left edge is past the card's, even when no place covers the next column", () => {
+    const even = dashboardOf([widget("p", { width: 3 }), widget("q"), widget("r", { width: 2 })], { columns: 3 });
+    const go = (dashboard: Dashboard | null, key: Arrow) => {
+      const place = dashboard && keyPlaces(drawnLayout(dashboard, 4), boxes({}), () => 1, "q", key)[0];
+      return place ? dropCard(dashboard, "q", place, 4) : null;
+    };
+    const right = go(even, "right");
+    expect(right && columnOf(drawnLayout(right, 4), "q", () => 1)?.column).toBe(2);
+    const left = go(right, "left");
+    expect(left && columnOf(drawnLayout(left, 4), "q", () => 1)?.column).toBe(0);
+  });
+
   test("Even rows: right on a card the fill widened goes to the next row's place, not past the zone", () => {
     const even = dashboardOf([widget("a"), widget("b", { width: 2 }), widget("c"), widget("d")], { columns: 2 });
     expect(keys.map((key) => named(keyPlaces(drawnLayout(even, 4), boxes({}), () => 1, "a", key)[0]) ?? "-")).toEqual(["-", "main:0:c", "-", "-"]);

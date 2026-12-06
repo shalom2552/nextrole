@@ -64,6 +64,6 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 
 ## D94 The board drag runs on Pointer Events with a live layout, not dnd-kit
 - Why: dnd-kit's context re-rendered nested dnd-kit users (Saved View boards) on every pointer move (`use-board-drag.tsx`); dnd-kit stays for Kanban and `SortableRows`.
-- The browser lays out a `drop-slot` at the target and the lifted card stays mounted but hidden, so sides, wide cards, Masonry, Stacks and the phone column share one path.
+- During a drag the board draws the layout the drop would save, with the lifted card in place as the slot (`data-drop-slot`), so slot and neighbors sit where release puts them; sides, wide cards, Masonry, Stacks and the phone column share one path.
 - A place is offered only where `dropCard` lands the card exactly; others return `null`, because a card landing away from the slot surprises.
 - Rejected: dnd-kit sortable strategies, because they move siblings with transforms that assume equal sizes.

@@ -1,6 +1,7 @@
 import { copy, type Widget, type Width, widthChoices } from "@nextrole/shared";
 import { Columns2Icon, Columns3Icon, SquareIcon, Trash2Icon } from "lucide-react";
 import { type CSSProperties, memo } from "react";
+import { cn } from "@/lib/utils";
 import { ChoicePicker } from "../../components/ChoiceField";
 import { IconButton } from "../../components/IconButton";
 import type { Place } from "../drag/board-move";
@@ -23,8 +24,10 @@ interface WidgetCardProps {
   edit?: CardEdit;
   columns?: number;
   lifted?: boolean;
-  hidden?: boolean;
+  held?: boolean;
 }
+
+export const slotLook = "rounded-card outline outline-dashed outline-rule-strong -outline-offset-1";
 
 const words = copy.dashboard.edit;
 
@@ -35,7 +38,7 @@ const widths = widthChoices.map((width) => {
   return { value: String(width), label: words.widths[width], lead: <Icon className="size-icon opacity-menu-icon" /> };
 });
 
-export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width, register, edit, columns = 1, lifted = false, hidden = false }: WidgetCardProps) {
+export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width, register, edit, columns = 1, lifted = false, held = false }: WidgetCardProps) {
   const shown = { widget, kind, title };
   return (
     <div
@@ -43,10 +46,10 @@ export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width,
       data-slot="dashboard-widget"
       data-widget-id={widget.id}
       data-lifted={lifted ? "" : undefined}
-      hidden={hidden}
+      data-drop-slot={held ? "" : undefined}
       tabIndex={-1}
       style={{ "--card-width": width } as CSSProperties}
-      className="col-span-(--card-width) grid min-w-0 rounded-card data-lifted:shadow-lg"
+      className={cn("col-span-(--card-width) grid min-w-0 rounded-card data-lifted:shadow-lg", held && [slotLook, "*:invisible"])}
     >
       <WidgetFrame shown={shown} editControls={edit && <EditControls widget={widget} title={title} edit={edit} columns={columns} />} />
     </div>

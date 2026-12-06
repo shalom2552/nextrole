@@ -8,7 +8,7 @@ export interface Box {
   bottom: number;
 }
 
-export type Hit = "slot" | "outside" | { zone: DrawnZone; card: string | null } | null;
+export type Hit = "slot" | { zone: DrawnZone; card: string | null } | null;
 
 export type Arrow = "up" | "down" | "left" | "right";
 
@@ -28,15 +28,15 @@ export function placeAt(hit: Hit, x: number, y: number, boxOf: (id: string) => B
   return y > box.bottom || (zone.columns > 1 && y >= box.top && x > box.right) ? end : null;
 }
 
-const landings = "[data-slot=drop-slot], [data-widget-id]:not([hidden])";
+const landings = "[data-drop-slot], [data-widget-id]";
+
+export const overBoard = (root: Element, x: number, y: number): boolean => document.elementFromPoint(x, y)?.closest(dashboardScrollerSelector)?.contains(root) ?? false;
 
 export function hitAt(root: Element, zones: readonly DrawnZone[], x: number, y: number): Hit {
   const over = document.elementFromPoint(x, y);
-  const onBoard = over !== null && root.contains(over);
-  if (!onBoard && !over?.closest(dashboardScrollerSelector)?.contains(root)) return "outside";
-  const target = onBoard ? over.closest<HTMLElement>(`${landings}, [data-zone]`) : nearestLanding(root, x, y);
+  const target = over && root.contains(over) ? over.closest<HTMLElement>(`${landings}, [data-zone]`) : nearestLanding(root, x, y);
   if (!target || !root.contains(target)) return null;
-  if (target.dataset.slot === "drop-slot") return "slot";
+  if (target.dataset.dropSlot !== undefined) return "slot";
   const list = target.closest<HTMLElement>("[data-zone]");
   const zone = list && zoneAt(zones, { home: list.dataset.zone ?? "", column: Number(list.dataset.column ?? 0) });
   if (!zone) return null;
@@ -77,10 +77,9 @@ function placed(element: Element): Box {
 
 export function drawnBoxes(root: Element): (id: string) => Box {
   const cells = new Map([...root.querySelectorAll<HTMLElement>("[data-widget-id]")].map((cell) => [cell.dataset.widgetId, cell]));
-  const slot = root.querySelector("[data-slot=drop-slot]");
+  const slot = root.querySelector("[data-drop-slot]");
   return (id) => {
-    const cell = cells.get(id);
-    const shown = cell && !cell.hidden ? cell : slot;
+    const shown = cells.get(id) ?? slot;
     return shown ? placed(shown) : none;
   };
 }
@@ -89,10 +88,9 @@ export type RowsOf = (id: string) => number;
 
 export function drawnRows(root: Element): RowsOf {
   const cells = new Map([...root.querySelectorAll<HTMLElement>("[data-widget-id]")].map((cell) => [cell.dataset.widgetId, cell]));
-  const slot = root.querySelector<HTMLElement>("[data-slot=drop-slot]");
+  const slot = root.querySelector<HTMLElement>("[data-drop-slot]");
   return (id) => {
-    const cell = cells.get(id);
-    const shown = cell && !cell.hidden ? cell : slot;
+    const shown = cells.get(id) ?? slot;
     return Number(shown?.style.getPropertyValue("--card-rows")) || 1;
   };
 }
@@ -123,19 +121,21 @@ function gridPlaces(zone: DrawnZone, rowsOf: RowsOf, fill: boolean, id: string, 
   if (!from) return [];
   const goal = key === "left" ? from.column - 1 : from.column + from.width;
   const rows = rowsOf(id);
+  const vertical = key === "up" || key === "down";
+  if (!vertical && (goal < 0 || goal >= zone.columns)) return [];
   const fits = (to: GridSpot) => {
     const kept = to.column === from.column;
     if (key === "up") return kept ? to.row < from.row : to.row + rows <= from.row;
     if (key === "down") return kept ? to.row > from.row : to.row >= from.row + rows;
-    const onward = key === "left" ? to.column < from.column : to.column > from.column;
-    return onward && to.column <= goal && goal < to.column + to.width;
+    return key === "left" ? to.column < from.column : to.column > from.column;
   };
   const others = ids.filter((one) => one !== id);
   const moved = (to: GridSpot) => Number(to.column !== from.column);
+  const misses = (to: GridSpot) => Number(!vertical && !(to.column <= goal && goal < to.column + to.width));
   const away = (to: GridSpot) => Math.abs(to.row - from.row);
   return Array.from({ length: others.length + 1 }, (_, at) => ({ at, to: spotsIn(zone, others.toSpliced(at, 0, id), rowsOf, fill).get(id) }))
     .flatMap(({ at, to }) => (to && fits(to) ? [{ at, to }] : []))
-    .sort((a, b) => moved(a.to) - moved(b.to) || away(a.to) - away(b.to) || Math.abs(a.to.column - from.column) - Math.abs(b.to.column - from.column))
+    .sort((a, b) => moved(a.to) - moved(b.to) || misses(a.to) - misses(b.to) || away(a.to) - away(b.to) || Math.abs(a.to.column - from.column) - Math.abs(b.to.column - from.column))
     .map(({ at }) => {
       const before = others[at] ?? null;
       return { home: zone.home, column: zone.column, before, joins: before === null ? "previous" : "next" };
