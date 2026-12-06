@@ -94,6 +94,8 @@ type Take = (lift: Lift) => Held | null;
 
 const handle = "[data-slot=dashboard-widget] > [data-slot=card] > [data-slot=card-header]";
 
+const headerActions = "[data-slot=widget-header-actions]";
+
 const edgeSpeed = 0.25;
 
 const words = copy.dashboard.edit.moving;
@@ -386,7 +388,7 @@ function overlayAt(box: DOMRect, height?: number): HTMLElement {
 
 export function DragRoot({ drag, movable, children, ...props }: ComponentProps<"div"> & { drag: BoardDrag; movable: boolean }) {
   const lift = (event: PressEvent<HTMLDivElement>) => {
-    const header = event.target instanceof Element ? event.target.closest(handle) : null;
+    const header = event.target instanceof Element && !event.target.closest(headerActions) ? event.target.closest(handle) : null;
     const cell = header?.closest<HTMLElement>("[data-widget-id]");
     if (cell && event.currentTarget.contains(cell)) drag.start(event.nativeEvent, cell);
   };

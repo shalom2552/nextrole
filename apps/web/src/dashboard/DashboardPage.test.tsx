@@ -134,6 +134,17 @@ const titles = () => cells().map((cell) => within(cell).getByRole("heading").tex
 const cellNamed = (title: string) => screen.getByRole("region", { name: title }).closest<HTMLElement>("[data-slot=dashboard-widget]") as HTMLElement;
 const removeOf = (title: string) => within(cellNamed(title)).getByRole("button", { name: edit.named.remove(title) });
 const button = (name: string) => screen.getByRole("button", { name });
+const widthOf = (title: string) => within(cellNamed(title)).getByRole("button", { name: edit.named.width(title) });
+
+async function pickWidth(title: string, choice: string) {
+  fireEvent.click(widthOf(title));
+  fireEvent.click(await screen.findByRole("option", { name: choice }));
+  await waitFor(() => expect(screen.queryByRole("option", { name: choice })).toBeNull());
+  fireEvent.click(widthOf(title));
+  const checked = (await screen.findAllByRole("option")).find((one) => one.getAttribute("aria-checked") === "true")?.textContent;
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  return checked;
+}
 
 type Answer = (url: string, init?: RequestInit) => Response | undefined;
 
@@ -147,13 +158,13 @@ async function editing(dashboard: Dashboard = three, answer?: Answer, mainWidth 
   return api;
 }
 
-test("Edit Dashboard turns Edit mode on with focus on the panel's Add Widget, each card shows a labeled Remove and an inert body, and Done with no change sends nothing", async () => {
+test("Edit Dashboard turns Edit mode on with focus on the panel's Add Widget, each card header ends in named Width and Remove and the body is inert, and Done with no change sends nothing", async () => {
   const api = await editing();
 
   expect(document.activeElement).toBe(button(edit.addWidget));
   expect(screen.queryByRole("button", { name: edit.editDashboard })).toBeNull();
-  expect(within(cellNamed(quiet.title)).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual([edit.named.move(quiet.title), edit.named.remove(quiet.title)]);
-  expect(removeOf(quiet.title).textContent).toBe(edit.remove);
+  expect(within(cellNamed(quiet.title)).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual([edit.named.move(quiet.title), edit.named.width(quiet.title), edit.named.remove(quiet.title)]);
+  expect(removeOf(quiet.title).closest("[data-slot=card-header]")).not.toBeNull();
   expect(cells().every((cell) => cell.querySelector("[data-slot=widget-body]")?.hasAttribute("inert"))).toBe(true);
 
   fireEvent.click(button(edit.done));
@@ -325,6 +336,18 @@ test("Escape during a card drag puts the card back and stays in Edit mode, every
   expect(api.dashboard.writes).toEqual([]);
 });
 
+test("a press on a header's Width or Remove lifts nothing", async () => {
+  stubPointer();
+  await editing();
+
+  for (const control of [widthOf(quiet.title), removeOf(quiet.title)]) {
+    fireEvent.pointerDown(control, { pointerId: 1, isPrimary: true, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
+    expect(lifted()).toBe(0);
+    fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
+  }
+});
+
 test("leaving Edit mode mid-drag puts a card back and drops a carried Widget without opening Add Widget", async () => {
   stubPointer();
   await editing();
@@ -488,10 +511,8 @@ test("Ctrl+Z during Edit mode leaves the draft alone", async () => {
 test("on a wide board each main card in Even rows offers Width, a side card does not, and Save sends the width picked", async () => {
   const api = await editing({ ...three, widgets: [widget(1, "waitingOnMe"), widget(2, "quiet"), { ...widget(3, "followUpsDue"), home: "right" }] });
 
-  expect(within(cellNamed(words.kinds.followUpsDue.title)).queryByRole("radiogroup")).toBeNull();
-  const width = within(cellNamed(quiet.title)).getByRole("radiogroup", { name: edit.named.width(quiet.title) });
-  fireEvent.click(within(width).getByRole("radio", { name: edit.widths[2] }));
-  await waitFor(() => expect(within(width).getByRole("radio", { name: edit.widths[2] }).getAttribute("aria-checked")).toBe("true"));
+  expect(within(cellNamed(words.kinds.followUpsDue.title)).queryByRole("button", { name: edit.named.width(words.kinds.followUpsDue.title) })).toBeNull();
+  expect(await pickWidth(quiet.title, edit.widths[2])).toBe(edit.widths[2]);
 
   fireEvent.click(button(edit.save));
 
@@ -507,9 +528,7 @@ test("a width change on one card leaves the body of an untouched card alone", as
   await editing({ ...three, widgets: [widget(1, "waitingOnMe"), widget(2, "quiet"), { ...widget(3, "followUpsDue"), home: "right" }] });
   const before = body.mock.calls.length;
 
-  const width = within(cellNamed(quiet.title)).getByRole("radiogroup", { name: edit.named.width(quiet.title) });
-  fireEvent.click(within(width).getByRole("radio", { name: edit.widths[2] }));
-  await waitFor(() => expect(within(width).getByRole("radio", { name: edit.widths[2] }).getAttribute("aria-checked")).toBe("true"));
+  expect(await pickWidth(quiet.title, edit.widths[2])).toBe(edit.widths[2]);
 
   expect(before).toBeGreaterThan(0);
   expect(body.mock.calls.length).toBe(before);

@@ -45,13 +45,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderFrame(kind: WidgetKind, options: Record<string, unknown> = {}, props: { width?: number; strip?: ReactNode } = {}) {
+function renderFrame(kind: WidgetKind, options: Record<string, unknown> = {}, props: { width?: number; editControls?: ReactNode } = {}) {
   window.innerWidth = props.width ?? 1024;
   const widget: Widget = { id: testId(1), kind: kind.slug, width: kind.width, home: "main", stack: 0, options };
   api = fakeDashboardApi({ ...defaultDashboard, widgets: [widget] });
   vi.stubGlobal("fetch", api.fetch);
   const shown = shownWidgets([widget], [kind])[0] as ShownWidget;
-  const component = () => <WidgetFrame shown={shown} strip={props.strip} />;
+  const component = () => <WidgetFrame shown={shown} editControls={props.editControls} />;
   const router = createRouter({ routeTree: createRootRoute({ component }), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -228,14 +228,14 @@ test("a kind's own heading takes the title's place, and the region keeps its nam
   expect(within(region).getByRole("heading", { name: noted.words.title })).toBeDefined();
 });
 
-test("in Edit mode the header holds the Move grip and title only, the strip sits under it, and the body is inert", async () => {
-  renderFrame(headed, { line: "first" }, { strip: <button type="button">Strip Control</button> });
+test("in Edit mode the header holds the Move grip, the title and the edit controls in place of its actions, and the body is inert", async () => {
+  renderFrame(headed, { line: "first" }, { editControls: <button type="button">Edit Control</button> });
 
   const region = await screen.findByRole("region", { name: noted.words.title });
   expect(within(region).queryByRole("textbox")).toBeNull();
   const outsideBody = within(region).getAllByRole("button").filter((button) => !button.closest("[data-slot=widget-body]"));
-  expect(outsideBody.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([copy.dashboard.edit.named.move(noted.words.title), "Strip Control"]);
-  expect(within(region).getByRole("button", { name: "Strip Control" }).closest("[data-slot=widget-edit-bar]")?.closest("[data-slot=card-header]")).toBeNull();
+  expect(outsideBody.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([copy.dashboard.edit.named.move(noted.words.title), "Edit Control"]);
+  expect(within(region).getByRole("button", { name: "Edit Control" }).closest("[data-slot=widget-header-actions]")?.closest("[data-slot=card-header]")).not.toBeNull();
   expect(region.querySelector("[data-slot=widget-body]")?.hasAttribute("inert")).toBe(true);
 });
 

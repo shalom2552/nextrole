@@ -19,10 +19,10 @@ const noIcon = () => undefined;
 
 interface WidgetFrameProps {
   shown: ShownWidget;
-  strip?: ReactNode;
+  editControls?: ReactNode;
 }
 
-export function WidgetFrame({ shown, strip }: WidgetFrameProps) {
+export function WidgetFrame({ shown, editControls }: WidgetFrameProps) {
   const { widget, kind, title } = shown;
   const options = readOptions(kind, widget.options);
   const useTint = kind.useTint ?? noTint;
@@ -44,7 +44,13 @@ export function WidgetFrame({ shown, strip }: WidgetFrameProps) {
   const body = useRef<HTMLDivElement>(null);
   const pick = useWindowPick(body, save, widget.options);
   const gear = configurable && <WidgetOptionsMenu shown={shown} parts={parts} pick={pick} open={menu} onOpenChange={setMenu} />;
-  const editing = strip !== undefined;
+  const editing = editControls !== undefined;
+  const actions = editing ? editControls : (Action || gear) && (
+    <>
+      {Action && <Action {...parts} />}
+      {gear}
+    </>
+  );
   const pickers = Object.entries(all).flatMap(([key, option]) => (isWindowOption(option) ? [[key, option] as const] : []));
 
   return (
@@ -55,22 +61,15 @@ export function WidgetFrame({ shown, strip }: WidgetFrameProps) {
         heading={Heading && !editing ? <Heading {...parts} /> : undefined}
         tint={tint}
         control={
-          !editing &&
-          (gear || Action) && (
+          actions && (
             <div data-slot="widget-header-actions" className="flex shrink-0 items-center">
-              {Action && <Action {...parts} />}
-              {gear}
+              {actions}
             </div>
           )
         }
         flush
         fill
       >
-        {editing && (
-          <div data-slot="widget-edit-bar" className="@container/strip flex min-h-card-header items-center gap-buttons border-b px-card">
-            {strip}
-          </div>
-        )}
         <div ref={body} inert={editing} data-slot="widget-body" className="flex min-w-0 flex-1 flex-col overflow-clip rounded-b-card inert:opacity-inert">
           <LandedWidget.Provider value={widget.id}>
             <InCard.Provider value>
