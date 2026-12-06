@@ -5,7 +5,7 @@ import { noteType } from "../entities/notes.js";
 import { organizationType } from "../entities/organizations.js";
 import { defineEntityType, type EntityType } from "../entity-types.js";
 import { type CustomFieldDefinition, resolveEntityType, switchesOff } from "../fields/custom-fields.js";
-import { type DatedItem, datedBounds, datedFieldsOf, datedItemsOf, datedOrder, datedQuery, type DatedRange } from "./dated.js";
+import { cutPerDay, type DatedItem, datedBounds, datedDays, datedFieldsOf, datedItemsOf, datedOrder, datedQuery, type DatedRange, monthPerDay } from "./dated.js";
 
 const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
 
@@ -198,6 +198,55 @@ test("items sort by day, day-only first, then by time, title and id", () => {
   ];
 
   expect(items.toSorted(datedOrder).map((one) => one.id)).toEqual(["Late", "b1", "b2", "Rent", "Zoom", "Apply", "Call"]);
+});
+
+describe("cutPerDay", () => {
+  const item = (day: string, hour: number | null, title: string): DatedItem => ({
+    type: "notes",
+    id: `${day} ${title}`,
+    title,
+    field: "reminder",
+    day,
+    at: hour === null ? null : `${day}T${String(hour).padStart(2, "0")}:00:00.000Z`,
+    end: null,
+  });
+  const busy = [
+    item("2026-12-08", 15, "Five"),
+    item("2026-12-09", 9, "Only"),
+    item("2026-12-08", 9, "Three"),
+    item("2026-12-08", null, "One"),
+    item("2026-12-08", 12, "Four"),
+    item("2026-12-08", null, "Two"),
+    item("2026-12-07", 8, "First"),
+  ];
+  const titles = (answer: { items: DatedItem[] }) => answer.items.map((one) => `${one.day} ${one.title}`);
+
+  test("over 7 days keeps each day's first items in order and counts the rest", () => {
+    const answer = cutPerDay(busy, { from: "2026-12-07", to: "2026-12-14", timeZone: "UTC" });
+
+    expect(monthPerDay).toBe(3);
+    expect(titles(answer)).toEqual(["2026-12-07 First", "2026-12-08 One", "2026-12-08 Two", "2026-12-08 Three", "2026-12-09 Only"]);
+    expect(answer.more).toEqual({ "2026-12-08": 2 });
+  });
+
+  test("keeps the same items whatever order they come in", () => {
+    const range: DatedRange = { from: "2026-11-30", to: "2027-01-10", timeZone: "UTC" };
+
+    expect(cutPerDay(busy.toReversed(), range)).toEqual(cutPerDay(busy, range));
+  });
+
+  test("7 days or fewer answers every item, in order, with nothing counted", () => {
+    const answer = cutPerDay(busy, week);
+
+    expect(titles(answer)).toEqual(["2026-12-07 First", "2026-12-08 One", "2026-12-08 Two", "2026-12-08 Three", "2026-12-08 Four", "2026-12-08 Five", "2026-12-09 Only"]);
+    expect(answer.more).toEqual({});
+  });
+
+  test("counts a range's days with both ends in", () => {
+    expect(datedDays(week)).toBe(7);
+    expect(datedDays({ from: "2026-12-07", to: "2026-12-07" })).toBe(1);
+    expect(datedDays({ from: "2026-03-01", to: "2026-04-11" })).toBe(42);
+  });
 });
 
 test("the query names the range and the zone", () => {

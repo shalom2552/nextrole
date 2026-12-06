@@ -3,12 +3,17 @@ import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
 import { datesBetween, daysAfter } from "../fields/repeat.js";
 import { isCalendarDay } from "../fields/values.js";
+import { dayNumber } from "../lists/filters.js";
 import type { EntitySlug } from "../registry.js";
 import { zonedDay, zonedInstant } from "../zone.js";
 
 export const datedPath = "/api/dated";
 
 export const datedMaxDays = 42;
+
+export const monthPerDay = 3;
+
+const weekDays = 7;
 
 export interface DatedRange {
   from: string;
@@ -30,6 +35,8 @@ export interface DatedAnswer {
   items: DatedItem[];
   more: Record<string, number>;
 }
+
+export const datedDays = ({ from, to }: Pick<DatedRange, "from" | "to">) => dayNumber(to) - dayNumber(from) + 1;
 
 export const datedQuery = (range: DatedRange) => `${datedPath}?${new URLSearchParams({ ...range })}`;
 
@@ -90,4 +97,23 @@ export function datedOrder(a: DatedItem, b: DatedItem): number {
     a.title.localeCompare(b.title) ||
     byText(a.id, b.id)
   );
+}
+
+export function cutPerDay(items: readonly DatedItem[], range: DatedRange): DatedAnswer {
+  const sorted = items.toSorted(datedOrder);
+  if (datedDays(range) <= weekDays) return { items: sorted, more: {} };
+  const kept: DatedItem[] = [];
+  const more: Record<string, number> = {};
+  let day = "";
+  let count = 0;
+  for (const item of sorted) {
+    if (item.day !== day) {
+      day = item.day;
+      count = 0;
+    }
+    count += 1;
+    if (count <= monthPerDay) kept.push(item);
+    else more[day] = count - monthPerDay;
+  }
+  return { items: kept, more };
 }

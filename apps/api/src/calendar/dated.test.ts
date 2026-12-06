@@ -213,6 +213,39 @@ test("takes the same statements for two dated records of each type as for fiftee
   expect(await countStatements(read)).toBe(few);
 });
 
+test("over 7 days a day answers its first 3 items and counts the rest; a week answers all", async () => {
+  for (const [title, time] of [["Rent", "00:00"], ["Late call", "18:00"], ["Standup", "09:00"], ["Lunch", "12:00"], ["Bills", "00:00"]] as const)
+    await create("notes", { title, reminder: when(at(9, time), time !== "00:00") });
+  await create("notes", { title: "Gym", reminder: when(at(10, "07:00"), true) });
+  const eight: DatedRange = { from: "2026-12-07", to: "2026-12-14", timeZone: "UTC" };
+
+  expect(await lines(eight)).toEqual([
+    "2026-12-09 --:-- notes.reminder Bills",
+    "2026-12-09 --:-- notes.reminder Rent",
+    "2026-12-09 09:00 notes.reminder Standup",
+    "2026-12-10 07:00 notes.reminder Gym",
+  ]);
+  expect((await dated(eight)).more).toEqual({ "2026-12-09": 2 });
+  expect((await dated()).items).toHaveLength(6);
+  expect((await dated()).more).toEqual({});
+});
+
+test("a 42-day range is cut on every day and takes the same statements as a week", async () => {
+  const month: DatedRange = { from: "2026-12-01", to: "2027-01-11", timeZone: "UTC" };
+  const read = (range: DatedRange) => () => inject("GET", datedQuery(range));
+  await create("notes", { title: "Standup 0", reminder: when("2026-11-02T09:15:00.000Z", true, { repeat: "daily" }) });
+  const few = await countStatements(read(month));
+
+  for (let n = 1; n < 5; n++) await create("notes", { title: `Standup ${n}`, reminder: when("2026-11-02T09:15:00.000Z", true, { repeat: "daily" }) });
+  const answer = await dated(month);
+
+  expect(answer.items).toHaveLength(42 * 3);
+  expect(new Set(answer.items.map((item) => item.title))).toEqual(new Set(["Standup 0", "Standup 1", "Standup 2"]));
+  expect(Object.values(answer.more)).toEqual(Array(42).fill(2));
+  expect(await countStatements(read(month))).toBe(few);
+  expect(await countStatements(read(week))).toBe(few);
+});
+
 test("a type that gains a date role is answered with no change to the read", async () => {
   await withoutJournal(testApp.database.db, (tx) =>
     tx.insert(shifts.table).values([

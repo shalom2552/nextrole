@@ -1,16 +1,16 @@
 import {
   copy,
+  cutPerDay,
   type DatedAnswer,
   type DatedItem,
   type DatedRange,
   datedBounds,
+  datedDays,
   datedEndOf,
   datedFieldsOf,
   datedItemsOf,
   datedMaxDays,
-  datedOrder,
   datedPath,
-  dayNumber,
   isCalendarDay,
   type Repeat,
   type ResolvedEntityType,
@@ -51,7 +51,7 @@ interface Bounds {
 function rangeOf({ from, to, timeZone }: DatedQuery): DatedRange {
   if (!isCalendarDay(from) || !isCalendarDay(to)) throw new Refusal(400, copy.server.dated.dayError);
   if (to < from) throw new Refusal(400, copy.server.dated.orderError);
-  if (dayNumber(to) - dayNumber(from) + 1 > datedMaxDays) throw new Refusal(400, copy.server.dated.lengthError(datedMaxDays));
+  if (datedDays({ from, to }) > datedMaxDays) throw new Refusal(400, copy.server.dated.lengthError(datedMaxDays));
   return { from, to, timeZone: timeZoneOf(timeZone) };
 }
 
@@ -116,7 +116,7 @@ export function datedRoutes(db: Db, { registrations, stores }: DatedParts) {
           datedOf(db, registration, registrationOf(stores, registration.type.slug), resolveEntityType(registration.type, definitions), range),
         ),
       );
-      return { items: found.flat().toSorted(datedOrder), more: {} };
+      return cutPerDay(found.flat(), range);
     });
   };
 }
