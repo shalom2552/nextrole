@@ -159,7 +159,7 @@ const afterApplied: Record<string, (index: number) => string[]> = {
 
 const paragraph = (...content: Json[]) => ({ type: "paragraph", content });
 const text = (value: string) => ({ type: "text", text: value });
-const mention = (type: "contacts" | "organizations", id: string, label: string) => ({
+const mention = (type: "contacts" | "organizations" | "applications" | "notes", id: string, label: string) => ({
   type: "mention",
   attrs: { type, id, label },
 });
@@ -230,7 +230,7 @@ async function main() {
     introducedBy: contactStarter.field(names.introducedBy),
     rating: await field("contacts", { label: "Closeness", kind: "number", min: 1, max: 5, showOnCards: true }),
     wouldRefer: await field("contacts", { label: "Would Refer Me", kind: "checkbox" }),
-    coffeeChat: await field("contacts", { label: "Coffee Chat", kind: "date", time: true }),
+    coffeeChat: await field("contacts", { label: "Coffee Chat", kind: "date", time: true, showOnCalendar: true }),
   };
   const meetings = await listOptions(contactFields.howWeMet.list);
 
@@ -273,7 +273,7 @@ async function main() {
     if (index % 3 !== 2) values[contactFields.howWeMet.id] = meetings[index % meetings.length];
     if (index % 2 === 0) values[contactFields.rating.id] = (index % 5) + 1;
     if (index % 3 === 0) values[contactFields.wouldRefer.id] = index % 2 === 0;
-    if (index % 4 === 1) values[contactFields.coffeeChat.id] = `2026-11-${10 + index}T15:00:00.000Z`;
+    if (index % 4 === 1) values[contactFields.coffeeChat.id] = `${daysFromNow(index - 9)}T15:00:00.000Z`;
     contactIds.push((await written<Record_>("POST", "/api/entities/contacts", values)).id);
   }
 
@@ -313,6 +313,8 @@ async function main() {
     level: appStarter.list(names.level),
     questions: await field("applications", { label: "Questions to Ask", kind: "longText" }),
   };
+  const roundField = await field("interactions", { label: "Interview Round", kind: "list", list: { new: "Interview Rounds" }, several: false, showInTable: true });
+  const rounds = await optionIds(roundField.list as string, ["Phone Screen", "Technical", "System Design", "Final"]);
   const historyPath = (index: number, stage: string, applied: number | HistoryPath | null): HistoryPath => {
     if (applied === null) return [[stage, 6 + index]];
     if (Array.isArray(applied)) return applied;
@@ -404,6 +406,7 @@ async function main() {
     return pick(mediums, names[index % names.length] as string);
   };
   let interactionCount = 0;
+  let oldestInteraction = "";
   for (let index = 0; index < 36; index++) {
     const kind = interactionKinds[index % 3] as string;
     const link: Json =
@@ -415,14 +418,15 @@ async function main() {
             ? { organizations: [orgIds[index % orgIds.length]], contacts: [contactIds[index % contactIds.length]] }
             : { contacts: [contactIds[index % contactIds.length]] };
     const medium = mediumFor(index, kind);
-    await call("POST", "/api/entities/interactions", {
+    oldestInteraction = (await written<Record_>("POST", "/api/entities/interactions", {
       kind,
       direction: index % 3 === 1 || index % 4 === 0 ? "incoming" : "outgoing",
       occurredAt: stamp(-1 - index * 2, 9 + (index % 8)),
       ...(medium && { medium }),
       ...(index % 3 !== 2 && { notes: about(index) }),
+      ...(index % 6 === 4 && { [roundField.id]: pick(rounds, "Technical") }),
       ...link,
-    });
+    })).id;
     interactionCount++;
   }
   const planned: [kind: string, days: number, contact: number, application?: number][] = [
@@ -439,7 +443,7 @@ async function main() {
       occurredAt: stamp(days, 14),
       ...(medium && { medium }),
       contacts: [contactIds[contact]],
-      ...(application !== undefined && { applications: [applicationIds[application]] }),
+      ...(application !== undefined && { applications: [applicationIds[application]], [roundField.id]: pick(rounds, kind === "call" ? "Phone Screen" : "Final") }),
     });
     interactionCount++;
   }
@@ -505,47 +509,77 @@ async function main() {
       body: note(paragraph(text("Check every open application and plan next week's outreach."))) },
     { title: "Review saved job searches", reminder: reminder(dayStart(12), false, "monthly") },
     { title: "Book a mock interview", reminder: reminder(dayStart(-2), false), state: "done" },
+    { title: "Check new postings", reminder: reminder(`${daysFromNow(-5)}T08:30:00.000Z`, true, "daily"), body: note(paragraph(text("LinkedIn, the agency boards, then the careers pages on the shortlist."))) },
+    { title: "Cover letter draft for Paperplane", body: note(paragraph(text("Replaced by the shorter version in the application."))) },
   ];
   const ownNoteIds: string[] = [];
   for (const values of ownNotes) ownNoteIds.push((await written<Record_>("POST", "/api/entities/notes", values)).id);
+  const prep = await written<Record_>("POST", "/api/entities/notes", {
+    title: "Brightwave system design prep",
+    body: note(paragraph(text("For the second round at "), mention("applications", applicationIds[0] as string, organizations[0]?.[0] as string), text(". Warm up with "), mention("notes", ownNoteIds[5] as string, ownNotes[5]?.title as string), text(" first."))),
+  });
+  ownNoteIds.push(prep.id);
 
   const needsMe = { field: waitingField.key, type: "fixed", values: [...needingStates] };
+  const monthStart = `${daysFromNow(0).slice(0, 8)}01`;
+  const monthEnd = resolveFilterDay({ days: -1 }, resolveFilterDay({ days: 31 }, monthStart).slice(0, 8) + "01");
+  const monthName = new Date(`${monthStart}T00:00:00.000Z`).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+  const stageList = await call<(Option & { extras: { category: string } })[]>("GET", "/api/option-lists/stages");
+  const lostStages = stageList.filter((stage) => stage.extras.category === "lost").map((stage) => stage.id);
 
   const views: [entityType: string, name: string, state: Json][] = [
     ["organizations", "Top Interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [pick(priorities, priorityNames[0])] }] }],
     ["organizations", "By Industry", { group: orgFields.industry.id, columns: [orgFields.industry.id, orgFields.size.id, orgFields.interest.id, "location"] }],
     ["organizations", "Startups", { filters: [{ field: "kind", type: "options", ids: [pick(orgKinds, "Startup")] }], sort: { field: orgFields.size.id, direction: "desc" } }],
     ["organizations", "Big Companies", { filters: [{ field: orgFields.size.id, type: "options", ids: sizes.slice(-3) }], sort: { field: orgFields.size.id, direction: "desc" } }],
+    ["organizations", "In Berlin", { filters: [{ field: "location", type: "options", ids: [pick(locations, "Berlin")] }], columns: ["kind", orgFields.industry.id, orgFields.techStack.id] }],
     ["contacts", "Recruiters", { filters: [{ field: "kind", type: "options", ids: [pick(contactKinds, "Recruiter")] }], sort: { field: contactFields.rating.id, direction: "desc" } }],
     ["contacts", "Would Refer Me", { filters: [{ field: contactFields.wouldRefer.id, type: "checkbox", checked: true }], sort: { field: contactFields.rating.id, direction: "desc" } }],
     ["contacts", "By Kind", { group: "kind", columns: ["email", contactFields.role.id, contactFields.location.id] }],
     ["contacts", "Board by Kind", { viewType: "kanban", group: "kind" }],
     ["contacts", "By How You Met", { group: contactFields.howWeMet.id, columns: [contactFields.howWeMet.id, contactFields.role.id] }],
-    ["contacts", "Coffee Chats in November", { filters: [{ field: contactFields.coffeeChat.id, type: "date", op: "between", from: "2026-11-01", to: "2026-11-30" }] }],
+    ["contacts", `Coffee Chats in ${monthName}`, { filters: [{ field: contactFields.coffeeChat.id, type: "date", op: "between", from: monthStart, to: monthEnd }] }],
     ["contacts", "Recently Contacted", { filters: [{ field: "lastContact", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: "lastContact", direction: "desc" } }],
     ["contacts", copy.terms.waitingOnMe.title, { filters: [needsMe] }],
     ["contacts", "Close Network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }], search: "" }],
+    ["contacts", "Everyone, Archived Too", { showArchived: true, sort: { field: "name", direction: "asc" } }],
     ["applications", copy.terms.waitingOnMe.title, { filters: [needsMe] }],
     ["applications", copy.terms.quiet.title, { filters: [{ field: waitingField.key, type: "fixed", values: ["quiet"] satisfies WaitingState[] }] }],
     ["applications", "By Priority", { group: appFields.priority.id }],
     ["applications", "Board by Priority", { viewType: "kanban", group: appFields.priority.id }],
+    ["applications", "Open Pipeline", { viewType: "kanban", group: "stage", hiddenColumns: lostStages, hideEmpty: true, cardFields: [appFields.salary.id, appFields.deadline.id, applicationAppliedField.key] }],
     ["applications", "Overdue", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: { days: 0 } }], sort: { field: appFields.deadline.id, direction: "asc" } }],
     ["applications", "Deadline in 2 Weeks", { filters: [{ field: appFields.deadline.id, type: "date", op: "between", from: { days: 0 }, to: { days: 14 } }], sort: { field: appFields.deadline.id, direction: "asc" } }],
     ["applications", "Applied in the Past 7 Days", { filters: [{ field: applicationAppliedField.key, type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: applicationAppliedField.key, direction: "desc" } }],
     ["applications", "Over 150K a Year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
     ["interactions", "Upcoming", { filters: [{ field: "occurredAt", type: "date", op: "after", date: { days: 0 } }], sort: { field: "occurredAt", direction: "asc" } }],
+    ["interactions", "Interview Rounds", { filters: [{ field: roundField.id, type: "options", ids: [], empty: true, not: true }], group: roundField.id, sort: { field: "occurredAt", direction: "desc" } }],
     ["interactions", "About an Application, by Contact", { filters: [{ field: "applications", type: "options", ids: [], empty: true, not: true }], group: "contacts" }],
   ];
-  for (const [entityType, name, state] of views) await written("POST", "/api/views", { entityType, name, state });
+  const viewIds = new Map<string, string>();
+  for (const [entityType, name, state] of views) viewIds.set(name, (await written<Record_>("POST", "/api/views", { entityType, name, state })).id);
 
   const archived: [type: string, id: string][] = [
     ["applications", applicationIds[applications.findIndex(([, , stage]) => stage === "Rejected")] as string],
     ["contacts", contactNamed("Marcus Lindqvist")],
+    ["organizations", orgIds[organizations.findIndex(([name]) => name === "Evergreen Careers Club")] as string],
+    ["interactions", oldestInteraction],
+    ["notes", ownNoteIds[ownNotes.findIndex((values) => values.title === "Cover letter draft for Paperplane")] as string],
   ];
   for (const [type, id] of archived) await call("POST", `/api/entities/${type}/${id}/archive`);
 
   const pinned = { id: crypto.randomUUID(), kind: "stickyNote", options: { note: ownNoteIds[0] }, width: 1, home: "left", stack: 0 };
-  await call("PUT", "/api/dashboard", { ...defaultDashboard, sides: "both", widgets: [pinned, ...defaultDashboard.widgets] });
+  const viewWidget = (name: string, show: number, width: number) => ({ id: crypto.randomUUID(), kind: "savedView", options: { view: viewIds.get(name), show }, width, home: "main", stack: 0 });
+  const viewWidgets = [viewWidget("Deadline in 2 Weeks", 5, 1), viewWidget("Open Pipeline", 10, 2)];
+  await call("PUT", "/api/dashboard", { ...defaultDashboard, sides: "both", widgets: [pinned, ...defaultDashboard.widgets, ...viewWidgets] });
+
+  const { notifications } = await call<{ notifications: { key: string; cause: string; kind: string }[] }>("GET", "/api/notifications?timeZone=UTC");
+  const marks: [kind: string, change: Json][] = [["reply", { read: true }], ["quiet", { dismissed: true }]];
+  for (const [kind, change] of marks) {
+    const found = notifications.find((notification) => notification.kind === kind);
+    if (!found) throw new Error(`no ${kind} notification`);
+    await call("POST", "/api/notifications/state", { timeZone: "UTC", items: [{ key: found.key, cause: found.cause }], ...change });
+  }
 
   await call("PATCH", "/api/profile", {
     fullName: "Sam Okafor",
@@ -567,7 +601,7 @@ async function main() {
     workAuthorization: "EU citizen",
   });
 
-  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNotes.length} notes of your own, ${interactionCount} interactions, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`);
+  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNoteIds.length} notes of your own, ${interactionCount} interactions, ${Object.keys(orgFields).length + Object.keys(contactFields).length + Object.keys(appFields).length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`);
 }
 
 main().catch((error) => {

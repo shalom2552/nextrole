@@ -1,8 +1,9 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { copy, type CustomFieldDefinition, dayMs, defaultDashboard, dormantDaysAfterQuiet, isEmptyValue, type Dashboard, optionListColorSettings, type Profile, type RecentInteractions, type RemindersCut, remindersPath, settingDefinitions, showChoices, starterFields, type UserOptionList, type WaitingRows } from "@nextrole/shared";
+import { copy, type CustomFieldDefinition, type DatedAnswer, datedQuery, dayMs, defaultDashboard, dormantDaysAfterQuiet, isEmptyValue, type Dashboard, type ListState, monthPerDay, optionListColorSettings, type Profile, type RecentInteractions, type RemindersCut, remindersPath, settingDefinitions, showChoices, starterFields, type UserOptionList, type WaitingRows } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { notificationStates } from "../notifications/table.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
@@ -156,4 +157,36 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const interaction = (await testApp.app.inject({ url: `/api/entities/interactions/${planned?.record?.id}` })).json<{ values: { contacts: string[]; applications: string[] } }>();
   expect(interaction.values.contacts.length).toBeGreaterThan(0);
   expect(interaction.values.applications.length).toBeGreaterThan(0);
+  expect(open.some((values) => values.repeat === "daily")).toBe(true);
+  const mentionTypes = new Set(ownNotes.flatMap((values) => [...JSON.stringify(values.body).matchAll(/"attrs":\{[^}]*"type":"(\w+)"/g)].map((match) => match[1])));
+  expect(mentionTypes).toEqual(new Set(["contacts", "organizations", "applications", "notes"]));
+
+  const marks = await testApp.database.db.select().from(notificationStates);
+  expect(marks.some((mark) => mark.readAt !== null && mark.dismissedAt === null)).toBe(true);
+  expect(marks.some((mark) => mark.dismissedAt !== null)).toBe(true);
+  for (const type of ["organizations", "interactions", "notes"]) expect(await archivedOf(type), type).toHaveLength(1);
+
+  const contactFields = (await testApp.app.inject({ url: "/api/custom-fields?entityType=contacts" })).json<CustomFieldDefinition[]>();
+  expect(contactFields.some((field) => field.kind === "date" && field.time && field.showOnCalendar)).toBe(true);
+  const interactionFields = (await testApp.app.inject({ url: "/api/custom-fields?entityType=interactions" })).json<CustomFieldDefinition[]>();
+  const interactionFilled = (await testApp.app.inject({ url: "/api/custom-fields/filled?entityType=interactions" })).json<Record<string, number>>();
+  expect(interactionFields.some((field) => field.kind === "list" && (interactionFilled[field.id] ?? 0) > 0)).toBe(true);
+
+  type Saved = { id: string; name: string; state: ListState };
+  const allViews: Saved[] = [];
+  for (const type of ["organizations", "contacts", "applications", "interactions"]) allViews.push(...(await testApp.app.inject({ url: `/api/views?entityType=${type}` })).json<Saved[]>());
+  expect(allViews.some(({ state }) => state.viewType === "kanban" && state.hiddenColumns.length > 0 && state.hideEmpty && (state.cardFields?.length ?? 0) > 0)).toBe(true);
+  expect(allViews.some(({ state }) => state.showArchived)).toBe(true);
+  expect(allViews.some(({ state }) => state.columns !== null)).toBe(true);
+  const widgetViews = dashboard.widgets.filter((widget) => widget.kind === "savedView").map((widget) => allViews.find((view) => view.id === widget.options.view)?.state.viewType);
+  expect(new Set(widgetViews)).toEqual(new Set(["table", "kanban"]));
+
+  const day = (days: number) => new Date(Date.now() + days * dayMs).toISOString().slice(0, 10);
+  const week = (await testApp.app.inject({ url: datedQuery({ from: day(-3), to: day(3), timeZone: zone }) })).json<DatedAnswer>();
+  expect(new Set(week.items.map((item) => item.type))).toEqual(new Set(["applications", "contacts", "interactions", "notes"]));
+  expect(new Set(week.items.filter((item) => item.type === "contacts").map((item) => item.field)).size).toBe(2);
+  expect(week.items.some(({ day }) => week.items.filter((item) => item.day === day).length > monthPerDay)).toBe(true);
+  const month = (await testApp.app.inject({ url: datedQuery({ from: day(-20), to: day(21), timeZone: zone }) })).json<DatedAnswer>();
+  expect(Object.keys(month.more).length).toBeGreaterThan(0);
+  expect(new Set(week.items.filter((item) => item.type === "notes").map((item) => item.day)).size).toBe(7);
 });
