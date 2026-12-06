@@ -30,6 +30,11 @@ describe("phone order", () => {
     });
     expect(names(phoneOrder(dashboard))).toEqual(["l1", "a", "b", "r1", "l2", "c"]);
   });
+
+  test("a width 3 card reads after the row above it and before the row below", () => {
+    const dashboard = board([card("a"), card("b"), card("c"), card("wide", { width: 3 }), card("d")], { columns: 3 });
+    expect(names(phoneOrder(dashboard))).toEqual(["a", "b", "c", "wide", "d"]);
+  });
 });
 
 describe("drawn layout", () => {
@@ -85,6 +90,9 @@ describe("drawn layout", () => {
 
   test("width 2 draws as 1 in one column, a stack past the columns draws in the last", () => {
     expect(at(drawnLayout(board([card("a", { width: 2 })], { sides: "right" }), 2))).toEqual([["a", 1, 0, 0]]);
+    const full = board([card("a", { width: 3 })], { columns: 3 });
+    expect(at(drawnLayout(full, 2))).toEqual([["a", 2, 0, 0]]);
+    expect(at(drawnLayout(full, 3))).toEqual([["a", 3, 0, 0]]);
     const stacks = board([card("a", { stack: 2 }), card("b")], { columns: 3, heights: "stacks" });
     expect(at(drawnLayout(stacks, 2))).toEqual([
       ["b", 1, 0, 0],
@@ -100,6 +108,16 @@ describe("drawn layout", () => {
       ["c", 1, 2, 1],
       ["d", 1, 0, 2],
       ["e", 2, 1, 2],
+    ]);
+  });
+
+  test("three Even columns: a width 3 card takes a row of its own, and the card before it widens", () => {
+    const dashboard = board([card("a"), card("b", { width: 3 }), card("c", { width: 2 }), card("d")], { columns: 3 });
+    expect(at(drawnLayout(dashboard, 3))).toEqual([
+      ["a", 3, 0, 0],
+      ["b", 3, 0, 1],
+      ["c", 2, 0, 2],
+      ["d", 1, 2, 2],
     ]);
   });
 
@@ -124,6 +142,16 @@ describe("drawn layout", () => {
       ["recent", 1, 1, 0],
       ["followUps", 1, 0, 1],
       ["saved", 2, 0, 2],
+    ]);
+  });
+
+  test("three Masonry columns: a width 3 card starts a row and the card before keeps its width", () => {
+    const dashboard = board([card("a"), card("b"), card("c", { width: 3 }), card("d")], { columns: 3, heights: "masonry" });
+    expect(at(drawnLayout(dashboard, 3))).toEqual([
+      ["a", 1, 0, 0],
+      ["b", 1, 1, 0],
+      ["c", 3, 0, 1],
+      ["d", 1, 0, 2],
     ]);
   });
 
@@ -183,6 +211,7 @@ describe("adding, removing and resizing", () => {
   test("width changes one card, the same width changes nothing", () => {
     const first = defaultDashboard.widgets[0] as Widget;
     expect(setWidth(defaultDashboard, first.id, 2).widgets[0]?.width).toBe(2);
+    expect(setWidth(defaultDashboard, first.id, 3).widgets[0]?.width).toBe(3);
     expect(setWidth(defaultDashboard, first.id, 1)).toBe(defaultDashboard);
   });
 });
@@ -262,6 +291,17 @@ describe("dropping a card", () => {
     expect(homeOf(drop(stacks, "a", "main", 1, "c", 2), "main", 2)).toEqual(["a", "c"]);
     const empty = board([card("a"), card("b")], { columns: 3, heights: "stacks" });
     expect(homeOf(drop(empty, "a", "main", 2, null), "main", 2)).toEqual(["a"]);
+  });
+
+  test("in three columns a width 3 card goes before the card it was dropped on and keeps its width", () => {
+    const grid = board([card("a"), card("b"), card("c", { width: 3 })], { columns: 3 });
+    const moved = drop(grid, "c", "main", 0, "a");
+    expect(names(moved.widgets)).toEqual(["c", "a", "b"]);
+    expect(at(drawnLayout(moved, 4))).toEqual([
+      ["c", 3, 0, 0],
+      ["a", 1, 0, 1],
+      ["b", 1, 1, 1],
+    ]);
   });
 
   test("a drop where the card already is changes nothing", () => {

@@ -36,7 +36,7 @@ interface Slot {
 interface CardsProps extends Omit<Drawn, "drop"> {
   cards: readonly DrawnCard[];
   slot: Slot | null;
-  sizable?: boolean;
+  columns?: number;
 }
 
 const slotIn = (drop: Drop | null, home: Home, column: number, columns: number): Slot | null =>
@@ -60,7 +60,7 @@ export function Board({ dashboard, shown, fit, register, edit, carry }: BoardPro
           <>
             {layout.left && <Side zone="left" cards={layout.left} {...drawn} />}
             <Zone zone="main" edit={edit} style={{ "--main-basis": `calc(${layout.main.columns} * var(--spacing-dashboard-track) + ${layout.main.columns - 1} * var(--spacing-card))` } as CSSProperties} className="min-w-0 grow basis-(--main-basis)">
-              {layout.main.heights === "stacks" ? <Stacks main={layout.main} {...drawn} /> : <Grid main={layout.main} sizable={dashboard.columns > 1} {...drawn} />}
+              {layout.main.heights === "stacks" ? <Stacks main={layout.main} {...drawn} /> : <Grid main={layout.main} {...drawn} />}
             </Zone>
             {layout.right && <Side zone="right" cards={layout.right} {...drawn} />}
           </>
@@ -69,10 +69,10 @@ export function Board({ dashboard, shown, fit, register, edit, carry }: BoardPro
   );
 }
 
-function Cards({ cards, shown, register, edit, lifted, held, slot, sizable }: CardsProps) {
+function Cards({ cards, shown, register, edit, lifted, held, slot, columns }: CardsProps) {
   const drawn = cards.map((card) => {
     const one = shown.get(card.widget.id);
-    return one && <WidgetCard key={card.widget.id} widget={one.widget} kind={one.kind} title={one.title} width={card.width} register={register} edit={edit} sizable={sizable} lifted={lifted === card.widget.id} hidden={held === card.widget.id} />;
+    return one && <WidgetCard key={card.widget.id} widget={one.widget} kind={one.kind} title={one.title} width={card.width} register={register} edit={edit} columns={columns} lifted={lifted === card.widget.id} hidden={held === card.widget.id} />;
   });
   if (!slot) return drawn;
   const at = slot.before === null ? -1 : cards.findIndex((card) => card.widget.id === slot.before);
@@ -100,11 +100,11 @@ function Side({ zone, cards, drop, ...drawn }: Drawn & { zone: "left" | "right";
   );
 }
 
-function Grid({ main, sizable, drop, ...drawn }: Drawn & { main: DrawnMain; sizable: boolean }) {
+function Grid({ main, drop, ...drawn }: Drawn & { main: DrawnMain }) {
   const [grid, setGrid] = useState<HTMLElement | null>(null);
   const masonry = main.heights === "masonry";
   const slot = slotIn(drop, "main", 0, main.columns);
-  useMasonry(masonry ? grid : null, [...main.cards.map((card) => card.widget.id), slot ? "drop-slot" : ""].join());
+  useMasonry(masonry ? grid : null, [...main.cards.map((card) => card.widget.id), slot ? `drop-slot ${slot.before}` : ""].join());
   return (
     <div
       ref={setGrid}
@@ -114,7 +114,7 @@ function Grid({ main, sizable, drop, ...drawn }: Drawn & { main: DrawnMain; siza
       style={{ "--board-columns": `repeat(${main.columns},minmax(0,1fr))` } as CSSProperties}
       className="grid grow grid-cols-(--board-columns) content-start gap-card data-[heights=masonry]:auto-rows-(--spacing-masonry-unit) data-[heights=masonry]:gap-y-0 data-[heights=masonry]:*:row-span-(--card-rows) data-[heights=masonry]:*:self-start"
     >
-      <Cards cards={main.cards} slot={slot} sizable={sizable} {...drawn} />
+      <Cards cards={main.cards} slot={slot} columns={main.columns} {...drawn} />
     </div>
   );
 }

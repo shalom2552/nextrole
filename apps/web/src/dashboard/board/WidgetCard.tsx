@@ -1,5 +1,5 @@
 import { copy, type Widget, type Width, widthChoices } from "@nextrole/shared";
-import { RectangleHorizontalIcon, SquareIcon, Trash2Icon } from "lucide-react";
+import { Columns3Icon, RectangleHorizontalIcon, SquareIcon, Trash2Icon } from "lucide-react";
 import { type CSSProperties, memo } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -22,18 +22,18 @@ interface WidgetCardProps {
   width: number;
   register: CardFocus["register"];
   edit?: CardEdit;
-  sizable?: boolean;
+  columns?: number;
   lifted?: boolean;
   hidden?: boolean;
 }
 
 const words = copy.dashboard.edit;
 
-const widthIcons = { 1: SquareIcon, 2: RectangleHorizontalIcon };
+const widthIcons = { 1: SquareIcon, 2: RectangleHorizontalIcon, 3: Columns3Icon };
 
 const widths = widthChoices.map((width) => ({ value: String(width), label: words.widths[width], icon: widthIcons[width] }));
 
-export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width, register, edit, sizable = false, lifted = false, hidden = false }: WidgetCardProps) {
+export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width, register, edit, columns = 1, lifted = false, hidden = false }: WidgetCardProps) {
   const shown = { widget, kind, title };
   return (
     <div
@@ -46,12 +46,13 @@ export const WidgetCard = memo(function WidgetCard({ widget, kind, title, width,
       style={{ "--card-width": width } as CSSProperties}
       className="col-span-(--card-width) grid min-w-0 rounded-card data-lifted:shadow-lg"
     >
-      <WidgetFrame shown={shown} strip={edit && <CardStrip widget={widget} title={title} edit={edit} sizable={sizable} />} />
+      <WidgetFrame shown={shown} strip={edit && <CardStrip widget={widget} title={title} edit={edit} columns={columns} />} />
     </div>
   );
 });
 
-function CardStrip({ widget, title, edit, sizable }: { widget: Widget; title: string; edit: CardEdit; sizable: boolean }) {
+function CardStrip({ widget, title, edit, columns }: { widget: Widget; title: string; edit: CardEdit; columns: number }) {
+  const sizable = columns > 1;
   return (
     <>
       {sizable && (
@@ -59,7 +60,12 @@ function CardStrip({ widget, title, edit, sizable }: { widget: Widget; title: st
           <span aria-hidden className="text-caption text-muted-foreground @max-card-strip/strip:hidden">
             {words.width}
           </span>
-          <SegmentedControl label={words.named.width(title)} value={String(widget.width)} options={widths} onChange={(value) => edit.setWidth(widget.id, Number(value) as Width)} />
+          <SegmentedControl
+            label={words.named.width(title)}
+            value={String(Math.min(widget.width, columns))}
+            options={widths.slice(0, columns)}
+            onChange={(value) => edit.setWidth(widget.id, Number(value) as Width)}
+          />
         </>
       )}
       <Button

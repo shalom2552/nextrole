@@ -34,12 +34,12 @@ describe("reading a stored dashboard", () => {
   });
 
   test("bad and repeated Widgets are dropped, the rest keep their order", () => {
-    const good = [widget(1), widget(2, { home: "left" }), widget(3, { stack: 2, width: 2 })];
+    const good = [widget(1), widget(2, { home: "left", width: 3 }), widget(3, { stack: 2, width: 2 })];
     const bad = [
       null,
       { ...widget(4), id: "nope" },
       { ...widget(5), kind: "" },
-      { ...widget(6), width: 3 },
+      { ...widget(6), width: 4 },
       { ...widget(7), home: "top" },
       { ...widget(8), stack: 3 },
       { ...widget(9), home: "right", stack: 1 },
@@ -74,7 +74,7 @@ describe("parsing a dashboard to save", () => {
     ["id", { ...base, widgets: [{ ...widget(1), id: "nope" }] }, errors.id],
     ["kind", { ...base, widgets: [{ ...widget(1), kind: "Not A Kind" }] }, layoutErrors.kind],
     ["options shape", { ...base, widgets: [{ ...widget(1), options: [] }] }, errors.options],
-    ["width", { ...base, widgets: [{ ...widget(1), width: 3 }] }, choice("width", [1, 2])],
+    ["width", { ...base, widgets: [{ ...widget(1), width: 4 }] }, choice("width", [1, 2, 3])],
     ["home", { ...base, widgets: [{ ...widget(1), home: "top" }] }, choice("home", ["left", "main", "right"])],
     ["stack", { ...base, widgets: [{ ...widget(1), stack: 3 }] }, choice("stack", [0, 1, 2])],
     ["stack of a side card", { ...base, widgets: [{ ...widget(1), home: "left", stack: 1 }] }, layoutErrors.sideStack],

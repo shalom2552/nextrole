@@ -57,10 +57,11 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 - Why: one layout serves both, and the phone order stays the same at any phone width (`phoneOrder`: rank 0 of each column left to right, then rank 1).
 - Edit mode keeps the columns view mode draws: `DashboardFrame` (`Page.tsx`) measures the frame holding board and panel, so cards do not reflow when the panel opens.
 - Masonry sets each card's row span from a `ResizeObserver` (`use-masonry.ts`): native masonry (`display: grid-lanes`) is not in Chromium (as of 2026-12-04).
+- A wide Masonry card starts under the tallest column it covers; the card above the hole stretches down to the next card by `min-height`, not row span, so the stretch never moves a card (user, 2026-12-06).
 - Rejected: CSS columns for Masonry, because order runs down each column and no card can be two wide.
 
 ## D94 The board drag runs on Pointer Events with a live layout, not dnd-kit
 - Why: dnd-kit's context re-rendered nested dnd-kit users (Saved View boards) on every pointer move (`use-board-drag.tsx`); dnd-kit stays for Kanban and `SortableRows`.
-- The browser lays out a `drop-slot` at the target and the lifted card stays mounted but hidden, so sides, two-wide cards, Masonry, Stacks and the phone column share one path.
+- The browser lays out a `drop-slot` at the target and the lifted card stays mounted but hidden, so sides, wide cards, Masonry, Stacks and the phone column share one path.
 - A place is offered only where `dropCard` lands the card exactly; others return `null`, because a card landing away from the slot surprises.
 - Rejected: dnd-kit sortable strategies, because they move siblings with transforms that assume equal sizes.

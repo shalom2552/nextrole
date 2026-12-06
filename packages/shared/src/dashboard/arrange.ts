@@ -1,8 +1,8 @@
-import { type Band, type Columns, type Dashboard, dashboardWidgetLimit, type Heights, type Home, homeChoices, type Sides, type Stack, sameDashboard, stackChoices, type Widget } from "./model.js";
+import { type Band, type Columns, type Dashboard, dashboardWidgetLimit, type Heights, type Home, homeChoices, type Sides, type Stack, sameDashboard, stackChoices, type Widget, type Width } from "./model.js";
 
 export interface DrawnCard {
   widget: Widget;
-  width: 1 | 2 | 3;
+  width: Width;
   column: number;
   rank: number;
 }
@@ -33,10 +33,10 @@ function packRows(widgets: readonly Widget[], columns: number, fill: boolean): D
   let row = 0;
   let at = 0;
   for (const widget of widgets) {
-    const width = Math.min(widget.width, columns) as DrawnCard["width"];
+    const width = Math.min(widget.width, columns) as Width;
     const last = cards.at(-1);
     if (at + width > columns) {
-      if (last && fill) last.width = (last.width + columns - at) as DrawnCard["width"];
+      if (last && fill) last.width = (last.width + columns - at) as Width;
       row += 1;
       at = 0;
     }
@@ -117,7 +117,7 @@ export function removeCard(dashboard: Dashboard, id: string): Dashboard {
   return widgets.length === dashboard.widgets.length ? dashboard : { ...dashboard, widgets };
 }
 
-export function setWidth(dashboard: Dashboard, id: string, width: 1 | 2): Dashboard {
+export function setWidth(dashboard: Dashboard, id: string, width: Width): Dashboard {
   const at = dashboard.widgets.findIndex((widget) => widget.id === id);
   const widget = dashboard.widgets[at];
   if (!widget || widget.width === width) return dashboard;

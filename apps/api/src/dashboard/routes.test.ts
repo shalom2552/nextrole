@@ -108,7 +108,7 @@ test("a save is refused with the reason of the first rule it breaks and writes n
     [withFirst({ id: "nope" }), errors.id],
     [withFirst({ kind: "Quiet threads" }), said.kind],
     [withFirst({ options: [] }), errors.options],
-    [withFirst({ width: 3 }), said.choice(names.width, widthChoices)],
+    [withFirst({ width: 4 }), said.choice(names.width, widthChoices)],
     [withFirst({ home: "top" }), said.choice(names.home, ["left", "main", "right"])],
     [withFirst({ stack: 3 }), said.choice(names.stack, [0, 1, 2])],
     [withFirst({ home: "left", stack: 1 }), said.sideStack],

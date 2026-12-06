@@ -1,33 +1,44 @@
 import { useLayoutEffect } from "react";
 
+interface Placed {
+  card: HTMLElement;
+  start: number;
+  end: number;
+  left: number;
+  right: number;
+}
+
 export function useMasonry(grid: HTMLElement | null, cards: string): void {
   useLayoutEffect(() => {
     if (!grid || cards === "") return;
     const style = getComputedStyle(grid);
     const unit = Number.parseFloat(style.gridAutoRows);
     const gap = Number.parseFloat(style.columnGap);
-    const spans = new Map<Element, number>();
-    const place = (card: HTMLElement, height: number) => {
-      const span = Math.max(1, Math.ceil((height + gap) / unit));
-      if (spans.get(card) === span) return;
-      spans.set(card, span);
-      card.style.setProperty("--card-rows", String(span));
-    };
     const children = [...grid.children].filter((child): child is HTMLElement => child instanceof HTMLElement);
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const height = entry.borderBoxSize[0]?.blockSize;
-        if (height !== undefined && entry.target instanceof HTMLElement) place(entry.target, height);
+    const settle = () => {
+      for (const child of children) child.style.minHeight = "";
+      const spans = children.map((child) => Math.max(1, Math.ceil((child.getBoundingClientRect().height + gap) / unit)));
+      for (const [at, child] of children.entries()) child.style.setProperty("--card-rows", String(spans[at]));
+      const placed: Placed[] = children.flatMap((card, at) => {
+        if (card.offsetParent === null) return [];
+        const start = Math.round(card.offsetTop / unit);
+        return [{ card, start, end: start + (spans[at] ?? 1), left: card.offsetLeft, right: card.offsetLeft + card.offsetWidth }];
+      });
+      for (const above of placed) {
+        const below = placed.filter((other) => other.start >= above.end && other.left < above.right && other.right > above.left);
+        const reach = Math.min(...below.map((other) => other.start));
+        if (Number.isFinite(reach) && reach > above.end) above.card.style.minHeight = `${(reach - above.start) * unit - gap}px`;
       }
-    });
-    const heights = children.map((child) => child.getBoundingClientRect().height);
-    for (const [at, child] of children.entries()) {
-      place(child, heights[at] ?? 0);
-      observer.observe(child);
-    }
+    };
+    const observer = new ResizeObserver(settle);
+    settle();
+    for (const child of children) observer.observe(child);
     return () => {
       observer.disconnect();
-      for (const child of children) child.style.removeProperty("--card-rows");
+      for (const child of children) {
+        child.style.removeProperty("--card-rows");
+        child.style.minHeight = "";
+      }
     };
   }, [grid, cards]);
 }

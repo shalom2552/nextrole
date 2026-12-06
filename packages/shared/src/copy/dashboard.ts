@@ -209,7 +209,7 @@ export const dashboard = {
     discarded: "Changes discarded",
     resetDone: "Layout reset",
     width: "Width",
-    widths: { 1: "One Column", 2: "Two Columns" },
+    widths: { 1: "One Column", 2: "Two Columns", 3: "Three Columns" },
     remove: "Remove",
     named: {
       width: (title: string) => `${title} Width`,
