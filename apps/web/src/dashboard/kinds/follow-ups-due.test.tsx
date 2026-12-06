@@ -162,7 +162,7 @@ test("on a phone how overdue goes on the second line before the note, so the nam
 
   const maya = await within(box).findByRole("link", { name: /Maya Collins/ });
   const daniel = within(box).getByRole("link", { name: /Daniel Ross/ });
-  expect([...(secondLine(maya)?.children ?? [])].map((part) => part.textContent)).toEqual([due.overdue(5), "·", "Send her the updated resume."]);
+  expect([...(secondLine(maya)?.children ?? [])].map((part) => part.textContent)).toEqual([due.overdue(5), "·Send her the updated resume."]);
   expect(secondLine(daniel)?.textContent).toBe(due.overdue(1));
   expect(within(maya).getByText(due.overdue(5)).getAttribute("data-tone")).toBe("overdue");
   for (const row of [maya, daniel]) expect(row.children).toHaveLength(1);
@@ -174,7 +174,7 @@ test("a Widget too narrow for the day words at the end draws phone rows on a com
   const box = await region();
 
   const maya = await within(box).findByRole("link", { name: /Maya Collins/ });
-  expect([...(secondLine(maya)?.children ?? [])].map((part) => part.textContent)).toEqual([due.overdue(5), "·", "Send her the updated resume."]);
+  expect([...(secondLine(maya)?.children ?? [])].map((part) => part.textContent)).toEqual([due.overdue(5), "·Send her the updated resume."]);
   expect(maya.closest("li")?.hasAttribute("data-when-first")).toBe(true);
 });
 

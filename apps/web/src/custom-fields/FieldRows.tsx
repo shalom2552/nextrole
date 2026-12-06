@@ -5,7 +5,7 @@ import { ChevronRightIcon, Columns3Icon, GalleryVerticalEndIcon, LockIcon } from
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { IconMark } from "../components/IconMark";
 import { CardFootRow } from "../components/CardRow";
-import { focusLost } from "../components/return-focus";
+import { focusLost } from "@/lib/focus-lost";
 import { cn } from "@/lib/utils";
 import { ruledRow, SortableRows, useSortableRow } from "../components/SortableRows";
 import { useCustomFields, useFieldsOnCards, useFilledCounts, useReorderCustomFields } from "./api";
@@ -54,7 +54,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
       const rows = root.current?.querySelectorAll<HTMLElement>("li > button") ?? [];
       rows[Math.min(managedFields(type).length + gone, rows.length - 1)]?.focus({ preventScroll: true });
     };
-    if (focusLost(document.activeElement)) {
+    if (focusLost()) {
       place();
       return;
     }

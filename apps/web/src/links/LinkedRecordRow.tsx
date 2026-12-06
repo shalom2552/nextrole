@@ -69,9 +69,13 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitl
                   {subtitle}
                 </span>
               )}
-              {subtitle && note && <span aria-hidden>·</span>}
               {note && (
-                <span data-slot="linked-row-note" className={cn("shrink-0 truncate", subtitle && "max-w-linked-row-note")} title={note}>
+                <span data-slot="linked-row-note" className={cn("truncate", subtitle && "max-w-linked-row-note shrink-0")} title={note}>
+                  {subtitle && (
+                    <span aria-hidden className="me-chips">
+                      ·
+                    </span>
+                  )}
                   {note}
                 </span>
               )}

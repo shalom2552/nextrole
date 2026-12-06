@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { focusLost } from "@/lib/focus-lost";
 import { isTextEntry } from "@/lib/key-target";
 
 const control =
@@ -73,10 +74,6 @@ export function pressedOpener(): HTMLElement[] {
   return [...latest];
 }
 
-export function focusLost(element: EventTarget | null): boolean {
-  return element === null || element === document.body || element === document.querySelector("main");
-}
-
 export function focusFirst(candidates: readonly (Element | null | undefined)[]): boolean {
   for (const candidate of candidates) {
     if (!(candidate instanceof HTMLElement) || candidate === document.body || !candidate.isConnected || isTextEntry(candidate)) continue;
@@ -116,7 +113,7 @@ export function useReturnFocus(open: boolean) {
     if (!opened.current) return;
     opened.current = false;
     const active = document.activeElement;
-    if (active instanceof HTMLElement && active !== document.body && active.isConnected && !contentNode.current?.contains(active)) return;
+    if (!focusLost(active) && active?.isConnected && !contentNode.current?.contains(active)) return;
     if (toField && field.current?.isConnected && focusAtEnd(field.current)) return;
     focusFirst([...opener.current, atOpen.current, document.querySelector("main")]);
   }, []);

@@ -33,7 +33,7 @@ import { Loaded } from "./LoadError";
 import { useInnerScrollsPage } from "./page-scroller";
 import { SkeletonLines } from "./SkeletonLines";
 import { bandFill, GroupBand, GroupName, groupName } from "./GroupBand";
-import { focusLost } from "./return-focus";
+import { focusLost } from "@/lib/focus-lost";
 import { scrollEdges } from "./scroll-edges";
 
 export interface DataTableColumn<Row> {
@@ -274,7 +274,7 @@ function RowLink({ to, ...props }: { to: string; title?: string; className: stri
   const returned = useReturnedFrom() === to;
   const focusIfReturned = useCallback(
     (link: HTMLAnchorElement | null) => {
-      if (link && returned && focusLost(document.activeElement)) link.focus({ preventScroll: true });
+      if (link && returned && focusLost()) link.focus({ preventScroll: true });
     },
     [returned],
   );

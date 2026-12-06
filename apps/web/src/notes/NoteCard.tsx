@@ -91,7 +91,7 @@ export const NoteCard = memo(function NoteCard({ record, index, measure, positio
         {pinned && <IconMark label={words.pin.pinned} icon={PinIcon} className="relative z-10" />}
       </div>
       {preview && <p dir="auto" className="line-clamp-3 h-note-preview wrap-break-word whitespace-pre-line text-body text-muted-foreground">{preview}</p>}
-      <div className="mt-auto flex h-control-sm items-center gap-buttons">
+      <div className="mt-auto flex items-center gap-buttons">
         {line && <WhenText line={line} id={whenId} className="flex-1" />}
         <div data-slot="note-card-actions" className="relative ml-auto flex shrink-0 items-center">
           {open && (

@@ -132,7 +132,7 @@ test("on a phone the days since go on the second line before the owed message, s
 
   const row = await within(box).findByRole("link", { name: /Daniel Ross/ });
   const second = row.querySelector("[data-slot=linked-row-title]")?.nextElementSibling;
-  expect([...(second?.children ?? [])].map((part) => part.textContent)).toEqual([words.since(4), "·", copy.records.interactions.name("message", "incoming", ["Daniel Ross"])]);
+  expect([...(second?.children ?? [])].map((part) => part.textContent)).toEqual([words.since(4), `·${copy.records.interactions.name("message", "incoming", ["Daniel Ross"])}`]);
   expect(row.children).toHaveLength(1);
 });
 

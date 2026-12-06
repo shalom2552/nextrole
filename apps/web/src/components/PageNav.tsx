@@ -3,7 +3,8 @@ import type { LucideIcon } from "lucide-react";
 import { type MouseEvent, type RefObject, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { focusMainColumnIfLost } from "./page-scroller";
-import { focusFirst, focusLost } from "./return-focus";
+import { focusLost } from "@/lib/focus-lost";
+import { focusFirst } from "./return-focus";
 import { useScrollEdges } from "./scroll-edges";
 
 export interface PagePart {
@@ -50,7 +51,7 @@ export function useFocusPanelAfterNavigate(current: boolean): (event: MouseEvent
     const stop = router.subscribe("onRendered", () => {
       stop();
       if (!byKey) focusMainColumnIfLost();
-      if (focusLost(document.activeElement)) focusFirst([document.querySelector(`nav[aria-label="${CSS.escape(label)}"] [aria-current="page"]`)]);
+      if (focusLost()) focusFirst([document.querySelector(`nav[aria-label="${CSS.escape(label)}"] [aria-current="page"]`)]);
     });
   };
 }

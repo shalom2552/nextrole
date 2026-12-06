@@ -218,6 +218,7 @@ export const spacingTokens = [
   "swatch-cell-gap",
   "control",
   "control-sm",
+  "control-sm-touch",
   "button-x",
   "button-gap",
   "button-hit",

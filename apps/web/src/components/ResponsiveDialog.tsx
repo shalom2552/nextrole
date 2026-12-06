@@ -5,6 +5,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useI
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { focusLost } from "@/lib/focus-lost";
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { useExit } from "../hooks/use-exit";
@@ -265,7 +266,7 @@ export function ResponsiveDialog({
   const restoreFocus = focus.restore;
   useEffect(() => {
     const active = document.activeElement;
-    if (!open && dock && (active === document.body || contentNode.current?.contains(active))) restoreFocus();
+    if (!open && dock && (focusLost(active) || contentNode.current?.contains(active))) restoreFocus();
   }, [open, dock, restoreFocus, contentNode]);
 
   const back = pushed.length > 0 ? () => request("back") : onBack;
