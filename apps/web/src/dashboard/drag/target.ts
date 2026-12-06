@@ -1,4 +1,5 @@
 import { type DrawnZone, type DropPlace, zoneAt } from "@nextrole/shared";
+import { dashboardScrollerSelector } from "../../components/page-scroller";
 
 export interface Box {
   left: number;
@@ -27,16 +28,38 @@ export function placeAt(hit: Hit, x: number, y: number, boxOf: (id: string) => B
   return y > box.bottom || (zone.columns > 1 && y >= box.top && x > box.right) ? end : null;
 }
 
+const landings = "[data-slot=drop-slot], [data-widget-id]:not([hidden])";
+
 export function hitAt(root: Element, zones: readonly DrawnZone[], x: number, y: number): Hit {
   const over = document.elementFromPoint(x, y);
-  if (!over || !root.contains(over)) return "outside";
-  const target = over.closest<HTMLElement>("[data-slot=drop-slot], [data-widget-id], [data-zone]");
+  const onBoard = over !== null && root.contains(over);
+  if (!onBoard && !over?.closest(dashboardScrollerSelector)?.contains(root)) return "outside";
+  const target = onBoard ? over.closest<HTMLElement>(`${landings}, [data-zone]`) : nearestLanding(root, x, y);
   if (!target || !root.contains(target)) return null;
   if (target.dataset.slot === "drop-slot") return "slot";
   const list = target.closest<HTMLElement>("[data-zone]");
   const zone = list && zoneAt(zones, { home: list.dataset.zone ?? "", column: Number(list.dataset.column ?? 0) });
   if (!zone) return null;
   return { zone, card: target === list ? null : (target.dataset.widgetId ?? null) };
+}
+
+function nearestLanding(root: Element, x: number, y: number): HTMLElement | null {
+  const list = closestTo(root.querySelectorAll<HTMLElement>("[data-zone]"), x, y);
+  return list && (closestTo(list.querySelectorAll<HTMLElement>(landings), x, y) ?? list);
+}
+
+function closestTo<T extends Element>(elements: Iterable<T>, x: number, y: number): T | null {
+  let best: T | null = null;
+  let least = Number.POSITIVE_INFINITY;
+  for (const element of elements) {
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    const away = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
+    if (away < least) {
+      best = element;
+      least = away;
+    }
+  }
+  return best;
 }
 
 const none: Box = { left: 0, top: 0, right: 0, bottom: 0 };

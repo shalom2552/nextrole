@@ -14,11 +14,12 @@ export const mainColumnSelector = `[${recordMainAttribute}], [${configAttribute}
 const listTable = '[data-slot="table-frame"] > [data-slot="table-container"]';
 const dashboardAttribute = "data-dashboard-scroller";
 export const dashboardScrollerProps = { [dashboardAttribute]: "", tabIndex: -1 };
+export const dashboardScrollerSelector = `[${dashboardAttribute}]`;
 const kanbanColumnAttribute = "data-kanban-column-scroller";
 export const kanbanColumnScrollerProps = { [kanbanColumnAttribute]: "" };
 export const kanbanColumnSelector = `[${kanbanColumnAttribute}]`;
 const kanbanBoard = '[data-slot="kanban"]';
-export const pageScrollerSelectors = [marked, `[${configAttribute}]`, `[${recordMainAttribute}]`, `[${recordPanelAttribute}]`, `[${dashboardAttribute}]`, listTable, kanbanBoard];
+export const pageScrollerSelectors = [marked, `[${configAttribute}]`, `[${recordMainAttribute}]`, `[${recordPanelAttribute}]`, dashboardScrollerSelector, listTable, kanbanBoard];
 
 export function focusMainColumnIfLost() {
   if (document.activeElement && document.activeElement !== document.body) return;

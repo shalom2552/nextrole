@@ -30,10 +30,15 @@ export function useMasonry(grid: HTMLElement | null, cards: string): void {
         if (Number.isFinite(reach) && reach > above.end) above.card.style.minHeight = `${(reach - above.start) * unit - gap}px`;
       }
     };
-    const observer = new ResizeObserver(settle);
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(settle);
+    });
     settle();
     for (const child of children) observer.observe(child);
     return () => {
+      cancelAnimationFrame(frame);
       observer.disconnect();
       for (const child of children) {
         child.style.removeProperty("--card-rows");

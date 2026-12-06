@@ -98,6 +98,8 @@ const headerActions = "[data-slot=widget-header-actions]";
 
 const edgeSpeed = 0.25;
 
+const touchesCancelable = () => undefined;
+
 const words = copy.dashboard.edit.moving;
 
 export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): BoardDrag {
@@ -167,6 +169,7 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
       const off = new AbortController();
       root.addEventListener("keydown", (event) => keyDown(event, root), off);
       root.addEventListener("focusout", blur, off);
+      window.addEventListener("touchmove", touchesCancelable, { passive: false, signal: off.signal });
       return () => {
         off.abort();
         active.current?.end("gone");

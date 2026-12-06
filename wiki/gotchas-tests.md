@@ -48,6 +48,7 @@ Traps in Vitest, jsdom, Testing Library, the test fakes and browser scripts.
 - A popover menu opens with a zoom from 95%, so an item measured in its first frames reads about 5% short: measure after the animation.
 - Over plain http (`http://api:3000`) Chrome logs an ignored `Cross-Origin-Opener-Policy` header: expected, it applies over the tailnet's HTTPS.
 - Service workers need a secure context: launch with `chromium.launchPersistentContext` and `--unsafely-treat-insecure-origin-as-secure=http://api:3000`. Plain `launch` ignores the flag.
+- Any Playwright locator action or MCP snapshot adds non-passive touch listeners on `window`, which makes every touch cancelable and hides a scroll-steals-the-drag bug. Check touch drags on a page from `context().newPage()` driven only by `evaluate` and CDP `Input.dispatchTouchEvent`.
 - The dev journal is shared: Ctrl+Z in any browser undoes the latest change from any browser (`/api/changes/undo-latest`), a user's too.
 - Sticky Note and Note editor saves reached the dev server with `/api` writes routed to fail in the page (`page.route`): type only in a Note made for the check.
 - Closing a page with an unsaved draft saves it (`UnsavedChangesGuard` on hidden, keepalive fetch) and neither `page.route` nor `context.route` sees that PUT: press Discard Changes before closing, or launch Chromium with a `proxy` that answers writes (as of 2026-12-06).
