@@ -392,8 +392,8 @@ test("a Widget dragged out of Add Widget closes the window and lands where it is
     await waitFor(() => expect(gallery()).toBeNull());
   };
 
-  await lift(words.kinds.pipeline.title);
   over = cellNamed(quiet.title);
+  await lift(words.kinds.pipeline.title);
   await waitFor(() => expect(document.querySelector("[data-drop-slot]")).not.toBeNull());
   fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
 
