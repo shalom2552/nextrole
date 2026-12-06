@@ -31,6 +31,8 @@ export interface DatedItem {
   end: string | null;
 }
 
+export type UnnamedDatedItem = Omit<DatedItem, "title">;
+
 export interface DatedAnswer {
   items: DatedItem[];
   more: Record<string, number>;
@@ -71,7 +73,7 @@ function whenOf(field: ResolvedField, value: unknown, timeZone: string): Reminde
 
 const datesIn = (when: Reminder, { from, to, timeZone }: DatedRange) => (when.repeat === "never" ? [when.at] : datesBetween(when, from, to, timeZone));
 
-export function datedItemsOf(type: ResolvedEntityType, record: { id: string; values: Readonly<Record<string, unknown>> }, range: DatedRange): Omit<DatedItem, "title">[] {
+export function datedItemsOf(type: ResolvedEntityType, record: { id: string; values: Readonly<Record<string, unknown>> }, range: DatedRange): UnnamedDatedItem[] {
   const endField = datedEndOf(type);
   const ends = endField && whenOf(endField, record.values[endField.key], range.timeZone);
   return datedFieldsOf(type).flatMap((field) => {
@@ -89,20 +91,21 @@ export function datedItemsOf(type: ResolvedEntityType, record: { id: string; val
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-export function datedOrder(a: DatedItem, b: DatedItem): number {
+export function datedOrder(a: UnnamedDatedItem, b: UnnamedDatedItem): number {
   return (
     byText(a.day, b.day) ||
     Number(a.at !== null) - Number(b.at !== null) ||
     Date.parse(a.at ?? "") - Date.parse(b.at ?? "") ||
-    a.title.localeCompare(b.title) ||
+    byText(a.type, b.type) ||
+    byText(a.field, b.field) ||
     byText(a.id, b.id)
   );
 }
 
-export function cutPerDay(items: readonly DatedItem[], range: DatedRange): DatedAnswer {
+export function cutPerDay<Item extends UnnamedDatedItem>(items: readonly Item[], range: DatedRange): { items: Item[]; more: DatedAnswer["more"] } {
   const sorted = items.toSorted(datedOrder);
   if (datedDays(range) <= weekDays) return { items: sorted, more: {} };
-  const kept: DatedItem[] = [];
+  const kept: Item[] = [];
   const more: Record<string, number> = {};
   let day = "";
   let count = 0;

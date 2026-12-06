@@ -119,7 +119,7 @@ test("an item names its record as one line, so two Applications at one Organizat
   await create("applications", { organization: id, role: await optionNamed(testApp, "roles", "Engineer"), [deadline.id]: "2026-12-08" });
   await create("applications", { organization: id, role: await optionNamed(testApp, "roles", "Designer"), [deadline.id]: "2026-12-08" });
 
-  expect((await dated()).items.map((item) => item.title)).toEqual([`Acme${copy.common.separator}Designer`, `Acme${copy.common.separator}Engineer`]);
+  expect((await dated()).items.map((item) => item.title).toSorted()).toEqual([`Acme${copy.common.separator}Designer`, `Acme${copy.common.separator}Engineer`]);
 });
 
 test("archived records are left out", async () => {
@@ -214,14 +214,14 @@ test("takes the same statements for two dated records of each type as for fiftee
 });
 
 test("over 7 days a day answers its first 3 items and counts the rest; a week answers all", async () => {
-  for (const [title, time] of [["Rent", "00:00"], ["Late call", "18:00"], ["Standup", "09:00"], ["Lunch", "12:00"], ["Bills", "00:00"]] as const)
+  for (const [title, time] of [["Rent", "00:00"], ["Late call", "18:00"], ["Standup", "09:00"], ["Lunch", "12:00"], ["Bills", "07:00"]] as const)
     await create("notes", { title, reminder: when(at(9, time), time !== "00:00") });
   await create("notes", { title: "Gym", reminder: when(at(10, "07:00"), true) });
   const eight: DatedRange = { from: "2026-12-07", to: "2026-12-14", timeZone: "UTC" };
 
   expect(await lines(eight)).toEqual([
-    "2026-12-09 --:-- notes.reminder Bills",
     "2026-12-09 --:-- notes.reminder Rent",
+    "2026-12-09 07:00 notes.reminder Bills",
     "2026-12-09 09:00 notes.reminder Standup",
     "2026-12-10 07:00 notes.reminder Gym",
   ]);
@@ -240,10 +240,49 @@ test("a 42-day range is cut on every day and takes the same statements as a week
   const answer = await dated(month);
 
   expect(answer.items).toHaveLength(42 * 3);
-  expect(new Set(answer.items.map((item) => item.title))).toEqual(new Set(["Standup 0", "Standup 1", "Standup 2"]));
+  expect(new Set(answer.items.map((item) => item.title)).size).toBe(3);
+  expect(await dated(month)).toEqual(answer);
   expect(Object.values(answer.more)).toEqual(Array(42).fill(2));
   expect(await countStatements(read(month))).toBe(few);
   expect(await countStatements(read(week))).toBe(few);
+});
+
+function shiftRoutes(asked: string[][]) {
+  const app = Fastify();
+  app.register(
+    datedRoutes(testApp.database.db, {
+      registrations: [shifts],
+      stores: [
+        {
+          type: shiftType,
+          related: async (db, ids) => {
+            asked.push([...ids]);
+            return new Map((await relatedRecords(shifts, db, ids)).map((record) => [record.id, record]));
+          },
+        },
+      ],
+    }),
+  );
+  return app;
+}
+
+test("an item cut from a month range is never named", async () => {
+  await withoutJournal(testApp.database.db, (tx) =>
+    tx.insert(shifts.table).values(["One", "Two", "Three", "Four", "Five"].map((name) => ({ name, closes: "2026-12-09" })) as never),
+  );
+  const asked: string[][] = [];
+  const app = shiftRoutes(asked);
+
+  try {
+    const response = await app.inject({ method: "GET", url: datedQuery({ from: "2026-12-01", to: "2026-12-31", timeZone: "UTC" }) });
+    expect(response.statusCode, response.body).toBe(200);
+    const answer: DatedAnswer = response.json();
+    expect(answer.more).toEqual({ "2026-12-09": 2 });
+    expect(asked.flat().toSorted()).toEqual(answer.items.map((item) => item.id).toSorted());
+    expect(asked.flat()).toHaveLength(3);
+  } finally {
+    await app.close();
+  }
 });
 
 test("a type that gains a date role is answered with no change to the read", async () => {
@@ -255,13 +294,7 @@ test("a type that gains a date role is answered with no change to the read", asy
       { name: "Gone", closes: "2026-12-10", archivedAt: new Date() },
     ] as never),
   );
-  const app = Fastify();
-  app.register(
-    datedRoutes(testApp.database.db, {
-      registrations: [shifts],
-      stores: [{ type: shiftType, related: async (db, ids) => new Map((await relatedRecords(shifts, db, ids)).map((record) => [record.id, record])) }],
-    }),
-  );
+  const app = shiftRoutes([]);
 
   try {
     const response = await app.inject({ method: "GET", url: datedQuery(week) });

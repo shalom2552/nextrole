@@ -5,7 +5,8 @@ import { noteType } from "../entities/notes.js";
 import { organizationType } from "../entities/organizations.js";
 import { defineEntityType, type EntityType } from "../entity-types.js";
 import { type CustomFieldDefinition, resolveEntityType, switchesOff } from "../fields/custom-fields.js";
-import { cutPerDay, type DatedItem, datedBounds, datedDays, datedFieldsOf, datedItemsOf, datedOrder, datedQuery, type DatedRange, monthPerDay } from "./dated.js";
+import type { EntitySlug } from "../registry.js";
+import { cutPerDay, datedBounds, datedDays, datedFieldsOf, datedItemsOf, datedOrder, datedQuery, type DatedRange, monthPerDay, type UnnamedDatedItem } from "./dated.js";
 
 const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
 
@@ -185,26 +186,35 @@ describe("datedBounds", () => {
   });
 });
 
-test("items sort by day, day-only first, then by time, title and id", () => {
-  const item = (day: string, at: string | null, title: string, id = title): DatedItem => ({ type: "notes", id, title, field: "reminder", day, at, end: null });
+test("items sort by day, day-only first, then by time, type, field and id, with no title needed", () => {
+  const item = (day: string, at: string | null, id: string, type: EntitySlug = "notes", field = "reminder"): UnnamedDatedItem => ({ type, id, field, day, at, end: null });
   const items = [
-    item("2026-12-08", "2026-12-08T09:00:00.000Z", "Call"),
-    item("2026-12-08", null, "Rent"),
-    item("2026-12-07", "2026-12-07T18:00:00.000Z", "Late"),
-    item("2026-12-08", "2026-12-08T08:00:00.000Z", "Zoom"),
-    item("2026-12-08", null, "Bills", "b2"),
-    item("2026-12-08", null, "Bills", "b1"),
-    item("2026-12-08", "2026-12-08T09:00:00.000Z", "Apply"),
+    item("2026-12-08", "2026-12-08T09:00:00.000Z", "n2"),
+    item("2026-12-08", null, "n3"),
+    item("2026-12-07", "2026-12-07T18:00:00.000Z", "late"),
+    item("2026-12-08", "2026-12-08T08:00:00.000Z", "zoom"),
+    item("2026-12-08", null, "a1", "applications", "followUp"),
+    item("2026-12-08", null, "a1", "applications", "deadline"),
+    item("2026-12-08", null, "n1"),
+    item("2026-12-08", "2026-12-08T09:00:00.000Z", "c1", "contacts", "followUp"),
   ];
 
-  expect(items.toSorted(datedOrder).map((one) => one.id)).toEqual(["Late", "b1", "b2", "Rent", "Zoom", "Apply", "Call"]);
+  expect(items.toSorted(datedOrder).map((one) => `${one.type}.${one.field}.${one.id}`)).toEqual([
+    "notes.reminder.late",
+    "applications.deadline.a1",
+    "applications.followUp.a1",
+    "notes.reminder.n1",
+    "notes.reminder.n3",
+    "notes.reminder.zoom",
+    "contacts.followUp.c1",
+    "notes.reminder.n2",
+  ]);
 });
 
 describe("cutPerDay", () => {
-  const item = (day: string, hour: number | null, title: string): DatedItem => ({
+  const item = (day: string, hour: number | null, id: string): UnnamedDatedItem => ({
     type: "notes",
-    id: `${day} ${title}`,
-    title,
+    id,
     field: "reminder",
     day,
     at: hour === null ? null : `${day}T${String(hour).padStart(2, "0")}:00:00.000Z`,
@@ -219,13 +229,13 @@ describe("cutPerDay", () => {
     item("2026-12-08", null, "Two"),
     item("2026-12-07", 8, "First"),
   ];
-  const titles = (answer: { items: DatedItem[] }) => answer.items.map((one) => `${one.day} ${one.title}`);
+  const ids = (answer: { items: UnnamedDatedItem[] }) => answer.items.map((one) => `${one.day} ${one.id}`);
 
   test("over 7 days keeps each day's first items in order and counts the rest", () => {
     const answer = cutPerDay(busy, { from: "2026-12-07", to: "2026-12-14", timeZone: "UTC" });
 
     expect(monthPerDay).toBe(3);
-    expect(titles(answer)).toEqual(["2026-12-07 First", "2026-12-08 One", "2026-12-08 Two", "2026-12-08 Three", "2026-12-09 Only"]);
+    expect(ids(answer)).toEqual(["2026-12-07 First", "2026-12-08 One", "2026-12-08 Two", "2026-12-08 Three", "2026-12-09 Only"]);
     expect(answer.more).toEqual({ "2026-12-08": 2 });
   });
 
@@ -238,7 +248,7 @@ describe("cutPerDay", () => {
   test("7 days or fewer answers every item, in order, with nothing counted", () => {
     const answer = cutPerDay(busy, week);
 
-    expect(titles(answer)).toEqual(["2026-12-07 First", "2026-12-08 One", "2026-12-08 Two", "2026-12-08 Three", "2026-12-08 Four", "2026-12-08 Five", "2026-12-09 Only"]);
+    expect(ids(answer)).toEqual(["2026-12-07 First", "2026-12-08 One", "2026-12-08 Two", "2026-12-08 Three", "2026-12-08 Four", "2026-12-08 Five", "2026-12-09 Only"]);
     expect(answer.more).toEqual({});
   });
 

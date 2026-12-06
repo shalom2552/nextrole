@@ -16,6 +16,7 @@ import {
   type ResolvedEntityType,
   type ResolvedField,
   resolveEntityType,
+  type UnnamedDatedItem,
 } from "@nextrole/shared";
 import { and, between, gte, lt, ne, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
@@ -79,7 +80,7 @@ function inRange(field: ResolvedField, table: EntityTable, bounds: Bounds): SQL 
   throw new Error(`${field.key} is a ${field.kind}, which holds no date`);
 }
 
-async function datedOf(db: Db, { table }: EntityRegistration, store: DatedParts["stores"][number], type: ResolvedEntityType, range: DatedRange): Promise<DatedItem[]> {
+async function datedOf(db: Db, { table }: EntityRegistration, type: ResolvedEntityType, range: DatedRange): Promise<UnnamedDatedItem[]> {
   const fields = datedFieldsOf(type);
   if (fields.length === 0) return [];
   const end = datedEndOf(type);
@@ -94,15 +95,19 @@ async function datedOf(db: Db, { table }: EntityRegistration, store: DatedParts[
     .select(columns)
     .from(table)
     .where(and(live(table), or(...fields.map((field) => inRange(field, table, bounds)))))) as Row[];
-  const found = rows.flatMap((row) => {
+  return rows.flatMap((row) => {
     const values = Object.fromEntries(read.map((field) => [field.key, field.custom !== null ? row[field.key] : kindPart(field).read(field, row)]));
     return datedItemsOf(type, { id: row.id as string, values }, range);
   });
-  if (found.length === 0) return [];
-  const names = await store.related(db, [...new Set(found.map((item) => item.id))]);
-  return found.flatMap((item) => {
-    const named = names.get(item.id);
-    return named ? [{ ...item, title: named.oneLine }] : [];
+}
+
+async function named(db: Db, stores: DatedParts["stores"], items: readonly UnnamedDatedItem[]): Promise<DatedItem[]> {
+  const idsByType = new Map<string, Set<string>>();
+  for (const item of items) idsByType.set(item.type, (idsByType.get(item.type) ?? new Set()).add(item.id));
+  const names = new Map(await Promise.all([...idsByType].map(async ([slug, ids]) => [slug, await registrationOf(stores, slug).related(db, [...ids])] as const)));
+  return items.flatMap((item) => {
+    const record = names.get(item.type)?.get(item.id);
+    return record ? [{ ...item, title: record.oneLine }] : [];
   });
 }
 
@@ -111,12 +116,9 @@ export function datedRoutes(db: Db, { registrations, stores }: DatedParts) {
     app.get<{ Querystring: DatedQuery }>(datedPath, { schema: queryOf("from", "to", "timeZone") }, async (request): Promise<DatedAnswer> => {
       const range = rangeOf(request.query);
       const definitions = await readDefinitions(db);
-      const found = await Promise.all(
-        registrations.map((registration) =>
-          datedOf(db, registration, registrationOf(stores, registration.type.slug), resolveEntityType(registration.type, definitions), range),
-        ),
-      );
-      return cutPerDay(found.flat(), range);
+      const found = await Promise.all(registrations.map((registration) => datedOf(db, registration, resolveEntityType(registration.type, definitions), range)));
+      const { items, more } = cutPerDay(found.flat(), range);
+      return { items: await named(db, stores, items), more };
     });
   };
 }
