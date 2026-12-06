@@ -71,6 +71,27 @@ function scrollerOf(node: Element): Element {
   return document.documentElement;
 }
 
+const edgeKeys = Extension.create({
+  name: "edgeKeys",
+  addKeyboardShortcuts() {
+    const toEdge = (end: boolean) => () => {
+      const { editor } = this;
+      editor.commands.focus(end ? "end" : "start", { scrollIntoView: false });
+      const scroller = scrollerOf(editor.view.dom);
+      const target = end ? scroller.scrollHeight - scroller.clientHeight : 0;
+      const shift = target - scroller.scrollTop;
+      const caret = editor.view.coordsAtPos(editor.state.selection.head);
+      const style = getComputedStyle(scroller);
+      const frame = scroller === document.documentElement ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+      const shows = caret.top - shift >= frame.top + (Number.parseFloat(style.scrollPaddingTop) || 0) && caret.bottom - shift <= frame.bottom - (Number.parseFloat(style.scrollPaddingBottom) || 0);
+      if (shows) scroller.scrollTop = target;
+      else editor.commands.scrollIntoView();
+      return true;
+    };
+    return { "Mod-Home": toEdge(false), "Mod-End": toEdge(true) };
+  },
+});
+
 function caretRoom(dom: () => Element | undefined) {
   const fade = () => tokenWidth("--spacing-scroll-fade");
   const side = (name: "scrollPaddingTop" | "scrollPaddingBottom") => {
@@ -103,7 +124,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   const editorRef = useRef<Editor | null>(null);
   const [room] = useState(() => caretRoom(() => editorRef.current?.view.dom));
   const editor = useEditor({
-    extensions: [...webExtensions(() => recordIdRef.current), saveKey, autoDirection, Placeholder.configure({ placeholder })],
+    extensions: [...webExtensions(() => recordIdRef.current), saveKey, edgeKeys, autoDirection, Placeholder.configure({ placeholder })],
     content: value,
     editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused), scrollThreshold: room, scrollMargin: room },
     onFocus: () => setFocused(true),

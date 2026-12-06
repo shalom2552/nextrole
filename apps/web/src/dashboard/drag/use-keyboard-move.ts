@@ -1,7 +1,7 @@
 import { copy, type Dashboard, drawnLayout, dropCard, zonesOf } from "@nextrole/shared";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { edgeText, type Latest, type Say, type Tell, whereText } from "./board-move";
-import { type Arrow, drawnBoxes, keyPlaces } from "./target";
+import { type Arrow, drawnBoxes, drawnRows, keyPlaces } from "./target";
 import type { Slide } from "./use-flip";
 
 export interface KeyboardMove {
@@ -71,7 +71,7 @@ export function useKeyboardMove(latest: RefObject<Latest>, board: RefObject<HTML
         if (key === undefined) return;
         event.preventDefault();
         const boxOf = drawnBoxes(root);
-        for (const place of keyPlaces(zonesOf(layout), boxOf, id, key)) {
+        for (const place of keyPlaces(zonesOf(layout), boxOf, drawnRows(root), id, key)) {
           const to = dropCard(dashboard, id, place, fit);
           if (!to || to === dashboard) continue;
           put(root, id, to);

@@ -33,7 +33,7 @@ function spotOf(layout: DrawnLayout, id: string, boxOf: BoxOf) {
     const many = !layout.phone && zone.home === "main" && layout.main.columns > 1;
     return {
       zone: layout.phone ? null : words.zones[zone.home],
-      column: many ? (zone.flow ? at : zone.column) + 1 : null,
+      column: many ? (zone.columns > 1 ? at : zone.column) + 1 : null,
       place: column.indexOf(id) + 1,
       count: column.length,
     };

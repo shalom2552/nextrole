@@ -2,10 +2,10 @@ import { type Dashboard, type DrawnZone, type DropPlace, defaultDashboard, drawn
 import { describe, expect, test } from "vitest";
 import { type Arrow, type Box, keyPlaces, placeAt } from "./target";
 
-const zone = (home: Home, flow: boolean, ids: string[], stack: Stack = 0): DrawnZone => ({
+const zone = (home: Home, columns: number, ids: string[], stack: Stack = 0): DrawnZone => ({
   home,
   column: stack,
-  flow,
+  columns,
   cards: ids.map((id, rank) => ({ widget: { id, kind: "quiet", options: {}, width: 1, home, stack }, width: 1, column: 0, rank })),
 });
 
@@ -21,8 +21,8 @@ const column: Record<string, Box> = {
 const boxes = (all: Record<string, Box>) => (id: string) => all[id] as Box;
 
 describe("drop target", () => {
-  const grid = zone("main", true, ["a", "b", "c"]);
-  const side = zone("right", false, ["a", "b"]);
+  const grid = zone("main", 2, ["a", "b", "c"]);
+  const side = zone("right", 1, ["a", "b"]);
 
   test("over a card in a flowing grid, the middle along y picks before or after, wherever x is", () => {
     expect(placeAt({ zone: grid, card: "b" }, 210, 30, boxes(row), "c")).toEqual({ home: "main", column: 0, before: "b", joins: "next" });
@@ -48,8 +48,8 @@ describe("drop target", () => {
   });
 
   test("an empty zone takes the card at its end", () => {
-    expect(placeAt({ zone: zone("left", false, []), card: null }, 5, 5, boxes({}), "x")).toEqual({ home: "left", column: 0, before: null, joins: "previous" });
-    expect(placeAt({ zone: zone("main", false, ["x"], 2), card: null }, 5, 5, boxes({}), "x")).toEqual({ home: "main", column: 2, before: null, joins: "previous" });
+    expect(placeAt({ zone: zone("left", 1, []), card: null }, 5, 5, boxes({}), "x")).toEqual({ home: "left", column: 0, before: null, joins: "previous" });
+    expect(placeAt({ zone: zone("main", 1, ["x"], 2), card: null }, 5, 5, boxes({}), "x")).toEqual({ home: "main", column: 2, before: null, joins: "previous" });
   });
 
   test("over the slot or outside the board nothing changes", () => {
@@ -59,23 +59,24 @@ describe("drop target", () => {
 });
 
 const box = (left: number, top: number, bottom: number): Box => ({ left, top, right: left + 100, bottom });
+const rowsOf = (all: Record<string, Box>) => (id: string) => Math.ceil(((all[id]?.bottom ?? 0) - (all[id]?.top ?? 0) + 10) / 10);
 const named = (place: DropPlace | undefined) => place && `${place.home}:${place.column}:${place.before}`;
 const firstKeys = (zones: DrawnZone[], all: Record<string, Box>, id: string) =>
-  (["up", "down", "left", "right"] as Arrow[]).map((key) => named(keyPlaces(zones, boxes(all), id, key)[0]) ?? "-");
+  (["up", "down", "left", "right"] as Arrow[]).map((key) => named(keyPlaces(zones, boxes(all), rowsOf(all), id, key)[0]) ?? "-");
 
 describe("key places", () => {
-  test("in a 2-column Masonry main each arrow gives the drawn neighbor, and one Right reaches the Right Column", () => {
-    const zones = [zone("left", false, ["l1", "l2"]), zone("main", true, ["a", "b", "c", "d", "e"]), zone("right", false, ["r1", "r2"])];
-    const all = { l1: box(0, 0, 150), l2: box(0, 160, 300), a: box(120, 0, 100), b: box(240, 0, 250), c: box(120, 110, 200), d: box(240, 260, 400), e: box(120, 210, 380), r1: box(360, 0, 150), r2: box(360, 160, 300) };
+  test("in a 2-column Masonry main up and down give the drawn neighbor, left and right the place in the next column nearest the card's height", () => {
+    const zones = [zone("left", 1, ["l1", "l2"]), zone("main", 2, ["a", "b", "c", "d", "e"]), zone("right", 1, ["r1", "r2"])];
+    const all = { l1: box(0, 0, 150), l2: box(0, 160, 300), a: box(120, 0, 100), b: box(240, 0, 250), c: box(120, 110, 200), d: box(120, 210, 350), e: box(240, 260, 430), r1: box(360, 0, 150), r2: box(360, 160, 300) };
     expect(firstKeys(zones, all, "a")).toEqual(["-", "main:0:d", "left:0:l1", "main:0:c"]);
-    expect(firstKeys(zones, all, "b")).toEqual(["-", "main:0:e", "main:0:a", "right:0:r1"]);
-    expect(firstKeys(zones, all, "c")).toEqual(["main:0:a", "main:0:null", "left:0:l2", "main:0:d"]);
-    expect(firstKeys(zones, all, "d")).toEqual(["main:0:b", "-", "main:0:e", "right:0:null"]);
-    expect(firstKeys(zones, all, "e")).toEqual(["main:0:c", "-", "left:0:l2", "main:0:c"]);
+    expect(firstKeys(zones, all, "b")).toEqual(["-", "main:0:null", "main:0:a", "right:0:r1"]);
+    expect(firstKeys(zones, all, "c")).toEqual(["main:0:a", "main:0:e", "left:0:l2", "main:0:b"]);
+    expect(firstKeys(zones, all, "d")).toEqual(["main:0:c", "-", "left:0:l2", "main:0:null"]);
+    expect(firstKeys(zones, all, "e")).toEqual(["main:0:b", "-", "main:0:d", "right:0:null"]);
   });
 
   test("in a 2-column Stacks main each arrow gives the drawn neighbor, and one Right reaches the Right Column", () => {
-    const zones = [zone("left", false, ["l1"]), zone("main", false, ["a", "c"]), zone("main", false, ["b", "d"], 1), zone("right", false, ["r1"])];
+    const zones = [zone("left", 1, ["l1"]), zone("main", 1, ["a", "c"]), zone("main", 1, ["b", "d"], 1), zone("right", 1, ["r1"])];
     const all = { l1: box(0, 0, 150), a: box(120, 0, 100), c: box(120, 110, 300), b: box(240, 0, 200), d: box(240, 210, 300), r1: box(360, 0, 150) };
     expect(firstKeys(zones, all, "a")).toEqual(["-", "main:0:null", "left:0:l1", "main:1:b"]);
     expect(firstKeys(zones, all, "c")).toEqual(["main:0:a", "-", "left:0:null", "main:1:d"]);
@@ -85,14 +86,14 @@ describe("key places", () => {
 
   test("on one column only up and down move", () => {
     const all = { a: box(0, 0, 100), b: box(0, 110, 200) };
-    expect(firstKeys([zone("main", false, ["a", "b"])], all, "a")).toEqual(["-", "main:0:null", "-", "-"]);
+    expect(firstKeys([zone("main", 1, ["a", "b"])], all, "a")).toEqual(["-", "main:0:null", "-", "-"]);
   });
 
   test("up joins the card it passes above, down the card it passes below", () => {
-    const zones = [zone("main", false, ["a", "b", "c"])];
+    const zones = [zone("main", 1, ["a", "b", "c"])];
     const all = { a: box(0, 0, 100), b: box(0, 110, 200), c: box(0, 210, 300) };
-    expect(keyPlaces(zones, boxes(all), "b", "up")[0]).toEqual({ home: "main", column: 0, before: "a", joins: "next" });
-    expect(keyPlaces(zones, boxes(all), "b", "down")[0]).toEqual({ home: "main", column: 0, before: null, joins: "previous" });
+    expect(keyPlaces(zones, boxes(all), rowsOf(all), "b", "up")[0]).toEqual({ home: "main", column: 0, before: "a", joins: "next" });
+    expect(keyPlaces(zones, boxes(all), rowsOf(all), "b", "down")[0]).toEqual({ home: "main", column: 0, before: null, joins: "previous" });
   });
 
   test("a key step and a pointer drop to the same place give the same Dashboard", () => {
@@ -106,7 +107,7 @@ describe("key places", () => {
     };
     const zones = zonesOf(drawnLayout(dashboard, 4));
     const all = { l1: box(0, 0, 150), a: box(120, 0, 100), c: box(120, 110, 300), b: box(240, 0, 200), d: box(240, 210, 300), r1: box(360, 0, 150) };
-    const key = keyPlaces(zones, boxes(all), "c", "right")[0];
+    const key = keyPlaces(zones, boxes(all), rowsOf(all), "c", "right")[0];
     const pointer = placeAt({ zone: zones[2] as DrawnZone, card: "d" }, 280, 220, boxes(all), "c");
     const byKey = key && dropCard(dashboard, "c", key, 4);
     expect(byKey).not.toBeNull();

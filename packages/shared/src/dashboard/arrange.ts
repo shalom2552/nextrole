@@ -169,18 +169,18 @@ export function setLayout(dashboard: Dashboard, change: { sides?: Sides; columns
 export interface DrawnZone {
   home: Home;
   column: number;
-  flow: boolean;
+  columns: number;
   cards: DrawnCard[];
 }
 
 export function zonesOf(layout: DrawnLayout): DrawnZone[] {
-  if (layout.phone) return [{ home: "main", column: 0, flow: false, cards: layout.cards }];
-  const side = (home: Home, cards: DrawnCard[] | null): DrawnZone[] => (cards ? [{ home, column: 0, flow: false, cards }] : []);
+  if (layout.phone) return [{ home: "main", column: 0, columns: 1, cards: layout.cards }];
+  const side = (home: Home, cards: DrawnCard[] | null): DrawnZone[] => (cards ? [{ home, column: 0, columns: 1, cards }] : []);
   const { main } = layout;
-  const flow = main.heights !== "stacks" && main.columns > 1;
-  const mains: DrawnZone[] = flow
-    ? [{ home: "main", column: 0, flow, cards: main.cards }]
-    : Array.from({ length: main.columns }, (_, column) => ({ home: "main", column, flow, cards: main.cards.filter((card) => card.column === column) }));
+  const mains: DrawnZone[] =
+    main.heights !== "stacks"
+      ? [{ home: "main", column: 0, columns: main.columns, cards: main.cards }]
+      : Array.from({ length: main.columns }, (_, column) => ({ home: "main", column, columns: 1, cards: main.cards.filter((card) => card.column === column) }));
   return [...side("left", layout.left), ...mains, ...side("right", layout.right)];
 }
 
