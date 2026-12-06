@@ -162,6 +162,15 @@ const orgCores = "Labs Software Analytics Systems Studio Robotics Health Logisti
 const firstNames = "Maya Daniel Nora Liam Sofia Ethan Tara Oliver Yasmin Lena Omar Hannah Jonas Priya Evan Chloe Alex Grace Rachel Marcus Aisha Ben Clara David Elena Felix Gina Hugo Iris Jack Kira Leo Mila Noah Olga Paul Quinn Rosa Sam Tess Uma Victor Wren Xavi Yara Zane Ada Bruno Cleo Dmitri".split(" ");
 const lastNames = "Collins Ross Kent Becker Marino Brooks Abbott Grant Malik Fischer Haddad Weiss Keller Nair Shaw Dubois Lowe Turner Gold Lindqvist Novak Silva Rossi Kowalski Tanaka Okafor Larsen Moreau Costa Ivanova Park Nguyen Haas Berg Romano Duarte Walsh Byrne Kaur Mensah".split(" ");
 
+const now = Date.now();
+const dayStart = (offset) => {
+  const date = new Date(now + offset * day);
+  date.setUTCHours(0, 0, 0, 0);
+  return date.toISOString();
+};
+const reminderOf = (offset) => (chance(0.5) ? { at: dayStart(offset), timed: false } : { at: new Date(Date.parse(dayStart(offset)) + int(8, 18) * 3_600_000).toISOString(), timed: true });
+const followUpOf = () => reminderOf(int(-14, 45));
+
 const started = Date.now();
 const orgs = [];
 for (let i = 0; i < counts.organizations; i++) {
@@ -261,7 +270,7 @@ for (let i = 0; i < counts.applications; i++) {
     ...(chance(0.1) && { [appFields.referrer.id]: one(people).id }),
     ...(chance(0.7) && { [appFields.posting.id]: `https://careers.example.com/jobs/${10000 + i}` }),
     ...(chance(0.8) && { [appFields.priority.id]: one(priorities) }),
-    ...(chance(0.5) && { [appFields.deadline.id]: `2026-${String(int(5, 12)).padStart(2, "0")}-${String(int(1, 28)).padStart(2, "0")}` }),
+    ...(chance(0.5) && { [appFields.deadline.id]: dayStart(int(-60, 180)).slice(0, 10) }),
     ...(chance(0.66) && { [appFields.employmentType.id]: one(employmentTypes) }),
     ...(chance(0.75) && { [appFields.level.id]: one(levels) }),
     ...(chance(0.25) && { [appFields.questions.id]: `${sentence()} ${sentence()}` }),
@@ -304,6 +313,10 @@ for (let i = 0; i < counts.interactions; i++) {
   });
 }
 
+for (const [slug, list] of [["contacts", people.map((person) => person.id)], ["applications", applications]]) {
+  for (let i = 0; i < list.length; i += 10) await call("PATCH", `/api/entities/${slug}/${list[i]}`, { followUp: followUpOf() });
+}
+
 const mentionable = [["contacts", people], ["organizations", orgs]];
 function noteBody(mentions) {
   const paragraphs = Array.from({ length: Math.max(int(1, 4), mentions) }, () => [text(`${sentence()} `)]);
@@ -313,13 +326,6 @@ function noteBody(mentions) {
   }
   return { type: "doc", content: paragraphs.map(paragraph) };
 }
-const now = Date.now();
-const dayStart = (offset) => {
-  const date = new Date(now + offset * day);
-  date.setUTCHours(0, 0, 0, 0);
-  return date.toISOString();
-};
-const reminderOf = (offset) => (chance(0.5) ? { at: dayStart(offset), timed: false } : { at: new Date(Date.parse(dayStart(offset)) + int(8, 18) * 3_600_000).toISOString(), timed: true });
 const repeats = ["daily", "weekly", "monthly"];
 const mayRepeat = (reminder) => (chance(0.25) ? { ...reminder, repeat: one(repeats) } : reminder);
 for (let i = 0; i < counts.notes; i++) {
@@ -332,7 +338,7 @@ for (let i = 0; i < counts.notes; i++) {
     ...((mentions > 0 || chance(0.75)) && { body: noteBody(mentions) }),
     ...(dated && turn === 0 && { reminder: reminderOf(-int(10, 120)), state: "done" }),
     ...(dated && turn === 1 && { reminder: mayRepeat(reminderOf(-int(1, 60))) }),
-    ...(dated && turn === 2 && { reminder: mayRepeat(reminderOf(int(7, 365))) }),
+    ...(dated && turn === 2 && { reminder: mayRepeat(reminderOf(int(0, 120))) }),
   };
   await call("POST", "/api/entities/notes", values);
 }

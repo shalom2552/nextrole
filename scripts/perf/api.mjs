@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
+import { datedQuery, daysAfter } from "../../packages/shared/src/index.ts";
 import { config, measuredName, reset, sizeArg, withClient } from "./db.mjs";
 import { waitForApi } from "./wait.mjs";
 
@@ -167,6 +168,10 @@ await measure("GET /api/notes/choices", "picker, no search", get("/api/notes/cho
 await measure("GET /api/notes/choices", "picker, 'offer'", get("/api/notes/choices?search=offer&limit=20"));
 await measure("GET /api/notes/choices", "picker, no match (reads every body)", get("/api/notes/choices?search=zzqx&limit=20"));
 await measure("GET /api/reminders", "", get("/api/reminders"));
+const today = new Date().toISOString().slice(0, 10);
+const datedAround = (before, after) => get(datedQuery({ from: daysAfter(today, -before), to: daysAfter(today, after), timeZone: "UTC" }));
+await measure("GET /api/dated", "week", datedAround(3, 3));
+await measure("GET /api/dated", "month (42 days)", datedAround(20, 21));
 await measure("GET /api/entities/:slug/:id/references", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/references`));
 await measure("GET /api/entities/organizations/:id/applications", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/applications`));
 await measure("GET /api/entities/:slug/:id/references", "contact", get(`/api/entities/contacts/${picks.busyContact}/references`));
