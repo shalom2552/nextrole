@@ -47,3 +47,5 @@ Traps in Vitest, jsdom, Testing Library, the test fakes and browser scripts.
 - A popover menu opens with a zoom from 95%, so an item measured in its first frames reads about 5% short: measure after the animation.
 - Over plain http (`http://api:3000`) Chrome logs an ignored `Cross-Origin-Opener-Policy` header: expected, it applies over the tailnet's HTTPS.
 - Service workers need a secure context: launch with `chromium.launchPersistentContext` and `--unsafely-treat-insecure-origin-as-secure=http://api:3000`. Plain `launch` ignores the flag.
+- The dev journal is shared: Ctrl+Z in any browser undoes the latest change from any browser (`/api/changes/undo-latest`), a user's too.
+- Sticky Note and Note editor saves reached the dev server with `/api` writes routed to fail in the page (`page.route`): type only in a Note made for the check.

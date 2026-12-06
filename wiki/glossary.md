@@ -33,10 +33,16 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Block**: a timed slot with a focus ("Outreach 09:00-10:00"). _Avoid_: Time block, Slot.
 **Target**: a count a Block aims for. _Avoid_: Goal, Quota.
 **Task**: a to-do on a day or in a Block. _Avoid_: Todo.
-**Dashboard**: the home page at `/`, Widgets in a grid the user arranges in edit mode (Edit Dashboard). _Avoid_: Home, Overview.
+**Dashboard**: the home page at `/`: a Top Band over Widgets in Main and side columns, arranged in Edit mode. _Avoid_: Home, Overview.
 **Widget**: one Dashboard tile. _Avoid_: Card, Panel.
-**Layout preset**: one of the fixed column sets of the Dashboard, picked in the Dashboard Layout menu ("Wide Center"); `preset` in code.
-**Dashboard layout**: the layout preset plus the Widgets' order, widths and settings. "Layout" names only this, never a View type.
+**Edit mode**: the Dashboard while Edit Dashboard is on: cards move on a draft (decisions-dashboard D92); its panel or phone sheet is Dashboard Options. _Avoid_: Layout menu.
+**Main**: the Dashboard's middle zone, one to three Main Columns; `home: "main"`. _Avoid_: Center, Grid.
+**Side column**: the Left Column or Right Column beside Main, picked in Side Columns; `sides` and `home` in code. _Avoid_: Sidebar (the app's nav).
+**Top Band**: the strip above the board: greeting, numbers or New buttons, Framed or On Page; `band` in code. _Avoid_: Header, Hero.
+**Width**: a Main card's One Column or Two Columns (`width` 1 or 2). _Avoid_: Span, Size, Small or Large.
+**Widget Heights**: how Main lays out cards: Even Rows, Masonry or Stacks; `heights` in code. _Avoid_: Layout mode.
+**Folded**: a side card drawn in Main because its side column is off or does not fit the width; it goes home when the side shows again.
+**Dashboard layout**: side columns, Main Columns, Widget Heights, the Top Band and each Widget's place, width and settings. "Layout" names only this, never a View type.
 **Archived**: hidden by default, never deleted, restorable. _Avoid_: Deleted, Closed.
 **Document**: a file in the Docs library, with versions. _Avoid_: Attachment, File.
 **CV**: a Document of kind CV. _Avoid_: Resume.

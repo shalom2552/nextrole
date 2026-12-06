@@ -20,7 +20,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 ## Editing
 
-- Press the thing to edit it: a value saves in place, with no Save button. (user)
+- Press the thing to edit it: a value saves in place, with no Save button. (user) The one exception is Dashboard Edit mode, with Save Changes and Discard Changes (decisions-dashboard D92).
 - New opens the record's full page as a draft, never a create dialog. (user)
 
 ## Containers

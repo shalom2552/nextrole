@@ -11,13 +11,13 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 - State is keyed by Notification and cause, so a dismissed one returns only when its cause changes. (user)
 - Rejected: stored Notification rows written by a timer, because they must be kept in step with every record change.
 
-## D83 The Dashboard is one row: a layout preset and an ordered list of Widgets as JSON
+## D83 The Dashboard is one row: the whole layout as one JSON value, read and written whole
 - Why: the layout follows the user between phone and desktop and undoes like any change; the user approved this shape. (user)
-- No row means the default layout (`defaultDashboard`); Reset deletes the row.
-- Each edit is applied on the server (`applyEdit`) as one undo step (decisions D15); one that changes nothing writes nothing.
-- A Widget's stored width is what was asked (1 to 3): clamping to the columns shown and filling a row happen only when drawing (`drawnSpans`), so a Large Widget is Large again on a wider screen.
-- An unreadable entry or a kind with no file stays stored and is left off the screen, as in decisions D73.
-- The grid flows: order plus a width of Small, Medium or Large, with the columns set by the preset. (user)
+- One `parseDashboard` checks it on `PUT /api/dashboard`; nothing queries it by field. No row means `defaultDashboard`.
+- Each Widget is one entry with id, kind, options, `home`, `stack` and `width`: the prototype's three maps keyed by id drift on add and remove.
+- `home` is the zone (Left Column, Main, Right Column); `stack` is a Main card's column under Stacks only; array order is the order within a home.
+- Stored is what was asked; `drawnLayout` clamps: a card whose side column is off draws in Main and goes home when it returns, so nothing is lost.
+- `readDashboard` drops an unreadable entry, so the next Save removes it; a kind with no file stays stored and undrawn.
 - Rejected: a row per Widget, because a move rewrites many rows and gains nothing for one user.
 - Rejected: a JSON setting, because settings are typed columns (decisions D19); browser storage, because it neither follows the user between phone and desktop nor undoes.
 - Rejected: free placement (react-grid-layout), because it adds a dependency with fixed row heights, its own drag and weak keyboard support.
@@ -46,3 +46,21 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 - Why: the user wanted the Widget to show a Note from the page, edited in either place, with @ mentions, which its own text lacked (2026-11-29). (user)
 - Its only option is a Note id; its tint is the Note's own color. The api drops any other key sent, so the old text, title and color cannot return.
 - Rejected: keeping the Widget's own text beside Notes, because the user wanted no old code left behind. (user)
+
+## D92 Dashboard Edit mode works on a draft; Save Changes, Done, Esc, phone Back and leaving the page save it in one write
+- Why: the design's Edit mode has Save changes and Discard changes (`docs/design/dashboard/behavior.md`); trying layouts takes many steps, saved as one undo step (`useDashboardDraft`).
+- Leaving without Done saves rather than asks, so no work is lost and Ctrl+Z undoes it. Discard Changes stays in Edit mode with an Undo toast.
+- Option edits outside Edit mode still save in place, one `PATCH /api/dashboard` each (`setWidgetOptions`); in Edit mode bodies are inert, so none races the draft.
+- Rejected: each edit written on the server as its own undo step, the old way, because Discard would then need many undos.
+
+## D93 The phone column is built from the saved desktop layout, not stored on its own
+- Why: one layout serves both, and the phone order stays the same at any phone width (`phoneOrder`: rank 0 of each column left to right, then rank 1).
+- Edit mode keeps the columns view mode draws: `DashboardFrame` (`Page.tsx`) measures the frame holding board and panel, so cards do not reflow when the panel opens.
+- Masonry sets each card's row span from a `ResizeObserver` (`use-masonry.ts`): native masonry (`display: grid-lanes`) is not in Chromium (as of 2026-12-04).
+- Rejected: CSS columns for Masonry, because order runs down each column and no card can be two wide.
+
+## D94 The board drag runs on Pointer Events with a live layout, not dnd-kit
+- Why: dnd-kit's context re-rendered nested dnd-kit users (Saved View boards) on every pointer move (`use-board-drag.tsx`); dnd-kit stays for Kanban and `SortableRows`.
+- The browser lays out a `drop-slot` at the target and the lifted card stays mounted but hidden, so sides, two-wide cards, Masonry, Stacks and the phone column share one path.
+- A place is offered only where `dropCard` lands the card exactly; others return `null`, because a card landing away from the slot surprises.
+- Rejected: dnd-kit sortable strategies, because they move siblings with transforms that assume equal sizes.
