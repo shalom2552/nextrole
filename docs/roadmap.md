@@ -73,23 +73,29 @@ Foundations first (registry, undo, settings, Option lists, notes, custom fields)
 
 ## Phase 2 — Calendar
 
-Routine, Blocks, Targets, Tasks on one editable Calendar (Day, Week, Month), the Planner for the week, calendar export and Google busy times. Run the day and the week from inside the app.
+Routine, Blocks, Targets, Tasks on one editable Calendar (Day, Week, Month), the Planner for the week, calendar export and Google busy times. Run the day and the week from inside the app. Ordered so each step is usable: the day first, then the repeating week, then planning it, then extras.
 
 - [ ] #27 Phase 2 data model
+- [ ] #107 Dated fields in the registry
+- [ ] #106 Settings: Calendar
 - [ ] #29 Calendar page with Week view and Blocks
-- [ ] #30 Calendar Day and Month views
-- [ ] #48 Calendar view type
-- [ ] #31 Routine
-- [ ] #28 Generic entity links
-- [ ] #32 Block notes and links
+- [ ] #30 Calendar Day view
 - [ ] #33 Tasks
+- [ ] #37 Today Widget
+- [ ] #109 Tasks Widget
+- [ ] #38 Mobile quick capture: tick a Block or Task
+- [ ] #31 Routine
 - [ ] #34 Recurring Tasks
 - [ ] #35 Targets with manual counter
 - [ ] #36 Targets auto-counted from activity
-- [ ] #37 Dashboard: today's agenda and Target progress
-- [ ] #38 Mobile quick capture: tick a Block or Task
+- [ ] #110 Weekly Targets Widget
 - [ ] #77 Planner: week plan
+- [ ] #111 Week Goals Widget
 - [ ] #78 Planner: last-week review
+- [ ] #108 Calendar Month view
+- [ ] #28 Generic entity links
+- [ ] #32 Block notes, and links on Blocks and Tasks
+- [ ] #48 Calendar view type
 - [ ] #79 Calendar export and subscribe feed
 - [ ] #80 Google Calendar busy times
 
