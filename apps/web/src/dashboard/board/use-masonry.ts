@@ -10,6 +10,16 @@ interface Placed {
 
 export function useMasonry(grid: HTMLElement | null, cards: string): void {
   useLayoutEffect(() => {
+    if (!grid) return;
+    return () => {
+      for (const child of grid.children) {
+        if (!(child instanceof HTMLElement)) continue;
+        child.style.removeProperty("--card-rows");
+        child.style.minHeight = "";
+      }
+    };
+  }, [grid]);
+  useLayoutEffect(() => {
     if (!grid || cards === "") return;
     const style = getComputedStyle(grid);
     const unit = Number.parseFloat(style.gridAutoRows);
@@ -40,10 +50,6 @@ export function useMasonry(grid: HTMLElement | null, cards: string): void {
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
-      for (const child of children) {
-        child.style.removeProperty("--card-rows");
-        child.style.minHeight = "";
-      }
     };
   }, [grid, cards]);
 }
