@@ -6,7 +6,7 @@ import { dragStart } from "../../components/drag-start";
 import { scrollerOf, shownSpan } from "../../components/page-scroller";
 import { tokenWidth } from "../../hooks/use-main-reaches";
 import { type BoardDrawn, type Latest, type Place, type Say, type Tell, whereText } from "./board-move";
-import { drawnBoxes, drawnRows, hitAt, overBoard, placeAt, scrollsToward } from "./target";
+import { besideBoard, drawnBoxes, drawnRows, hitAt, placeAt } from "./target";
 import { type Slide, useFlip } from "./use-flip";
 import { type KeyboardMove, useKeyboardMove } from "./use-keyboard-move";
 
@@ -325,13 +325,14 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   };
   const aim = () => {
     if (performance.now() < still) return;
-    const span = shownSpan(scroller);
-    const y = Math.min(Math.max(pointer.y, span.top), span.bottom - 1);
-    const aimed = overBoard(root, pointer.x, pointer.y) || (scrollsToward(pointer.y, span, scroller) && overBoard(root, pointer.x, y));
-    if (!aimed) {
-      if (session.landed !== home) redraw(home);
+    if (besideBoard(root, pointer.x)) {
+      if (session.landed === home) return;
+      redraw(home);
+      tell(() => words.outside);
       return;
     }
+    const span = shownSpan(scroller);
+    const y = Math.min(Math.max(pointer.y, span.top), span.bottom - 1);
     const now = session.landed;
     const next = placeAt(hitAt(root, zones, pointer.x, y), pointer.x, y, drawnBoxes(root), id);
     if (!next || (now && samePlace(next, now.place)) || (refused && samePlace(next, refused))) return;

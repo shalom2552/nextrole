@@ -144,7 +144,7 @@ function DashboardFrame({ onContentWidth, children }: { onContentWidth: (width: 
   }, [frame, scroller, content, onContentWidth]);
   return (
     <WithSidePanel frame={setFrame}>
-      <div ref={setScroller} {...dashboardScrollerProps} {...scrollsPage} className="flex min-w-0 flex-1 flex-col outline-none [overflow-anchor:none] md:overflow-y-auto">
+      <div ref={setScroller} {...dashboardScrollerProps} {...scrollsPage} className="flex min-w-0 flex-1 flex-col overflow-x-clip outline-none [overflow-anchor:none] md:overflow-y-auto">
         <div ref={setContent} className={cn(collection, "flex-1")}>
           {children}
         </div>

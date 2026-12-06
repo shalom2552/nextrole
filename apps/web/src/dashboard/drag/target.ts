@@ -30,21 +30,9 @@ export function placeAt(hit: Hit, x: number, y: number, boxOf: (id: string) => B
 
 const landings = "[data-drop-slot], [data-widget-id]";
 
-export function overBoard(root: Element, x: number, y: number): boolean {
-  const over = document.elementFromPoint(x, y);
-  const page = root.closest(dashboardScrollerSelector);
-  return over !== null && page !== null && (page.contains(over) || over.contains(page));
-}
-
-export interface Scrolled {
-  scrollTop: number;
-  clientHeight: number;
-  scrollHeight: number;
-}
-
-export function scrollsToward(y: number, span: { top: number; bottom: number }, scroller: Scrolled): boolean {
-  if (y < span.top) return scroller.scrollTop > 0;
-  return y >= span.bottom && scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1;
+export function besideBoard(root: Element, x: number): boolean {
+  const { left, right } = (root.closest(dashboardScrollerSelector) ?? root).getBoundingClientRect();
+  return x < left || x >= right;
 }
 
 export function hitAt(root: Element, zones: readonly DrawnZone[], x: number, y: number): Hit {

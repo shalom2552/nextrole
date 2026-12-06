@@ -19,7 +19,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 
 - Phone controls have an `::after` tap area taller than them, which scrolls an `overflow-x-auto` box: use `SegmentedScroller`.
 - A tap-target check that reads a button's box flags falsely: check with `elementFromPoint`, on an enabled button (a disabled `Button` has `pointer-events: none`).
-- Tap areas grow with negative insets: a translated box still overflows where it was laid out.
+- Tap areas grow with negative insets: a translated box still overflows where it was laid out. A card sliding past the phone page width grew the layout viewport and cut the scroll, so the Dashboard scroller clips x (`Page.tsx`).
 - iOS Safari zooms on a focused input under 16px, so phone input text stays at the phone body step or larger.
 
 ## Layout

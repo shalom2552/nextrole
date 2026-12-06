@@ -224,6 +224,7 @@ export const dashboard = {
       moved: (where: string) => `Now ${where}.`,
       dropped: (title: string, where: string) => `${title} dropped ${where}.`,
       putBack: (title: string) => `${title} put back.`,
+      outside: "Off the board. Dropping here puts it back.",
       top: (zone: string | null, column: number | null) => `Already at the top${zone === null ? "" : ` of ${zone}`}${column === null ? "" : `, column ${column}`}.`,
       bottom: (zone: string | null, column: number | null) => `Already at the bottom${zone === null ? "" : ` of ${zone}`}${column === null ? "" : `, column ${column}`}.`,
       left: "No column to the left.",

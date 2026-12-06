@@ -301,12 +301,17 @@ test("Escape saves the draft and leaves Edit mode", async () => {
   expect(document.activeElement).toBe(button(edit.editDashboard));
 });
 
-function stubPointer() {
+function stubPointer(over: (x: number, y: number) => Element | null = () => null) {
+  const box = Element.prototype.getBoundingClientRect;
   Object.assign(Element.prototype, { setPointerCapture: vi.fn() });
-  Object.assign(document, { elementFromPoint: () => null });
+  Object.assign(document, { elementFromPoint: over });
+  const boxes = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    return this.matches("[data-dashboard-scroller]") ? new DOMRect(0, 0, 1000, 800) : box.call(this);
+  });
   onTestFinished(() => {
     Reflect.deleteProperty(Element.prototype, "setPointerCapture");
     Reflect.deleteProperty(document, "elementFromPoint");
+    boxes.mockRestore();
   });
 }
 
@@ -376,12 +381,7 @@ test("leaving Edit mode mid-drag puts a card back and drops a carried Widget wit
 
 test("a Widget dragged out of Add Widget closes the window and lands where it is dropped, and Escape opens the window again and adds nothing", async () => {
   let over: Element | null = null;
-  Object.assign(Element.prototype, { setPointerCapture: vi.fn() });
-  Object.assign(document, { elementFromPoint: () => over });
-  onTestFinished(() => {
-    Reflect.deleteProperty(Element.prototype, "setPointerCapture");
-    Reflect.deleteProperty(document, "elementFromPoint");
-  });
+  stubPointer(() => over);
   const api = await editing();
   const gallery = () => screen.queryByRole("dialog", { name: edit.addWidget });
   const lift = async (title: string) => {
@@ -411,25 +411,29 @@ test("a Widget dragged out of Add Widget closes the window and lands where it is
   expect(api.dashboard.writes).toEqual([]);
 });
 
-test("a card dragged off the scroller, as over the page header, aims back at its own place and lands there", async () => {
-  Object.assign(Element.prototype, { setPointerCapture: vi.fn() });
-  Object.assign(document, { elementFromPoint: (_: number, at: number) => (at < 0 ? document.body : cellNamed(words.kinds.followUpsDue.title)) });
-  onTestFinished(() => {
-    Reflect.deleteProperty(Element.prototype, "setPointerCapture");
-    Reflect.deleteProperty(document, "elementFromPoint");
-  });
+test("a card dragged above the board aims at the nearest place and lands there, and one dragged beside the board goes back", async () => {
+  stubPointer((_, y) => (y < 0 ? document.body : y < 100 ? cellNamed(waitingOnMe.title) : cellNamed(words.kinds.followUpsDue.title)));
   const api = await editing();
   const order = () => [...document.querySelectorAll<HTMLElement>("[data-slot=dashboard-board] [data-widget-id]")].map((cell) => cell.dataset.widgetId);
-  const move = (y: number) => fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: y });
+  const move = (x: number, y: number) => fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: x, clientY: y });
 
   liftCard(cellNamed(quiet.title));
-  move(300);
+  move(30, 300);
   await waitFor(() => expect(order()).toEqual([testId(1), testId(3), testId(2)]));
-  move(-10);
-  await waitFor(() => expect(order()).toEqual([testId(1), testId(2), testId(3)]));
+  move(30, -10);
+  await waitFor(() => expect(order()).toEqual([testId(2), testId(1), testId(3)]));
   fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: -10 });
+  expect(titles()).toEqual([quiet.title, waitingOnMe.title, words.kinds.followUpsDue.title]);
 
-  expect(titles()).toEqual([waitingOnMe.title, quiet.title, words.kinds.followUpsDue.title]);
+  liftCard(cellNamed(quiet.title));
+  move(30, 300);
+  await waitFor(() => expect(order()).toEqual([testId(1), testId(3), testId(2)]));
+  move(1200, 300);
+  await waitFor(() => expect(order()).toEqual([testId(2), testId(1), testId(3)]));
+  expect(spoken()).toBe(edit.moving.outside);
+  fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 1200, clientY: 300 });
+
+  expect(titles()).toEqual([quiet.title, waitingOnMe.title, words.kinds.followUpsDue.title]);
   expect(lifted()).toBe(0);
   expect(api.dashboard.writes).toEqual([]);
 });

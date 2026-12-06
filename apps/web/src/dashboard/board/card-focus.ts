@@ -25,7 +25,7 @@ function reveal(cell: HTMLElement, target: Element) {
   const shown = shownSpan(scroller);
   const { y } = slideOf(cell);
   const aimed = target.getBoundingClientRect();
-  if (aimed.bottom - y > shown.top && aimed.top - y < shown.bottom) return;
+  if (aimed.top - y >= shown.top && aimed.bottom - y <= shown.bottom) return;
   const box = cell.getBoundingClientRect();
   const [top, bottom] = [box.top - y, box.bottom - y];
   scroller.scrollTop += bottom - top > shown.bottom - shown.top || top < shown.top ? top - shown.top : bottom - shown.bottom;
