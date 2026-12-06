@@ -28,11 +28,10 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Planned Interaction**: an Interaction dated in the future. _Avoid_: Scheduled, Reminder.
 **Interview step**: one step of an Application's hiring process. _Avoid_: Round, Stage.
 **Calendar**: the one place time is edited (Day, Week, Month); also a view type on a list with a date. _Avoid_: Schedule.
-**Planner**: the Workspace page for planning one week. _Avoid_: Week view.
-**Routine**: the per-weekday template of Blocks. _Avoid_: Schedule.
-**Block**: a timed slot with a focus ("Outreach 09:00-10:00"). _Avoid_: Time block, Slot.
-**Target**: a count a Block aims for. _Avoid_: Goal, Quota.
-**Task**: a to-do on a day or in a Block. _Avoid_: Todo.
+**Routine**: the user's repeating Blocks (decisions-calendar D95). _Avoid_: Schedule, Template.
+**Block**: time the user placed on the Calendar, with a name ("Outreach 09:00-10:00"); may repeat. _Avoid_: Time block, Slot, Event.
+**Goal**: a weekly number for one activity the app counts itself ("10 Applications a week") (decisions-calendar D97). _Avoid_: Target, Quota.
+**Task**: a to-do the user ticks, with an optional day; may repeat (decisions-calendar D96). _Avoid_: Todo.
 **Dashboard**: the home page at `/`: a Top Band over Widgets in Main and side columns, arranged in Edit mode. _Avoid_: Home, Overview.
 **Widget**: one Dashboard tile. _Avoid_: Card, Panel.
 **Edit mode**: the Dashboard while Edit Dashboard is on: cards move on a draft (decisions-dashboard D92); its panel or phone sheet is Dashboard Options. _Avoid_: Layout menu.

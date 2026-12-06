@@ -27,6 +27,7 @@ Read the pages whose "Read when" matches your task, and only those. On long page
 | [glossary](glossary.md) | naming anything in the domain |
 | [decisions](decisions.md) | changing the data model, stack or a product rule |
 | [decisions-dashboard](decisions-dashboard.md) | changing Notifications, the Dashboard or its Widgets |
+| [decisions-calendar](decisions-calendar.md) | changing the Calendar, Blocks, the Routine, Tasks or Goals |
 | [ui](ui.md) | building, reviewing or briefing UI work |
 | [ui-writing](ui-writing.md) | writing or reviewing text a user sees or hears |
 | [gotchas](gotchas.md) | the api, database or shared code surprises you, or code there looks needless |
@@ -43,7 +44,7 @@ Read the pages whose "Read when" matches your task, and only those. On long page
 - Not built: filtering or grouping by a link with a Role (a Contact's Organizations, an Application's People); a custom field in a record header or phone row; a Note's own second line under Mentioned In (it reads only "Note": `subtitles.ts` cannot word a `reminder`).
 - Offline, a record not viewed lately does not open (TanStack's default `gcTime` dropped it); `PageError` Retry only resets the error boundary, so a crash caused by cached data repeats; server unreachable, once retries are used up the error stays until Retry, a refocus or another answered read.
 - A picker's New row (a relation's, Choose a Note's) saves the record at once: two undo steps, and cancelling a New page leaves it behind.
-- For the user to decide: whether Tasks build on Notes (#33); whether the Roles list, which mixes Contact roles (Recruiter) with kinds of job, is one list or two.
+- For the user to decide: whether the Roles list, which mixes Contact roles (Recruiter) with kinds of job, is one list or two.
 - Known gaps, told to the user: the `,` key (Go to Settings) does not work on a Hebrew keyboard layout (`matchesChord`); a reload within 200 ms of the last typed letter loses it (`typeSearch`).
 - Dashboard: one error per Widget when only data calls fail; the api accepts a second copy of a once-only kind.
 - A Notes segment switch takes about 210 ms at L on the slow phone profile; cause not found, not the search work (as of 2026-11-29).

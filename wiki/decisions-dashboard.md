@@ -2,7 +2,7 @@
 
 _Cap: 150 lines. List them: `grep -n '^## D' decisions-dashboard.md`._
 
-Decisions on Notifications and the Dashboard, split out of [decisions](decisions.md) at its cap. Same format; numbers run across both pages.
+Decisions on Notifications and the Dashboard, split out of [decisions](decisions.md) at its cap. Format and numbering: [decisions](decisions.md).
 
 ## D82 Notifications are derived on each read; only read and dismissed state is stored, outside the change journal
 - Why: like Waiting (decisions D16), a derived list cannot go stale and needs no scheduler.
