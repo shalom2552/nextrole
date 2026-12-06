@@ -41,9 +41,14 @@ export function hitAt(root: Element, zones: readonly DrawnZone[], x: number, y: 
 
 const none: Box = { left: 0, top: 0, right: 0, bottom: 0 };
 
+export function slideOf(element: Element): { x: number; y: number } {
+  const [x = 0, y = 0] = getComputedStyle(element).translate.split(" ").map((part) => Number.parseFloat(part) || 0);
+  return { x, y };
+}
+
 function placed(element: Element): Box {
   const { left, top, right, bottom } = element.getBoundingClientRect();
-  const [x = 0, y = 0] = getComputedStyle(element).translate.split(" ").map((part) => Number.parseFloat(part) || 0);
+  const { x, y } = slideOf(element);
   return { left: left - x, top: top - y, right: right - x, bottom: bottom - y };
 }
 

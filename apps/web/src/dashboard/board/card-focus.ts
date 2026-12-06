@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { scrollerOf, shownSpan } from "../../components/page-scroller";
+import { slideOf } from "../drag/target";
 
 export interface CardAim {
   id: string;
@@ -19,10 +20,15 @@ interface Held {
   top: number;
 }
 
-function hidden(element: Element): boolean {
-  const box = element.getBoundingClientRect();
-  const shown = shownSpan(scrollerOf(element));
-  return box.bottom <= shown.top || box.top >= shown.bottom;
+function reveal(cell: HTMLElement, target: Element) {
+  const scroller = scrollerOf(target);
+  const shown = shownSpan(scroller);
+  const { y } = slideOf(cell);
+  const aimed = target.getBoundingClientRect();
+  if (aimed.bottom - y > shown.top && aimed.top - y < shown.bottom) return;
+  const box = cell.getBoundingClientRect();
+  const [top, bottom] = [box.top - y, box.bottom - y];
+  scroller.scrollTop += bottom - top > shown.bottom - shown.top || top < shown.top ? top - shown.top : bottom - shown.bottom;
 }
 
 function holdAt(cell: HTMLElement, top: number) {
@@ -54,8 +60,7 @@ export function useCardFocus(): CardFocus {
     if (!cell) return;
     const target = aim.control ? cell.querySelector<HTMLElement>(`[data-edit-control=${aim.control}]`) : cell;
     target?.focus({ preventScroll: true });
-    if (!hidden(target ?? cell)) return;
-    cell.scrollIntoView({ block: cell.getBoundingClientRect().height > window.innerHeight ? "start" : "nearest" });
+    reveal(cell, target ?? cell);
   }, [aim]);
   const holdPlace = useCallback(() => {
     const placed = [...cells.current].map(([id, cell]) => ({ id, box: cell.getBoundingClientRect() }));

@@ -4,7 +4,7 @@ import { type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { BottomBar } from "../../components/BottomBar";
-import { SectionDescription, useSidePanelSlot } from "../../components/page-parts";
+import { ActionRow, SectionDescription, useSidePanelSlot } from "../../components/page-parts";
 import { DialogViewBody, ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { PictureChoice } from "./PictureChoice";
 
@@ -127,14 +127,14 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 function PanelFoot({ dirty, atDefault, onReset, onDiscard, onSave }: EditPanelProps) {
   return (
     <div className="flex w-full flex-col gap-buttons">
-      <div className="flex gap-buttons *:flex-1">
+      <ActionRow className="*:flex-1">
         <Button variant="outline" disabled={atDefault} onClick={onReset}>
           {words.reset}
         </Button>
         <Button variant="outline" disabled={!dirty} onClick={onDiscard}>
           {words.discard}
         </Button>
-      </div>
+      </ActionRow>
       <Button className="w-full" disabled={!dirty} onClick={onSave}>
         <CheckIcon aria-hidden />
         {words.save}
