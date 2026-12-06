@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { reminderOf } from "../fields/reminder.js";
-import { nextReminder } from "./next-reminder.js";
+import { zonedInstant, localDateTime } from "../zone.js";
+import { reminderOf } from "./reminder.js";
+import { datesBetween, nextReminder } from "./repeat.js";
 
 type When = { at: string; timed: boolean };
 type Rule = { repeat: "daily" | "weekly" | "monthly"; anchor: number | null; days: readonly number[] };
@@ -125,5 +126,94 @@ describe("the next date of a weekly Reminder on chosen days", () => {
   test("reads the weekday in the zone given, near midnight", () => {
     expect(next(timed("2026-11-30T03:00:00.000Z"), rule("weekly", null, [monday, wednesday]), "2026-11-29", "America/Los_Angeles")).toEqual(moved(timed("2026-12-01T03:00:00.000Z")));
     expect(next(timed("2026-11-29T16:00:00.000Z"), rule("weekly", null, [monday]), "2026-11-30", "Asia/Tokyo")).toEqual(moved(timed("2026-12-06T16:00:00.000Z")));
+  });
+});
+
+describe("the dates of a Reminder in a range of days", () => {
+  const zones = ["UTC", "America/New_York"];
+  const monday = 1;
+  const friday = 5;
+
+  function dates(start: string, { repeat, anchor, days }: Rule | { repeat: "never"; anchor: null; days: readonly number[] }, from: string, to: string, timeZone: string, isTimed = true) {
+    const [day, clock] = start.split(" ") as [string, string];
+    const when = { at: zonedInstant(day, isTimed ? clock : "00:00", timeZone), timed: isTimed };
+    return datesBetween(reminderOf(when, repeat, days, anchor), from, to, timeZone).map((at) => localDateTime(at, timeZone));
+  }
+
+  const once = { repeat: "never" as const, anchor: null, days: [] };
+
+  test.each(zones)("daily answers every day of a week, keeping the time across a clock change (%s)", (zone) => {
+    expect(dates("2026-10-28 09:30", rule("daily"), "2026-10-29", "2026-11-04", zone)).toEqual([
+      "2026-10-29 09:30",
+      "2026-10-30 09:30",
+      "2026-10-31 09:30",
+      "2026-11-01 09:30",
+      "2026-11-02 09:30",
+      "2026-11-03 09:30",
+      "2026-11-04 09:30",
+    ]);
+  });
+
+  test.each(zones)("weekly with no days chosen repeats on the stored weekday (%s)", (zone) => {
+    expect(dates("2026-11-04 18:00", rule("weekly"), "2026-10-01", "2026-11-30", zone)).toEqual(["2026-11-04 18:00", "2026-11-11 18:00", "2026-11-18 18:00", "2026-11-25 18:00"]);
+  });
+
+  test.each(zones)("weekly on chosen days counts the stored date even when it is not a chosen day (%s)", (zone) => {
+    const mondayFriday = rule("weekly", null, [monday, friday]);
+    expect(dates("2026-12-02 08:00", mondayFriday, "2026-11-30", "2026-12-13", zone)).toEqual(["2026-12-02 08:00", "2026-12-04 08:00", "2026-12-07 08:00", "2026-12-11 08:00"]);
+    expect(dates("2026-12-02 08:00", mondayFriday, "2026-12-03", "2026-12-07", zone)).toEqual(["2026-12-04 08:00", "2026-12-07 08:00"]);
+  });
+
+  test.each(zones)("monthly on the 31st clamps to each month's end and goes back to the 31st (%s)", (zone) => {
+    expect(dates("2027-01-31 00:00", rule("monthly"), "2027-01-01", "2027-05-31", zone, false)).toEqual([
+      "2027-01-31 00:00",
+      "2027-02-28 00:00",
+      "2027-03-31 00:00",
+      "2027-04-30 00:00",
+      "2027-05-31 00:00",
+    ]);
+    expect(dates("2027-01-31 00:00", rule("monthly"), "2027-03-01", "2027-04-30", zone, false)).toEqual(["2027-03-31 00:00", "2027-04-30 00:00"]);
+  });
+
+  test.each(zones)("monthly keeps a remembered day from a clamped stored date (%s)", (zone) => {
+    expect(dates("2027-02-28 07:00", rule("monthly", 31), "2027-02-01", "2027-04-30", zone)).toEqual(["2027-02-28 07:00", "2027-03-31 07:00", "2027-04-30 07:00"]);
+  });
+
+  test.each(zones)("monthly on the 31st in a leap year lands on Feb 29 (%s)", (zone) => {
+    expect(dates("2028-01-31 08:00", rule("monthly"), "2028-02-01", "2028-03-31", zone)).toEqual(["2028-02-29 08:00", "2028-03-31 08:00"]);
+  });
+
+  test.each(zones)("a range wholly before the stored date answers nothing (%s)", (zone) => {
+    expect(dates("2026-12-10 09:00", rule("daily"), "2026-12-01", "2026-12-09", zone)).toEqual([]);
+    expect(dates("2026-12-10 09:00", rule("weekly", null, [monday]), "2026-12-01", "2026-12-09", zone)).toEqual([]);
+    expect(dates("2026-12-10 09:00", rule("monthly"), "2026-11-01", "2026-12-09", zone)).toEqual([]);
+  });
+
+  test.each(zones)("a range that ends before it starts answers nothing (%s)", (zone) => {
+    expect(dates("2026-12-01 09:00", rule("daily"), "2026-12-05", "2026-12-04", zone)).toEqual([]);
+  });
+
+  test.each(zones)("a one-time Reminder answers its one date only when it is in the range (%s)", (zone) => {
+    expect(dates("2026-12-04 09:00", once, "2026-12-01", "2026-12-07", zone)).toEqual(["2026-12-04 09:00"]);
+    expect(dates("2026-12-04 09:00", once, "2026-12-04", "2026-12-04", zone)).toEqual(["2026-12-04 09:00"]);
+    expect(dates("2026-12-04 09:00", once, "2026-12-05", "2026-12-11", zone)).toEqual([]);
+    expect(dates("2026-12-04 09:00", once, "2026-11-27", "2026-12-03", zone)).toEqual([]);
+  });
+
+  test("a day-only one stays at local midnight across a clock change", () => {
+    const newYork = "America/New_York";
+    const reminder = reminderOf(dayOnly("2026-10-31T04:00:00.000Z"), "daily");
+    expect(datesBetween(reminder, "2026-10-31", "2026-11-02", newYork)).toEqual(["2026-10-31T04:00:00.000Z", "2026-11-01T04:00:00.000Z", "2026-11-02T05:00:00.000Z"]);
+  });
+
+  test("reads the stored day in the zone given, not UTC", () => {
+    const reminder = reminderOf(timed("2026-11-30T03:00:00.000Z"), "weekly");
+    expect(datesBetween(reminder, "2026-11-29", "2026-12-06", "America/Los_Angeles")).toEqual(["2026-11-30T03:00:00.000Z", "2026-12-07T03:00:00.000Z"]);
+  });
+
+  test.each(zones)("a series set long ago answers only the dates in the range (%s)", (zone) => {
+    expect(dates("1980-03-15 09:00", rule("daily"), "2026-12-07", "2026-12-13", zone)).toHaveLength(7);
+    expect(dates("1980-03-15 09:00", rule("weekly", null, [monday, friday]), "2026-12-07", "2026-12-13", zone)).toEqual(["2026-12-07 09:00", "2026-12-11 09:00"]);
+    expect(dates("1980-01-31 09:00", rule("monthly"), "2026-12-07", "2027-03-06", zone)).toEqual(["2026-12-31 09:00", "2027-01-31 09:00", "2027-02-28 09:00"]);
   });
 });
