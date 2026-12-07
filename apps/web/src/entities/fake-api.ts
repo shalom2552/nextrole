@@ -174,9 +174,7 @@ function threadOf(world: RecordsAndLists, slug: string, id: string, leaveOut?: s
   const now = new Date();
   const thread = (world.records.interactions ?? []).flatMap(({ id: interactionId, values }): ThreadInteraction[] => {
     const linked = interactionId !== leaveOut && Array.isArray(values[slug]) && (values[slug] as unknown[]).includes(id);
-    return linked
-      ? [{ id: interactionId, occurredAt: String(values.occurredAt), kind: values.kind as ThreadInteraction["kind"], direction: values.direction === "incoming" ? "incoming" : "outgoing" }]
-      : [];
+    return linked ? [{ id: interactionId, occurredAt: String(values.occurredAt) }] : [];
   });
   const newestFirst = (a: ThreadInteraction, b: ThreadInteraction) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || (a.id < b.id ? 1 : -1);
   const happened = thread.filter((interaction) => hasHappened(interaction.occurredAt, now));

@@ -30,10 +30,13 @@ const message = (n: number, occurredAt: string, links: { contacts?: string[]; ap
   testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction, occurredAt, contacts: [], applications: [], ...links });
 
 const maya = contact(1, "Maya Collins");
-const lena = contact(2, "Lena Hartmann");
 const noa = contact(3, "Noa Cohen");
 const backend = application(10, acme);
 const frontend = application(11, globex);
+const named = (n: number, name: string) => {
+  const organization = testRecord(n + 100, { ...emptyEntityValues(organizationType), name });
+  return { organization, application: application(n, organization) };
+};
 
 beforeEach(() => {
   narrowAgain = drawWidgetsWide();
@@ -104,29 +107,35 @@ const rowTitles = (box: HTMLElement) =>
     .queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title")
     .map((title) => title.textContent);
 
-test("Quiet Threads is a known kind from its file alone, placed once", () => {
+test("Quiet Applications is a known kind from its file alone, placed once", () => {
   expect(widgetKinds).toContain(quiet);
   expect(quiet.several).toBe(false);
   expect(quiet.width).toBe(1);
 });
 
-test("it lists the threads past Quiet After, longest quiet first, each with the days since the last touch and the last message", async () => {
+test("it lists the Applications past Quiet After, longest quiet first, each with the days since the last touch and the last message", async () => {
+  const initech = named(12, "Initech");
   renderWidgets(
     {
-      contacts: [maya, lena, noa],
-      interactions: [message(20, daysAgo(9), { contacts: [maya.id] }), message(21, daysAgo(14), { contacts: [lena.id] }), message(22, daysAgo(3), { contacts: [noa.id] })],
+      organizations: [acme, globex, initech.organization],
+      applications: [backend, frontend, initech.application],
+      interactions: [
+        message(20, daysAgo(9), { applications: [backend.id] }),
+        message(21, daysAgo(14), { applications: [frontend.id] }),
+        message(22, daysAgo(3), { applications: [initech.application.id] }),
+      ],
     },
     [widget(1)],
   );
   const box = await region();
 
-  await waitFor(() => expect(rowTitles(box)).toEqual(["Lena Hartmann", "Maya Collins"]));
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Globex", "Acme"]));
   const [first, second] = within(box).getAllByRole("link") as [HTMLElement, HTMLElement];
-  expect(first.getAttribute("href")).toBe(`/contacts/${lena.id}`);
+  expect(first.getAttribute("href")).toBe(`/applications/${frontend.id}`);
   expect(within(first).getByText(words.since(14))).toBeDefined();
-  expect(within(first).getByText(copy.records.interactions.name("message", "outgoing", ["Lena Hartmann"]))).toBeDefined();
+  expect(first.querySelectorAll("[title]")).toHaveLength(2);
   expect(within(second).getByText(words.since(9))).toBeDefined();
-  expect(box.textContent).not.toContain("Noa Cohen");
+  expect(box.textContent).not.toContain("Initech");
 });
 
 test("a Contact and their Application quiet on one message are one row that opens the Application", async () => {
@@ -162,9 +171,9 @@ test("on a phone the days since go on the second line, alone when there is no me
 });
 
 test("a Quiet After change reads the list again", async () => {
-  const reads = renderWidgets({ contacts: [maya], interactions: [message(20, daysAgo(9), { contacts: [maya.id] })] }, [widget(1)]);
+  const reads = renderWidgets({ applications: [backend], interactions: [message(20, daysAgo(9), { applications: [backend.id] })] }, [widget(1)]);
   const box = await region();
-  expect(await within(box).findByText("Maya Collins")).toBeDefined();
+  expect(await within(box).findByText("Acme")).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: copy.app.settings.quietDays.label }));
 
@@ -173,13 +182,17 @@ test("a Quiet After change reads the list again", async () => {
 });
 
 test("it lists up to the Show limit and says how many there are", async () => {
-  const contacts = Array.from({ length: 12 }, (_, i) => contact(i + 30, `Contact ${i + 1}`));
-  const interactions = contacts.map((one, i) => message(i + 60, daysAgo(i + 8), { contacts: [one.id] }));
-  renderWidgets({ contacts, interactions }, [widget(1), widget(2, { show: 10 }), widget(3, { show: 20 })]);
+  const made = Array.from({ length: 12 }, (_, i) => named(i + 30, `Company ${i + 1}`));
+  const interactions = made.map((one, i) => message(i + 60, daysAgo(i + 8), { applications: [one.application.id] }));
+  renderWidgets(
+    { organizations: made.map((one) => one.organization), applications: made.map((one) => one.application), interactions },
+    [widget(1), widget(2, { show: 10 }), widget(3, { show: 20 })],
+    Object.fromEntries(made.map((one) => [one.application.id, daysAgo(60)])),
+  );
   const [five, ten, twenty] = (await screen.findAllByRole("region", { name: words.title })) as [HTMLElement, HTMLElement, HTMLElement];
 
   await waitFor(() => expect(within(five).getAllByRole("listitem")).toHaveLength(5));
-  expect(rowTitles(five)[0]).toBe("Contact 12");
+  expect(rowTitles(five)[0]).toBe("Company 12");
   expect(within(five).getByText(copy.dashboard.more(5, 12))).toBeDefined();
   expect(within(ten).getAllByRole("listitem")).toHaveLength(10);
   expect(within(ten).getByText(copy.dashboard.more(10, 12))).toBeDefined();
@@ -187,24 +200,26 @@ test("it lists up to the Show limit and says how many there are", async () => {
   expect(twenty.textContent).not.toContain(copy.dashboard.more(12, 12));
 });
 
-test("with nothing quiet it says how threads get here", async () => {
-  renderWidgets({ contacts: [noa], interactions: [message(22, daysAgo(3), { contacts: [noa.id] })] }, [widget(1)]);
+test("with no Application quiet it says how they get here, and a Contact never shows however long since its last message", async () => {
+  renderWidgets({ contacts: [noa], interactions: [message(22, daysAgo(30), { contacts: [noa.id] })] }, [widget(1)]);
   const box = await region();
 
   expect(await within(box).findByText(words.empty.title)).toBeDefined();
   expect(within(box).getByText(words.empty.description)).toBeDefined();
 });
 
-test("Log Nudge logs one sent message to the row's Contact and the row leaves", async () => {
-  renderWidgets({ contacts: [maya, noa], interactions: [message(20, daysAgo(20), { contacts: [maya.id] }), message(21, daysAgo(30), { contacts: [noa.id] })] }, [widget(1)]);
+test("Log Nudge logs one sent message to the row's Application and the row leaves", async () => {
+  renderWidgets({ applications: [backend, frontend], interactions: [message(20, daysAgo(20), { applications: [backend.id] }), message(21, daysAgo(30), { applications: [frontend.id] })] }, [
+    widget(1),
+  ]);
   const box = await screen.findByRole("region", { name: words.title });
-  await within(box).findByText("Maya Collins");
+  await within(box).findByText("Acme");
 
-  fireEvent.click(within(box).getByRole("button", { name: words.log.label("Maya Collins") }));
+  fireEvent.click(within(box).getByRole("button", { name: words.log.label("Acme") }));
 
-  await waitFor(() => expect(within(box).queryByText("Maya Collins")).toBeNull());
-  expect(within(box).getByText("Noa Cohen")).toBeDefined();
+  await waitFor(() => expect(within(box).queryByText("Acme")).toBeNull());
+  expect(within(box).getByText("Globex")).toBeDefined();
   expect(api.writes.filter((write) => write.method === "POST")).toEqual([
-    { method: "POST", url: `/api/entities/${interactionType.slug}`, body: { kind: "message", direction: "outgoing", contacts: [maya.id] } },
+    { method: "POST", url: `/api/entities/${interactionType.slug}`, body: { kind: "message", direction: "outgoing", applications: [backend.id] } },
   ]);
 });

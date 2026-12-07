@@ -1,8 +1,8 @@
-import { copy, daysSince, type EntityValues, type FieldDefinition, type FixedListSlug, dayTimeAt, followUpField, type WaitingState, waitingStates } from "@nextrole/shared";
+import { copy, daysSince, type EntityValues, type FixedListSlug, dayTimeAt, followUpField, type WaitingState, waitingStates } from "@nextrole/shared";
 import { cn } from "@/lib/utils";
 import { DotName } from "../option-lists/OptionBadge";
 
-type Tone = "attention" | "notice" | "pending" | "idle" | "done";
+type Tone = "attention" | "notice";
 
 interface FixedListMarks {
   tones: Readonly<Record<string, Tone>>;
@@ -12,11 +12,7 @@ interface FixedListMarks {
 
 const waitingTones: Record<WaitingState, Tone> = {
   followUpDue: "attention",
-  waitingOnMe: "attention",
   quiet: "notice",
-  waitingOnThem: "pending",
-  notStarted: "idle",
-  closed: "done",
 };
 
 const overdue = copy.optionLists.fixed.waitingStates.followUpOverdue;
@@ -31,33 +27,14 @@ export const fixedListMarks: Partial<Record<FixedListSlug, FixedListMarks>> = {
   [waitingStates.slug]: { tones: waitingTones, minWidth: 220, age: followUpOverdue },
 };
 
-const quietTones: ReadonlySet<Tone> = new Set<Tone>(["idle", "done"]);
-
-export function leftOffCards(field: FieldDefinition, value: unknown): boolean {
-  if (field.kind !== "fixedOption" || typeof value !== "string") return false;
-  const tone = fixedListMarks[field.fixedList]?.tones[value];
-  return tone !== undefined && quietTones.has(tone);
-}
-
 const dotTones: Record<Tone, string> = {
   attention: "bg-primary",
   notice: "border border-primary",
-  pending: "border border-muted-foreground",
-  idle: "border border-faint",
-  done: "bg-faint",
-};
-
-const textTones: Record<Tone, string> = {
-  attention: "",
-  notice: "",
-  pending: "text-muted-foreground",
-  idle: "text-faint",
-  done: "text-faint",
 };
 
 export function FixedValueMark({ label, tone, age }: { label: string; tone: Tone; age?: string | null }) {
   return (
-    <DotName slot="value-mark" dot={<span aria-hidden className={cn("inline-block size-option-dot shrink-0 rounded-chip", dotTones[tone])} />} title={age ?? label} className={textTones[tone]}>
+    <DotName slot="value-mark" dot={<span aria-hidden className={cn("inline-block size-option-dot shrink-0 rounded-chip", dotTones[tone])} />} title={age ?? label}>
       {age ?? label}
     </DotName>
   );

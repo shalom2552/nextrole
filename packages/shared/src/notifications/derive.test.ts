@@ -177,18 +177,16 @@ describe("the list", () => {
 });
 
 describe("waiting notices", () => {
-  const thread = (direction: "incoming" | "outgoing", occurredAt: string) => ({
-    last: { id: message, occurredAt, kind: "message" as const, direction },
-    planned: false,
-  });
+  const thread = (occurredAt: string) => ({ last: { id: message, occurredAt }, planned: false });
+  const stage = { stageId: "applied", entries: [], stages: [] };
 
-  test("keep only the Follow-Ups due and the Quiet records, with the earliest next change of any record", () => {
+  test("keep only the Follow-Ups due and the Quiet Applications, never a Contact, with the earliest next change of any record", () => {
     const { notices, next } = waitingNotices([
-      { type: "contacts", id: mia, facts: { now, quietDays: 7, followUp: null, ...thread("outgoing", "2026-11-10T09:00:00.000Z") }, followUp: null, nextPlanned: null },
-      { type: "contacts", id: lena, facts: { now, quietDays: 7, followUp: null, ...thread("incoming", "2026-11-21T09:00:00.000Z") }, followUp: null, nextPlanned: null },
+      { type: "applications", id: mia, facts: { now, quietDays: 7, followUp: null, stage, ...thread("2026-11-10T09:00:00.000Z") }, followUp: null, nextPlanned: null },
+      { type: "contacts", id: lena, facts: { now, quietDays: 7, followUp: null, ...thread("2026-11-01T09:00:00.000Z") }, followUp: null, nextPlanned: null },
       { type: "contacts", id: halcyon, facts: { now, quietDays: 7, followUp: null, last: null, planned: true }, followUp: null, nextPlanned: "2026-11-24T10:00:00.000Z" },
     ]);
-    expect(notices).toEqual([{ type: "contacts", id: mia, state: "quiet", cause: { at: "2026-11-10T09:00:00.000Z", interaction: message }, thread: message, followUp: null }]);
+    expect(notices).toEqual([{ type: "applications", id: mia, state: "quiet", cause: { at: "2026-11-10T09:00:00.000Z", interaction: message }, thread: message, followUp: null }]);
     expect(next).toBe("2026-11-24T09:59:00.000Z");
   });
 });

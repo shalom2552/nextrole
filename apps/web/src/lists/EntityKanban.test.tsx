@@ -2,7 +2,6 @@ import {
   applicationType,
   builtInViews,
   copy,
-  dayMs,
   dayOf,
   defaultListState,
   emptyEntityValues,
@@ -178,9 +177,9 @@ test("a board by a list with its Color switch on draws each column's dot, and it
   expect(board().querySelector("[data-slot=kanban-card] [data-slot=color-dot]")).toBeNull();
 });
 
-test("a card shows its record's name, second line and Waiting state, not the value it is grouped by, and links to its record", async () => {
-  const ahead = { at: new Date(Date.now() + 3 * dayMs).toISOString(), timed: false, note: null };
-  setup([{ ...backend, values: { ...backend.values, followUp: ahead } }, data]);
+test("a card shows its record's name, second line and Needs You state, not the value it is grouped by, and links to its record", async () => {
+  const due = { at: new Date(Date.now() - 1000).toISOString(), timed: true, note: null };
+  setup([{ ...backend, values: { ...backend.values, followUp: due } }, data]);
   await openBoard();
 
   const card = within(column("Applied")).getByRole("link");
@@ -200,19 +199,18 @@ test("a card with no second line keeps its place for one, so every card is one h
   expect(kept.map((line) => [line.getAttribute("data-none"), line.textContent])).toEqual([[copy.records.page.noRole, ""]]);
 });
 
-test("a card leaves out Not Started and Closed, keeping the line's place so every card is one height", async () => {
+test("a card with no Needs You state keeps the line's place so every card is one height", async () => {
   const lost = stages.map((one) => (one.name === "Rejected" ? { ...one, extras: { category: "lost" } } : one));
   const rejectedId = stages.find((one) => one.name === "Rejected")?.id;
-  const ahead = { at: new Date(Date.now() + 3 * dayMs).toISOString(), timed: false, note: null };
-  const waitingOne = application(6, acme, { role: dataRole.id, stage: saved.id, followUp: ahead });
-  setup([backend, waitingOne, application(5, bootcamp, { role: dataRole.id, stage: rejectedId })], [], [pipelineView], { stages: structuredClone(lost) });
+  const due = { at: new Date(Date.now() - 1000).toISOString(), timed: true, note: null };
+  const dueOne = application(6, acme, { role: dataRole.id, stage: saved.id, followUp: due });
+  setup([backend, dueOne, application(5, bootcamp, { role: dataRole.id, stage: rejectedId, followUp: due })], [], [pipelineView], { stages: structuredClone(lost) });
   await openBoard();
 
   const card = (name: string) => within(column(name)).getByRole("link");
   await waitFor(() => expect(stateNames.filter((state) => within(card("Saved")).queryByText(state))).toHaveLength(1));
-  for (const name of ["Applied", "Rejected"]) expect(stateNames.filter((state) => within(card(name)).queryByText(state))).toEqual([]);
+  expect(stateNames.filter((state) => within(card("Rejected")).queryByText(state))).toEqual([]);
   const lines = (name: string) => card(name).querySelectorAll(".min-h-lh").length;
-  expect(lines("Applied")).toBe(lines("Saved"));
   expect(lines("Rejected")).toBe(lines("Saved"));
 });
 

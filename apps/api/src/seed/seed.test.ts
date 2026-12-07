@@ -109,7 +109,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
     contacts: (await testApp.app.inject({ url: "/api/entities/contacts" })).json<Followed[]>(),
   };
   const states = (type: keyof typeof records) => new Set(records[type].map((record) => record.values.waiting));
-  expect(states("applications")).toEqual(new Set(["followUpDue", "waitingOnMe", "quiet", "waitingOnThem", "notStarted", "closed"]));
+  expect(states("applications")).toEqual(new Set(["followUpDue", "quiet", null]));
   expect(records.contacts.every((record) => !Object.hasOwn(record.values, "waiting"))).toBe(true);
 
   const followUps = [...records.applications, ...records.contacts].flatMap((record) => record.values.followUp ?? []);
@@ -120,7 +120,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(followUps.some((followUp) => followUp.timed && followUp.note !== null)).toBe(true);
 
   for (const [type, name] of [
-    ["applications", copy.terms.waitingOnMe.title],
+    ["applications", copy.terms.waiting.title],
     ["applications", copy.terms.quiet.title],
   ] as const) {
     const saved = (await testApp.app.inject({ url: `/api/views?entityType=${type}` })).json<{ name: string; state: { filters?: { field: string; values?: string[] }[] } }[]>();
@@ -152,7 +152,8 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(shown.some((reminder) => reminder.repeat !== "never")).toBe(true);
 
   const waiting = (await testApp.app.inject({ url: "/api/waiting" })).json<WaitingRows>().states;
-  for (const [state, { rows }] of Object.entries(waiting)) expect(new Set(rows.map((row) => row.record.type)), state).toEqual(new Set(["applications", "contacts"]));
+  expect(new Set(waiting.followUpDue.rows.map((row) => row.record.type))).toEqual(new Set(["applications", "contacts"]));
+  expect(new Set(waiting.quiet.rows.map((row) => row.record.type))).toEqual(new Set(["applications"]));
   expect(waiting.quiet.rows.some((row) => row.detail === null)).toBe(true);
   expect(waiting.quiet.rows.some((row) => row.detail !== null)).toBe(true);
   expect(waiting.followUpDue.rows.some((row) => row.detail)).toBe(true);

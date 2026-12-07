@@ -73,12 +73,12 @@ test("a Contact's header shows no Waiting state, whoever wrote last", async () =
   expect(waitingStates.values.filter(({ label }) => within(facts()).queryByText(label))).toEqual([]);
 });
 
-test("an Application with nothing logged reads Not Started in its header", async () => {
+test("an Application with nothing logged shows no Needs You state in its header", async () => {
   setupApplications([elsewhere], { records: { interactions: [] } });
   await openAddress(`/applications/${elsewhere.id}`);
   await screen.findByRole("heading", { level: 1, name: /Bootcamp/ });
 
-  await waitFor(() => expect(within(facts()).getByText(states.notStarted)).toBeDefined());
+  expect(waitingStates.values.filter(({ label }) => within(facts()).queryByText(label))).toEqual([]);
 });
 
 const waitingCell = () => {
@@ -95,7 +95,7 @@ test("a Follow-Up that comes due while the list is open turns the row to Follow-
     withFollowUp({ at: new Date(2026, 10, 23, 10, 5).toISOString(), timed: true, note: null });
     await openAddress("/applications");
     await loadedRows();
-    await waitFor(() => expect(waitingCell()).toBe(states.waitingOnThem));
+    await waitFor(() => expect(waitingCell()).toBe(""));
 
     act(() => vi.advanceTimersByTime(10 * 60_000));
 

@@ -1,5 +1,5 @@
 import { common, type OptionUserCounts as Users, optionHolders, optionUsersParts } from "./common.js";
-import { article, capitalized, count, formatOverdue, list, quote } from "./format.js";
+import { article, capitalized, count, formatOverdue, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
 const usedOnce = (users: Users) => optionHolders(users) === 1;
@@ -169,15 +169,11 @@ export const optionLists = {
       incoming: "Incoming",
     },
     waitingStates: {
-      title: "Waiting States",
-      why: `Who acts next on ${article(terms.application.sentence.one)} ${terms.application.sentence.one} or ${terms.contact.sentence.one}, from its ${list([terms.interaction.sentence.many, terms.followUp.sentence.one, `latest ${terms.stage.sentence.one} change`], "and")}.`,
+      title: terms.waiting.title,
+      why: `What needs you on an open ${terms.application.sentence.one}: its ${terms.followUp.sentence.one} came due, or it went ${terms.quiet.sentence} with no ${terms.interaction.sentence.one} or ${terms.stage.sentence.one} change for a while.`,
       followUpDue: `${terms.followUp.title.one} Due`,
       followUpOverdue: (days: number) => `${terms.followUp.title.one} ${formatOverdue(days)}`,
-      waitingOnMe: terms.waitingOnMe.title,
       quiet: terms.quiet.title,
-      waitingOnThem: terms.waitingOnThem.title,
-      notStarted: "Not Started",
-      closed: "Closed",
     },
     repeats: {
       title: "Repeats",

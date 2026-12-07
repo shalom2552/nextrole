@@ -6,7 +6,7 @@ import { lists } from "./lists.js";
 import { records } from "./records.js";
 import { type Noun, terms } from "./terms.js";
 
-const { dashboard: place, widget, followUp, interaction, quiet, application, contact, thread, view, note, reminder } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet, application, contact, view, note, reminder } = terms;
 
 const followUpsDue = `${followUp.title.many} Due`;
 
@@ -14,7 +14,7 @@ const markDone = records.notes.markDone;
 
 const pushTooltip = "Push to a Later Day";
 
-const quietThreads = `${quiet.title} ${thread.title.many}`;
+const quietApplications = `${quiet.title} ${application.title.many}`;
 
 const stickyNote = "Sticky Note";
 
@@ -83,12 +83,12 @@ export const dashboard = {
       },
     },
     quiet: {
-      title: quietThreads,
-      description: `${capitalized(thread.sentence.many)} ${terms.waitingOnThem.sentence} past ${app.settings.quietDays.label}, longest ${quiet.sentence} first.`,
-      shown: (n: number) => count(n, thread.title),
+      title: quietApplications,
+      description: `Open ${application.sentence.many} with nothing new past ${app.settings.quietDays.label}, longest ${quiet.sentence} first.`,
+      shown: (n: number) => count(n, application.title),
       since: since(quiet.sentence),
-      empty: { title: `No ${quietThreads}`, description: `${capitalized(thread.sentence.many)} that go ${quiet.sentence} show here.` },
-      loadError: common.loadError(quietThreads),
+      empty: { title: `No ${quietApplications}`, description: `${capitalized(application.sentence.many)} that go ${quiet.sentence} show here.` },
+      loadError: common.loadError(quietApplications),
       log: { tooltip: "Log Nudge", label: (name: string) => `Log Nudge to ${name}` },
       later,
     },
@@ -178,7 +178,7 @@ export const dashboard = {
     due: (n: string) => `${n} due`,
     noCount: "–",
     nothingDue: "Nothing due",
-    numbers: { due: "Due", active: `Active ${application.title.many}`, quiet: quietThreads },
+    numbers: { due: "Due", active: `Active ${application.title.many}`, quiet: quietApplications },
   },
 
   empty: { title: `No ${widget.title.many}`, description: `${capitalized(widget.sentence.many)} you add show here.` },

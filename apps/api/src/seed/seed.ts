@@ -10,7 +10,6 @@ import {
   defaultDashboard,
   type EntitySlug,
   type FollowUp,
-  type InteractionDirection,
   lastDateOf,
   monthDay,
   needingStates,
@@ -512,22 +511,14 @@ async function main() {
 
   const contactNamed = (name: string) => contactIds[contacts.findIndex(([contact]) => contact === name)] as string;
   const applicationNamed = (organization: string, role: string) => applicationIds[applications.findIndex(([org, appRole]) => organizations[org]?.[0] === organization && appRole === role)] as string;
-  const threads: [direction: InteractionDirection, kind: string, daysAgo: number, contact: string, application?: [organization: string, role: string]][] = [
-    ["incoming", "message", 1, "Jonas Keller", ["Nimbus Cloud Works", "Data Engineering"]],
-    ["outgoing", "message", 10, "Priya Nair"],
-    ["outgoing", "call", 2, "Rachel Gold"],
-    ["incoming", "message", 1, "Hannah Weiss"],
-  ];
-  for (const [direction, kind, daysAgo, contact, application] of threads) {
-    await call("POST", "/api/entities/interactions", {
-      kind,
-      direction,
-      occurredAt: stamp(-daysAgo, 11),
-      contacts: [contactNamed(contact)],
-      ...(application && { applications: [applicationNamed(...application)] }),
-    });
-    interactionCount++;
-  }
+  await call("POST", "/api/entities/interactions", {
+    kind: "message",
+    direction: "incoming",
+    occurredAt: stamp(-12, 11),
+    contacts: [contactNamed("Jonas Keller")],
+    applications: [applicationNamed("Nimbus Cloud Works", "Data Engineering")],
+  });
+  interactionCount++;
 
   const dayStart = (days: number) => `${daysFromNow(days)}T00:00:00.000Z`;
   const followUps: [type: "applications" | "contacts", id: string, followUp: FollowUp][] = [
@@ -647,7 +638,7 @@ async function main() {
     ["contacts", "Recently Contacted", { filters: [{ field: "lastContact", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: "lastContact", direction: "desc" } }],
     ["contacts", "Close Network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }], search: "" }],
     ["contacts", "Everyone, Archived Too", { showArchived: true, sort: { field: "name", direction: "asc" } }],
-    ["applications", copy.terms.waitingOnMe.title, { filters: [needsMe] }],
+    ["applications", copy.terms.waiting.title, { filters: [needsMe] }],
     ["applications", copy.terms.quiet.title, { filters: [{ field: waitingField.key, type: "fixed", values: ["quiet"] satisfies WaitingState[] }] }],
     ["applications", "By Priority", { group: appFields.priority.id }],
     ["applications", "Board by Priority", { viewType: "kanban", group: appFields.priority.id }],

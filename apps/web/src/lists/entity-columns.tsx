@@ -18,7 +18,6 @@ import type { DataTableColumn, RowDay, TableGroup } from "../components/DataTabl
 import type { OptionSource } from "../entities/fields/cells";
 import { blankWhenEmpty, listedFields } from "../entities/fields/list-parts";
 import { entityLooks } from "../entities/look";
-import { leftOffCards } from "../fixed-lists/marks";
 
 const titleMinWidth = 200;
 
@@ -39,7 +38,7 @@ export function entityColumns(type: ResolvedEntityType, fields: readonly ListFie
     cell: (record, plain) =>
       field.key === type.titleField ? (
         <MarkedName name={recordIdentity(type, record).title} archived={isArchived(record)} compact />
-      ) : plain && leftOffCards(field, record.values[field.key]) ? null : (
+      ) : (
         <Cell field={field} value={record.values[field.key]} plain={plain} related={record.related} values={record.values} today={today} />
       ),
   }));

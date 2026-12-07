@@ -67,11 +67,7 @@ export const waitingStates = defineFixedList({
   why: fixed.waitingStates.why,
   values: [
     { value: "followUpDue", label: fixed.waitingStates.followUpDue },
-    { value: "waitingOnMe", label: fixed.waitingStates.waitingOnMe },
     { value: "quiet", label: fixed.waitingStates.quiet },
-    { value: "waitingOnThem", label: fixed.waitingStates.waitingOnThem },
-    { value: "notStarted", label: fixed.waitingStates.notStarted },
-    { value: "closed", label: fixed.waitingStates.closed },
   ],
 });
 

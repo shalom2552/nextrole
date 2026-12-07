@@ -11,7 +11,7 @@ const definitions = defineSettings({
   quietDays: {
     kind: "integer",
     label: "Quiet after",
-    description: "Waiting on them turns Quiet after this.",
+    description: "An open application turns quiet after this.",
     unit: { one: "day", many: "days" },
     min: 1,
     max: 90,
@@ -47,7 +47,7 @@ test("shows each setting with its label, description and unit, asks for the numb
 
   expect(quietDays().value).toBe("14");
   expect(quietDays().getAttribute("inputmode")).toBe("numeric");
-  expect(screen.getByText("Waiting on them turns Quiet after this.")).toBeDefined();
+  expect(screen.getByText("An open application turns quiet after this.")).toBeDefined();
   expect(screen.getByText("days")).toBeDefined();
   expect(screen.getByRole("switch", { name: "Week starts on Monday" }).getAttribute("aria-checked")).toBe("true");
   expect(screen.getByRole("radio", { name: "15 minutes" }).getAttribute("aria-checked")).toBe("true");

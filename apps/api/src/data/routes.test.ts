@@ -158,6 +158,7 @@ test("an import of an export from before the Dashboard was one layout gives the 
 
 test("an import of an export naming things since removed loads, and the pages drop what no longer exists", async () => {
   const app = await seeded();
+  await answer(app, "POST", "/api/views", { entityType: "applications", name: "Old Waiting", state: {} });
   const file = await exported(app);
   const settingsRows = file.tables.settings?.map((row) => ({ ...row, notify_reply: false }));
   const waitingOnMe = { id: crypto.randomUUID(), kind: "waitingOnMe", options: { show: 5 }, width: 1, home: "main", stack: 0 };
@@ -170,7 +171,15 @@ test("an import of an export naming things since removed loads, and the pages dr
     columns: ["email", "waiting"],
     hiddenColumns: ["waitingOnMe"],
   };
-  const views = file.tables.saved_views?.map((row) => (row.name === "Recruiters" ? { ...row, state: waitingState } : row));
+  const applicationsState = {
+    filters: [{ field: "waiting", type: "fixed", values: ["waitingOnMe", "quiet", "waitingOnThem"] }],
+    sort: { field: "waiting", direction: "asc" },
+    group: "waiting",
+    hiddenColumns: ["waitingOnThem", "notStarted", "quiet"],
+    cardFields: ["waiting", "goneField", "applied"],
+  };
+  const stateOf = (name: unknown) => (name === "Recruiters" ? waitingState : name === "Old Waiting" ? applicationsState : null);
+  const views = file.tables.saved_views?.map((row) => ({ ...row, state: stateOf(row.name) ?? row.state }));
 
   const response = await importInto(app, { ...file, tables: { ...file.tables, settings: settingsRows, dashboard: [{ id: crypto.randomUUID(), layout }], saved_views: views } });
 
@@ -181,6 +190,16 @@ test("an import of an export naming things since removed loads, and the pages dr
   const cut = await answer<ViewCut>(app, "GET", `/api/views/${recruiters?.id}/cut?${new URLSearchParams({ show: "5", today: "2026-12-04", timeZone: "UTC" })}`);
   expect(cut.state).toMatchObject({ filters: [], sort: { field: "relevance" }, group: null, columns: ["email"], hiddenColumns: [] });
   expect(cut.matched).toBe(1);
+  const applicationViews = await answer<SavedView[]>(app, "GET", "/api/views?entityType=applications");
+  const oldWaiting = applicationViews.find((view) => view.name === "Old Waiting");
+  const board = await answer<ViewCut>(app, "GET", `/api/views/${oldWaiting?.id}/cut?${new URLSearchParams({ show: "5", today: "2026-12-04", timeZone: "UTC" })}`);
+  expect(board.state).toMatchObject({
+    filters: [{ field: "waiting", type: "fixed", values: ["quiet"] }],
+    sort: { field: "waiting", direction: "asc" },
+    group: "waiting",
+    hiddenColumns: ["quiet"],
+    cardFields: ["applied", "waiting"],
+  });
   expect(await answer(app, "GET", "/api/settings")).not.toHaveProperty("notifyReply");
   expect(await answer(app, "GET", "/api/dashboard")).toEqual(layout);
 });

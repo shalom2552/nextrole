@@ -187,7 +187,7 @@ export const records = {
   },
 
   waiting: {
-    none: "Not in Touch Yet",
+    none: "Nothing Needed",
   },
   followUps: {
     cleared: (n: number) => `${followUpCount(n)} cleared`,

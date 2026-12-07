@@ -342,28 +342,32 @@ test("on a phone a row shows the role under the Organization and the Stage on th
   await waitFor(() => expect(right?.firstElementChild?.textContent).toBe("Applied"));
 });
 
-test("on a phone a row shows an active Waiting state under its Stage, and nothing for Not Started or Closed", async () => {
+test("on a phone a row shows Follow-Up Due under its Stage, and nothing for a Follow-Up still ahead or a closed one", async () => {
   window.innerWidth = 360;
+  const due = { at: new Date(Date.now() - 1000).toISOString(), timed: true, note: null };
   const ahead = { at: new Date(Date.now() + 3 * dayMs).toISOString(), timed: false, note: null };
-  const closed = testRecord(7, { ...emptyEntityValues(applicationType), organization: bootcamp.id, role: dataRole.id, stage: rejected.id });
-  setupApplications([{ ...backend, values: { ...backend.values, followUp: ahead } }, elsewhere, closed], { records: { interactions: [] } });
+  const closed = testRecord(7, { ...emptyEntityValues(applicationType), organization: bootcamp.id, role: dataRole.id, stage: rejected.id, followUp: due });
+  setupApplications([{ ...backend, values: { ...backend.values, followUp: due } }, { ...elsewhere, values: { ...elsewhere.values, followUp: ahead } }, closed], { records: { interactions: [] } });
   await openAddress("/applications");
 
   const states = copy.optionLists.fixed.waitingStates;
-  await waitFor(async () => expect((await phoneRowSides("Acme"))[1]?.textContent).toBe(`Applied${states.waitingOnThem}`));
+  await waitFor(async () => expect((await phoneRowSides("Acme"))[1]?.textContent).toBe(`Applied${states.followUpDue}`));
   const others = screen.getAllByRole("link", { name: "Bootcamp" }).map((link) => (link.closest("li") as HTMLElement).textContent);
   expect(others).toHaveLength(2);
-  expect(others.filter((text) => text?.includes(states.notStarted) || text?.includes(states.closed))).toEqual([]);
+  expect(others.filter((text) => text?.includes(states.followUpDue))).toEqual([]);
 });
 
-test("the list opens on Relevance: an Application waiting on someone before one not started, then the most recently active first", async () => {
-  const lateApplied = { ...backend, id: testId(9), updatedAt: "2026-11-01T09:00:00.000Z" };
-  setupApplications([lateApplied, backend, { ...elsewhere, updatedAt: "2026-11-12T09:00:00.000Z" }]);
+test("the list opens on Relevance: Follow-Up Due first, then open ones by newest activity, closed ones last", async () => {
+  const due = { at: new Date(Date.now() - 1000).toISOString(), timed: true, note: null };
+  const dueOne = { ...backend, updatedAt: "2026-10-01T09:00:00.000Z", values: { ...backend.values, followUp: due } };
+  const lateWish = { ...elsewhere, id: testId(9), updatedAt: "2026-11-01T09:00:00.000Z" };
+  const closed = { ...testRecord(7, { ...emptyEntityValues(applicationType), organization: bootcamp.id, role: dataRole.id, stage: rejected.id }), updatedAt: "2026-12-01T09:00:00.000Z" };
+  setupApplications([closed, lateWish, dueOne, { ...elsewhere, updatedAt: "2026-11-12T09:00:00.000Z" }], { records: { interactions: [] } });
   await openAddress("/applications");
 
-  await screen.findByRole("link", { name: "Bootcamp" });
+  await screen.findByRole("link", { name: "Acme" });
   const rows = screen.getAllByRole("row").slice(1);
-  expect(rows.map((row) => within(row).getAllByRole("link")[0]?.getAttribute("href"))).toEqual([backend.id, lateApplied.id, elsewhere.id].map((id) => `/applications/${id}`));
+  expect(rows.map((row) => within(row).getAllByRole("link")[0]?.getAttribute("href"))).toEqual([backend.id, elsewhere.id, lateWish.id, closed.id].map((id) => `/applications/${id}`));
 });
 
 test("the list groups and filters by Organization, offering the Organizations it links to and no No Organization", async () => {

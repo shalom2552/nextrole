@@ -3,7 +3,7 @@ import { article, capitalized, count, formatDays, formatOverdue, list, quote } f
 import { lists } from "./lists.js";
 import { terms } from "./terms.js";
 
-const { color, followUp, interaction, location, note, pipeline, profile, quiet, reminder, role, stage, thread } = terms;
+const { color, followUp, interaction, location, note, pipeline, profile, quiet, reminder, role, stage } = terms;
 
 const notifications = terms.notification.sentence;
 
@@ -182,7 +182,7 @@ export const app = {
     },
     quietDays: {
       label: quietAfter,
-      description: `${capitalized(terms.waitingOnThem.sentence)} turns to ${terms.quiet.sentence} after this many days with nothing new.`,
+      description: `An open ${terms.application.sentence.one} turns ${terms.quiet.sentence} after this many days with no ${interaction.sentence.one} or ${stage.sentence.one} change.`,
     },
     data: {
       title: "Data & Backup",
@@ -240,7 +240,7 @@ export const app = {
       digest: { label: "Daily Digest", description: `A summary of what needs you, from ${digestTime} each day.` },
       followUpDue: { label: `${followUp.title.many} Due`, description: `When a ${followUp.sentence.one} date arrives.` },
       reminderDue: { label: `${note.title.one} ${reminder.title.many}`, description: `When a ${note.sentence.one}’s ${reminder.sentence.one} date arrives.` },
-      quiet: { label: `Went ${quiet.title}`, description: `When someone you’re waiting on hasn’t replied in ${quietAfter} days.` },
+      quiet: { label: `Went ${quiet.title}`, description: `When an open ${terms.application.sentence.one} has had nothing new in ${quietAfter} days.` },
       planned: { label: `Planned ${interaction.title.many}`, description: `Before each planned ${interaction.sentence.one} starts.` },
       digestTime: { label: digestTime },
       reminderLead: {
@@ -265,7 +265,7 @@ export const app = {
     loadError: "Couldn’t Load Notifications",
     empty: {
       title: "No Notifications",
-      description: `${capitalized(followUp.sentence.many)} and ${reminder.sentence.many} that come due, ${quiet.sentence} ${thread.sentence.many} and planned ${interaction.sentence.many} show here.`,
+      description: `${capitalized(followUp.sentence.many)} and ${reminder.sentence.many} that come due, ${quiet.sentence} ${terms.application.sentence.many} and planned ${interaction.sentence.many} show here.`,
     },
     emptyUnread: { title: "No Unread Notifications", description: "You’re all caught up." },
     notificationSettings: "Notification Settings",
@@ -298,7 +298,7 @@ export const app = {
     },
     quiet: {
       title: (names: readonly string[]) => `${list(names, "and")} Went ${quiet.title}`,
-      detail: (days: number) => `No reply in ${formatDays(days)}`,
+      detail: (days: number) => `No activity in ${formatDays(days)}`,
       kind: quiet.title,
     },
     planned: {

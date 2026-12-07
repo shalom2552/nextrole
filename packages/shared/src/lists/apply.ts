@@ -1,4 +1,5 @@
 import type { EntityRecord } from "../fields/entity-values.js";
+import { fixedListOf } from "../fixed-lists.js";
 import { columnFields } from "./columns.js";
 import { boardGroup, canBeBoard, type ListField, openingSort } from "./fields.js";
 import { filterMatcher, type ListFilter } from "./filters.js";
@@ -104,6 +105,11 @@ function filtered(records: readonly EntityRecord[], filters: readonly ListFilter
 
 function cleanFilter(filter: ListFilter, field: ListField | undefined, context: ListContext): ListFilter | null {
   if (field?.filter !== filter.type) return null;
+  if (filter.type === "fixed" && field.field?.kind === "fixedOption") {
+    const held = new Set(fixedListOf(field.field.fixedList).values.map((entry) => entry.value));
+    const values = filter.values.filter((value) => held.has(value));
+    return values.length === filter.values.length ? filter : values.length > 0 ? { ...filter, values } : null;
+  }
   if (filter.type !== "options" || !field.options) return filter;
   const offered = new Set(field.options(context).map((option) => option.id));
   const pending = context.pending?.(field.key);

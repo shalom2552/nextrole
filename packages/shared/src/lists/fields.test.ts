@@ -156,19 +156,22 @@ test("Relevance is a sort offered only on a type with a Waiting or Last Contact 
   expect(relevance?.sortKey).not.toBeNull();
 });
 
-test("Relevance puts what needs the user first: Follow-up Due, Waiting on Me, Quiet, Waiting on Them, Not Started, Closed, then no state", () => {
-  const at = "2026-11-20T09:00:00.000Z";
+test("Relevance on Applications puts Follow-Up Due first, then Quiet, then other open ones, closed ones last, each by newest activity", () => {
+  const applications = resolveEntityType(applicationType, []);
+  const stage = (id: string, category: string) => ({ id, name: id, color: "gray", position: 0, extras: { category } });
+  const stages = [stage("applied", "active"), stage("wishlist", "open"), stage("rejected", "lost"), stage("offer", "won")];
+  const application = (name: string, stageId: string, waiting: WaitingState | null, updatedAt: string) => ({ ...thread(name, waiting, updatedAt), values: { stage: stageId, waiting } });
   const records = [
-    thread("closed", "closed", at),
-    thread("none", null, at),
-    thread("them", "waitingOnThem", at),
-    thread("due", "followUpDue", at),
-    thread("notStarted", "notStarted", at),
-    thread("quiet", "quiet", at),
-    thread("me", "waitingOnMe", at),
+    application("rejected", "rejected", null, "2026-11-22T09:00:00.000Z"),
+    application("offer", "offer", null, "2026-11-01T09:00:00.000Z"),
+    application("wishlist", "wishlist", null, "2026-11-10T09:00:00.000Z"),
+    application("applied", "applied", null, "2026-11-20T09:00:00.000Z"),
+    application("quiet", "applied", "quiet", "2026-10-01T09:00:00.000Z"),
+    application("due", "applied", "followUpDue", "2026-10-02T09:00:00.000Z"),
   ];
-  expect(byRelevance(records)).toEqual(["due", "me", "quiet", "them", "notStarted", "closed", "none"]);
-  expect(byRelevance(records, "desc")).toEqual(["none", "closed", "notStarted", "them", "quiet", "me", "due"]);
+  const context = { options: () => stages, linked: () => [] };
+  const sorted = applyListState(records, { ...defaultListState(applications), sort: { field: relevanceKey, direction: "asc" } }, listFieldsOf(applications), context, today);
+  expect(sorted.records.map((record) => record.id)).toEqual(["due", "quiet", "applied", "wishlist", "rejected", "offer"]);
 });
 
 test("Relevance orders one state by the most recent activity, the later of Last Contact and the last update", () => {

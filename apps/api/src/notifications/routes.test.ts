@@ -122,19 +122,19 @@ test("a dismissed Follow-Up stays gone until its date changes", async () => {
   expect(await only()).toMatchObject({ cause: iso(23, 9), read: false });
 });
 
-test("a Quiet thread a Contact and their Application share is one Notification, and returns after a new outgoing touch goes Quiet", async () => {
+test("a Quiet Application is one Notification and a Contact on the same message none, and it returns after a new touch goes Quiet", async () => {
   const mia = await contact("Mia Schröder");
   const halcyon = await application();
   await log("outgoing", iso(10), { contacts: [mia], applications: [halcyon] });
-  expect(await only()).toMatchObject({ kind: "quiet", cause: iso(10), at: iso(17), record: { type: "applications", id: halcyon }, facts: { names: ["Mia Schröder"] } });
+  expect(await only()).toMatchObject({ kind: "quiet", cause: iso(10), at: iso(17), record: { type: "applications", id: halcyon }, facts: { names: ["Halcyon"] } });
   await post(await listed(), { dismissed: true });
 
-  const touch = await log("outgoing", iso(23, 11), { contacts: [mia] });
+  const touch = await log("incoming", iso(23, 11), { contacts: [mia], applications: [halcyon] });
   expect(await listed()).toEqual([]);
   expect((await list()).next).toBe(new Date(Date.parse(iso(30, 11)) + 1).toISOString());
 
   clock = new Date(iso(30, 12));
-  expect(await only()).toMatchObject({ key: `quiet:${touch.id}`, record: { type: "contacts", id: mia }, read: false });
+  expect(await only()).toMatchObject({ key: `quiet:${touch.id}`, record: { type: "applications", id: halcyon }, read: false });
 });
 
 test("read and unread are kept on the server for the cause they were set on", async () => {

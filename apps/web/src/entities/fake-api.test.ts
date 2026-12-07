@@ -139,7 +139,7 @@ test("Follow-Ups set on a Contact and an Application at once are one change, and
   expect((await send(api, "GET", `/api/entities/applications/${halcyon.id}`)).body.values.followUp).toEqual(followUp);
 });
 
-test("Waiting is worked out by the shared rule, and a log clears the Follow-Ups of its records as the api does", async () => {
+test("Needs You is worked out by the shared rule, and a log clears the Follow-Ups of its records as the api does", async () => {
   const wishlist = testId(90);
   const daysAgo = (days: number) => new Date(Date.now() - days * dayMs).toISOString();
   const due = { at: daysAgo(1), timed: false, note: "Ask" };
@@ -155,17 +155,17 @@ test("Waiting is worked out by the shared rule, and a log clears the Follow-Ups 
   });
   const waiting = async (slug: string, id: string) => (await send(api, "GET", `/api/entities/${slug}/${id}`)).body.values.waiting;
   expect(Object.hasOwn((await send(api, "GET", `/api/entities/contacts/${lena.id}`)).body.values, "waiting")).toBe(false);
-  expect(await waiting("applications", halcyon.id)).toBe("notStarted");
+  expect(await waiting("applications", halcyon.id)).toBeNull();
 
   const planned = await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id], occurredAt: daysAgo(-2) });
   expect(planned.body.clearedFollowUps).toEqual([]);
 
   const logged = await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id, amit.id], applications: [halcyon.id] });
   expect(logged.body.clearedFollowUps).toEqual([{ type: "contacts", id: lena.id, followUp: due }]);
-  expect(await waiting("applications", halcyon.id)).toBe("waitingOnThem");
+  expect(await waiting("applications", halcyon.id)).toBeNull();
 });
 
-test("Waiting in the fake reads its Quiet After setting, holds a thread with a planned Interaction at Waiting on Them, and a clear moves Updated", async () => {
+test("Quiet in the fake reads its Quiet After setting, a planned Interaction holds it off, and a clear moves Updated", async () => {
   const daysAgo = (days: number) => new Date(Date.now() - days * dayMs).toISOString();
   const settings: Record<string, unknown> = {};
   const api = fakeEntitiesApi({
@@ -182,11 +182,11 @@ test("Waiting in the fake reads its Quiet After setting, holds a thread with a p
   expect((await read("applications", halcyon.id)).values.waiting).toBe("quiet");
 
   settings.quietDays = 14;
-  expect((await read("applications", halcyon.id)).values.waiting).toBe("waitingOnThem");
+  expect((await read("applications", halcyon.id)).values.waiting).toBeNull();
 
   settings.quietDays = 7;
   await send(api, "POST", "/api/entities/interactions", { applications: [halcyon.id], occurredAt: daysAgo(-2) });
-  expect((await read("applications", halcyon.id)).values.waiting).toBe("waitingOnThem");
+  expect((await read("applications", halcyon.id)).values.waiting).toBeNull();
 
   await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id] });
   expect((await read("contacts", lena.id)).updatedAt > lena.updatedAt).toBe(true);

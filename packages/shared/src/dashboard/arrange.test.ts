@@ -332,14 +332,14 @@ describe("dropping a card", () => {
   });
 
   test("on the phone a drop between two zones joins the one the user aimed at", () => {
-    const mains = ["reminders", "recentInteractions", "followUpsDue", "waitingOnMe"];
+    const mains = ["reminders", "recentInteractions", "followUpsDue", "stickyNote"];
     const critic = board([...mains.map((name) => card(name)), card("quiet", { home: "right" }), card("pipeline", { home: "left", width: 2 })], { sides: "both", columns: 2, heights: "even" });
-    expect(drawnNames(critic, 1)).toEqual(["pipeline", "reminders", "recentInteractions", "followUpsDue", "waitingOnMe", "quiet"]);
+    expect(drawnNames(critic, 1)).toEqual(["pipeline", "reminders", "recentInteractions", "followUpsDue", "stickyNote", "quiet"]);
     const after = drop(critic, "reminders", "main", 0, "quiet", 1, "previous");
     const before = drop(critic, "reminders", "main", 0, "quiet", 1, "next");
-    expect([drawnNames(after, 1), drawnNames(before, 1)]).toEqual([drawnNames(before, 1), ["pipeline", "recentInteractions", "followUpsDue", "waitingOnMe", "reminders", "quiet"]]);
+    expect([drawnNames(after, 1), drawnNames(before, 1)]).toEqual([drawnNames(before, 1), ["pipeline", "recentInteractions", "followUpsDue", "stickyNote", "reminders", "quiet"]]);
     expect([homeOf(after, "main"), homeOf(before, "right")]).toEqual([
-      ["recentInteractions", "followUpsDue", "waitingOnMe", "reminders"],
+      ["recentInteractions", "followUpsDue", "stickyNote", "reminders"],
       ["reminders", "quiet"],
     ]);
   });

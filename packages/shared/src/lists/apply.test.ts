@@ -330,3 +330,26 @@ test("a Contacts view stored with Waiting in its filter, sort, group, columns an
 
   expect(resolveListState(stored, contactFields, context)).toMatchObject({ filters: [], sort: { field: "relevance", direction: "asc" }, group: null, columns: ["name", "email"], hiddenColumns: [] });
 });
+
+test("an Applications view stored with Waiting on Me or Waiting on Them in Needs You keeps only the values that still exist", () => {
+  const applicationFields = listFieldsOf(resolveEntityType(applicationType, []));
+  const stored = {
+    ...defaultListState(applicationType),
+    filters: [
+      { field: "waiting", type: "fixed", values: ["waitingOnMe", "quiet", "notStarted"] },
+      { field: "waiting", type: "fixed", values: ["waitingOnThem"] },
+    ],
+    sort: { field: "waiting", direction: "asc" },
+    group: "waiting",
+    columns: ["organization", "stage", "waiting"],
+    hiddenColumns: ["waitingOnMe", "closed", "quiet"],
+  } as ListState;
+
+  expect(resolveListState(stored, applicationFields, context)).toMatchObject({
+    filters: [{ field: "waiting", type: "fixed", values: ["quiet"] }],
+    sort: { field: "waiting", direction: "asc" },
+    group: "waiting",
+    columns: ["organization", "stage", "waiting"],
+    hiddenColumns: ["quiet"],
+  });
+});

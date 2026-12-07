@@ -3,7 +3,7 @@ import { isRequiredField } from "../entity-types.js";
 import type { EntityRecord } from "../fields/entity-values.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
 import { waitingStates } from "../fixed-lists.js";
-import type { OptionListRef } from "../option-lists/registry.js";
+import { isClosedStage, type OptionListRef, stagesList } from "../option-lists/registry.js";
 import type { FilterType } from "./filters.js";
 import { updatedKey } from "./keys.js";
 import { byMonth, type FilterChoice, type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
@@ -54,19 +54,23 @@ const pastEveryInstant = 2 ** 43;
 
 const byRankThenNewest = (rank: number, at: number) => rank * pastEveryInstant - at;
 
-const waitingRank = (value: unknown) => {
-  const index = waitingStates.values.findIndex((entry) => entry.value === value);
-  return index === -1 ? waitingStates.values.length : index;
-};
+type StageField = Extract<ResolvedField, { kind: "singleOption" }>;
 
-const relevance = (waiting: string | undefined): ListField => ({
+function relevanceRank(record: EntityRecord, context: ListContext, waiting: string, stage: StageField | undefined) {
+  const index = waitingStates.values.findIndex((entry) => entry.value === record.values[waiting]);
+  if (index !== -1) return index;
+  const option = stage && context.options(stage.list).find((one) => one.id === record.values[stage.key]);
+  return waitingStates.values.length + (option && isClosedStage(option) ? 1 : 0);
+}
+
+const relevance = (waiting: string | undefined, stage: StageField | undefined): ListField => ({
   key: relevanceKey,
   label: lists.state.relevance,
   field: null,
   title: false,
   required: false,
   text: null,
-  sortKey: (record) => byRankThenNewest(waiting ? waitingRank(record.values[waiting]) : 0, lastActivity(record)),
+  sortKey: (record, context) => byRankThenNewest(waiting ? relevanceRank(record, context, waiting, stage) : 0, lastActivity(record)),
   filter: null,
   filterValue: () => null,
   options: null,
@@ -100,7 +104,8 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
   const board = type.list?.kanban;
   const waiting = type.fields.find((field) => field.kind === "fixedOption" && field.fixedList === waitingStates.slug);
   const tracked = waiting || type.fields.some((field) => field.key === lastContactField.key);
-  return [...fields, updated, ...(tracked ? [relevance(waiting?.key)] : [])].map((field) => ({
+  const stage = type.fields.find((field): field is StageField => field.kind === "singleOption" && field.list === stagesList.slug);
+  return [...fields, updated, ...(tracked ? [relevance(waiting?.key, stage)] : [])].map((field) => ({
     ...field,
     ...(field.key === opens?.field && { opensOn: opens.direction }),
     ...(field.key === board && { boardDefault: true as const }),

@@ -77,13 +77,19 @@ async function waiting(): Promise<WaitingRows> {
 
 const none = { rows: [], total: 0 };
 
-test("answers the Follow-Ups due and the quiet ones, and nothing for who wrote last, each row with its record, name, time and second line", async () => {
+async function quietApplication(name: string, day: number, hour = 12) {
+  const created = await application(name);
+  const message = await log("outgoing", iso(day, hour), { applications: [created.id] });
+  return { id: created.id, message };
+}
+
+test("answers the Follow-Ups due and the Quiet Applications, never a Contact gone quiet, each row with its record, name, time and second line", async () => {
   const due = await contact("Dana Due", followUp(iso(22), "Ask about the offer"));
   await contact("Lars Later", followUp(iso(28)));
   await contact("Nina Nothing");
   await log("incoming", iso(21), { contacts: [await contact("Mia Owed")] });
-  const quinn = await contact("Quinn Quiet");
-  const quiet = await log("outgoing", iso(10), { contacts: [quinn] });
+  await log("outgoing", iso(1), { contacts: [await contact("Ola Old")] });
+  const quinn = await quietApplication("Quinn Co", 10);
   await application("Wishlist Inc");
 
   expect((await waiting()).states).toEqual({
@@ -100,7 +106,10 @@ test("answers the Follow-Ups due and the quiet ones, and nothing for who wrote l
       ],
       total: 1,
     },
-    quiet: { rows: [{ record: { type: "contacts", id: quinn }, records: [{ type: "contacts", id: quinn }], name: "Quinn Quiet", at: iso(10), detail: quiet.values.title, followUp: null }], total: 1 },
+    quiet: {
+      rows: [{ record: { type: "applications", id: quinn.id }, records: [{ type: "applications", id: quinn.id }], name: "Quinn Co", at: iso(10), detail: quinn.message.values.title, followUp: null }],
+      total: 1,
+    },
   });
 });
 
@@ -112,38 +121,25 @@ test("a closed Application is never listed, whatever its Follow-Up and messages 
   expect(await waiting()).toEqual({ states: { followUpDue: none, quiet: none }, next: null });
 });
 
-test("a Contact and their Application on one message are one row that opens the Application, holds both, and counts once", async () => {
+test("a Contact and their Application on one message: only the Application goes Quiet", async () => {
   const mia = await contact("Mia Schröder");
   const halcyon = await application("Halcyon");
   const message = await log("outgoing", iso(10), { contacts: [mia], applications: [halcyon.id] });
 
   expect((await waiting()).states.quiet).toEqual({
-    rows: [
-      {
-        record: { type: "applications", id: halcyon.id },
-        records: [
-          { type: "applications", id: halcyon.id },
-          { type: "contacts", id: mia },
-        ],
-        name: "Halcyon",
-        at: iso(10),
-        detail: message.values.title,
-        followUp: null,
-      },
-    ],
+    rows: [{ record: { type: "applications", id: halcyon.id }, records: [{ type: "applications", id: halcyon.id }], name: "Halcyon", at: iso(10), detail: message.values.title, followUp: null }],
     total: 1,
   });
 });
 
-test("when a Contact and their Application on one message are in different states, each shows in its own list", async () => {
-  const mia = await contact("Mia Schröder");
-  const halcyon = await application("Halcyon");
-  const message = await log("outgoing", iso(10), { contacts: [mia], applications: [halcyon.id] });
+test("two Applications on one message in different states each show in their own list", async () => {
+  const [halcyon, meridian] = [await application("Halcyon"), await application("Meridian")];
+  const message = await log("outgoing", iso(10), { applications: [halcyon.id, meridian.id] });
   await patch(halcyon.id, followUp(iso(22)));
 
   const { states } = await waiting();
   expect(states.quiet).toEqual({
-    rows: [{ record: { type: "contacts", id: mia }, records: [{ type: "contacts", id: mia }], name: "Mia Schröder", at: iso(10), detail: message.values.title, followUp: null }],
+    rows: [{ record: { type: "applications", id: meridian.id }, records: [{ type: "applications", id: meridian.id }], name: "Meridian", at: iso(10), detail: message.values.title, followUp: null }],
     total: 1,
   });
   expect(states.followUpDue).toEqual({
@@ -183,15 +179,14 @@ test("a Contact and their Application on one message with equal due Follow-Ups a
   expect(followUpDue.rows[0]).toMatchObject({ record: { type: "applications", id: halcyon.id }, name: "Halcyon", at: iso(22), detail: "Chase" });
 });
 
-test("a Quiet thread counts from its last touch: a Stage move has no second line, a message is the second line", async () => {
+test("a Quiet Application counts from its last activity: a Stage move has no second line, a message is the second line", async () => {
   const moved = await application("Moved Co");
   await moveTo(moved.id, "Applied", iso(10));
-  const quinn = await contact("Quinn Quiet");
-  const message = await log("outgoing", iso(12), { contacts: [quinn] });
+  const quinn = await quietApplication("Quinn Co", 12);
 
   expect((await waiting()).states.quiet.rows).toEqual([
     { record: { type: "applications", id: moved.id }, records: [{ type: "applications", id: moved.id }], name: "Moved Co", at: iso(10), detail: null, followUp: null },
-    { record: { type: "contacts", id: quinn }, records: [{ type: "contacts", id: quinn }], name: "Quinn Quiet", at: iso(12), detail: message.values.title, followUp: null },
+    { record: { type: "applications", id: quinn.id }, records: [{ type: "applications", id: quinn.id }], name: "Quinn Co", at: iso(12), detail: quinn.message.values.title, followUp: null },
   ]);
 });
 
@@ -207,7 +202,7 @@ test("each list comes oldest first, ties by name: most overdue Follow-Up, longes
     ["Bea", 3],
     ["Abe", 5],
   ] as const)
-    await log("outgoing", iso(day), { contacts: [await contact(`${name} Quiet`)] });
+    await quietApplication(`${name} Quiet`, day);
 
   const names = (cut: WaitingCut) => cut.rows.map((row) => row.name);
   const { states } = await waiting();
@@ -218,9 +213,8 @@ test("each list comes oldest first, ties by name: most overdue Follow-Up, longes
 test("each list holds at most the largest Show choice, the oldest ones, with the total of all", async () => {
   const quinns = [];
   for (let n = 0; n < showMax + 2; n++) {
-    const quinn = await contact(`Quinn ${String(n).padStart(2, "0")}`);
-    await log("outgoing", iso(1 + (n % 10), 1 + n), { contacts: [quinn] });
-    quinns.push({ id: quinn, at: iso(1 + (n % 10), 1 + n) });
+    const quinn = await quietApplication(`Quinn ${String(n).padStart(2, "0")}`, 1 + (n % 10), 1 + n);
+    quinns.push({ id: quinn.id, at: iso(1 + (n % 10), 1 + n) });
   }
 
   const { quiet } = (await waiting()).states;
@@ -246,8 +240,7 @@ test("next is when the answer changes, as the bell's", async () => {
 
 test("a dismissed reminder and a switched-off reminder kind are still listed", async () => {
   await contact("Dana Due", followUp(iso(22)));
-  const quinn = await contact("Quinn Quiet");
-  await log("outgoing", iso(10), { contacts: [quinn] });
+  await quietApplication("Quinn Co", 10);
   const before = await waiting();
   expect(Object.values(before.states).map((cut) => cut.total)).toEqual([1, 1]);
 
@@ -271,6 +264,7 @@ test("takes the same statements for a handful of records as for two hundred", as
   const halcyon = await application("Halcyon");
   await moveTo(halcyon.id, "Applied", iso(10));
   await log("outgoing", iso(12), { contacts: [await contact("Quinn Quiet")], applications: [halcyon.id] });
+  await contact("Dana Due", followUp(iso(22)));
   const few = await countStatements(read);
 
   for (let n = 1; n <= 60; n++) await add(n);
@@ -301,6 +295,9 @@ test("stage counts hold every Application in its Stage, and how many there need 
   const owed = await application("Owed Co");
   await moveTo(owed.id, "Applied", iso(10));
   await log("incoming", iso(21), { applications: [owed.id] });
+  const planned = await application("Planned Co");
+  await moveTo(planned.id, "Applied", iso(10));
+  await log("outgoing", iso(26), { applications: [planned.id] });
   const quiet = await application("Quiet Co");
   await moveTo(quiet.id, "Applied", iso(10));
   const rejected = await application("Rejected Ltd");
@@ -310,7 +307,7 @@ test("stage counts hold every Application in its Stage, and how many there need 
   const { counts } = await stageCounts();
   expect(counts).toEqual({
     [stage("Wishlist")]: { applications: 1, needing: 0 },
-    [stage("Applied")]: { applications: 3, needing: 2 },
+    [stage("Applied")]: { applications: 4, needing: 2 },
     [stage("Rejected")]: { applications: 1, needing: 0 },
   });
   const list: EntityRecord[] = (await request("GET", "/api/entities/applications")).json();

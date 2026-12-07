@@ -12,7 +12,7 @@ export interface StageCounts {
   next: string | null;
 }
 
-export const needingStates: ReadonlySet<WaitingState> = new Set<WaitingState>(["followUpDue", "waitingOnMe"]);
+export const needingStates: ReadonlySet<WaitingState> = new Set<WaitingState>(["followUpDue", "quiet"]);
 
 export function stageOf(values: EntityValues): string | null {
   const stage = values[applicationStageField.key];

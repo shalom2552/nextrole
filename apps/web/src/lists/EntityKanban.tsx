@@ -20,7 +20,6 @@ import { dateText, numberText } from "../entities/fields/cells";
 import { listedFields } from "../entities/fields/list-parts";
 import { useToday } from "../hooks/use-today";
 import { entityLooks } from "../entities/look";
-import { leftOffCards } from "../fixed-lists/marks";
 import { MenuKanban } from "./BoardColumnMenu";
 import type { CardMoves } from "./use-card-moves";
 
@@ -54,7 +53,7 @@ const fieldsOf = (type: ResolvedEntityType, keys: readonly string[]) => listedFi
 
 type Listed = ReturnType<typeof fieldsOf>[number];
 
-const hasCardValue = (field: FieldDefinition, value: unknown) => !isEmptyValue(value) && value !== false && !leftOffCards(field, value);
+const hasCardValue = (value: unknown) => !isEmptyValue(value) && value !== false;
 
 function LabeledValue({ field, record, today }: { field: Listed; record: EntityRecord; today: string }) {
   const {
@@ -72,7 +71,6 @@ function OwnValue({ field, record, today }: { field: Listed; record: EntityRecor
     field: one,
     list: { Cell },
   } = field;
-  if (leftOffCards(one, record.values[one.key])) return null;
   return <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} today={today} />;
 }
 
@@ -90,7 +88,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
   const today = useToday();
   const card = useCallback(
     (record: EntityRecord) => {
-      const first = compact ? every.find(({ field: one }) => hasCardValue(one, record.values[one.key])) : undefined;
+      const first = compact ? every.find(({ field: one }) => hasCardValue(record.values[one.key])) : undefined;
       const filled = extra.filter(({ field: one }) => !isEmptyValue(record.values[one.key]) && record.values[one.key] !== false);
       return (
         <>
@@ -108,7 +106,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
           ) : (
             <>
               {lines
-                .filter(({ field: one }) => emptyText?.[one.key] || hasCardValue(one, record.values[one.key]))
+                .filter(({ field: one }) => emptyText?.[one.key] || hasCardValue(record.values[one.key]))
                 .map((line) => (
                   <div key={line.field.key} data-none={emptyText?.[line.field.key]} className="truncate text-caption text-muted-foreground">
                     <OwnValue field={line} record={record} today={today} />

@@ -21,13 +21,13 @@ const application = (n: number, stage: string, values: EntityRecord["values"] = 
 const message = (n: number, application: EntityRecord, direction: "incoming" | "outgoing") =>
   testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction, occurredAt: ago(2), contacts: [], applications: [application.id] });
 
-const repliedTo = application(10, applied.id);
+const recent = application(10, applied.id);
 const dueToday = application(11, applied.id, { followUp: { at: ago(0.1), timed: true, note: null } });
-const waitingOnThem = application(12, applied.id);
+const quiet = application(12, applied.id);
 const wished = application(13, wishlist.id);
 const turnedDown = application(14, rejected.id);
-const all = [repliedTo, dueToday, waitingOnThem, wished, turnedDown];
-const messages = [message(20, repliedTo, "incoming"), message(21, waitingOnThem, "outgoing"), message(22, turnedDown, "incoming")];
+const all = [recent, dueToday, quiet, wished, turnedDown];
+const messages = [message(20, recent, "incoming"), message(22, turnedDown, "incoming")];
 
 const widget: Widget = { id: testId(1), kind: pipeline.slug, width: 2, home: "main", stack: 0, options: {} };
 
@@ -74,7 +74,7 @@ test("it shows a tile per Stage in the Stage list's order, empty Stages too, eac
   expect(screen.queryByRole("button", { name: copy.dashboard.settings(words.title) })).toBeNull();
 });
 
-test("a tile says how many need you, by the Waiting rule, only when some do, and keeps that line empty otherwise so every tile is one height", async () => {
+test("a tile says how many need you, Follow-Up Due or Quiet, only when some do, and keeps that line empty otherwise so every tile is one height", async () => {
   open(all, messages);
 
   const shown = await tiles();

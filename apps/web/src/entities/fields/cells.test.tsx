@@ -120,11 +120,8 @@ test.each(waitingStates.values.map(({ value, label }) => [label, value] as const
   expect(container.querySelector("[aria-hidden]")).not.toBeNull();
 });
 
-test("only Follow-Up Due and Waiting on Me ask for attention; Not Started and Closed stay plain", () => {
-  const tones = Object.entries(fixedListMarks[waitingStates.slug]?.tones ?? {});
-
-  expect(tones.filter(([, tone]) => tone === "attention").map(([value]) => value)).toEqual(["followUpDue", "waitingOnMe"]);
-  expect(tones.filter(([value]) => value === "notStarted" || value === "closed").map(([, tone]) => tone)).not.toContain("attention");
+test("Follow-Up Due asks for attention and Quiet is a notice", () => {
+  expect(fixedListMarks[waitingStates.slug]?.tones).toEqual({ followUpDue: "attention", quiet: "notice" });
 });
 
 test("a record with no state shows nothing", () => {
