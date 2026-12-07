@@ -70,7 +70,7 @@ async function beforeWrite(queryClient: QueryClient): Promise<Kept> {
 
 interface Busy {
   count: number;
-  missed: boolean;
+  missed: QueryKey | null;
 }
 
 const busyOf = new WeakMap<QueryClient, Busy>();
@@ -78,9 +78,13 @@ const busyOf = new WeakMap<QueryClient, Busy>();
 function busy(queryClient: QueryClient): Busy {
   const known = busyOf.get(queryClient);
   if (known) return known;
-  const fresh = { count: 0, missed: false };
+  const fresh: Busy = { count: 0, missed: null };
   busyOf.set(queryClient, fresh);
   return fresh;
+}
+
+function miss(state: Busy, key: QueryKey) {
+  state.missed = state.missed === entitiesKey || key === entitiesKey ? entitiesKey : datedRoot;
 }
 
 function holding(queryClient: QueryClient): () => void {
@@ -91,9 +95,10 @@ function holding(queryClient: QueryClient): () => void {
     if (!held) return;
     held = false;
     state.count -= 1;
-    if (state.count > 0 || !state.missed) return;
-    state.missed = false;
-    void queryClient.invalidateQueries({ queryKey: entitiesKey });
+    const missed = state.missed;
+    if (state.count > 0 || !missed) return;
+    state.missed = null;
+    void queryClient.invalidateQueries({ queryKey: missed });
   };
 }
 
@@ -107,11 +112,17 @@ export interface BlockWrites {
 
 export function useBlockWrites(): BlockWrites {
   const queryClient = useQueryClient();
-  const settled = useCallback(() => {
-    const state = busy(queryClient);
-    state.missed = state.count > 1;
-    return state.missed ? [] : [entitiesKey];
-  }, [queryClient]);
+  const settled = useCallback(
+    (key: QueryKey) => () => {
+      const state = busy(queryClient);
+      miss(state, key);
+      if (state.count > 1) return [];
+      const keys = [state.missed ?? key];
+      state.missed = null;
+      return keys;
+    },
+    [queryClient],
+  );
   const written = (client: QueryClient, record: EntityRecord, values?: EntityValues) => {
     cacheRecord(client, blockType, record, values);
     putBlock(client, record.id, record.values);
@@ -120,13 +131,13 @@ export function useBlockWrites(): BlockWrites {
     mutationFn: (values: EntityValues) => apiRequest<Written<EntityRecord>>(blocksPath, { method: "POST", body: values }),
     toastLabel: () => null,
     cache: (client, record) => written(client, record),
-    refetch: settled,
+    refetch: settled(entitiesKey),
   });
   const { mutateAsync: patch } = useUndoableMutation({
     mutationFn: ({ id, values }: { id: string; values: EntityValues }) => apiRequest<Written<EntityRecord>>(`${blocksPath}/${id}`, { method: "PATCH", body: values }),
     toastLabel: () => null,
     cache: (client, record, { values }) => written(client, record, values),
-    refetch: settled,
+    refetch: settled(datedRoot),
   });
   const { mutateAsync: erase } = useUndoableMutation({
     mutationFn: ({ id }: { id: string; name: string }) => apiRequest<Written<EntityRecord>>(`${blocksPath}/${id}`, { method: "DELETE" }),
@@ -150,7 +161,7 @@ export function useBlockWrites(): BlockWrites {
           await patch({ id, values });
         } catch (error) {
           putBack(queryClient, id, kept);
-          busy(queryClient).missed = true;
+          miss(busy(queryClient), datedRoot);
           throw error;
         }
       } finally {

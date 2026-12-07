@@ -806,6 +806,20 @@ if (flowsWanted) {
     act: () => tap(page.locator("main a[href='/fields/applications']").first()),
     done: readyAt("/fields/applications"),
   });
+  const now = Date.now();
+  const block = (await getJson("/api/entities/blocks")).sort((a, b) => Math.abs(Date.parse(a.values.start.at) - now) - Math.abs(Date.parse(b.values.start.at) - now))[0];
+  if (block) await visit(`/calendar?day=${block.values.start.at.slice(0, 10)}&block=${block.id}`);
+  await flow(session, "calendar: move a Block (start time, Enter)", {
+    setup: () =>
+      page.locator("input[name=blocks-start]").evaluate((input) => {
+        const clock = input.value === "07:00" ? "07:30" : "07:00";
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, clock);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+      }),
+    act: () => page.keyboard.press("Enter"),
+    done: answered("PATCH", "/api/entities/blocks/"),
+  });
   await session.close();
 }
 

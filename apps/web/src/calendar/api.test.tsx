@@ -1,9 +1,11 @@
-import { type BlockTimes, blockValues, copy, type DatedAnswer, type DatedItem } from "@nextrole/shared";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type BlockTimes, blockType, blockValues, copy, type DatedAnswer, type DatedItem } from "@nextrole/shared";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { notificationsKey } from "../api/keys";
+import { recordKey } from "../entities/api";
 import { datedKey, useBlockWrites, useDated } from "./api";
 
 const range = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
@@ -46,6 +48,7 @@ beforeEach(() => {
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       calls.push({ method, url: url.pathname, ...(body === undefined ? {} : { body }) });
       if (url.pathname === "/api/dated") return json({ items: itemsOn(url.searchParams.get("from") ?? "", url.searchParams.get("to") ?? ""), more: {} });
+      if (method === "GET") return json({});
       const id = url.pathname.split("/").at(-1) ?? "";
       const was = server.get(id) ?? { start: "", end: "" };
       const times = { start: body?.start?.at ?? was.start, end: body?.end ?? was.end };
@@ -63,12 +66,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const read = (path: string) => () => fetch(path).then((response) => response.json());
+
 function renderWrites() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
   const hook = renderHook(
     () => {
       useDated(range);
+      useQuery({ queryKey: recordKey(blockType, outreach.id), queryFn: read(`/api/entities/blocks/${outreach.id}`) });
+      useQuery({ queryKey: notificationsKey, queryFn: read("/api/notifications") });
       return useBlockWrites();
     },
     { wrapper },
@@ -80,6 +87,7 @@ function renderWrites() {
 async function loaded() {
   const shown = renderWrites();
   await waitFor(() => expect(shown.client.getQueryData<DatedAnswer>(datedKey(range))?.items).toHaveLength(2));
+  await waitFor(() => expect(reads()).toHaveLength(3));
   calls.length = 0;
   return shown;
 }
@@ -108,6 +116,17 @@ test("a drop moves the Block in every cached week at once and sends one PATCH of
   await settle();
   expect(cached(client, nextWeek)).toEqual([["b1", moved.start, moved.end]]);
   expect(success).not.toHaveBeenCalled();
+});
+
+test("a saved move reads again only the dated weeks, not the open Block or the bell", async () => {
+  const { writes } = await loaded();
+
+  act(() => writes().place(outreach, { start: "2026-12-07T15:00:00.000Z", end: "2026-12-07T16:00:00.000Z" }));
+  await answer();
+
+  await waitFor(() => expect(reads()).toHaveLength(1));
+  await settle();
+  expect(reads()).toEqual([{ method: "GET", url: "/api/dated" }]);
 });
 
 test("a resize sends only the new end", async () => {
