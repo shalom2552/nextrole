@@ -146,13 +146,15 @@ test("a day in the address opens its week", async () => {
 test("hiding a group in Show takes its items off without a new read, and stays hidden on this device", async () => {
   await openCalendar();
   await screen.findByRole("button", { name: blockName("Outreach") });
+  await waitFor(() => expect(datedReads()).toHaveLength(3));
+  const read = datedReads();
 
   fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
   fireEvent.click(await screen.findByRole("checkbox", { name: copy.terms.block.title.many }));
 
   await waitFor(() => expect(screen.queryByRole("button", { name: blockName("Outreach") })).toBeNull());
   expect(screen.getByRole("button", { name: followUpName })).toBeDefined();
-  expect(datedReads().filter((read) => read.from === "2026-12-07")).toHaveLength(1);
+  expect(datedReads()).toEqual(read);
 
   cleanup();
   await openCalendar();

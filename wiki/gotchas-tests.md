@@ -8,6 +8,7 @@ Traps in Vitest, jsdom, Testing Library, the test fakes and browser scripts.
 
 - Test files share their worker's modules (`isolate: false`): undo a `vi.doMock` with `vi.doUnmock` and `vi.resetModules`, and restore spies in `afterEach`.
 - A file that fails only in a full run: run it with `-- --isolate` to see whether another file leaks into it.
+- A file's `afterEach` runs before `test-setup.ts`'s `cleanup`: a page still mounted when `fetch` is unstubbed reads against the real one, fails, and its retries land in the next test's fake as extra calls. `resetPage` unmounts first for that; unmount before unstubbing anywhere else too.
 - `vi.useFakeTimers()` fakes `setInterval` too, which can stop jsdom's `requestAnimationFrame` for later files in the worker: pass `toFake` with only what the code uses.
 - Dom test files share `window` too: `test-setup.ts` resets the address and `scrollY` after each test. A file's first app mount is slow, so `EntityKanban.test.tsx` warms up in `beforeAll`.
 - A test whose fixtures sit hours before now and that checks "today" fails after local midnight: pin the clock.

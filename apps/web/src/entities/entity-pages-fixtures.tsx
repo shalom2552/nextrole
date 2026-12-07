@@ -46,6 +46,7 @@ export function setup(organizations: EntityRecord[] = [acme, bootcamp], referenc
 export const serveAgain = () => vi.stubGlobal("fetch", fakeCustomFieldsApi([website, linkedinPage], api.fetch).fetch);
 
 export function resetPage() {
+  cleanup();
   onlineManager.setOnline(true);
   focusManager.setFocused(undefined);
   vi.unstubAllGlobals();
