@@ -52,7 +52,7 @@ export function RecordMarkDone({ record }: { record: EntityRecord }) {
   return (
     <ActionButton
       action={{ label: done ? words.markNotDone.label : words.markDone.tooltip, text: words.markDone.button, icon, primary: !done, pressed: done, busy: write.busy, onClick: press }}
-      labeled={!narrow || !done}
+      labeled={!narrow}
     />
   );
 }

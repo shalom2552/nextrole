@@ -438,6 +438,7 @@ test("a Note's page has Mark as Done before More; pressed it turns to Mark as No
   await screen.findByRole("heading", { level: 1, name: "Update CV" });
   const done = markDone() as HTMLElement;
   expect(done.closest("[data-slot=reminder]")).toBeNull();
+  expect(done.textContent).toBe(words.markDone.button);
   expect(done.nextElementSibling).toBe(screen.getByRole("button", { name: copy.common.moreActions }));
   expect(done.getAttribute("aria-pressed")).toBe("false");
   act(() => done.focus());
@@ -449,6 +450,21 @@ test("a Note's page has Mark as Done before More; pressed it turns to Mark as No
   expect(markNotDone()?.getAttribute("aria-pressed")).toBe("true");
   expect(document.activeElement).toBe(markNotDone());
   expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/mentions/), expect.anything());
+});
+
+test("on a phone a Note's Mark as Done is only its icon, the size of More beside it, so the name keeps the width", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 390;
+  try {
+    await openAddress(`/notes/${cv.id}`);
+    await screen.findByRole("heading", { level: 1, name: "Update CV" });
+    const done = markDone() as HTMLElement;
+    expect(done.textContent).toBe("");
+    expect(done.querySelector("svg")).not.toBeNull();
+    expect(done.dataset.size).toBe(screen.getByRole("button", { name: copy.common.moreActions }).dataset.size);
+  } finally {
+    window.innerWidth = width;
+  }
 });
 
 test("a Note's Reminder card heads its state as its card says it, in the same tone: overdue, then Done once done", async () => {
