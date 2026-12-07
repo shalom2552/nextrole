@@ -19,7 +19,7 @@ import {
 import { type QueryClient, type QueryKey, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { apiRequest } from "../api/client";
-import { entitiesKey } from "../api/keys";
+import { entitiesKey, searchKey } from "../api/keys";
 import { focusMainColumnIfLost } from "../components/page-scroller";
 import { cacheRecord, recordKey } from "../entities/api";
 import { showErrorToast, useUndoableMutation } from "../undo/undo";
@@ -175,7 +175,7 @@ export function useBlockWrites(): BlockWrites {
     mutationFn: ({ id, values }: { id: string; values: EntityValues; write: number }) => apiRequest<Written<EntityRecord>>(`${blocksPath}/${id}`, { method: "PATCH", body: values }),
     toastLabel: () => null,
     cache: (client, record, { values, write }) => cacheAnswer(client, record, write, values),
-    refetch: [],
+    refetch: [searchKey],
   });
   const { mutateAsync: erase } = useUndoableMutation({
     mutationFn: ({ id }: { id: string; name: string }) => apiRequest<Written<EntityRecord>>(`${blocksPath}/${id}`, { method: "DELETE" }),

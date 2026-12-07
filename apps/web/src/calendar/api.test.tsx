@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { notificationsKey } from "../api/keys";
+import { notificationsKey, searchKey } from "../api/keys";
 import { recordKey } from "../entities/api";
 import { type DatedWeek, datedKey, itemValues, useBlockWrites, useDated } from "./api";
 
@@ -158,6 +158,46 @@ test("once the week is read the weeks around it are read ahead, and a move updat
   expect(reads()).toHaveLength(1);
   expect(cached(client, nextWeek)).toEqual([["b1", moved.start, moved.end]]);
   expect(client.getQueryState(datedKey(nextWeek))?.isInvalidated).toBe(true);
+});
+
+test("a rename reads an open Search again, with the week", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
+  const hook = renderHook(
+    () => {
+      useDated(range);
+      useQuery({ queryKey: [...searchKey, "blocks", "out"], queryFn: read("/api/search") });
+      return useBlockWrites();
+    },
+    { wrapper },
+  );
+  await waitFor(() => expect(reads()).toHaveLength(2));
+  calls.length = 0;
+
+  act(() => void hook.result.current.save(outreach.id, { name: "Outreach Calls" }, itemValues(outreach)));
+  await answer();
+  await waitFor(() => expect(reads()).toHaveLength(2));
+  await settle();
+
+  expect(reads().map((call) => call.url).sort()).toEqual(["/api/dated", "/api/search"]);
+});
+
+test("a move or a delete marks a closed Search stale, so the move reads only the week", async () => {
+  const { client, writes } = await loaded();
+  const search = [...searchKey, "blocks", "out"];
+  client.setQueryData(search, { pages: [[]], pageParams: [0] });
+
+  act(() => writes().place(outreach, { start: "2026-12-07T15:00:00.000Z", end: "2026-12-07T16:00:00.000Z" }));
+  await answer();
+  await waitFor(() => expect(reads()).toHaveLength(1));
+  await settle();
+  expect(reads()).toEqual([{ method: "GET", url: "/api/dated" }]);
+  expect(client.getQueryState(search)?.isInvalidated).toBe(true);
+
+  client.setQueryData(search, { pages: [[]], pageParams: [0] });
+  act(() => writes().remove(prep.id, itemValues(prep)));
+  await answer();
+  await waitFor(() => expect(client.getQueryState(search)?.isInvalidated).toBe(true));
 });
 
 test("a resize sends only the new end", async () => {
