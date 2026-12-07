@@ -1,5 +1,5 @@
 import { type DatedItem, daysAfter } from "@nextrole/shared";
-import { fireEvent, render } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { WithQueries } from "../test-queries";
 import { Calendar, type CalendarProps } from "./Calendar";
@@ -30,7 +30,6 @@ const props = (more: Partial<CalendarProps> = {}): CalendarProps => ({
   onPlace: nothing,
   onLift: lift,
   onDelete: keep,
-  onPeriod: () => {},
   ...more,
 });
 
@@ -67,24 +66,4 @@ test("the now line sits in today's column only", () => {
   const shown = render(<Calendar {...props({ today: "2026-12-09" })} />, { wrapper: WithQueries });
   const line = shown.container.querySelector<HTMLElement>("[data-slot=calendar-now]");
   expect(line?.style.gridColumn).toBe("4 / span 1");
-});
-
-function swipe(surface: Element, pointerType: string, from: number, to: number) {
-  fireEvent.pointerDown(surface, { pointerId: 1, pointerType, isPrimary: true, button: 0, clientX: from, clientY: 300 });
-  fireEvent.pointerUp(window, { pointerId: 1, pointerType, isPrimary: true, clientX: to, clientY: 305 });
-}
-
-test("a touch swipe steps by the shown number of days, left forward and right back; a mouse drag does not", () => {
-  const onPeriod = vi.fn();
-  const shown = render(<Calendar {...props({ onPeriod })} />, { wrapper: WithQueries });
-  const surface = shown.container.querySelector("[data-slot=calendar]") as Element;
-
-  swipe(surface, "touch", 300, 150);
-  swipe(surface, "touch", 150, 300);
-  swipe(surface, "mouse", 300, 150);
-  expect(onPeriod.mock.calls).toEqual([[7], [-7]]);
-
-  shown.rerender(<Calendar {...props({ onPeriod, days: ["2026-12-09"] })} />);
-  swipe(surface, "touch", 300, 150);
-  expect(onPeriod.mock.calls.at(-1)).toEqual([1]);
 });

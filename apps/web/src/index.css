@@ -2617,6 +2617,9 @@ html[data-theme-switching] {
     container: calendar / size;
     --calendar-columns: var(--spacing-calendar-gutter) repeat(var(--calendar-days), minmax(0, 1fr));
 }
+[data-period] {
+    translate: 0;
+}
 [data-slot="calendar-head"] {
     overflow: hidden;
     scrollbar-gutter: stable;

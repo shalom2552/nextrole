@@ -53,8 +53,10 @@ import { BlockPanel, type PanelBlock } from "./BlockPanel";
 import { Calendar, itemAfter } from "./Calendar";
 import { clickSpan, nextHourSpan, spanTimes } from "./layout";
 import { calendarPath } from "./paths";
+import { usePeriodSlide } from "./period-slide";
 import { ShowMenu } from "./ShowMenu";
 import { useHiddenGroups } from "./shown-groups";
+import type { Step } from "./swipe";
 
 interface BlockDraft extends BlockTimes {
   key: string;
@@ -197,6 +199,14 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   };
 
   const goTo = (next: string | null) => void navigate({ to: calendarPath, search: next === null ? {} : { day: next }, resetScroll: false });
+  const step = (by: Step) => void navigate({ to: calendarPath, search: (current: Search) => ({ day: daysAfter(isCalendarDay(current.day) ? current.day : today, by * weekDays) }), resetScroll: false });
+  const frame = useRef<HTMLDivElement>(null);
+  const slide = usePeriodSlide(frame, from, step);
+  const toToday = () => {
+    const here = weekOf(today, settings.weekStart).from;
+    if (here === from) goTo(null);
+    else slide(here > from ? 1 : -1, () => goTo(null));
+  };
   const onOpen = useCallback(
     (opened: DatedItem) => {
       if (isBlockItem(opened)) return show((current) => ({ ...current, block: opened.id }));
@@ -327,7 +337,6 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   }, [revealed, placed, selected]);
 
   const labelOf = useCallback((labelled: DatedItem) => copy.calendar.itemName(labelled.title, kinds.nounOf(labelled), whenOf(labelled, timeZone)), [kinds, timeZone]);
-  const frame = useRef<HTMLDivElement>(null);
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
   const thisYear = today.slice(0, 4);
   const range = formatDayRange(from, to, !phone || from.slice(0, 4) !== thisYear || to.slice(0, 4) !== thisYear);
@@ -337,12 +346,12 @@ function CalendarWeek({ settings }: { settings: Settings }) {
     <Page title={phone ? range : copy.app.nav.calendar} documentTitle={[copy.app.nav.calendar]} layout="fill">
       <div className="border-b px-edge py-list-toolbar-y md:flex md:h-dialog-head md:items-center md:py-0">
         <ActionRow className="w-full">
-          <Button variant="outline" onClick={() => goTo(null)}>
+          <Button variant="outline" onClick={toToday}>
             {copy.common.when.today}
           </Button>
           <div data-joined="" className="flex max-md:me-auto">
-            <IconButton label={copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => goTo(daysAfter(day, -weekDays))} />
-            <IconButton label={copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => goTo(daysAfter(day, weekDays))} />
+            <IconButton label={copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => slide(-1)} />
+            <IconButton label={copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => slide(1)} />
           </div>
           {phone ? (
             <p aria-live="polite" className="sr-only">
@@ -362,7 +371,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
           <LoadError inline title={copy.calendar.loadError} error={failure} onRetry={() => void dated.refetch()} />
         </div>
       )}
-      <div ref={frame} style={fit} className="flex min-h-0 flex-1 flex-col">
+      <div ref={frame} style={fit} className="flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col">
         <Calendar
           days={days}
           items={items}
@@ -379,7 +388,6 @@ function CalendarWeek({ settings }: { settings: Settings }) {
           onPlace={writes.place}
           onLift={writes.pause}
           onDelete={onDelete}
-          onPeriod={(by) => goTo(daysAfter(day, by))}
         />
       </div>
       <BlockPanel

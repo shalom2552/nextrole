@@ -48,8 +48,9 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - A worded date box (`[data-worded]`) has no color transition: with one, the typed date faded out under the words and both showed at once.
 - An empty date input fires no change for a partly typed day, so the filter's date box is read again on blur.
 - `SegmentedControl`'s `getBoundingClientRect()` call looks like a no-op but stops the thumb jumping.
-- With mandatory snapping Chrome re-snaps after a layout change, so the phone board stops snapping during a drag.
-- Chrome stops a fling at the next snap point under any `scroll-snap-type`: a swipe across several Stages needs JS, not CSS (as of 2026-11-30).
+- Chrome scroll snap: mandatory snapping re-snaps after a layout change, so the phone board stops snapping during a drag; any `scroll-snap-type` stops a fling at the next point, so a swipe across Stages needs JS (as of 2026-11-30).
+- `[data-period] { translate: 0 }` keeps each sliding Calendar part a containing block, so a swipe's per-frame translate does no layout; a switch from `none` cost a 60 ms layout at 4x CPU (as of 2026-12-07).
+- `usePeriodSlide` calls `go` two frames after the slide-out starts: started in the same task, the animation does not reach the compositor before the new week's long render.
 - The desktop root font is 112.5%, so a rem threshold on the main width counts 18px rems.
 - Chrome drops focus to `body` when a focused element's row is moved in the DOM; jsdom keeps it, so a test of a moved row blurs as Chrome does (`blurIfMoved`, `kinds/reminders.test.tsx`). React then refocuses it after its commit.
 - `[data-tint]` clamps lightness with `oklab(from …)`: Chrome read `oklch(from …)` at chroma near 0.02 as hue `none` and drew it red (as of 2026-11-29).

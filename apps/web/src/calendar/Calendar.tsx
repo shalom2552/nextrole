@@ -3,14 +3,12 @@ import { type ComponentProps, Fragment, type CSSProperties, type KeyboardEvent, 
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { FoldButton } from "../components/FoldButton";
-import { canMove } from "../dashboard/row-motion";
 import { entityLooks } from "../entities/look";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { usePaletteHex } from "../option-lists/colors";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { useGridDrag } from "./grid-drag";
 import { clickSpan, minutesAt, openingScroll, packAllDay, type Placed, placeTimed, spanTimes } from "./layout";
-import { type Step, useSwipe } from "./swipe";
 
 export interface CalendarProps {
   days: readonly string[];
@@ -28,7 +26,6 @@ export interface CalendarProps {
   onPlace: (item: DatedItem, times: BlockTimes) => void;
   onLift: () => () => void;
   onDelete: (item: DatedItem) => boolean;
-  onPeriod: (days: number) => void;
 }
 
 interface ItemParts {
@@ -62,15 +59,7 @@ const samePiece = (a: Placed, b: Placed | undefined) =>
 
 const samePieces = (a: readonly Placed[], b: readonly Placed[]) => a === b || (a.length === b.length && a.every((piece, index) => samePiece(piece, b[index])));
 
-function slideIn(surface: HTMLElement, step: Step) {
-  if (!canMove(surface)) return;
-  const root = getComputedStyle(document.documentElement);
-  const timing = { duration: Number.parseFloat(root.getPropertyValue("--duration-surface")) || 0, easing: root.getPropertyValue("--ease-out").trim() || "ease-out" };
-  const from = { translate: `calc(${step} * var(--spacing-calendar-slide)) 0`, opacity: 0 };
-  for (const part of surface.querySelectorAll("[data-period]")) part.animate([from, { translate: "0 0", opacity: 1 }], timing);
-}
-
-export function Calendar({ days, items, timeZone, today, hours, snap, selected, draft, busy, labelOf, onOpen, onDraft, onPlace, onLift, onDelete, onPeriod }: CalendarProps) {
+export function Calendar({ days, items, timeZone, today, hours, snap, selected, draft, busy, labelOf, onOpen, onDraft, onPlace, onLift, onDelete }: CalendarProps) {
   const hexOf = usePaletteHex();
   const timed = useMemo(() => placeTimed(items, days, timeZone, shortest), [items, days, timeZone]);
   const folded = useMemo(() => packAllDay(items, days, foldRows), [items, days]);
@@ -84,18 +73,6 @@ export function Calendar({ days, items, timeZone, today, hours, snap, selected, 
   const drafted = useMemo(() => (draft ? placeTimed([{ type: blockType.slug, id: "", title: "", field: "", day: "", at: draft.start, end: draft.end, color: null }], days, timeZone, shortest) : null), [draft, days, timeZone]);
   const first = days[0] ?? today;
   const style = { "--calendar-days": days.length, "--calendar-hours-shown": Math.max(1, (hours.to - hours.from) / 60), "--calendar-shortest": shortest } as CSSProperties;
-  const surface = useRef<HTMLElement>(null);
-  const swiped = useRef<Step | null>(null);
-  useSwipe(surface, (step) => {
-    swiped.current = step;
-    onPeriod(step * days.length);
-  });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the swiped period's days are drawn, so they slide in.
-  useLayoutEffect(() => {
-    const step = swiped.current;
-    swiped.current = null;
-    if (step !== null && surface.current) slideIn(surface.current, step);
-  }, [first]);
   const allDayBox = useRef<HTMLDivElement>(null);
   const allDayHeight = useRef(0);
   useLayoutEffect(() => {
@@ -111,22 +88,21 @@ export function Calendar({ days, items, timeZone, today, hours, snap, selected, 
 
   return (
     <section
-      ref={surface}
       data-slot="calendar"
       aria-label={copy.calendar.weekOf(formatDay(first, { month: "short", day: "numeric" }))}
       aria-busy={busy}
       style={style}
-      className="flex min-h-0 min-w-0 flex-1 touch-pan-y touch-pinch-zoom flex-col"
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
       <div data-slot="calendar-head" className="shrink-0 border-b">
         <div className="grid grid-cols-(--calendar-columns)">
-          <div />
+          <div className="relative z-10 bg-background" />
           {days.map((day) => (
             <DayHead key={day} day={day} today={day === today} />
           ))}
         </div>
         <div ref={allDayBox} id={allDayRow} className="grid grid-cols-(--calendar-columns)">
-          <div className="flex items-start justify-center py-calendar-cell">
+          <div className="relative z-10 flex items-start justify-center bg-background py-calendar-cell">
             {busy && (
               <span role="status" className="sr-only">
                 {copy.common.loadingLabel}
@@ -262,7 +238,7 @@ const WeekGrid = memo(function WeekGrid({ days, today, from, snap, busy, timed, 
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: New Block in the toolbar is the keyboard's way to the same draft. */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a click on an empty slot starts a draft there; New Block does it by keyboard. */}
       <div ref={grid} data-slot="calendar-grid" className="relative grid grid-cols-(--calendar-columns) select-none [-webkit-touch-callout:none]" onClick={onSlot}>
-        <div aria-hidden className="relative">
+        <div aria-hidden data-slot="calendar-gutter" className="relative z-10 bg-background">
           {hourMarks.map((hour) => (
             <span key={hour} data-slot="calendar-hour" style={{ top: percent(hour * 60) }} className="absolute end-calendar-hour-x -translate-y-1/2 text-calendar-hour whitespace-nowrap text-muted-foreground">
               {formatHour(hour)}
@@ -433,8 +409,10 @@ function NowLine({ column, timeZone }: { column: number; timeZone: string }) {
   const now = useMinuteClock();
   const { minutes } = zonedWall(now.toISOString(), timeZone);
   return (
-    <div aria-hidden data-slot="calendar-now" style={{ top: percent(minutes), gridColumn: `${column} / span 1` }} className="pointer-events-none absolute inset-x-0 z-10 flex h-calendar-now-line -translate-y-1/2 items-center bg-now-line">
-      <span className="-ms-calendar-now-dot-x size-calendar-now-dot shrink-0 rounded-full bg-now-line" />
+    <div aria-hidden data-slot="calendar-now" data-period="" style={{ top: percent(minutes), gridColumn: `${column} / span 1` }} className="pointer-events-none absolute inset-x-0 z-10">
+      <div className="flex h-calendar-now-line -translate-y-1/2 items-center bg-now-line">
+        <span className="-ms-calendar-now-dot-x size-calendar-now-dot shrink-0 rounded-full bg-now-line" />
+      </div>
     </div>
   );
 }
