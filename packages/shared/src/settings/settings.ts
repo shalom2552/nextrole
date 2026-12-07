@@ -92,13 +92,40 @@ const notificationTimes = defineSettings({
   },
 });
 
+const calendar = copy.app.settings.calendar;
+
+const calendarSettings = defineSettings({
+  weekStart: {
+    kind: "select",
+    label: calendar.weekStart.label,
+    options: [
+      { value: "sunday", label: calendar.weekStart.sunday },
+      { value: "monday", label: calendar.weekStart.monday },
+    ],
+    default: "monday",
+  },
+  calendarFrom: { kind: "time", label: calendar.calendarFrom.label, default: "08:00" },
+  calendarTo: { kind: "time", label: calendar.calendarTo.label, default: "22:00" },
+  calendarSnap: {
+    kind: "select",
+    label: calendar.calendarSnap.label,
+    options: [
+      { value: "5", label: calendar.calendarSnap.minutes5 },
+      { value: "10", label: calendar.calendarSnap.minutes10 },
+      { value: "15", label: calendar.calendarSnap.minutes15 },
+      { value: "30", label: calendar.calendarSnap.minutes30 },
+    ],
+    default: "15",
+  },
+});
+
 export const optionListColorSettings = Object.fromEntries(
   colorSwitchLists.map((list) => [optionListColorKey(list.slug), { kind: "boolean", label: copy.app.settings.listColor(list.title), default: false }]),
 ) as { [K in OptionListColorKey]: BooleanSetting };
 
 export type KindSettings = SettingsOf<typeof generalSettings & typeof notificationTimes>;
 
-export const settingDefinitions = defineSettings({ ...generalSettings, ...optionListColorSettings, ...notificationToggles, ...notificationTimes });
+export const settingDefinitions = defineSettings({ ...generalSettings, ...optionListColorSettings, ...notificationToggles, ...notificationTimes, ...calendarSettings });
 
 export const notificationTimeKeys = Object.keys(notificationTimes) as [keyof typeof notificationTimes, ...(keyof typeof notificationTimes)[]];
 
@@ -109,3 +136,13 @@ export type SettingsPatch = SettingsPatchOf<typeof settingDefinitions>;
 export type SettingKey = keyof Settings & string;
 
 export const settingDefaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])) as Settings;
+
+export const calendarSettingKeys = Object.keys(calendarSettings) as (keyof typeof calendarSettings)[];
+
+const calendarHours: readonly string[] = ["calendarFrom", "calendarTo"] satisfies SettingKey[];
+
+export function settingsPairErrors(settings: Settings, patched: readonly string[]): Record<string, string> {
+  const named = calendarHours.filter((key) => patched.includes(key));
+  if (named.length === 0 || settings.calendarTo > settings.calendarFrom) return {};
+  return Object.fromEntries(named.map((key) => [key, calendar.endsAfterStarts]));
+}

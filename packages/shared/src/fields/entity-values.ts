@@ -4,6 +4,7 @@ import type { OptionListDefinition } from "../option-lists/definition.js";
 import { isBuiltInList, optionListDefinition } from "../option-lists/registry.js";
 import { type FieldsResult, failFields, isRecord } from "../parse.js";
 import type { EntitySlug } from "../registry.js";
+import { dayTimeAt, holdsDayTime } from "./day-time.js";
 import { emptyFieldValue, hasStartingValue, isEmptyValue, parseFieldValue } from "./values.js";
 
 export type EntityValues = Record<string, unknown>;
@@ -112,6 +113,17 @@ export function linkRuleErrors(type: EntityType, values: EntityValues, sent?: En
   if (!rule || !leavesNoneOf(type, values)) return {};
   const at = sent ? rule.keys.filter((key) => Object.hasOwn(sent, key) && isEmptyValue(sent[key])) : rule.keys.slice(0, 1);
   return Object.fromEntries(at.map((key) => [key, rule.message]));
+}
+
+const instantOf = (field: FieldDefinition, value: unknown) => Date.parse((holdsDayTime(field) ? dayTimeAt(value) : typeof value === "string" ? value : null) ?? "");
+
+export function endBeforeStartErrors(type: EntityType, values: EntityValues): Record<string, string> {
+  const start = type.fields.find((field) => field.role === "start");
+  const end = type.fields.find((field) => field.role === "end");
+  if (!start || !end) return {};
+  const from = instantOf(start, values[start.key]);
+  const to = instantOf(end, values[end.key]);
+  return Number.isNaN(from) || Number.isNaN(to) || to > from ? {} : { [end.key]: copy.server.records.endAfterStartError(end.label, start.label) };
 }
 
 export type EntityWriteMode = "create" | "update";

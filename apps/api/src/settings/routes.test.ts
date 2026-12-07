@@ -95,3 +95,18 @@ test("every list's Color starts off and turns on as one change named for the lis
   await testApp.app.inject({ method: "POST", url: `/api/changes/${response.json().change.id}/undo` });
   expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json().mediumsColor).toBe(false);
 });
+
+test("Day Ends not after Day Starts is refused at the field the patch named, and nothing is saved", async () => {
+  const patch = (payload: object) => testApp.app.inject({ method: "PATCH", url: "/api/settings", payload });
+  const message = copy.app.settings.calendar.endsAfterStarts;
+
+  const late = await patch({ calendarFrom: "22:00" });
+  expect(late.statusCode).toBe(400);
+  expect(late.json()).toEqual({ message, errors: { calendarFrom: message } });
+  expect((await patch({ calendarTo: "07:30" })).json().errors).toEqual({ calendarTo: message });
+  expect((await testApp.app.inject({ method: "GET", url: "/api/settings" })).json()).toMatchObject({ calendarFrom: "08:00", calendarTo: "22:00" });
+
+  const both = await patch({ calendarFrom: "06:00", calendarTo: "20:00" });
+  expect(both.statusCode).toBe(200);
+  expect(both.json().data).toMatchObject({ calendarFrom: "06:00", calendarTo: "20:00" });
+});

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { contactType, copy, emptyProfile, interactionType, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
+import { calendarSettingKeys, contactType, copy, emptyProfile, interactionType, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
 import { App } from "../App";
 import { dashboardPath } from "../dashboard/api";
 import { defaultRead } from "../dashboard/fake-api";
@@ -133,7 +133,8 @@ test("each section holds its settings in groups, a titled group a region named b
     }
   }
 
-  expect(shown.sort()).toEqual(Object.keys(settingDefinitions).filter((key) => !Object.hasOwn(optionListColorSettings, key)).sort());
+  const unplaced: readonly string[] = calendarSettingKeys;
+  expect(shown.sort()).toEqual(Object.keys(settingDefinitions).filter((key) => !Object.hasOwn(optionListColorSettings, key) && !unplaced.includes(key)).sort());
 });
 
 test("a saved setting shows itself, with no toast; Ctrl+Z undoes it and Ctrl+Shift+Z redoes it", async () => {

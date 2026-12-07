@@ -205,5 +205,5 @@ test("counts answer the archived records per type", async () => {
   await answer("POST", `/api/entities/applications/${accepted.id}/archive`);
   await answer("POST", "/api/entities/organizations/archive", { ids: [accepted.values.organization] });
 
-  expect(await answer<ArchiveCounts>("GET", archiveCountsPath)).toEqual({ organizations: 1, contacts: 0, applications: 1, interactions: 0, notes: 0 });
+  expect(await answer<ArchiveCounts>("GET", archiveCountsPath)).toEqual({ organizations: 1, contacts: 0, applications: 1, interactions: 0, notes: 0, blocks: 0 });
 });

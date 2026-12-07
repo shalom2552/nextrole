@@ -15,6 +15,7 @@ import type {
 import {
   copy,
   emptyFieldValue,
+  endBeforeStartErrors,
   hasStartingValue,
   idsOf,
   initialListOf,
@@ -132,6 +133,7 @@ export function createEntityStore(
   const builtInKeys = new Set(type.fields.map((field) => field.key));
   const derived = Object.entries(type.derived ?? {}).flatMap(([key, derive]) => (derive ? [{ key, derive }] : []));
   const computedTitle = titleFieldOf(type)?.computed === true;
+  const timeKeys = type.fields.filter((field) => field.role === "start" || field.role === "end").map((field) => field.key);
   const readers = type.fields.flatMap((field) => {
     const read = registration.computed?.[field.key];
     if (field.computed && !read && !type.derived?.[field.key]) throw new Error(`${type.slug}.${field.key} is computed by nothing`);
@@ -434,10 +436,20 @@ export function createEntityStore(
     });
     const records = await writtenRecords(tx, held, custom?.fields);
     refuseUnlinked(records, values);
+    refuseBackwards(records, values);
     await writeMentions(tx, records, values);
     await afterWrite?.(tx, records, values, "update");
     await readComputed(tx, records);
     return records;
+  }
+
+  function refuseBackwards(records: readonly EntityRecord[], values: EntityValues) {
+    if (!timeKeys.some((key) => Object.hasOwn(values, key))) return;
+    for (const record of records) {
+      const errors = endBeforeStartErrors(type, record.values);
+      const [message] = Object.values(errors);
+      if (message) throw new Refusal(400, message, errors);
+    }
   }
 
   function refuseUnlinked(records: readonly EntityRecord[], values: EntityValues) {
@@ -489,6 +501,7 @@ export function createEntityStore(
       const id = (row as Row).id as string;
       await writeLinks(tx, [id], values);
       const records = await writtenRecords(tx, [id], custom?.fields);
+      refuseBackwards(records, values);
       await writeMentions(tx, records, values);
       await afterWrite?.(tx, records, values, "create");
       await readComputed(tx, records);

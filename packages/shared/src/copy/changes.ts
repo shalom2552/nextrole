@@ -12,6 +12,7 @@ export const changes = {
   deleted: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} deleted`,
   archived: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} archived`,
   restored: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} restored`,
+  moved: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} moved`,
   duplicated: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} duplicated`,
   deletedCount: (n: number, things: Noun) => `${count(n, things.sentence)} deleted`,
   archivedCount: (n: number, things: Noun) => `${count(n, things.sentence)} archived`,

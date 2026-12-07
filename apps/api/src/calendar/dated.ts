@@ -77,7 +77,7 @@ function inRange(field: ResolvedField, table: EntityTable, bounds: Bounds): SQL 
 async function datedOf(db: Db, { table }: EntityRegistration, type: ResolvedEntityType, range: DatedRange): Promise<UnnamedDatedItem[]> {
   const dated = datedFieldsOf(type);
   if (dated.dates.length === 0) return [];
-  const fieldsToRead = dated.end ? [...dated.dates, dated.end] : dated.dates;
+  const fieldsToRead = [...dated.dates, ...[dated.end, dated.color].filter((field) => field !== undefined)];
   const bounds = { ...range, ...datedBounds(range) };
   const columns: Record<string, PgColumn | SQL> = { id: table.id };
   for (const field of fieldsToRead) {

@@ -1,4 +1,4 @@
-import { applicationType, contactType, type EntityParts, type EntitySlug, entityTypes, interactionType, noteType, organizationType } from "@nextrole/shared";
+import { applicationType, blockType, contactType, type EntityParts, type EntitySlug, entityTypes, interactionType, noteType, organizationType } from "@nextrole/shared";
 import { lastContact, latestInteractions } from "../interactions/last-contact.js";
 import { waiting } from "../interactions/waiting.js";
 import { apiOptionListParts } from "../option-lists/parts.js";
@@ -36,6 +36,7 @@ export const apiEntityParts: EntityParts<ApiEntityPart> = {
   },
   interactions: entityTables(interactionType, apiOptionListParts, tablesOf),
   notes: entityTables(noteType, apiOptionListParts, tablesOf),
+  blocks: entityTables(blockType, apiOptionListParts, tablesOf),
 };
 
 export const entityRegistrations: readonly EntityRegistration[] = entityTypes.map((type) => ({

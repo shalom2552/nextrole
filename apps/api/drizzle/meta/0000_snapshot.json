@@ -1,5 +1,5 @@
 {
-  "id": "d2a528a6-210d-49c0-809a-81f80232483b",
+  "id": "301468f8-3215-4cf1-9a66-ad37213ac577",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -302,6 +302,149 @@
         "applications_follow_up_date": {
           "name": "applications_follow_up_date",
           "value": "CASE WHEN \"applications\".\"follow_up_at\" IS NULL THEN \"applications\".\"follow_up_timed\" IS NULL AND \"applications\".\"follow_up_note\" IS NULL ELSE \"applications\".\"follow_up_timed\" IS NOT NULL END"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.blocks": {
+      "name": "blocks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv7()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "custom": {
+          "name": "custom",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "start_at": {
+          "name": "start_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_timed": {
+          "name": "start_timed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_repeat": {
+          "name": "start_repeat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_days": {
+          "name": "start_days",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "start_anchor": {
+          "name": "start_anchor",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "end": {
+          "name": "end",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "color_id": {
+          "name": "color_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "blocks_color_id": {
+          "name": "blocks_color_id",
+          "columns": [
+            {
+              "expression": "color_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "blocks_color_id_palette_id_fk": {
+          "name": "blocks_color_id_palette_id_fk",
+          "tableFrom": "blocks",
+          "tableTo": "palette",
+          "columnsFrom": [
+            "color_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "blocks_start_date": {
+          "name": "blocks_start_date",
+          "value": "CASE WHEN \"blocks\".\"start_at\" IS NULL THEN \"blocks\".\"start_timed\" IS NULL AND \"blocks\".\"start_repeat\" IS NULL AND \"blocks\".\"start_anchor\" IS NULL AND cardinality(\"blocks\".\"start_days\") = 0 ELSE \"blocks\".\"start_timed\" IS NOT NULL AND \"blocks\".\"start_repeat\" IS NOT NULL END"
+        },
+        "blocks_start_repeat_known": {
+          "name": "blocks_start_repeat_known",
+          "value": "\"blocks\".\"start_repeat\" IN ('never', 'daily', 'weekly', 'monthly')"
+        },
+        "blocks_start_days_known": {
+          "name": "blocks_start_days_known",
+          "value": "\"blocks\".\"start_days\" <@ '{0,1,2,3,4,5,6}'::smallint[] AND (\"blocks\".\"start_repeat\" = 'weekly' OR cardinality(\"blocks\".\"start_days\") = 0)"
+        },
+        "blocks_start_anchor_known": {
+          "name": "blocks_start_anchor_known",
+          "value": "\"blocks\".\"start_anchor\" IS NULL OR (\"blocks\".\"start_repeat\" = 'monthly' AND \"blocks\".\"start_anchor\" BETWEEN 1 AND 31)"
         }
       },
       "isRLSEnabled": false
@@ -1149,7 +1292,7 @@
       "checkConstraints": {
         "custom_field_definitions_entity_type_known": {
           "name": "custom_field_definitions_entity_type_known",
-          "value": "\"custom_field_definitions\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
+          "value": "\"custom_field_definitions\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks')"
         },
         "custom_field_definitions_kind_known": {
           "name": "custom_field_definitions_kind_known",
@@ -1379,7 +1522,7 @@
       "checkConstraints": {
         "installed_starter_fields_entity_type_known": {
           "name": "installed_starter_fields_entity_type_known",
-          "value": "\"installed_starter_fields\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
+          "value": "\"installed_starter_fields\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks')"
         }
       },
       "isRLSEnabled": false
@@ -2125,11 +2268,11 @@
       "checkConstraints": {
         "mentions_from_type_known": {
           "name": "mentions_from_type_known",
-          "value": "\"mentions\".\"from_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
+          "value": "\"mentions\".\"from_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks')"
         },
         "mentions_to_type_known": {
           "name": "mentions_to_type_known",
-          "value": "\"mentions\".\"to_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
+          "value": "\"mentions\".\"to_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks')"
         }
       },
       "isRLSEnabled": false
@@ -3278,7 +3421,7 @@
       "checkConstraints": {
         "saved_views_entity_type_known": {
           "name": "saved_views_entity_type_known",
-          "value": "\"saved_views\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')"
+          "value": "\"saved_views\".\"entity_type\" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks')"
         }
       },
       "isRLSEnabled": false
@@ -3440,6 +3583,34 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'60'"
+        },
+        "week_start": {
+          "name": "week_start",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'monday'"
+        },
+        "calendar_from": {
+          "name": "calendar_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'08:00'"
+        },
+        "calendar_to": {
+          "name": "calendar_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'22:00'"
+        },
+        "calendar_snap": {
+          "name": "calendar_snap",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'15'"
         }
       },
       "indexes": {

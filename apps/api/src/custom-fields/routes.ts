@@ -2,6 +2,7 @@ import {
   changeLabel,
   copy,
   type CustomFieldDefinition,
+  customizableTypeOf,
   type CustomFieldPreview,
   type EntitySlug,
   entityTypeOf,
@@ -90,7 +91,7 @@ export function customFieldRoutes(db: Db, store: CustomFieldStore, userLists: Us
 
     app.post("/api/custom-fields", async (request) => {
       const { entityType, ...body } = (request.body ?? {}) as Record<string, unknown>;
-      const type = entityTypeOf(entityType);
+      const type = customizableTypeOf(entityType);
       if (!type) throw new Refusal(400, copy.server.pickRecordTypeError, { entityType: copy.server.pickRecordTypeError });
       const draft = accepted(parseCustomFieldCreate(type, await store.list(db), body));
       return refusing(async () => {

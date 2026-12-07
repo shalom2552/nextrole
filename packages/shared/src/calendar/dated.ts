@@ -1,3 +1,4 @@
+import { copy } from "../copy/index.js";
 import { isStoredField } from "../entity-types.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
@@ -27,6 +28,7 @@ export interface DatedItem {
   day: string;
   at: string | null;
   end: string | null;
+  color: string | null;
 }
 
 export type UnnamedDatedItem = Omit<DatedItem, "title">;
@@ -44,17 +46,45 @@ export interface DatedFields {
   type: EntitySlug;
   dates: ResolvedField[];
   end: ResolvedField | undefined;
+  color: ResolvedField | undefined;
 }
+
+const isBuiltIn = (field: ResolvedField) => field.custom === null && isStoredField(field);
+
+const isDated = (field: ResolvedField) => (field.custom === null ? isStoredField(field) && (field.role === "start" || field.role === "due") : field.kind === "date" && field.custom.showOnCalendar);
 
 export function datedFieldsOf(type: ResolvedEntityType): DatedFields {
   return {
     type: type.slug as EntitySlug,
-    dates: type.fields.filter((field) =>
-      field.custom === null ? isStoredField(field) && (field.role === "start" || field.role === "due") : field.kind === "date" && field.custom.showOnCalendar,
-    ),
-    end: type.fields.find((field) => field.custom === null && isStoredField(field) && field.role === "end"),
+    dates: type.fields.filter(isDated),
+    end: type.fields.find((field) => isBuiltIn(field) && field.role === "end"),
+    color: type.fields.find((field) => isBuiltIn(field) && field.kind === "singleOption" && field.list === "palette"),
   };
 }
+
+export interface DatedGroup {
+  key: string;
+  label: string;
+  fields: readonly { type: EntitySlug; field: string }[];
+}
+
+export function datedGroups(types: readonly ResolvedEntityType[]): DatedGroup[] {
+  const groups = new Map<string, { label: string; custom: string | null; fields: { type: EntitySlug; field: string }[] }>();
+  for (const type of types) {
+    for (const field of type.fields.filter(isDated)) {
+      const builtIn = field.custom === null;
+      const group = groups.get(field.key) ?? { label: builtIn ? (field.calendarNoun?.title.many ?? field.label) : field.label, custom: builtIn ? null : type.labels.title.one, fields: [] };
+      group.fields.push({ type: type.slug as EntitySlug, field: field.key });
+      groups.set(field.key, group);
+    }
+  }
+  const labels = [...groups.values()].map((group) => group.label.toLowerCase());
+  const clashes = (label: string) => labels.filter((other) => other === label.toLowerCase()).length > 1;
+  return [...groups].map(([key, { label, custom, fields }]) => ({ key, label: custom !== null && clashes(label) ? copy.calendar.ofType(custom, label) : label, fields }));
+}
+
+export const datedGroupOf = (item: Pick<DatedItem, "type" | "field">, groups: readonly DatedGroup[]) =>
+  groups.find((group) => group.fields.some((field) => field.type === item.type && field.field === item.field));
 
 export function datedBounds({ from, to, timeZone }: DatedRange): { start: string; end: string } {
   return { start: zonedInstant(from, "00:00", timeZone), end: zonedInstant(daysAfter(to, 1), "00:00", timeZone) };
@@ -77,8 +107,10 @@ function whenOf(field: ResolvedField, value: unknown, timeZone: string): Reminde
 
 const datesIn = (when: Reminder, { from, to, timeZone }: DatedRange) => (when.repeat === "never" ? [when.at] : datesBetween(when, from, to, timeZone));
 
-export function datedItemsOf({ type, dates, end: endField }: DatedFields, record: { id: string; values: Readonly<Record<string, unknown>> }, range: DatedRange): UnnamedDatedItem[] {
+export function datedItemsOf({ type, dates, end: endField, color: colorField }: DatedFields, record: { id: string; values: Readonly<Record<string, unknown>> }, range: DatedRange): UnnamedDatedItem[] {
   const ends = endField && whenOf(endField, record.values[endField.key], range.timeZone);
+  const colorValue = colorField && record.values[colorField.key];
+  const color = typeof colorValue === "string" ? colorValue : null;
   return dates.flatMap((field) => {
     const when = whenOf(field, record.values[field.key], range.timeZone);
     if (when === null) return [];
@@ -87,7 +119,7 @@ export function datedItemsOf({ type, dates, end: endField }: DatedFields, record
       const day = zonedDay(new Date(at), range.timeZone);
       if (day < range.from || day > range.to) return [];
       const end = length === null ? null : new Date(Date.parse(at) + length).toISOString();
-      return [{ type, id: record.id, field: field.key, day, at: when.timed ? at : null, end }];
+      return [{ type, id: record.id, field: field.key, day, at: when.timed ? at : null, end, color }];
     });
   });
 }

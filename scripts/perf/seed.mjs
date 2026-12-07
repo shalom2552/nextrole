@@ -6,9 +6,9 @@ import { config, recreate, seedName, sizeArg, withClient } from "./db.mjs";
 
 const size = sizeArg(process.argv[2]);
 const plans = {
-  s: { organizations: 100, contacts: 200, applications: 300, interactions: 600, notes: 100, copies: 1 },
-  l: { organizations: 1000, contacts: 2000, applications: 3000, interactions: 6000, notes: 1000, copies: 1 },
-  xl: { organizations: 5000, contacts: 5000, applications: 5000, interactions: 5000, notes: 5000, copies: 10 },
+  s: { organizations: 100, contacts: 200, applications: 300, interactions: 600, notes: 100, blocks: 60, copies: 1 },
+  l: { organizations: 1000, contacts: 2000, applications: 3000, interactions: 6000, notes: 1000, blocks: 600, copies: 1 },
+  xl: { organizations: 5000, contacts: 5000, applications: 5000, interactions: 5000, notes: 5000, blocks: 3000, copies: 10 },
 };
 const counts = plans[size];
 const name = seedName(size);
@@ -341,6 +341,19 @@ for (let i = 0; i < counts.notes; i++) {
     ...(dated && turn === 2 && { reminder: mayRepeat(reminderOf(int(0, 120))) }),
   };
   await call("POST", "/api/entities/notes", values);
+}
+const palette = await ids("palette");
+const weekdays = [];
+for (let offset = -70; offset <= 70; offset++) if (![0, 6].includes(new Date(dayStart(offset)).getUTCDay())) weekdays.push(offset);
+for (let i = 0; i < counts.blocks; i++) {
+  const minutes = int(2, 8) * 15;
+  const start = Date.parse(dayStart(one(weekdays))) + (8 * 60 + int(0, (600 - minutes) / 15) * 15) * 60_000;
+  await call("POST", "/api/entities/blocks", {
+    name: sentence().slice(0, int(12, 40)).trim(),
+    start: { at: new Date(start).toISOString(), timed: true },
+    end: new Date(start + minutes * 60_000).toISOString(),
+    color: chance(0.5) ? one(palette) : null,
+  });
 }
 clock = new Date(now);
 const stickyNote = (await written("POST", "/api/entities/notes", { title: "Questions for the onsite", body: noteBody(4) })).id;

@@ -24,6 +24,26 @@ CREATE TABLE "applications" (
 	CONSTRAINT "applications_follow_up_date" CHECK (CASE WHEN "applications"."follow_up_at" IS NULL THEN "applications"."follow_up_timed" IS NULL AND "applications"."follow_up_note" IS NULL ELSE "applications"."follow_up_timed" IS NOT NULL END)
 );
 --> statement-breakpoint
+CREATE TABLE "blocks" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"archived_at" timestamp with time zone,
+	"custom" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"name" text NOT NULL,
+	"start_at" timestamp with time zone,
+	"start_timed" boolean,
+	"start_repeat" text,
+	"start_days" smallint[] DEFAULT '{}' NOT NULL,
+	"start_anchor" smallint,
+	"end" timestamp with time zone NOT NULL,
+	"color_id" uuid,
+	CONSTRAINT "blocks_start_date" CHECK (CASE WHEN "blocks"."start_at" IS NULL THEN "blocks"."start_timed" IS NULL AND "blocks"."start_repeat" IS NULL AND "blocks"."start_anchor" IS NULL AND cardinality("blocks"."start_days") = 0 ELSE "blocks"."start_timed" IS NOT NULL AND "blocks"."start_repeat" IS NOT NULL END),
+	CONSTRAINT "blocks_start_repeat_known" CHECK ("blocks"."start_repeat" IN ('never', 'daily', 'weekly', 'monthly')),
+	CONSTRAINT "blocks_start_days_known" CHECK ("blocks"."start_days" <@ '{0,1,2,3,4,5,6}'::smallint[] AND ("blocks"."start_repeat" = 'weekly' OR cardinality("blocks"."start_days") = 0)),
+	CONSTRAINT "blocks_start_anchor_known" CHECK ("blocks"."start_anchor" IS NULL OR ("blocks"."start_repeat" = 'monthly' AND "blocks"."start_anchor" BETWEEN 1 AND 31))
+);
+--> statement-breakpoint
 CREATE TABLE "change_rows" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -102,7 +122,7 @@ CREATE TABLE "custom_field_definitions" (
 	"kind" text NOT NULL,
 	"settings" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"user_list_id" uuid,
-	CONSTRAINT "custom_field_definitions_entity_type_known" CHECK ("custom_field_definitions"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')),
+	CONSTRAINT "custom_field_definitions_entity_type_known" CHECK ("custom_field_definitions"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks')),
 	CONSTRAINT "custom_field_definitions_kind_known" CHECK ("custom_field_definitions"."kind" IN ('text', 'longText', 'number', 'date', 'checkbox', 'url', 'email', 'phone', 'list', 'relation', 'salary'))
 );
 --> statement-breakpoint
@@ -128,7 +148,7 @@ CREATE TABLE "installed_starter_fields" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"entity_type" text NOT NULL,
 	"key" text NOT NULL,
-	CONSTRAINT "installed_starter_fields_entity_type_known" CHECK ("installed_starter_fields"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes'))
+	CONSTRAINT "installed_starter_fields_entity_type_known" CHECK ("installed_starter_fields"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks'))
 );
 --> statement-breakpoint
 CREATE TABLE "interactions" (
@@ -197,8 +217,8 @@ CREATE TABLE "mentions" (
 	"from_id" uuid NOT NULL,
 	"to_type" text NOT NULL,
 	"to_id" uuid NOT NULL,
-	CONSTRAINT "mentions_from_type_known" CHECK ("mentions"."from_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes')),
-	CONSTRAINT "mentions_to_type_known" CHECK ("mentions"."to_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes'))
+	CONSTRAINT "mentions_from_type_known" CHECK ("mentions"."from_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks')),
+	CONSTRAINT "mentions_to_type_known" CHECK ("mentions"."to_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks'))
 );
 --> statement-breakpoint
 CREATE TABLE "notes" (
@@ -323,7 +343,7 @@ CREATE TABLE "saved_views" (
 	"key" text,
 	"name" text NOT NULL,
 	"state" jsonb NOT NULL,
-	CONSTRAINT "saved_views_entity_type_known" CHECK ("saved_views"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes'))
+	CONSTRAINT "saved_views_entity_type_known" CHECK ("saved_views"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks'))
 );
 --> statement-breakpoint
 CREATE TABLE "settings" (
@@ -348,7 +368,11 @@ CREATE TABLE "settings" (
 	"notify_quiet" boolean DEFAULT true NOT NULL,
 	"notify_planned" boolean DEFAULT true NOT NULL,
 	"digest_time" text DEFAULT '08:30' NOT NULL,
-	"reminder_lead" text DEFAULT '60' NOT NULL
+	"reminder_lead" text DEFAULT '60' NOT NULL,
+	"week_start" text DEFAULT 'monday' NOT NULL,
+	"calendar_from" text DEFAULT '08:00' NOT NULL,
+	"calendar_to" text DEFAULT '22:00' NOT NULL,
+	"calendar_snap" text DEFAULT '15' NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "stages" (
@@ -385,6 +409,7 @@ ALTER TABLE "application_stage_history" ADD CONSTRAINT "application_stage_histor
 ALTER TABLE "applications" ADD CONSTRAINT "applications_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "applications" ADD CONSTRAINT "applications_role_id_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."roles"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "applications" ADD CONSTRAINT "applications_stage_id_stages_id_fk" FOREIGN KEY ("stage_id") REFERENCES "public"."stages"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "blocks" ADD CONSTRAINT "blocks_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "change_rows" ADD CONSTRAINT "change_rows_change_id_changes_id_fk" FOREIGN KEY ("change_id") REFERENCES "public"."changes"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "contact_application_links" ADD CONSTRAINT "contact_application_links_contact_id_contacts_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "contact_application_links" ADD CONSTRAINT "contact_application_links_application_id_applications_id_fk" FOREIGN KEY ("application_id") REFERENCES "public"."applications"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -423,6 +448,7 @@ CREATE INDEX "application_stage_history_stage_id" ON "application_stage_history"
 CREATE INDEX "applications_organization_id" ON "applications" USING btree ("organization_id");--> statement-breakpoint
 CREATE INDEX "applications_role_id" ON "applications" USING btree ("role_id");--> statement-breakpoint
 CREATE INDEX "applications_stage_id" ON "applications" USING btree ("stage_id");--> statement-breakpoint
+CREATE INDEX "blocks_color_id" ON "blocks" USING btree ("color_id");--> statement-breakpoint
 CREATE INDEX "change_rows_change_seq" ON "change_rows" USING btree ("change_id","seq");--> statement-breakpoint
 CREATE INDEX "changes_created_at" ON "changes" USING btree ("created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "contact_application_links_unique" ON "contact_application_links" USING btree ("contact_id","application_id");--> statement-breakpoint

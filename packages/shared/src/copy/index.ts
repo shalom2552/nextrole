@@ -1,4 +1,5 @@
 import { app } from "./app.js";
+import { calendar } from "./calendar.js";
 import { changes } from "./changes.js";
 import { common } from "./common.js";
 import { dashboard } from "./dashboard.js";
@@ -10,7 +11,7 @@ import { server } from "./server.js";
 import { starter } from "./starter.js";
 import { terms } from "./terms.js";
 
-export const copy = { terms, common, app, lists, records, fields, optionLists, server, changes, starter, dashboard } as const;
+export const copy = { terms, common, app, lists, records, fields, optionLists, server, changes, starter, dashboard, calendar } as const;
 
 export { article, capitalized, count, formatDayDate, formatDays, formatLocal, formatTime, formatWeekdayOf, list, plural, quote } from "./format.js";
 export type { Forms, Noun, Term } from "./terms.js";

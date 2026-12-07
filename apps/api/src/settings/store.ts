@@ -1,8 +1,9 @@
-import { type Settings, type SettingsPatch, settingDefaults, settingDefinitions } from "@nextrole/shared";
+import { type Settings, type SettingsPatch, settingDefaults, settingDefinitions, settingsPairErrors } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/database.js";
 import { settings } from "../db/schema.js";
 import { updateChanged } from "../db/update.js";
+import { Refusal } from "../errors.js";
 import { type JournalReader, type JournalTx, withoutJournal } from "../journal/journal.js";
 
 export interface SettingsStore {
@@ -38,7 +39,11 @@ export function createSettingsStore(db: Db): SettingsStore {
       await updateChanged(tx, settings, row.id, patch);
       const [updated] = await tx.select().from(settings).where(eq(settings.id, row.id));
       if (!updated) throw new Error("the settings row is gone");
-      return toSettings(updated);
+      const merged = toSettings(updated);
+      const errors = settingsPairErrors(merged, Object.keys(patch));
+      const [message] = Object.values(errors);
+      if (message) throw new Refusal(400, message, errors);
+      return merged;
     },
   };
 }

@@ -80,6 +80,13 @@ test("create is refused with errors by key", async () => {
   expect((await inject("POST", "/api/custom-fields", { entityType: "nope", label: "A", kind: "text" })).statusCode).toBe(400);
 });
 
+test("a hidden type such as Blocks takes no custom field", async () => {
+  const response = await inject("POST", "/api/custom-fields", { entityType: "blocks", label: "Goal", kind: "text" });
+  expect(response.statusCode).toBe(400);
+  expect(response.json().errors).toEqual({ entityType: copy.server.pickRecordTypeError });
+  expect((await inject("GET", "/api/custom-fields?entityType=blocks")).json()).toEqual([]);
+});
+
 test("a field made with a list that does not exist is refused at the list", async () => {
   const response = await inject("POST", "/api/custom-fields", { entityType: "organizations", label: "Mode", kind: "list", list: randomUUID() });
   expect(response.statusCode).toBe(400);

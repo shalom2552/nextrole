@@ -1,0 +1,49 @@
+import { changes } from "../copy/changes.js";
+import { optionLists } from "../copy/option-lists.js";
+import { records } from "../copy/records.js";
+import { terms } from "../copy/terms.js";
+import { defineEntityType } from "../entity-types.js";
+import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
+
+const words = records.blocks;
+
+type Values = Readonly<Record<string, unknown>>;
+
+export interface BlockTimes {
+  start: string;
+  end: string;
+}
+
+export const blockValues = ({ start, end }: BlockTimes): { start: Reminder; end: string } => ({ start: reminderOf({ at: start, timed: true }, "never"), end });
+
+export function blockTimes(values: Values): BlockTimes | null {
+  const start = readReminder(values.start);
+  return start && typeof values.end === "string" ? { start: start.at, end: values.end } : null;
+}
+
+const length = ({ start, end }: BlockTimes) => Date.parse(end) - Date.parse(start);
+
+function editLabel(written: Values, name: string, before: Values): string | undefined {
+  const keys = Object.keys(written);
+  if (keys.length === 0 || !keys.every((key) => key === "start" || key === "end")) return undefined;
+  const was = blockTimes(before);
+  const now = blockTimes({ ...before, ...written });
+  if (!was || !now) return undefined;
+  return length(was) === length(now) ? changes.moved(terms.block, name) : changes.changed(words.time, name);
+}
+
+export const blockType = defineEntityType({
+  slug: "blocks",
+  labels: terms.block,
+  titleField: "name",
+  fields: [
+    { key: "name", label: words.name, kind: "text" },
+    { key: "start", label: words.start, kind: "reminder", role: "start", required: true, calendarNoun: terms.block },
+    { key: "end", label: words.end, kind: "date", time: true, role: "end", required: true },
+    { key: "color", label: words.color, kind: "singleOption", list: "palette", placeholder: optionLists.colors.none },
+  ],
+  searchable: ["name"],
+  recordPage: { facts: ["start", "end", "color"] },
+  capabilities: { taggable: false, linkable: false, inNav: false, savedViews: false },
+  editLabel,
+});

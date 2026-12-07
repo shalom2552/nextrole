@@ -1,4 +1,5 @@
 import { dayMs } from "./clock.js";
+import { daysAfter } from "./days.js";
 
 export function isTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || value === "") return false;
@@ -36,9 +37,10 @@ function zoneParts(ms: number, timeZone: string) {
   return { year: get("year"), month: get("month"), day: get("day"), hour: get("hour"), minute: get("minute"), second: get("second") };
 }
 
+const partsDay = (p: ReturnType<typeof zoneParts>) => `${p.year.padStart(4, "0")}-${p.month}-${p.day}`;
+
 export function zonedDay(at: Date, timeZone: string): string {
-  const p = zoneParts(at.getTime(), timeZone);
-  return `${p.year.padStart(4, "0")}-${p.month}-${p.day}`;
+  return partsDay(zoneParts(at.getTime(), timeZone));
 }
 
 export function localDateTime(iso: string, timeZone: string): string {
@@ -58,4 +60,19 @@ export function zonedInstant(date: string, time: string, timeZone: string): stri
   const [before, after] = [wall - dayMs, wall + dayMs].map((near) => wall - (wallOf(near, timeZone) - near)) as [number, number];
   const fitting = [before, after].filter((at) => wallOf(at, timeZone) === wall);
   return new Date(fitting.length > 0 ? Math.min(...fitting) : before).toISOString();
+}
+
+const minutesInDay = 1440;
+
+const pad = (part: number) => String(part).padStart(2, "0");
+
+export function zonedWall(iso: string, timeZone: string): { day: string; minutes: number } {
+  const p = zoneParts(Date.parse(iso), timeZone);
+  return { day: partsDay(p), minutes: Number(p.hour) * 60 + Number(p.minute) };
+}
+
+export function wallInstant(day: string, minutes: number, timeZone: string): string {
+  const next = Math.floor(minutes / minutesInDay);
+  const left = minutes - next * minutesInDay;
+  return zonedInstant(daysAfter(day, next), `${pad(Math.floor(left / 60))}:${pad(left % 60)}`, timeZone);
 }

@@ -51,6 +51,7 @@ export const terms = {
   notification: { title: { one: "Notification", many: "Notifications" }, sentence: { one: "notification", many: "notifications" } },
   note: { title: { one: "Note", many: "Notes" }, sentence: { one: "note", many: "notes" } },
   reminder: { title: { one: "Reminder", many: "Reminders" }, sentence: { one: "reminder", many: "reminders" } },
+  block: { title: { one: "Block", many: "Blocks" }, sentence: { one: "block", many: "blocks" } },
 
   kind: { title: { one: "Kind", many: "Kinds" }, sentence: { one: "kind", many: "kinds" } },
   notes: { title: "Notes", sentence: "notes" },

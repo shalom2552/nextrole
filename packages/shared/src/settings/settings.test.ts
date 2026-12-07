@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { notificationKinds } from "../notifications/registry.js";
 import { optionListColorKey, optionLists } from "../option-lists/registry.js";
-import { defineSettings, optionListColorSettings, parseSettingsPatch, settingDefinitions } from "./settings.js";
+import { calendarSettingKeys, defineSettings, optionListColorSettings, parseSettingsPatch, settingDefaults, settingDefinitions, settingsPairErrors } from "./settings.js";
 
 const definitions = defineSettings({
   quietDays: { kind: "integer", label: "Quiet after", unit: { one: "day", many: "days" }, min: 1, max: 90, default: 14 },
@@ -180,4 +180,23 @@ test("every setting that can follow the system lists System last", () => {
 
   expect(following.length).toBeGreaterThanOrEqual(2);
   for (const values of following) expect(values.at(-1)).toBe("system");
+});
+
+test("the Calendar's week starts on Monday, shows 08:00 to 22:00 and snaps to 15 minutes unless changed", () => {
+  expect(calendarSettingKeys).toEqual(["weekStart", "calendarFrom", "calendarTo", "calendarSnap"]);
+  expect(calendarSettingKeys.map((key) => settingDefaults[key])).toEqual(["monday", "08:00", "22:00", "15"]);
+  expect(settingDefinitions.weekStart.options.map((option) => option.value)).toEqual(["sunday", "monday"]);
+  expect(settingDefinitions.calendarSnap.options.map((option) => option.value)).toEqual(["5", "10", "15", "30"]);
+  expect(parseSettingsPatch(settingDefinitions, { calendarFrom: "25:00" })).toMatchObject({ ok: false, errors: { calendarFrom: expect.any(String) } });
+});
+
+test("Day Ends not after Day Starts is an error at whichever of the two the patch named, and none when it named neither", () => {
+  const message = copy.app.settings.calendar.endsAfterStarts;
+  const backwards = { ...settingDefaults, calendarFrom: "18:00", calendarTo: "09:00" };
+
+  expect(settingsPairErrors(settingDefaults, ["calendarTo"])).toEqual({});
+  expect(settingsPairErrors(backwards, ["calendarTo"])).toEqual({ calendarTo: message });
+  expect(settingsPairErrors(backwards, ["calendarFrom"])).toEqual({ calendarFrom: message });
+  expect(settingsPairErrors({ ...backwards, calendarTo: "18:00" }, ["calendarFrom", "calendarTo"])).toEqual({ calendarFrom: message, calendarTo: message });
+  expect(settingsPairErrors(backwards, ["theme"])).toEqual({});
 });

@@ -177,6 +177,14 @@ export const records = {
     more: (title: string) => `${common.moreActions} for ${title}`,
   },
 
+  blocks: {
+    name: common.name,
+    start: "Start",
+    end: "End",
+    time: "Time",
+    color: terms.color.title.one,
+  },
+
   waiting: {
     none: "Not in Touch Yet",
   },

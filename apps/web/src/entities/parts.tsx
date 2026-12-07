@@ -13,6 +13,7 @@ import {
   organizationType,
   recordTypes,
   type RecordRef,
+  shownTypes,
 } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import type { ReactElement } from "react";
@@ -55,7 +56,11 @@ export interface WebEntityPart {
   reads?: (id: string) => readonly SectionRead[];
 }
 
-export const webEntityParts: EntityParts<WebEntityPart> = {
+type ShownType = (typeof shownTypes)[number];
+
+export const pagedTypes = entityTypes.filter((type): type is ShownType => (shownTypes as readonly EntityType[]).includes(type));
+
+export const webEntityParts: EntityParts<WebEntityPart, ShownType["slug"]> = {
   organizations: {
     icon: entityLooks.organizations.icon,
     shortcut: "o",
@@ -137,4 +142,4 @@ export const entityNav: EntityNav = {
   records: entityNavItems(recordTypes, webEntityParts),
   library: entityNavItems(libraryTypes, webEntityParts),
 };
-export const entityPages = entityPageRoutes(entityTypes, webEntityParts);
+export const entityPages = entityPageRoutes(pagedTypes, webEntityParts);

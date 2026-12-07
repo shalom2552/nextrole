@@ -53,7 +53,7 @@ export const interactionType = defineEntityType({
   titleField: "title",
   fields: [
     { key: "title", label: terms.interaction.title.one, kind: "text", computed: true },
-    { key: "occurredAt", label: records.interactions.occurredAt, kind: "date", time: true, required: true, initial: "now", role: "start" },
+    { key: "occurredAt", label: records.interactions.occurredAt, kind: "date", time: true, required: true, initial: "now", role: "start", calendarNoun: terms.interaction },
     { key: "kind", label: records.interactions.kind, kind: "fixedOption", fixedList: "interaction-kinds", required: true },
     { key: "direction", label: records.interactions.direction, kind: "fixedOption", fixedList: "interaction-directions", required: true },
     { key: "medium", label: terms.medium.title.one, kind: "singleOption", list: "mediums" },

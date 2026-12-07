@@ -30,3 +30,12 @@ export const weekdayOf = (day: string) => dateOf(day).getUTCDay();
 export const lastDateOf = (year: number, month: number) => utcDay(year, month + 1, 0).getUTCDate();
 
 export const monthDay = (year: number, month: number, date: number) => utcDayText(utcDay(year, month, date));
+
+export type WeekStart = "sunday" | "monday";
+
+export const weekStartOf = (day: string, start: WeekStart) => daysAfter(day, -((weekdayOf(day) + (start === "monday" ? 6 : 0)) % weekDays));
+
+export const weekOf = (day: string, start: WeekStart) => {
+  const from = weekStartOf(day, start);
+  return { from, to: daysAfter(from, weekDays - 1) };
+};

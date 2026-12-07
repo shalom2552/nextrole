@@ -1,5 +1,6 @@
 import {
   applicationAppliedField,
+  blockValues,
   copy,
   type CustomFieldDefinition,
   dayMs,
@@ -16,6 +17,8 @@ import {
   type SalaryPeriod,
   type WaitingState,
   waitingField,
+  wallInstant,
+  weekStartOf,
 } from "@nextrole/shared";
 
 const names = copy.starter.fields;
@@ -520,6 +523,34 @@ async function main() {
   ];
   const ownNoteIds: string[] = [];
   for (const values of ownNotes) ownNoteIds.push((await written<Record_>("POST", "/api/entities/notes", values)).id);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const monday = weekStartOf(daysFromNow(0), "monday");
+  const wall = (time: string) => {
+    const [hours, minutes] = time.split(":").map(Number) as [number, number];
+    return hours * 60 + minutes;
+  };
+  const blockColors = { outreach: pick(palette, colorNames.teal), prep: pick(palette, colorNames.violet), followUps: pick(palette, colorNames.amber) };
+  const ownBlocks: [day: number, name: string, from: string, to: string, color: string | null][] = [
+    [-7, "Outreach", "09:00", "10:00", blockColors.outreach],
+    [-5, "Applications", "10:00", "12:00", null],
+    [-3, "Interview Prep", "13:00", "14:00", blockColors.prep],
+    [0, "Outreach", "09:00", "10:00", blockColors.outreach],
+    [0, "Applications", "10:00", "12:00", null],
+    [1, "Follow-Ups", "16:00", "17:00", blockColors.followUps],
+    [2, "Interview Prep", "13:00", "14:00", blockColors.prep],
+    [2, "Mock interview with Priya", "13:30", "14:30", null],
+    [3, "Outreach", "09:00", "10:00", null],
+    [3, "Inbox sweep", "12:00", "12:15", null],
+    [4, "Research the platform teams at Northpeak, Quartz and Nimbus for Monday", "10:00", "11:30", null],
+    [7, "Outreach", "09:00", "10:00", blockColors.outreach],
+    [8, "Applications", "10:00", "12:00", null],
+    [10, "Follow-Ups", "16:00", "17:00", blockColors.followUps],
+  ];
+  for (const [offset, name, from, to, color] of ownBlocks) {
+    const day = daysAfter(monday, offset);
+    await call("POST", "/api/entities/blocks", { name, ...blockValues({ start: wallInstant(day, wall(from), zone), end: wallInstant(day, wall(to), zone) }), color });
+  }
+
   const ownNoteNamed = (title: string) => ownNoteIds[ownNotes.findIndex((values) => values.title === title)] as string;
   const warmUp = "Practice system design";
   const prep = await written<Record_>("POST", "/api/entities/notes", {
@@ -611,7 +642,7 @@ async function main() {
   });
 
   const customFields = await call<unknown[]>("GET", "/api/custom-fields");
-  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNoteIds.length} notes of your own, ${interactionCount} interactions, ${customFields.length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`);
+  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNoteIds.length} notes of your own, ${interactionCount} interactions, ${ownBlocks.length} blocks, ${customFields.length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`);
 }
 
 main().catch((error) => {

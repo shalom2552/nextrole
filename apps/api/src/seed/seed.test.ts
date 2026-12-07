@@ -183,7 +183,14 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
 
   const day = (days: number) => new Date(Date.now() + days * dayMs).toISOString().slice(0, 10);
   const week = (await testApp.app.inject({ url: datedQuery({ from: day(-3), to: day(3), timeZone: zone }) })).json<DatedAnswer>();
-  expect(new Set(week.items.map((item) => item.type))).toEqual(new Set(["applications", "contacts", "interactions", "notes"]));
+  expect(new Set(week.items.map((item) => item.type))).toEqual(new Set(["applications", "contacts", "interactions", "notes", "blocks"]));
+  const ownBlocks = week.items.filter((item) => item.type === "blocks");
+  expect(ownBlocks.every((item) => item.at !== null && item.end !== null && item.end > item.at)).toBe(true);
+  expect(ownBlocks.some((item) => item.color !== null)).toBe(true);
+  expect(ownBlocks.some((item) => item.color === null)).toBe(true);
+  const allBlocks = (await testApp.app.inject({ url: "/api/entities/blocks" })).json<{ values: { name: string } }[]>();
+  expect(allBlocks.length).toBeGreaterThan(10);
+  expect(allBlocks.some(({ values }) => values.name.length >= 70)).toBe(true);
   expect(new Set(week.items.filter((item) => item.type === "contacts").map((item) => item.field)).size).toBe(2);
   expect(week.items.some(({ day }) => week.items.filter((item) => item.day === day).length > monthPerDay)).toBe(true);
   const month = (await testApp.app.inject({ url: datedQuery({ from: day(-20), to: day(21), timeZone: zone }) })).json<DatedAnswer>();

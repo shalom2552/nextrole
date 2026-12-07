@@ -19,6 +19,10 @@ const currency = "Currency";
 
 const settingsTitle = "Settings";
 
+const dayStarts = "Day Starts";
+
+const dayEnds = "Day Ends";
+
 const noUndo = "This can’t be undone. To keep a copy, download an export first.";
 
 const records = (n: number) => count(n, terms.record.sentence);
@@ -218,6 +222,13 @@ export const app = {
         done: "Everything reset",
         failed: "Couldn’t reset everything.",
       },
+    },
+    calendar: {
+      weekStart: { label: "Week Starts On", sunday: "Sunday", monday: "Monday" },
+      calendarFrom: { label: dayStarts },
+      calendarTo: { label: dayEnds },
+      calendarSnap: { label: "Snap To", minutes5: "5 Min", minutes10: "10 Min", minutes15: "15 Min", minutes30: "30 Min" },
+      endsAfterStarts: `${dayEnds} must be after ${dayStarts}.`,
     },
     notifications: {
       title: "Notifications",

@@ -1,12 +1,27 @@
 import { describe, expect, test } from "vitest";
+import { copy } from "../copy/index.js";
 import { applicationType } from "../entities/applications.js";
+import { blockType, blockValues } from "../entities/blocks.js";
+import { contactType } from "../entities/contacts.js";
 import { interactionType } from "../entities/interactions.js";
 import { noteType } from "../entities/notes.js";
 import { organizationType } from "../entities/organizations.js";
 import { defineEntityType, type EntityType } from "../entity-types.js";
 import { type CustomFieldDefinition, resolveEntityType, switchesOff } from "../fields/custom-fields.js";
 import type { EntitySlug } from "../registry.js";
-import { cutPerDay, datedBounds, datedDays, datedFieldsOf, datedItemsOf, datedQuery, type DatedRange, monthPerDay, type UnnamedDatedItem } from "./dated.js";
+import {
+  cutPerDay,
+  datedBounds,
+  datedDays,
+  datedFieldsOf,
+  datedGroupOf,
+  datedGroups,
+  datedItemsOf,
+  datedQuery,
+  type DatedRange,
+  monthPerDay,
+  type UnnamedDatedItem,
+} from "./dated.js";
 
 const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
 
@@ -40,9 +55,9 @@ const slotType = defineEntityType({
   capabilities: { taggable: false, linkable: false, inNav: false, savedViews: false },
 });
 
-const dateField = (id: string, label: string, showOnCalendar: boolean, time = false): CustomFieldDefinition => ({
+const dateField = (id: string, label: string, showOnCalendar: boolean, time = false, entityType: EntitySlug = "applications"): CustomFieldDefinition => ({
   id,
-  entityType: "applications",
+  entityType,
   label,
   position: 0,
   ...switchesOff,
@@ -75,17 +90,17 @@ describe("datedItemsOf", () => {
   test("a made-up type with a due date answers it with no other change", () => {
     const shifts = plain(shiftType);
     expect(datedItemsOf(datedFieldsOf(shifts), { id: "s1", values: { name: "Late", closes: "2026-12-09", opens: "2026-12-08" } }, week)).toEqual([
-      { type: "desk-shifts", id: "s1", field: "closes", day: "2026-12-09", at: null, end: null },
+      { type: "desk-shifts", id: "s1", field: "closes", day: "2026-12-09", at: null, end: null, color: null },
     ]);
   });
 
   test("a Follow-Up answers its day, with its time only when it has one", () => {
     const type = plain(applicationType);
     expect(datedItemsOf(datedFieldsOf(type), { id: "a", values: { followUp: timed("2026-12-08T14:30:00.000Z", { note: null }) } }, week)).toEqual([
-      { type: "applications", id: "a", field: "followUp", day: "2026-12-08", at: "2026-12-08T14:30:00.000Z", end: null },
+      { type: "applications", id: "a", field: "followUp", day: "2026-12-08", at: "2026-12-08T14:30:00.000Z", end: null, color: null },
     ]);
     expect(datedItemsOf(datedFieldsOf(type), { id: "b", values: { followUp: dayOnly("2026-12-10T00:00:00.000Z", { note: "Call" }) } }, week)).toEqual([
-      { type: "applications", id: "b", field: "followUp", day: "2026-12-10", at: null, end: null },
+      { type: "applications", id: "b", field: "followUp", day: "2026-12-10", at: null, end: null, color: null },
     ]);
   });
 
@@ -107,7 +122,7 @@ describe("datedItemsOf", () => {
   test("a start with an end answers one item carrying the end, moved along with each date of a repeating start", () => {
     const slots = plain(slotType);
     const once = datedItemsOf(datedFieldsOf(slots), { id: "o", values: { starts: timed("2026-12-08T09:00:00.000Z", { repeat: "never", days: [], anchor: null }), ends: "2026-12-08T10:30:00.000Z" } }, week);
-    expect(once).toEqual([{ type: "desk-slots", id: "o", field: "starts", day: "2026-12-08", at: "2026-12-08T09:00:00.000Z", end: "2026-12-08T10:30:00.000Z" }]);
+    expect(once).toEqual([{ type: "desk-slots", id: "o", field: "starts", day: "2026-12-08", at: "2026-12-08T09:00:00.000Z", end: "2026-12-08T10:30:00.000Z", color: null }]);
 
     const daily = datedItemsOf(
       datedFieldsOf(slots),
@@ -126,11 +141,11 @@ describe("datedItemsOf", () => {
 
   test("a custom date answers only when shown on the Calendar, timed or not", () => {
     const values = { deadline: "2026-12-12", opened: "2026-12-08" };
-    expect(datedItemsOf(datedFieldsOf(applications), { id: "a", values }, week)).toEqual([{ type: "applications", id: "a", field: "deadline", day: "2026-12-12", at: null, end: null }]);
+    expect(datedItemsOf(datedFieldsOf(applications), { id: "a", values }, week)).toEqual([{ type: "applications", id: "a", field: "deadline", day: "2026-12-12", at: null, end: null, color: null }]);
 
     const timedDeadline = resolveEntityType(applicationType, [dateField("deadline", "Deadline", true, true)]);
     expect(datedItemsOf(datedFieldsOf(timedDeadline), { id: "a", values: { deadline: "2026-12-12T17:00:00.000Z" } }, week)).toEqual([
-      { type: "applications", id: "a", field: "deadline", day: "2026-12-12", at: "2026-12-12T17:00:00.000Z", end: null },
+      { type: "applications", id: "a", field: "deadline", day: "2026-12-12", at: "2026-12-12T17:00:00.000Z", end: null, color: null },
     ]);
   });
 
@@ -150,10 +165,10 @@ describe("datedItemsOf", () => {
   test("a value left in the other shape by an undo still answers on its day", () => {
     const timedDeadline = resolveEntityType(applicationType, [dateField("deadline", "Deadline", true, true)]);
     expect(datedItemsOf(datedFieldsOf(timedDeadline), { id: "a", values: { deadline: "2026-12-09" } }, week)).toEqual([
-      { type: "applications", id: "a", field: "deadline", day: "2026-12-09", at: null, end: null },
+      { type: "applications", id: "a", field: "deadline", day: "2026-12-09", at: null, end: null, color: null },
     ]);
     expect(datedItemsOf(datedFieldsOf(applications), { id: "a", values: { deadline: "2026-12-09T10:00:00.000Z" } }, week)).toEqual([
-      { type: "applications", id: "a", field: "deadline", day: "2026-12-09", at: "2026-12-09T10:00:00.000Z", end: null },
+      { type: "applications", id: "a", field: "deadline", day: "2026-12-09", at: "2026-12-09T10:00:00.000Z", end: null, color: null },
     ]);
   });
 
@@ -165,6 +180,15 @@ describe("datedItemsOf", () => {
     expect(dayIn("Pacific/Auckland")).toEqual(["2026-12-10"]);
     expect(dayIn("America/Los_Angeles")).toEqual(["2026-12-09"]);
     expect(datedItemsOf(datedFieldsOf(plain(interactionType)), { id: "i", values }, { from: "2026-12-10", to: "2026-12-10", timeZone: "America/Los_Angeles" })).toEqual([]);
+  });
+
+  test("a Block answers its start, end and color, and a Note its color, from each type's built-in Colors option", () => {
+    const times = { start: "2026-12-08T09:00:00.000Z", end: "2026-12-08T10:00:00.000Z" };
+    expect(datedItemsOf(datedFieldsOf(plain(blockType)), { id: "b", values: { name: "Outreach", ...blockValues(times), color: "teal" } }, week)).toEqual([
+      { type: "blocks", id: "b", field: "start", day: "2026-12-08", at: times.start, end: times.end, color: "teal" },
+    ]);
+    expect(datedItemsOf(datedFieldsOf(plain(blockType)), { id: "c", values: { name: "Calls", ...blockValues(times), color: null } }, week)[0]?.color).toBeNull();
+    expect(datedItemsOf(datedFieldsOf(plain(noteType)), { id: "n", values: { reminder: timed(times.start), color: "amber" } }, week)[0]?.color).toBe("amber");
   });
 
   test("a day-only Reminder repeats on local midnight across a DST change", () => {
@@ -187,7 +211,7 @@ describe("datedBounds", () => {
 });
 
 test("items sort by day, day-only first, then by time, type, field and id, with no title needed", () => {
-  const item = (day: string, at: string | null, id: string, type: EntitySlug = "notes", field = "reminder"): UnnamedDatedItem => ({ type, id, field, day, at, end: null });
+  const item = (day: string, at: string | null, id: string, type: EntitySlug = "notes", field = "reminder"): UnnamedDatedItem => ({ type, id, field, day, at, end: null, color: null });
   const items = [
     item("2026-12-08", "2026-12-08T09:00:00.000Z", "n2"),
     item("2026-12-08", null, "n3"),
@@ -219,6 +243,7 @@ describe("cutPerDay", () => {
     day,
     at: hour === null ? null : `${day}T${String(hour).padStart(2, "0")}:00:00.000Z`,
     end: null,
+    color: null,
   });
   const busy = [
     item("2026-12-08", 15, "Five"),
@@ -261,4 +286,32 @@ describe("cutPerDay", () => {
 
 test("the query names the range and the zone", () => {
   expect(datedQuery({ from: "2026-12-07", to: "2026-12-13", timeZone: "Asia/Jerusalem" })).toBe("/api/dated?from=2026-12-07&to=2026-12-13&timeZone=Asia%2FJerusalem");
+});
+
+describe("datedGroups", () => {
+  const contacts = resolveEntityType(contactType, [dateField("interview", "Deadline", true, true, "contacts"), dateField("coffee", "Coffee Chat", true, true, "contacts")]);
+  const types = [applications, contacts, plain(interactionType), plain(noteType), plain(blockType), plain(organizationType)];
+
+  test("is one group per built-in dated field, merged across types by key, and one per custom date shown on the Calendar", () => {
+    expect(datedGroups(types).map(({ key, label, fields }) => [key, label, fields.map((field) => `${field.type}.${field.field}`)])).toEqual([
+      ["followUp", copy.terms.followUp.title.many, ["applications.followUp", "contacts.followUp"]],
+      ["deadline", copy.calendar.ofType(copy.terms.application.title.one, "Deadline"), ["applications.deadline"]],
+      ["coffee", "Coffee Chat", ["contacts.coffee"]],
+      ["interview", copy.calendar.ofType(copy.terms.contact.title.one, "Deadline"), ["contacts.interview"]],
+      ["occurredAt", copy.terms.interaction.title.many, ["interactions.occurredAt"]],
+      ["reminder", copy.terms.reminder.title.many, ["notes.reminder"]],
+      ["start", copy.terms.block.title.many, ["blocks.start"]],
+    ]);
+  });
+
+  test("a built-in dated field with no Calendar noun is named by its label", () => {
+    expect(datedGroups([plain(shiftType)]).map(({ key, label }) => [key, label])).toEqual([["closes", "Closes"]]);
+  });
+
+  test("finds an item's group by its type and field", () => {
+    const groups = datedGroups(types);
+    expect(datedGroupOf({ type: "contacts", field: "followUp" }, groups)?.key).toBe("followUp");
+    expect(datedGroupOf({ type: "blocks", field: "start" }, groups)?.key).toBe("start");
+    expect(datedGroupOf({ type: "organizations", field: "followUp" }, groups)).toBeUndefined();
+  });
 });

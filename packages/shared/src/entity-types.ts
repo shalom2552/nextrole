@@ -30,6 +30,7 @@ interface FieldBase<Key extends string> {
   required?: true;
   computed?: true;
   internal?: true;
+  calendarNoun?: Noun;
 }
 
 type OptionFieldKind = "singleOption" | "multiOption";

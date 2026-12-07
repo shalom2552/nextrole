@@ -1,7 +1,7 @@
-import { copy, type CustomFieldDefinition, type DatedAnswer, type DatedRange, datedQuery, defineEntityType, type EntityRecord } from "@nextrole/shared";
+import { blockValues, copy, type CustomFieldDefinition, type DatedAnswer, type DatedRange, datedQuery, defineEntityType, type EntityRecord } from "@nextrole/shared";
 import Fastify from "fastify";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { applications, contacts, interactions, notes, organizations } from "../db/schema.js";
+import { applications, blocks, contacts, interactions, notes, organizations } from "../db/schema.js";
 import { relatedRecords } from "../entities/registration.js";
 import { entityTables } from "../entities/table.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -30,7 +30,7 @@ const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC"
 const at = (day: number, time = "12:00") => `2026-12-${String(day).padStart(2, "0")}T${time}:00.000Z`;
 
 beforeAll(async () => {
-  testApp = await createTestApp({ schema: { deskShifts: shifts.table } });
+  testApp = await createTestApp({ schema: { deskShifts: shifts.table }, now: () => new Date("2026-12-06T12:00:00.000Z") });
   const fields: CustomFieldDefinition[] = (await inject("GET", "/api/custom-fields?entityType=applications")).json();
   const found = fields.find((field) => field.label === "Deadline");
   if (!found) throw new Error("no starter Deadline");
@@ -48,6 +48,7 @@ beforeEach(async () => {
     await tx.delete(organizations);
     await tx.delete(contacts);
     await tx.delete(notes);
+    await tx.delete(blocks);
     await tx.delete(shifts.table);
   });
 });
@@ -112,6 +113,19 @@ test("a week answers every dated value of every type with a role, in order, past
     `2026-12-13 23:59 interactions.occurredAt ${meeting.values.title}`,
   ]);
   expect((await dated()).more).toEqual({});
+});
+
+test("a Block answers its start, end and color, and a Note its color", async () => {
+  const teal = await optionNamed(testApp, "palette", copy.starter.options.palette.teal);
+  const outreach = await create("blocks", { name: "Outreach", ...blockValues({ start: at(8, "09:00"), end: at(8, "10:30") }), color: teal });
+  await create("blocks", { name: "Calls", ...blockValues({ start: at(9, "23:00"), end: at(10, "01:00") }) });
+  await create("notes", { title: "Rent", reminder: when(at(12, "08:00"), true), color: teal });
+
+  expect((await dated()).items).toEqual([
+    { type: "blocks", id: outreach.id, title: "Outreach", field: "start", day: "2026-12-08", at: at(8, "09:00"), end: at(8, "10:30"), color: teal },
+    expect.objectContaining({ title: "Calls", day: "2026-12-09", at: at(9, "23:00"), end: at(10, "01:00"), color: null }),
+    expect.objectContaining({ type: "notes", title: "Rent", color: teal }),
+  ]);
 });
 
 test("an item names its record as one line, so two Applications at one Organization read apart", async () => {
@@ -203,13 +217,14 @@ test("takes the same statements for two dated records of each type as for fiftee
     await application(`Acme ${n}`, { followUp: when(at(9, "00:00"), false), [deadline.id]: "2026-12-10" });
     await create("notes", { title: `Standup ${n}`, reminder: when("2026-11-02T09:15:00.000Z", true, { repeat: "daily" }) });
     await create("interactions", { kind: "call", direction: "outgoing", occurredAt: at(11, "10:00"), contacts: [dana.id] });
+    await create("blocks", { name: `Outreach ${n}`, ...blockValues({ start: at(12, "09:00"), end: at(12, "10:00") }) });
   };
   const read = () => inject("GET", datedQuery(week));
   for (let n = 0; n < 2; n++) await add(n);
   const few = await countStatements(read);
 
   for (let n = 2; n < 15; n++) await add(n);
-  expect((await dated()).items).toHaveLength(15 * 11);
+  expect((await dated()).items).toHaveLength(15 * 12);
   expect(await countStatements(read)).toBe(few);
 });
 

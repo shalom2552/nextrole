@@ -33,6 +33,7 @@ export const server = {
     fieldGoneError: `${article(field.sentence.one, { start: true })} ${field.sentence.one} has changed. ${reload}`,
     relationGoneError: `A linked ${record.sentence.one} doesn’t exist. ${reload}`,
     requiredError: common.requiredError,
+    endAfterStartError: (end: string, start: string) => `${end} must be after ${start}.`,
   },
 
   fields: {

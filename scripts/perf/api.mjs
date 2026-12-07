@@ -139,7 +139,7 @@ const picks = await withClient(measuredName(size), async (client) => {
 const expected = { s: 300, l: 3000, xl: 50000 }[size];
 if (Math.abs(picks.applications - expected) > expected * 0.1) throw new Error(`perf_${size} has ${picks.applications} applications; is the instance started on ${size}?`);
 
-const types = ["organizations", "contacts", "applications", "interactions", "notes"];
+const types = ["organizations", "contacts", "applications", "interactions", "notes", "blocks"];
 async function listOf(type) {
   const result = await request("GET", `/api/entities/${type}`);
   if (result.status === 200) return result.json;

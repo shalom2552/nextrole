@@ -1,11 +1,12 @@
 import { applicationType } from "./entities/applications.js";
+import { blockType } from "./entities/blocks.js";
 import { contactType } from "./entities/contacts.js";
 import { interactionType } from "./entities/interactions.js";
 import { noteType } from "./entities/notes.js";
 import { organizationType } from "./entities/organizations.js";
 import type { EntitySlugOf, EntityType } from "./entity-types.js";
 
-export const entityTypes = [organizationType, contactType, applicationType, interactionType, noteType] as const satisfies readonly EntityType[];
+export const entityTypes = [organizationType, contactType, applicationType, interactionType, noteType, blockType] as const satisfies readonly EntityType[];
 
 export const recordTypes = [applicationType, organizationType, contactType, interactionType] as const satisfies readonly EntityType[];
 export const libraryTypes = [noteType] as const satisfies readonly EntityType[];
@@ -30,4 +31,8 @@ export const linkableTypes: readonly EntityType[] = entityTypes.filter((type) =>
 
 export function linkableTypeOf(slug: unknown): EntityType | undefined {
   return linkableTypes.find((type) => type.slug === slug);
+}
+
+export function customizableTypeOf(slug: unknown): (typeof shownTypes)[number] | undefined {
+  return shownTypes.find((type) => type.slug === slug);
 }

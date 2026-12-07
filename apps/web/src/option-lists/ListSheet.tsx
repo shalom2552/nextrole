@@ -1,4 +1,4 @@
-import { copy, entityTypes, isBuiltInList, type OptionListRef } from "@nextrole/shared";
+import { copy, isBuiltInList, type OptionListRef, shownTypes } from "@nextrole/shared";
 import { LockIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -51,9 +51,9 @@ function ListSheetView({ listRef, onClose }: { listRef: OptionListRef; onClose: 
   const draft = useOptionListDraft(definition);
   const builtIn = isBuiltInList(listRef);
   const remove = useDeleteList();
-  const custom = useAllCustomFields(entityTypes);
+  const custom = useAllCustomFields(shownTypes);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const users = custom.data && (listUsage(entityTypes, custom.data).get(listRef) ?? []);
+  const users = custom.data && (listUsage(shownTypes, custom.data).get(listRef) ?? []);
 
   async function erase() {
     setRefusal(null);

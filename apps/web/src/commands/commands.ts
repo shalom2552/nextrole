@@ -1,6 +1,6 @@
-import { contactType, copy, type EntityParts, type EntityType, entityTypes, namedByText, noteType, type Settings, settingDefinitions } from "@nextrole/shared";
+import { contactType, copy, type EntityParts, type EntityType, namedByText, noteType, type Settings, settingDefinitions } from "@nextrole/shared";
 import { BellIcon, CornerDownLeftIcon, type LucideIcon, PanelLeftIcon, PencilIcon, Redo2Icon, SearchIcon, SunMoonIcon, Undo2Icon, XIcon } from "lucide-react";
-import { type PrefillFrom, type WebEntityPart, webEntityParts } from "../entities/parts";
+import { type PrefillFrom, pagedTypes, type WebEntityPart, webEntityParts } from "../entities/parts";
 import { newLabel, newPath } from "../entities/paths";
 import { reminderIcon } from "../notifications/look";
 import { landingPath, type Nav, navItems } from "../shell/nav";
@@ -118,4 +118,4 @@ export function commandsFor<Slug extends string>(nav: Nav, types: readonly Entit
   return [...newCommands(types, parts), ...goToCommands(nav), openNotifications, ...actionCommands];
 }
 
-export const appCommands = (nav: Nav): Command[] => commandsFor(nav, entityTypes, webEntityParts);
+export const appCommands = (nav: Nav): Command[] => commandsFor(nav, pagedTypes, webEntityParts);
