@@ -1,4 +1,4 @@
-import { applicationType, blockValues, contactType, copy, emptyEntityValues, type EntityRecord, optionLists, organizationType, settingDefaults, wallInstant } from "@nextrole/shared";
+import { applicationType, blockValues, contactType, copy, emptyEntityValues, type EntityRecord, formatDayRange, optionLists, organizationType, settingDefaults, wallInstant } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
@@ -113,6 +113,22 @@ test("Next Week, Previous Week and Today move the week through the address, and 
   expect(await screen.findByRole("button", { name: blockName("Outreach") })).toBeDefined();
 
   expect(datedReads().map((range) => range.from)).toEqual(["2026-12-07", "2026-12-14", "2026-11-30"]);
+});
+
+test("on a phone the page title is the week's dates, the year only when not this year, and the tab still says Calendar", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 360;
+  try {
+    await openAddress("/calendar");
+    await screen.findByRole("heading", { level: 1, name: formatDayRange("2026-12-07", "2026-12-13", false) });
+    expect(document.title).toBe(copy.app.tabTitle([copy.app.nav.calendar]));
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+
+    await openAddress("/calendar?day=2026-12-30");
+    await screen.findByRole("heading", { level: 1, name: formatDayRange("2026-12-28", "2027-01-03", true) });
+  } finally {
+    window.innerWidth = width;
+  }
 });
 
 test("a day in the address opens its week", async () => {

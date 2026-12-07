@@ -329,12 +329,13 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const frame = useRef<HTMLDivElement>(null);
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
   const thisYear = today.slice(0, 4);
+  const range = formatDayRange(from, to, !phone || from.slice(0, 4) !== thisYear || to.slice(0, 4) !== thisYear);
   const draftTimes = useMemo(() => draft && { start: draft.start, end: draft.end }, [draft]);
 
   return (
-    <Page title={copy.app.nav.calendar} layout="fill">
+    <Page title={phone ? range : copy.app.nav.calendar} documentTitle={[copy.app.nav.calendar]} layout="fill">
       <div className="border-b px-edge py-list-toolbar-y md:flex md:h-dialog-head md:items-center md:py-0">
-        <ActionRow className="w-full max-md:flex-wrap">
+        <ActionRow className="w-full">
           <Button variant="outline" onClick={() => goTo(null)}>
             {copy.common.when.today}
           </Button>
@@ -342,9 +343,15 @@ function CalendarWeek({ settings }: { settings: Settings }) {
             <IconButton label={copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => goTo(daysAfter(day, -weekDays))} />
             <IconButton label={copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => goTo(daysAfter(day, weekDays))} />
           </div>
-          <h2 aria-live="polite" className="min-w-0 flex-1 truncate text-group-title max-md:order-first max-md:basis-full">
-            {formatDayRange(from, to, !phone || from.slice(0, 4) !== thisYear || to.slice(0, 4) !== thisYear)}
-          </h2>
+          {phone ? (
+            <p aria-live="polite" className="sr-only">
+              {range}
+            </p>
+          ) : (
+            <h2 aria-live="polite" className="min-w-0 flex-1 truncate text-group-title">
+              {range}
+            </h2>
+          )}
           <ShowMenu groups={kinds.groups} hidden={hidden} onToggle={toggle} onShowAll={showAll} />
           <NewButton create={{ label: copy.records.page.new(copy.terms.block), onClick: newBlock }} phone={phone} />
         </ActionRow>
