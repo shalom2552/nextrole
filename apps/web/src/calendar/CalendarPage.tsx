@@ -338,8 +338,10 @@ function CalendarWeek({ settings }: { settings: Settings }) {
           <Button variant="outline" onClick={() => goTo(null)}>
             {copy.common.when.today}
           </Button>
-          <IconButton label={copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => goTo(daysAfter(day, -weekDays))} />
-          <IconButton label={copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => goTo(daysAfter(day, weekDays))} className="max-md:me-auto" />
+          <div data-joined="" className="flex max-md:me-auto">
+            <IconButton label={copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => goTo(daysAfter(day, -weekDays))} />
+            <IconButton label={copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => goTo(daysAfter(day, weekDays))} />
+          </div>
           <h2 aria-live="polite" className="min-w-0 flex-1 truncate text-group-title max-md:order-first max-md:basis-full">
             {formatDayRange(from, to, !phone || from.slice(0, 4) !== thisYear || to.slice(0, 4) !== thisYear)}
           </h2>

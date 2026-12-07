@@ -296,7 +296,7 @@ function LogButtons({ of, record, linkKey }: { of: EntityType; record: EntityRec
   return (
     // biome-ignore lint/a11y/useSemanticElements: Chrome neither scrolls nor lets shrink what a fieldset holds.
     <div role="group" aria-label={words.logButtons} data-fill-row="" className="flex min-w-0 flex-wrap items-center gap-buttons border-b px-card py-card-hint md:flex-nowrap">
-      <div data-slot="log-direction" className="grid w-full min-w-0 grid-cols-2 md:flex md:w-auto">
+      <div data-slot="log-direction" data-joined="" className="grid w-full min-w-0 grid-cols-2 md:flex md:w-auto">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

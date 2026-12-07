@@ -57,7 +57,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 Screens compose shared pieces and never re-implement them. (user) Find one by name under `apps/web/src/`.
 
-- Use the app piece over the primitive: `ConfirmDialog`, `ResponsiveDialog`, `DataTable`, `IconButton`, `MenuOpener` (every Search or Create opener), `Kbd` (every key cap), `fieldButton` (a button in the field look), `SettingRow` and `SettingField` (a row with its in-place box), the undo toast.
+- Use the app piece over the primitive: `ConfirmDialog`, `ResponsiveDialog`, `DataTable`, `IconButton`, `MenuOpener` (every Search or Create opener), `Kbd` (every key cap), `fieldButton` (a button in the field look), `SettingRow` and `SettingField` (a row with its in-place box), a `data-joined` wrapper (buttons joined edge to edge), the undo toast.
 - Text inputs take `nativeInput` and a scoped `inputName`, never per field, so autofill stays off. (user)
 - Every visual value is a token in `apps/web/src/index.css`; colors a user picks come from Colors. (user)
 - A new area that scrolls gets its own attribute in `page-scroller.ts`.

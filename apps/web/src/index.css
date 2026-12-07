@@ -1961,27 +1961,34 @@ html {
     }
 }
 @media (pointer: coarse) {
-    :is(button, a)[data-variant][data-size="icon-sm"] + :is(button, a)[data-variant][data-size="icon-sm"] {
+    :is(button, a)[data-variant][data-size="icon-sm"] + :is(button, a)[data-variant][data-size="icon-sm"]:not([data-joined] > *) {
         margin-inline-start: calc(var(--spacing-button-hit) - var(--spacing-control-sm));
     }
-    :is(button, a)[data-variant][data-size="icon"] + :is(button, a)[data-variant][data-size="icon"] {
+    :is(button, a)[data-variant][data-size="icon"] + :is(button, a)[data-variant][data-size="icon"]:not([data-joined] > *) {
         margin-inline-start: calc(var(--spacing-button-hit) - var(--spacing-control));
     }
 }
-[data-slot="log-direction"] > button[data-variant][data-size] {
+[data-joined] > :is(button, a)[data-variant][data-size] {
     position: relative;
     &:is(:hover, :focus-visible) {
         z-index: 1;
     }
-    &:nth-child(n + 2) {
+    &:not(:first-child) {
         margin-inline-start: calc(-1 * var(--spacing-hairline));
         border-start-start-radius: 0;
         border-end-start-radius: 0;
     }
-    &:nth-child(-n + 2) {
+    &:not(:last-child) {
         border-start-end-radius: 0;
         border-end-end-radius: 0;
     }
+    &[data-size="icon"] {
+        @media (pointer: coarse) {
+            width: var(--spacing-button-hit);
+        }
+    }
+}
+[data-slot="log-direction"] > button[data-variant][data-size] {
     @variant max-md {
         &:nth-child(1) {
             border-radius: var(--radius-item) var(--radius-item) 0 0;
