@@ -82,7 +82,7 @@ describe("the next date of a repeating Reminder", () => {
   test("keeps the wall-clock time across a daylight saving change", () => {
     const newYork = "America/New_York";
     expect(next(timed("2026-10-29T13:00:00.000Z"), rule("weekly"), "2026-10-29", newYork)).toEqual(moved(timed("2026-11-05T14:00:00.000Z")));
-    expect(next(dayOnly("2026-10-29T04:00:00.000Z"), rule("weekly"), "2026-10-29", newYork)).toEqual(moved(dayOnly("2026-11-05T05:00:00.000Z")));
+    expect(next(dayOnly("2026-10-29T00:00:00.000Z"), rule("weekly"), "2026-10-29", newYork)).toEqual(moved(dayOnly("2026-11-05T00:00:00.000Z")));
   });
 
   test("reads the day in the zone given, not UTC", () => {

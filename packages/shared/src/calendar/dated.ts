@@ -1,6 +1,7 @@
 import { copy } from "../copy/index.js";
 import { isStoredField } from "../entity-types.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
+import { dayOnlyAt, dueAt } from "../fields/day-time.js";
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
 import { dayNumber, daysAfter, weekDays } from "../days.js";
 import { datesBetween } from "../fields/repeat.js";
@@ -90,29 +91,29 @@ export function datedBounds({ from, to, timeZone }: DatedRange): { start: string
   return { start: zonedInstant(from, "00:00", timeZone), end: zonedInstant(daysAfter(to, 1), "00:00", timeZone) };
 }
 
-function dateWhen(value: unknown, timeZone: string): Reminder | null {
+function dateWhen(value: unknown): Reminder | null {
   if (typeof value !== "string") return null;
   const day = value.slice(0, 10);
   if (!isCalendarDay(day)) return null;
-  if (value === day) return reminderOf({ at: zonedInstant(day, "00:00", timeZone), timed: false }, "never");
+  if (value === day) return reminderOf({ at: dayOnlyAt(day), timed: false }, "never");
   const at = Date.parse(value);
   return value[10] === "T" && !Number.isNaN(at) ? reminderOf({ at: new Date(at).toISOString(), timed: true }, "never") : null;
 }
 
-function whenOf(field: ResolvedField, value: unknown, timeZone: string): Reminder | null {
-  if (field.kind === "date") return dateWhen(value, timeZone);
+function whenOf(field: ResolvedField, value: unknown): Reminder | null {
+  if (field.kind === "date") return dateWhen(value);
   const reminder = readReminder(value);
   return reminder && !Number.isNaN(Date.parse(reminder.at)) ? reminder : null;
 }
 
-const datesIn = (when: Reminder, { from, to, timeZone }: DatedRange) => (when.repeat === "never" ? [when.at] : datesBetween(when, from, to, timeZone));
+const datesIn = (when: Reminder, { from, to, timeZone }: DatedRange) => (when.repeat === "never" ? [dueAt(when, timeZone)] : datesBetween(when, from, to, timeZone));
 
 export function datedItemsOf({ type, dates, end: endField, color: colorField }: DatedFields, record: { id: string; values: Readonly<Record<string, unknown>> }, range: DatedRange): UnnamedDatedItem[] {
-  const ends = endField && whenOf(endField, record.values[endField.key], range.timeZone);
+  const ends = endField && whenOf(endField, record.values[endField.key]);
   const colorValue = colorField && record.values[colorField.key];
   const color = typeof colorValue === "string" ? colorValue : null;
   return dates.flatMap((field) => {
-    const when = whenOf(field, record.values[field.key], range.timeZone);
+    const when = whenOf(field, record.values[field.key]);
     if (when === null) return [];
     const length = ends && field.role === "start" ? Date.parse(ends.at) - Date.parse(when.at) : null;
     return datesIn(when, range).flatMap((at) => {

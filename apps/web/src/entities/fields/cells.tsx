@@ -1,4 +1,4 @@
-import { copy, type DayTime, dayOf, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, idsOf, isDoneReminder, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readDayTime, readDate, readFollowUp, type RelatedRecord, salaryText } from "@nextrole/shared";
+import { copy, type DayTime, dayOf, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, idsOf, isDoneReminder, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readDayTime, readDate, readFollowUp, type RelatedRecord, salaryText, whenText } from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -60,13 +60,13 @@ export function DateCell({ field, value, today }: FieldCellProps<"date">) {
   return shown && <span className="tabular-nums">{shown}</span>;
 }
 
-const dayTimeWhen = ({ at, timed }: DayTime, today: string) => readDate(at, today, { time: timed });
+const dayTimeWhen = (when: DayTime, today: string) => readDate(whenText(when), today, { time: when.timed });
 
 function followUpParts(value: unknown, today: string) {
   const followUp = readFollowUp(value);
   if (!followUp) return null;
   const when = dayTimeWhen(followUp, today);
-  return { when, overdue: dueTone(followUp.at, today) === "overdue", note: followUp.note, text: followUp.note ? copy.records.fields.withNote(when, followUp.note) : when };
+  return { when, overdue: dueTone(whenText(followUp), today) === "overdue", note: followUp.note, text: followUp.note ? copy.records.fields.withNote(when, followUp.note) : when };
 }
 
 export const followUpText = (value: unknown, today: string): string | null => followUpParts(value, today)?.text ?? null;

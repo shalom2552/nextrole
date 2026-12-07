@@ -1,4 +1,4 @@
-import { applicationStageField, type EntityRecord, dayTimeAt, followUpField, type ThreadOutlook, type WaitingFacts, waitingState } from "@nextrole/shared";
+import { applicationStageField, type EntityRecord, followUpField, readDayTime, type ThreadOutlook, type WaitingFacts, waitingState } from "@nextrole/shared";
 import type { ComputedReader, SharedRead } from "../entities/registration.js";
 import type { StageHistories } from "../stage-history/applied.js";
 import type { Thread } from "./last-contact.js";
@@ -11,7 +11,7 @@ interface WaitingReads {
 }
 
 export function waitingFacts(record: Pick<EntityRecord, "id" | "values">, { now, quietDays, threads, history }: WaitingReads): WaitingFacts {
-  const at = dayTimeAt(record.values[followUpField.key]);
+  const at = readDayTime(record.values[followUpField.key])?.at;
   return {
     now,
     quietDays,

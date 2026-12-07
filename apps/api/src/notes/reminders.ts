@@ -1,4 +1,4 @@
-import { type EntitySlug, noteType, type OpenReminder, type Reminder, readReminder, type RemindersCut, type ReminderState, type Repeat, reminderOrder, remindersPath, showMax } from "@nextrole/shared";
+import { dayMs, type EntitySlug, noteType, type OpenReminder, type Reminder, readReminder, type RemindersCut, type ReminderState, type Repeat, reminderOrder, remindersPath, showMax } from "@nextrole/shared";
 import { and, eq, isNotNull, ne, or, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
@@ -47,7 +47,7 @@ export function reminderLoader(registrations: readonly EntityRegistration[]): Lo
     const rows = await db
       .select(fields)
       .from(notes)
-      .where(and(open, dueOrNext(notes, at, open, now.toISOString())));
+      .where(and(open, dueOrNext(notes, at, open, new Date(now.getTime() + dayMs).toISOString())));
     return rows.map(toOpen);
   };
 }

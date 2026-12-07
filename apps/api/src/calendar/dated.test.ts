@@ -188,12 +188,12 @@ test("a custom date with a time answers on its day in the asked zone", async () 
   }
 });
 
-test("days are the asked zone's, and a daily Reminder keeps its local time across a DST change", async () => {
-  const dana = await create("contacts", { name: "Dana", followUp: when("2026-12-07T11:00:00.000Z", false) });
+test("a day-only date is its own day in every zone, timed days are the asked zone's, and a daily Reminder keeps its local time across a DST change", async () => {
+  const dana = await create("contacts", { name: "Dana", followUp: when("2026-12-08T00:00:00.000Z", false) });
   await create("interactions", { kind: "call", direction: "outgoing", occurredAt: at(13, "20:00"), contacts: [dana.id] });
 
   expect(await lines({ ...week, timeZone: "Pacific/Auckland" })).toEqual(["2026-12-08 --:-- contacts.followUp Dana"]);
-  expect((await lines({ ...week, timeZone: "America/Los_Angeles" })).map((line) => line.slice(0, 16))).toEqual(["2026-12-07 --:--", "2026-12-13 20:00"]);
+  expect((await lines({ ...week, timeZone: "America/Los_Angeles" })).map((line) => line.slice(0, 16))).toEqual(["2026-12-08 --:--", "2026-12-13 20:00"]);
 
   await withoutJournal(testApp.database.db, (tx) => tx.delete(interactions));
   await create("notes", { title: "Standup", reminder: when("2026-10-26T13:15:00.000Z", true, { repeat: "daily" }) });

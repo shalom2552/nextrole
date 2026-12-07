@@ -1,4 +1,4 @@
-import { copy, type DayTime, dayOf, noteType, type OpenReminder, repeatWords, rescheduled } from "@nextrole/shared";
+import { copy, type DayTime, noteType, type OpenReminder, repeatWords, rescheduled, whenDay } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { useCallback } from "react";
 import { Loaded } from "../../components/LoadError";
@@ -30,7 +30,7 @@ function usePushReminder() {
   const today = useToday();
   return useCallback(
     async ({ id, title, ...reminder }: OpenReminder, at: DayTime) => {
-      const sameDay = dayOf(new Date(at.at)) === dayOf(new Date(reminder.at));
+      const sameDay = whenDay(at) === whenDay(reminder);
       await mutateAsync({ id, values: { reminder: rescheduled(reminder, at, sameDay) }, said: { label: words.push.done(title, dayTimeText(at, today) ?? "") } });
     },
     [mutateAsync, today],
@@ -88,7 +88,7 @@ export default defineWidgetKind({
                         error={words.push.error}
                         submit={words.push.submit}
                         kept={reminder}
-                        from={dayOf(new Date(reminder.at))}
+                        from={whenDay(reminder)}
                         onPick={(at) => push(reminder, at)}
                       />
                     </>

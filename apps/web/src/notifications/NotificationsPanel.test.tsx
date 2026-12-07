@@ -3,6 +3,7 @@ import {
   copy,
   dayMs,
   dayOf,
+  dayOnlyAt,
   emptyEntityValues,
   type EntityRecord,
   interactionType,
@@ -219,7 +220,7 @@ test("a planned Interaction shows before it starts, then asks whether it happene
 
 test("a Note's reminder shows when due with the Note's title and how overdue it is, opens the Note, and a done one does not show", async () => {
   const note = (n: number, title: string, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(noteType), title, state: "open", ...values });
-  const dueAt = new Date(Date.now() - 2 * dayMs).toISOString();
+  const dueAt = dayOnlyAt(dayOf(new Date(Date.now() - 2 * dayMs)));
   const cv = note(20, "Update CV", { reminder: { at: dueAt, timed: false } });
   const sent = note(21, "Send the portfolio", { reminder: { at: dueAt, timed: false }, state: "done" });
   const later = note(22, "Plan the week", { reminder: { at: new Date(Date.now() + dayMs).toISOString(), timed: true } });

@@ -130,7 +130,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
     if (notification.kind !== "reminderDue" || !notification.record) return;
     focusNextOnLeave(notification, "done");
     const { title, ...reminder } = notification.facts;
-    markDone({ id: notification.record.id, title, reminder: { ...reminder, at: notification.at } }).catch((error: unknown) => {
+    markDone({ id: notification.record.id, title, reminder: { ...reminder, at: notification.cause } }).catch((error: unknown) => {
       cancelLeave();
       showErrorToast(error, copy.records.notes.markDone.error);
     });

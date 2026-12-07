@@ -10,6 +10,7 @@ import {
   datedItemsOf,
   datedMaxDays,
   datedPath,
+  dayMs,
   isCalendarDay,
   type Repeat,
   type ResolvedEntityType,
@@ -70,8 +71,9 @@ function inRange(field: ResolvedField, table: EntityTable, bounds: Bounds, ends:
   const overlaps = ends && field.role === "start" ? gt(column(ends.key), start) : undefined;
   if (field.kind === "date") return field.time ? and(lt(column(field.key), end), or(gte(column(field.key), start), overlaps)) : between(column(field.key), bounds.from, bounds.to);
   const at = column(dayTimeKeys(field).at);
-  if (field.kind === "followUp") return and(lt(at, end), or(gte(at, start), overlaps));
-  if (field.kind === "reminder") return and(lt(at, end), or(gte(at, start), overlaps, ne(column(reminderKeys(field).repeat), "never" satisfies Repeat)));
+  const [dayStart, dayEnd] = [new Date(start.getTime() - dayMs), new Date(end.getTime() + dayMs)];
+  if (field.kind === "followUp") return and(lt(at, dayEnd), or(gte(at, dayStart), overlaps));
+  if (field.kind === "reminder") return and(lt(at, dayEnd), or(gte(at, dayStart), overlaps, ne(column(reminderKeys(field).repeat), "never" satisfies Repeat)));
   throw new Error(`${field.key} is a ${field.kind}, which holds no date`);
 }
 

@@ -1,4 +1,4 @@
-import { copy, type DayTime, dayOf, formatWeekdayOf, type Reminder, readReminder, reminderOf, repeatedAs, repeats, type Repeat, rescheduled } from "@nextrole/shared";
+import { copy, type DayTime, formatWeekdayOf, type Reminder, readReminder, reminderOf, repeatedAs, repeats, type Repeat, rescheduled, weekdayOf, whenDay } from "@nextrole/shared";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { SegmentedControl, SegmentedToggles, segmentedFill } from "../../components/SegmentedControl";
@@ -18,10 +18,8 @@ const allDays = [0, 1, 2, 3, 4, 5, 6];
 const dayOptions = allDays.map((day) => ({ value: String(day), label: formatWeekdayOf(day, "long"), short: formatWeekdayOf(day, "narrow") }));
 
 function shownDays(reminder: Reminder): string[] {
-  return (reminder.days.length > 0 ? reminder.days : [new Date(reminder.at).getDay()]).map(String);
+  return (reminder.days.length > 0 ? reminder.days : [weekdayOf(whenDay(reminder))]).map(String);
 }
-
-const localDayOf = (at: string) => dayOf(new Date(at));
 
 export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, value, saved, invalid, describedBy, values, onChange, onCommit }) => {
   const reminder = readReminder(value);
@@ -33,7 +31,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
   const weekly = reminder?.repeat === "weekly";
   const kept = saved === undefined ? reminder : readReminder(saved);
   const save = (next: Reminder | null) => void (onCommit ?? onChange)(next);
-  const fromWhen = (when: DayTime | null) => when && rescheduled(kept, when, kept !== null && localDayOf(when.at) === localDayOf(kept.at));
+  const fromWhen = (when: DayTime | null) => when && rescheduled(kept, when, kept !== null && whenDay(when) === whenDay(kept));
 
   return (
     <TitledCard

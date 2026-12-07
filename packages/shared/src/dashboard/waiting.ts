@@ -1,3 +1,4 @@
+import { whenText } from "../fields/day-time.js";
 import type { FollowUp } from "../fields/follow-up.js";
 import type { NoticeState, WaitingList, WaitingSubjectType } from "../notifications/facts.js";
 import { sharedThreads } from "../notifications/kinds/shared-thread.js";
@@ -34,8 +35,8 @@ function cut<Row extends WaitingRow>(rows: readonly Row[]): WaitingCut<Row> {
 }
 
 const dueRows = ({ subjects }: WaitingList): DueRow[] =>
-  sharedThreads(subjects, "followUpDue").flatMap(({ cause, record, records, name, followUp }) =>
-    followUp ? [{ record, records, name, at: cause.at, detail: followUp.note, followUp }] : [],
+  sharedThreads(subjects, "followUpDue").flatMap(({ record, records, name, followUp }) =>
+    followUp ? [{ record, records, name, at: whenText(followUp), detail: followUp.note, followUp }] : [],
   );
 
 const threadRows = ({ subjects, messages }: WaitingList, state: Exclude<NoticeState, "followUpDue">): WaitingRow[] =>

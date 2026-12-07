@@ -65,11 +65,11 @@ const sampleValues: Record<string, [unknown, unknown]> = {
   relation: [uuid(801), uuid(802)],
   salary: [{ amount: 1, period: "year" }, { amount: 1, period: "month" }],
   followUp: [
-    { at: "2024-01-01T12:00:00.000Z", timed: false, note: null },
+    { at: "2024-01-01T00:00:00.000Z", timed: false, note: null },
     { at: "2024-01-02T12:00:00.000Z", timed: true, note: "b" },
   ],
   reminder: [
-    { at: "2024-01-01T12:00:00.000Z", timed: false, repeat: "never", days: [], anchor: null },
+    { at: "2024-01-01T00:00:00.000Z", timed: false, repeat: "never", days: [], anchor: null },
     { at: "2024-01-02T12:00:00.000Z", timed: true, repeat: "weekly", days: [0, 3], anchor: null },
   ],
   fixedOption: ["", ""],

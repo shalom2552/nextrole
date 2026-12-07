@@ -1,5 +1,6 @@
 import { dayParts, daysAfter, lastDateOf, monthDay, weekdayOf } from "../days.js";
 import { localDateTime, zonedInstant } from "../zone.js";
+import { dayOnlyAt, whenText } from "./day-time.js";
 import { isWeekday, type Reminder } from "./reminder.js";
 
 function stepped(day: string, anchor: number, times: number): string {
@@ -34,7 +35,7 @@ function* daysFrom(reminder: Reminder, day: string, from: string): Generator<str
   }
 }
 
-const storedDay = (reminder: Reminder, timeZone: string) => localDateTime(reminder.at, timeZone).split(" ") as [string, string];
+const storedDay = (reminder: Reminder, timeZone: string): [string, string] => (reminder.timed ? (localDateTime(reminder.at, timeZone).split(" ") as [string, string]) : [whenText(reminder), "00:00"]);
 
 const instantOf = (reminder: Reminder, day: string, clock: string, timeZone: string) => zonedInstant(day, reminder.timed ? clock : "00:00", timeZone);
 
@@ -53,5 +54,5 @@ export function nextReminder(reminder: Reminder, today: string, timeZone: string
   const [day, clock] = storedDay(reminder, timeZone);
   const next = daysFrom(reminder, day, daysAfter(day > today ? day : today, 1)).next().value as string;
   const anchor = reminder.repeat === "monthly" ? anchorOf(reminder, day) : null;
-  return { ...reminder, at: instantOf(reminder, next, clock, timeZone), anchor: anchor !== null && dayParts(next)[2] !== anchor ? anchor : null };
+  return { ...reminder, at: reminder.timed ? instantOf(reminder, next, clock, timeZone) : dayOnlyAt(next), anchor: anchor !== null && dayParts(next)[2] !== anchor ? anchor : null };
 }

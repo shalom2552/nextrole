@@ -1,4 +1,4 @@
-import { isClosedStage, localDay, type Option, type RemindersCut, type StageCounts } from "@nextrole/shared";
+import { isClosedStage, type Option, type RemindersCut, type StageCounts, whenDay } from "@nextrole/shared";
 
 export type GreetingPart = "morning" | "afternoon" | "evening";
 
@@ -13,7 +13,7 @@ export function firstName(fullName: string | null | undefined): string | undefin
 }
 
 export function dueCount({ reminders, total }: RemindersCut, today: string, followUpsDue: number): string {
-  const due = reminders.filter((reminder) => (localDay(reminder.at) ?? today) <= today).length;
+  const due = reminders.filter((reminder) => whenDay(reminder) <= today).length;
   const more = due > 0 && due === reminders.length && total > reminders.length;
   return `${followUpsDue + due}${more ? "+" : ""}`;
 }

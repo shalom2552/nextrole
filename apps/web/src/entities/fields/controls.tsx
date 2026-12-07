@@ -1,7 +1,7 @@
 import {
   copy,
   type DayTime,
-  dayOf,
+  dayOnlyAt,
   localInstant,
   type DeclaredFieldKind,
   type EntityValues,
@@ -19,6 +19,7 @@ import {
   type RichTextDoc,
   type SalaryPeriod,
   salaryPeriods,
+  whenDay,
 } from "@nextrole/shared";
 import { ExternalLinkIcon, MailIcon, PhoneIcon, XIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -328,7 +329,8 @@ export function clockOf(at: string): string {
 }
 
 export function placed(day: string, time: string | null): string {
-  const [hours, minutes] = (time ?? "00:00").split(":").map(Number) as [number, number];
+  if (time === null) return dayOnlyAt(day);
+  const [hours, minutes] = time.split(":").map(Number) as [number, number];
   return localInstant(day, hours, minutes).toISOString();
 }
 
@@ -344,7 +346,7 @@ export function DayTimeBoxes({ id, name, field, value, invalid, placeholder, des
   const [timeFocused, setTimeFocused] = useState(false);
   const [dayTyped, setDayTyped] = useState(false);
   const [cleared, setCleared] = useState(false);
-  const day = value && dayOf(new Date(value.at));
+  const day = value && whenDay(value);
   const time = value?.timed ? clockOf(value.at) : null;
   const timeLabel = copy.fields.dayTime.timeLabel(field.label);
   const onDay = (next: unknown): DayTime | null => (typeof next === "string" ? { at: placed(next, time), timed: time !== null } : null);

@@ -1,4 +1,5 @@
 import { copy } from "../../copy/index.js";
+import { dueAt } from "../../fields/day-time.js";
 import { daysSince } from "../../lists/filters.js";
 import { defineNotificationKind, opensRecord } from "../kind.js";
 
@@ -18,10 +19,10 @@ export function dueWords(at: string, today: string): string {
 export const followUpDueKind = defineNotificationKind({
   slug: "followUpDue",
   setting: { key: "notifyFollowUpDue", ...copy.app.settings.notifications.followUpDue, default: true },
-  derive: ({ waiting }) => ({
+  derive: ({ waiting }, { zone }) => ({
     drafts: waiting.subjects.flatMap(({ type, id, state, cause, name, followUp }) =>
       state === "followUpDue"
-        ? [{ key: `followUpDue:${type}:${id}`, cause: cause.at, at: cause.at, record: { type, id }, facts: { name, note: followUp?.note ?? null, timed: followUp?.timed ?? false } }]
+        ? [{ key: `followUpDue:${type}:${id}`, cause: cause.at, at: followUp ? dueAt(followUp, zone) : cause.at, record: { type, id }, facts: { name, note: followUp?.note ?? null, timed: followUp?.timed ?? false } }]
         : [],
     ),
     next: waiting.next,

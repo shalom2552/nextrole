@@ -1,7 +1,7 @@
 import {
   copy,
   dayOf,
-  dayTimeAt,
+  dayOnlyAt,
   defaultListState,
   emptyEntityValues,
   type EntityRecord,
@@ -29,7 +29,7 @@ import { type NoteSegment, useShownNotes } from "./note-cards";
 const words = copy.records.notes;
 const past = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 const ahead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
-const dayOnly = (at: string) => ({ at, timed: false });
+const dayOnly = (at: string) => ({ at: dayOnlyAt(dayOf(new Date(at))), timed: false });
 
 const text = (said: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: said }] }] });
 
@@ -467,10 +467,8 @@ test("the Reminder switch off is one write of none with Undo, and on again is on
   expect(within(reminderCard()).queryByLabelText(words.date)).toBeNull();
 
   fireEvent.click(reminderSwitch());
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
   await waitFor(() => expect(api.writes).toHaveLength(2));
-  expect(api.writes[1]?.body).toEqual({ reminder: { at: today.toISOString(), timed: false, repeat: "never", days: [], anchor: null } });
+  expect(api.writes[1]?.body).toEqual({ reminder: { at: dayOnlyAt(dayOf(new Date())), timed: false, repeat: "never", days: [], anchor: null } });
 });
 
 test("a new date on a done Note shows it open again at once, as the api writes", async () => {
@@ -564,7 +562,7 @@ test("a weekly Reminder's days sit under Repeat, its date's own day pressed unti
   fireEvent.click(days[other] as HTMLElement);
   await waitFor(() =>
     expect(api.writes).toEqual([
-      { method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: { at: dayTimeAt(weekly.values.reminder), timed: false, repeat: "weekly", days: chosen, anchor: null } } },
+      { method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: { at: readReminder(weekly.values.reminder)?.at, timed: false, repeat: "weekly", days: chosen, anchor: null } } },
     ]),
   );
 });
@@ -577,7 +575,7 @@ test("pressing the only chosen day sends nothing, and Daily takes the days away"
   fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }));
   await waitFor(() => expect(screen.queryByRole("toolbar", { name: words.days })).toBeNull());
   expect(api.writes).toEqual([
-    { method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: { at: dayTimeAt(weekly.values.reminder), timed: false, repeat: "daily", days: [], anchor: null } } },
+    { method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: { at: readReminder(weekly.values.reminder)?.at, timed: false, repeat: "daily", days: [], anchor: null } } },
   ]);
 });
 

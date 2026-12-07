@@ -1,7 +1,7 @@
 import { terms } from "../copy/terms.js";
 import type { FieldOfKind } from "../entity-types.js";
 import { isRecord } from "../parse.js";
-import { type DayTime, dayTimeAt, readDayTime } from "./day-time.js";
+import { type DayTime, readDayTime } from "./day-time.js";
 import type { EntityRecord } from "./entity-values.js";
 
 export interface FollowUp extends DayTime {
@@ -13,7 +13,7 @@ export const followUpField = { key: "followUp", label: terms.followUp.title.one,
 export function soonestFollowUp(records: readonly EntityRecord[], now: number): number | null {
   let next: number | null = null;
   for (const record of records) {
-    const at = dayTimeAt(record.values[followUpField.key]);
+    const at = readDayTime(record.values[followUpField.key])?.at ?? null;
     const time = at === null ? Number.NaN : Date.parse(at);
     if (time > now && (next === null || time < next)) next = time;
   }
