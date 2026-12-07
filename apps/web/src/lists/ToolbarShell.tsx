@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from "react";
 import { ActionRow } from "../components/page-parts";
 import { cn } from "@/lib/utils";
-import { type ListCreate, ListNewButton } from "./ListNewButton";
+import { type NewAction, NewButton } from "../components/NewButton";
 import { SearchField } from "./SearchField";
 import type { ListStateHandle } from "./use-list-state";
 
@@ -10,7 +10,7 @@ export interface ToolbarShellProps {
   search: string;
   searching: Pick<ListStateHandle, "typeSearch" | "settleSearch">;
   searchRef?: Ref<HTMLTextAreaElement>;
-  create?: ListCreate;
+  create?: NewAction;
   above?: ReactNode;
   tools?: ReactNode;
   aside?: ReactNode;
@@ -20,7 +20,7 @@ export interface ToolbarShellProps {
 
 export function ToolbarShell({ phone, search, searching, searchRef, create, above, tools, aside, after, below }: ToolbarShellProps) {
   const field = <SearchField ref={searchRef} value={search} onChange={searching.typeSearch} onSettle={searching.settleSearch} />;
-  const newButton = create && <ListNewButton create={create} phone={phone} />;
+  const newButton = create && <NewButton create={create} phone={phone} />;
 
   if (phone) {
     return (

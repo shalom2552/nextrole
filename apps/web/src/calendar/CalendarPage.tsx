@@ -27,7 +27,7 @@ import {
 } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
@@ -37,6 +37,7 @@ import { useFitHeight } from "../components/fit-height";
 import { useReturnedFrom } from "../components/history-trail";
 import { IconButton } from "../components/IconButton";
 import { Loaded, LoadError, LoadingBlock } from "../components/LoadError";
+import { NewButton } from "../components/NewButton";
 import { Page } from "../components/Page";
 import { ActionRow } from "../components/page-parts";
 import { useAllCustomFields } from "../custom-fields/api";
@@ -331,18 +332,19 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const draftTimes = useMemo(() => draft && { start: draft.start, end: draft.end }, [draft]);
 
   return (
-    <Page title={copy.app.nav.calendar} layout="fill" actions={[{ label: copy.records.page.new(copy.terms.block), icon: PlusIcon, primary: true, onClick: newBlock }]}>
+    <Page title={copy.app.nav.calendar} layout="fill">
       <div className="border-b px-edge py-list-toolbar-y md:flex md:h-dialog-head md:items-center md:py-0">
-        <ActionRow className="w-full">
+        <ActionRow className="w-full max-md:flex-wrap">
           <Button variant="outline" onClick={() => goTo(null)}>
             {copy.common.when.today}
           </Button>
           <IconButton label={copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => goTo(daysAfter(day, -weekDays))} />
-          <IconButton label={copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => goTo(daysAfter(day, weekDays))} />
-          <h2 aria-live="polite" className="min-w-0 flex-1 truncate text-group-title">
+          <IconButton label={copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => goTo(daysAfter(day, weekDays))} className="max-md:me-auto" />
+          <h2 aria-live="polite" className="min-w-0 flex-1 truncate text-group-title max-md:order-first max-md:basis-full">
             {formatDayRange(from, to, !phone || from.slice(0, 4) !== thisYear || to.slice(0, 4) !== thisYear)}
           </h2>
           <ShowMenu groups={kinds.groups} hidden={hidden} onToggle={toggle} onShowAll={showAll} />
+          <NewButton create={{ label: copy.records.page.new(copy.terms.block), onClick: newBlock }} phone={phone} />
         </ActionRow>
       </div>
       {failure && (
