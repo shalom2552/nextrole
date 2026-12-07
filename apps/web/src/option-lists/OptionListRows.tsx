@@ -75,7 +75,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
           {rows.length === 0 ? (
             <EmptyState icon={ListIcon} title={copy.optionLists.options.emptyTitle(definition.labels)} description={copy.optionLists.options.emptyDescription(definition.labels)} />
           ) : (
-            <div className="-my-focus-ring overflow-x-auto py-focus-ring">
+            <div className="relative -my-focus-ring overflow-x-auto py-focus-ring">
               <div
                 className="grid min-w-min grid-cols-(--option-grid) overflow-x-clip gap-x-option-columns"
                 style={{ "--option-grid": tracks.join(" ") } as CSSProperties}

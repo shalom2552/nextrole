@@ -234,7 +234,7 @@ const WeekGrid = memo(function WeekGrid({ days, today, from, snap, busy, timed, 
   }
 
   return (
-    <div ref={scroller} data-slot="calendar-scroller" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <div ref={scroller} data-slot="calendar-scroller" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: New Block in the page bar is the keyboard's way to the same draft. */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a click on an empty slot starts a draft there; New Block does it by keyboard. */}
       <div ref={grid} data-slot="calendar-grid" className="relative grid grid-cols-(--calendar-columns) select-none [-webkit-touch-callout:none]" onClick={onSlot}>

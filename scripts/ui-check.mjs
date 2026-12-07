@@ -286,6 +286,16 @@ function measure() {
   const scrollWidth = document.documentElement.scrollWidth;
   if (scrollWidth > innerWidth) add("page-scroll-x", `page is ${scrollWidth}px wide in a ${innerWidth}px viewport`);
 
+  for (const e of document.querySelectorAll("body *")) {
+    if (getComputedStyle(e).position !== "absolute" || !e.offsetParent) continue;
+    for (let p = e.parentElement; p && p !== e.offsetParent; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (!/(auto|scroll)/.test(s.overflowX + s.overflowY)) continue;
+      add("scroll-escape", `${desc(e)} sits in ${p.dataset.slot ?? p.tagName.toLowerCase()}'s scroll area but is placed by ${e.offsetParent.dataset.slot ?? e.offsetParent.tagName.toLowerCase()}, so it can stretch the page`);
+      break;
+    }
+  }
+
   const header = document.querySelector("main header, [data-slot=sidebar-inset] header");
   if (header) {
     const back = header.querySelector("button[data-edge=start] svg");
