@@ -3,7 +3,7 @@
 _Cap: 150 lines. List them: `grep -n '^## D' decisions.md`._
 
 What is in force and why. How it is built: the code.
-Notifications and the Dashboard (D82 to D86, D89, D92 to D94) are on [decisions-dashboard](decisions-dashboard.md); the Calendar, Blocks, Tasks and Goals (D95 to D99) on [decisions-calendar](decisions-calendar.md); Quiet and Follow-Ups (D16, D81, D105 to D107) on [decisions-follow-ups](decisions-follow-ups.md). Numbers run across all four pages: a new one is the highest plus one.
+Notifications and the Dashboard (D82 to D86, D89, D92 to D94) are on [decisions-dashboard](decisions-dashboard.md); the Calendar, Blocks, Tasks and Goals (D95 to D99) on [decisions-calendar](decisions-calendar.md); Quiet and Follow-Ups (D106, D107) on [decisions-follow-ups](decisions-follow-ups.md). Numbers run across all four pages: a new one is the highest plus one.
 
 ## D1 Application is the hub; there is no Role entity
 - Why: referrals often have no opening yet; a Role option on the Application covers the rest. (user)

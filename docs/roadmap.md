@@ -22,7 +22,7 @@ Empty app, dev environment, persistent data, tailnet access. Proves the stack an
 
 ## Phase 1 — CRM core
 
-Foundations first (registry, undo, settings, Option lists, notes, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Waiting/Quiet, Notifications, customizable Dashboard, Profile, Archive. The daily driver.
+Foundations first (registry, undo, settings, Option lists, notes, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Quiet, Notifications, customizable Dashboard, Profile, Archive. The daily driver.
 
 - [x] #9 Phase 1 data model
 - [x] #60 Entity-type registry and shared package

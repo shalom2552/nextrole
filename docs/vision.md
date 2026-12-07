@@ -12,7 +12,7 @@ It is not tied to one kind of role. The search can be for any software job (back
 
 ## Goals
 
-- **Never drop a thread.** Always show what is waiting on me, what is waiting on others, and what has gone quiet.
+- **Never drop a thread.** Always show what Follow-Ups are due and which applications have gone quiet.
 - **Run the day and the week.** Plan time in Blocks on the Calendar, repeat the usual ones as a Routine, meet weekly Goals, tick off Tasks.
 - **Everything connected.** An Organization shows its Contacts, Applications and Documents; a Contact shows their Organizations over time and every Interaction; and so on, wherever the link means something.
 - **Know what works.** Response rate by Source and by CV version, conversion through the pipeline, weekly output.
@@ -31,7 +31,7 @@ It is not tied to one kind of role. The search can be for any software job (back
 
 One user: a developer looking for a role, working the search full time, mainly on desktop, sometimes on an Android phone.
 
-- Start the day on the Dashboard, arranged as the user likes: what's on today, what's waiting on me, what went quiet, upcoming interviews, sticky notes.
+- Start the day on the Dashboard, arranged as the user likes: what's on today, Follow-Ups due, what went quiet, upcoming interviews, sticky notes.
 - Plan the week on the Calendar: lay out Blocks (applications, outreach, prep, project work), drag and resize them, and mention a Project in their notes.
 - Log outreach: message a Contact, record the Interaction, get reminded when it goes quiet.
 - Track an Application from interest to outcome: drag it across Stages, add Interview steps as they become known.
@@ -77,7 +77,7 @@ Also, not drawn:
 - **Custom fields**: the user adds fields to any entity type from the UI; they work everywhere built-in fields do.
 - **Tags** come from one global set and can go on any entity.
 - **Tasks** link to an Application and a Contact; **Blocks** mention records in their notes ("follow up with @Noa").
-- **Waiting on me / Waiting on them / Quiet** are derived per thread (an Application, or a Contact's personal thread) from the latest Interaction, with a Follow-up as override.
+- **Quiet** is derived per Application from its latest Interaction or Stage change, with a Follow-up as override.
 - **Notes** are rich text everywhere, with @mentions of any record and backlinks.
 - **Stage history** is kept for stats: changes reversed within a short grace window are not recorded, effective dates can be backdated, and entries can be edited or deleted.
 - **Interview steps** belong to the Application. No per-company templates; the total count is unknown unless entered.
@@ -96,7 +96,7 @@ Also, not drawn:
 ## Navigation
 
 - **Workspace**: fixed views that combine data.
-  - **Dashboard**: the home page. An overview, not a replacement for other views: today's agenda, Waiting on me, Quiet, Follow-ups due, upcoming Interview steps, weekly Goals, a pipeline snapshot, key stats, saved views, sticky notes. The user adds, drags, resizes and removes Widgets and picks a layout; the layout is saved. A new Widget kind is one file and appears in the add menu.
+  - **Dashboard**: the home page. An overview, not a replacement for other views: today's agenda, Quiet, Follow-ups due, upcoming Interview steps, weekly Goals, a pipeline snapshot, key stats, saved views, sticky notes. The user adds, drags, resizes and removes Widgets and picks a layout; the layout is saved. A new Widget kind is one file and appears in the add menu.
   - **Calendar**: Day, Week and Month. Every dated item on one editable board (Blocks, Tasks, Interview steps, due Follow-ups, date fields switched on): drag to move, resize, click to edit or create, snapping to a set step. The week is planned here.
   - **Pipeline**: kanban of Applications by Stage.
   - **Docs**: the one Document library. Upload, download, new versions.
@@ -122,7 +122,7 @@ Also, not drawn:
 Small, reviewable phases; each leaves the app working. Order is by how much daily use each unlocks.
 
 0. **Skeleton.** Empty app and environment (dev with hot reload, persistent data, tailnet access over HTTPS) to review structure and conventions.
-1. **CRM core.** Foundations every later phase builds on (entity registry, undo, settings, Option lists and Colors, rich-text notes and @mentions, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline, Waiting and Quiet. Customizable Dashboard starts here.
+1. **CRM core.** Foundations every later phase builds on (entity registry, undo, settings, Option lists and Colors, rich-text notes and @mentions, custom fields), then Organizations, Contacts, Applications, Stages, Sources, Interactions, Pipeline and Quiet. Customizable Dashboard starts here.
 2. **Calendar.** Blocks and the Routine, Tasks and Goals on the Calendar (Day, Week, Month); busy times read from another calendar.
 3. **Docs.** Document library with versions, CV links on Applications.
 4. **Interview steps.**
