@@ -16,6 +16,17 @@ export function motionReduced(choice: string, systemReduces: boolean) {
 
 export const motionIsReduced = () => document.documentElement.dataset.motion === "reduce";
 
+export const canMove = (element: Element) => typeof element.animate === "function" && !motionIsReduced();
+
+export function timing() {
+  const root = getComputedStyle(document.documentElement);
+  return {
+    fade: Number.parseFloat(root.getPropertyValue("--duration-quick")) || 0,
+    collapse: Number.parseFloat(root.getPropertyValue("--duration-surface")) || 0,
+    easing: root.getPropertyValue("--ease-out").trim() || "ease-out",
+  };
+}
+
 function setMotion(choice: string, systemReduces: boolean) {
   const root = document.documentElement;
   if (motionReduced(choice, systemReduces)) root.dataset.motion = "reduce";

@@ -1,6 +1,6 @@
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { nearestTarget } from "../components/focus-handoff";
-import { motionIsReduced } from "../settings/motion";
+import { canMove, timing } from "../settings/motion";
 
 export interface ListRow<Item> {
   key: string;
@@ -29,17 +29,6 @@ export function nextRows<Item>(previous: readonly ListRow<Item>[], shown: readon
     after = row.key;
   }
   return { rows, moves: { entering: rows.filter((row) => !row.leaving && !was.has(row.key)).map((row) => row.key), leaving } };
-}
-
-export const canMove = (element: Element) => typeof element.animate === "function" && !motionIsReduced();
-
-export function timing() {
-  const root = getComputedStyle(document.documentElement);
-  return {
-    fade: Number.parseFloat(root.getPropertyValue("--duration-quick")) || 0,
-    collapse: Number.parseFloat(root.getPropertyValue("--duration-surface")) || 0,
-    easing: root.getPropertyValue("--ease-out").trim() || "ease-out",
-  };
 }
 
 function play(element: Element, keyframes: Keyframe[] | PropertyIndexedKeyframes, options: KeyframeAnimationOptions): Animation {

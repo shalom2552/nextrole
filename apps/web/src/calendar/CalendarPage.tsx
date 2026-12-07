@@ -76,6 +76,7 @@ type Search = Record<string, unknown>;
 
 const noItems: readonly DatedItem[] = [];
 const withoutBlock = ({ block: _, ...rest }: Search): Search => rest;
+const dayOf = (search: Search, today: string) => (isCalendarDay(search.day) ? search.day : today);
 const words = copy.records.blocks;
 
 export function CalendarPage() {
@@ -147,7 +148,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const navigate = useNavigate();
   const search = useLocation({ select: (location): Search => location.search });
   const draft = useLocation({ select: (location) => location.state.blockDraft ?? null });
-  const day = isCalendarDay(search.day) ? search.day : today;
+  const day = dayOf(search, today);
   const selected = typeof search.block === "string" ? search.block : null;
   const { from, to } = weekOf(day, settings.weekStart);
   const days = useMemo(() => Array.from({ length: weekDays }, (_, index) => daysAfter(from, index)), [from]);
@@ -199,14 +200,9 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   };
 
   const goTo = (next: string | null) => void navigate({ to: calendarPath, search: next === null ? {} : { day: next }, resetScroll: false });
-  const step = (by: Step) => void navigate({ to: calendarPath, search: (current: Search) => ({ day: daysAfter(isCalendarDay(current.day) ? current.day : today, by * weekDays) }), resetScroll: false });
+  const goStep = (by: Step) => void navigate({ to: calendarPath, search: (current: Search) => ({ day: daysAfter(dayOf(current, today), by * weekDays) }), resetScroll: false });
   const frame = useRef<HTMLDivElement>(null);
-  const slide = usePeriodSlide(frame, from, step);
-  const toToday = () => {
-    const here = weekOf(today, settings.weekStart).from;
-    if (here === from) goTo(null);
-    else slide(here > from ? 1 : -1, () => goTo(null));
-  };
+  const slide = usePeriodSlide(frame, from, goStep);
   const onOpen = useCallback(
     (opened: DatedItem) => {
       if (isBlockItem(opened)) return show((current) => ({ ...current, block: opened.id }));
@@ -346,12 +342,12 @@ function CalendarWeek({ settings }: { settings: Settings }) {
     <Page title={phone ? range : copy.app.nav.calendar} documentTitle={[copy.app.nav.calendar]} layout="fill">
       <div className="border-b px-edge py-list-toolbar-y md:flex md:h-dialog-head md:items-center md:py-0">
         <ActionRow className="w-full">
-          <Button variant="outline" onClick={toToday}>
+          <Button variant="outline" onClick={() => slide.to(weekOf(today, settings.weekStart).from, () => goTo(null))}>
             {copy.common.when.today}
           </Button>
           <div data-joined="" className="flex max-md:me-auto">
-            <IconButton label={copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => slide(-1)} />
-            <IconButton label={copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => slide(1)} />
+            <IconButton label={copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => slide.step(-1)} />
+            <IconButton label={copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => slide.step(1)} />
           </div>
           {phone ? (
             <p aria-live="polite" className="sr-only">

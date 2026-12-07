@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
-import { canMove, timing } from "../row-motion";
+import { canMove, timing } from "../../settings/motion";
 
 export interface Lifted {
   id: string;

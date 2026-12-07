@@ -1,5 +1,5 @@
 import { type DatedItem, daysAfter } from "@nextrole/shared";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { WithQueries } from "../test-queries";
 import { Calendar, type CalendarProps } from "./Calendar";
@@ -41,6 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   labelOf.mockClear();
 });
 
@@ -76,4 +77,23 @@ test("hours before day start and after day end are marked quiet, in the grid and
   const labels = [...shown.container.querySelectorAll<HTMLElement>("[data-slot=calendar-hour]")];
   const quietHours = labels.flatMap((label, index) => (label.dataset.quiet === undefined ? [] : [index + 1]));
   expect(quietHours).toEqual([1, 2, 3, 4, 5, 6, 7, 23]);
+});
+
+test("the grid opens with Day Starts at the top and keeps where it was scrolled when the week changes", () => {
+  const hourHeight = 40;
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return this.dataset.slot === "calendar-grid" ? 24 * hourHeight : 0;
+  });
+  const shown = render(<Calendar {...props({ hours: { from: 480, to: 1320 } })} />, { wrapper: WithQueries });
+  const scroller = shown.container.querySelector<HTMLElement>("[data-slot=calendar-scroller]") as HTMLElement;
+  expect(scroller.scrollTop).toBe(8 * hourHeight - hourHeight);
+
+  const nextWeek = days.map((day) => daysAfter(day, 7));
+  shown.rerender(<Calendar {...props({ days: nextWeek, hours: { from: 480, to: 1320 } })} />);
+  expect(scroller.scrollTop).toBe(8 * hourHeight - hourHeight);
+
+  scroller.scrollTop = 600;
+  fireEvent.scroll(scroller);
+  shown.rerender(<Calendar {...props({ hours: { from: 480, to: 1320 } })} />);
+  expect(scroller.scrollTop).toBe(600);
 });

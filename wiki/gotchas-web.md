@@ -22,8 +22,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Sonner refocuses what had focus before the toaster when focus leaves it, so focus moved off a toast's Undo needs a second try (`focusPastToast`); a toast button removed while focused fires no blur, so Sonner refocuses later when the toaster empties: `ToastButton` blurs itself on press.
 - Radix Tabs switches on mousedown, which fights pressing the current tab for its menu: view tabs are hand-built.
 - `SegmentedControl` chooses on arrow keys, so `DateFilter` moves focus to its box only after a pointer pick, or the next arrow leaves the group.
-- cmdk's default filter also matches each row's value, a record id: rows match on their name (`matchesName`).
-- cmdk: `forceMount` on a `CommandGroup` also force-shows every item in it, so search stops filtering them: force-mount single items, or a group of its own.
+- cmdk's default filter also matches a row's value, a record id, so rows match on their name (`matchesName`); `forceMount` on a `CommandGroup` force-shows all its items: force-mount single items, or a group of its own.
 - Search hits arrive after the text changes, and cmdk selects the first enabled row on a change and on mount, even a gone one: pickers control it with `usePickerHighlight`, and a row it must never take is `disabled` (`HitRow` `old`).
 - A `@tiptap/suggestion` list mounts at the end of `body` and jumps the page: start it fixed and hidden (`MentionList`).
 - dnd-kit moves a dragged item on both axes whatever the strategy (`verticalOnly`, `SortableRows`), and blocks the click after a drag for only 50 ms, so a quick second drag opened a card (`Kanban`).
@@ -33,6 +32,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 
 ## React
 
+- `usePeriodSlide` goes two frames after its slide-out starts: navigating in the same task, the new week's long render ran before the animation reached the compositor.
 - `crypto.randomUUID` is missing over plain http (no secure context), so adding a Widget failed silently in dev: use `newId` (`lib/new-id.ts`).
 - React bubbles events from a portaled menu to its React parents: row handlers skip targets outside the row (`outsideRowOnly`).
 - `ResponsiveDialog` clears its dirty map with `flushSync`, since a view often navigates right after closing.
