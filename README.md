@@ -87,11 +87,10 @@ One Docker Compose stack.
 | Service | Does |
 | --- | --- |
 | `db` | PostgreSQL, data on an external volume |
-| `api` | Fastify api, also serves the built web app |
-| `app` | The same, on the tailnet address |
+| `app` | Fastify api, also serves the built web app on the tailnet address |
 | `backup` | Daily database dumps to `./backups` |
 | `tailscale` | HTTPS address on the tailnet |
-| `web-dev`, `api-dev` | Vite dev server and its api, only under `./start dev` |
+| `api`, `web-dev`, `api-dev` | A second copy on development data, the Vite dev server and its api, only under `./start dev` |
 
 ### Development
 

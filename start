@@ -18,12 +18,12 @@ if [ "${1:-}" = dev ]; then
   running=$(docker compose --profile dev ps -q --status running web-dev)
   docker compose --profile dev up -d
   if [ -n "$running" ]; then docker compose --profile dev restart web-dev; fi
+  docker compose --profile dev restart api
 else
-  docker compose stop web-dev api-dev 2>/dev/null
+  docker compose --profile dev stop web-dev api-dev api 2>/dev/null
   docker compose up -d
   docker compose restart app
 fi
-docker compose restart api
 
 field() {
   printf '%s\n' "$ts_status" | sed -n "s/^[[:space:]]*\"$1\": \"\([^\"]*\)\".*/\1/p" | head -n 1
