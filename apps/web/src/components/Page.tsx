@@ -69,7 +69,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
             {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
           </div>
           {middle && (
-            <div data-slot="bar-middle" className="ms-buttons hidden min-w-bar-search-min flex-1 @bar-center/main:flex">
+            <div data-slot="bar-middle" className="ms-auto hidden min-w-bar-search-min max-w-bar-search flex-1 @bar-search/main:flex">
               {middle}
             </div>
           )}

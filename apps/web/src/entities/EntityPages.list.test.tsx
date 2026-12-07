@@ -67,7 +67,7 @@ test("an empty list says so", async () => {
 });
 
 test.each([
-  ["on a desktop", window.innerWidth, [copy.app.commands.title, copy.app.commands.title, copy.app.commands.title, copy.app.notifications.named(0)]],
+  ["on a desktop", window.innerWidth, [copy.app.commands.title, copy.app.commands.title, copy.app.notifications.named(0)]],
   ["on a phone", 400, [copy.app.commands.title, copy.app.notifications.named(0)]],
 ])("%s the list's title bar holds only its title, Search or Create, and the bell, and New sits in the list's toolbar", async (_case, width, buttons) => {
   const before = window.innerWidth;

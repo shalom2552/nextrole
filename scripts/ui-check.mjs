@@ -334,17 +334,17 @@ function measure() {
     if (openers.length !== 1) add("page-bar", `${openers.length} Search or Create shown in the bar, not 1`);
     else {
       const at = units.findIndex((u) => u.e === openers[0]);
-      const centered = openers[0].closest("[data-slot=bar-middle]") !== null;
-      if (centered && at !== 1) add("page-bar", `the centered Search or Create is not right after the title group (${units.map((u) => label(u.e)).join(", ")})`);
-      if (!centered && at !== units.length - 2) add("page-bar", `Search or Create is not right before the bell (${units.map((u) => label(u.e)).join(", ")})`);
+      const inBar = openers[0].closest("[data-slot=bar-middle]") !== null;
+      if (inBar && at !== 1) add("page-bar", `the Search or Create bar is not right after the title group (${units.map((u) => label(u.e)).join(", ")})`);
+      if (!inBar && at !== units.length - 2) add("page-bar", `the Search or Create icon is not right before the bell (${units.map((u) => label(u.e)).join(", ")})`);
+      const after = units[at + 1];
+      const gap = after ? after.r.left - units[at].r.right : 0;
+      if (inBar && gap > rem("--spacing-buttons") + 0.5) add("page-bar", `the Search or Create bar sits ${tenths(gap)}px before ${label(after.e)}, not at the end`);
     }
     const title = pageBar.querySelector("h1");
     const bar = openers.length === 1 && openers[0].closest("[data-slot=bar-middle]") ? openers[0].getBoundingClientRect() : null;
-    if (title && bar && title.scrollWidth > title.clientWidth + 0.5) {
-      const gap = rem("--spacing-buttons");
-      const endGroup = pageBar.lastElementChild.getBoundingClientRect();
-      const room = bar.left - start.getBoundingClientRect().right - 2 * gap + (endGroup.left - bar.right - gap) + (bar.width - rem("--spacing-bar-search-min"));
-      if (room > 0.5) add("page-bar", `the title is cut while the bar has ${tenths(room)}px to give`);
+    if (title && bar && title.scrollWidth > title.clientWidth + 0.5 && bar.width > rem("--spacing-bar-search-min") + 0.5) {
+      add("page-bar", `the title is cut while the bar has ${tenths(bar.width - rem("--spacing-bar-search-min"))}px to give`);
     }
   }
 

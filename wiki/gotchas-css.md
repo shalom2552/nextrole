@@ -32,7 +32,6 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - An inline-flex box with a clipped child sits a pixel low beside text: `align-top`.
 - A `truncate` span at a button's default line height clips descenders: phone roles at the body step take a 1.25rem line (`tokens.test.ts` guards it).
 - Chrome breaks before an inline-block after text, even with a word joiner: `text-wrap: pretty` keeps a record name's last word with its link icon.
-- Container query units (`cqw`) inside a size container resolve against the nearest container: the page bar passes a width down through a registered `<length>` custom property (`--bar-whole`, `--bar-lead`).
 - Chrome leaves a textarea's end padding out of its scroll width, so long text ends under the cap: the picker search draws its end space as a transparent border (`--line-end`, `data-picker-search`).
 - A wrapped `max-content` box stays as wide as its `max-width`: `fitToLines` narrows the toast title.
 - A phone sheet is bottom-anchored, so a height change moves its top under the thumb: a picker page never shrinks while shown (`held-height.ts`). `Comparison` keeps the height of its tallest state likewise, with an inert copy of the Between layout.

@@ -44,7 +44,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 ## Look
 
-- Page bar: only the primary button is filled with a label; the Search or Create bar has the field look; other controls are bordered icon buttons; no floating button. Order: title, centered bar, page controls, bar or icon, bell. (user)
+- Page bar: only the primary button is filled with a label; the Search or Create bar has the field look; other controls are bordered icon buttons; no floating button. Order: title, then at the end the bar, page controls, bell; with no room for the bar, page controls, icon, bell. The title truncates only once the bar is at its narrowest. (user, 2026-12-07)
 - The default accent is Neutral: white in dark, near-black in light; not the design's purple. (user)
 - Motion stays calm, never jumpy. (user) Floating surfaces fade and move a little, with no zoom. Nothing moves on press.
 - A few fixed choices are a segmented control; more go in a menu. (user)

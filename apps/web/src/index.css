@@ -211,11 +211,7 @@
     --spacing-bar-clear: calc(var(--spacing-bar) + var(--spacing-safe-top));
     --spacing-banner-y: 0.5rem;
     --spacing-bar-search: 24rem;
-    --spacing-bar-search-medium: 16rem;
     --spacing-bar-search-min: 12rem;
-    --spacing-bar-rest: 28rem;
-    --spacing-bar-search-end: clamp(var(--spacing-bar-search-min), 100cqw - var(--spacing-bar-rest), var(--spacing-bar-search-medium));
-    --container-bar-center: 47rem;
     --container-bar-search: 40rem;
     --container-bar-search-key: 14.5rem;
     --container-rail-beside: 50rem;
@@ -1841,36 +1837,6 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 }
 :root {
     --removed-body-scroll-bar-size: 0px;
-}
-@property --bar-whole {
-    syntax: "<length>";
-    inherits: true;
-    initial-value: 0px;
-}
-@property --bar-lead {
-    syntax: "<length>";
-    inherits: true;
-    initial-value: 0px;
-}
-[data-slot="bar-lead"] {
-    container-type: inline-size;
-    --bar-whole: calc(100cqw - 2 * var(--spacing-edge));
-}
-[data-slot="bar-middle"] {
-    container-type: inline-size;
-    --bar-lead: 100cqw;
-}
-[data-slot="bar-middle"] > * {
-    --bar-title-side: calc(var(--bar-lead) - 100cqw);
-    --bar-end-side: calc(var(--bar-whole) - var(--bar-lead));
-    --bar-width: clamp(
-        var(--spacing-bar-search-min),
-        var(--bar-whole) - 2 * max(var(--bar-title-side), var(--bar-end-side)),
-        min(var(--spacing-bar-search), 100cqw)
-    );
-    flex: none;
-    width: var(--bar-width);
-    margin-inline-start: clamp(0px, (var(--bar-whole) - var(--bar-width)) / 2 - var(--bar-title-side), 100cqw - var(--bar-width));
 }
 @property --held-height {
     syntax: "<length>";

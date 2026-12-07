@@ -127,9 +127,9 @@ test("on desktop the page bar's Search or Create opens the menu, and focus goes 
   }
 });
 
-test("on desktop the page bar holds Back, the centered bar, page controls, the end bar, the icon and Notifications, in that order", async () => {
+test("on desktop the page bar holds Back, the bar, page controls, the icon and Notifications, in that order", async () => {
   await openAddress(`/contacts/${lena.id}`);
-  expect(buttonNames(await pageBar("Lena Hartmann"))).toEqual([copy.common.back, words.title, words.title, words.title, bellName]);
+  expect(buttonNames(await pageBar("Lena Hartmann"))).toEqual([copy.common.back, words.title, words.title, bellName]);
   cleanup();
 
   await openAddress("/");
@@ -137,20 +137,20 @@ test("on desktop the page bar holds Back, the centered bar, page controls, the e
   fireEvent.click(await within(header).findByRole("button", { name: copy.dashboard.edit.editDashboard }));
   await within(header).findByRole("button", { name: copy.dashboard.edit.done });
 
-  expect(buttonNames(header)).toEqual([words.title, copy.dashboard.edit.done, words.title, words.title, bellName]);
+  expect(buttonNames(header)).toEqual([words.title, copy.dashboard.edit.done, words.title, bellName]);
 });
 
 test("each opener is named Search or Create and says Ctrl+K, or ⌘K on a Mac", async () => {
   await openContacts();
   const all = () => [...openers(sidebar()), ...openers(document.querySelector("header") as HTMLElement)];
-  expect(all().map((opener) => opener.getAttribute("aria-keyshortcuts"))).toEqual(["Control+K", "Control+K", "Control+K", "Control+K"]);
+  expect(all().map((opener) => opener.getAttribute("aria-keyshortcuts"))).toEqual(["Control+K", "Control+K", "Control+K"]);
   cleanup();
 
   Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
   try {
     await openContacts();
-    expect(all().map((opener) => opener.getAttribute("aria-keyshortcuts"))).toEqual(["Meta+K", "Meta+K", "Meta+K", "Meta+K"]);
-    expect(all().map((opener) => opener.querySelector("kbd")?.textContent ?? null)).toEqual(["⌘K", "⌘K", "⌘K", null]);
+    expect(all().map((opener) => opener.getAttribute("aria-keyshortcuts"))).toEqual(["Meta+K", "Meta+K", "Meta+K"]);
+    expect(all().map((opener) => opener.querySelector("kbd")?.textContent ?? null)).toEqual(["⌘K", "⌘K", null]);
   } finally {
     Reflect.deleteProperty(navigator, "platform");
   }
