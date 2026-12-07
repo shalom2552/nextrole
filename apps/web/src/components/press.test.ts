@@ -27,21 +27,26 @@ interface Pressed {
   ends: PressEnd[];
 }
 
-function pressDown(pointerType: "mouse" | "touch", lifts = true): Pressed {
+function pressDown(pointerType: "mouse" | "touch", lifts = true, instant = false): Pressed {
   const pressed: Pressed = { press: { end: () => undefined, lifted: () => false }, lifts: 0, moves: [], ends: [] };
   const off = new AbortController();
   handle.addEventListener(
     "pointerdown",
     (event) => {
       off.abort();
-      pressed.press = pressOn(event as PointerEvent, root, {
-        lift: () => {
-          pressed.lifts += 1;
-          return lifts;
+      pressed.press = pressOn(
+        event as PointerEvent,
+        root,
+        {
+          lift: () => {
+            pressed.lifts += 1;
+            return lifts;
+          },
+          move: (x, y) => pressed.moves.push([x, y]),
+          end: (how) => pressed.ends.push(how),
         },
-        move: (x, y) => pressed.moves.push([x, y]),
-        end: (how) => pressed.ends.push(how),
-      });
+        { instant },
+      );
     },
     { signal: off.signal },
   );
@@ -213,4 +218,19 @@ test("a lift clears the text selection, and a selection made while lifted is cle
   fireEvent(document, new Event("selectionchange"));
   expect(document.getSelection()?.toString()).toBe("");
   fireEvent.pointerUp(window, { pointerId: 1 });
+});
+
+test("a touch press asked to lift at once lifts on the press, follows the finger and holds the page still", () => {
+  const pressed = pressDown("touch", true, true);
+
+  expect([pressed.lifts, pressed.press.lifted()]).toEqual([1, true]);
+  expect(root.setPointerCapture).toHaveBeenCalledWith(1);
+  moveTo(100, 140);
+  expect(pressed.moves).toEqual([[100, 140]]);
+  expect(touch("touchmove")).toBe(true);
+
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 100, clientY: 140 });
+  expect(touch("touchend")).toBe(true);
+  vi.advanceTimersByTime(dragStart.delay);
+  expect([pressed.lifts, pressed.ends]).toEqual([1, ["drop"]]);
 });

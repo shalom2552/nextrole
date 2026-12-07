@@ -183,6 +183,8 @@ export const records = {
     end: "End",
     time: "Time",
     color: terms.color.title.one,
+    moveError: (name: string) => `Couldn’t move ${quote(name)}.`,
+    timeError: (name: string) => `Couldn’t change the time of ${quote(name)}.`,
   },
 
   waiting: {

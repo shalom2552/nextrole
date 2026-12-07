@@ -13,7 +13,19 @@ export interface Press {
   lifted: () => boolean;
 }
 
-export function pressOn(down: PointerEvent, root: HTMLElement, handlers: PressHandlers): Press {
+const edgeSpeed = 0.25;
+
+const noop = () => undefined;
+
+export const keepTouchesCancelable = (target: EventTarget, signal: AbortSignal) => target.addEventListener("touchmove", noop, { passive: false, signal });
+
+export function edgeScroll(shown: { top: number; bottom: number }, y: number, startY: number, edge: number): number {
+  const depth = y < shown.top + edge ? Math.max(-edge, y - shown.top - edge) : y > shown.bottom - edge ? Math.min(edge, y - shown.bottom + edge) : 0;
+  const toward = (y - startY) * Math.sign(depth);
+  return toward > dragStart.tolerance ? Math.sign(depth) * Math.min(Math.abs(depth), toward) * edgeSpeed : 0;
+}
+
+export function pressOn(down: PointerEvent, root: HTMLElement, handlers: PressHandlers, { instant = false }: { instant?: boolean } = {}): Press {
   const touch = down.pointerType === "touch";
   const off = new AbortController();
   const on = { signal: off.signal };
@@ -54,7 +66,6 @@ export function pressOn(down: PointerEvent, root: HTMLElement, handlers: PressHa
   document.addEventListener("selectionchange", () => lifted && document.getSelection()?.removeAllRanges(), on);
   if (touch) {
     window.addEventListener("contextmenu", (event) => event.preventDefault(), on);
-    timer = window.setTimeout(begin, dragStart.delay);
     const pressed = down.target;
     const touches = new AbortController();
     const touchOn = { signal: touches.signal, passive: false };
@@ -69,6 +80,8 @@ export function pressOn(down: PointerEvent, root: HTMLElement, handlers: PressHa
       touchOn,
     );
     pressed?.addEventListener("touchcancel", () => touches.abort(), touchOn);
+    if (instant) begin();
+    else timer = window.setTimeout(begin, dragStart.delay);
   }
   return { end, lifted: () => lifted };
 }

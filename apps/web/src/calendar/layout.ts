@@ -1,4 +1,4 @@
-import { type BlockTimes, type DatedItem, minutesInDay, wallInstant, zonedWall } from "@nextrole/shared";
+import { type BlockTimes, type DatedItem, dayNumber, daysAfter, minutesInDay, wallInstant, zonedWall } from "@nextrole/shared";
 import { byTitle } from "../api/cache";
 
 export interface Span {
@@ -13,6 +13,7 @@ export interface Placed {
   lane: number;
   lanes: number;
   continues: boolean;
+  ends: boolean;
 }
 
 type Piece = Omit<Placed, "lane" | "lanes">;
@@ -41,11 +42,12 @@ function piecesOf(item: DatedItem, days: readonly string[], timeZone: string, no
   const last = item.end !== null && end > at ? zonedWall(item.end, timeZone) : null;
   if (last === null || last.day <= start.day) {
     const bottom = last === null ? cut(start.minutes, nominal) : last.day === start.day && last.minutes > start.minutes ? last.minutes : cut(start.minutes, (end - at) / minuteMs);
-    return [{ item, span: { day: start.day, top: start.minutes, bottom }, continues: false }];
+    return [{ item, span: { day: start.day, top: start.minutes, bottom }, continues: false, ends: true }];
   }
+  const endDay = last.minutes === 0 ? daysAfter(last.day, -1) : last.day;
   return days
     .filter((day) => day >= start.day && day <= last.day)
-    .map((day) => ({ item, span: { day, top: day === start.day ? start.minutes : 0, bottom: day === last.day ? last.minutes : minutesInDay }, continues: day !== start.day }))
+    .map((day) => ({ item, span: { day, top: day === start.day ? start.minutes : 0, bottom: day === last.day ? last.minutes : minutesInDay }, continues: day !== start.day, ends: day === endDay }))
     .filter(({ span }) => span.bottom > span.top);
 }
 
@@ -108,9 +110,32 @@ export function moveSpan(span: Span, day: string, top: number, step: number): Sp
 
 export const resizeSpan = (span: Span, bottom: number, step: number): Span => ({ ...span, bottom: Math.min(Math.max(snapTo(bottom, step), span.top + step), minutesInDay) });
 
+export function rangeSpan(day: string, from: number, to: number, step: number): Span {
+  const anchor = clamp(Math.floor(from / step) * step, 0, minutesInDay - step);
+  const reach = clamp(snapTo(to, step), 0, minutesInDay);
+  return reach > anchor ? { day, top: anchor, bottom: reach } : { day, top: reach, bottom: anchor + step };
+}
+
+export const grabOf = (start: { day: string; minutes: number }, day: string, minutes: number) => minutes + (dayNumber(day) - dayNumber(start.day)) * minutesInDay - start.minutes;
+
+const later = (iso: string, minutes: number) => new Date(Date.parse(iso) + minutes * minuteMs).toISOString();
+
+export function moveTimes(times: BlockTimes, day: string, top: number, step: number, timeZone: string): { span: Span; times: BlockTimes } {
+  const length = Math.round((Date.parse(times.end) - Date.parse(times.start)) / minuteMs);
+  const span = moveSpan({ day, top: 0, bottom: length }, day, top, step);
+  const start = wallInstant(span.day, span.top, timeZone);
+  return { span, times: { start, end: later(start, span.bottom - span.top) } };
+}
+
+export function resizeTimes(times: BlockTimes, piece: Span, bottom: number, step: number, timeZone: string): { span: Span; times: BlockTimes } {
+  const span = resizeSpan(piece, bottom, step);
+  const end = wallInstant(span.day, span.bottom, timeZone);
+  return { span, times: { start: times.start, end: Date.parse(end) > Date.parse(times.start) ? end : later(times.start, span.bottom - span.top) } };
+}
+
 export function spanTimes(span: Span, timeZone: string): BlockTimes {
   const start = wallInstant(span.day, span.top, timeZone);
   const end = wallInstant(span.day, span.bottom, timeZone);
   if (Date.parse(end) > Date.parse(start)) return { start, end };
-  return { start, end: new Date(Date.parse(start) + Math.max(1, span.bottom - span.top) * minuteMs).toISOString() };
+  return { start, end: later(start, Math.max(1, span.bottom - span.top)) };
 }

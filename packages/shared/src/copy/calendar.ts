@@ -19,5 +19,8 @@ export const calendar = {
   weekOf: (day: string) => `Week of ${day}`,
   itemName: (title: string, kind: string, when: string) => `${title}, ${kind}, ${when}`,
   timeRange: (from: string, to: string) => `${from} to ${to}`,
+  movedTo: (title: string, day: string, range: string) => `${title} moved to ${day}, ${range}.`,
+  endsAt: (title: string, time: string) => `${title} now ends at ${time}.`,
+  putBack: (title: string) => `${title} put back.`,
   loadError: common.loadError("This Week"),
 };

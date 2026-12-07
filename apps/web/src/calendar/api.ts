@@ -1,5 +1,7 @@
 import {
+  type BlockTimes,
   blockType,
+  blockValues,
   copy,
   type DatedAnswer,
   type DatedItem,
@@ -19,7 +21,7 @@ import { apiRequest } from "../api/client";
 import { entitiesKey } from "../api/keys";
 import { focusMainColumnIfLost } from "../components/page-scroller";
 import { cacheRecord, recordKey } from "../entities/api";
-import { useUndoableMutation } from "../undo/undo";
+import { showErrorToast, useUndoableMutation } from "../undo/undo";
 
 const weekFresh = 60_000;
 
@@ -32,8 +34,6 @@ export function useDated(range: DatedRange) {
 }
 
 const blocksPath = `/api/entities/${blockType.slug}`;
-
-const blockWriteKey = ["block-writes"];
 
 const blockFields = datedFieldsOf(resolveEntityType(blockType, []));
 
@@ -51,38 +51,78 @@ function putBlock(queryClient: QueryClient, id: string, values: EntityValues | n
   }
 }
 
-async function beforeWrite(queryClient: QueryClient) {
+type Kept = readonly [QueryKey, DatedAnswer | undefined][];
+
+const isBlock = (id: string) => (item: DatedItem) => item.type === blockType.slug && item.id === id;
+
+function putBack(queryClient: QueryClient, id: string, kept: Kept) {
+  for (const [key, was] of kept) {
+    const now = queryClient.getQueryData<DatedAnswer>(key);
+    if (!now || !was) continue;
+    queryClient.setQueryData<DatedAnswer>(key, { ...now, items: [...now.items.filter((item) => !isBlock(id)(item)), ...was.items.filter(isBlock(id))] });
+  }
+}
+
+async function beforeWrite(queryClient: QueryClient): Promise<Kept> {
   await queryClient.cancelQueries({ queryKey: datedRoot });
   return queryClient.getQueriesData<DatedAnswer>({ queryKey: datedRoot });
 }
 
-function afterFailure(queryClient: QueryClient, kept: readonly [QueryKey, DatedAnswer | undefined][]) {
-  for (const [key, answer] of kept) queryClient.setQueryData(key, answer);
-  if (queryClient.isMutating({ mutationKey: blockWriteKey }) === 0) void queryClient.invalidateQueries({ queryKey: entitiesKey });
+interface Busy {
+  count: number;
+  missed: boolean;
+}
+
+const busyOf = new WeakMap<QueryClient, Busy>();
+
+function busy(queryClient: QueryClient): Busy {
+  const known = busyOf.get(queryClient);
+  if (known) return known;
+  const fresh = { count: 0, missed: false };
+  busyOf.set(queryClient, fresh);
+  return fresh;
+}
+
+function holding(queryClient: QueryClient): () => void {
+  const state = busy(queryClient);
+  state.count += 1;
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    state.count -= 1;
+    if (state.count > 0 || !state.missed) return;
+    state.missed = false;
+    void queryClient.invalidateQueries({ queryKey: entitiesKey });
+  };
 }
 
 export interface BlockWrites {
   create: (values: EntityValues) => Promise<EntityRecord>;
   save: (id: string, values: EntityValues, base: EntityValues) => Promise<void>;
+  place: (item: DatedItem, times: BlockTimes) => void;
+  pause: () => () => void;
   remove: (id: string, name: string) => void;
 }
 
 export function useBlockWrites(): BlockWrites {
   const queryClient = useQueryClient();
-  const settled = useCallback(() => (queryClient.isMutating({ mutationKey: blockWriteKey }) > 1 ? [] : [entitiesKey]), [queryClient]);
+  const settled = useCallback(() => {
+    const state = busy(queryClient);
+    state.missed = state.count > 1;
+    return state.missed ? [] : [entitiesKey];
+  }, [queryClient]);
   const written = (client: QueryClient, record: EntityRecord, values?: EntityValues) => {
     cacheRecord(client, blockType, record, values);
     putBlock(client, record.id, record.values);
   };
   const { mutateAsync: post } = useUndoableMutation({
-    mutationKey: blockWriteKey,
     mutationFn: (values: EntityValues) => apiRequest<Written<EntityRecord>>(blocksPath, { method: "POST", body: values }),
     toastLabel: () => null,
     cache: (client, record) => written(client, record),
     refetch: settled,
   });
   const { mutateAsync: patch } = useUndoableMutation({
-    mutationKey: blockWriteKey,
     mutationFn: ({ id, values }: { id: string; values: EntityValues }) => apiRequest<Written<EntityRecord>>(`${blocksPath}/${id}`, { method: "PATCH", body: values }),
     toastLabel: () => null,
     cache: (client, record, { values }) => written(client, record, values),
@@ -100,26 +140,51 @@ export function useBlockWrites(): BlockWrites {
     refetch: [entitiesKey],
   });
 
-  return useMemo<BlockWrites>(
-    () => ({
-      create: (values) => post(values).then((answer) => answer.data),
-      save: async (id, values, base) => {
+  return useMemo<BlockWrites>(() => {
+    const save = async (id: string, values: EntityValues, base: EntityValues) => {
+      const release = holding(queryClient);
+      try {
         const kept = await beforeWrite(queryClient);
         putBlock(queryClient, id, { ...base, ...values });
         try {
           await patch({ id, values });
         } catch (error) {
-          afterFailure(queryClient, kept);
+          putBack(queryClient, id, kept);
+          busy(queryClient).missed = true;
           throw error;
         }
+      } finally {
+        release();
+      }
+    };
+    return {
+      create: async (values) => {
+        const release = holding(queryClient);
+        try {
+          return (await post(values)).data;
+        } finally {
+          release();
+        }
       },
+      save,
+      place: (item, times) => {
+        if (!item.at || !item.end) return;
+        const moved = Date.parse(times.start) !== Date.parse(item.at);
+        const values = moved ? blockValues(times) : { end: times.end };
+        save(item.id, values, { name: item.title, color: item.color, ...blockValues({ start: item.at, end: item.end }) }).catch((error: unknown) =>
+          showErrorToast(error, moved ? copy.records.blocks.moveError(item.title) : copy.records.blocks.timeError(item.title)),
+        );
+      },
+      pause: () => holding(queryClient),
       remove: (id, name) => {
         void beforeWrite(queryClient).then((kept) => {
           putBlock(queryClient, id, null);
-          erase({ id, name }).catch(() => afterFailure(queryClient, kept));
+          erase({ id, name }).catch(() => {
+            putBack(queryClient, id, kept);
+            void queryClient.invalidateQueries({ queryKey: entitiesKey });
+          });
         });
       },
-    }),
-    [queryClient, post, patch, erase],
-  );
+    };
+  }, [queryClient, post, patch, erase]);
 }

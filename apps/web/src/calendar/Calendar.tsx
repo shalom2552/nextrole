@@ -1,11 +1,12 @@
 import { type BlockTimes, blockType, copy, type DatedItem, type EntitySlug, formatClockRange, formatDay, formatHour, formatWeekdayOf, minutesInDay, weekdayOf, zonedWall } from "@nextrole/shared";
-import { type ComponentProps, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, Fragment, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { FoldButton } from "../components/FoldButton";
 import { entityLooks } from "../entities/look";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { usePaletteHex } from "../option-lists/colors";
 import { colorStyle } from "../option-lists/OptionBadge";
+import { useGridDrag } from "./grid-drag";
 import { clickSpan, minutesAt, packAllDay, type Placed, placeTimed, spanTimes } from "./layout";
 
 export interface CalendarProps {
@@ -21,12 +22,15 @@ export interface CalendarProps {
   labelOf: (item: DatedItem) => string;
   onOpen: (item: DatedItem, opener: HTMLElement) => void;
   onDraft: (times: BlockTimes) => void;
+  onPlace: (item: DatedItem, times: BlockTimes) => void;
+  onLift: () => () => void;
   onDelete: (item: DatedItem) => boolean;
 }
 
 interface ItemParts {
   timeZone: string;
   selected: string | null;
+  held: string | null;
   labelOf: (item: DatedItem) => string;
   onOpen: (item: DatedItem, opener: HTMLElement) => void;
   onDelete: (item: DatedItem) => boolean;
@@ -38,14 +42,14 @@ const foldRows = 3;
 const hourMarks = Array.from({ length: 23 }, (_, index) => index + 1);
 const percent = (minutes: number) => `${(minutes / minutesInDay) * 100}%`;
 
-const itemLook = "overflow-hidden rounded-item border bg-card text-start text-calendar-title text-foreground data-selected:ring-2 data-selected:ring-ring";
+const itemLook = "overflow-hidden rounded-item border bg-card text-start text-calendar-title text-foreground data-selected:ring-2 data-selected:ring-ring data-dragged:opacity-idle";
 
 const dayName = (day: string, today: string) => {
   const name = formatDay(day, { weekday: "long", month: "long", day: "numeric" });
   return day === today ? copy.calendar.todayName(name) : name;
 };
 
-export function Calendar({ days, items, timeZone, today, hours, snap, selected, draft, busy, labelOf, onOpen, onDraft, onDelete }: CalendarProps) {
+export function Calendar({ days, items, timeZone, today, hours, snap, selected, draft, busy, labelOf, onOpen, onDraft, onPlace, onLift, onDelete }: CalendarProps) {
   const hexOf = usePaletteHex();
   const timed = useMemo(() => placeTimed(items, days, timeZone, chipMinutes), [items, days, timeZone]);
   const folded = useMemo(() => packAllDay(items, days, foldRows), [items, days]);
@@ -54,7 +58,8 @@ export function Calendar({ days, items, timeZone, today, hours, snap, selected, 
   const allDay = whole ?? folded;
   const folds = [...folded.folded.values()].some((hidden) => hidden > 0);
   const allDayRow = useId();
-  const parts = useMemo<ItemParts>(() => ({ timeZone, selected, labelOf, onOpen, onDelete, hexOf }), [timeZone, selected, labelOf, onOpen, onDelete, hexOf]);
+  const [held, setHeld] = useState<string | null>(null);
+  const parts = useMemo<ItemParts>(() => ({ timeZone, selected, held, labelOf, onOpen, onDelete, hexOf }), [timeZone, selected, held, labelOf, onOpen, onDelete, hexOf]);
   const drafted = useMemo(() => (draft ? placeTimed([{ type: blockType.slug, id: "", title: "", field: "", day: "", at: draft.start, end: draft.end, color: null }], days, timeZone, chipMinutes) : null), [draft, days, timeZone]);
   const first = days[0] ?? today;
   const style = { "--calendar-days": days.length, "--calendar-hours-shown": Math.max(1, (hours.to - hours.from) / 60) } as CSSProperties;
@@ -87,7 +92,7 @@ export function Calendar({ days, items, timeZone, today, hours, snap, selected, 
           ))}
         </div>
       </div>
-      <WeekGrid days={days} today={today} from={hours.from} snap={snap} timed={timed} drafted={drafted} parts={parts} onDraft={onDraft} />
+      <WeekGrid days={days} today={today} from={hours.from} snap={snap} timed={timed} drafted={drafted} parts={parts} onDraft={onDraft} onPlace={onPlace} onLift={onLift} onHeld={setHeld} />
     </section>
   );
 }
@@ -132,11 +137,18 @@ interface WeekGridProps {
   drafted: ReadonlyMap<string, Placed[]> | null;
   parts: ItemParts;
   onDraft: (times: BlockTimes) => void;
+  onPlace: (item: DatedItem, times: BlockTimes) => void;
+  onLift: () => () => void;
+  onHeld: (id: string | null) => void;
 }
 
-const WeekGrid = memo(function WeekGrid({ days, today, from, snap, timed, drafted, parts, onDraft }: WeekGridProps) {
+const WeekGrid = memo(function WeekGrid({ days, today, from, snap, timed, drafted, parts, onDraft, onPlace, onLift, onHeld }: WeekGridProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
+  const ghost = useRef<HTMLDivElement>(null);
+  const said = useRef<HTMLParagraphElement>(null);
+  const dragParts = useMemo(() => ({ grid, scroller, ghost, said }), []);
+  useGridDrag(dragParts, { days, snap, timeZone: parts.timeZone, timed, drafted, held: parts.held, onDraft, onPlace, onLift, onHeld });
   const top = useRef(from);
   useLayoutEffect(() => {
     const box = scroller.current;
@@ -179,7 +191,7 @@ const WeekGrid = memo(function WeekGrid({ days, today, from, snap, timed, drafte
     <div ref={scroller} data-slot="calendar-scroller" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: New Block in the page bar is the keyboard's way to the same draft. */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a click on an empty slot starts a draft there; New Block does it by keyboard. */}
-      <div ref={grid} data-slot="calendar-grid" className="relative grid grid-cols-(--calendar-columns)" onClick={onSlot}>
+      <div ref={grid} data-slot="calendar-grid" className="relative grid grid-cols-(--calendar-columns) select-none [-webkit-touch-callout:none]" onClick={onSlot}>
         <div aria-hidden className="relative">
           {hourMarks.map((hour) => (
             <span key={hour} data-slot="calendar-hour" style={{ top: percent(hour * 60) }} className="absolute end-calendar-hour-x -translate-y-1/2 text-calendar-hour whitespace-nowrap text-muted-foreground">
@@ -196,7 +208,14 @@ const WeekGrid = memo(function WeekGrid({ days, today, from, snap, timed, drafte
           <DayColumn key={day} day={day} today={day === today} placed={timed.get(day) ?? []} draft={drafted?.get(day) ?? []} parts={parts} />
         ))}
         {days.includes(today) && <NowLine column={days.indexOf(today) + 2} timeZone={parts.timeZone} />}
+        <div aria-hidden className="pointer-events-none absolute inset-0 z-20 col-[2/-1] contain-strict data-dragging:pointer-events-auto data-[dragging=move]:cursor-grabbing data-[dragging=new]:cursor-ns-resize data-[dragging=resize]:cursor-ns-resize">
+          <div ref={ghost} hidden data-slot="calendar-ghost" data-tint="" className={cn(itemLook, "absolute top-0 left-0 flex min-h-calendar-item flex-col px-calendar-item-x py-calendar-item-y data-[kind=block]:shadow-lg data-[kind=new]:border-dashed data-[kind=new]:border-ring")}>
+            <span data-slot="calendar-ghost-title" className="w-full truncate max-md:text-clip" />
+            <span data-slot="calendar-item-time" className="w-full truncate text-calendar-time text-muted-foreground" />
+          </div>
+        </div>
       </div>
+      <p ref={said} aria-live="polite" className="sr-only" />
     </div>
   );
 });
@@ -207,28 +226,37 @@ const spanStyle = ({ span, lane, lanes }: Omit<Placed, "item">) =>
 function DayColumn({ day, today, placed, draft, parts }: { day: string; today: boolean; placed: readonly Placed[]; draft: readonly Placed[]; parts: ItemParts }) {
   return (
     <fieldset aria-label={dayName(day, today ? day : "")} data-day={day} className="relative min-w-0 overflow-x-clip border-l">
-      {placed.map(({ item, ...place }) => (
-        <ItemButton
-          key={`${item.type}:${item.id}:${item.field}`}
-          item={item}
-          parts={parts}
-          data-slot="calendar-item"
-          data-continues={place.continues ? "" : undefined}
-          style={spanStyle(place)}
-          className={cn("absolute flex min-h-calendar-item flex-col py-calendar-item-y", item.end === null && "flex-row items-center gap-calendar-chip")}
-        >
-          {item.end === null ? (
-            <ChipText item={item} />
-          ) : (
-            <>
-              <span className="w-full truncate max-md:text-clip">{item.title}</span>
-              <span data-slot="calendar-item-time" className="w-full truncate text-calendar-time text-muted-foreground">
-                {item.at && formatClockRange(item.at, item.end, parts.timeZone)}
-              </span>
-            </>
-          )}
-        </ItemButton>
-      ))}
+      {placed.map(({ item, ...place }) => {
+        const block = item.type === blockType.slug;
+        const ends = block && place.ends;
+        return (
+          <Fragment key={`${item.type}:${item.id}:${item.field}`}>
+            <ItemButton
+              item={item}
+              parts={parts}
+              data-slot="calendar-item"
+              data-continues={place.continues ? "" : undefined}
+              data-ends={ends ? "" : undefined}
+              style={spanStyle(place)}
+              className={cn("absolute flex min-h-calendar-item flex-col py-calendar-item-y", item.end === null && "flex-row items-center gap-calendar-chip")}
+            >
+              {item.end === null ? (
+                <ChipText item={item} />
+              ) : (
+                <>
+                  <span className="w-full truncate max-md:text-clip">{item.title}</span>
+                  <span data-slot="calendar-item-time" className="w-full truncate text-calendar-time text-muted-foreground">
+                    {item.at && formatClockRange(item.at, item.end, parts.timeZone)}
+                  </span>
+                </>
+              )}
+            </ItemButton>
+            {ends && (parts.selected === item.id || parts.held === item.id) && (
+              <span aria-hidden data-slot="calendar-handle" data-item-id={item.id} style={{ ...spanStyle(place), top: percent(place.span.bottom), height: undefined }} className="absolute z-10 pointer-fine:hidden" />
+            )}
+          </Fragment>
+        );
+      })}
       {draft.map((piece) => (
         <div
           key={piece.span.top}
@@ -266,7 +294,7 @@ function ItemButton({ item, parts, className, style, ...props }: ItemButtonProps
       type="button"
       data-item-type={item.type}
       data-item-id={item.id}
-      data-selected={parts.selected === item.id ? "" : undefined}
+      data-selected={parts.selected === item.id || parts.held === item.id ? "true" : undefined}
       data-tint={tinted ? "" : undefined}
       aria-label={parts.labelOf(item)}
       title={item.title}

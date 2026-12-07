@@ -303,6 +303,9 @@
     --spacing-calendar-now-line: 0.125rem;
     --spacing-calendar-now-dot: 0.625rem;
     --spacing-calendar-now-dot-x: calc(var(--spacing-calendar-now-dot) / 2);
+    --spacing-calendar-resize: 0.375rem;
+    --spacing-calendar-handle: 0.625rem;
+    --spacing-calendar-handle-over: 0.75rem;
     --spacing-calendar-min: 20rem;
     --text-calendar-title: var(--text-step-2);
     --text-calendar-title--line-height: 1rem;
@@ -2652,6 +2655,37 @@ html[data-theme-switching] {
     left: calc(var(--item-lane) * 100% / var(--item-lanes) + var(--spacing-calendar-item-gap) / 2);
     width: calc(100% / var(--item-lanes) - var(--spacing-calendar-item-gap));
     padding-inline: min(var(--spacing-calendar-item-x), 100% / var(--item-lanes) / 8);
+    container: calendar-item / size;
+}
+[data-slot="calendar-item"][data-ends]::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: min(var(--spacing-calendar-resize), 33%);
+    cursor: ns-resize;
+}
+[data-slot="calendar-handle"] {
+    left: calc((var(--item-lane) + 0.5) * 100% / var(--item-lanes));
+    width: max(100% / var(--item-lanes), var(--spacing-button-hit));
+    height: var(--spacing-button-hit);
+    translate: -50% calc(-1 * var(--spacing-calendar-handle-over));
+    touch-action: none;
+    &::before {
+        content: "";
+        position: absolute;
+        top: var(--spacing-calendar-handle-over);
+        left: 50%;
+        width: var(--spacing-calendar-handle);
+        height: var(--spacing-calendar-handle);
+        translate: -50% -50%;
+        border: calc(2 * var(--spacing-hairline)) solid var(--ring);
+        border-radius: 9999px;
+        background-color: var(--card);
+    }
+}
+[data-slot="calendar-ghost"] {
+    margin-left: calc(var(--spacing-calendar-item-gap) / 2);
     container: calendar-item / size;
 }
 @container calendar-item (width < 4rem) or (height < 2rem) {

@@ -2,9 +2,8 @@ import { addCard, copy, type Dashboard, type DrawnLayout, type DropPlace, drawnL
 import { type ComponentProps, type PointerEvent as PressEvent, type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { newId } from "@/lib/new-id";
-import { dragStart } from "../../components/drag-start";
 import { scrollerOf, shownSpan } from "../../components/page-scroller";
-import { type Press, type PressEnd, pressOn } from "../../components/press";
+import { edgeScroll, keepTouchesCancelable, type Press, type PressEnd, pressOn } from "../../components/press";
 import { tokenWidth } from "../../hooks/use-main-reaches";
 import { type BoardDrawn, type Latest, type Place, type Say, type Tell, whereText } from "./board-move";
 import { besideBoard, drawnBoxes, drawnRows, hitAt, placeAt } from "./target";
@@ -89,10 +88,6 @@ const handle = "[data-slot=dashboard-widget] > [data-slot=card] > [data-slot=car
 
 const headerActions = "[data-slot=widget-header-actions]";
 
-const edgeSpeed = 0.25;
-
-const touchesCancelable = () => undefined;
-
 const words = copy.dashboard.edit.moving;
 
 export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): BoardDrag {
@@ -164,7 +159,7 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
       const off = new AbortController();
       root.addEventListener("keydown", (event) => keyDown(event, root), off);
       root.addEventListener("focusout", blur, off);
-      window.addEventListener("touchmove", touchesCancelable, { passive: false, signal: off.signal });
+      keepTouchesCancelable(window, off.signal);
       return () => {
         off.abort();
         active.current?.end("gone");
@@ -189,11 +184,6 @@ function settle(root: HTMLElement, ended: Session, how: PressEnd, { show, slide,
   ended.stop();
   show(null);
   held.landed(landed?.to ?? null, landed?.place ?? null);
-}
-
-function edgeDepth(scroller: Element, y: number, edge: number) {
-  const { top, bottom } = shownSpan(scroller);
-  return y < top + edge ? Math.max(-edge, y - top - edge) : y > bottom - edge ? Math.min(edge, y - bottom + edge) : 0;
 }
 
 function cardHeld(cell: HTMLElement, { drawn }: Lift, place: Place): Held | null {
@@ -281,9 +271,8 @@ function follow(root: HTMLElement, held: Held, start: { x: number; y: number }, 
   };
   let frame = 0;
   const tick = () => {
-    const depth = edgeDepth(scroller, pointer.y, edge);
-    const toward = (pointer.y - start.y) * Math.sign(depth);
-    if (toward > dragStart.tolerance) scroller.scrollTop += Math.sign(depth) * Math.min(Math.abs(depth), toward) * edgeSpeed;
+    const by = edgeScroll(shownSpan(scroller), pointer.y, start.y, edge);
+    if (by !== 0) scroller.scrollTop += by;
     aim();
     frame = requestAnimationFrame(tick);
   };

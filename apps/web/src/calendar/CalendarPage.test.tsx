@@ -173,7 +173,7 @@ test("a Block chooses itself in the address, stays on its week and opens its pan
   fireEvent.click(await screen.findByRole("button", { name: blockName("Outreach") }));
   await waitFor(() => expect(address()).toBe(`/calendar?block=${outreach.id}`));
   expect(await screen.findByRole("dialog", { name: "Outreach" })).toBeDefined();
-  expect(screen.getByRole("button", { name: blockName("Outreach"), hidden: true }).dataset.selected).toBe("");
+  expect(screen.getByRole("button", { name: blockName("Outreach"), hidden: true }).dataset.selected).toBe("true");
 
   act(() => window.history.back());
   await waitFor(() => expect(address()).toBe("/calendar"));

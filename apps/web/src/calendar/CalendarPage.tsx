@@ -327,6 +327,8 @@ function CalendarWeek({ settings }: { settings: Settings }) {
           labelOf={labelOf}
           onOpen={onOpen}
           onDraft={onDraft}
+          onPlace={writes.place}
+          onLift={writes.pause}
           onDelete={onDelete}
         />
       </div>
