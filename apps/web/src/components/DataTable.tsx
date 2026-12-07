@@ -116,7 +116,6 @@ const stackedRow = "flex items-start gap-x-stacked-gap border-b px-edge py-stack
 
 const stackedLine = "h-stacked-line truncate leading-(--spacing-stacked-line)";
 
-const stackedValueLine = cn(stackedLine, "max-w-stacked-fact");
 const stackedSecondLine = "h-stacked-line line-clamp-1 text-ellipsis leading-(--spacing-stacked-line) [overflow-wrap:anywhere]";
 
 const features = tableFeatures({});
@@ -650,9 +649,17 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
         )}
       </div>
       {(fact || second || day) && (
-        <div className="flex min-w-0 flex-initial flex-col text-right">
-          {(fact || day) && <div className={cn("ml-auto text-body", stackedValueLine)}>{fact?.cell(row, true)}</div>}
-          {(second || day) && <div className={cn("text-caption text-muted-foreground", stackedSecondLine)}>{second}</div>}
+        <div className="flex min-w-0 max-w-stacked-fact flex-initial flex-col self-center text-right">
+          {(fact || day) && (
+            <div data-slot="stacked-fact" className={cn("text-body", stackedLine)}>
+              {fact?.cell(row, true)}
+            </div>
+          )}
+          {(second || day) && (
+            <div data-slot="stacked-fact" className={cn("text-caption text-muted-foreground", stackedSecondLine)}>
+              {second}
+            </div>
+          )}
           {day && (
             <div data-slot="stacked-day" className="flex h-stacked-line justify-end text-caption text-muted-foreground leading-(--spacing-stacked-line) [contain:inline-size]">
               {dayText && (

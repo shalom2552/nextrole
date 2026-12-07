@@ -82,7 +82,7 @@ docker compose run --rm -e UI_CHECK_THEME=light browser node scripts/ui-check.mj
 docker compose run --rm -e UI_CHECK_BASE=http://web-dev:5173 browser node scripts/ui-check.mjs /applications
 ```
 
-- Arguments: a path part, then widths. `UI_CHECK_THEME` is `dark`, `light` or `both` (default). `UI_CHECK_BASE` points it at the dev server for work not yet built.
+- Arguments: a path part, then widths. `UI_CHECK_THEME` is `dark`, `light` or `both` (default). `UI_CHECK_BASE` points it at the dev server for work not yet built. `UI_CHECK_LONG=1` lengthens every record and option name it loads, without changing data.
 - Contrast does not see placeholders, `::before` and `::after` text, a segmented control's chosen label, icons or a hovered row: measure those by hand.
 - On `/` it checks only the Widgets on the Dashboard it opens: add a Saved View of a table and of a board before running it after a change there.
 - A UI builder runs it as the last step, and also checks by hand: zero rows, one row, Tab order, keyboard reorder, and a 70-character name with a 70-character second line at 360 wide on every place that shows it.

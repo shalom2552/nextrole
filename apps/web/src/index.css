@@ -1418,7 +1418,8 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     min-height: calc(2 * var(--spacing-stacked-line));
     justify-content: center;
 }
-[data-slot="stacked-subtitle"]:empty:not([data-none]) {
+[data-slot="stacked-subtitle"]:empty:not([data-none]),
+[data-slot="stacked-fact"]:empty {
     display: none;
 }
 [data-slot="table-frame"][data-more~="end"]::after {

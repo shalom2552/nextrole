@@ -462,6 +462,19 @@ test("the grouped field's value is left out of a stacked row", async () => {
   expect(row.textContent).toBe("AdaLondon");
 });
 
+test("a stacked row's side values share one capped column that each line fills, and an empty one leaves its line empty", async () => {
+  window.innerWidth = 400;
+  renderTable({ columns: columns.map((column) => (column.id === "team" ? { ...column, cell: () => <>{""}</> } : column)) });
+
+  const row = (await screen.findAllByRole("listitem"))[0] as HTMLElement;
+  const lines = [...row.querySelectorAll("[data-slot=stacked-fact]")];
+  expect(lines.map((line) => line.textContent)).toEqual(["Engineer", ""]);
+  expect(lines[1]?.matches(":empty")).toBe(true);
+  const side = lines[0]?.parentElement;
+  expect(side?.className).toContain("max-w-stacked-fact");
+  expect(lines.some((line) => /max-w|ml-auto/.test(line.className))).toBe(false);
+});
+
 const box = (name: string) => screen.getByRole("checkbox", { name });
 
 test("each row's box is named after its record, and Select all picks every row, reading as mixed when some are picked", async () => {

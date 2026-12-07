@@ -18,6 +18,18 @@ if (!["light", "dark", "both"].includes(themeArg)) {
   process.exit(2);
 }
 const themes = themeArg === "both" ? ["dark", "light"] : [themeArg];
+const LONG = process.env.UI_CHECK_LONG === "1";
+const LONG_TAIL = " with a much longer name than any seed record has";
+
+function lengthened(json) {
+  if (Array.isArray(json)) return json.map(lengthened);
+  if (!json || typeof json !== "object") return json;
+  const out = {};
+  for (const [key, value] of Object.entries(json)) {
+    out[key] = (key === "name" || key === "title") && typeof value === "string" && value ? value + LONG_TAIL : lengthened(value);
+  }
+  return out;
+}
 
 async function getJson(path) {
   const res = await fetch(`${BASE}${path}`);
@@ -82,7 +94,7 @@ async function targets(browser) {
   return list.filter((t) => !pathFilters.length || pathFilters.some((f) => (t.label ?? t.path).includes(f) || t.path.includes(f)));
 }
 
-function measure() {
+function measure(viewport) {
   const CONTROL = [
     "button", "a[data-variant]", "[data-slot=list-search]", "[data-slot=line-input]",
     "input:not([type=checkbox]):not([type=radio]):not([type=hidden])", "textarea",
@@ -233,10 +245,10 @@ function measure() {
 
   for (const e of controls) {
     const r = e.getBoundingClientRect();
-    if (r.right > innerWidth + 0.5 || r.left < -0.5) {
+    if (r.right > viewport + 0.5 || r.left < -0.5) {
       let scroller = false;
       for (let p = e.parentElement; p && !scroller; p = p.parentElement) scroller = /(auto|scroll)/.test(getComputedStyle(p).overflowX);
-      if (!scroller) add("clip-viewport", `${desc(e)} spans ${tenths(r.left)} to ${tenths(r.right)}, viewport is ${innerWidth}`);
+      if (!scroller) add("clip-viewport", `${desc(e)} spans ${tenths(r.left)} to ${tenths(r.right)}, viewport is ${viewport}`);
       continue;
     }
     for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) {
@@ -255,7 +267,7 @@ function measure() {
     "[data-slot=page-nav-link]", "[data-slot=table-head]", "[data-slot=table-cell]", "[data-slot=stacked-row]", "[data-slot=card-row]",
     "[data-slot=option-row]", "[data-slot=kanban-head]", "[data-slot=kanban-card]", "[data-slot=card-header]",
   ].join(", ");
-  const MAY_WRAP = "[data-slot=record-properties], [data-slot=record-name], [data-slot$=-title]:not([data-slot=card-title]), [data-slot$=-description], [data-slot=command-item]";
+  const MAY_WRAP = "[data-slot=tile-name], [data-slot=record-properties], [data-slot=record-name], [data-slot$=-title]:not([data-slot=card-title]), [data-slot$=-description], [data-slot=command-item]";
   const lineOwner = (n) => {
     let p = n.parentElement;
     while (p.parentElement && getComputedStyle(p).display === "inline") p = p.parentElement;
@@ -274,10 +286,11 @@ function measure() {
     }
   }
   for (const [owner, { zone, nodes }] of lines) {
+    const clip = getComputedStyle(owner).overflowY === "visible" ? Number.POSITIVE_INFINITY : owner.getBoundingClientRect().bottom;
     const rects = nodes.flatMap((n) => {
       const range = document.createRange();
       range.selectNodeContents(n);
-      return [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
+      return [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5 && r.top < clip - 0.5);
     });
     const bands = [];
     for (const r of rects) {
@@ -311,7 +324,7 @@ function measure() {
   }
 
   const scrollWidth = document.documentElement.scrollWidth;
-  if (scrollWidth > innerWidth) add("page-scroll-x", `page is ${scrollWidth}px wide in a ${innerWidth}px viewport`);
+  if (scrollWidth > viewport) add("page-scroll-x", `page is ${scrollWidth}px wide in a ${viewport}px viewport`);
 
   for (const e of document.querySelectorAll("body *")) {
     if (getComputedStyle(e).position !== "absolute" || !e.offsetParent) continue;
@@ -344,7 +357,7 @@ function measure() {
 
   const pageBar = document.querySelector("main header[data-action-row]");
   const opener = "[aria-label='Search or Create']";
-  if (pageBar && innerWidth >= 768 && visible(pageBar) && pageBar.querySelector(opener)) {
+  if (pageBar && viewport >= 768 && visible(pageBar) && pageBar.querySelector(opener)) {
     const root = getComputedStyle(document.documentElement);
     const rem = (token) => Number.parseFloat(root.getPropertyValue(token)) * Number.parseFloat(root.fontSize);
     const start = pageBar.querySelector("[data-slot=bar-title]");
@@ -648,9 +661,12 @@ for (const [theme, width, height] of themes.flatMap((theme) => widths.flatMap((w
       blocked.add(`${req.method()} ${new URL(req.url()).pathname}`);
       return route.abort();
     }
-    if (new URL(req.url()).pathname !== "/api/settings") return route.continue();
+    const path = new URL(req.url()).pathname;
+    const lengthen = LONG && /^\/api\/(entities|option-lists)\//.test(path);
+    if (path !== "/api/settings" && !lengthen) return route.continue();
     const response = await route.fetch().catch(() => null);
     if (!response) return route.abort();
+    if (lengthen) return route.fulfill({ response, json: lengthened(await response.json().catch(() => null)) });
     const settings = response.ok ? await response.json().catch(() => null) : null;
     return route.fulfill(settings ? { response, json: { ...settings, theme } } : { response });
   });
@@ -687,7 +703,7 @@ for (const [theme, width, height] of themes.flatMap((theme) => widths.flatMap((w
           }
           if (target.hover && !phone) await page.locator(`[role=dialog] ${target.hover}`).first().hover().catch(() => {});
         }
-        const issues = target.menu ? await walkMenu(page, target, height === TALL) : [...(await page.evaluate(measure)), ...(await page.evaluate(measureContrast))];
+        const issues = target.menu ? await walkMenu(page, target, height === TALL) : [...(await page.evaluate(measure, width)), ...(await page.evaluate(measureContrast))];
         for (const issue of issues) found.push({ label, width: size, theme, ...issue });
         break;
       } catch (error) {
