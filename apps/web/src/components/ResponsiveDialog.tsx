@@ -288,6 +288,7 @@ export function ResponsiveDialog({
   }, [open, dock, restoreFocus, contentNode]);
 
   const back = pushed.length > 0 ? () => request("back") : onBack;
+  const drawer = mobile && !dock;
   const header = (
     <div className="flex min-h-control min-w-0 flex-1 items-center gap-buttons">
       {back && (
@@ -304,7 +305,7 @@ export function ResponsiveDialog({
           />
         </TooltipProvider>
       )}
-      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : cn("min-w-0 text-start text-dialog-title", (onBack || headEnd) && !(mobile && !dock) ? "truncate" : "wrap-break-word")}>
+      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : cn("min-w-0 text-start text-dialog-title", (onBack || headEnd) && !drawer ? "truncate" : "wrap-break-word")}>
         {top.title}
       </ViewTitle>
       {top.heading}
@@ -317,8 +318,8 @@ export function ResponsiveDialog({
   const described = (row: ReactNode) =>
     top.description ? (
       <>
-        <div className="flex min-h-dialog-head shrink-0 items-center justify-between gap-buttons">{row}</div>
-        <SectionDescription id={descriptionId} className="-mt-card-hint text-start">
+        <div className={cn("flex shrink-0 items-center justify-between gap-buttons", !drawer && "min-h-dialog-head")}>{row}</div>
+        <SectionDescription id={descriptionId} className={cn("text-start", !drawer && "-mt-card-hint")}>
           {top.description}
         </SectionDescription>
       </>
@@ -386,7 +387,7 @@ export function ResponsiveDialog({
       ) : mobile ? (
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false} autoFocus={focusFirstOnPhone}>
           <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={escapeKeyDown} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus && focusFirstOnPhone ? undefined : focusDialog} onCloseAutoFocus={onCloseAutoFocus}>
-            <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-start" : "min-h-dialog-head shrink-0 justify-center border-b px-dialog-x py-dialog-foot-y text-start"}>
+            <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-start" : "shrink-0 border-b px-dialog-x pt-0 pb-grabber-bottom text-start"}>
               {described(header)}
             </DrawerHeader>
             {content}
