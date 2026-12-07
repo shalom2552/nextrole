@@ -33,3 +33,4 @@ _Cap: 60 lines._
 - **Ctrl+B toggles the sidebar while bolding in the rich-text editor**: the sidebar listener (`sidebar.tsx`) does not skip text fields or `defaultPrevented`. Fix: skip them there.
 - **A day-only Follow-Up comes due at UTC midnight**: entity reads and `/api/waiting` know no time zone, so west of UTC it is due the evening before. Fix: send the browser zone on those reads; `waitingState`, `apps/api/src/interactions/waiting.ts`.
 - **`notify_reply` stays as an unused column** after Replies Owed went: dropping it is a table change, which costs the user an export and import. Fix: drop it from `settings` in `apps/api/src/db/schema.ts` before release (#113).
+- **Config tabs remount per route**: a second Settings or Fields & Lists swipe started before the remount is lost, and the remount blocks input 130 to 200 ms at 4x CPU. Fix: one pager over nested layout routes (`router.tsx`).

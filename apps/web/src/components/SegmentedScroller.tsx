@@ -10,7 +10,7 @@ interface SegmentedScrollerProps {
 
 export const segmentedScrollChoice = "shrink-0";
 
-const currentChoice = '[aria-current="page"], [aria-selected="true"]';
+const currentChoice = '[data-current], [aria-selected="true"]';
 
 function revealCurrent(box: HTMLElement) {
   const choice = box.querySelector<HTMLElement>(currentChoice);

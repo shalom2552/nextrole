@@ -209,6 +209,7 @@ function ConfigPage({ nav, children }: { nav: SectionsNav; children: ReactNode }
               <SegmentedNav
                 label={nav.label}
                 items={nav.items}
+                at={tabs.shown}
                 pick={(index) => {
                   placeBeside(panel.current);
                   tabs.pick(index);
@@ -221,14 +222,7 @@ function ConfigPage({ nav, children }: { nav: SectionsNav; children: ReactNode }
           <div
             ref={panel}
             {...configScrollerProps}
-            onPointerDown={
-              phone
-                ? () => {
-                    tabs.wake();
-                    placeBeside(panel.current);
-                  }
-                : undefined
-            }
+            onPointerDown={phone ? () => placeBeside(panel.current) : undefined}
             className={cn(
               "relative flex min-w-0 flex-1 flex-col pt-record-phone-y pb-record-phone-bottom md:m-panel-margin md:min-h-0 md:overflow-y-auto md:rounded-panel md:border md:bg-card md:px-panel-x md:py-panel-y @max-rail-beside/config:md:mt-0 @rail-beside/config:ml-0",
               phone && "touch-pan-y touch-pinch-zoom overflow-x-clip",

@@ -541,6 +541,28 @@ test("on a phone a tab change the unsaved changes guard holds back brings the se
   await waitFor(() => expect(window.location.pathname).toBe(`/settings/${settingsSections.notifications.id}`));
 });
 
+test("on a phone the tab strip moves to the next section as a swipe is let go, before the slide ends", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  window.history.replaceState(null, "", `/settings/${settingsLayout[0].id}`);
+  render(<App />);
+  await screen.findByRole("region", { name: settingsLayout[0].title });
+  const finishes: (() => void)[] = [];
+  Element.prototype.animate = () =>
+    ({
+      cancel: () => {},
+      set onfinish(done: () => void) {
+        finishes.push(done);
+      },
+    }) as unknown as Animation;
+
+  await swipeSection(300, 150);
+  expect((await sectionTab(settingsLayout[1].title)).hasAttribute("data-current")).toBe(true);
+  expect((await sectionTab(settingsLayout[0].title)).hasAttribute("data-current")).toBe(false);
+  expect(window.location.pathname).toBe(`/settings/${settingsLayout[0].id}`);
+  act(() => finishes[0]?.());
+  await waitFor(() => expect(window.location.pathname).toBe(`/settings/${settingsLayout[1].id}`));
+});
+
 test("on a phone the sections either side are drawn beside, hidden and inert, and an end section has one only", async () => {
   vi.stubGlobal("innerWidth", 400);
   window.history.replaceState(null, "", `/settings/${settingsLayout[0].id}`);

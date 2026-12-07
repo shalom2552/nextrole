@@ -764,6 +764,7 @@ for (const [theme, width, height] of themes.flatMap((theme) =>
     }
   }
   await context.close();
+  console.error(`checked ${shown.length} pages @${height === TALL ? width : `${width}x${height}`} ${theme}, ${found.length} issues so far`);
 }
 await browser.close();
 
