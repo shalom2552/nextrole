@@ -1,4 +1,4 @@
-import { applicationType, contactType, copy, organizationType, emptyEntityValues, optionLists, type RichTextDoc } from "@nextrole/shared";
+import { applicationType, blockType, blockValues, contactType, copy, organizationType, emptyEntityValues, optionLists, type RichTextDoc } from "@nextrole/shared";
 import type { Editor } from "@tiptap/core";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
@@ -133,7 +133,8 @@ test("a mention the api marks gone is greyed and not a link", async () => {
 
 function renderMentionable(recordId?: string) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
-  const records = { organizations: [testRecord(1, { name: "Acme" }), testRecord(2, { name: "Globex" })], contacts: [testRecord(3, { name: "Ada" })] };
+  const block = testRecord(4, { ...emptyEntityValues(blockType), name: "Ada sync", ...blockValues({ start: "2026-12-07T09:00:00.000Z", end: "2026-12-07T10:00:00.000Z" }) });
+  const records = { organizations: [testRecord(1, { name: "Acme" }), testRecord(2, { name: "Globex" })], contacts: [testRecord(3, { name: "Ada" })], blocks: [block] };
   const api = fakeEntitiesApi({ records, fallback: lists.fetch });
   return { ...renderNotes(api.fetch, recordId), api };
 }
@@ -227,6 +228,13 @@ test("a search that fails says so in the list instead of showing nothing", async
   await typeInNotes("@a");
 
   expect((await screen.findByRole("alert")).textContent).toBe(`${copy.common.components.relationPicker.searchError}The server is busy.`);
+});
+
+test("@ never lists a Block, even one whose name matches", async () => {
+  renderMentionable();
+
+  await typeInNotes("@ada");
+  await waitFor(() => expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual([`Ada${contactType.labels.title.one}`]));
 });
 
 test("@ alone lists records by title", async () => {

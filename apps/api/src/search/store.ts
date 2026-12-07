@@ -1,4 +1,4 @@
-import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, nameRanks, type RecordHit, resolveEntityType, wordStartPattern } from "@nextrole/shared";
+import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, nameRanks, type RecordHit, resolveEntityType, searchTypeOf, wordStartPattern } from "@nextrole/shared";
 import { and, ilike, or, type SQL, sql } from "drizzle-orm";
 import { readDefinitions } from "../custom-fields/store.js";
 import { kindPart } from "../entities/kinds.js";
@@ -33,10 +33,10 @@ export function likePattern(term: string, { prefix }: { prefix: boolean }) {
 }
 
 export function createSearchStore(entities: readonly EntityPart[], { lists }: ListsContext): SearchStore {
-  const linkable = entities.filter(({ registration }) => registration.type.capabilities.linkable);
-  const bySlug = new Map(linkable.map((entity, position) => [entity.registration.type.slug, { ...entity, position }]));
+  const searched = entities.filter(({ registration }) => searchTypeOf(registration.type.slug));
+  const bySlug = new Map(searched.map((entity, position) => [entity.registration.type.slug, { ...entity, position }]));
 
-  const parts = linkable.map(({ registration }) => {
+  const parts = searched.map(({ registration }) => {
     const { type } = registration;
     const title = registration.title();
     const others = type.searchable
@@ -83,7 +83,7 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
   }
 
   return {
-    types: linkable.map(({ registration }) => registration.type.slug),
+    types: searched.map(({ registration }) => registration.type.slug),
 
     async search(db, { term, types, limit, offset }) {
       const selects = rankedIds(term, types, term ? await readDefinitions(db) : []);

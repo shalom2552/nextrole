@@ -1,4 +1,4 @@
-import { copy, organizationType, type RecordHit } from "@nextrole/shared";
+import { blockType, copy, linkableTypes, organizationType, type RecordHit, searchTypes } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -68,4 +68,14 @@ test("hits a refetch failed to refresh stay current", async () => {
 
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(result.current).toMatchObject({ current: true, data: [acme] });
+});
+
+test("Search asks for Blocks with the linkable types; mentions and pickers, which pass the linkable types, never do", async () => {
+  const asked = () => (vi.mocked(fetch).mock.calls as [string][]).map(([url]) => new URL(url, "http://app").searchParams.get("types"));
+  renderHook(() => useRecordSearch({ q: "deep", types: searchTypes }), { wrapper });
+  renderHook(() => useRecordSearch({ q: "deep", types: linkableTypes }), { wrapper });
+
+  await waitFor(() => expect(asked()).toHaveLength(2));
+  expect(asked()[0]?.split(",")).toEqual([...linkableTypes.map((type) => type.slug), blockType.slug]);
+  expect(asked()[1]?.split(",")).not.toContain(blockType.slug);
 });

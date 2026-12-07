@@ -1,4 +1,4 @@
-import { copy, type Option, optionLists, organizationType, type RecordHit } from "@nextrole/shared";
+import { blockType, blockValues, copy, emptyEntityValues, type Option, optionLists, organizationType, type RecordHit } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -15,6 +15,7 @@ const acme = testRecord(1, { name: "Acme", kind: employer.id });
 const globex = testRecord(2, { name: "Globex", kind: null });
 const initech = testRecord(3, { name: "Initech", kind: null });
 const ada = testRecord(4, { name: "Ada" });
+const acmeSync = testRecord(5, { ...emptyEntityValues(blockType), name: "Acme sync", ...blockValues({ start: "2026-12-07T09:00:00.000Z", end: "2026-12-07T10:00:00.000Z" }) });
 
 let api: ReturnType<typeof fakeEntitiesApi>;
 let onPick: Mock<(hit: RecordHit) => void>;
@@ -22,7 +23,7 @@ let onCreate: Mock<(title: string) => void>;
 
 beforeEach(() => {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "organization-kinds": [employer] });
-  api = fakeEntitiesApi({ records: { organizations: [acme, globex, initech], contacts: [ada] }, fallback: lists.fetch });
+  api = fakeEntitiesApi({ records: { organizations: [acme, globex, initech], contacts: [ada], blocks: [acmeSync] }, fallback: lists.fetch });
   vi.stubGlobal("fetch", api.fetch);
   onPick = vi.fn();
   onCreate = vi.fn();
@@ -80,6 +81,14 @@ test("lists records of the given types by title, with the type's icon and a subt
   expect(await within(acmeRow).findByText("Employer")).toBeDefined();
   expect(within(within(list).getByRole("option", { name: /Globex/ })).queryByText(organizationType.labels.title.one)).toBeNull();
   expect(within(list).queryByRole("option", { name: /Ada/ })).toBeNull();
+});
+
+test("a Block whose name matches is never listed", async () => {
+  renderPicker();
+  const list = await open();
+
+  search("acme");
+  await waitFor(() => expect(within(list).getAllByRole("option").map((row) => row.querySelector("[title]")?.getAttribute("title"))).toEqual(["Acme"]));
 });
 
 test("typing asks the server and shows only its matches", async () => {

@@ -1,4 +1,4 @@
-import { copy, type EntityType, linkableTypeOf, linkableTypes, type RecordHit, wordsRank } from "@nextrole/shared";
+import { copy, type EntityType, type RecordHit, searchTypeOf, searchTypes, wordsRank } from "@nextrole/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { isComposingKey, layerOpen } from "@/lib/key-target";
@@ -119,13 +119,13 @@ export function CommandMenu() {
   );
 }
 
-const typeOf = (hit: RecordHit) => linkableTypeOf(hit.type) as EntityType;
+const typeOf = (hit: RecordHit) => searchTypeOf(hit.type) as EntityType;
 
 function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: CommandRun) => void }) {
   const commands = useCommands();
   const [search, setSearch] = useState("");
   const { group: only, term: typed } = readPrefix(search);
-  const found = useRecordSearch({ q: only ? "" : search, types: linkableTypes, needsTerm: true });
+  const found = useRecordSearch({ q: only ? "" : search, types: searchTypes, needsTerm: true });
   const searching = !only && typed !== "";
   const hits = searching ? (found.data ?? []) : [];
   const failure = searching ? loadFailure(found) : null;

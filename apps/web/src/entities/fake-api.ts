@@ -108,6 +108,7 @@ import {
   datedPath,
   resolveEntityType,
   endBeforeStartErrors,
+  searchTypes,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
@@ -833,7 +834,7 @@ function search(world: RecordsAndLists, params: URLSearchParams): Response {
   const { records } = world;
   const term = (params.get("q") ?? "").trim().toLowerCase();
   const named = (params.get("types") ?? "").split(",").filter((slug) => slug !== "");
-  const types = entityTypes.filter((type) => type.capabilities.linkable && (named.length === 0 || named.includes(type.slug)));
+  const types = searchTypes.filter((type) => (named.length === 0 ? type.capabilities.linkable : named.includes(type.slug)));
   const hits = types.flatMap((type) =>
     (records[type.slug] ?? []).flatMap((record) => {
       const title = titleIn(world, type, record).toLowerCase();

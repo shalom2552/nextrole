@@ -1,4 +1,4 @@
-import { contactType, copy, dayOf, emptyEntityValues, noteType, settingDefinitions } from "@nextrole/shared";
+import { blockType, blockValues, contactType, copy, dayOf, emptyEntityValues, formatClockRange, formatDay, noteType, settingDefinitions, zonedWall } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { acme, backend, openAddress, resetPage, setupApplications } from "../entities/entity-pages-fixtures";
@@ -10,6 +10,8 @@ const mara = testRecord(6, { ...emptyEntityValues(contactType), name: "Mara Acos
 const tracking = testRecord(7, { ...emptyEntityValues(noteType), title: "Tracking pace" });
 const ana = testRecord(8, { ...emptyEntityValues(contactType), name: "Ana Trout" });
 const applied = testRecord(9, { ...emptyEntityValues(noteType), title: "Applied Labs" });
+const morning = { start: "2026-12-07T09:00:00.000Z", end: "2026-12-07T10:30:00.000Z" };
+const deepFocus = testRecord(10, { ...emptyEntityValues(blockType), name: "Deep focus", ...blockValues(morning) });
 const zeds = Array.from({ length: 25 }, (_, n) => testRecord(100 + n, { ...emptyEntityValues(contactType), name: `Zed ${String(n + 1).padStart(2, "0")}` }));
 
 const words = copy.app.commands;
@@ -22,7 +24,7 @@ let writes: string[];
 let failSearch: boolean;
 
 beforeEach(() => {
-  setupApplications([backend], { records: { contacts: [structuredClone(lena), structuredClone(mara), structuredClone(ana), ...structuredClone(zeds)], notes: [structuredClone(tracking), structuredClone(applied)], interactions: [] } });
+  setupApplications([backend], { records: { contacts: [structuredClone(lena), structuredClone(mara), structuredClone(ana), ...structuredClone(zeds)], notes: [structuredClone(tracking), structuredClone(applied)], interactions: [], blocks: [structuredClone(deepFocus)] } });
   settings = { ...Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])), theme: "dark" };
   sent = [];
   writes = [];
@@ -365,7 +367,21 @@ test("an Interaction is never found", async () => {
 
   await waitFor(() => expect(groupRows(dialog, records)).toHaveLength(4));
   const asked = sent.filter((url) => url.startsWith("/api/search?")).map((url) => new URLSearchParams(url.slice("/api/search?".length)).get("types"));
-  expect(asked).toEqual(["organizations,contacts,applications,notes"]);
+  expect(asked).toEqual(["organizations,contacts,applications,notes,blocks"]);
+});
+
+test("a Block is found by name, reads its day and time, and picking it opens the Calendar on its day with the Block chosen", async () => {
+  await openContacts();
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const day = zonedWall(morning.start, zone).day;
+  const when = copy.calendar.dayAt(formatDay(day, { weekday: "short", month: "short", day: "numeric" }), formatClockRange(morning.start, morning.end, zone));
+
+  const { dialog, search } = await typeInMenu("deep");
+
+  await waitFor(() => expect(rowNames(groupRows(dialog, records))).toEqual(["Deep focus"]));
+  expect(groupRows(dialog, records)[0]?.textContent).toContain(`${blockType.labels.title.one}${copy.common.separator}${when}`);
+  press("Enter", {}, search);
+  await waitFor(() => expect(`${path()}${window.location.search}`).toBe(`/calendar?day=${day}&block=${deepFocus.id}`));
 });
 
 test("New Contact “hal” opens a New Contact page with hal as its name", async () => {

@@ -33,6 +33,12 @@ export function linkableTypeOf(slug: unknown): EntityType | undefined {
   return linkableTypes.find((type) => type.slug === slug);
 }
 
+export const searchTypes: readonly EntityType[] = [...linkableTypes, blockType];
+
+export function searchTypeOf(slug: unknown): EntityType | undefined {
+  return searchTypes.find((type) => type.slug === slug);
+}
+
 export function customizableTypeOf(slug: unknown): (typeof shownTypes)[number] | undefined {
   return shownTypes.find((type) => type.slug === slug);
 }

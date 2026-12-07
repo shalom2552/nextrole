@@ -1,9 +1,9 @@
-import { copy, type EntityRecord } from "@nextrole/shared";
+import { blockValues, copy, type EntityRecord } from "@nextrole/shared";
 import { nameMatchExamples } from "@nextrole/shared/name-match-fixtures";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { contacts, customFieldDefinitions, organizations } from "../db/schema.js";
+import { blocks, contacts, customFieldDefinitions, organizations } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
 let haifa: string;
@@ -22,6 +22,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await withoutJournal(testApp.database.db, async (tx) => {
+    await tx.delete(blocks);
     await tx.delete(contacts);
     await tx.delete(organizations);
     await tx.delete(customFieldDefinitions);
@@ -239,4 +240,28 @@ test("a NUL in the term is searched without it", async () => {
   await create("organizations", { name: "Acme" });
 
   expect(titles(await search("?q=ac%00me"))).toEqual(["organizations:Acme"]);
+});
+
+const morning = blockValues({ start: "2026-12-07T09:00:00.000Z", end: "2026-12-07T10:30:00.000Z" });
+
+test("a Block is found only when Blocks are named, and a deleted one is not", async () => {
+  const block = await create("blocks", { name: "Deep work", ...morning });
+  await create("organizations", { name: "Deep Labs" });
+
+  expect(titles(await search("?q=deep"))).toEqual(["organizations:Deep Labs"]);
+  expect(titles(await search("?q=deep&types=organizations,contacts,applications,notes"))).toEqual(["organizations:Deep Labs"]);
+  expect(titles(await search("?q=deep&types=organizations,blocks"))).toEqual(["organizations:Deep Labs", "blocks:Deep work"]);
+
+  expect((await testApp.app.inject({ method: "DELETE", url: `/api/entities/blocks/${block.id}` })).statusCode).toBe(200);
+  expect(await search("?q=deep&types=blocks")).toEqual([]);
+});
+
+test("a search with Blocks runs as many statements for many Blocks as for one", async () => {
+  await create("blocks", { name: "Focus 0", ...morning });
+  const read = () => request("GET", "/api/search?q=focus&types=organizations,blocks&limit=50");
+  const few = await countStatements(read);
+
+  for (let n = 1; n <= 30; n++) await create("blocks", { name: `Focus ${n}`, ...morning });
+  expect(await search("?q=focus&types=blocks&limit=50")).toHaveLength(31);
+  expect(await countStatements(read)).toBe(few);
 });

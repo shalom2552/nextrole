@@ -15,6 +15,7 @@ export const calendar = {
   moreShort: (hidden: number) => `+${hidden}`,
   allDay: "all day",
   allDayOf: (day: string) => `${day}, all day`,
+  dayAt: (day: string, time: string) => `${day}, ${time}`,
   todayName: (day: string) => `${common.when.today}, ${day}`,
   weekOf: (day: string) => `Week of ${day}`,
   itemName: (title: string, kind: string, when: string) => `${title}, ${kind}, ${when}`,
