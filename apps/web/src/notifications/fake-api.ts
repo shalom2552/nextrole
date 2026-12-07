@@ -9,7 +9,7 @@ export const noNotifications: NotificationList = { notifications: [], total: 0, 
 
 const noRows = { rows: [], total: 0 };
 
-export const noWaiting: WaitingRows = { states: { followUpDue: noRows, waitingOnMe: noRows, quiet: noRows }, next: null };
+export const noWaiting: WaitingRows = { states: { followUpDue: noRows, quiet: noRows }, next: null };
 
 const noStageCounts: StageCounts = { counts: {}, next: null };
 

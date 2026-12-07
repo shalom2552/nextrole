@@ -77,12 +77,11 @@ async function waiting(): Promise<WaitingRows> {
 
 const none = { rows: [], total: 0 };
 
-test("answers the Follow-Ups due, the threads waiting on me and the quiet ones, each row with its record, name, time and second line", async () => {
+test("answers the Follow-Ups due and the quiet ones, and nothing for who wrote last, each row with its record, name, time and second line", async () => {
   const due = await contact("Dana Due", followUp(iso(22), "Ask about the offer"));
   await contact("Lars Later", followUp(iso(28)));
   await contact("Nina Nothing");
-  const mia = await contact("Mia Owed");
-  const owed = await log("incoming", iso(21), { contacts: [mia] });
+  await log("incoming", iso(21), { contacts: [await contact("Mia Owed")] });
   const quinn = await contact("Quinn Quiet");
   const quiet = await log("outgoing", iso(10), { contacts: [quinn] });
   await application("Wishlist Inc");
@@ -101,7 +100,6 @@ test("answers the Follow-Ups due, the threads waiting on me and the quiet ones, 
       ],
       total: 1,
     },
-    waitingOnMe: { rows: [{ record: { type: "contacts", id: mia }, records: [{ type: "contacts", id: mia }], name: "Mia Owed", at: iso(21), detail: owed.values.title, followUp: null }], total: 1 },
     quiet: { rows: [{ record: { type: "contacts", id: quinn }, records: [{ type: "contacts", id: quinn }], name: "Quinn Quiet", at: iso(10), detail: quiet.values.title, followUp: null }], total: 1 },
   });
 });
@@ -111,15 +109,15 @@ test("a closed Application is never listed, whatever its Follow-Up and messages 
   await log("incoming", iso(22), { applications: [rejected.id] });
   await moveTo(rejected.id, "Rejected", iso(21));
 
-  expect(await waiting()).toEqual({ states: { followUpDue: none, waitingOnMe: none, quiet: none }, next: null });
+  expect(await waiting()).toEqual({ states: { followUpDue: none, quiet: none }, next: null });
 });
 
 test("a Contact and their Application on one message are one row that opens the Application, holds both, and counts once", async () => {
   const mia = await contact("Mia Schröder");
   const halcyon = await application("Halcyon");
-  const message = await log("incoming", iso(21), { contacts: [mia], applications: [halcyon.id] });
+  const message = await log("outgoing", iso(10), { contacts: [mia], applications: [halcyon.id] });
 
-  expect((await waiting()).states.waitingOnMe).toEqual({
+  expect((await waiting()).states.quiet).toEqual({
     rows: [
       {
         record: { type: "applications", id: halcyon.id },
@@ -128,7 +126,7 @@ test("a Contact and their Application on one message are one row that opens the 
           { type: "contacts", id: mia },
         ],
         name: "Halcyon",
-        at: iso(21),
+        at: iso(10),
         detail: message.values.title,
         followUp: null,
       },
@@ -140,12 +138,12 @@ test("a Contact and their Application on one message are one row that opens the 
 test("when a Contact and their Application on one message are in different states, each shows in its own list", async () => {
   const mia = await contact("Mia Schröder");
   const halcyon = await application("Halcyon");
-  const message = await log("incoming", iso(21), { contacts: [mia], applications: [halcyon.id] });
+  const message = await log("outgoing", iso(10), { contacts: [mia], applications: [halcyon.id] });
   await patch(halcyon.id, followUp(iso(22)));
 
   const { states } = await waiting();
-  expect(states.waitingOnMe).toEqual({
-    rows: [{ record: { type: "contacts", id: mia }, records: [{ type: "contacts", id: mia }], name: "Mia Schröder", at: iso(21), detail: message.values.title, followUp: null }],
+  expect(states.quiet).toEqual({
+    rows: [{ record: { type: "contacts", id: mia }, records: [{ type: "contacts", id: mia }], name: "Mia Schröder", at: iso(10), detail: message.values.title, followUp: null }],
     total: 1,
   });
   expect(states.followUpDue).toEqual({
@@ -161,7 +159,6 @@ test("when a Contact and their Application on one message are in different state
     ],
     total: 1,
   });
-  expect(states.quiet).toEqual(none);
 });
 
 test("a Contact and their Application on one message with equal due Follow-Ups are one row holding both; a different note or message keeps them apart", async () => {
@@ -198,19 +195,13 @@ test("a Quiet thread counts from its last touch: a Stage move has no second line
   ]);
 });
 
-test("each list comes oldest first, ties by name: most overdue Follow-Up, oldest reply, longest quiet", async () => {
+test("each list comes oldest first, ties by name: most overdue Follow-Up, longest quiet", async () => {
   for (const [name, day] of [
     ["Cleo", 21],
     ["Bea", 20],
     ["Abe", 21],
   ] as const)
     await contact(`${name} Due`, followUp(iso(day)));
-  for (const [name, day] of [
-    ["Cleo", 21],
-    ["Bea", 19],
-    ["Abe", 21],
-  ] as const)
-    await log("incoming", iso(day), { contacts: [await contact(`${name} Owed`)] });
   for (const [name, day] of [
     ["Cleo", 5],
     ["Bea", 3],
@@ -221,7 +212,6 @@ test("each list comes oldest first, ties by name: most overdue Follow-Up, oldest
   const names = (cut: WaitingCut) => cut.rows.map((row) => row.name);
   const { states } = await waiting();
   expect(names(states.followUpDue)).toEqual(["Bea Due", "Abe Due", "Cleo Due"]);
-  expect(names(states.waitingOnMe)).toEqual(["Bea Owed", "Abe Owed", "Cleo Owed"]);
   expect(names(states.quiet)).toEqual(["Bea Quiet", "Abe Quiet", "Cleo Quiet"]);
 });
 
@@ -256,12 +246,10 @@ test("next is when the answer changes, as the bell's", async () => {
 
 test("a dismissed reminder and a switched-off reminder kind are still listed", async () => {
   await contact("Dana Due", followUp(iso(22)));
-  const mia = await contact("Mia Owed");
-  await log("incoming", iso(21), { contacts: [mia] });
   const quinn = await contact("Quinn Quiet");
   await log("outgoing", iso(10), { contacts: [quinn] });
   const before = await waiting();
-  expect(Object.values(before.states).map((cut) => cut.total)).toEqual([1, 1, 1]);
+  expect(Object.values(before.states).map((cut) => cut.total)).toEqual([1, 1]);
 
   const bell: NotificationList = (await request("GET", "/api/notifications?timeZone=UTC")).json();
   const items = bell.notifications.map(({ key, cause }) => ({ key, cause }));
@@ -282,7 +270,7 @@ test("takes the same statements for a handful of records as for two hundred", as
   const read = () => request("GET", "/api/waiting");
   const halcyon = await application("Halcyon");
   await moveTo(halcyon.id, "Applied", iso(10));
-  await log("incoming", iso(21), { contacts: [await contact("Mia Owed")], applications: [halcyon.id] });
+  await log("outgoing", iso(12), { contacts: [await contact("Quinn Quiet")], applications: [halcyon.id] });
   const few = await countStatements(read);
 
   for (let n = 1; n <= 60; n++) await add(n);

@@ -166,12 +166,13 @@ test("Waiting and stage counts leave out archived Applications and Contacts", as
 
 test("an archived Interaction still counts in its Contact's thread, Last Contact and timeline", async () => {
   const mia = await contact("Mia Owed");
-  const message = await create("interactions", { kind: "message", direction: "incoming", occurredAt: iso(21), contacts: [mia.id] });
+  const halcyon = await application("Halcyon");
+  const message = await create("interactions", { kind: "message", direction: "outgoing", occurredAt: iso(10), contacts: [mia.id], applications: [halcyon.id] });
 
   await answer("POST", `/api/entities/interactions/${message.id}/archive`);
 
-  expect((await answer<WaitingRows>("GET", "/api/waiting")).states.waitingOnMe.total).toBe(1);
-  expect((await answer<EntityRecord>("GET", `/api/entities/contacts/${mia.id}`)).values.lastContact).toBe(iso(21));
+  expect((await answer<WaitingRows>("GET", "/api/waiting")).states.quiet.total).toBe(1);
+  expect((await answer<EntityRecord>("GET", `/api/entities/contacts/${mia.id}`)).values.lastContact).toBe(iso(10));
   expect((await answer<EntityRecord[]>("GET", `/api/entities/contacts/${mia.id}/interactions`)).map((record) => record.id)).toEqual([message.id]);
 });
 

@@ -11,9 +11,10 @@ import { answerEmpty } from "../notifications/fake-api";
 import { testId } from "../option-lists/fake-api";
 import { UndoProvider } from "../undo/undo";
 import { dashboardPath, useDashboard, useOptionsSave } from "./api";
+import { withKnownWidgets } from "./kinds";
 import { defaultRead, type FakeDashboardApi, fakeDashboardApi } from "./fake-api";
 
-const first: Widget = { id: testId(1), kind: "waitingOnMe", width: 1, home: "main", stack: 0, options: {} };
+const first: Widget = { id: testId(1), kind: "followUpsDue", width: 1, home: "main", stack: 0, options: {} };
 const second: Widget = { id: testId(2), kind: "quiet", width: 2, home: "main", stack: 0, options: { show: 10 } };
 const saved: Dashboard = { ...defaultDashboard, widgets: [first, second] };
 
@@ -40,7 +41,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 async function renderDashboard(id = second.id) {
-  const hook = renderHook(() => ({ dashboard: useDashboard(), save: useOptionsSave(id) }), { wrapper });
+  const hook = renderHook(() => ({ dashboard: useDashboard(withKnownWidgets), save: useOptionsSave(id) }), { wrapper });
   await waitFor(() => expect(hook.result.current.dashboard.data).toBeDefined());
   return hook;
 }

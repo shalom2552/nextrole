@@ -228,10 +228,6 @@ describe("the cause of a Waiting state", () => {
     expect(causeOf({ followUp: { at: "2026-11-20T00:00:00.000Z" }, last: replied("2026-11-21T09:00:00.000Z") })).toEqual({ at: "2026-11-20T00:00:00.000Z", interaction: null });
   });
 
-  test("of Waiting on Me is the incoming Interaction", () => {
-    expect(causeOf({ last: replied("2026-11-21T09:00:00.000Z") })).toEqual({ at: "2026-11-21T09:00:00.000Z", interaction: said("incoming", "").id });
-  });
-
   test("of Quiet is the last touch, an outgoing Interaction or a move out of an open Stage", () => {
     expect(causeOf({ last: sent("2026-11-01T09:00:00.000Z") })).toEqual({ at: "2026-11-01T09:00:00.000Z", interaction: said("outgoing", "").id });
     expect(causeOf({ stage: appliedOn("2026-11-10T09:00:00.000Z"), last: sent("2026-11-01T09:00:00.000Z") })).toEqual({ at: "2026-11-10T09:00:00.000Z", interaction: null });
@@ -239,6 +235,7 @@ describe("the cause of a Waiting state", () => {
 
   test("is none for the states nobody is told about", () => {
     expect(causeOf({ last: sent("2026-11-20T09:00:00.000Z") })).toBeNull();
+    expect(causeOf({ last: replied("2026-11-21T09:00:00.000Z") })).toBeNull();
     expect(causeOf({ stage: inWishlist })).toBeNull();
     expect(causeOf({})).toBeNull();
     expect(causeOf({ followUp: { at: "2026-11-26T00:00:00.000Z" } })).toBeNull();

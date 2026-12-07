@@ -7,6 +7,7 @@ import {
   copy,
   type DataSummary,
   dataPath,
+  defaultDashboard,
   deleteRecordsPath,
   type EntityRecord,
   entityTypes,
@@ -158,12 +159,15 @@ test("an import of an export naming things since removed loads, and the pages dr
   const app = await seeded();
   const file = await exported(app);
   const settingsRows = file.tables.settings?.map((row) => ({ ...row, notify_reply: false }));
+  const waitingOnMe = { id: crypto.randomUUID(), kind: "waitingOnMe", options: { show: 5 }, width: 1, home: "main", stack: 0 };
+  const layout = { ...defaultDashboard, widgets: [...defaultDashboard.widgets, waitingOnMe] };
 
-  const response = await importInto(app, { ...file, tables: { ...file.tables, settings: settingsRows } });
+  const response = await importInto(app, { ...file, tables: { ...file.tables, settings: settingsRows, dashboard: [{ id: crypto.randomUUID(), layout }] } });
 
   expect(response.statusCode, response.body).toBe(200);
   await pagesAnswer(app);
   expect(await answer(app, "GET", "/api/settings")).not.toHaveProperty("notifyReply");
+  expect(await answer(app, "GET", "/api/dashboard")).toEqual(layout);
 });
 
 test("the export names the file and holds readable records with text values, archived ones too", async () => {

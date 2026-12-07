@@ -11,8 +11,8 @@ const putDashboard = (queryClient: QueryClient, dashboard: Dashboard) => queryCl
 
 export const placedOn = (queryClient: QueryClient, id: string): boolean => queryClient.getQueryData<Dashboard>(dashboardKey)?.widgets.some((widget) => widget.id === id) ?? false;
 
-export function useDashboard() {
-  return useQuery({ queryKey: dashboardKey, queryFn: () => apiRequest<Dashboard>(dashboardPath) });
+export function useDashboard(select: (dashboard: Dashboard) => Dashboard) {
+  return useQuery({ queryKey: dashboardKey, queryFn: () => apiRequest<Dashboard>(dashboardPath), select });
 }
 
 export function useOptionsSave(id: string) {

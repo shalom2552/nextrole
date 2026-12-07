@@ -64,8 +64,8 @@ function withoutLeaving(data: WaitingRows, keys: ReadonlySet<string>): WaitingRo
     const left = rows.filter((row) => !keys.has(leavingKey(state, row)));
     return { rows: left, total: total - (rows.length - left.length) };
   };
-  const { followUpDue, waitingOnMe, quiet } = data.states;
-  return { ...data, states: { followUpDue: kept("followUpDue", followUpDue), waitingOnMe: kept("waitingOnMe", waitingOnMe), quiet: kept("quiet", quiet) } };
+  const { followUpDue, quiet } = data.states;
+  return { ...data, states: { followUpDue: kept("followUpDue", followUpDue), quiet: kept("quiet", quiet) } };
 }
 
 export function useWaitingRows() {

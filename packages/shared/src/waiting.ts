@@ -70,7 +70,7 @@ export interface WaitingCause {
 
 export function waitingCause(facts: WaitingFacts, state: WaitingState | null): WaitingCause | null {
   if (state === "followUpDue" && facts.followUp) return { at: facts.followUp.at, interaction: null };
-  if (state !== "waitingOnMe" && state !== "quiet") return null;
+  if (state !== "quiet") return null;
   const { touch } = touchOf(facts);
   return touch && { at: new Date(touch.at).toISOString(), interaction: touch.interaction };
 }

@@ -40,7 +40,7 @@ function useDue() {
   const waiting = waitingRead.data;
   const reminders = remindersRead.data;
   if (!waiting || !reminders) return failed(waitingRead, remindersRead);
-  return { due: dueCount(reminders, today, waiting.states.followUpDue.total), waiting: waiting.states.waitingOnMe.total, quiet: waiting.states.quiet.total };
+  return { due: dueCount(reminders, today, waiting.states.followUpDue.total), quiet: waiting.states.quiet.total };
 }
 
 function Greeting() {
@@ -48,12 +48,11 @@ function Greeting() {
   const now = useMinuteClock();
   const name = firstName(useProfile().data?.fullName);
   const counts = useDue();
-  const summary = counts && [counts.due !== "0" && words.due(counts.due), counts.waiting > 0 && words.waiting(counts.waiting)].filter((part) => part !== false);
   return (
     <div className="flex min-w-0 flex-col gap-label">
       <p className="text-body text-muted-foreground">{formatLocal(localDate(today), { weekday: "long", month: "long", day: "numeric" })}</p>
       <h2 className="truncate text-record-title">{words.greeting(greetingPart(now.getHours()), name)}</h2>
-      {counts !== null && <p className="min-h-lh text-body">{summary && (summary.length > 0 ? summary.join(" · ") : words.nothingDue)}</p>}
+      {counts !== null && <p className="min-h-lh text-body">{counts && (counts.due === "0" ? words.nothingDue : words.due(counts.due))}</p>}
     </div>
   );
 }
@@ -83,7 +82,6 @@ function Numbers() {
   const active = stageCounts && stages ? activeCount(stages, stageCounts.counts) : failed(stageRead, stagesRead);
   const tiles = [
     { key: "due", label: words.numbers.due, value: counts === null ? null : counts?.due },
-    { key: "waiting", label: words.numbers.waitingOnMe, value: counts === null ? null : counts?.waiting },
     { key: "active", label: words.numbers.active, value: active },
     { key: "quiet", label: words.numbers.quiet, value: counts === null ? null : counts?.quiet },
   ];

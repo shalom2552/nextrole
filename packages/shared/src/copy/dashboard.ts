@@ -16,8 +16,6 @@ const pushTooltip = "Push to a Later Day";
 
 const quietThreads = `${quiet.title} ${thread.title.many}`;
 
-const waitingThreads = `${thread.title.many} ${terms.waitingOnMe.title}`;
-
 const stickyNote = "Sticky Note";
 
 const show = "Show";
@@ -83,16 +81,6 @@ export const dashboard = {
         submit: `Push ${reminder.title.one}`,
         done: (title: string, when: string) => `${reminder.title.one} ${quote(title)} pushed to ${when}`,
       },
-    },
-    waitingOnMe: {
-      title: terms.waitingOnMe.title,
-      description: `${capitalized(thread.sentence.many)} where they wrote last, oldest reply first.`,
-      shown: (n: number) => count(n, thread.title),
-      since: since(terms.waiting.sentence),
-      empty: { title: `No ${waitingThreads}`, description: `${capitalized(thread.sentence.many)} waiting on your reply show here.` },
-      loadError: common.loadError(waitingThreads),
-      log: { tooltip: "Log Reply", label: (name: string) => `Log Reply to ${name}` },
-      later,
     },
     quiet: {
       title: quietThreads,
@@ -189,9 +177,8 @@ export const dashboard = {
     greeting: (part: string, name: string | undefined) => (name ? `Good ${part}, ${name}` : `Good ${part}`),
     due: (n: string) => `${n} due`,
     noCount: "–",
-    waiting: (n: number) => `${n} waiting on you`,
     nothingDue: "Nothing due",
-    numbers: { due: "Due", waitingOnMe: terms.waitingOnMe.title, active: `Active ${application.title.many}`, quiet: quietThreads },
+    numbers: { due: "Due", active: `Active ${application.title.many}`, quiet: quietThreads },
   },
 
   empty: { title: `No ${widget.title.many}`, description: `${capitalized(widget.sentence.many)} you add show here.` },

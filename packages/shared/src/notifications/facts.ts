@@ -5,7 +5,7 @@ import { type WaitingCause, type WaitingFacts, waitingCause, waitingNext, waitin
 
 export type WaitingSubjectType = "contacts" | "applications";
 
-export type NoticeState = Extract<WaitingState, "followUpDue" | "waitingOnMe" | "quiet">;
+export type NoticeState = Extract<WaitingState, "followUpDue" | "quiet">;
 
 export interface WaitingInput {
   type: WaitingSubjectType;

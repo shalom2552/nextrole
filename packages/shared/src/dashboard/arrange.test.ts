@@ -19,7 +19,7 @@ const at = (layout: DrawnLayout) => desk(layout).main.cards.map(({ widget, width
 
 describe("phone order", () => {
   test("the default reads main in its saved order, then the right side", () => {
-    expect(names(phoneOrder(defaultDashboard))).toEqual(["reminders", "followUpsDue", "pipeline", "waitingOnMe", "recentInteractions", "quiet"]);
+    expect(names(phoneOrder(defaultDashboard))).toEqual(["reminders", "followUpsDue", "pipeline", "recentInteractions", "quiet"]);
   });
 
   test("a both-sides Stacks layout reads the left side, each stack top to bottom, then the right side", () => {
@@ -199,7 +199,7 @@ describe("adding, removing and resizing", () => {
   });
 
   test("remove takes the card out, a missing one changes nothing", () => {
-    expect(homeOf(removeCard(defaultDashboard, idOf("nope")), "main")).toHaveLength(5);
+    expect(homeOf(removeCard(defaultDashboard, idOf("nope")), "main")).toHaveLength(4);
     expect(removeCard(defaultDashboard, idOf("nope"))).toBe(defaultDashboard);
     expect(names(removeCard(defaultDashboard, defaultDashboard.widgets[0]?.id ?? "").widgets)).not.toContain("reminders");
   });
@@ -219,8 +219,7 @@ describe("layout changes", () => {
       ["reminders", 0],
       ["followUpsDue", 1],
       ["pipeline", 0],
-      ["waitingOnMe", 0],
-      ["recentInteractions", 1],
+      ["recentInteractions", 0],
       ["quiet", 0],
     ]);
     expect(sameDashboard(setLayout(stacks, { heights: "even" }), defaultDashboard)).toBe(true);

@@ -26,14 +26,14 @@ import type { CardEdit } from "./board/WidgetCard";
 import type { Carry, Landing } from "./drag/use-board-drag";
 import { EditPanel, type LayoutChange } from "./edit/EditPanel";
 import { editRequest, takeArrival } from "./edit-mode";
-import { shownWidgets, widgetKinds } from "./kinds";
+import { shownWidgets, widgetKinds, withKnownWidgets } from "./kinds";
 import { useDashboardDraft } from "./use-dashboard-draft";
 import { WidgetGallery, type WidgetDraft } from "./WidgetGallery";
 
 const words = copy.dashboard;
 
 export function DashboardPage() {
-  const query = useDashboard();
+  const query = useDashboard(withKnownWidgets);
   const draft = useDashboardDraft(query.data);
   const editing = draft.draft !== null;
   const toggleId = useId();

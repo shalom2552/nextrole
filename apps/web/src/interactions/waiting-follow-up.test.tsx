@@ -31,7 +31,7 @@ const single = (n: number, name: string): WaitingRow => ({
 });
 const alone = single(3, "Noa Cohen");
 const empty = { rows: [], total: 0 };
-const answer: WaitingRows = { states: { followUpDue: empty, waitingOnMe: empty, quiet: { rows: [merged, alone], total: 12 } }, next: null };
+const answer: WaitingRows = { states: { followUpDue: empty, quiet: { rows: [merged, alone], total: 12 } }, next: null };
 
 test("a merged row's Follow-Up is set on every member in one write, and the row leaves the cache whole with the total one less", async () => {
   const sent: unknown[] = [];
