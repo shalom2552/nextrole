@@ -8,7 +8,7 @@ import { useMinuteClock } from "../hooks/use-minute-clock";
 import { usePaletteHex } from "../option-lists/colors";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { useGridDrag } from "./grid-drag";
-import { clickSpan, minutesAt, packAllDay, type Placed, placeTimed, spanTimes } from "./layout";
+import { clickSpan, minutesAt, openingScroll, packAllDay, type Placed, placeTimed, spanTimes } from "./layout";
 
 export interface CalendarProps {
   days: readonly string[];
@@ -191,16 +191,23 @@ const WeekGrid = memo(function WeekGrid({ days, today, from, snap, busy, timed, 
   const dragParts = useMemo(() => ({ grid, scroller, ghost, said }), []);
   useGridDrag(dragParts, { days, snap, timeZone: parts.timeZone, timed, drafted, held, onDraft, onPlace, onLift, onHeld });
   const top = useRef(from);
+  const opening = useRef(true);
   useLayoutEffect(() => {
     const box = scroller.current;
     const body = grid.current;
     if (!box || !body) return;
     let height = body.offsetHeight;
+    let set = -1;
     const keep = () => {
-      box.scrollTop = (top.current / minutesInDay) * height;
+      const label = body.querySelector("[data-slot=calendar-hour]");
+      const above = label ? height / 24 - (label.getBoundingClientRect().top - body.getBoundingClientRect().top) : 0;
+      set = opening.current ? openingScroll(top.current, height, above) : Math.floor((top.current / minutesInDay) * height);
+      box.scrollTop = set;
     };
     const note = () => {
-      if (height > 0) top.current = (box.scrollTop / height) * minutesInDay;
+      if (height <= 0 || Math.abs(box.scrollTop - set) < 1) return;
+      opening.current = false;
+      top.current = (box.scrollTop / height) * minutesInDay;
     };
     keep();
     const observer = new ResizeObserver(([entry]) => {

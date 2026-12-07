@@ -91,6 +91,8 @@ export const snapTo = (minutes: number, step: number) => Math.round(minutes / st
 
 export const minutesAt = (y: number, hour: number) => (hour > 0 ? clamp((y * 60) / hour, 0, minutesInDay) : 0);
 
+export const openingScroll = (from: number, height: number, above: number) => Math.max(0, Math.floor((from / minutesInDay) * height - above));
+
 export const dayAt = (x: number, width: number, count: number) => (width > 0 ? clamp(Math.floor((x * count) / width), 0, count - 1) : 0);
 
 export function clickSpan(day: string, minutes: number, step: number): Span {

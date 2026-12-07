@@ -1,6 +1,6 @@
 import { type DatedItem, daysAfter } from "@nextrole/shared";
 import { expect, test } from "vitest";
-import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, nextHourSpan, packAllDay, type Placed, placeTimed, rangeSpan, resizeTimes, snapTo, spanOf, spanTimes } from "./layout";
+import { clickSpan, dayAt, openingScroll, grabOf, minutesAt, moveTimes, nextHourSpan, packAllDay, type Placed, placeTimed, rangeSpan, resizeTimes, snapTo, spanOf, spanTimes } from "./layout";
 
 const shortest = 30;
 
@@ -407,4 +407,11 @@ test("a resized Block keeps its start and gets an end on the piece's day, always
   expect(resizeTimes(night, { day: "2026-12-08", top: 0, bottom: 60 }, 95, 15, "UTC").times).toEqual({ start: night.start, end: "2026-12-08T01:30:00.000Z" });
   const gap = { start: "2026-03-08T06:30:00.000Z", end: "2026-03-08T06:45:00.000Z" };
   expect(resizeTimes(gap, { day: "2026-03-08", top: 90, bottom: 105 }, 150, 15, "America/New_York").times.end).toBe("2026-03-08T07:30:00.000Z");
+});
+
+test("the grid opens half an hour label above Day Starts in whole pixels, so the label shows whole, and never above midnight", () => {
+  expect(openingScroll(480, 960, 8.02)).toBe(311);
+  expect(openingScroll(480, 1152, 9)).toBe(375);
+  expect(openingScroll(0, 960, 8)).toBe(0);
+  expect(openingScroll(5, 960, 8)).toBe(0);
 });
