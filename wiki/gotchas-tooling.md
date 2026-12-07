@@ -21,6 +21,7 @@ Traps in Docker, compose, Vite, TypeScript config, the service worker, Tailscale
 - The `@/` alias is in `apps/web/tsconfig.json` (the shadcn CLI reads it) and `tsconfig.app.json` (`tsc`, Vite): change both together.
 - A tsconfig `paths` entry for an installed package fails in the dev server: use `resolve.alias` in `apps/web/vite.config.ts`.
 - The dev proxy stays in object form (`apiProxy`, `apps/web/vite.config.ts`): Vite's string shorthand rewrites `Host`, and the api's Origin check needs the browser's.
+- The production build writes `280ms` as `.28s`: read a duration token with `durationOf` (`settings/motion.ts`), or slides run in a fraction of a millisecond.
 - A package installed while `web-dev` runs leaves Vite's prebundled deps stale (blank page, 504 "Outdated Optimize Dep"): `docker compose restart web-dev`.
 - Vite's watcher in `web-dev` misses some edits made by `sed -i` or a script, and then serves the old module (`index.css` too): `touch` the file (as of 2026-12-05).
 - A new `@tiptap/*` package must pin `@tiptap/core`'s exact version, or it nests a second core.

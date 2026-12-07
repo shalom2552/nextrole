@@ -18,11 +18,17 @@ export const motionIsReduced = () => document.documentElement.dataset.motion ===
 
 export const canMove = (element: Element) => typeof element.animate === "function" && !motionIsReduced();
 
+export function durationOf(root: CSSStyleDeclaration, name: string) {
+  const value = root.getPropertyValue(name).trim();
+  const amount = Number.parseFloat(value) || 0;
+  return value.endsWith("ms") || !value.endsWith("s") ? amount : amount * 1000;
+}
+
 export function timing() {
   const root = getComputedStyle(document.documentElement);
   return {
-    fade: Number.parseFloat(root.getPropertyValue("--duration-quick")) || 0,
-    collapse: Number.parseFloat(root.getPropertyValue("--duration-surface")) || 0,
+    fade: durationOf(root, "--duration-quick"),
+    collapse: durationOf(root, "--duration-surface"),
     easing: root.getPropertyValue("--ease-out").trim() || "ease-out",
   };
 }

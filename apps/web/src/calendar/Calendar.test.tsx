@@ -66,7 +66,7 @@ test("choosing a Block or moving one draws again only the day columns that chang
 test("the now line sits in today's column only", () => {
   const shown = render(<Calendar {...props({ today: "2026-12-09" })} />, { wrapper: WithQueries });
   const line = shown.container.querySelector<HTMLElement>("[data-slot=calendar-now]");
-  expect(line?.style.gridColumn).toBe("4 / span 1");
+  expect(line?.style.gridColumn).toBe("3 / span 1");
 });
 
 test("hours before day start and after day end are marked quiet, in the grid and on their labels", () => {
@@ -96,4 +96,59 @@ test("the grid opens with Day Starts at the top and keeps where it was scrolled 
   fireEvent.scroll(scroller);
   shown.rerender(<Calendar {...props({ hours: { from: 480, to: 1320 } })} />);
   expect(scroller.scrollTop).toBe(600);
+});
+
+const weekAfter = days.map((day) => daysAfter(day, 7));
+const weekBefore = days.map((day) => daysAfter(day, -7));
+const following = block("Following", "2026-12-15T09:00:00.000Z", "2026-12-15T10:00:00.000Z");
+const besides = { previous: { days: weekBefore, items: [], busy: true }, next: { days: weekAfter, items: [following], busy: false } };
+
+test("the weeks before and after are drawn beside the week with their own items, inert and hidden from screen readers", () => {
+  const shown = render(<Calendar {...props({ ...besides, today: "2026-12-15" })} />, { wrapper: WithQueries });
+
+  const panes = [...shown.container.querySelectorAll<HTMLElement>("[data-step]")];
+  expect(panes.filter((pane) => pane.dataset.step !== "0").every((pane) => pane.hasAttribute("inert") && pane.getAttribute("aria-hidden") === "true")).toBe(true);
+  expect(panes.filter((pane) => pane.dataset.step === "0").some((pane) => pane.hasAttribute("inert"))).toBe(false);
+  expect(shown.getAllByRole("group").map((group) => group.getAttribute("aria-label"))).not.toContain("Tuesday, December 15");
+  expect(shown.queryByRole("button", { name: "Following" })).toBeNull();
+  expect(shown.getByRole("button", { name: "Following", hidden: true }).closest("[inert]")).not.toBeNull();
+  expect(shown.container.querySelector("[data-slot=calendar-now]")?.closest("[inert]")).not.toBeNull();
+  expect(shown.container.querySelector("[data-today]")?.closest("[inert]")).not.toBeNull();
+});
+
+test("a week beside that is still loading shows its days with loading marks, and the shown week does not say it is loading", () => {
+  const shown = render(<Calendar {...props(besides)} />, { wrapper: WithQueries });
+  const before = [...shown.container.querySelectorAll<HTMLElement>("[data-step='-1']")];
+
+  expect(before.flatMap((pane) => [...pane.querySelectorAll("fieldset[data-day]")]).length).toBe(7);
+  expect(before.some((pane) => pane.querySelector("[data-slot=skeleton]"))).toBe(true);
+  expect(shown.getByRole("region").getAttribute("aria-busy")).toBe("false");
+  expect(shown.queryByRole("status")).toBeNull();
+});
+
+test("a click or a drag on a week beside starts no draft, and Delete moves focus only within the shown week", () => {
+  const onDraft = vi.fn();
+  const shown = render(<Calendar {...props({ ...besides, onDraft, onDelete: () => true })} />, { wrapper: WithQueries });
+  const column = (day: string) => shown.container.querySelector(`fieldset[data-day="${day}"]`) as HTMLElement;
+  HTMLElement.prototype.setPointerCapture = () => {};
+
+  fireEvent.click(column("2026-12-15"));
+  fireEvent.pointerDown(column("2026-12-16"), { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: 10, clientY: 80 });
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: 80 });
+  expect(onDraft).not.toHaveBeenCalled();
+
+  fireEvent.click(column("2026-12-08"));
+  expect(onDraft).toHaveBeenCalledTimes(1);
+
+  fireEvent.pointerDown(column("2026-12-08"), { pointerId: 2, pointerType: "mouse", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { pointerId: 2, clientX: 10, clientY: 80 });
+  fireEvent.pointerUp(window, { pointerId: 2, clientX: 10, clientY: 80 });
+  expect(onDraft).toHaveBeenCalledTimes(2);
+
+  const wednesdayButton = shown.getByRole("button", { name: "Wednesday" });
+  wednesdayButton.focus();
+  fireEvent.keyDown(wednesdayButton, { key: "Delete" });
+  expect(document.activeElement).toBe(shown.getByRole("button", { name: "Monday" }));
+  Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
 });

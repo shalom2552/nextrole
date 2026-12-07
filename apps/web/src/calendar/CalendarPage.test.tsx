@@ -120,6 +120,17 @@ test("Next Week, Previous Week and Today move the week through the address, and 
   await waitFor(() => expect(datedReads().map((range) => range.from)).toEqual(["2026-12-07", "2026-11-30", "2026-12-14", "2026-12-21", "2026-11-23"]));
 });
 
+test("the weeks beside show the items read ahead, hidden and inert, with no read of their own", async () => {
+  await openCalendar();
+  await screen.findByRole("button", { name: blockName("Outreach") });
+  await waitFor(() => expect(datedReads()).toHaveLength(3));
+
+  const ahead = await screen.findByRole("button", { name: blockName("Side Project"), hidden: true });
+  expect(ahead.closest("[inert]")).not.toBeNull();
+  expect(screen.queryByRole("button", { name: blockName("Side Project") })).toBeNull();
+  expect(datedReads()).toHaveLength(3);
+});
+
 test("on a phone the page title is the week's dates, the year only when not this year, and the tab still says Calendar", async () => {
   const width = window.innerWidth;
   window.innerWidth = 360;

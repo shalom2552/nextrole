@@ -48,15 +48,15 @@ import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
 import { useSettings } from "../settings/api";
 import { showErrorToast, showMessageToast } from "../undo/undo";
-import { itemValues, useBlockWrites, useDated } from "./api";
+import { itemValues, useBlockWrites, useCachedDated, useDated } from "./api";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
-import { Calendar, itemAfter } from "./Calendar";
+import { Calendar, itemAfter, shownOnly, type WeekItems } from "./Calendar";
 import { clickSpan, nextHourSpan, spanTimes } from "./layout";
 import { calendarPath } from "./paths";
-import { useSlide } from "../components/slide";
 import { ShowMenu } from "./ShowMenu";
 import { useHiddenGroups } from "./shown-groups";
 import type { Step } from "../components/swipe";
+import { usePager } from "../components/pager";
 
 interface BlockDraft extends BlockTimes {
   key: string;
@@ -75,6 +75,7 @@ declare module "@tanstack/history" {
 type Search = Record<string, unknown>;
 
 const noItems: readonly DatedItem[] = [];
+const daysOf = (from: string) => Array.from({ length: weekDays }, (_, index) => daysAfter(from, index));
 const withoutBlock = ({ block: _, ...rest }: Search): Search => rest;
 const dayOf = (search: Search, today: string) => (isCalendarDay(search.day) ? search.day : today);
 const words = copy.records.blocks;
@@ -125,10 +126,10 @@ function draftEdits(sent: DraftValues, now: DraftValues): EntityValues | null {
   return Object.keys(edits).length > 0 ? edits : null;
 }
 
-const blockButton = (id: string) => document.querySelector<HTMLElement>(`[data-slot=calendar-item][data-item-id="${id}"]`);
+const blockButton = (id: string) => shownOnly(document, `[data-slot=calendar-item][data-item-id="${id}"]`)[0];
 
 function reveal(selector: string) {
-  const item = document.querySelector<HTMLElement>(selector);
+  const item = shownOnly(document, selector)[0];
   const scroller = item?.closest<HTMLElement>("[data-slot=calendar-scroller]");
   if (!item || !scroller) return;
   const sheet = document.querySelector<HTMLElement>("[data-slot=drawer-content]");
@@ -141,6 +142,15 @@ function reveal(selector: string) {
   if (by !== 0) scroller.scrollBy({ top: by, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
+function useBesideWeek({ start, drawn }: { start: string; drawn: boolean }, timeZone: string, shownOf: (all: readonly DatedItem[] | undefined) => readonly DatedItem[]): WeekItems | null {
+  const range = useMemo(() => ({ from: start, to: daysAfter(start, weekDays - 1), timeZone }), [start, timeZone]);
+  const answered = useCachedDated(range).data?.items;
+  const days = useMemo(() => daysOf(start), [start]);
+  const items = useMemo(() => shownOf(answered), [shownOf, answered]);
+  const busy = answered === undefined;
+  return useMemo(() => (drawn ? { days, items, busy } : null), [drawn, days, items, busy]);
+}
+
 function CalendarWeek({ settings }: { settings: Settings }) {
   const today = useToday();
   const phone = useBelow("md");
@@ -151,7 +161,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const day = dayOf(search, today);
   const selected = typeof search.block === "string" ? search.block : null;
   const { from, to } = weekOf(day, settings.weekStart);
-  const days = useMemo(() => Array.from({ length: weekDays }, (_, index) => daysAfter(from, index)), [from]);
+  const days = useMemo(() => daysOf(from), [from]);
   const timeZone = browserTimeZone();
   const ahead = useMemo(() => [-days.length, days.length].map((by) => ({ from: daysAfter(from, by), to: daysAfter(to, by), timeZone })), [from, to, days.length, timeZone]);
   const dated = useDated({ from, to, timeZone }, ahead);
@@ -159,7 +169,8 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const kinds = useDatedKinds();
   const { hidden, toggle, showAll } = useHiddenGroups();
   const answered = dated.data?.items;
-  const items = useMemo(() => (answered ? answered.filter((item) => !hidden.has(datedGroupOf(item, kinds.groups)?.key ?? "")) : noItems), [answered, hidden, kinds.groups]);
+  const shownOf = useCallback((all: readonly DatedItem[] | undefined) => (all ? all.filter((each) => !hidden.has(datedGroupOf(each, kinds.groups)?.key ?? "")) : noItems), [hidden, kinds.groups]);
+  const items = useMemo(() => shownOf(answered), [shownOf, answered]);
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const snap = Number(settings.calendarSnap);
   const writes = useBlockWrites();
@@ -208,7 +219,15 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const goTo = (next: string | null) => void navigate({ to: calendarPath, search: next === null ? {} : { day: next }, resetScroll: false });
   const goStep = (by: Step) => void navigate({ to: calendarPath, search: (current: Search) => ({ day: daysAfter(dayOf(current, today), by * weekDays) }), resetScroll: false });
   const frame = useRef<HTMLDivElement>(null);
-  const slide = useSlide(frame, from, goStep);
+  const pager = usePager(frame, from, goStep);
+  const besideOf = (step: Step) => {
+    const start = pager.beside?.step === step ? pager.beside.at : daysAfter(from, step * weekDays);
+    const { settled } = pager;
+    const drawn = settled === from || pager.beside?.at === start || (settled !== null && [-weekDays, 0, weekDays].some((by) => daysAfter(settled, by) === start));
+    return { start, drawn };
+  };
+  const previous = useBesideWeek(besideOf(-1), timeZone, shownOf);
+  const next = useBesideWeek(besideOf(1), timeZone, shownOf);
   const onOpen = useCallback(
     (opened: DatedItem) => {
       if (isBlockItem(opened)) return show((current) => ({ ...current, block: opened.id }));
@@ -315,7 +334,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
       const type = entityTypeOf(each.type);
       return type !== undefined && recordPath(type, each.id) === returned;
     });
-    if (opened && focusLost()) document.querySelector<HTMLElement>(`[data-slot=calendar] button[data-item-type="${opened.type}"][data-item-id="${opened.id}"]`)?.focus({ preventScroll: true });
+    if (opened && focusLost()) shownOnly(document, `[data-slot=calendar] button[data-item-type="${opened.type}"][data-item-id="${opened.id}"]`)[0]?.focus({ preventScroll: true });
   }, [returned, answered]);
 
   const gone = selected !== null && isGone(record.error);
@@ -348,12 +367,12 @@ function CalendarWeek({ settings }: { settings: Settings }) {
     <Page title={phone ? range : copy.app.nav.calendar} documentTitle={[copy.app.nav.calendar]} layout="fill">
       <div className="border-b px-edge py-list-toolbar-y md:flex md:h-dialog-head md:items-center md:py-0">
         <ActionRow className="w-full">
-          <Button variant="outline" onClick={() => slide.to(weekOf(today, settings.weekStart).from, () => goTo(null))}>
+          <Button variant="outline" onClick={() => pager.to(weekOf(today, settings.weekStart).from, () => goTo(null))}>
             {copy.common.when.today}
           </Button>
           <div data-joined="" className="flex max-md:me-auto">
-            <IconButton label={copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => slide.step(-1)} />
-            <IconButton label={copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => slide.step(1)} />
+            <IconButton label={copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => pager.step(-1)} />
+            <IconButton label={copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => pager.step(1)} />
           </div>
           {phone ? (
             <p aria-live="polite" className="sr-only">
@@ -377,13 +396,15 @@ function CalendarWeek({ settings }: { settings: Settings }) {
         <Calendar
           days={days}
           items={items}
+          busy={dated.data === undefined && failure === null}
+          previous={previous}
+          next={next}
           timeZone={timeZone}
           today={today}
           hours={hours}
           snap={snap}
           selected={selected}
           draft={draftTimes}
-          busy={dated.data === undefined && failure === null}
           labelOf={labelOf}
           onOpen={onOpen}
           onDraft={onDraft}

@@ -183,7 +183,7 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
   const scroller = parts.scroller.current;
   if (!ghost || !scroller) return null;
   const { days, snap, timeZone } = options;
-  const columns = [...grid.querySelectorAll<HTMLElement>("fieldset[data-day]")];
+  const columns = [...grid.querySelectorAll<HTMLElement>("fieldset[data-day]")].filter((column) => !column.closest("[inert]"));
   const index = days.indexOf(aim.day);
   if (columns.length !== days.length || index < 0) return null;
   const item = aim.piece?.item ?? null;

@@ -1,11 +1,12 @@
 import { act, createEvent, fireEvent, render } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { usePager } from "./pager";
+import { type Pager, usePager } from "./pager";
 import type { Step } from "./swipe";
 
 interface HostProps {
   at: number;
+  onPager?: (pager: Pager<number>) => void;
   goStep: (step: Step) => void;
   toFar?: () => void;
   toHere?: () => void;
@@ -14,9 +15,10 @@ interface HostProps {
 
 const width = 400;
 
-function Host({ at, goStep, toFar = () => {}, toHere = () => {}, can }: HostProps) {
+function Host({ at, goStep, toFar = () => {}, toHere = () => {}, can, onPager }: HostProps) {
   const surface = useRef<HTMLDivElement>(null);
   const pager = usePager(surface, at, goStep, { can });
+  onPager?.(pager);
   return (
     <>
       <div ref={surface} data-testid="surface">
@@ -34,6 +36,13 @@ function Host({ at, goStep, toFar = () => {}, toHere = () => {}, can }: HostProp
         </div>
       </div>
       <p data-testid="beside">{pager.beside ? `${pager.beside.step} ${pager.beside.at}` : ""}</p>
+      <p data-testid="heading">{pager.heading ?? ""}</p>
+      <button type="button" onClick={() => pager.step(1)}>
+        Next
+      </button>
+      <button type="button" onClick={() => pager.step(-1)}>
+        Previous
+      </button>
       <button type="button" onClick={() => pager.to(3, toFar)}>
         Far
       </button>
@@ -252,6 +261,7 @@ test("a far page is drawn beside and slid to once; the shown page goes at once",
   expect(toFar).toHaveBeenCalledTimes(1);
   expect(goStep).not.toHaveBeenCalled();
 
+  shown.rerender(<Host at={3} goStep={goStep} toFar={toFar} toHere={toHere} />);
   fireEvent.click(shown.getByRole("button", { name: "Here" }));
   expect(toHere).toHaveBeenCalledTimes(1);
   expect(runs).toHaveLength(1);
@@ -303,7 +313,7 @@ test("a new page shown puts the track back at rest", () => {
   expect(shown.getByTestId("beside").textContent).toBe("");
 });
 
-test("a finger that catches a sliding page takes it over, and the slide never goes", () => {
+test("a finger that catches a sliding page lands the page it was going to and carries on from there", () => {
   const runs = withMotion();
   const goStep = vi.fn();
   const shown = render(<Host at={1} goStep={goStep} />);
@@ -311,15 +321,19 @@ test("a finger that catches a sliding page takes it over, and the slide never go
 
   swipe(surface, slow);
   const sliding = runs.at(-1);
-  swipe(surface, [
-    [200, 2000],
-    [190, 3000],
-    [195, 3100],
-  ]);
+  vi.spyOn(window, "getComputedStyle").mockImplementation(() => ({ translate: "-300px" }) as CSSStyleDeclaration);
+  pointer("pointerDown", surface, 200, 2000);
+  pointer("pointerMove", window, 190, 2010);
+  vi.restoreAllMocks();
   expect(sliding?.cancel).toHaveBeenCalled();
+  expect(goStep.mock.calls).toEqual([[1]]);
+
+  shown.rerender(<Host at={2} goStep={goStep} />);
+  expect(trackOf(shown).style.translate).toBe("90px");
+  pointer("pointerUp", window, 195, 3000);
   expect(end(runs.at(-1))).toBe("0px");
   finish(runs.at(-1));
-  expect(goStep).not.toHaveBeenCalled();
+  expect(goStep.mock.calls).toEqual([[1]]);
 });
 
 test("with motion off a swipe goes at once, and a mouse drag does nothing", () => {
@@ -435,4 +449,124 @@ test("a scroll that drifts sideways a little never moves the page", () => {
     vi.advanceTimersToNextFrame();
     expect(trackOf(shown).style.translate).toBe("");
   }
+});
+
+test("Next and Previous slide the page full width, then go; with motion off they go at once", () => {
+  const runs = withMotion();
+  const goStep = vi.fn();
+  const shown = render(<Host at={1} goStep={goStep} />);
+
+  fireEvent.click(shown.getByRole("button", { name: "Next" }));
+  expect(runs.at(-1)?.frames).toEqual([{ translate: "0px" }, { translate: "-400px" }]);
+  expect(shown.getByTestId("heading").textContent).toBe("1");
+  expect(goStep).not.toHaveBeenCalled();
+  finish(runs.at(-1));
+  expect(goStep.mock.calls).toEqual([[1]]);
+
+  shown.rerender(<Host at={2} goStep={goStep} />);
+  expect(shown.getByTestId("heading").textContent).toBe("");
+  fireEvent.click(shown.getByRole("button", { name: "Previous" }));
+  expect(end(runs.at(-1))).toBe("400px");
+  finish(runs.at(-1));
+  expect(goStep.mock.calls).toEqual([[1], [-1]]);
+
+  shown.rerender(<Host at={1} goStep={goStep} />);
+  document.documentElement.dataset.motion = "reduce";
+  const before = runs.length;
+  fireEvent.click(shown.getByRole("button", { name: "Next" }));
+  expect(goStep.mock.calls).toEqual([[1], [-1], [1]]);
+  expect(runs).toHaveLength(before);
+});
+
+test("a second Next during a slide goes after the first lands, and Previous during it brings the page back", () => {
+  const runs = withMotion();
+  const goStep = vi.fn();
+  const shown = render(<Host at={1} goStep={goStep} />);
+  const next = shown.getByRole("button", { name: "Next" });
+
+  fireEvent.click(next);
+  fireEvent.click(next);
+  expect(runs).toHaveLength(1);
+  finish(runs.at(-1));
+  expect(goStep.mock.calls).toEqual([[1]]);
+  shown.rerender(<Host at={2} goStep={goStep} />);
+  expect(runs).toHaveLength(2);
+  finish(runs.at(-1));
+  expect(goStep.mock.calls).toEqual([[1], [1]]);
+
+  shown.rerender(<Host at={3} goStep={goStep} />);
+  fireEvent.click(next);
+  fireEvent.click(shown.getByRole("button", { name: "Previous" }));
+  expect(end(runs.at(-1))).toBe("0px");
+  expect(shown.getByTestId("heading").textContent).toBe("");
+  finish(runs.at(-1));
+  expect(goStep.mock.calls).toEqual([[1], [1]]);
+});
+
+test("the shown page pressed during a slide brings it back and goes at once; a far page turns it its own way", () => {
+  const runs = withMotion();
+  const goStep = vi.fn();
+  const toHere = vi.fn();
+  const toFar = vi.fn();
+  const shown = render(<Host at={1} goStep={goStep} toHere={toHere} toFar={toFar} />);
+
+  swipe(shown.getByTestId("surface"), slow);
+  fireEvent.click(shown.getByRole("button", { name: "Here" }));
+  expect(toHere).toHaveBeenCalledTimes(1);
+  expect(end(runs.at(-1))).toBe("0px");
+  finish(runs.at(-1));
+  expect(goStep).not.toHaveBeenCalled();
+
+  fireEvent.click(shown.getByRole("button", { name: "Previous" }));
+  fireEvent.click(shown.getByRole("button", { name: "Far" }));
+  expect(shown.getByTestId("beside").textContent).toBe("1 3");
+  expect(end(runs.at(-1))).toBe("-400px");
+  finish(runs.at(-1));
+  expect(toFar).toHaveBeenCalledTimes(1);
+  expect(goStep).not.toHaveBeenCalled();
+});
+
+test("the heading turns at release, toward the page the slide goes to, and not on a spring back", () => {
+  const runs = withMotion();
+  const shown = render(<Host at={1} goStep={vi.fn()} />);
+  const surface = shown.getByTestId("surface");
+
+  swipe(surface, [
+    [300, 0],
+    [200, 1000],
+    [190, 1100],
+  ]);
+  expect(shown.getByTestId("heading").textContent).toBe("");
+  finish(runs.at(-1));
+
+  swipe(surface, slow);
+  expect(shown.getByTestId("heading").textContent).toBe("1");
+});
+
+test("a finger that lands between a slide's end and the new page keeps its place on the new page", () => {
+  const runs = withMotion();
+  const goStep = vi.fn();
+  const shown = render(<Host at={1} goStep={goStep} />);
+  const surface = shown.getByTestId("surface");
+
+  swipe(surface, slow);
+  finish(runs.at(-1));
+  vi.spyOn(window, "getComputedStyle").mockImplementation(() => ({ translate: "-400px" }) as CSSStyleDeclaration);
+  pointer("pointerDown", surface, 300, 2000);
+  pointer("pointerMove", window, 320, 2010);
+  vi.restoreAllMocks();
+  shown.rerender(<Host at={2} goStep={goStep} />);
+  expect(trackOf(shown).style.translate).toBe("20px");
+});
+
+test("the settled page trails the shown one, so neighbors can be drawn after it", () => {
+  const seen: (number | null)[] = [];
+  const shown = render(<Host at={1} goStep={vi.fn()} onPager={(pager) => seen.push(pager.settled)} />);
+  expect(seen[0]).toBeNull();
+  expect(seen.at(-1)).toBe(1);
+
+  seen.length = 0;
+  shown.rerender(<Host at={2} goStep={vi.fn()} onPager={(pager) => seen.push(pager.settled)} />);
+  expect(seen[0]).toBe(1);
+  expect(seen.at(-1)).toBe(2);
 });

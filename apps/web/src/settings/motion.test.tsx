@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { applyCachedMotion, MotionSync, motionReduced } from "./motion";
+import { applyCachedMotion, MotionSync, motionReduced, timing } from "./motion";
 
 function fakeSystemMotion(reduces: boolean) {
   const listeners = new Set<() => void>();
@@ -97,4 +97,11 @@ test("On reduces motion whatever the system says, and leaves no listener behind"
   expect(system.listeners.size).toBe(0);
   system.set(false);
   expect(reduced()).toBe(true);
+});
+
+test("a duration reads the same in milliseconds or in seconds, as a minified stylesheet writes it", () => {
+  document.documentElement.style.setProperty("--duration-quick", ".12s");
+  document.documentElement.style.setProperty("--duration-surface", "200ms");
+  expect(timing()).toMatchObject({ fade: 120, collapse: 200 });
+  document.documentElement.removeAttribute("style");
 });

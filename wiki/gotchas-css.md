@@ -49,7 +49,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - An empty date input fires no change for a partly typed day, so the filter's date box is read again on blur.
 - `SegmentedControl`'s `getBoundingClientRect()` call looks like a no-op but stops the thumb jumping.
 - Chrome scroll snap: mandatory snapping re-snaps after a layout change, so the phone board stops snapping during a drag; any `scroll-snap-type` stops a fling at the next point, so a swipe across Stages needs JS (as of 2026-11-30).
-- `[data-slide], [data-pager] { translate: 0 }` keeps each sliding part a containing block, so a swipe's per-frame translate does no layout; a switch from `none` cost a 60 ms layout at 4x CPU (as of 2026-12-07).
+- `[data-pager] { translate: 0 }` keeps each sliding part a containing block, so a swipe's per-frame translate does no layout; a switch from `none` cost a 60 ms layout at 4x CPU (as of 2026-12-07).
 - A phone config page clips its panel sideways (`ConfigPage`): a tab dragged right widened the page, so it could scroll sideways.
 - The desktop root font is 112.5%, so a rem threshold on the main width counts 18px rems.
 - Chrome drops focus to `body` when a focused element's row is moved in the DOM; jsdom keeps it, so a test of a moved row blurs as Chrome does (`blurIfMoved`, `kinds/reminders.test.tsx`). React then refocuses it after its commit.
@@ -57,4 +57,4 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - In forced colors only borders draw: the thumb's transparent border marks the chosen choice.
 - Chrome draws a border under 1px as 1px, so animating `border-width` to 0 jumps at the end: `row-motion.ts` animates height down to the border with a matching negative margin.
 - Page-wide restyles: Radix sets `--removed-body-scroll-bar-size` on `body` (0px on `:root` stops it; `--held-height` is `inherits: false`); a `:root:has()` rule ran on every DOM insert (`markedOnRoot` sets an attribute instead).
-- A size container nothing queries made Chrome skip a header's relayout when its contents swapped (blank Widget titles): shadcn's `CardHeader` lost its `@container` (`components/ui/card.tsx`).
+- Size containers: one nothing queried skipped a header's relayout (blank Widget titles, `CardHeader`); `cqh` in `--calendar-hour` re-laid the whole Calendar on any layout, so `WeekGrid` sets `--calendar-height`.
