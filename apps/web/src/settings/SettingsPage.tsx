@@ -15,10 +15,16 @@ export function settingsSectionPath(section: SettingsSectionLayout): string {
 export function SettingsPage({ section, nav }: { section: SettingsSectionLayout; nav: SectionsNav }) {
   return (
     <Page title={copy.app.settings.title} layout="config" nav={nav}>
-      <PageSection id={section.id} title={section.title} description={section.description}>
-        {section.Body ? <section.Body /> : <SettingGroups groups={section.groups} />}
-      </PageSection>
+      <SettingsSection section={section} />
     </Page>
+  );
+}
+
+export function SettingsSection({ section }: { section: SettingsSectionLayout }) {
+  return (
+    <PageSection id={section.id} title={section.title} description={section.description}>
+      {section.Body ? <section.Body /> : <SettingGroups groups={section.groups} />}
+    </PageSection>
   );
 }
 

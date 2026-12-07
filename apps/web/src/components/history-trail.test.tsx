@@ -1,11 +1,10 @@
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import { act, render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { installTrail, leftAt, returnTo, useReplacedFrom } from "./history-trail";
+import { installTrail, leftAt, returnTo } from "./history-trail";
 
 function List() {
-  const from = useReplacedFrom();
-  return <p>{from ? `List from ${from}` : "List"}</p>;
+  return <p>List</p>;
 }
 
 async function renderRoutes() {
@@ -50,15 +49,4 @@ test("returning to the list from further on puts it, as it was left, in this ent
 
   expect(router.state.location.href).toBe("/people?view=a");
   expect(index()).toBe(2);
-});
-
-test("an entry put in another's place knows the path it replaced, until any other step", async () => {
-  const { router, go } = await renderRoutes();
-  await go("/people/1");
-  await act(() => router.navigate({ to: "/people", replace: true }));
-  expect(await screen.findByText("List from /people/1")).toBeDefined();
-
-  await go("/people/2");
-  await act(() => router.history.back());
-  expect(await screen.findByText("List")).toBeDefined();
 });

@@ -2,7 +2,7 @@ import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { tokenWidth } from "../hooks/use-main-reaches";
 import { canMove, timing } from "../settings/motion";
 import { dragStart } from "./drag-start";
-import { byEdge, type Step, swipeStep } from "./swipe";
+import { byEdge, type Step, startsOnSideways, swallowTap, swipeStep } from "./swipe";
 
 interface Shift {
   x: number;
@@ -23,11 +23,9 @@ interface SlideOptions<At extends SlideAt> {
 }
 
 const still: Shift = { x: 0, opacity: 1 };
-const settleMs = 1000;
 const resistance = 0.25;
 const steepest = 3;
 const always = () => true;
-const sidewaysWidgets = "input, textarea, select, [contenteditable]:not([contenteditable='false']), [aria-orientation='horizontal']";
 const partsOf = (surface: HTMLElement) => [...surface.querySelectorAll<HTMLElement>("[data-slide]")];
 const frameOf = ({ x, opacity }: Shift): Keyframe => ({ translate: `${x}px`, opacity });
 const slideWidth = () => tokenWidth("--spacing-slide");
@@ -45,19 +43,6 @@ function hold(parts: readonly HTMLElement[], shift: Shift | null) {
     part.style.translate = shift ? `${shift.x}px` : "";
     part.style.opacity = shift ? String(shift.opacity) : "";
   }
-}
-
-function ownSideways(element: Element) {
-  if (element.matches(sidewaysWidgets)) return true;
-  const style = getComputedStyle(element);
-  if (!/auto|manipulation|pan-x|pan-left|pan-right/.test(style.touchAction)) return true;
-  const scrolls = style.overflowX === "auto" || style.overflowX === "scroll";
-  return scrolls && (element.scrollWidth > element.clientWidth || style.overflowY === "hidden" || style.overflowY === "clip");
-}
-
-function startsOnSideways(target: EventTarget | null, surface: Element) {
-  for (let at = target instanceof Element ? target : null; at && at !== surface; at = at.parentElement) if (ownSideways(at)) return true;
-  return false;
 }
 
 export function useSlide<At extends SlideAt>(surface: RefObject<HTMLElement | null>, at: At, goStep: (step: Step) => void, { from = at, can = always }: SlideOptions<At> = {}): Slide<At> {
@@ -136,13 +121,6 @@ export function useSlide<At extends SlideAt>(surface: RefObject<HTMLElement | nu
     if (!element) return;
     const off = new AbortController();
     let swallow: AbortController | null = null;
-    const swallowTap = () => {
-      const tap = new AbortController();
-      swallow = tap;
-      window.addEventListener("touchend", (event) => event.cancelable && event.preventDefault(), { capture: true, passive: false, once: true, signal: tap.signal });
-      window.addEventListener("pointerdown", () => tap.abort(), { capture: true, signal: tap.signal });
-      window.setTimeout(() => tap.abort(), settleMs);
-    };
     element.addEventListener(
       "pointerdown",
       (down) => {
@@ -211,10 +189,10 @@ export function useSlide<At extends SlideAt>(surface: RefObject<HTMLElement | nu
               : swipeStep({ startX: down.clientX, width: window.innerWidth, dx: up.clientX - down.clientX, dy: up.clientY - down.clientY, ms: up.timeStamp - down.timeStamp });
             const step = swiped !== null && latest.current.can(swiped) ? swiped : null;
             if (step === null) {
-              if (parts) swallowTap();
+              if (parts) swallow = swallowTap();
               return settle();
             }
-            swallowTap();
+            swallow = swallowTap();
             leave(step, () => latest.current.goStep(step), parts ? shift : undefined);
           },
           on,

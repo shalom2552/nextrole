@@ -2,11 +2,18 @@ import { copy } from "@nextrole/shared";
 import { Settings } from "lucide-react";
 import type { NavItem, PageRoute } from "../shell/nav";
 import { type SettingsSectionLayout, settingsLayout, settingsSections } from "./layout";
-import { SettingsPage, settingsBasePath, settingsSectionPath } from "./SettingsPage";
+import { SettingsPage, SettingsSection, settingsBasePath, settingsSectionPath } from "./SettingsPage";
 
 const settingsNav = {
   label: copy.app.settings.sectionsLabel,
-  items: settingsLayout.map((section) => ({ label: section.title, icon: section.icon, to: settingsSectionPath(section), shortcut: section.shortcut, parts: section.parts })),
+  items: settingsLayout.map((section) => ({
+    label: section.title,
+    icon: section.icon,
+    to: settingsSectionPath(section),
+    shortcut: section.shortcut,
+    parts: section.parts,
+    content: () => <SettingsSection section={section} />,
+  })),
 };
 
 const sectionPage = (section: SettingsSectionLayout): PageRoute => ({

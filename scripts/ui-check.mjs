@@ -126,7 +126,7 @@ function measure(viewport) {
   const visible = (e) => {
     const r = e.getBoundingClientRect();
     const s = getComputedStyle(e);
-    return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && Number(s.opacity) > 0.05 && !e.closest("[hidden], .sr-only, [data-slot=sidebar], [data-slot=tab-bar]");
+    return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && Number(s.opacity) > 0.05 && !e.closest("[hidden], [inert], .sr-only, [data-slot=sidebar], [data-slot=tab-bar]");
   };
   const controls = [...document.querySelectorAll(CONTROL)].filter((e) => visible(e) && !e.parentElement.closest(CONTROL));
   const ROLE = { BUTTON: "button", A: "link", INPUT: "textbox", TEXTAREA: "textbox", SEARCH: "search" };

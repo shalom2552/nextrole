@@ -575,6 +575,7 @@
 
   --duration-quick: 120ms;
   --duration-surface: 200ms;
+  --duration-page: 280ms;
   --duration-sheet: 350ms;
   --delay-loading: 300ms;
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
@@ -2619,7 +2620,8 @@ html[data-theme-switching] {
   container: calendar / size;
   --calendar-columns: var(--spacing-calendar-gutter) repeat(var(--calendar-days), minmax(0, 1fr));
 }
-[data-slide] {
+[data-slide],
+[data-pager] {
   translate: 0;
 }
 [data-slot="calendar-head"] {

@@ -1,6 +1,6 @@
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { type MouseEvent, type RefObject, useEffect, useRef } from "react";
+import { type MouseEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { focusMainColumnIfLost } from "./page-scroller";
 import { focusLost } from "@/lib/focus-lost";
@@ -22,6 +22,7 @@ export interface PageNavItem {
   under?: readonly string[];
   shortcut?: string;
   parts?: readonly PagePart[];
+  content?: () => ReactNode;
 }
 
 export const isCurrentItem = (pathname: string, item: PageNavItem) => [item.to, ...(item.under ?? [])].some((path) => pathname === path || pathname.startsWith(`${path}/`));

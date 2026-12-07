@@ -33,6 +33,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 ## React
 
 - `useSlide` goes two frames after its slide-out starts: navigating in the same task, the new week's long render ran before the animation reached the compositor.
+- On a phone a Settings or Fields & Lists tab's nav `content` also mounts inert beside its neighbor tab (`ConfigPage`): it must not read another tab's route params, navigate, focus or save on mount.
 - `crypto.randomUUID` is missing over plain http (no secure context), so adding a Widget failed silently in dev: use `newId` (`lib/new-id.ts`).
 - React bubbles events from a portaled menu to its React parents: row handlers skip targets outside the row (`outsideRowOnly`).
 - `ResponsiveDialog` clears its dirty map with `flushSync`, since a view often navigates right after closing.
@@ -42,8 +43,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - `onWheel` is passive, so `preventDefault` there does nothing: add the listener by hand (`useSidewaysWheel`).
 - Log buttons use `aria-disabled` and a ref guard: `disabled` drops focus, and state is too late for a double tap; Playwright's `click()` waits it out, so use `touchscreen.tap` or `mouse`.
 - `isPlanned` also needs `occurredAt` over 60 s after `createdAt`, so a log stamped now never reads planned on a slow clock.
-- Sidebar open state stays inside `SidebarProvider`: state held in `AppShell` re-renders the routed page on every change and stalls the animation.
-- `sidebarCollapsed` in localStorage is written only on a user toggle: a write on mount breaks tests that count stored entries, and would save the forced rail.
+- Sidebar open state stays inside `SidebarProvider`: state held in `AppShell` re-renders the routed page on every change and stalls the animation. `sidebarCollapsed` in localStorage is written only on a user toggle: a write on mount breaks tests that count stored entries, and would save the forced rail.
 
 ## TanStack Query, Router, Table, Virtual
 

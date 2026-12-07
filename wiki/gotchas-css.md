@@ -49,7 +49,7 @@ Traps in CSS, Tailwind, generated shadcn pieces and browsers, and why rules that
 - An empty date input fires no change for a partly typed day, so the filter's date box is read again on blur.
 - `SegmentedControl`'s `getBoundingClientRect()` call looks like a no-op but stops the thumb jumping.
 - Chrome scroll snap: mandatory snapping re-snaps after a layout change, so the phone board stops snapping during a drag; any `scroll-snap-type` stops a fling at the next point, so a swipe across Stages needs JS (as of 2026-11-30).
-- `[data-slide] { translate: 0 }` keeps each sliding part a containing block, so a swipe's per-frame translate does no layout; a switch from `none` cost a 60 ms layout at 4x CPU (as of 2026-12-07).
+- `[data-slide], [data-pager] { translate: 0 }` keeps each sliding part a containing block, so a swipe's per-frame translate does no layout; a switch from `none` cost a 60 ms layout at 4x CPU (as of 2026-12-07).
 - A phone config page clips its panel sideways (`ConfigPage`): a tab dragged right widened the page, so it could scroll sideways.
 - The desktop root font is 112.5%, so a rem threshold on the main width counts 18px rems.
 - Chrome drops focus to `body` when a focused element's row is moved in the DOM; jsdom keeps it, so a test of a moved row blurs as Chrome does (`blurIfMoved`, `kinds/reminders.test.tsx`). React then refocuses it after its commit.

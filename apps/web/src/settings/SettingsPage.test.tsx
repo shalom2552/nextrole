@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { contactType, copy, emptyProfile, interactionType, notificationKinds, optionListColorSettings, settingDefinitions, settingsPairErrors, type Settings } from "@nextrole/shared";
 import { App } from "../App";
 import { dashboardPath } from "../dashboard/api";
 import { defaultRead } from "../dashboard/fake-api";
 import { profilePath } from "../profile/api";
+import { sectionAnchor } from "../components/section-anchor";
 import { settingsLayout, settingsSections } from "./layout";
 
 interface Change {
@@ -492,12 +493,21 @@ test("Help is in the section tabs on a phone", async () => {
   expect(shortcut(shortcutsOf(section), copy.common.goTo(contactType.labels.title.many))).toBe("C");
 });
 
-function watchSlides() {
-  document.documentElement.style.setProperty("--spacing-slide", "2rem");
+function watchPager() {
   const slides: Keyframe[][] = [];
   Element.prototype.animate = function (this: Element, frames: Keyframe[] | PropertyIndexedKeyframes | null) {
-    if (this.hasAttribute("data-slide")) slides.push(frames as Keyframe[]);
-    return { cancel: () => {} } as Animation;
+    if (this.hasAttribute("data-pager")) slides.push(frames as Keyframe[]);
+    let cancelled = false;
+    return {
+      cancel: () => {
+        cancelled = true;
+      },
+      set onfinish(done: (() => void) | null) {
+        queueMicrotask(() => {
+          if (!cancelled) act(() => done?.());
+        });
+      },
+    } as unknown as Animation;
   };
   return slides;
 }
@@ -512,7 +522,7 @@ async function leaveKept() {
 test("on a phone a tab change the unsaved changes guard holds back brings the section back, and a later swipe goes to the neighbor", async () => {
   vi.stubGlobal("innerWidth", 400);
   const region = await openCalendar();
-  const slides = watchSlides();
+  const slides = watchPager();
   const to = within(region).getByLabelText(calendar.calendarTo.label) as HTMLInputElement;
   to.focus();
   fireEvent.change(to, { target: { value: "07:00" } });
@@ -520,31 +530,37 @@ test("on a phone a tab change the unsaved changes guard holds back brings the se
   await swipeSection(300, 150);
   await leaveKept();
   expect(window.location.pathname).toBe(`/settings/${settingsSections.calendar.id}`);
-  expect(slides.at(-1)?.at(-1)).toMatchObject({ translate: "0px", opacity: 1 });
+  expect(slides.at(-1)?.at(-1)).toEqual({ translate: "0px" });
 
   fireEvent.click(await sectionTab(settingsSections.data.title));
   await leaveKept();
-  expect(slides.at(-1)?.at(-1)).toMatchObject({ translate: "0px", opacity: 1 });
+  expect(slides.at(-1)?.at(-1)).toEqual({ translate: "0px" });
 
   fireEvent.change(to, { target: { value: "23:00" } });
   await swipeSection(300, 150);
   await waitFor(() => expect(window.location.pathname).toBe(`/settings/${settingsSections.notifications.id}`));
 });
 
-test("on a phone a section reached by a swipe slides in from the side it lies on, and one opened from elsewhere does not slide", async () => {
+test("on a phone the sections either side are drawn beside, hidden and inert, and an end section has one only", async () => {
   vi.stubGlobal("innerWidth", 400);
-  await openSettings();
-  const slides = watchSlides();
+  window.history.replaceState(null, "", `/settings/${settingsLayout[0].id}`);
+  render(<App />);
+  await screen.findByRole("region", { name: settingsLayout[0].title });
 
-  await swipeSection(300, 150);
-  await screen.findByRole("region", { name: settingsSections.calendar.title });
-  const comeIn = slides.filter((frames) => frames[0]?.opacity === 0);
-  expect(Number.parseFloat(String(comeIn.at(-1)?.[0]?.translate))).toBeGreaterThan(0);
+  const [next] = await waitFor(() => {
+    const panes = [...document.querySelectorAll("[data-beside]")];
+    expect(panes).toHaveLength(1);
+    return panes;
+  });
+  expect(next?.hasAttribute("inert")).toBe(true);
+  expect(next?.getAttribute("aria-hidden")).toBe("true");
+  expect(within(next as HTMLElement).getByRole("region", { name: settingsLayout[1].title, hidden: true })).toBeDefined();
+  expect(screen.queryByRole("region", { name: settingsLayout[1].title })).toBeNull();
+  const ids = [...document.querySelectorAll("[id]")].map((element) => element.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(api.requests.filter((request) => !request.startsWith("GET"))).toEqual([]);
 
-  slides.length = 0;
-  fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.dashboard }));
-  await waitFor(() => expect(window.location.pathname).toBe("/"));
-  window.history.back();
-  await screen.findByRole("region", { name: settingsSections.calendar.title });
-  expect(slides).toEqual([]);
+  fireEvent.click(await sectionTab(settingsSections.help.title));
+  await screen.findByRole("region", { name: settingsSections.help.title });
+  await waitFor(() => expect([...document.querySelectorAll("[data-beside]")].map((pane) => pane.querySelector("section")?.id)).toEqual([sectionAnchor(settingsSections.data.id)]));
 });

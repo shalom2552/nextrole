@@ -29,7 +29,7 @@ declare module "@tanstack/history" {
   }
 }
 
-function TypeSection({ type }: { type: EntityType }) {
+export function TypeSection({ type }: { type: EntityType }) {
   const router = useRouter();
   const navigate = useNavigate();
   const { field: opened } = useParams({ strict: false }) as { field?: string };

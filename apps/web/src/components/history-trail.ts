@@ -14,7 +14,6 @@ interface Return {
 
 const trails = new WeakMap<AnyRouter, Map<number, Visit>>();
 const returns = new WeakMap<AnyRouter, Return>();
-const replaces = new WeakMap<AnyRouter, Return>();
 
 export function installTrail(router: AnyRouter) {
   if (trails.has(router)) return;
@@ -25,12 +24,10 @@ export function installTrail(router: AnyRouter) {
   });
   const history: RouterHistory = router.history;
   let at = history.location;
-  history.subscribe(({ location, action }) => {
+  history.subscribe(({ location }) => {
     const step = location.state.__TSR_index - at.state.__TSR_index;
     if (step < 0) returns.set(router, { index: location.state.__TSR_index, pathname: location.pathname, from: at.pathname });
     else if (step > 0) returns.delete(router);
-    if (action.type === "REPLACE") replaces.set(router, { index: location.state.__TSR_index, pathname: location.pathname, from: at.pathname });
-    else replaces.delete(router);
     at = location;
   });
 }
@@ -43,8 +40,6 @@ function useFrom(of: WeakMap<AnyRouter, Return>): string | undefined {
 }
 
 export const useReturnedFrom = (): string | undefined => useFrom(returns);
-
-export const useReplacedFrom = (): string | undefined => useFrom(replaces);
 
 interface LeftAt {
   search: Record<string, unknown> | undefined;
