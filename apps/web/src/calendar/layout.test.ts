@@ -1,0 +1,317 @@
+import { type DatedItem, daysAfter } from "@nextrole/shared";
+import { expect, test } from "vitest";
+import { clickSpan, dayAt, hourHeight, minutesAt, moveSpan, packAllDay, type Placed, placeTimed, resizeSpan, snapTo, spanTimes } from "./layout";
+
+const nominal = 30;
+
+const daysFrom = (from: string, count = 7) => Array.from({ length: count }, (_, index) => daysAfter(from, index));
+
+const block = (title: string, at: string, end: string | null): DatedItem => ({ type: "blocks", id: `b-${title}`, title, field: "start", day: at.slice(0, 10), at, end, color: null });
+
+const chip = (title: string, at: string): DatedItem => ({ type: "interactions", id: `i-${title}`, title, field: "occurredAt", day: at.slice(0, 10), at, end: null, color: null });
+
+const allDay = (title: string, day: string): DatedItem => ({ type: "applications", id: `a-${title}`, title, field: "deadline", day, at: null, end: null, color: null });
+
+const shape = (placed: readonly Placed[] | undefined) => (placed ?? []).map(({ item, span, lane, lanes, continues }) => [item.title, span.top, span.bottom, lane, lanes, continues]);
+
+const everySpan = (placed: ReadonlyMap<string, Placed[]>) => [...placed.values()].flat().map(({ span }) => span);
+
+test("a timed item sits at its wall-clock minutes in the zone given, and every shown day has a list", () => {
+  const days = daysFrom("2026-12-07");
+  const items = [block("Outreach", "2026-12-07T09:00:00.000Z", "2026-12-07T10:00:00.000Z")];
+  const utc = placeTimed(items, days, "UTC", nominal);
+  expect([...utc.keys()]).toEqual(days);
+  expect(shape(utc.get("2026-12-07"))).toEqual([["Outreach", 540, 600, 0, 1, false]]);
+  expect(utc.get("2026-12-07")?.[0]?.span.day).toBe("2026-12-07");
+  expect(days.slice(1).map((day) => utc.get(day))).toEqual(days.slice(1).map(() => []));
+  expect(shape(placeTimed(items, days, "Asia/Jerusalem", nominal).get("2026-12-07"))).toEqual([["Outreach", 660, 720, 0, 1, false]]);
+});
+
+test("an item with no end is laid out at the nominal length, cut at the day's end", () => {
+  const placed = placeTimed([chip("Call", "2026-12-07T10:00:00.000Z"), chip("Late", "2026-12-07T23:50:00.000Z")], daysFrom("2026-12-07"), "UTC", nominal);
+  expect(shape(placed.get("2026-12-07"))).toEqual([
+    ["Call", 600, 630, 0, 1, false],
+    ["Late", 1430, 1440, 0, 1, false],
+  ]);
+  expect(shape(placed.get("2026-12-08"))).toEqual([]);
+});
+
+test("a Block from 23:00 to 01:00 is a piece on each day, the second marked as continuing", () => {
+  const item = block("Night", "2026-12-07T23:00:00.000Z", "2026-12-08T01:00:00.000Z");
+  const placed = placeTimed([item], daysFrom("2026-12-07"), "UTC", nominal);
+  expect(shape(placed.get("2026-12-07"))).toEqual([["Night", 1380, 1440, 0, 1, false]]);
+  expect(shape(placed.get("2026-12-08"))).toEqual([["Night", 0, 60, 0, 1, true]]);
+  expect(placed.get("2026-12-08")?.[0]?.item).toBe(item);
+});
+
+test("an item at midnight starts at the top, and one ending at midnight leaves no empty piece on the next day", () => {
+  const placed = placeTimed(
+    [block("Early", "2026-12-08T00:00:00.000Z", "2026-12-08T01:00:00.000Z"), block("Evening", "2026-12-07T22:00:00.000Z", "2026-12-08T00:00:00.000Z")],
+    daysFrom("2026-12-07"),
+    "UTC",
+    nominal,
+  );
+  expect(shape(placed.get("2026-12-07"))).toEqual([["Evening", 1320, 1440, 0, 1, false]]);
+  expect(shape(placed.get("2026-12-08"))).toEqual([["Early", 0, 60, 0, 1, false]]);
+});
+
+test("an item from before the first shown day to after the last gives each shown day its part, continuing", () => {
+  const days = daysFrom("2026-12-07", 3);
+  const placed = placeTimed(
+    [
+      block("Trip", "2026-12-06T12:00:00.000Z", "2026-12-10T12:00:00.000Z"),
+      block("Overnight", "2026-12-06T22:00:00.000Z", "2026-12-07T02:00:00.000Z"),
+      block("Gone", "2026-12-05T10:00:00.000Z", "2026-12-06T10:00:00.000Z"),
+      block("Later", "2026-12-10T10:00:00.000Z", "2026-12-11T10:00:00.000Z"),
+    ],
+    days,
+    "UTC",
+    nominal,
+  );
+  expect(shape(placed.get("2026-12-07"))).toEqual([
+    ["Overnight", 0, 120, 0, 2, true],
+    ["Trip", 0, 1440, 1, 2, true],
+  ]);
+  expect(shape(placed.get("2026-12-08"))).toEqual([["Trip", 0, 1440, 0, 1, true]]);
+  expect(shape(placed.get("2026-12-09"))).toEqual([["Trip", 0, 1440, 0, 1, true]]);
+  expect([...placed.keys()]).toEqual(days);
+});
+
+test("zero-length, backwards and unreadable times never throw and never give an empty or out-of-day span", () => {
+  const placed = placeTimed(
+    [
+      block("Zero", "2026-12-07T10:00:00.000Z", "2026-12-07T10:00:00.000Z"),
+      block("Backwards", "2026-12-07T12:00:00.000Z", "2026-12-07T11:00:00.000Z"),
+      block("Unreadable end", "2026-12-07T14:00:00.000Z", "soon"),
+      block("Unreadable start", "later", "2026-12-07T15:00:00.000Z"),
+      block("Seconds", "2026-12-07T16:00:00.000Z", "2026-12-07T16:00:30.000Z"),
+      chip("Last minute", "2026-12-07T23:59:00.000Z"),
+    ],
+    daysFrom("2026-12-07"),
+    "UTC",
+    nominal,
+  );
+  expect(shape(placed.get("2026-12-07"))).toEqual([
+    ["Zero", 600, 630, 0, 1, false],
+    ["Backwards", 720, 750, 0, 1, false],
+    ["Unreadable end", 840, 870, 0, 1, false],
+    ["Seconds", 960, 961, 0, 1, false],
+    ["Last minute", 1439, 1440, 0, 1, false],
+  ]);
+  for (const span of everySpan(placed)) {
+    expect(span.top).toBeGreaterThanOrEqual(0);
+    expect(span.bottom).toBeGreaterThan(span.top);
+    expect(span.bottom).toBeLessThanOrEqual(1440);
+  }
+});
+
+test("overlapping items share the column in lanes per cluster, and touching items do not overlap", () => {
+  const at = (time: string) => `2026-12-07T${time}:00.000Z`;
+  const placed = placeTimed(
+    [
+      block("A", at("09:00"), at("10:00")),
+      block("B", at("09:30"), at("10:30")),
+      block("C", at("10:00"), at("11:00")),
+      block("D", at("11:00"), at("12:00")),
+      block("E", at("11:00"), at("11:30")),
+      block("F", at("13:00"), at("16:00")),
+      block("G", at("13:30"), at("14:00")),
+      block("H", at("14:30"), at("15:00")),
+      block("I", at("13:45"), at("14:45")),
+      block("J", at("16:00"), at("17:00")),
+    ],
+    daysFrom("2026-12-07"),
+    "UTC",
+    nominal,
+  );
+  expect(shape(placed.get("2026-12-07"))).toEqual([
+    ["A", 540, 600, 0, 2, false],
+    ["B", 570, 630, 1, 2, false],
+    ["C", 600, 660, 0, 2, false],
+    ["D", 660, 720, 0, 2, false],
+    ["E", 660, 690, 1, 2, false],
+    ["F", 780, 960, 0, 3, false],
+    ["G", 810, 840, 1, 3, false],
+    ["I", 825, 885, 2, 3, false],
+    ["H", 870, 900, 1, 3, false],
+    ["J", 960, 1020, 0, 1, false],
+  ]);
+});
+
+test("items are ordered by start, then title A to Z, whatever order they come in", () => {
+  const items = [
+    block("beta", "2026-12-07T10:00:00.000Z", "2026-12-07T11:00:00.000Z"),
+    chip("Alpha", "2026-12-07T10:00:00.000Z"),
+    block("Zed", "2026-12-07T09:00:00.000Z", "2026-12-07T09:30:00.000Z"),
+    chip("Alpha", "2026-12-07T10:00:00.000Z"),
+  ];
+  const days = daysFrom("2026-12-07");
+  const placed = placeTimed(items, days, "UTC", nominal);
+  expect(shape(placed.get("2026-12-07"))).toEqual([
+    ["Zed", 540, 570, 0, 1, false],
+    ["Alpha", 600, 630, 0, 3, false],
+    ["Alpha", 600, 630, 1, 3, false],
+    ["beta", 600, 660, 2, 3, false],
+  ]);
+  expect(placeTimed(items.toReversed(), days, "UTC", nominal)).toEqual(placed);
+  expect(items.map((item) => item.title)).toEqual(["beta", "Alpha", "Zed", "Alpha"]);
+});
+
+test("day-only items are left to the all-day row", () => {
+  const placed = placeTimed([allDay("Deadline", "2026-12-07")], daysFrom("2026-12-07"), "UTC", nominal);
+  expect(everySpan(placed)).toEqual([]);
+});
+
+test("on New York's 23-hour day the missing hour stays empty and items keep their wall-clock places", () => {
+  const placed = placeTimed(
+    [
+      block("Across the gap", "2026-03-08T06:30:00.000Z", "2026-03-08T07:30:00.000Z"),
+      chip("After the gap", "2026-03-08T07:00:00.000Z"),
+      block("Whole day", "2026-03-08T05:00:00.000Z", "2026-03-09T04:00:00.000Z"),
+    ],
+    daysFrom("2026-03-08"),
+    "America/New_York",
+    nominal,
+  );
+  expect(shape(placed.get("2026-03-08"))).toEqual([
+    ["Whole day", 0, 1440, 0, 3, false],
+    ["Across the gap", 90, 210, 1, 3, false],
+    ["After the gap", 180, 210, 2, 3, false],
+  ]);
+  expect(shape(placed.get("2026-03-09"))).toEqual([]);
+});
+
+test("on New York's 25-hour day both copies of the repeated hour share one band in lanes", () => {
+  const placed = placeTimed(
+    [
+      block("First", "2026-11-01T05:30:00.000Z", "2026-11-01T06:00:00.000Z"),
+      block("Second", "2026-11-01T06:30:00.000Z", "2026-11-01T07:00:00.000Z"),
+      block("Whole day", "2026-11-01T04:00:00.000Z", "2026-11-02T05:00:00.000Z"),
+    ],
+    daysFrom("2026-10-26"),
+    "America/New_York",
+    nominal,
+  );
+  expect(shape(placed.get("2026-11-01"))).toEqual([
+    ["Whole day", 0, 1440, 0, 3, false],
+    ["First", 90, 120, 1, 3, false],
+    ["Second", 90, 120, 2, 3, false],
+  ]);
+  expect(shape(placed.get("2026-10-31"))).toEqual([]);
+});
+
+test("a Europe/Berlin week places items by Berlin's wall clock, across its spring-forward night", () => {
+  const items = [chip("Monday early", "2026-03-22T23:30:00.000Z"), block("Short night", "2026-03-28T23:30:00.000Z", "2026-03-29T01:30:00.000Z")];
+  const days = daysFrom("2026-03-23");
+  const berlin = placeTimed(items, days, "Europe/Berlin", nominal);
+  expect(shape(berlin.get("2026-03-23"))).toEqual([["Monday early", 30, 60, 0, 1, false]]);
+  expect(shape(berlin.get("2026-03-29"))).toEqual([["Short night", 30, 210, 0, 1, false]]);
+  const utc = placeTimed(items, days, "UTC", nominal);
+  expect(shape(utc.get("2026-03-23"))).toEqual([]);
+  expect(shape(utc.get("2026-03-28"))).toEqual([["Short night", 1410, 1440, 0, 1, false]]);
+  expect(shape(utc.get("2026-03-29"))).toEqual([["Short night", 0, 90, 0, 1, true]]);
+});
+
+test("an Asia/Jerusalem week places items by Jerusalem's wall clock, over midnight and both clock changes", () => {
+  const winter = placeTimed([block("Late", "2026-12-07T21:30:00.000Z", "2026-12-07T23:00:00.000Z")], daysFrom("2026-12-06"), "Asia/Jerusalem", nominal);
+  expect(shape(winter.get("2026-12-07"))).toEqual([["Late", 1410, 1440, 0, 1, false]]);
+  expect(shape(winter.get("2026-12-08"))).toEqual([["Late", 0, 60, 0, 1, true]]);
+
+  const spring = placeTimed([block("Gap", "2026-03-26T23:30:00.000Z", "2026-03-27T00:30:00.000Z")], daysFrom("2026-03-22"), "Asia/Jerusalem", nominal);
+  expect(shape(spring.get("2026-03-27"))).toEqual([["Gap", 90, 210, 0, 1, false]]);
+
+  const autumn = placeTimed([block("Repeat", "2026-10-24T22:30:00.000Z", "2026-10-24T23:30:00.000Z")], daysFrom("2026-10-25"), "Asia/Jerusalem", nominal);
+  expect(shape(autumn.get("2026-10-25"))).toEqual([["Repeat", 90, 150, 0, 1, false]]);
+});
+
+test("the all-day row shows the first rows items A to Z per day and counts the rest as folded", () => {
+  const days = daysFrom("2026-12-07");
+  const { shown, folded } = packAllDay(
+    [
+      allDay("Echo", "2026-12-07"),
+      allDay("delta", "2026-12-07"),
+      allDay("Charlie", "2026-12-07"),
+      allDay("bravo", "2026-12-07"),
+      allDay("Alpha", "2026-12-07"),
+      allDay("Solo", "2026-12-08"),
+      allDay("One", "2026-12-09"),
+      allDay("Two", "2026-12-09"),
+      allDay("Three", "2026-12-09"),
+      allDay("Outside", "2026-12-14"),
+      chip("Timed", "2026-12-08T10:00:00.000Z"),
+    ],
+    days,
+    3,
+  );
+  expect([...shown.keys()]).toEqual(days);
+  expect([...folded.keys()]).toEqual(days);
+  expect(shown.get("2026-12-07")?.map((item) => item.title)).toEqual(["Alpha", "bravo", "Charlie"]);
+  expect(folded.get("2026-12-07")).toBe(2);
+  expect(shown.get("2026-12-08")?.map((item) => item.title)).toEqual(["Solo"]);
+  expect(shown.get("2026-12-09")?.map((item) => item.title)).toEqual(["One", "Three", "Two"]);
+  expect(days.slice(1).map((day) => folded.get(day))).toEqual(days.slice(1).map(() => 0));
+  expect(shown.get("2026-12-13")).toEqual([]);
+});
+
+test("an hour is the scroller's height over the visible hours, never under the minimum", () => {
+  expect(hourHeight(700, 480, 1320, 40)).toBe(50);
+  expect(hourHeight(400, 480, 1320, 40)).toBe(40);
+  expect(hourHeight(700, 600, 600, 40)).toBe(40);
+  expect(hourHeight(0, 480, 1320, 40)).toBe(40);
+});
+
+test("minutes snap to the nearest step of 5, 10, 15 or 30", () => {
+  expect([snapTo(607, 5), snapTo(608, 5)]).toEqual([605, 610]);
+  expect([snapTo(604, 10), snapTo(605, 10)]).toEqual([600, 610]);
+  expect([snapTo(607, 15), snapTo(608, 15)]).toEqual([600, 615]);
+  expect([snapTo(614, 30), snapTo(615, 30)]).toEqual([600, 630]);
+});
+
+test("a pointer's height is minutes into the day, inside 0 to 24:00", () => {
+  expect(minutesAt(450, 50)).toBe(540);
+  expect(minutesAt(475, 50)).toBe(570);
+  expect(minutesAt(-20, 50)).toBe(0);
+  expect(minutesAt(50 * 25, 50)).toBe(1440);
+  expect(minutesAt(100, 0)).toBe(0);
+});
+
+test("a pointer's x is the index of the day under it, inside the shown days", () => {
+  expect([0, 99.9, 100, 699, -5, 900].map((x) => dayAt(x, 700, 7))).toEqual([0, 0, 1, 6, 0, 6]);
+  expect(dayAt(50, 0, 7)).toBe(0);
+});
+
+test("a click drafts an hour from its time floored to the step, cut at the day's end", () => {
+  expect(clickSpan("2026-12-07", 607, 15)).toEqual({ day: "2026-12-07", top: 600, bottom: 660 });
+  expect(clickSpan("2026-12-07", 607, 5)).toEqual({ day: "2026-12-07", top: 605, bottom: 665 });
+  expect(clickSpan("2026-12-07", 1410, 15)).toEqual({ day: "2026-12-07", top: 1410, bottom: 1440 });
+  expect(clickSpan("2026-12-07", 1439, 30)).toEqual({ day: "2026-12-07", top: 1410, bottom: 1440 });
+  expect(clickSpan("2026-12-07", 1440, 15)).toEqual({ day: "2026-12-07", top: 1425, bottom: 1440 });
+});
+
+test("a move keeps the length, snaps the start and stays inside the day it lands on", () => {
+  const span = { day: "2026-12-07", top: 600, bottom: 660 };
+  expect(moveSpan(span, "2026-12-09", 727, 15)).toEqual({ day: "2026-12-09", top: 720, bottom: 780 });
+  expect(moveSpan(span, "2026-12-07", 1430, 15)).toEqual({ day: "2026-12-07", top: 1380, bottom: 1440 });
+  expect(moveSpan(span, "2026-12-07", -40, 15)).toEqual({ day: "2026-12-07", top: 0, bottom: 60 });
+  expect(moveSpan({ day: "2026-12-07", top: 600, bottom: 607 }, "2026-12-07", 700, 15)).toEqual({ day: "2026-12-07", top: 705, bottom: 712 });
+  expect(moveSpan({ day: "2026-12-07", top: 0, bottom: 1440 }, "2026-12-08", 300, 15)).toEqual({ day: "2026-12-08", top: 0, bottom: 1440 });
+  expect(moveSpan({ day: "2026-12-07", top: 600, bottom: 600 }, "2026-12-07", 600, 15)).toEqual({ day: "2026-12-07", top: 600, bottom: 615 });
+});
+
+test("a resize keeps the start, snaps the end and never ends at or before the start or after the day", () => {
+  const span = { day: "2026-12-07", top: 600, bottom: 660 };
+  expect(resizeSpan(span, 727, 15)).toEqual({ day: "2026-12-07", top: 600, bottom: 720 });
+  expect(resizeSpan(span, 590, 15)).toEqual({ day: "2026-12-07", top: 600, bottom: 615 });
+  expect(resizeSpan(span, 600, 30)).toEqual({ day: "2026-12-07", top: 600, bottom: 630 });
+  expect(resizeSpan(span, 1500, 15)).toEqual({ day: "2026-12-07", top: 600, bottom: 1440 });
+  expect(resizeSpan({ day: "2026-12-07", top: 1430, bottom: 1440 }, 1300, 15)).toEqual({ day: "2026-12-07", top: 1430, bottom: 1440 });
+});
+
+test("a span is a Block's start and end in the zone, and one falling into a skipped hour still ends after it starts", () => {
+  expect(spanTimes({ day: "2026-12-07", top: 600, bottom: 660 }, "Asia/Jerusalem")).toEqual({ start: "2026-12-07T08:00:00.000Z", end: "2026-12-07T09:00:00.000Z" });
+  expect(spanTimes({ day: "2026-12-07", top: 1380, bottom: 1440 }, "Asia/Jerusalem")).toEqual({ start: "2026-12-07T21:00:00.000Z", end: "2026-12-07T22:00:00.000Z" });
+  expect(spanTimes({ day: "2026-03-08", top: 90, bottom: 150 }, "America/New_York")).toEqual({ start: "2026-03-08T06:30:00.000Z", end: "2026-03-08T07:30:00.000Z" });
+  expect(spanTimes({ day: "2026-03-08", top: 120, bottom: 180 }, "America/New_York")).toEqual({ start: "2026-03-08T07:00:00.000Z", end: "2026-03-08T08:00:00.000Z" });
+  expect(spanTimes({ day: "2026-03-08", top: 150, bottom: 180 }, "America/New_York")).toEqual({ start: "2026-03-08T07:30:00.000Z", end: "2026-03-08T08:00:00.000Z" });
+  expect(spanTimes({ day: "2026-11-01", top: 90, bottom: 120 }, "America/New_York")).toEqual({ start: "2026-11-01T05:30:00.000Z", end: "2026-11-01T07:00:00.000Z" });
+});

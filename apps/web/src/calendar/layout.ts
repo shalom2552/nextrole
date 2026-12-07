@@ -1,0 +1,116 @@
+import { type BlockTimes, type DatedItem, minutesInDay, wallInstant, zonedWall } from "@nextrole/shared";
+import { byTitle } from "../api/cache";
+
+export interface Span {
+  day: string;
+  top: number;
+  bottom: number;
+}
+
+export interface Placed {
+  item: DatedItem;
+  span: Span;
+  lane: number;
+  lanes: number;
+  continues: boolean;
+}
+
+type Piece = Omit<Placed, "lane" | "lanes">;
+
+const minuteMs = 60_000;
+
+const draftMinutes = 60;
+
+const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
+
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+const byName = (a: DatedItem, b: DatedItem) => byTitle(a.title, b.title) || byText(a.title, b.title) || byText(a.type, b.type) || byText(a.field, b.field) || byText(a.id, b.id);
+
+const byPlace = (a: Piece, b: Piece) => a.span.top - b.span.top || byName(a.item, b.item);
+
+const cut = (top: number, minutes: number) => Math.min(minutesInDay, top + Math.max(1, Math.ceil(minutes)));
+
+const timeOf = (iso: string | null) => (iso === null ? Number.NaN : Date.parse(iso));
+
+function piecesOf(item: DatedItem, days: readonly string[], timeZone: string, nominal: number): Piece[] {
+  const at = timeOf(item.at);
+  if (item.at === null || Number.isNaN(at)) return [];
+  const start = zonedWall(item.at, timeZone);
+  const end = timeOf(item.end);
+  const last = item.end !== null && end > at ? zonedWall(item.end, timeZone) : null;
+  if (last === null || last.day <= start.day) {
+    const bottom = last === null ? cut(start.minutes, nominal) : last.day === start.day && last.minutes > start.minutes ? last.minutes : cut(start.minutes, (end - at) / minuteMs);
+    return [{ item, span: { day: start.day, top: start.minutes, bottom }, continues: false }];
+  }
+  return days
+    .filter((day) => day >= start.day && day <= last.day)
+    .map((day) => ({ item, span: { day, top: day === start.day ? start.minutes : 0, bottom: day === last.day ? last.minutes : minutesInDay }, continues: day !== start.day }))
+    .filter(({ span }) => span.bottom > span.top);
+}
+
+function inLanes(pieces: readonly Piece[]): Placed[] {
+  const placed: Placed[] = [];
+  const ends: number[] = [];
+  let first = 0;
+  let reach = 0;
+  const close = () => {
+    for (const done of placed.slice(first)) done.lanes = ends.length;
+  };
+  for (const piece of pieces) {
+    if (piece.span.top >= reach) {
+      close();
+      first = placed.length;
+      ends.length = 0;
+    }
+    const free = ends.findIndex((end) => end <= piece.span.top);
+    const lane = free === -1 ? ends.length : free;
+    ends[lane] = piece.span.bottom;
+    reach = Math.max(reach, piece.span.bottom);
+    placed.push({ ...piece, lane, lanes: 0 });
+  }
+  close();
+  return placed;
+}
+
+export function placeTimed(items: readonly DatedItem[], days: readonly string[], timeZone: string, nominal: number): ReadonlyMap<string, Placed[]> {
+  const pieces = new Map(days.map((day) => [day, [] as Piece[]]));
+  for (const item of items) for (const piece of piecesOf(item, days, timeZone, nominal)) pieces.get(piece.span.day)?.push(piece);
+  return new Map([...pieces].map(([day, list]) => [day, inLanes(list.sort(byPlace))]));
+}
+
+export function packAllDay(items: readonly DatedItem[], days: readonly string[], rows: number): { shown: ReadonlyMap<string, DatedItem[]>; folded: ReadonlyMap<string, number> } {
+  const byDay = new Map(days.map((day) => [day, [] as DatedItem[]]));
+  for (const item of items) if (item.at === null) byDay.get(item.day)?.push(item);
+  const sorted = [...byDay].map(([day, list]) => [day, list.sort(byName)] as const);
+  return { shown: new Map(sorted.map(([day, list]) => [day, list.slice(0, rows)])), folded: new Map(sorted.map(([day, list]) => [day, Math.max(0, list.length - rows)])) };
+}
+
+export const snapTo = (minutes: number, step: number) => Math.round(minutes / step) * step;
+
+export const hourHeight = (scroller: number, fromMinutes: number, toMinutes: number, min: number) =>
+  toMinutes > fromMinutes ? Math.max(min, (scroller * 60) / (toMinutes - fromMinutes)) : min;
+
+export const minutesAt = (y: number, hour: number) => (hour > 0 ? clamp((y * 60) / hour, 0, minutesInDay) : 0);
+
+export const dayAt = (x: number, width: number, count: number) => (width > 0 ? clamp(Math.floor((x * count) / width), 0, count - 1) : 0);
+
+export function clickSpan(day: string, minutes: number, step: number): Span {
+  const top = clamp(Math.floor(minutes / step) * step, 0, minutesInDay - step);
+  return { day, top, bottom: Math.min(top + draftMinutes, minutesInDay) };
+}
+
+export function moveSpan(span: Span, day: string, top: number, step: number): Span {
+  const length = span.bottom > span.top ? Math.min(span.bottom - span.top, minutesInDay) : step;
+  const start = clamp(snapTo(top, step), 0, minutesInDay - length);
+  return { day, top: start, bottom: start + length };
+}
+
+export const resizeSpan = (span: Span, bottom: number, step: number): Span => ({ ...span, bottom: Math.min(Math.max(snapTo(bottom, step), span.top + step), minutesInDay) });
+
+export function spanTimes(span: Span, timeZone: string): BlockTimes {
+  const start = wallInstant(span.day, span.top, timeZone);
+  const end = wallInstant(span.day, span.bottom, timeZone);
+  if (Date.parse(end) > Date.parse(start)) return { start, end };
+  return { start, end: new Date(Date.parse(start) + Math.max(1, span.bottom - span.top) * minuteMs).toISOString() };
+}

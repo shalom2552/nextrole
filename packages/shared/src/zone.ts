@@ -62,7 +62,7 @@ export function zonedInstant(date: string, time: string, timeZone: string): stri
   return new Date(fitting.length > 0 ? Math.min(...fitting) : before).toISOString();
 }
 
-const minutesInDay = 1440;
+export const minutesInDay = 1440;
 
 const pad = (part: number) => String(part).padStart(2, "0");
 
