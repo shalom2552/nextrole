@@ -11,6 +11,7 @@ import { useBelow } from "../hooks/use-below";
 import { useExit } from "../hooks/use-exit";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { useBackCloses } from "./history-layers";
+import { NestedLayer, useNestedLayer } from "./nested-layer";
 import { IconButton } from "./IconButton";
 import { type Turn, useHeldSheetHeight } from "./held-height";
 import { focusFirst, pressedOpener, useReturnFocus } from "./return-focus";
@@ -60,7 +61,8 @@ export function useHeldWhileDocked<T>(value: T | undefined): T | undefined {
 }
 
 export function useDialogStack(): DialogStack | null {
-  return useContext(StackContext);
+  const stack = useContext(StackContext);
+  return useNestedLayer() ? null : stack;
 }
 
 export function useDialogView(): DialogView {
@@ -329,15 +331,17 @@ export function ResponsiveDialog({
 
   const content = (
     <StackContext.Provider value={stack}>
-      <TurnContext.Provider value={turn}>
-        {views.map((view) => (
-          <ViewScope key={view.id} id={view.id} markDirty={markDirty} action={viewAction}>
-            <div hidden={view !== top} className="flex min-h-0 flex-1 flex-col">
-              {view.content}
-            </div>
-          </ViewScope>
-        ))}
-      </TurnContext.Provider>
+      <NestedLayer nested={false}>
+        <TurnContext.Provider value={turn}>
+          {views.map((view) => (
+            <ViewScope key={view.id} id={view.id} markDirty={markDirty} action={viewAction}>
+              <div hidden={view !== top} className="flex min-h-0 flex-1 flex-col">
+                {view.content}
+              </div>
+            </ViewScope>
+          ))}
+        </TurnContext.Provider>
+      </NestedLayer>
     </StackContext.Provider>
   );
 

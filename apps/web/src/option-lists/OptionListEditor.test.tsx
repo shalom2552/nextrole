@@ -7,7 +7,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../api/query-client";
 import { UndoProvider } from "../undo/undo";
 import { fakeOptionListsApi, testId, testPalette } from "./fake-api";
-import { OptionListEditor } from "./OptionListEditor";
+import { OptionListDialogView, OptionListEditor } from "./OptionListEditor";
+import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { Page, PageSection } from "../components/Page";
 
 const workModes = defineOptionList({
@@ -426,4 +427,46 @@ test("the row's menu stays out of the way while its name is being typed", async 
   fireEvent.contextMenu(box);
 
   expect(screen.queryByRole("menu")).toBeNull();
+});
+
+test("on a phone, in the list's sheet, the replacement list opens above the delete dialog and the sheet keeps its own view", async () => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 500;
+  try {
+    api = fakeOptionListsApi([paletteList], { palette: structuredClone(testPalette) }, { [testPalette[0]?.id as string]: 3 });
+    vi.stubGlobal("fetch", api.fetch);
+    const router = createRouter({
+      routeTree: createRootRoute({
+        component: () => (
+          <ResponsiveDialog open onOpenChange={() => {}} title={paletteList.title}>
+            <OptionListDialogView definition={paletteList} />
+          </ResponsiveDialog>
+        ),
+      }),
+      history: createMemoryHistory(),
+    });
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <UndoProvider>
+          <TooltipProvider>
+            <RouterProvider router={router} />
+          </TooltipProvider>
+        </UndoProvider>
+      </QueryClientProvider>,
+    );
+    const sheet = await screen.findByRole("dialog", { name: paletteList.title });
+    fireEvent.click(await within(sheet).findByRole("button", { name: copy.common.components.rowDelete.label("Gray") }));
+    const dialog = await screen.findByRole("alertdialog", { name: copy.optionLists.deleteOption.confirmTitle("Gray") });
+
+    fireEvent.click(within(dialog).getByRole("combobox", { name: copy.optionLists.deleteOption.replacementLabel }));
+    const blue = await screen.findByRole("option", { name: "Blue" });
+    expect(sheet.contains(blue)).toBe(false);
+    expect(sheet.querySelector("h2")?.textContent).toBe(paletteList.title);
+    fireEvent.click(blue);
+    fireEvent.click(within(dialog).getByRole("button", { name: copy.common.delete }));
+
+    await waitFor(() => expect(api.saves[0]?.body).toMatchObject({ deleted: [testPalette[0]?.id], replacements: { [testPalette[0]?.id as string]: testPalette[2]?.id } }));
+  } finally {
+    window.innerWidth = desktopWidth;
+  }
 });

@@ -7,15 +7,15 @@ import { useBelow } from "../../hooks/use-below";
 import { useBackCloses } from "../history-layers";
 import { pageGutter } from "../page-gutter";
 import { useHeldHeight } from "../held-height";
+import { NestedLayer, useNestedLayer } from "../nested-layer";
 import { keepForToast, ResponsiveDialog, useDialogStack, useSheetTurn } from "../ResponsiveDialog";
-import { InDialog } from "./in-dialog";
 import { bleedVar, sheetRules, UncappedLists } from "./PickerMenu";
 
 export function usePickerSheet() {
   const stack = useDialogStack();
-  const inDialog = useContext(InDialog);
+  const nested = useNestedLayer();
   const touch = useBelow("md");
-  return { touch, sheet: touch && !stack && !inDialog };
+  return { touch, sheet: touch && !stack && !nested };
 }
 
 export type PickerOpener = { trigger: ReactElement; anchor?: never } | { anchor: HTMLElement; trigger?: never };
@@ -153,16 +153,18 @@ export function PickerSurface({ open, onOpenChange, title, shortTitle, trigger, 
         )}
       >
         <SheetPagesContext.Provider value={null}>
-          <UncappedLists value={false}>
-            {footer || form ? (
-              <>
-                <div className={cn("flex min-h-0 flex-1 flex-col", form ? "px-dialog-x py-dialog-y" : "p-menu-pad")}>{children(false)}</div>
-                {footer && <div className={surfaceFoot}>{footer(false)}</div>}
-              </>
-            ) : (
-              children(false)
-            )}
-          </UncappedLists>
+          <NestedLayer>
+            <UncappedLists value={false}>
+              {footer || form ? (
+                <>
+                  <div className={cn("flex min-h-0 flex-1 flex-col", form ? "px-dialog-x py-dialog-y" : "p-menu-pad")}>{children(false)}</div>
+                  {footer && <div className={surfaceFoot}>{footer(false)}</div>}
+                </>
+              ) : (
+                children(false)
+              )}
+            </UncappedLists>
+          </NestedLayer>
         </SheetPagesContext.Provider>
       </PopoverContent>
     </Popover>
