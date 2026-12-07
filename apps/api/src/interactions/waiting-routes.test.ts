@@ -268,7 +268,7 @@ test("a dismissed reminder and a switched-off reminder kind are still listed", a
   expect((await request("POST", "/api/notifications/state", { timeZone: "UTC", items, dismissed: true })).statusCode).toBe(200);
   expect(await waiting()).toEqual(before);
 
-  expect((await request("PATCH", "/api/settings", { notifyFollowUpDue: false, notifyReply: false, notifyQuiet: false })).statusCode).toBe(200);
+  expect((await request("PATCH", "/api/settings", { notifyFollowUpDue: false, notifyQuiet: false })).statusCode).toBe(200);
   expect(await waiting()).toEqual(before);
 });
 

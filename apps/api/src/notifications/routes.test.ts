@@ -122,30 +122,6 @@ test("a dismissed Follow-Up stays gone until its date changes", async () => {
   expect(await only()).toMatchObject({ cause: iso(23, 9), read: false });
 });
 
-test("a reply a Contact and their Application share is one Notification naming the Contact and opening the Application", async () => {
-  const mia = await contact("Mia Schröder");
-  const halcyon = await application();
-  const message = await log("incoming", iso(21), { contacts: [mia], applications: [halcyon] });
-
-  expect(await only()).toMatchObject({
-    key: `reply:${message.id}`,
-    kind: "reply",
-    cause: iso(21),
-    record: { type: "applications", id: halcyon },
-    facts: { names: ["Mia Schröder"], message: message.values.title },
-  });
-});
-
-test("a dismissed reply returns with a new incoming message", async () => {
-  const mia = await contact("Mia Schröder");
-  await log("incoming", iso(20), { contacts: [mia] });
-  await post([await only()], { dismissed: true });
-  expect(await listed()).toEqual([]);
-
-  const newer = await log("incoming", iso(22), { contacts: [mia] });
-  expect(await only()).toMatchObject({ key: `reply:${newer.id}`, read: false });
-});
-
 test("a Quiet thread a Contact and their Application share is one Notification, and returns after a new outgoing touch goes Quiet", async () => {
   const mia = await contact("Mia Schröder");
   const halcyon = await application();
@@ -185,9 +161,8 @@ test("a change sent for a cause that has changed since is skipped", async () => 
 });
 
 test("a kind turned off in Settings derives nothing", async () => {
-  const mia = await contact("Mia Schröder");
-  await log("incoming", iso(21), { contacts: [mia] });
-  expect((await request("PATCH", "/api/settings", { notifyReply: false })).statusCode).toBe(200);
+  await contact("Lena Hartmann", followUp(iso(22)));
+  expect((await request("PATCH", "/api/settings", { notifyFollowUpDue: false })).statusCode).toBe(200);
   expect(await listed()).toEqual([]);
 });
 
@@ -210,12 +185,10 @@ test("an unknown or missing time zone, a bad item list or no change to make is r
 const storedKeys = async () => (await testApp.database.db.select({ key: notificationStates.key }).from(notificationStates)).map(({ key }) => key).toSorted();
 
 test("a write sweeps the stored state of a Notification gone and never read or dismissed, or last read or dismissed over 30 days ago", async () => {
-  const mia = await contact("Mia Schröder");
-  const read = await log("incoming", iso(21), { contacts: [mia] });
+  const mia = await contact("Mia Schröder", followUp(iso(21)));
   await post([await only()], { read: true });
-  const noah = await contact("Noah Weber");
-  await log("incoming", iso(20), { contacts: [noah] });
-  const unread = (await listed()).filter((notification) => notification.key !== `reply:${read.id}`);
+  const noah = await contact("Noah Weber", followUp(iso(20)));
+  const unread = (await listed()).filter((notification) => notification.key !== `followUpDue:contacts:${mia}`);
   await post(unread, { read: true });
   await post(unread, { read: false });
   const lena = await contact("Lena Hartmann", followUp(iso(22)));
@@ -223,11 +196,11 @@ test("a write sweeps the stored state of a Notification gone and never read or d
   expect((await request("DELETE", `/api/entities/contacts/${noah}`)).statusCode).toBe(200);
 
   await post(await listed(), { read: true });
-  expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`, `reply:${read.id}`].toSorted());
+  expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`, `followUpDue:contacts:${mia}`].toSorted());
 
   clock = at(start.toISOString(), 30 * dayMs);
   await post(await listed(), { read: true });
-  expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`, `reply:${read.id}`].toSorted());
+  expect(await storedKeys()).toEqual([`followUpDue:contacts:${lena}`, `followUpDue:contacts:${mia}`].toSorted());
 
   clock = at(start.toISOString(), 30 * dayMs + 1);
   await post(await listed(), { read: true });
@@ -244,15 +217,15 @@ test("undoing a dismiss keeps the digest dismissed that day", async () => {
   expect((await listed()).map((notification) => notification.kind)).toEqual(["followUpDue"]);
 });
 
-test("a dismissed reply stays dismissed while a Follow-Up hides it for a while", async () => {
-  const mia = await contact("Mia Schröder");
-  await log("incoming", iso(21), { contacts: [mia] });
+test("a dismissed Quiet Application stays dismissed while a Follow-Up hides it for a while", async () => {
+  const halcyon = await application();
+  await log("outgoing", iso(10), { applications: [halcyon] });
   await post([await only()], { dismissed: true });
-  expect((await request("PATCH", `/api/entities/contacts/${mia}`, followUp(iso(28)))).statusCode).toBe(200);
+  expect((await request("PATCH", `/api/entities/applications/${halcyon}`, followUp(iso(28)))).statusCode).toBe(200);
   await contact("Lena Hartmann", followUp(iso(22)));
   await post([await only()], { read: true });
 
-  expect((await request("PATCH", `/api/entities/contacts/${mia}`, { followUp: null })).statusCode).toBe(200);
+  expect((await request("PATCH", `/api/entities/applications/${halcyon}`, { followUp: null })).statusCode).toBe(200);
   expect(await only()).toMatchObject({ kind: "followUpDue", read: true });
 });
 

@@ -1,5 +1,7 @@
 import { copy, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { settings } from "../db/schema.js";
+import { withoutJournal } from "../journal/journal.js";
 import { createTestApp, type TestApp } from "../test-app.js";
 
 const defaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default]));
@@ -109,4 +111,15 @@ test("Day Ends not after Day Starts is refused at the field the patch named, and
   const both = await patch({ calendarFrom: "06:00", calendarTo: "20:00" });
   expect(both.statusCode).toBe(200);
   expect(both.json().data).toMatchObject({ calendarFrom: "06:00", calendarTo: "20:00" });
+});
+
+test("a settings row from before Replies Owed was removed still reads, without it, and a patch naming it is refused", async () => {
+  await testApp.app.inject({ method: "GET", url: "/api/settings" });
+  await withoutJournal(testApp.database.db, (tx) => tx.update(settings).set({ notifyReply: false }));
+
+  const response = await testApp.app.inject({ method: "GET", url: "/api/settings" });
+
+  expect(response.statusCode).toBe(200);
+  expect(Object.keys(response.json()).toSorted()).toEqual(Object.keys(defaults).toSorted());
+  expect((await testApp.app.inject({ method: "PATCH", url: "/api/settings", payload: { notifyReply: true } })).statusCode).toBe(400);
 });

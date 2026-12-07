@@ -696,7 +696,7 @@ async function main() {
 
   const { notifications } = await call<{ notifications: { key: string; cause: string; kind: string }[] }>("GET", "/api/notifications?timeZone=UTC");
   const marks: [kind: string, change: Json][] = [
-    ["reply", { read: true }],
+    ["followUpDue", { read: true }],
     ["quiet", { dismissed: true }],
   ];
   for (const [kind, change] of marks) {

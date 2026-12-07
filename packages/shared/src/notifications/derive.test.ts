@@ -81,39 +81,11 @@ describe("when a Notification happened", () => {
   test("is the time for a moment today, and Today for a Follow-Up on a day with no time", () => {
     expect(notificationWhen(dueAt("2026-11-23T09:30:00.000Z", true), { today })).toBe(formatTime("2026-11-23T09:30:00.000Z"));
     expect(notificationWhen(dueAt("2026-11-23T00:00:00.000Z", false), { today })).toBe(when.today);
-    const owed = one(facts([subject({ type: "contacts", id: mia, name: "Mia Schröder", state: "waitingOnMe", cause: { at: "2026-11-23T08:15:00.000Z", interaction: message } })]));
-    expect(notificationWhen(owed, { today })).toBe(formatTime("2026-11-23T08:15:00.000Z"));
   });
 
   test("on an earlier day is the day, with no time", () => {
     expect(notificationWhen(dueAt("2026-11-22T09:30:00.000Z", true), { today })).toBe(when.yesterday);
     expect(notificationWhen(dueAt("2026-11-22T00:00:00.000Z", false), { today })).toBe(when.yesterday);
-  });
-});
-
-describe("a reply owed", () => {
-  const owed = (type: WaitingSubject["type"], id: string, name: string) => subject({ type, id, name, state: "waitingOnMe", cause: { at: "2026-11-21T09:00:00.000Z", interaction: message } });
-
-  test("shared by a Contact and their Application is one Notification naming the Contact and opening the Application", () => {
-    const notification = one(facts([owed("contacts", mia, "Mia Schröder"), owed("applications", halcyon, "Halcyon · Engineer")]));
-    expect(notification).toMatchObject({ kind: "reply", key: `reply:${message}`, cause: "2026-11-21T09:00:00.000Z", record: { type: "applications", id: halcyon } });
-    expect(notificationWords(notification, { today })).toEqual({
-      title: copy.app.notifications.reply.title(["Mia Schröder"]),
-      detail: "Message from Mia Schröder",
-      kind: copy.app.notifications.reply.kind,
-      dismissed: copy.app.notifications.dismissed,
-    });
-  });
-
-  test("on a Contact alone opens the Contact, and on an Application alone names it", () => {
-    expect(one(facts([owed("contacts", mia, "Mia Schröder")])).record).toEqual({ type: "contacts", id: mia });
-    const application = one(facts([owed("applications", halcyon, "Halcyon · Engineer")]));
-    expect(application.facts).toMatchObject({ names: ["Halcyon · Engineer"] });
-  });
-
-  test("from two messages is two Notifications", () => {
-    const other = { ...owed("contacts", lena, "Lena Hartmann"), cause: { at: "2026-11-22T09:00:00.000Z", interaction: sentNote } };
-    expect(derive(facts([owed("contacts", mia, "Mia Schröder"), other])).derived.map((found) => found.key)).toEqual([`reply:${message}`, `reply:${sentNote}`]);
   });
 });
 
@@ -150,7 +122,6 @@ describe("a Quiet thread", () => {
 describe("the list", () => {
   const all = facts(
     [
-      subject({ type: "contacts", id: mia, name: "Mia Schröder", state: "waitingOnMe", cause: { at: "2026-11-21T09:00:00.000Z", interaction: message } }),
       subject({ type: "contacts", id: lena, name: "Lena Hartmann", state: "quiet", cause: { at: "2026-11-01T09:00:00.000Z", interaction: sentNote } }),
       subject({ type: "applications", id: meridian, name: "Meridian", state: "followUpDue", cause: { at: "2026-11-22T00:00:00.000Z", interaction: null } }),
     ],
@@ -158,16 +129,16 @@ describe("the list", () => {
   );
 
   test("leaves out a kind whose toggle is off", () => {
-    expect(derive(all, { notifyReply: false }).derived.map((found) => found.kind)).toEqual(["followUpDue", "quiet"]);
-    expect(derive(all, { notifyReply: false, notifyQuiet: false, notifyFollowUpDue: false })).toEqual({ derived: [], next: null });
+    expect(derive(all, { notifyQuiet: false }).derived.map((found) => found.kind)).toEqual(["followUpDue"]);
+    expect(derive(all, { notifyQuiet: false, notifyFollowUpDue: false })).toEqual({ derived: [], next: null });
   });
 
   test("is newest first, and says when it changes next", () => {
     const { derived, next } = derive(all);
     expect(notificationList(derived, next, [])).toEqual({
-      notifications: [expect.objectContaining({ kind: "followUpDue", read: false }), expect.objectContaining({ kind: "reply", read: false }), expect.objectContaining({ kind: "quiet", read: false })],
-      total: 3,
-      unread: 3,
+      notifications: [expect.objectContaining({ kind: "followUpDue", read: false }), expect.objectContaining({ kind: "quiet", read: false })],
+      total: 2,
+      unread: 2,
       next: "2026-11-25T00:00:00.000Z",
     });
   });
@@ -195,13 +166,12 @@ describe("the list", () => {
   test("reads its stored state only while the cause is the same", () => {
     const { derived, next } = derive(all);
     const states: NotificationState[] = [
-      { key: `reply:${message}`, cause: "2026-11-21T09:00:00.000Z", read: true, dismissed: false },
-      { key: `quiet:${sentNote}`, cause: "2026-11-01T09:00:00.000Z", read: false, dismissed: true },
+      { key: `quiet:${sentNote}`, cause: "2026-11-01T09:00:00.000Z", read: true, dismissed: false },
       { key: `followUpDue:applications:${meridian}`, cause: "2026-11-15T00:00:00.000Z", read: true, dismissed: true },
     ];
     expect(notificationList(derived, next, states).notifications.map(({ kind, read }) => ({ kind, read }))).toEqual([
       { kind: "followUpDue", read: false },
-      { kind: "reply", read: true },
+      { kind: "quiet", read: true },
     ]);
   });
 });

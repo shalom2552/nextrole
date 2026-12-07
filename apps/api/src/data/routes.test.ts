@@ -154,6 +154,18 @@ test("an import of an export from before the Dashboard was one layout gives the 
   expect(await answer(app, "GET", "/api/dashboard")).toEqual(fresh);
 });
 
+test("an import of an export naming things since removed loads, and the pages drop what no longer exists", async () => {
+  const app = await seeded();
+  const file = await exported(app);
+  const settingsRows = file.tables.settings?.map((row) => ({ ...row, notify_reply: false }));
+
+  const response = await importInto(app, { ...file, tables: { ...file.tables, settings: settingsRows } });
+
+  expect(response.statusCode, response.body).toBe(200);
+  await pagesAnswer(app);
+  expect(await answer(app, "GET", "/api/settings")).not.toHaveProperty("notifyReply");
+});
+
 test("the export names the file and holds readable records with text values, archived ones too", async () => {
   const app = await seeded();
 

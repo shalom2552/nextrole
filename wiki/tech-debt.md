@@ -32,3 +32,4 @@ _Cap: 60 lines._
 - **Each answered record search re-renders the page behind its picker or the menu**: hit rows mount a `Subtitle` whose option lists and settings refetch (`staleTime` 0), 5 to 6 extra GETs per answer. Fix: `refetchOnMount: false` on those reads (`HitRow`, `OwnOptionCell`).
 - **Ctrl+B toggles the sidebar while bolding in the rich-text editor**: the sidebar listener (`sidebar.tsx`) does not skip text fields or `defaultPrevented`. Fix: skip them there.
 - **Waiting turns a day-only Follow-Up due at UTC midnight**: entity reads and `/api/waiting` know no time zone, so west of UTC it is due the evening before. Fix: send the browser zone on those reads; `waitingState`, `apps/api/src/interactions/waiting.ts`.
+- **`notify_reply` stays as an unused column** after Replies Owed went: dropping it is a table change, which costs the user an export and import. Fix: drop it from `settings` in `apps/api/src/db/schema.ts` before release (#113).

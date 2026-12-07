@@ -241,7 +241,6 @@ export const app = {
       followUpDue: { label: `${followUp.title.many} Due`, description: `When a ${followUp.sentence.one} date arrives.` },
       reminderDue: { label: `${note.title.one} ${reminder.title.many}`, description: `When a ${note.sentence.one}’s ${reminder.sentence.one} date arrives.` },
       quiet: { label: `Went ${quiet.title}`, description: `When someone you’re waiting on hasn’t replied in ${quietAfter} days.` },
-      reply: { label: "Replies Owed", description: "When someone is waiting on your reply." },
       planned: { label: `Planned ${interaction.title.many}`, description: `Before each planned ${interaction.sentence.one} starts.` },
       digestTime: { label: digestTime },
       reminderLead: {
@@ -266,7 +265,7 @@ export const app = {
     loadError: "Couldn’t Load Notifications",
     empty: {
       title: "No Notifications",
-      description: `${capitalized(followUp.sentence.many)} and ${reminder.sentence.many} that come due, replies you owe, ${quiet.sentence} ${thread.sentence.many} and planned ${interaction.sentence.many} show here.`,
+      description: `${capitalized(followUp.sentence.many)} and ${reminder.sentence.many} that come due, ${quiet.sentence} ${thread.sentence.many} and planned ${interaction.sentence.many} show here.`,
     },
     emptyUnread: { title: "No Unread Notifications", description: "You’re all caught up." },
     notificationSettings: "Notification Settings",
@@ -297,10 +296,6 @@ export const app = {
     reminderDue: {
       kind: reminder.title.one,
     },
-    reply: {
-      title: (names: readonly string[]) => `Reply to ${list(names, "and")}`,
-      kind: "Reply",
-    },
     quiet: {
       title: (names: readonly string[]) => `${list(names, "and")} Went ${quiet.title}`,
       detail: (days: number) => `No reply in ${formatDays(days)}`,
@@ -317,7 +312,6 @@ export const app = {
     digest: {
       title: "Today’s Digest",
       counts: {
-        reply: (n: number) => `${n} to reply`,
         followUpDue: (n: number) => count(n, followUp.sentence),
         reminderDue: (n: number) => count(n, reminder.sentence),
         quiet: (n: number) => `${n} ${quiet.sentence}`,

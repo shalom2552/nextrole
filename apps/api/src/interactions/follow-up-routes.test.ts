@@ -78,8 +78,8 @@ const none = { rows: [], total: 0 };
 test("a reminder on a merged thread sets the Follow-Up of every member in one change, and the row leaves the list and the bell at once", async () => {
   const mia = await contact("Mia Schröder");
   const halcyon = await application("Halcyon");
-  await log("incoming", iso(21), { contacts: [mia.id], applications: [halcyon.id] });
-  const [row] = (await waiting()).states.waitingOnMe.rows;
+  await log("outgoing", iso(10), { contacts: [mia.id], applications: [halcyon.id] });
+  const [row] = (await waiting()).states.quiet.rows;
   expect(row?.records).toHaveLength(2);
   expect((await bell()).notifications).toHaveLength(1);
 
@@ -93,18 +93,18 @@ test("a reminder on a merged thread sets the Follow-Up of every member in one ch
     ["applications", halcyon.id, due(iso(26), "Chase the offer")],
   ]);
   for (const { type, record } of data as FollowUpWritten[]) expect((await get(type, record.id)).json()).toEqual(record);
-  expect((await waiting()).states.waitingOnMe).toEqual(none);
+  expect((await waiting()).states.quiet).toEqual(none);
   expect((await bell()).notifications).toEqual([]);
 });
 
 test("undo by the change id restores every member and brings the row back", async () => {
   const mia = await contact("Mia Schröder");
   const halcyon = await application("Halcyon");
-  await log("incoming", iso(21), { contacts: [mia.id], applications: [halcyon.id] });
+  await log("outgoing", iso(10), { contacts: [mia.id], applications: [halcyon.id] });
   const before = await waiting();
   const records = [(await get("contacts", mia.id)).json(), (await get("applications", halcyon.id)).json()];
 
-  const { change } = (await setFollowUps(before.states.waitingOnMe.rows[0]?.records ?? [], due(iso(26)))).json();
+  const { change } = (await setFollowUps(before.states.quiet.rows[0]?.records ?? [], due(iso(26)))).json();
   expect((await request("POST", `/api/changes/${change.id}/undo`, {})).statusCode).toBe(200);
 
   expect([(await get("contacts", mia.id)).json(), (await get("applications", halcyon.id)).json()]).toEqual(records);
@@ -114,8 +114,8 @@ test("undo by the change id restores every member and brings the row back", asyn
 test("once a merged row's Follow-Up comes due it is one Follow-Ups Due row, and one Done clears every member in one change that undo takes back", async () => {
   const mia = await contact("Mia Schröder");
   const halcyon = await application("Halcyon");
-  await log("incoming", iso(21), { contacts: [mia.id], applications: [halcyon.id] });
-  const [thread] = (await waiting()).states.waitingOnMe.rows;
+  await log("outgoing", iso(10), { contacts: [mia.id], applications: [halcyon.id] });
+  const [thread] = (await waiting()).states.quiet.rows;
   await setFollowUps(thread?.records ?? [], due(iso(24, 9), "Chase the offer"));
 
   clock = new Date(iso(24, 10));
