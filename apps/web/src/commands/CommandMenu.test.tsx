@@ -547,6 +547,7 @@ test("go: lists only Go to rows, Settings first and its sections below, and sear
       copy.common.goTo(settingsTitle),
       inSettings(copy.app.settings.profile.title),
       inSettings(copy.app.settings.general),
+      inSettings(copy.app.settings.calendar.title),
       inSettings(copy.app.settings.notifications.title),
       inSettings(copy.app.settings.data.title),
       inSettings(copy.app.settings.help),

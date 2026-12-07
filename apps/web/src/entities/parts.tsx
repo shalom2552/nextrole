@@ -13,13 +13,13 @@ import {
   organizationType,
   recordTypes,
   type RecordRef,
-  shownTypes,
 } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { ApplicationsSection, ApplicationStage, NewApplicationButton } from "../applications/ApplicationsSection";
 import { appliedControl } from "../applications/AppliedField";
 import { StageHistorySection } from "../applications/StageHistorySection";
+import { BlockRedirect, BlocksRedirect } from "../calendar/BlockRedirect";
 import { stageHistoryQuery } from "../applications/stage-history-api";
 import { timelineQuery } from "../interactions/api";
 import { InteractionsSection, interactionLinkKey } from "../interactions/InteractionsSection";
@@ -41,9 +41,15 @@ import { listPath, newPath, recordPath } from "./paths";
 
 export type PrefillFrom = (at: RecordRef) => Record<string, string> | undefined;
 
+export interface OwnPages {
+  list: () => ReactElement;
+  record: () => ReactElement;
+}
+
 export interface WebEntityPart {
   icon: LucideIcon;
-  shortcut: string;
+  shortcut?: string;
+  ownPages?: OwnPages;
   newShortcut?: string;
   newFrom?: PrefillFrom;
   list?: () => ReactElement;
@@ -56,11 +62,7 @@ export interface WebEntityPart {
   reads?: (id: string) => readonly SectionRead[];
 }
 
-type ShownType = (typeof shownTypes)[number];
-
-export const pagedTypes = entityTypes.filter((type): type is ShownType => (shownTypes as readonly EntityType[]).includes(type));
-
-export const webEntityParts: EntityParts<WebEntityPart, ShownType["slug"]> = {
+export const webEntityParts: EntityParts<WebEntityPart> = {
   organizations: {
     icon: entityLooks.organizations.icon,
     shortcut: "o",
@@ -116,6 +118,10 @@ export const webEntityParts: EntityParts<WebEntityPart, ShownType["slug"]> = {
     caption: (record) => <EditedLine record={record} />,
     useMenu: useNoteMenu,
   },
+  blocks: {
+    icon: entityLooks.blocks.icon,
+    ownPages: { list: () => <BlocksRedirect />, record: () => <BlockRedirect /> },
+  },
 };
 
 export function entityNavItems<Slug extends string>(
@@ -128,18 +134,25 @@ export function entityNavItems<Slug extends string>(
 }
 
 export function entityPageRoutes<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): PageRoute[] {
-  return types.flatMap((type) => [
-    { path: listPath(type), page: () => parts[type.slug].list?.() ?? <EntityListPage type={type} /> },
-    { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} caption={parts[type.slug].caption !== undefined} /> },
-    {
-      path: recordPath(type, "$id"),
-      page: () => <EntityDetailPage type={type} {...parts[type.slug]} />,
-    },
-  ]);
+  return types.flatMap((type) => {
+    const own = parts[type.slug].ownPages;
+    if (own) {
+      return [
+        { path: listPath(type), page: own.list },
+        { path: newPath(type), page: own.list },
+        { path: recordPath(type, "$id"), page: own.record },
+      ];
+    }
+    return [
+      { path: listPath(type), page: () => parts[type.slug].list?.() ?? <EntityListPage type={type} /> },
+      { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} caption={parts[type.slug].caption !== undefined} /> },
+      { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} {...parts[type.slug]} /> },
+    ];
+  });
 }
 
 export const entityNav: EntityNav = {
   records: entityNavItems(recordTypes, webEntityParts),
   library: entityNavItems(libraryTypes, webEntityParts),
 };
-export const entityPages = entityPageRoutes(pagedTypes, webEntityParts);
+export const entityPages = entityPageRoutes(entityTypes, webEntityParts);

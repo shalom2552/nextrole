@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { calendarSettingKeys, contactType, copy, emptyProfile, interactionType, notificationKinds, optionListColorSettings, settingDefinitions } from "@nextrole/shared";
+import { contactType, copy, emptyProfile, interactionType, notificationKinds, optionListColorSettings, settingDefinitions, settingsPairErrors, type Settings } from "@nextrole/shared";
 import { App } from "../App";
 import { dashboardPath } from "../dashboard/api";
 import { defaultRead } from "../dashboard/fake-api";
@@ -43,6 +43,10 @@ function fakeApi() {
     if (method === "GET" && url === dashboardPath) return Response.json(defaultRead);
     if (method === "GET" && url === profilePath) return Response.json(emptyProfile);
     if (method === "PATCH" && url === "/api/settings") {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      const errors = settingsPairErrors({ ...state, ...body } as Settings, Object.keys(body));
+      const [message] = Object.values(errors);
+      if (message) return Response.json({ message, errors }, { status: 400 });
       const change = { id: `c${journal.length + 1}`, label: "Changed Accent color", before: String(state.accentColor) };
       patches.push(JSON.parse(String(init?.body)));
       Object.assign(state, JSON.parse(String(init?.body)));
@@ -133,8 +137,7 @@ test("each section holds its settings in groups, a titled group a region named b
     }
   }
 
-  const unplaced: readonly string[] = calendarSettingKeys;
-  expect(shown.sort()).toEqual(Object.keys(settingDefinitions).filter((key) => !Object.hasOwn(optionListColorSettings, key) && !unplaced.includes(key)).sort());
+  expect(shown.sort()).toEqual(Object.keys(settingDefinitions).filter((key) => !Object.hasOwn(optionListColorSettings, key)).sort());
 });
 
 test("a saved setting shows itself, with no toast; Ctrl+Z undoes it and Ctrl+Shift+Z redoes it", async () => {
@@ -278,13 +281,13 @@ async function openNotifications() {
   return screen.findByRole("region", { name: copy.app.settings.notifications.title });
 }
 
-test("Notifications comes after General and holds a switch per Notification kind under Alerts, then Digest Time and Remind Me Before under Timing", async () => {
+test("Notifications comes after General and Calendar and holds a switch per Notification kind under Alerts, then Digest Time and Remind Me Before under Timing", async () => {
   const region = await openNotifications();
   expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.alerts })).toBeDefined();
   expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.timing })).toBeDefined();
 
   const sections = within(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).getAllByRole("link");
-  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.notifications.title, copy.app.settings.data.title, copy.app.settings.help]);
+  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.calendar.title, copy.app.settings.notifications.title, copy.app.settings.data.title, copy.app.settings.help]);
   const switches = await within(region).findAllByRole("switch");
   expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
   expect(within(region).getByRole("switch", { name: copy.app.settings.notifications.reminderDue.label })).toBeDefined();
@@ -314,6 +317,68 @@ test("Digest Time saves when the box is left, and Remind Me Before saves on choo
 
   fireEvent.click(within(region).getByRole("radio", { name: copy.app.settings.notifications.reminderLead.day1 }));
   await waitFor(() => expect(api.patches).toContainEqual({ reminderLead: "1440" }));
+});
+
+const calendar = copy.app.settings.calendar;
+
+async function openCalendar() {
+  window.history.replaceState(null, "", `/settings/${settingsSections.calendar.id}`);
+  render(<App />);
+  const region = await screen.findByRole("region", { name: calendar.title });
+  await within(region).findByRole("radiogroup", { name: calendar.weekStart.label });
+  return region;
+}
+
+test("Calendar holds Week Starts On, Day Starts, Day Ends and Snap To, the two choices as segmented controls set to Monday and 15 minutes", async () => {
+  const region = await openCalendar();
+
+  const titles = [...region.querySelectorAll("[data-setting-row] [data-slot=field-label]")].map((label) => label.textContent);
+  expect(titles).toEqual([calendar.weekStart.label, calendar.calendarFrom.label, calendar.calendarTo.label, calendar.calendarSnap.label]);
+  expect(within(region).getByRole("radio", { name: calendar.weekStart.monday }).getAttribute("aria-checked")).toBe("true");
+  expect(within(region).getByRole("radio", { name: calendar.calendarSnap.minutes15 }).getAttribute("aria-checked")).toBe("true");
+  expect((within(region).getByLabelText(calendar.calendarFrom.label) as HTMLInputElement).value).toBe("08:00");
+  expect((within(region).getByLabelText(calendar.calendarTo.label) as HTMLInputElement).value).toBe("22:00");
+});
+
+test("each Calendar setting saves in place with no toast: the choices on choosing, the hours when the box is left", async () => {
+  const region = await openCalendar();
+
+  fireEvent.click(within(region).getByRole("radio", { name: calendar.weekStart.sunday }));
+  await waitFor(() => expect(api.patches).toContainEqual({ weekStart: "sunday" }));
+  fireEvent.click(within(region).getByRole("radio", { name: calendar.calendarSnap.minutes30 }));
+  await waitFor(() => expect(api.patches).toContainEqual({ calendarSnap: "30" }));
+
+  const from = within(region).getByLabelText(calendar.calendarFrom.label) as HTMLInputElement;
+  from.focus();
+  fireEvent.change(from, { target: { value: "07:00" } });
+  fireEvent.blur(from);
+  await waitFor(() => expect(api.patches).toContainEqual({ calendarFrom: "07:00" }));
+
+  await waitFor(() => expect(within(region).getByRole("radio", { name: calendar.calendarSnap.minutes30 }).getAttribute("aria-checked")).toBe("true"));
+  expect(within(region).getByRole("radio", { name: calendar.weekStart.sunday }).getAttribute("aria-checked")).toBe("true");
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
+});
+
+test("Day Ends at or before Day Starts shows the error at Day Ends, saves nothing, and clears once a later time saves", async () => {
+  const region = await openCalendar();
+
+  const to = within(region).getByLabelText(calendar.calendarTo.label) as HTMLInputElement;
+  to.focus();
+  fireEvent.change(to, { target: { value: "08:00" } });
+  fireEvent.blur(to);
+
+  const error = await within(region).findByText(calendar.endsAfterStarts);
+  expect(to.getAttribute("aria-invalid")).toBe("true");
+  expect(to.getAttribute("aria-describedby")).toContain(error.id);
+  expect(within(region).getByLabelText(calendar.calendarFrom.label).getAttribute("aria-invalid")).toBeNull();
+  expect(api.patches).toEqual([]);
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
+
+  to.focus();
+  fireEvent.change(to, { target: { value: "20:00" } });
+  fireEvent.blur(to);
+  await waitFor(() => expect(api.patches).toEqual([{ calendarTo: "20:00" }]));
+  await waitFor(() => expect(within(region).queryByText(calendar.endsAfterStarts)).toBeNull());
 });
 
 async function openHelp() {

@@ -5,7 +5,7 @@ import { App } from "../App";
 import { testCustomField } from "../custom-fields/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
-import { pagedTypes, webEntityParts } from "./parts";
+import { webEntityParts } from "./parts";
 import {
   api,
   bands,
@@ -118,7 +118,7 @@ test("an unknown URL shows Page not found inside the shell, with a link to the f
 
 const jobRoles: Option[] = ["Analyst", "Writer"].map((name, index) => ({ id: testId(80 + index), name, position: index, color: testPalette[0]?.id as string, extras: {} }));
 
-const typedTitles = pagedTypes.filter((type) => !titleFieldOf(type)?.computed && !webEntityParts[type.slug].list);
+const typedTitles = entityTypes.filter((type) => !titleFieldOf(type)?.computed && !webEntityParts[type.slug].list && !webEntityParts[type.slug].ownPages);
 
 describe.each(typedTitles.map((type) => [type.labels.title.many, type] as const))("%s list", (_plural, type: EntityType) => {
   const titleHeader = titleLabel(type);

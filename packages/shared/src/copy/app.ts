@@ -19,6 +19,8 @@ const currency = "Currency";
 
 const settingsTitle = "Settings";
 
+const calendarTitle = "Calendar";
+
 const dayStarts = "Day Starts";
 
 const dayEnds = "Day Ends";
@@ -36,7 +38,7 @@ export const app = {
     records: terms.record.title.many,
     library: "Library",
     dashboard: terms.dashboard.title,
-    calendar: "Calendar",
+    calendar: calendarTitle,
     pipeline: pipeline.title,
     docs: "Docs",
     stats: "Stats",
@@ -224,6 +226,7 @@ export const app = {
       },
     },
     calendar: {
+      title: calendarTitle,
       weekStart: { label: "Week Starts On", sunday: "Sunday", monday: "Monday" },
       calendarFrom: { label: dayStarts },
       calendarTo: { label: dayEnds },

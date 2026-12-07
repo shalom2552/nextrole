@@ -137,7 +137,7 @@ export type SettingKey = keyof Settings & string;
 
 export const settingDefaults = Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])) as Settings;
 
-export const calendarSettingKeys = Object.keys(calendarSettings) as (keyof typeof calendarSettings)[];
+export const calendarSettingKeys = Object.keys(calendarSettings) as [keyof typeof calendarSettings, ...(keyof typeof calendarSettings)[]];
 
 const calendarHours: readonly string[] = ["calendarFrom", "calendarTo"] satisfies SettingKey[];
 

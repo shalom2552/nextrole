@@ -1,6 +1,6 @@
-import { contactType, copy, type EntityParts, type EntityType, namedByText, noteType, type Settings, settingDefinitions } from "@nextrole/shared";
+import { contactType, copy, type EntityParts, type EntityType, entityTypes, namedByText, noteType, type Settings, settingDefinitions } from "@nextrole/shared";
 import { BellIcon, CornerDownLeftIcon, type LucideIcon, PanelLeftIcon, PencilIcon, Redo2Icon, SearchIcon, SunMoonIcon, Undo2Icon, XIcon } from "lucide-react";
-import { type PrefillFrom, pagedTypes, type WebEntityPart, webEntityParts } from "../entities/parts";
+import { type PrefillFrom, type WebEntityPart, webEntityParts } from "../entities/parts";
 import { newLabel, newPath } from "../entities/paths";
 import { reminderIcon } from "../notifications/look";
 import { landingPath, type Nav, navItems } from "../shell/nav";
@@ -82,7 +82,7 @@ const openNotifications: Command = { id: "openNotifications", group: "goTo", lab
 
 function newCommands<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): Command[] {
   return [
-    ...types.map((type): Command => {
+    ...types.filter((type) => !parts[type.slug].ownPages).map((type): Command => {
       const part = parts[type.slug];
       const named = namedByText(type) ? { named: { field: type.titleField, thing: type.labels.title.one } } : {};
       return { id: `new:${type.slug}`, group: "new", label: newLabel(type), icon: part.icon, chord: singleKey(part.newShortcut), run: { to: newPath(type), from: part.newFrom }, ...named };
@@ -118,4 +118,4 @@ export function commandsFor<Slug extends string>(nav: Nav, types: readonly Entit
   return [...newCommands(types, parts), ...goToCommands(nav), openNotifications, ...actionCommands];
 }
 
-export const appCommands = (nav: Nav): Command[] => commandsFor(nav, pagedTypes, webEntityParts);
+export const appCommands = (nav: Nav): Command[] => commandsFor(nav, entityTypes, webEntityParts);

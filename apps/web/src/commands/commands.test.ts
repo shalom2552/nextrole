@@ -1,4 +1,4 @@
-import { applicationType, contactType, copy, defineEntityType, interactionType, noteType, organizationType } from "@nextrole/shared";
+import { applicationType, blockType, contactType, copy, defineEntityType, interactionType, noteType, organizationType } from "@nextrole/shared";
 import { RocketIcon } from "lucide-react";
 import { expect, test } from "vitest";
 import { entityNavItems } from "../entities/parts";
@@ -57,6 +57,13 @@ test("a type added to the registry gets a New row and a Go To row", () => {
   expect(commands.find((command) => command.label === goTo("Ventures"))).toMatchObject({ chord: { key: "v" }, run: { to: "/ventures" } });
 });
 
+test("a type with its own pages gets no New row, so Blocks are made only on the Calendar", () => {
+  const ids = appCommands(appNav()).map((command) => command.id);
+
+  expect(ids).not.toContain(`new:${blockType.slug}`);
+  expect(ids).toContain(`new:${noteType.slug}`);
+});
+
 test("every section has its own row, the one a page lands on too", () => {
   const labels = appCommands(appNav()).map((command) => command.label);
   const inPage = (page: string, section: string) => goTo(copy.common.sectionOf(page, section));
@@ -64,6 +71,7 @@ test("every section has its own row, the one a page lands on too", () => {
   expect(labels).toContain(inPage(copy.app.nav.settings, copy.app.settings.notifications.title));
   expect(labels).toContain(inPage(copy.app.nav.fields, copy.optionLists.sections.lists));
   expect(labels).toContain(inPage(copy.app.nav.settings, copy.app.settings.general));
+  expect(labels).toContain(inPage(copy.app.nav.settings, copy.app.settings.calendar.title));
   expect(labels).toContain(inPage(copy.app.nav.fields, copy.optionLists.sections.fields));
 });
 
