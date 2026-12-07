@@ -61,3 +61,9 @@ test("choosing a Block or moving one draws again only the day columns that chang
   shown.rerender(<Calendar {...props({ selected: wednesday.id, items: [moved, wednesday] })} />);
   expect(drawn().toSorted()).toEqual(["Monday", "Wednesday"]);
 });
+
+test("the now line sits in today's column only", () => {
+  const shown = render(<Calendar {...props({ today: "2026-12-09" })} />, { wrapper: WithQueries });
+  const line = shown.container.querySelector<HTMLElement>("[data-slot=calendar-now]");
+  expect(line?.style.gridColumn).toBe("4 / span 1");
+});

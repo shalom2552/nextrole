@@ -309,7 +309,7 @@ export function ResponsiveDialog({
       </ViewTitle>
       {top.heading}
       {pushed.length === 0 && titleIcon}
-      {headEnd}
+      {headEnd && <div className="ms-auto flex shrink-0 items-center">{headEnd}</div>}
     </div>
   );
 

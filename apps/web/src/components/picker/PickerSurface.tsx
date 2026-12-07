@@ -190,7 +190,7 @@ function PickerSheet({ open, onOpenChange, title, shortTitle, trigger, slot, for
         title={page?.title ?? title}
         heading={!page && shortTitle !== undefined && shortTitle !== title ? <span aria-hidden className="min-w-0 truncate font-heading text-dialog-title text-foreground">{shortTitle}</span> : undefined}
         onBack={page?.back}
-        headEnd={<div ref={setEnd} className="ml-auto flex shrink-0 items-center *:data-[variant=ghost]:-me-button-x" />}
+        headEnd={<div ref={setEnd} className="flex shrink-0 items-center *:data-[variant=ghost]:-me-button-x" />}
         autoFocus={false}
         afterClose={afterClose}
       >

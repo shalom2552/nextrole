@@ -46,6 +46,13 @@ export const formatClock = (at: string, timeZone: string) => dateFormat({ timeSt
 
 export const formatClockRange = (start: string, end: string, timeZone: string) => dateFormat({ timeStyle: "short", timeZone }).formatRange(new Date(start), new Date(end));
 
+export function formatClockRangeParts(start: string, end: string, timeZone: string): [string, string] {
+  const parts = dateFormat({ timeStyle: "short", timeZone }).formatRangeToParts(new Date(start), new Date(end));
+  const cut = parts.findIndex((part) => part.source !== "startRange");
+  const text = (list: typeof parts) => list.map((part) => part.value).join("");
+  return cut <= 0 ? [formatClockRange(start, end, timeZone), ""] : [text(parts.slice(0, cut)), text(parts.slice(cut))];
+}
+
 export const formatDay = (day: string, options: Omit<Intl.DateTimeFormatOptions, "timeZone">) => dateFormat({ ...options, timeZone: "UTC" }).format(dayNoon(day));
 
 export const formatLongDay = (day: string) => formatDay(day, { weekday: "long", month: "long", day: "numeric" });

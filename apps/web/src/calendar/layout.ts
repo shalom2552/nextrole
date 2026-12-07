@@ -32,14 +32,14 @@ const cut = (top: number, minutes: number) => Math.min(minutesInDay, top + Math.
 
 const timeOf = (iso: string | null) => (iso === null ? Number.NaN : Date.parse(iso));
 
-function piecesOf(item: DatedItem, days: readonly string[], timeZone: string, nominal: number): Piece[] {
+function piecesOf(item: DatedItem, days: readonly string[], timeZone: string, shortest: number): Piece[] {
   const at = timeOf(item.at);
   if (item.at === null || Number.isNaN(at)) return [];
   const start = zonedWall(item.at, timeZone);
   const end = timeOf(item.end);
   const last = item.end !== null && end > at ? zonedWall(item.end, timeZone) : null;
   if (last === null || last.day <= start.day) {
-    const bottom = last === null ? cut(start.minutes, nominal) : last.day === start.day && last.minutes > start.minutes ? last.minutes : cut(start.minutes, (end - at) / minuteMs);
+    const bottom = last === null ? cut(start.minutes, shortest) : last.day === start.day && last.minutes > start.minutes ? last.minutes : cut(start.minutes, (end - at) / minuteMs);
     return [{ item, span: { day: start.day, top: start.minutes, bottom }, continues: false, ends: true }];
   }
   const endDay = last.minutes === 0 ? daysAfter(last.day, -1) : last.day;
@@ -49,7 +49,7 @@ function piecesOf(item: DatedItem, days: readonly string[], timeZone: string, no
     .filter(({ span }) => span.bottom > span.top);
 }
 
-function inLanes(pieces: readonly Piece[]): Placed[] {
+function inLanes(pieces: readonly Piece[], shortest: number): Placed[] {
   const placed: Placed[] = [];
   const ends: number[] = [];
   let first = 0;
@@ -65,18 +65,19 @@ function inLanes(pieces: readonly Piece[]): Placed[] {
     }
     const free = ends.findIndex((end) => end <= piece.span.top);
     const lane = free === -1 ? ends.length : free;
-    ends[lane] = piece.span.bottom;
-    reach = Math.max(reach, piece.span.bottom);
+    const drawnEnd = Math.max(piece.span.bottom, piece.span.top + shortest);
+    ends[lane] = drawnEnd;
+    reach = Math.max(reach, drawnEnd);
     placed.push({ ...piece, lane, lanes: 0 });
   }
   close();
   return placed;
 }
 
-export function placeTimed(items: readonly DatedItem[], days: readonly string[], timeZone: string, nominal: number): ReadonlyMap<string, Placed[]> {
+export function placeTimed(items: readonly DatedItem[], days: readonly string[], timeZone: string, shortest: number): ReadonlyMap<string, Placed[]> {
   const pieces = new Map(days.map((day) => [day, [] as Piece[]]));
-  for (const item of items) for (const piece of piecesOf(item, days, timeZone, nominal)) pieces.get(piece.span.day)?.push(piece);
-  return new Map([...pieces].map(([day, list]) => [day, inLanes(list.sort(byPlace))]));
+  for (const item of items) for (const piece of piecesOf(item, days, timeZone, shortest)) pieces.get(piece.span.day)?.push(piece);
+  return new Map([...pieces].map(([day, list]) => [day, inLanes(list.sort(byPlace), shortest)]));
 }
 
 export function packAllDay(items: readonly DatedItem[], days: readonly string[], rows: number): { shown: ReadonlyMap<string, DatedItem[]>; folded: ReadonlyMap<string, number> } {

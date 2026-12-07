@@ -34,6 +34,7 @@ import { focusLost } from "@/lib/focus-lost";
 import { browserTimeZone, errorMessage } from "../api/client";
 import { isGone, loadFailure } from "../api/query-client";
 import { useFitHeight } from "../components/fit-height";
+import { useReturnedFrom } from "../components/history-trail";
 import { IconButton } from "../components/IconButton";
 import { Loaded, LoadError, LoadingBlock } from "../components/LoadError";
 import { Page } from "../components/Page";
@@ -48,7 +49,7 @@ import { useSettings } from "../settings/api";
 import { showErrorToast, showMessageToast } from "../undo/undo";
 import { itemValues, useBlockWrites, useDated } from "./api";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
-import { Calendar } from "./Calendar";
+import { Calendar, itemAfter } from "./Calendar";
 import { clickSpan, nextHourSpan, spanTimes } from "./layout";
 import { calendarPath } from "./paths";
 import { ShowMenu } from "./ShowMenu";
@@ -120,10 +121,7 @@ function draftEdits(sent: DraftValues, now: DraftValues): EntityValues | null {
   return Object.keys(edits).length > 0 ? edits : null;
 }
 
-function focusBlock(id: string | null | undefined) {
-  if (!id || !focusLost()) return;
-  document.querySelector<HTMLElement>(`[data-slot=calendar-item][data-item-id="${id}"]`)?.focus({ preventScroll: true });
-}
+const blockButton = (id: string) => document.querySelector<HTMLElement>(`[data-slot=calendar-item][data-item-id="${id}"]`);
 
 function reveal(selector: string) {
   const item = document.querySelector<HTMLElement>(selector);
@@ -133,7 +131,9 @@ function reveal(selector: string) {
   const area = scroller.getBoundingClientRect();
   const bottom = sheet ? Math.min(area.bottom, window.innerHeight - sheet.offsetHeight) : area.bottom;
   const box = item.getBoundingClientRect();
-  const by = box.top < area.top ? box.top - area.top : box.bottom > bottom ? Math.min(box.top - area.top, box.bottom - bottom) : 0;
+  const above = (item.closest<HTMLElement>("[data-slot=calendar-grid]")?.offsetHeight ?? 0) / 48;
+  const top = area.top + above;
+  const by = box.top < top ? box.top - top : box.bottom > bottom ? Math.min(box.top - top, box.bottom - bottom) : 0;
   if (by !== 0) scroller.scrollBy({ top: by, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
@@ -274,12 +274,35 @@ function CalendarWeek({ settings }: { settings: Settings }) {
     return null;
   }
 
+  const focusAfterClose = useRef<HTMLElement | null>(null);
   function deleteOpen() {
     if (!block?.id) return;
     const { id } = block;
+    const button = blockButton(id);
+    focusAfterClose.current = (button && itemAfter(button)) ?? null;
     close();
     writes.remove(id, baseOf(block));
   }
+
+  function afterPanel(id: string | null) {
+    const next = focusAfterClose.current;
+    focusAfterClose.current = null;
+    if (!focusLost()) return;
+    const target = id ? blockButton(id) : null;
+    (target ?? (next?.isConnected ? next : null))?.focus({ preventScroll: true });
+  }
+
+  const returned = useReturnedFrom();
+  const refocused = useRef(false);
+  useEffect(() => {
+    if (!returned || !answered || refocused.current) return;
+    refocused.current = true;
+    const opened = answered.find((each) => {
+      const type = entityTypeOf(each.type);
+      return type !== undefined && recordPath(type, each.id) === returned;
+    });
+    if (opened && focusLost()) document.querySelector<HTMLElement>(`[data-slot=calendar] button[data-item-type="${opened.type}"][data-item-id="${opened.id}"]`)?.focus({ preventScroll: true });
+  }, [returned, answered]);
 
   const gone = selected !== null && isGone(record.error);
   const seen = useRef<string | null>(null);
@@ -309,8 +332,8 @@ function CalendarWeek({ settings }: { settings: Settings }) {
 
   return (
     <Page title={copy.app.nav.calendar} layout="fill" actions={[{ label: copy.records.page.new(copy.terms.block), icon: PlusIcon, primary: true, onClick: newBlock }]}>
-      <div className="border-b px-edge py-list-toolbar-y">
-        <ActionRow>
+      <div className="border-b px-edge py-list-toolbar-y md:flex md:h-dialog-head md:items-center md:py-0">
+        <ActionRow className="w-full">
           <Button variant="outline" onClick={() => goTo(null)}>
             {copy.common.when.today}
           </Button>
@@ -359,7 +382,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
         onColor={saveColor}
         onDelete={deleteOpen}
         onClose={close}
-        afterClose={focusBlock}
+        afterClose={afterPanel}
       />
     </Page>
   );

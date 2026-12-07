@@ -187,6 +187,16 @@ test("Delete in the panel deletes at once and closes it, and Undo brings the Blo
   expect(await screen.findByRole("button", { name: /^Outreach, / })).toBeDefined();
 });
 
+test("Delete in the panel moves focus to the next item, as the Delete key does", async () => {
+  setup([outreach, testRecord(81, { name: "Review", color: null, ...blockValues({ start: at("2026-12-08", 9), end: at("2026-12-08", 10) }) })]);
+  await openBlock();
+
+  fireEvent.click(screen.getByRole("button", { name: deleteBlock }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(blockButton("Review")));
+});
+
 test("Delete on a focused Block deletes it with Undo and moves focus to the next item", async () => {
   setup([outreach, testRecord(81, { name: "Review", color: null, ...blockValues({ start: at("2026-12-08", 9), end: at("2026-12-08", 10) }) })]);
   await openAddress("/calendar");

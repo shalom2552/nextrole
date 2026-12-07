@@ -140,7 +140,7 @@ test("hiding a group in Show takes its items off without a new read, and stays h
   expect(screen.getByRole("button", { name: copy.calendar.showHidden(1) })).toBeDefined();
 });
 
-test("while the week loads the grid is already drawn, and the items come into it", async () => {
+test("while the week loads the grid is drawn and says it is loading, and the items come into it", async () => {
   const held = hold();
   const rest = globalThis.fetch;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
@@ -151,12 +151,16 @@ test("while the week loads the grid is already drawn, and the items come into it
 
   const region = await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
   expect(region.getAttribute("aria-busy")).toBe("true");
+  expect(within(region).getByRole("status").textContent).toBe(copy.common.loadingLabel);
+  expect(region.querySelectorAll("[data-slot=skeleton]")).toHaveLength(14);
   expect(dayGroup("Monday, December 7")).toBeDefined();
   expect(screen.queryByRole("button", { name: blockName("Outreach") })).toBeNull();
 
   await act(async () => held.release());
   expect(await screen.findByRole("button", { name: blockName("Outreach") })).toBeDefined();
   expect(region.getAttribute("aria-busy")).toBe("false");
+  expect(within(region).queryByRole("status")).toBeNull();
+  expect(region.querySelectorAll("[data-slot=skeleton]")).toHaveLength(0);
 });
 
 test("a week that can't be read says so with Retry, and Retry reads it again", async () => {
@@ -176,7 +180,7 @@ test("a week that can't be read says so with Retry, and Retry reads it again", a
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-test("a Follow-Up opens its record, and Back returns to the same week", async () => {
+test("a Follow-Up opens its record, and Back returns to the same week with focus on the Follow-Up", async () => {
   await openCalendar("/calendar?day=2026-12-08");
 
   fireEvent.click(await screen.findByRole("button", { name: followUpName }));
@@ -184,6 +188,7 @@ test("a Follow-Up opens its record, and Back returns to the same week", async ()
 
   act(() => window.history.back());
   await waitFor(() => expect(address()).toBe("/calendar?day=2026-12-08"));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: followUpName })));
 });
 
 test("a Block chooses itself in the address, stays on its week and opens its panel, and Back closes it", async () => {

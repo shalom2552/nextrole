@@ -2,7 +2,7 @@ import { type DatedItem, daysAfter } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, nextHourSpan, packAllDay, type Placed, placeTimed, rangeSpan, resizeTimes, snapTo, spanOf, spanTimes } from "./layout";
 
-const nominal = 30;
+const shortest = 30;
 
 const daysFrom = (from: string, count = 7) => Array.from({ length: count }, (_, index) => daysAfter(from, index));
 
@@ -19,16 +19,16 @@ const everySpan = (placed: ReadonlyMap<string, Placed[]>) => [...placed.values()
 test("a timed item sits at its wall-clock minutes in the zone given, and every shown day has a list", () => {
   const days = daysFrom("2026-12-07");
   const items = [block("Outreach", "2026-12-07T09:00:00.000Z", "2026-12-07T10:00:00.000Z")];
-  const utc = placeTimed(items, days, "UTC", nominal);
+  const utc = placeTimed(items, days, "UTC", shortest);
   expect([...utc.keys()]).toEqual(days);
   expect(shape(utc.get("2026-12-07"))).toEqual([["Outreach", 540, 600, 0, 1, false]]);
   expect(utc.get("2026-12-07")?.[0]?.span.day).toBe("2026-12-07");
   expect(days.slice(1).map((day) => utc.get(day))).toEqual(days.slice(1).map(() => []));
-  expect(shape(placeTimed(items, days, "Asia/Jerusalem", nominal).get("2026-12-07"))).toEqual([["Outreach", 660, 720, 0, 1, false]]);
+  expect(shape(placeTimed(items, days, "Asia/Jerusalem", shortest).get("2026-12-07"))).toEqual([["Outreach", 660, 720, 0, 1, false]]);
 });
 
-test("an item with no end is laid out at the nominal length, cut at the day's end", () => {
-  const placed = placeTimed([chip("Call", "2026-12-07T10:00:00.000Z"), chip("Late", "2026-12-07T23:50:00.000Z")], daysFrom("2026-12-07"), "UTC", nominal);
+test("an item with no end is laid out at the shortest length, cut at the day's end", () => {
+  const placed = placeTimed([chip("Call", "2026-12-07T10:00:00.000Z"), chip("Late", "2026-12-07T23:50:00.000Z")], daysFrom("2026-12-07"), "UTC", shortest);
   expect(shape(placed.get("2026-12-07"))).toEqual([
     ["Call", 600, 630, 0, 1, false],
     ["Late", 1430, 1440, 0, 1, false],
@@ -38,7 +38,7 @@ test("an item with no end is laid out at the nominal length, cut at the day's en
 
 test("a Block from 23:00 to 01:00 is a piece on each day, the second marked as continuing", () => {
   const item = block("Night", "2026-12-07T23:00:00.000Z", "2026-12-08T01:00:00.000Z");
-  const placed = placeTimed([item], daysFrom("2026-12-07"), "UTC", nominal);
+  const placed = placeTimed([item], daysFrom("2026-12-07"), "UTC", shortest);
   expect(shape(placed.get("2026-12-07"))).toEqual([["Night", 1380, 1440, 0, 1, false]]);
   expect(shape(placed.get("2026-12-08"))).toEqual([["Night", 0, 60, 0, 1, true]]);
   expect(placed.get("2026-12-08")?.[0]?.item).toBe(item);
@@ -49,7 +49,7 @@ test("an item at midnight starts at the top, and one ending at midnight leaves n
     [block("Early", "2026-12-08T00:00:00.000Z", "2026-12-08T01:00:00.000Z"), block("Evening", "2026-12-07T22:00:00.000Z", "2026-12-08T00:00:00.000Z")],
     daysFrom("2026-12-07"),
     "UTC",
-    nominal,
+    shortest,
   );
   expect(shape(placed.get("2026-12-07"))).toEqual([["Evening", 1320, 1440, 0, 1, false]]);
   expect(shape(placed.get("2026-12-08"))).toEqual([["Early", 0, 60, 0, 1, false]]);
@@ -66,7 +66,7 @@ test("an item from before the first shown day to after the last gives each shown
     ],
     days,
     "UTC",
-    nominal,
+    shortest,
   );
   expect(shape(placed.get("2026-12-07"))).toEqual([
     ["Overnight", 0, 120, 0, 2, true],
@@ -89,7 +89,7 @@ test("zero-length, backwards and unreadable times never throw and never give an 
     ],
     daysFrom("2026-12-07"),
     "UTC",
-    nominal,
+    shortest,
   );
   expect(shape(placed.get("2026-12-07"))).toEqual([
     ["Zero", 600, 630, 0, 1, false],
@@ -122,7 +122,7 @@ test("overlapping items share the column in lanes per cluster, and touching item
     ],
     daysFrom("2026-12-07"),
     "UTC",
-    nominal,
+    shortest,
   );
   expect(shape(placed.get("2026-12-07"))).toEqual([
     ["A", 540, 600, 0, 2, false],
@@ -146,19 +146,51 @@ test("items are ordered by start, then title A to Z, whatever order they come in
     chip("Alpha", "2026-12-07T10:00:00.000Z"),
   ];
   const days = daysFrom("2026-12-07");
-  const placed = placeTimed(items, days, "UTC", nominal);
+  const placed = placeTimed(items, days, "UTC", shortest);
   expect(shape(placed.get("2026-12-07"))).toEqual([
     ["Zed", 540, 570, 0, 1, false],
     ["Alpha", 600, 630, 0, 3, false],
     ["Alpha", 600, 630, 1, 3, false],
     ["beta", 600, 660, 2, 3, false],
   ]);
-  expect(placeTimed(items.toReversed(), days, "UTC", nominal)).toEqual(placed);
+  expect(placeTimed(items.toReversed(), days, "UTC", shortest)).toEqual(placed);
   expect(items.map((item) => item.title)).toEqual(["beta", "Alpha", "Zed", "Alpha"]);
 });
 
+test("lanes go by drawn height: an item shorter than the shortest drawn length shares a lane only with what starts after its drawn end", () => {
+  const days = daysFrom("2026-12-07");
+  const lanesAfter = (first: DatedItem, minutes: number) => {
+    const at = new Date(Date.parse("2026-12-07T10:15:00.000Z") + minutes * 60_000).toISOString();
+    const next = block("Next", at, new Date(Date.parse(at) + 3_600_000).toISOString());
+    return shape(placeTimed([first, next], days, "UTC", shortest).get("2026-12-07")).map(([title, , , lane, lanes]) => [title, lane, lanes]);
+  };
+  const sweep = block("Sweep", "2026-12-07T10:00:00.000Z", "2026-12-07T10:15:00.000Z");
+  expect(lanesAfter(sweep, 0)).toEqual([
+    ["Sweep", 0, 2],
+    ["Next", 1, 2],
+  ]);
+  expect(lanesAfter(sweep, 5)).toEqual([
+    ["Sweep", 0, 2],
+    ["Next", 1, 2],
+  ]);
+  expect(lanesAfter(sweep, 15)).toEqual([
+    ["Sweep", 0, 1],
+    ["Next", 0, 1],
+  ]);
+  const call = chip("Call", "2026-12-07T10:00:00.000Z");
+  expect(lanesAfter(call, 0)).toEqual([
+    ["Call", 0, 2],
+    ["Next", 1, 2],
+  ]);
+  expect(lanesAfter(call, 15)).toEqual([
+    ["Call", 0, 1],
+    ["Next", 0, 1],
+  ]);
+  expect(shape(placeTimed([sweep], days, "UTC", shortest).get("2026-12-07"))).toEqual([["Sweep", 600, 615, 0, 1, false]]);
+});
+
 test("day-only items are left to the all-day row", () => {
-  const placed = placeTimed([allDay("Deadline", "2026-12-07")], daysFrom("2026-12-07"), "UTC", nominal);
+  const placed = placeTimed([allDay("Deadline", "2026-12-07")], daysFrom("2026-12-07"), "UTC", shortest);
   expect(everySpan(placed)).toEqual([]);
 });
 
@@ -171,7 +203,7 @@ test("on New York's 23-hour day the missing hour stays empty and items keep thei
     ],
     daysFrom("2026-03-08"),
     "America/New_York",
-    nominal,
+    shortest,
   );
   expect(shape(placed.get("2026-03-08"))).toEqual([
     ["Whole day", 0, 1440, 0, 3, false],
@@ -190,7 +222,7 @@ test("on New York's 25-hour day both copies of the repeated hour share one band 
     ],
     daysFrom("2026-10-26"),
     "America/New_York",
-    nominal,
+    shortest,
   );
   expect(shape(placed.get("2026-11-01"))).toEqual([
     ["Whole day", 0, 1440, 0, 3, false],
@@ -203,24 +235,24 @@ test("on New York's 25-hour day both copies of the repeated hour share one band 
 test("a Europe/Berlin week places items by Berlin's wall clock, across its spring-forward night", () => {
   const items = [chip("Monday early", "2026-03-22T23:30:00.000Z"), block("Short night", "2026-03-28T23:30:00.000Z", "2026-03-29T01:30:00.000Z")];
   const days = daysFrom("2026-03-23");
-  const berlin = placeTimed(items, days, "Europe/Berlin", nominal);
+  const berlin = placeTimed(items, days, "Europe/Berlin", shortest);
   expect(shape(berlin.get("2026-03-23"))).toEqual([["Monday early", 30, 60, 0, 1, false]]);
   expect(shape(berlin.get("2026-03-29"))).toEqual([["Short night", 30, 210, 0, 1, false]]);
-  const utc = placeTimed(items, days, "UTC", nominal);
+  const utc = placeTimed(items, days, "UTC", shortest);
   expect(shape(utc.get("2026-03-23"))).toEqual([]);
   expect(shape(utc.get("2026-03-28"))).toEqual([["Short night", 1410, 1440, 0, 1, false]]);
   expect(shape(utc.get("2026-03-29"))).toEqual([["Short night", 0, 90, 0, 1, true]]);
 });
 
 test("an Asia/Jerusalem week places items by Jerusalem's wall clock, over midnight and both clock changes", () => {
-  const winter = placeTimed([block("Late", "2026-12-07T21:30:00.000Z", "2026-12-07T23:00:00.000Z")], daysFrom("2026-12-06"), "Asia/Jerusalem", nominal);
+  const winter = placeTimed([block("Late", "2026-12-07T21:30:00.000Z", "2026-12-07T23:00:00.000Z")], daysFrom("2026-12-06"), "Asia/Jerusalem", shortest);
   expect(shape(winter.get("2026-12-07"))).toEqual([["Late", 1410, 1440, 0, 1, false]]);
   expect(shape(winter.get("2026-12-08"))).toEqual([["Late", 0, 60, 0, 1, true]]);
 
-  const spring = placeTimed([block("Gap", "2026-03-26T23:30:00.000Z", "2026-03-27T00:30:00.000Z")], daysFrom("2026-03-22"), "Asia/Jerusalem", nominal);
+  const spring = placeTimed([block("Gap", "2026-03-26T23:30:00.000Z", "2026-03-27T00:30:00.000Z")], daysFrom("2026-03-22"), "Asia/Jerusalem", shortest);
   expect(shape(spring.get("2026-03-27"))).toEqual([["Gap", 90, 210, 0, 1, false]]);
 
-  const autumn = placeTimed([block("Repeat", "2026-10-24T22:30:00.000Z", "2026-10-24T23:30:00.000Z")], daysFrom("2026-10-25"), "Asia/Jerusalem", nominal);
+  const autumn = placeTimed([block("Repeat", "2026-10-24T22:30:00.000Z", "2026-10-24T23:30:00.000Z")], daysFrom("2026-10-25"), "Asia/Jerusalem", shortest);
   expect(shape(autumn.get("2026-10-25"))).toEqual([["Repeat", 90, 150, 0, 1, false]]);
 });
 
@@ -330,7 +362,7 @@ test("a span is a Block's start and end in the zone, and one falling into a skip
 
 test("only the piece holding a Block's end is marked as ending, also for one ending at midnight or after the shown days", () => {
   const days = daysFrom("2026-12-07");
-  const ends = (item: DatedItem) => [...placeTimed([item], days, "UTC", nominal).values()].flat().map(({ span, ends }) => [span.day, ends]);
+  const ends = (item: DatedItem) => [...placeTimed([item], days, "UTC", shortest).values()].flat().map(({ span, ends }) => [span.day, ends]);
   expect(ends(block("Same", "2026-12-07T09:00:00.000Z", "2026-12-07T10:00:00.000Z"))).toEqual([["2026-12-07", true]]);
   expect(ends(block("Night", "2026-12-07T23:00:00.000Z", "2026-12-08T01:00:00.000Z"))).toEqual([
     ["2026-12-07", false],

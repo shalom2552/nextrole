@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { article, capitalized, count, list, quote } from "./format.js";
+import { article, capitalized, count, formatClockRange, formatClockRangeParts, list, quote } from "./format.js";
 
 const records = { one: "record", many: "records" };
 
@@ -33,4 +33,21 @@ test("an article is an before a vowel and a otherwise, capitalized to start a se
   expect(article("contact")).toBe("a");
   expect(article("Organization kind", { start: true })).toBe("An");
   expect(article("stage", { start: true })).toBe("A");
+});
+
+test("a time range splits after its start, so the two parts read as the whole range", () => {
+  const cases = [
+    ["2026-12-07T08:00:00.000Z", "2026-12-07T10:00:00.000Z"],
+    ["2026-12-07T11:00:00.000Z", "2026-12-07T13:30:00.000Z"],
+    ["2026-12-07T09:00:00.000Z", "2026-12-07T09:00:00.000Z"],
+  ] as const;
+  for (const [start, end] of cases) {
+    const [from, rest] = formatClockRangeParts(start, end, "UTC");
+    expect(from + rest).toBe(formatClockRange(start, end, "UTC"));
+    expect(from).not.toBe("");
+  }
+  const [from, rest] = formatClockRangeParts(cases[0][0], cases[0][1], "UTC");
+  expect(rest.trim()).not.toBe("");
+  expect(formatClockRange(cases[0][0], cases[0][1], "UTC").startsWith(from)).toBe(true);
+  expect(from).not.toContain("10");
 });
