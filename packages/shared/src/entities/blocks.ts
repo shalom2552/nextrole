@@ -1,3 +1,4 @@
+import type { DatedItem } from "../calendar/dated.js";
 import { changes } from "../copy/changes.js";
 import { optionLists } from "../copy/option-lists.js";
 import { records } from "../copy/records.js";
@@ -15,6 +16,8 @@ export interface BlockTimes {
 }
 
 export const blockValues = ({ start, end }: BlockTimes): { start: Reminder; end: string } => ({ start: reminderOf({ at: start, timed: true }, "never"), end });
+
+export const isBlockItem = (item: Pick<DatedItem, "type" | "id">, id?: string) => item.type === blockType.slug && (id === undefined || item.id === id);
 
 export function blockTimes(values: Values): BlockTimes | null {
   const start = readReminder(values.start);

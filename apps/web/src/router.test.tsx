@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { copy, defineEntityType } from "@nextrole/shared";
+import { copy, defineEntityType, settingDefaults } from "@nextrole/shared";
 import { Building2, MessageSquare, Users } from "lucide-react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { entityNavItems, entityPageRoutes } from "./entities/parts";
@@ -10,7 +10,7 @@ import { createAppRouter } from "./router";
 import { answerEmpty } from "./notifications/fake-api";
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", answerEmpty);
+  vi.stubGlobal("fetch", (url: string) => (url === "/api/settings" ? Response.json(settingDefaults) : answerEmpty(url)));
 });
 
 afterEach(() => {

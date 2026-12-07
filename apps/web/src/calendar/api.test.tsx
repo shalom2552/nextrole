@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { notificationsKey } from "../api/keys";
 import { recordKey } from "../entities/api";
-import { datedKey, useBlockWrites, useDated } from "./api";
+import { type DatedWeek, datedKey, itemValues, useBlockWrites, useDated } from "./api";
 
 const range = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
 const nextWeek = { from: "2026-12-14", to: "2026-12-20", timeZone: "UTC" };
@@ -24,7 +24,7 @@ interface Call {
 
 let server: Map<string, BlockTimes>;
 let calls: Call[];
-let pending: { id: string; times: BlockTimes; answer: (ok: boolean) => void }[];
+let pending: { id: string; answer: (ok: boolean) => void }[];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
@@ -52,11 +52,12 @@ beforeEach(() => {
       const id = url.pathname.split("/").at(-1) ?? "";
       const was = server.get(id) ?? { start: "", end: "" };
       const times = { start: body?.start?.at ?? was.start, end: body?.end ?? was.end };
-      const ok = await new Promise<boolean>((answer) => pending.push({ id, times, answer }));
+      const ok = await new Promise<boolean>((answer) => pending.push({ id, answer }));
       if (!ok) return json({ message: "The server is busy." }, 500);
-      server.set(id, times);
+      if (method === "DELETE") server.delete(id);
+      else server.set(id, times);
       const item = [outreach, prep].find((each) => each.id === id);
-      return json({ data: { id, createdAt: "", updatedAt: "", archivedAt: null, values: { name: item?.title, color: null, ...blockValues(times) } }, change: { id: `c-${id}`, label: "Moved" } });
+      return json({ data: { id, createdAt: "", updatedAt: "", archivedAt: null, values: { name: item?.title, color: null, ...blockValues(times) } }, change: { id: `c-${id}`, label: method } });
     }),
   );
 });
@@ -80,7 +81,7 @@ function renderWrites() {
     },
     { wrapper },
   );
-  client.setQueryData<DatedAnswer>(datedKey(nextWeek), { items: [], more: {} });
+  client.setQueryData<DatedWeek>(datedKey(nextWeek), { items: [], more: {}, range: nextWeek });
   return { client, writes: () => hook.result.current };
 }
 
@@ -96,9 +97,11 @@ const cached = (client: QueryClient, week = range) =>
   (client.getQueryData<DatedAnswer>(datedKey(week))?.items ?? []).map((item) => [item.id, item.at, item.end]).sort(([a], [b]) => String(a).localeCompare(String(b)));
 const reads = () => calls.filter((call) => call.method === "GET");
 const patches = () => calls.filter((call) => call.method === "PATCH");
-const answer = async (ok = true) => {
-  await waitFor(() => expect(pending.length).toBeGreaterThan(0));
-  await act(async () => pending.shift()?.answer(ok));
+const deletes = () => calls.filter((call) => call.method === "DELETE");
+const answer = async (ok = true, id?: string) => {
+  const of = () => pending.findIndex((each) => id === undefined || each.id === id);
+  await waitFor(() => expect(of()).toBeGreaterThan(-1));
+  await act(async () => pending.splice(of(), 1)[0]?.answer(ok));
 };
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
@@ -220,4 +223,96 @@ test("a drop as a drag ends reads the week once, after its write", async () => {
   await waitFor(() => expect(reads()).toHaveLength(1));
   await settle();
   expect(reads()).toHaveLength(1);
+});
+
+const first = { start: "2026-12-07T15:00:00.000Z", end: "2026-12-07T16:00:00.000Z" };
+const firstPlace = { ...outreach, at: first.start, end: first.end };
+
+test("a second move of one Block is sent once the first answers, and the first answer never shows the first place again", async () => {
+  const { client, writes } = await loaded();
+  const second = { start: "2026-12-09T08:00:00.000Z", end: "2026-12-09T09:00:00.000Z" };
+
+  act(() => writes().place(outreach, first));
+  await waitFor(() => expect(patches()).toHaveLength(1));
+  act(() => writes().place(firstPlace, second));
+  await waitFor(() => expect(cached(client)).toEqual([["b1", second.start, second.end], ["b2", prep.at, prep.end]]));
+  expect(patches()).toHaveLength(1);
+
+  await answer();
+  await settle();
+  expect(cached(client)).toEqual([["b1", second.start, second.end], ["b2", prep.at, prep.end]]);
+  await waitFor(() => expect(patches().map((call) => call.body)).toEqual([blockValues(first), blockValues(second)]));
+  expect(reads()).toEqual([]);
+
+  await answer();
+  await waitFor(() => expect(reads()).toHaveLength(1));
+  await settle();
+  expect(cached(client)).toEqual([["b1", second.start, second.end], ["b2", prep.at, prep.end]]);
+});
+
+test("a delete during a pending move keeps the Block deleted when the move answers, and is sent after it", async () => {
+  const { client, writes } = await loaded();
+
+  act(() => writes().place(outreach, first));
+  await waitFor(() => expect(patches()).toHaveLength(1));
+  act(() => writes().remove(outreach.id, itemValues(firstPlace)));
+  await waitFor(() => expect(cached(client)).toEqual([["b2", prep.at, prep.end]]));
+  expect(deletes()).toEqual([]);
+
+  await answer();
+  await settle();
+  expect(cached(client)).toEqual([["b2", prep.at, prep.end]]);
+  await waitFor(() => expect(deletes()).toEqual([{ method: "DELETE", url: "/api/entities/blocks/b1" }]));
+
+  await answer();
+  await waitFor(() => expect(reads().length).toBeGreaterThan(0));
+  await settle();
+  expect(cached(client)).toEqual([["b2", prep.at, prep.end]]);
+});
+
+test("a move that fails after its Block was deleted shows no error, and the delete is still sent", async () => {
+  const { client, writes } = await loaded();
+  const failed = vi.spyOn(toast, "error");
+
+  act(() => writes().place(outreach, first));
+  await waitFor(() => expect(patches()).toHaveLength(1));
+  act(() => writes().remove(outreach.id, itemValues(firstPlace)));
+  await answer(false);
+  await waitFor(() => expect(deletes()).toHaveLength(1));
+  await answer();
+  await settle();
+
+  expect(cached(client)).toEqual([["b2", prep.at, prep.end]]);
+  expect(failed).not.toHaveBeenCalled();
+});
+
+test("a delete that answers while another Block's move is pending reads the week again only after the move answers", async () => {
+  const { client, writes } = await loaded();
+
+  act(() => writes().place(outreach, first));
+  await waitFor(() => expect(patches()).toHaveLength(1));
+  act(() => writes().remove(prep.id, itemValues(prep)));
+  await waitFor(() => expect(deletes()).toHaveLength(1));
+  await answer(true, prep.id);
+  await settle();
+  expect(reads()).toEqual([]);
+  expect(cached(client)).toEqual([["b1", first.start, first.end]]);
+
+  await answer(true, outreach.id);
+  await waitFor(() => expect(reads().length).toBeGreaterThan(0));
+  await settle();
+  expect(cached(client)).toEqual([["b1", first.start, first.end]]);
+});
+
+test("a failed delete puts the Block back where it was last answered, with an error", async () => {
+  const { client, writes } = await loaded();
+  const failed = vi.spyOn(toast, "error");
+
+  act(() => writes().remove(outreach.id, itemValues(outreach)));
+  await waitFor(() => expect(cached(client)).toEqual([["b2", prep.at, prep.end]]));
+  await answer(false);
+  await settle();
+
+  expect(cached(client)).toEqual([["b1", outreach.at, outreach.end], ["b2", prep.at, prep.end]]);
+  expect(failed).toHaveBeenCalledTimes(1);
 });

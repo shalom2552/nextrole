@@ -12,11 +12,12 @@ import {
   type EntityRecord,
   type EntityValues,
   entityTitle,
+  isBlockItem,
   resolveEntityType,
   type Written,
 } from "@nextrole/shared";
 import { type QueryClient, type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { apiRequest } from "../api/client";
 import { entitiesKey } from "../api/keys";
 import { focusMainColumnIfLost } from "../components/page-scroller";
@@ -29,77 +30,119 @@ const datedRoot = [...entitiesKey, "dated"];
 
 export const datedKey = (range: DatedRange) => [...datedRoot, range.from, range.to, range.timeZone];
 
+export interface DatedWeek extends DatedAnswer {
+  range: DatedRange;
+}
+
 export function useDated(range: DatedRange) {
-  return useQuery({ queryKey: datedKey(range), queryFn: () => apiRequest<DatedAnswer>(datedQuery(range)), staleTime: weekFresh });
+  return useQuery({ queryKey: datedKey(range), queryFn: async (): Promise<DatedWeek> => ({ ...(await apiRequest<DatedAnswer>(datedQuery(range))), range }), staleTime: weekFresh });
 }
 
 const blocksPath = `/api/entities/${blockType.slug}`;
 
 const blockFields = datedFieldsOf(resolveEntityType(blockType, []));
 
-function itemsOf(id: string, values: EntityValues, key: QueryKey): DatedItem[] {
-  const [from = "", to = "", timeZone = ""] = key.slice(datedRoot.length).map(String);
-  const title = entityTitle(blockType, { values });
-  return datedItemsOf(blockFields, { id, values }, { from, to, timeZone }).map((item) => ({ ...item, title }));
-}
+export const itemValues = (item: DatedItem): EntityValues => ({ name: item.title, color: item.color, ...(item.at && item.end ? blockValues({ start: item.at, end: item.end }) : {}) });
 
 function putBlock(queryClient: QueryClient, id: string, values: EntityValues | null) {
-  for (const [key, answer] of queryClient.getQueriesData<DatedAnswer>({ queryKey: datedRoot })) {
-    if (!answer) continue;
-    const kept = answer.items.filter((item) => item.type !== blockType.slug || item.id !== id);
-    queryClient.setQueryData<DatedAnswer>(key, { ...answer, items: values ? [...kept, ...itemsOf(id, values, key)] : kept });
+  for (const [key, week] of queryClient.getQueriesData<DatedWeek>({ queryKey: datedRoot })) {
+    if (!week) continue;
+    const kept = week.items.filter((item) => !isBlockItem(item, id));
+    const drawn = values ? datedItemsOf(blockFields, { id, values }, week.range).map((item) => ({ ...item, title: entityTitle(blockType, { values }) })) : [];
+    queryClient.setQueryData<DatedWeek>(key, { ...week, items: [...kept, ...drawn] });
   }
 }
 
-type Kept = readonly [QueryKey, DatedAnswer | undefined][];
-
-const isBlock = (id: string) => (item: DatedItem) => item.type === blockType.slug && item.id === id;
-
-function putBack(queryClient: QueryClient, id: string, kept: Kept) {
-  for (const [key, was] of kept) {
-    const now = queryClient.getQueryData<DatedAnswer>(key);
-    if (!now || !was) continue;
-    queryClient.setQueryData<DatedAnswer>(key, { ...now, items: [...now.items.filter((item) => !isBlock(id)(item)), ...was.items.filter(isBlock(id))] });
-  }
+interface Line {
+  writes: number;
+  pending: number;
+  queue: Promise<unknown>;
+  confirmed: EntityValues;
+  shown: EntityValues;
+  deleted: boolean;
 }
 
-async function beforeWrite(queryClient: QueryClient): Promise<Kept> {
-  await queryClient.cancelQueries({ queryKey: datedRoot });
-  return queryClient.getQueriesData<DatedAnswer>({ queryKey: datedRoot });
+interface Gate {
+  holds: number;
+  stale: QueryKey | null;
+  lines: Map<string, Line>;
 }
 
-interface Busy {
-  count: number;
-  missed: QueryKey | null;
-}
+const gates = new WeakMap<QueryClient, Gate>();
 
-const busyOf = new WeakMap<QueryClient, Busy>();
-
-function busy(queryClient: QueryClient): Busy {
-  const known = busyOf.get(queryClient);
+function gateOf(queryClient: QueryClient): Gate {
+  const known = gates.get(queryClient);
   if (known) return known;
-  const fresh: Busy = { count: 0, missed: null };
-  busyOf.set(queryClient, fresh);
-  return fresh;
+  const gate: Gate = { holds: 0, stale: null, lines: new Map() };
+  gates.set(queryClient, gate);
+  return gate;
 }
 
-function miss(state: Busy, key: QueryKey) {
-  state.missed = state.missed === entitiesKey || key === entitiesKey ? entitiesKey : datedRoot;
+function markStale(gate: Gate, key: QueryKey) {
+  gate.stale = gate.stale === entitiesKey || key === entitiesKey ? entitiesKey : datedRoot;
 }
 
-function holding(queryClient: QueryClient): () => void {
-  const state = busy(queryClient);
-  state.count += 1;
+function hold(queryClient: QueryClient): () => void {
+  const gate = gateOf(queryClient);
+  gate.holds += 1;
   let held = true;
   return () => {
     if (!held) return;
     held = false;
-    state.count -= 1;
-    const missed = state.missed;
-    if (state.count > 0 || !missed) return;
-    state.missed = null;
-    void queryClient.invalidateQueries({ queryKey: missed });
+    gate.holds -= 1;
+    const stale = gate.stale;
+    if (gate.holds > 0 || !stale) return;
+    gate.stale = null;
+    void queryClient.invalidateQueries({ queryKey: stale });
   };
+}
+
+function lineOf(gate: Gate, id: string, base: EntityValues): Line {
+  const known = gate.lines.get(id);
+  if (known) return known;
+  const line: Line = { writes: 0, pending: 0, queue: Promise.resolve(), confirmed: base, shown: base, deleted: false };
+  gate.lines.set(id, line);
+  return line;
+}
+
+function draw(queryClient: QueryClient, id: string, line: Line) {
+  void queryClient.cancelQueries({ queryKey: datedRoot }).then(() => putBlock(queryClient, id, line.deleted ? null : line.shown));
+}
+
+async function enqueue(queryClient: QueryClient, id: string, line: Line, stale: QueryKey, send: (write: number) => Promise<unknown>): Promise<void> {
+  const gate = gateOf(queryClient);
+  const release = hold(queryClient);
+  const write = ++line.writes;
+  const outranked = () => line.deleted && write !== line.writes;
+  line.pending += 1;
+  const sent = line.queue.then(() => (outranked() ? null : send(write)));
+  line.queue = sent.catch(() => {});
+  draw(queryClient, id, line);
+  try {
+    await sent;
+  } catch (error) {
+    if (outranked()) return;
+    if (write === line.writes) {
+      line.shown = line.confirmed;
+      line.deleted = false;
+      draw(queryClient, id, line);
+    }
+    throw error;
+  } finally {
+    markStale(gate, stale);
+    line.pending -= 1;
+    if (line.pending === 0) gate.lines.delete(id);
+    release();
+  }
+}
+
+function cacheAnswer(queryClient: QueryClient, record: EntityRecord, write: number, values?: EntityValues) {
+  const line = gateOf(queryClient).lines.get(record.id);
+  if (line) line.confirmed = record.values;
+  if (line && (write !== line.writes || line.deleted)) return;
+  if (line) line.shown = record.values;
+  cacheRecord(queryClient, blockType, record, values);
+  putBlock(queryClient, record.id, record.values);
 }
 
 export interface BlockWrites {
@@ -107,37 +150,22 @@ export interface BlockWrites {
   save: (id: string, values: EntityValues, base: EntityValues) => Promise<void>;
   place: (item: DatedItem, times: BlockTimes) => void;
   pause: () => () => void;
-  remove: (id: string, name: string) => void;
+  remove: (id: string, base: EntityValues) => void;
 }
 
 export function useBlockWrites(): BlockWrites {
   const queryClient = useQueryClient();
-  const settled = useCallback(
-    (key: QueryKey) => () => {
-      const state = busy(queryClient);
-      miss(state, key);
-      if (state.count > 1) return [];
-      const keys = [state.missed ?? key];
-      state.missed = null;
-      return keys;
-    },
-    [queryClient],
-  );
-  const written = (client: QueryClient, record: EntityRecord, values?: EntityValues) => {
-    cacheRecord(client, blockType, record, values);
-    putBlock(client, record.id, record.values);
-  };
   const { mutateAsync: post } = useUndoableMutation({
     mutationFn: (values: EntityValues) => apiRequest<Written<EntityRecord>>(blocksPath, { method: "POST", body: values }),
     toastLabel: () => null,
-    cache: (client, record) => written(client, record),
-    refetch: settled(entitiesKey),
+    cache: (client, record) => cacheAnswer(client, record, 0),
+    refetch: [],
   });
   const { mutateAsync: patch } = useUndoableMutation({
-    mutationFn: ({ id, values }: { id: string; values: EntityValues }) => apiRequest<Written<EntityRecord>>(`${blocksPath}/${id}`, { method: "PATCH", body: values }),
+    mutationFn: ({ id, values }: { id: string; values: EntityValues; write: number }) => apiRequest<Written<EntityRecord>>(`${blocksPath}/${id}`, { method: "PATCH", body: values }),
     toastLabel: () => null,
-    cache: (client, record, { values }) => written(client, record, values),
-    refetch: settled(datedRoot),
+    cache: (client, record, { values, write }) => cacheAnswer(client, record, write, values),
+    refetch: [],
   });
   const { mutateAsync: erase } = useUndoableMutation({
     mutationFn: ({ id }: { id: string; name: string }) => apiRequest<Written<EntityRecord>>(`${blocksPath}/${id}`, { method: "DELETE" }),
@@ -148,31 +176,24 @@ export function useBlockWrites(): BlockWrites {
       client.removeQueries({ queryKey: recordKey(blockType, record.id), exact: true });
     },
     onSuccess: focusMainColumnIfLost,
-    refetch: [entitiesKey],
+    refetch: [],
   });
 
   return useMemo<BlockWrites>(() => {
+    const gate = gateOf(queryClient);
     const save = async (id: string, values: EntityValues, base: EntityValues) => {
-      const release = holding(queryClient);
-      try {
-        const kept = await beforeWrite(queryClient);
-        putBlock(queryClient, id, { ...base, ...values });
-        try {
-          await patch({ id, values });
-        } catch (error) {
-          putBack(queryClient, id, kept);
-          miss(busy(queryClient), datedRoot);
-          throw error;
-        }
-      } finally {
-        release();
-      }
+      const line = lineOf(gate, id, base);
+      if (line.deleted) return;
+      line.shown = { ...line.shown, ...values };
+      await enqueue(queryClient, id, line, datedRoot, (write) => patch({ id, values, write }));
     };
     return {
       create: async (values) => {
-        const release = holding(queryClient);
+        const release = hold(queryClient);
         try {
-          return (await post(values)).data;
+          const { data } = await post(values);
+          markStale(gate, entitiesKey);
+          return data;
         } finally {
           release();
         }
@@ -181,20 +202,16 @@ export function useBlockWrites(): BlockWrites {
       place: (item, times) => {
         if (!item.at || !item.end) return;
         const moved = Date.parse(times.start) !== Date.parse(item.at);
-        const values = moved ? blockValues(times) : { end: times.end };
-        save(item.id, values, { name: item.title, color: item.color, ...blockValues({ start: item.at, end: item.end }) }).catch((error: unknown) =>
+        save(item.id, moved ? blockValues(times) : { end: times.end }, itemValues(item)).catch((error: unknown) =>
           showErrorToast(error, moved ? copy.records.blocks.moveError(item.title) : copy.records.blocks.timeError(item.title)),
         );
       },
-      pause: () => holding(queryClient),
-      remove: (id, name) => {
-        void beforeWrite(queryClient).then((kept) => {
-          putBlock(queryClient, id, null);
-          erase({ id, name }).catch(() => {
-            putBack(queryClient, id, kept);
-            void queryClient.invalidateQueries({ queryKey: entitiesKey });
-          });
-        });
+      pause: () => hold(queryClient),
+      remove: (id, base) => {
+        const line = lineOf(gate, id, base);
+        if (line.deleted) return;
+        line.deleted = true;
+        enqueue(queryClient, id, line, entitiesKey, () => erase({ id, name: String(line.shown.name ?? "") })).catch(() => {});
       },
     };
   }, [queryClient, post, patch, erase]);

@@ -17,7 +17,7 @@ import {
   resolveEntityType,
   type UnnamedDatedItem,
 } from "@nextrole/shared";
-import { and, between, gte, lt, ne, or, type SQL, sql } from "drizzle-orm";
+import { and, between, gt, gte, lt, ne, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
 import { readDefinitions } from "../custom-fields/store.js";
@@ -62,15 +62,16 @@ function customInRange(id: string, { from, to, start, end }: Bounds): SQL {
   return sql`(jsonb_typeof(${storedValue(id)}) = 'string' AND CASE WHEN length(${value}) = 10 THEN ${text} BETWEEN ${from} AND ${to} ELSE ${text} >= ${start} AND ${text} < ${end} END)`;
 }
 
-function inRange(field: ResolvedField, table: EntityTable, bounds: Bounds): SQL | undefined {
+function inRange(field: ResolvedField, table: EntityTable, bounds: Bounds, ends: ResolvedField | undefined): SQL | undefined {
   if (field.custom !== null) return customInRange(field.key, bounds);
   const start = new Date(bounds.start);
   const end = new Date(bounds.end);
   const column = (key: string) => table[key] as PgColumn;
-  if (field.kind === "date") return field.time ? and(gte(column(field.key), start), lt(column(field.key), end)) : between(column(field.key), bounds.from, bounds.to);
+  const overlaps = ends && field.role === "start" ? gt(column(ends.key), start) : undefined;
+  if (field.kind === "date") return field.time ? and(lt(column(field.key), end), or(gte(column(field.key), start), overlaps)) : between(column(field.key), bounds.from, bounds.to);
   const at = column(dayTimeKeys(field).at);
-  if (field.kind === "followUp") return and(gte(at, start), lt(at, end));
-  if (field.kind === "reminder") return and(lt(at, end), or(gte(at, start), ne(column(reminderKeys(field).repeat), "never" satisfies Repeat)));
+  if (field.kind === "followUp") return and(lt(at, end), or(gte(at, start), overlaps));
+  if (field.kind === "reminder") return and(lt(at, end), or(gte(at, start), overlaps, ne(column(reminderKeys(field).repeat), "never" satisfies Repeat)));
   throw new Error(`${field.key} is a ${field.kind}, which holds no date`);
 }
 
@@ -87,7 +88,7 @@ async function datedOf(db: Db, { table }: EntityRegistration, type: ResolvedEnti
   const rows = (await db
     .select(columns)
     .from(table)
-    .where(and(live(table), or(...dated.dates.map((field) => inRange(field, table, bounds)))))) as Row[];
+    .where(and(live(table), or(...dated.dates.map((field) => inRange(field, table, bounds, dated.end)))))) as Row[];
   return rows.flatMap((row) => {
     const values = Object.fromEntries(fieldsToRead.map((field) => [field.key, field.custom !== null ? row[field.key] : kindPart(field).read(field, row)]));
     return datedItemsOf(dated, { id: row.id as string, values }, range);

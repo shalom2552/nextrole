@@ -191,6 +191,20 @@ describe("datedItemsOf", () => {
     expect(datedItemsOf(datedFieldsOf(plain(noteType)), { id: "n", values: { reminder: timed(times.start), color: "amber" } }, week)[0]?.color).toBe("amber");
   });
 
+  test("a Block that starts before the range and ends inside it answers on the range's first day, and one ending at its start answers nothing", () => {
+    const blocks = datedFieldsOf(plain(blockType));
+    const overnight = { start: "2026-12-06T21:00:00.000Z", end: "2026-12-07T01:30:00.000Z" };
+    expect(datedItemsOf(blocks, { id: "b", values: { name: "Late", ...blockValues(overnight) } }, week)).toEqual([
+      { type: "blocks", id: "b", field: "start", day: "2026-12-07", at: overnight.start, end: overnight.end, color: null },
+    ]);
+    expect(datedItemsOf(blocks, { id: "b", values: { name: "Late", ...blockValues(overnight) } }, { ...week, timeZone: "Asia/Jerusalem" }).map((item) => item.day)).toEqual(["2026-12-07"]);
+
+    const endsAtStart = { start: "2026-12-06T21:00:00.000Z", end: "2026-12-07T00:00:00.000Z" };
+    expect(datedItemsOf(blocks, { id: "c", values: { name: "Done", ...blockValues(endsAtStart) } }, week)).toEqual([]);
+    const crossesOut = { start: "2026-12-13T23:00:00.000Z", end: "2026-12-14T01:00:00.000Z" };
+    expect(datedItemsOf(blocks, { id: "d", values: { name: "Out", ...blockValues(crossesOut) } }, week).map((item) => item.day)).toEqual(["2026-12-13"]);
+  });
+
   test("a day-only Reminder repeats on local midnight across a DST change", () => {
     const reminder = dayOnly("2026-10-30T04:00:00.000Z", { repeat: "daily", days: [], anchor: null });
     const items = datedItemsOf(datedFieldsOf(plain(noteType)), { id: "n", values: { reminder } }, { from: "2026-10-31", to: "2026-11-02", timeZone: "America/New_York" });

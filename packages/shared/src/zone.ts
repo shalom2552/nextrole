@@ -1,5 +1,5 @@
 import { dayMs } from "./clock.js";
-import { daysAfter } from "./days.js";
+import { daysAfter, pad } from "./days.js";
 
 export function isTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || value === "") return false;
@@ -64,7 +64,9 @@ export function zonedInstant(date: string, time: string, timeZone: string): stri
 
 export const minutesInDay = 1440;
 
-const pad = (part: number) => String(part).padStart(2, "0");
+export const wallClock = (minutes: number) => `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
+
+export const clockMinutes = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 
 export function zonedWall(iso: string, timeZone: string): { day: string; minutes: number } {
   const p = zoneParts(Date.parse(iso), timeZone);
@@ -74,5 +76,5 @@ export function zonedWall(iso: string, timeZone: string): { day: string; minutes
 export function wallInstant(day: string, minutes: number, timeZone: string): string {
   const next = Math.floor(minutes / minutesInDay);
   const left = minutes - next * minutesInDay;
-  return zonedInstant(daysAfter(day, next), `${pad(Math.floor(left / 60))}:${pad(left % 60)}`, timeZone);
+  return zonedInstant(daysAfter(day, next), wallClock(left), timeZone);
 }

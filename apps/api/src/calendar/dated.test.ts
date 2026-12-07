@@ -128,6 +128,22 @@ test("a Block answers its start, end and color, and a Note its color", async () 
   ]);
 });
 
+test("a Block crossing into the range from the day before answers on its first day, also cut per day over 7 days; one ending as the range starts or archived does not", async () => {
+  const overnight = (name: string, end = at(7, "01:30")) => create("blocks", { name, ...blockValues({ start: at(6, "22:00"), end }) });
+  await overnight("Late");
+  await overnight("Done", at(7, "00:00"));
+  await create("blocks", { name: "Before", ...blockValues({ start: at(5, "22:00"), end: at(6, "23:00") }) });
+  const gone = await overnight("Gone");
+  expect((await inject("POST", `/api/entities/blocks/${gone.id}/archive`)).statusCode).toBe(200);
+
+  expect(await lines()).toEqual(["2026-12-07 22:00 blocks.start Late"]);
+
+  for (const name of ["Late 2", "Late 3", "Late 4"]) await overnight(name);
+  const month = await dated({ from: "2026-12-07", to: "2027-01-17", timeZone: "UTC" });
+  expect(month.items.map((item) => item.day)).toEqual(["2026-12-07", "2026-12-07", "2026-12-07"]);
+  expect(month.more).toEqual({ "2026-12-07": 1 });
+});
+
 test("an item names its record as one line, so two Applications at one Organization read apart", async () => {
   const { id } = await create("organizations", { name: "Acme" });
   await create("applications", { organization: id, role: await optionNamed(testApp, "roles", "Engineer"), [deadline.id]: "2026-12-08" });

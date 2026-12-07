@@ -24,46 +24,38 @@ export const article = (word: string, { start = false } = {}) => {
   return an ? "an" : "a";
 };
 
-const localFormats = new Map<string, Intl.DateTimeFormat>();
+const formats = new Map<string, Intl.DateTimeFormat>();
 
-export function formatLocal(date: Date, options: Intl.DateTimeFormatOptions): string {
-  const key = `${date.getTimezoneOffset()} ${JSON.stringify(options)}`;
-  let format = localFormats.get(key);
+function dateFormat(options: Intl.DateTimeFormatOptions, offset = ""): Intl.DateTimeFormat {
+  const key = `${offset} ${JSON.stringify(options)}`;
+  let format = formats.get(key);
   if (!format) {
     format = new Intl.DateTimeFormat(undefined, options);
-    localFormats.set(key, format);
-  }
-  return format.format(date);
-}
-
-export const formatTime = (at: string) => formatLocal(new Date(at), { timeStyle: "short" });
-
-const zonedFormats = new Map<string, Intl.DateTimeFormat>();
-
-function zonedFormat(options: Intl.DateTimeFormatOptions & { timeZone: string }): Intl.DateTimeFormat {
-  const key = JSON.stringify(options);
-  let format = zonedFormats.get(key);
-  if (!format) {
-    format = new Intl.DateTimeFormat(undefined, options);
-    zonedFormats.set(key, format);
+    formats.set(key, format);
   }
   return format;
 }
 
+export const formatLocal = (date: Date, options: Intl.DateTimeFormatOptions) => dateFormat(options, String(date.getTimezoneOffset())).format(date);
+
+export const formatTime = (at: string) => formatLocal(new Date(at), { timeStyle: "short" });
+
 const dayNoon = (day: string) => new Date(`${day}T12:00:00.000Z`);
 
-export const formatClock = (at: string, timeZone: string) => zonedFormat({ timeStyle: "short", timeZone }).format(new Date(at));
+export const formatClock = (at: string, timeZone: string) => dateFormat({ timeStyle: "short", timeZone }).format(new Date(at));
 
-export const formatClockRange = (start: string, end: string, timeZone: string) => zonedFormat({ timeStyle: "short", timeZone }).formatRange(new Date(start), new Date(end));
+export const formatClockRange = (start: string, end: string, timeZone: string) => dateFormat({ timeStyle: "short", timeZone }).formatRange(new Date(start), new Date(end));
 
-export const formatDay = (day: string, options: Omit<Intl.DateTimeFormatOptions, "timeZone">) => zonedFormat({ ...options, timeZone: "UTC" }).format(dayNoon(day));
+export const formatDay = (day: string, options: Omit<Intl.DateTimeFormatOptions, "timeZone">) => dateFormat({ ...options, timeZone: "UTC" }).format(dayNoon(day));
+
+export const formatLongDay = (day: string) => formatDay(day, { weekday: "long", month: "long", day: "numeric" });
 
 export const formatDayRange = (from: string, to: string, year: boolean) =>
-  zonedFormat({ month: "short", day: "numeric", ...(year && { year: "numeric" }), timeZone: "UTC" }).formatRange(dayNoon(from), dayNoon(to));
+  dateFormat({ month: "short", day: "numeric", ...(year && { year: "numeric" }), timeZone: "UTC" }).formatRange(dayNoon(from), dayNoon(to));
 
 export function formatHour(hour: number): string {
-  const twelve = zonedFormat({ hour: "numeric", timeZone: "UTC" }).resolvedOptions().hour12 === true;
-  return zonedFormat(twelve ? { hour: "numeric", timeZone: "UTC" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }).format(new Date(Date.UTC(2023, 0, 1, hour)));
+  const twelve = dateFormat({ hour: "numeric", timeZone: "UTC" }).resolvedOptions().hour12 === true;
+  return dateFormat(twelve ? { hour: "numeric", timeZone: "UTC" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }).format(new Date(Date.UTC(2023, 0, 1, hour)));
 }
 
 const firstSunday = Date.UTC(2023, 0, 1);

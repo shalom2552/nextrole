@@ -22,5 +22,6 @@ export const calendar = {
   movedTo: (title: string, day: string, range: string) => `${title} moved to ${day}, ${range}.`,
   endsAt: (title: string, time: string) => `${title} now ends at ${time}.`,
   putBack: (title: string) => `${title} put back.`,
+  endsLater: (days: number) => (days === 1 ? "Ends the next day." : `Ends ${days} days later.`),
   loadError: common.loadError("This Week"),
 };

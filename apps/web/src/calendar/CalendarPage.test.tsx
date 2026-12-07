@@ -64,6 +64,25 @@ test("the week opens on today's week, reads it once in the browser's zone, and p
   expect(datedReads()).toEqual([{ from: "2026-12-07", to: "2026-12-13", timeZone: zone }]);
 });
 
+test("a Block from the night before the week shows its part after midnight on the first day", async () => {
+  const night = testRecord(83, { name: "Night Shift", color: null, ...blockValues({ start: at("2026-12-06", 22), end: at("2026-12-07", 1, 30) }) });
+  setup({ blocks: [night] });
+  await openCalendar();
+
+  const piece = await within(dayGroup("Monday, December 7")).findByRole("button", { name: blockName("Night Shift") });
+  expect(piece.dataset.continues).toBe("");
+  expect(piece.dataset.ends).toBe("");
+});
+
+test("Delete and Backspace on an item that is not a Block are left to the browser", async () => {
+  await openCalendar();
+  const chip = await within(allDayGroup("Tuesday, December 8")).findByRole("button", { name: followUpName });
+
+  expect(fireEvent.keyDown(chip, { key: "Delete" })).toBe(true);
+  expect(fireEvent.keyDown(chip, { key: "Backspace" })).toBe(true);
+  expect(api.writes).toEqual([]);
+});
+
 test("a Sunday week start shows Sunday to Saturday", async () => {
   setup();
   settings.weekStart = "sunday";

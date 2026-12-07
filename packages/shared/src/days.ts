@@ -1,8 +1,9 @@
 import { dayMs } from "./clock.js";
+import type { Settings } from "./settings/settings.js";
 
 export const weekDays = 7;
 
-const pad = (part: number, width = 2) => String(part).padStart(width, "0");
+export const pad = (part: number, width = 2) => String(part).padStart(width, "0");
 
 export const dayText = (year: number, month: number, date: number) => `${pad(year, 4)}-${pad(month + 1)}-${pad(date)}`;
 
@@ -31,7 +32,7 @@ export const lastDateOf = (year: number, month: number) => utcDay(year, month + 
 
 export const monthDay = (year: number, month: number, date: number) => utcDayText(utcDay(year, month, date));
 
-export type WeekStart = "sunday" | "monday";
+export type WeekStart = Settings["weekStart"];
 
 export const weekStartOf = (day: string, start: WeekStart) => daysAfter(day, -((weekdayOf(day) + (start === "monday" ? 6 : 0)) % weekDays));
 

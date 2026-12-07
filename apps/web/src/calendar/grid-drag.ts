@@ -1,4 +1,4 @@
-import { type BlockTimes, blockType, copy, type DatedItem, formatClock, formatClockRange, formatDay, zonedWall } from "@nextrole/shared";
+import { type BlockTimes, blockType, copy, type DatedItem, formatClock, formatClockRange, formatLongDay, isBlockItem, zonedWall } from "@nextrole/shared";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { shownSpan } from "../components/page-scroller";
 import { edgeScroll, keepTouchesCancelable, type Press, type PressEnd, pressOn } from "../components/press";
@@ -50,8 +50,6 @@ const words = copy.calendar;
 const ghostTitle = "[data-slot=calendar-ghost-title]";
 const ghostTime = "[data-slot=calendar-item-time]";
 
-const longDay = (day: string) => formatDay(day, { weekday: "long", month: "long", day: "numeric" });
-
 const sameTimes = (a: BlockTimes, b: BlockTimes) => Date.parse(a.start) === Date.parse(b.start) && Date.parse(a.end) === Date.parse(b.end);
 
 function swallowClick(afterRelease: boolean) {
@@ -71,7 +69,7 @@ function swallowClick(afterRelease: boolean) {
 }
 
 function pieceOf(timed: ReadonlyMap<string, Placed[]>, day: string, id: string): Placed | null {
-  return timed.get(day)?.find(({ item }) => item.type === blockType.slug && item.id === id) ?? null;
+  return timed.get(day)?.find(({ item }) => isBlockItem(item, id)) ?? null;
 }
 
 function aimAt(target: Element, down: PointerEvent, timed: ReadonlyMap<string, Placed[]>): Aim | null {
@@ -343,11 +341,11 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
         if (!touch) swallowClick(false);
       }
       const landed = how === "drop" ? drawn : null;
-      const latest = landed && item && times && changed && !sameTimes(landed.times, times) ? landed : null;
-      if (latest && item) {
+      const placed = landed && item && times && changed && !sameTimes(landed.times, times) ? landed : null;
+      if (placed && item) {
         settle.current = clear;
-        options.onPlace(item, latest.times);
-        said(aim.kind === "move" ? words.movedTo(item.title, longDay(latest.span.day), words.timeRange(formatClock(latest.times.start, timeZone), formatClock(latest.times.end, timeZone))) : words.endsAt(item.title, formatClock(latest.times.end, timeZone)));
+        options.onPlace(item, placed.times);
+        said(aim.kind === "move" ? words.movedTo(item.title, formatLongDay(placed.span.day), words.timeRange(formatClock(placed.times.start, timeZone), formatClock(placed.times.end, timeZone))) : words.endsAt(item.title, formatClock(placed.times.end, timeZone)));
       } else if (landed && aim.kind === "new") {
         settle.current = clear;
         options.onDraft(landed.times);

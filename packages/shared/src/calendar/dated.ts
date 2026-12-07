@@ -117,14 +117,15 @@ export function datedItemsOf({ type, dates, end: endField, color: colorField }: 
     const length = ends && field.role === "start" ? Date.parse(ends.at) - Date.parse(when.at) : null;
     return datesIn(when, range).flatMap((at) => {
       const day = zonedDay(new Date(at), range.timeZone);
-      if (day < range.from || day > range.to) return [];
       const end = length === null ? null : new Date(Date.parse(at) + length).toISOString();
-      return [{ type, id: record.id, field: field.key, day, at: when.timed ? at : null, end, color }];
+      const before = day < range.from;
+      if (day > range.to || (before && (end === null || Date.parse(end) <= Date.parse(datedBounds(range).start)))) return [];
+      return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color }];
     });
   });
 }
 
-const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 function datedOrder(a: UnnamedDatedItem, b: UnnamedDatedItem): number {
   return (

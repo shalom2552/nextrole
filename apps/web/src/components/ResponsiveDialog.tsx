@@ -276,9 +276,15 @@ export function ResponsiveDialog({
   }, [sheet]);
 
   const restoreFocus = focus.restore;
+  const dockClosed = useRef(afterClose);
+  dockClosed.current = afterClose;
+  const docked = useRef(false);
   useEffect(() => {
+    const wasDocked = docked.current;
+    docked.current = open && dock !== null;
     const active = document.activeElement;
     if (!open && dock && (focusLost(active) || contentNode.current?.contains(active))) restoreFocus();
+    if (!open && dock && wasDocked) dockClosed.current?.();
   }, [open, dock, restoreFocus, contentNode]);
 
   const back = pushed.length > 0 ? () => request("back") : onBack;

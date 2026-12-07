@@ -2,7 +2,7 @@ import { blockType, blockValues, copy, type EntityRecord, optionLists, settingDe
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
-import { api, openAddress, resetPage, serve, toastOf } from "../entities/entity-pages-fixtures";
+import { api, hold, openAddress, resetPage, serve, toastOf } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
@@ -115,16 +115,44 @@ test("a new start keeps the length, so the end moves with it", async () => {
   await waitFor(() => expect(blockWrites().map((write) => write.body)).toEqual([blockValues({ start: at("2026-12-07", 13, 30), end: at("2026-12-07", 14, 30) })]));
 });
 
-test("an end before the start shows the server's error at End", async () => {
+test("an end at the start shows the server's error at End", async () => {
   await openBlock();
 
-  edit(words.end, "08:00");
+  edit(words.end, "09:00");
 
   const error = await screen.findByText(copy.server.records.endAfterStartError(words.end, words.start));
   const end = field(words.end);
   expect(end.getAttribute("aria-invalid")).toBe("true");
   expect(end.getAttribute("aria-describedby")).toBe(error.id);
   expect(blockButton("Outreach").getAttribute("aria-label")).toMatch(/9:00|09:00/);
+});
+
+test("an end before the start ends the next day, and the panel says so", async () => {
+  await openBlock();
+
+  edit(words.end, "08:00");
+
+  await waitFor(() => expect(blockWrites().map((write) => write.body)).toEqual([blockValues({ start: at("2026-12-07", 9), end: at("2026-12-08", 8) })]));
+  const later = await screen.findByText(copy.calendar.endsLater(1));
+  expect(field(words.end).getAttribute("aria-describedby")).toBe(later.id);
+});
+
+test("a Block over midnight opens with its end on the next day, and a new start or date keeps its length", async () => {
+  const late = testRecord(81, { name: "Late Reading", color: null, ...blockValues({ start: at("2026-12-07", 23), end: at("2026-12-08", 1, 30) }) });
+  setup([late]);
+  await openAddress(`/calendar?block=${late.id}`);
+  await screen.findByRole("dialog", { name: "Late Reading" });
+
+  expect(field(words.start).value).toBe("23:00");
+  expect(field(words.end).value).toBe("01:30");
+  expect(screen.getByText(copy.calendar.endsLater(1))).toBeDefined();
+
+  edit(words.start, "22:00");
+  expect(field(words.end).value).toBe("00:30");
+  await waitFor(() => expect(blockWrites().map((write) => write.body)).toEqual([blockValues({ start: at("2026-12-07", 22), end: at("2026-12-08", 0, 30) })]));
+
+  edit(copy.common.date, "2026-12-09");
+  await waitFor(() => expect(blockWrites().at(-1)?.body).toEqual(blockValues({ start: at("2026-12-09", 22), end: at("2026-12-10", 0, 30) })));
 });
 
 test("a color pick saves at once", async () => {
@@ -227,6 +255,47 @@ test("a draft's color and times are kept until the name saves them all in one go
   fireEvent.keyDown(name, { key: "Enter" });
 
   await waitFor(() => expect(blockWrites().map((write) => write.body)).toEqual([{ name: "Reading", color: red?.id, ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 15, 30) }) }]));
+});
+
+test("New Block after 23:00 drafts the day's last hour", async () => {
+  vi.setSystemTime(new Date(2026, 11, 9, 23, 20));
+  await openAddress("/calendar");
+  fireEvent.click(await screen.findByRole("button", { name: newBlock }));
+
+  await screen.findByRole("dialog", { name: newBlock });
+  expect(field(words.start).value).toBe("23:00");
+  expect(field(words.end).value).toBe("00:00");
+  expect(screen.queryByText(copy.calendar.endsLater(1))).toBeNull();
+});
+
+test("edits made to a draft while it is being saved are sent once it is", async () => {
+  const rest = globalThis.fetch;
+  const post = hold();
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/entities/blocks" && init?.method === "POST") await post.promise;
+    return rest(url, init);
+  });
+  await openAddress("/calendar");
+  fireEvent.click(await screen.findByRole("button", { name: newBlock }));
+  const panel = await screen.findByRole("dialog", { name: newBlock });
+  const name = within(panel).getByRole("textbox", { name: words.name });
+  fireEvent.change(name, { target: { value: "Deep Work" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+
+  edit(words.start, "15:00");
+  fireEvent.click(within(panel).getByRole("combobox", { name: words.color }));
+  fireEvent.click(within(await screen.findByRole("radiogroup")).getByRole("radio", { name: red?.name }));
+  await waitFor(() => expect(field(words.end).value).toBe("16:00"));
+  act(() => post.release());
+
+  await waitFor(() =>
+    expect(blockWrites().map(({ method, body }) => [method, body])).toEqual([
+      ["POST", { name: "Deep Work", color: null, ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 14) }) }],
+      ["PATCH", { color: red?.id, ...blockValues({ start: at("2026-12-09", 15), end: at("2026-12-09", 16) }) }],
+    ]),
+  );
+  expect(await screen.findByRole("dialog", { name: "Deep Work" })).toBeDefined();
+  await waitFor(() => expect(field(words.start).value).toBe("15:00"));
 });
 
 test("a click on an empty slot drafts an hour there, and Close drops a draft with no name", async () => {

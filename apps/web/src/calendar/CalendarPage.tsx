@@ -3,6 +3,7 @@ import {
   blockTimes,
   blockType,
   blockValues,
+  clockMinutes,
   copy,
   type DatedItem,
   datedGroupOf,
@@ -15,6 +16,7 @@ import {
   entityTypes,
   formatClock,
   formatDayRange,
+  isBlockItem,
   isCalendarDay,
   resolveEntityType,
   type Settings,
@@ -43,11 +45,11 @@ import { useBelow } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
 import { useSettings } from "../settings/api";
-import { showMessageToast } from "../undo/undo";
-import { useBlockWrites, useDated } from "./api";
+import { showErrorToast, showMessageToast } from "../undo/undo";
+import { itemValues, useBlockWrites, useDated } from "./api";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
 import { Calendar } from "./Calendar";
-import { clickSpan, spanTimes } from "./layout";
+import { clickSpan, nextHourSpan, spanTimes } from "./layout";
 import { calendarPath } from "./paths";
 import { ShowMenu } from "./ShowMenu";
 import { useHiddenGroups } from "./shown-groups";
@@ -56,6 +58,8 @@ interface BlockDraft extends BlockTimes {
   key: string;
   color: string | null;
 }
+
+type DraftValues = BlockDraft & { name: string };
 
 declare module "@tanstack/history" {
   interface HistoryState {
@@ -67,7 +71,6 @@ declare module "@tanstack/history" {
 type Search = Record<string, unknown>;
 
 const noItems: readonly DatedItem[] = [];
-const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 const withoutBlock = ({ block: _, ...rest }: Search): Search => rest;
 const words = copy.records.blocks;
 
@@ -98,8 +101,6 @@ function whenOf(item: DatedItem, timeZone: string): string {
   return copy.calendar.timeRange(formatClock(item.at, timeZone), formatClock(item.end, timeZone));
 }
 
-const isBlock = (item: DatedItem) => item.type === blockType.slug;
-
 function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined): PanelBlock | null {
   const times = record ? blockTimes(record.values) : item?.at && item.end ? { start: item.at, end: item.end } : null;
   if (record && times) return { id: record.id, key: record.id, name: String(record.values.name ?? ""), times, color: typeof record.values.color === "string" ? record.values.color : null };
@@ -108,6 +109,16 @@ function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined):
 }
 
 const baseOf = (block: PanelBlock): EntityValues => ({ name: block.name, color: block.color, ...blockValues(block.times) });
+
+function draftEdits(sent: DraftValues, now: DraftValues): EntityValues | null {
+  const name = now.name.trim();
+  const edits: EntityValues = {
+    ...(name !== "" && name !== sent.name && { name }),
+    ...(now.color !== sent.color && { color: now.color }),
+    ...((now.start !== sent.start || now.end !== sent.end) && blockValues(now)),
+  };
+  return Object.keys(edits).length > 0 ? edits : null;
+}
 
 function focusBlock(id: string | null | undefined) {
   if (!id || !focusLost()) return;
@@ -144,21 +155,21 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const { hidden, toggle, showAll } = useHiddenGroups();
   const answered = dated.data?.items;
   const items = useMemo(() => (answered ? answered.filter((item) => !hidden.has(datedGroupOf(item, kinds.groups)?.key ?? "")) : noItems), [answered, hidden, kinds.groups]);
-  const hours = useMemo(() => ({ from: minutesOf(settings.calendarFrom), to: minutesOf(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
+  const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const snap = Number(settings.calendarSnap);
   const writes = useBlockWrites();
   const record = useQuery({ ...recordQuery(blockType, selected ?? ""), enabled: selected !== null });
-  const item = answered?.find((each) => isBlock(each) && each.id === selected);
-  const [named, setNamed] = useState({ key: "", name: "", error: null as string | null });
-  const draftName = draft && named.key === draft.key ? named : { key: draft?.key ?? "", name: "", error: null };
-  const typedName = draftName.name;
+  const item = answered?.find((each) => selected !== null && isBlockItem(each, selected));
+  const [draftName, setDraftName] = useState({ key: "", name: "", error: null as string | null });
+  if (draft && draftName.key !== draft.key) setDraftName({ key: draft.key, name: "", error: null });
   const block = useMemo<PanelBlock | null>(
-    () => (selected ? blockOf(record.data, item) : draft && { id: null, key: draft.key, name: typedName, times: { start: draft.start, end: draft.end }, color: draft.color }),
-    [selected, record.data, item, draft, typedName],
+    () => (selected ? blockOf(record.data, item) : draft && { id: null, key: draft.key, name: draftName.name, times: { start: draft.start, end: draft.end }, color: draft.color }),
+    [selected, record.data, item, draft, draftName.name],
   );
   const latest = useRef({ draft, name: draftName.name });
   latest.current = { draft, name: draftName.name };
-  const creating = useRef(new Set<string>());
+  const creating = useRef(new Map<string, DraftValues>());
+  if (draft && creating.current.has(draft.key)) creating.current.set(draft.key, { ...draft, name: draftName.name });
 
   const here = useCallback(() => router.state.location as { search: Search; state: { blockPanel?: boolean; blockDraft?: BlockDraft } }, [router]);
   const show = useCallback(
@@ -186,7 +197,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const goTo = (next: string | null) => void navigate({ to: calendarPath, search: next === null ? {} : { day: next }, resetScroll: false });
   const onOpen = useCallback(
     (opened: DatedItem) => {
-      if (isBlock(opened)) return show((current) => ({ ...current, block: opened.id }));
+      if (isBlockItem(opened)) return show((current) => ({ ...current, block: opened.id }));
       const type = entityTypeOf(opened.type);
       if (type) void navigate({ to: recordPath(type, opened.id) });
     },
@@ -195,9 +206,9 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const onDraft = useCallback((times: BlockTimes) => show(withoutBlock, { key: newId(), ...times, color: null }), [show]);
   const onDelete = useCallback(
     (deleted: DatedItem) => {
-      if (!isBlock(deleted)) return false;
+      if (!isBlockItem(deleted)) return false;
       if (deleted.id === here().search.block) close();
-      writes.remove(deleted.id, deleted.title);
+      writes.remove(deleted.id, itemValues(deleted));
       return true;
     },
     [close, here, writes],
@@ -205,23 +216,26 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const newBlock = () => {
     const start = days.includes(today) ? today : (days[0] ?? today);
     const now = zonedWall(new Date().toISOString(), timeZone).minutes;
-    onDraft(spanTimes(clickSpan(start, start === today ? Math.ceil((now + 1) / 60) * 60 : hours.from, snap), timeZone));
+    onDraft(spanTimes(start === today ? nextHourSpan(start, now) : clickSpan(start, hours.from, snap), timeZone));
   };
 
   function commitDraft(key: string) {
     const { draft: current, name } = latest.current;
     const typed = name.trim();
     if (!current || current.key !== key || typed === "" || creating.current.has(key)) return;
-    creating.current.add(key);
+    const sent = { ...current, name: typed };
+    creating.current.set(key, sent);
     writes.create({ name: typed, color: current.color, ...blockValues(current) }).then(
       (created) => {
+        const edits = draftEdits(sent, creating.current.get(key) ?? sent);
+        if (edits) writes.save(created.id, edits, created.values).catch((error: unknown) => showErrorToast(error, copy.common.saveError));
         const { state } = here();
         if (state.blockDraft?.key !== key) return;
         void navigate({ to: calendarPath, search: (search: Search) => ({ ...search, block: created.id }), state: { blockPanel: state.blockPanel }, replace: true, resetScroll: false });
       },
       (error: unknown) => {
         creating.current.delete(key);
-        setNamed((was) => (was.key === key ? { ...was, error: errorMessage(error, copy.records.page.createError(copy.terms.block)) } : was));
+        setDraftName((was) => (was.key === key ? { ...was, error: errorMessage(error, copy.records.page.createError(copy.terms.block)) } : was));
       },
     );
   }
@@ -262,9 +276,9 @@ function CalendarWeek({ settings }: { settings: Settings }) {
 
   function deleteOpen() {
     if (!block?.id) return;
-    const { id, name } = block;
+    const { id } = block;
     close();
-    writes.remove(id, name);
+    writes.remove(id, baseOf(block));
   }
 
   const gone = selected !== null && isGone(record.error);
@@ -337,7 +351,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
         timeZone={timeZone}
         draftName={draftName.name}
         draftError={draftName.error}
-        onDraftName={(name) => draft && setNamed({ key: draft.key, name, error: null })}
+        onDraftName={(name) => draft && setDraftName({ key: draft.key, name, error: null })}
         onCommitDraft={commitDraft}
         onDropDraft={dropDraft}
         onName={saveName}
