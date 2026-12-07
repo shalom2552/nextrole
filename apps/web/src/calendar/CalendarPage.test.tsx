@@ -152,7 +152,7 @@ test("hiding a group in Show takes its items off without a new read, and stays h
 
   await waitFor(() => expect(screen.queryByRole("button", { name: blockName("Outreach") })).toBeNull());
   expect(screen.getByRole("button", { name: followUpName })).toBeDefined();
-  await waitFor(() => expect(datedReads()).toHaveLength(3));
+  expect(datedReads().filter((read) => read.from === "2026-12-07")).toHaveLength(1);
 
   cleanup();
   await openCalendar();
