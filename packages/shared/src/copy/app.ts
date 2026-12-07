@@ -182,7 +182,7 @@ export const app = {
     },
     quietDays: {
       label: quietAfter,
-      description: `An open ${terms.application.sentence.one} turns ${terms.quiet.sentence} after this many days with no ${interaction.sentence.one} or ${stage.sentence.one} change.`,
+      description: `An ${terms.application.sentence.one} turns ${terms.quiet.sentence} after this many days with no ${interaction.sentence.one} or ${stage.sentence.one} change. One not applied to yet, with nothing logged, never does.`,
     },
     data: {
       title: "Data & Backup",
@@ -240,7 +240,7 @@ export const app = {
       digest: { label: "Daily Digest", description: `A summary of what needs you, from ${digestTime} each day.` },
       followUpDue: { label: `${followUp.title.many} Due`, description: `When a ${followUp.sentence.one} date arrives.` },
       reminderDue: { label: `${note.title.one} ${reminder.title.many}`, description: `When a ${note.sentence.one}’s ${reminder.sentence.one} date arrives.` },
-      quiet: { label: `Went ${quiet.title}`, description: `When an open ${terms.application.sentence.one} has had nothing new in ${quietAfter} days.` },
+      quiet: { label: `Went ${quiet.title}`, description: `When an ${terms.application.sentence.one} has had nothing new in ${quietAfter} days.` },
       planned: { label: `Planned ${interaction.title.many}`, description: `Before each planned ${interaction.sentence.one} starts.` },
       digestTime: { label: digestTime },
       reminderLead: {

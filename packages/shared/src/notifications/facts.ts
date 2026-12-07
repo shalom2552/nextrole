@@ -5,8 +5,6 @@ import { type WaitingCause, type WaitingFacts, waitingCause, waitingNext, waitin
 
 export type WaitingSubjectType = "contacts" | "applications";
 
-export type NoticeState = Extract<WaitingState, "followUpDue" | "quiet">;
-
 export interface WaitingInput {
   type: WaitingSubjectType;
   id: string;
@@ -18,7 +16,7 @@ export interface WaitingInput {
 interface WaitingNotice {
   type: WaitingSubjectType;
   id: string;
-  state: NoticeState;
+  state: WaitingState;
   cause: WaitingCause;
   thread: string | null;
   followUp: FollowUp | null;
@@ -63,7 +61,7 @@ export function waitingNotices(inputs: readonly WaitingInput[]): WaitingNotices 
   for (const { type, id, facts, followUp, nextPlanned } of inputs) {
     const state = waitingState(facts);
     const cause = waitingCause(facts, state);
-    if (cause) notices.push({ type, id, state: state as NoticeState, cause, thread: waitingThread(facts), followUp });
+    if (state && cause) notices.push({ type, id, state, cause, thread: waitingThread(facts), followUp });
     const changes = waitingNext(facts, nextPlanned);
     if (changes !== null && (next === null || changes < next)) next = changes;
   }

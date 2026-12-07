@@ -14,6 +14,7 @@ import { useBackCloses } from "./history-layers";
 import { TopLayer, useNestedLayer } from "./nested-layer";
 import { IconButton } from "./IconButton";
 import { type Turn, useHeldSheetHeight } from "./held-height";
+import { durationOf } from "../settings/motion";
 import { focusFirst, pressedOpener, useReturnFocus } from "./return-focus";
 import { ActionRow, SectionDescription, useSidePanelSlot } from "./page-parts";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
@@ -270,7 +271,7 @@ export function ResponsiveDialog({
   useLayoutEffect(() => {
     if (!sheet) return;
     sheet.dataset.entering = "";
-    const timer = window.setTimeout(() => delete sheet.dataset.entering, Number.parseFloat(getComputedStyle(sheet).getPropertyValue("--duration-sheet")) || 0);
+    const timer = window.setTimeout(() => delete sheet.dataset.entering, durationOf(getComputedStyle(sheet), "--duration-sheet"));
     return () => {
       window.clearTimeout(timer);
       delete sheet.dataset.entering;

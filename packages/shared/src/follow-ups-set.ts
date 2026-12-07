@@ -54,6 +54,8 @@ export function parseFollowUpsSet(body: unknown): FieldsResult<FollowUpsSet> | P
   return { ok: true, value: { records: records.value, followUp: followUp.value as FollowUp | null } };
 }
 
+export const followUpAhead = [1, 3, 7] as const;
+
 const loggedFollowUpOwners = ["applications", "contacts"] as const;
 
 export type LoggedFollowUpOwner = (typeof loggedFollowUpOwners)[number];

@@ -13,6 +13,7 @@ import {
   organizationType,
   recordTypes,
   type RecordRef,
+  followUpField,
 } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import type { ReactElement } from "react";
@@ -22,7 +23,7 @@ import { StageHistorySection } from "../applications/StageHistorySection";
 import { BlockRedirect, BlocksRedirect } from "../calendar/BlockRedirect";
 import { stageHistoryQuery } from "../applications/stage-history-api";
 import { timelineQuery } from "../interactions/api";
-import { FollowUpRow, type NewRowProps } from "../interactions/FollowUpRow";
+import { FollowUpRow } from "../interactions/FollowUpRow";
 import { InteractionsSection, interactionLinkKey } from "../interactions/InteractionsSection";
 import { linksQuery } from "../links/api";
 import { LinksSection } from "../links/LinksSection";
@@ -36,7 +37,7 @@ import { EntityDetailPage, type Related, type SectionRead } from "./EntityDetail
 import type { ComputedControls } from "./EntityRecordView";
 import type { Action } from "../components/Actions";
 import { EntityListPage } from "./EntityListPage";
-import { EntityNewPage } from "./EntityNewPage";
+import { EntityNewPage, type NewRow } from "./EntityNewPage";
 import { entityLooks } from "./look";
 import { listPath, newPath, recordPath } from "./paths";
 
@@ -53,7 +54,7 @@ export interface WebEntityPart {
   ownPages?: OwnPages;
   newShortcut?: string;
   newFrom?: PrefillFrom;
-  newRow?: (props: NewRowProps) => ReactElement | null;
+  newRow?: NewRow;
   list?: () => ReactElement;
   action?: Related;
   caption?: Related;
@@ -107,7 +108,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.interactions.icon,
     shortcut: "i",
     newShortcut: "l",
-    newRow: FollowUpRow,
+    newRow: { key: followUpField.key, Row: FollowUpRow },
     newFrom: (at) => {
       const key = interactionLinkKey(at.type);
       return key === undefined ? undefined : { [key]: at.id };

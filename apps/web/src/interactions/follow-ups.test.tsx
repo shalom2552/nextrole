@@ -3,10 +3,11 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, expect, test, vi } from "vitest";
 import { api, applicationLists, backend, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
-import { formatTime } from "../entities/fields/day";
+import { formatDay, formatTime } from "../entities/fields/day";
 import { fakeViewsApi } from "../views/fake-api";
 
 const at = (offset: number) => new Date(Date.now() + offset).toISOString();
+const localText = (date: Date) => `${dayText(date.toISOString())}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 const dayText = (iso: string) => {
   const date = new Date(iso);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -296,6 +297,11 @@ test("on a phone the direction line and the log buttons show their words, and th
 });
 
 const row = copy.records.interactions.followUpRow;
+const hintOf = (group: HTMLElement) =>
+  (group.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id)?.textContent)
+    .join("");
 const followUpRow = () => screen.queryByRole("radiogroup", { name: row.label });
 const dayOnly = (days: number) => ({ at: `${dayText(new Date(Date.now() + days * dayMs).toISOString())}T00:00:00.000Z`, timed: false, note: null });
 
@@ -314,22 +320,24 @@ test("the log form's Follow Up row starts on None, which sends no Follow-Up and 
     within(group)
       .getAllByRole("radio")
       .map((radio) => radio.textContent),
-  ).toEqual([copy.common.none, row.tomorrow, row.days3, row.week, row.pick]);
+  ).toEqual([copy.common.none, row.ahead[1], row.ahead[3], row.ahead[7], row.choose]);
+  expect(group.getAttribute("aria-describedby")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
 
   await toastSays(words.cleared(1));
   expect(api.writes.find(({ method, url }) => method === "POST" && url === "/api/entities/interactions")?.body).not.toHaveProperty("followUp");
 });
 
-test("with an Application linked the chosen Follow-Up goes on it, the hint names it, and its Contact is cleared as before", async () => {
+test("with an Application linked the chosen Follow-Up goes on it, the hint names it and the day, and its Contact is cleared as before", async () => {
   setup({ contact: due });
   await openForm(`contacts=${lena.id}&applications=${application.id}`);
   const group = await screen.findByRole("radiogroup", { name: row.label });
-  const hint = document.getElementById(group.getAttribute("aria-describedby") ?? "");
-  await waitFor(() => expect(hint?.textContent).toContain("Acme"));
-  expect(hint?.textContent).not.toContain("Lena");
 
-  fireEvent.click(within(group).getByRole("radio", { name: row.tomorrow }));
+  fireEvent.click(within(group).getByRole("radio", { name: row.ahead[1] }));
+  const hint = hintOf(group);
+  expect(hint).toContain("Acme");
+  expect(hint).not.toContain("Lena");
+  expect(hint).toContain(formatDay(dayOnly(1).at.slice(0, 10)));
   fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
 
   await toastSays(words.cleared(1));
@@ -341,9 +349,9 @@ test("with only a Contact linked the Follow-Up goes on the Contact", async () =>
   setup();
   await openForm(`contacts=${lena.id}`);
   const group = await screen.findByRole("radiogroup", { name: row.label });
-  await waitFor(() => expect(document.getElementById(group.getAttribute("aria-describedby") ?? "")?.textContent).toBe(row.goesOn(["Lena Hartmann"])));
 
-  fireEvent.click(within(group).getByRole("radio", { name: row.week }));
+  fireEvent.click(within(group).getByRole("radio", { name: row.ahead[7] }));
+  expect(hintOf(group)).toBe(row.goesOn(["Lena Hartmann"], formatDay(dayOnly(7).at.slice(0, 10))));
   fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
 
   await waitFor(() => expect(stored("contacts")).toEqual(dayOnly(7)));
@@ -357,16 +365,82 @@ test("with only an Organization linked there is no Follow Up row", async () => {
   expect(followUpRow()).toBeNull();
 });
 
-test("Pick opens the Follow-Up's own day box, and the day typed there is the one saved", async () => {
+test("Choose opens the Follow-Up's own day box, and the day typed there is the one saved", async () => {
   setup();
   await openForm(`contacts=${lena.id}`);
   const group = await screen.findByRole("radiogroup", { name: row.label });
 
-  fireEvent.click(within(group).getByRole("radio", { name: row.pick }));
+  fireEvent.click(within(group).getByRole("radio", { name: row.choose }));
+  expect(group.getAttribute("aria-describedby")).toBeNull();
   const day = (await screen.findByLabelText(row.label, { selector: "input" })) as HTMLInputElement;
   fireEvent.change(day, { target: { value: dayText(later.at) } });
   fireEvent.blur(day);
   fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
 
   await waitFor(() => expect(stored("contacts")).toEqual(dayOnly(3)));
+});
+
+test("the day is worked out when Save is pressed, so Tomorrow chosen before midnight and saved after is the day after the save", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 8, 23, 59) });
+  try {
+    setup();
+    await openForm(`contacts=${lena.id}`);
+    const group = await screen.findByRole("radiogroup", { name: row.label });
+    fireEvent.click(within(group).getByRole("radio", { name: row.ahead[1] }));
+
+    vi.setSystemTime(new Date(2026, 11, 9, 0, 1));
+    fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
+
+    await waitFor(() => expect(stored("contacts")).toEqual({ at: "2026-12-10T00:00:00.000Z", timed: false, note: null }));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("for a planned Interaction the days count from its own day, and the hint says the day", async () => {
+  setup();
+  const planned = new Date(Date.now() + 10 * dayMs);
+  planned.setHours(10, 0, 0, 0);
+  await openForm(`contacts=${lena.id}`);
+  await within(screen.getByRole("group", { name: copy.terms.contact.title.many })).findByRole("link", { name: "Lena Hartmann" });
+  const when = screen.getByLabelText(quick.occurredAt) as HTMLInputElement;
+  act(() => when.focus());
+  fireEvent.change(when, { target: { value: localText(planned) } });
+  act(() => screen.getByRole("button", { name: copy.common.save }).focus());
+  const group = await screen.findByRole("radiogroup", { name: row.label });
+  fireEvent.click(within(group).getByRole("radio", { name: row.ahead[3] }));
+
+  const day = dayText(new Date(planned.getTime() + 3 * dayMs).toISOString());
+  expect(hintOf(group)).toBe(row.goesOn(["Lena Hartmann"], formatDay(day)));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
+  await waitFor(() => expect(stored("contacts")).toEqual({ at: `${day}T00:00:00.000Z`, timed: false, note: null }));
+});
+
+test("a Follow-Up chosen before every Application and Contact was unlinked is not sent", async () => {
+  setup();
+  await openForm(`contacts=${lena.id}&organizations=${acme.id}`);
+  const group = await screen.findByRole("radiogroup", { name: row.label });
+  fireEvent.click(within(group).getByRole("radio", { name: row.ahead[7] }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.records.relation.remove("Lena Hartmann") }));
+  await waitFor(() => expect(followUpRow()).toBeNull());
+
+  fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
+  await waitFor(() => expect(api.writes.some(({ method, url }) => method === "POST" && url === "/api/entities/interactions")).toBe(true));
+  expect(api.writes.find(({ method, url }) => method === "POST" && url === "/api/entities/interactions")?.body).not.toHaveProperty("followUp");
+});
+
+test("a refusal of the Follow-Up shows at the row and moves focus to it", async () => {
+  setup();
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    url === "/api/entities/interactions" && init?.method === "POST" ? Response.json({ message: "Invalid", errors: { followUp: "Choose a day" } }, { status: 400 }) : served(url, init),
+  );
+  await openForm(`contacts=${lena.id}`);
+  const group = await screen.findByRole("radiogroup", { name: row.label });
+  fireEvent.click(within(group).getByRole("radio", { name: row.ahead[1] }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
+
+  await waitFor(() => expect(hintOf(group)).toContain("Choose a day"));
+  expect(screen.getByRole("alert").textContent).toBe("Choose a day");
+  expect(group.contains(document.activeElement)).toBe(true);
 });

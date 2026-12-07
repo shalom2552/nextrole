@@ -9,7 +9,7 @@ import {
   followUpsPath,
   interactionLogged,
   interactionType,
-  type NoticeState,
+  type WaitingState,
   type RecentInteractions,
   type RecordRef,
   recordKey,
@@ -57,10 +57,10 @@ export const waitingPath = "/api/waiting";
 
 const waitingKey = [...entitiesKey, "waiting"];
 
-const leavingKey = (state: NoticeState, row: Pick<WaitingRow, "record">) => `${state}/${recordKey(row.record)}`;
+const leavingKey = (state: WaitingState, row: Pick<WaitingRow, "record">) => `${state}/${recordKey(row.record)}`;
 
 function withoutLeaving(data: WaitingRows, keys: ReadonlySet<string>): WaitingRows {
-  const kept = <Row extends WaitingRow>(state: NoticeState, { rows, total }: WaitingCut<Row>): WaitingCut<Row> => {
+  const kept = <Row extends WaitingRow>(state: WaitingState, { rows, total }: WaitingCut<Row>): WaitingCut<Row> => {
     const left = rows.filter((row) => !keys.has(leavingKey(state, row)));
     return { rows: left, total: total - (rows.length - left.length) };
   };
@@ -72,7 +72,7 @@ export function useWaitingRows() {
   return useQueryRefetchedAtNext<WaitingRows>(waitingKey, waitingPath, { select: useLeftOut(withoutLeaving) });
 }
 
-function dropWaitingRow(queryClient: QueryClient, state: NoticeState, row: WaitingRow) {
+function dropWaitingRow(queryClient: QueryClient, state: WaitingState, row: WaitingRow) {
   queryClient.setQueryData<WaitingRows>(waitingKey, (data) => {
     const cut = data?.states[state];
     if (!data || !cut) return data;
@@ -83,7 +83,7 @@ function dropWaitingRow(queryClient: QueryClient, state: NoticeState, row: Waiti
 }
 
 interface RowLeaving {
-  state: NoticeState;
+  state: WaitingState;
   row: WaitingRow;
 }
 
@@ -100,11 +100,11 @@ interface WaitingFollowUp {
   followUp: FollowUp | null;
 }
 
-const leavesState = (state: NoticeState, followUp: FollowUp | null) => state !== "followUpDue" || followUp === null || Date.parse(followUp.at) > Date.now();
+const leavesState = (state: WaitingState, followUp: FollowUp | null) => state !== "followUpDue" || followUp === null || Date.parse(followUp.at) > Date.now();
 
 const offersUndo = ({ row, followUp }: WaitingFollowUp) => followUp === null || losesTimeOrNote(row.followUp, followUp);
 
-export function useWaitingFollowUp(state: NoticeState) {
+export function useWaitingFollowUp(state: WaitingState) {
   const queryClient = useQueryClient();
   return useUndoableMutation({
     mutationFn: ({ row, followUp }: WaitingFollowUp) =>

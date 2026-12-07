@@ -84,7 +84,7 @@ export const dashboard = {
     },
     quiet: {
       title: quietApplications,
-      description: `Open ${application.sentence.many} with nothing new past ${app.settings.quietDays.label}, longest ${quiet.sentence} first.`,
+      description: `${capitalized(application.sentence.many)} with nothing new past ${app.settings.quietDays.label}, longest ${quiet.sentence} first.`,
       shown: (n: number) => count(n, application.title),
       since: since(quiet.sentence),
       empty: { title: `No ${quietApplications}`, description: `${capitalized(application.sentence.many)} that go ${quiet.sentence} show here.` },

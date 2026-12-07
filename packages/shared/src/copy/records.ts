@@ -122,11 +122,9 @@ export const records = {
     swapDirection: "Swap Direction",
     followUpRow: {
       label: "Follow Up",
-      tomorrow: "Tomorrow",
-      days3: "3 Days",
-      week: "1 Week",
-      pick: "Pick",
-      goesOn: (names: readonly string[]) => `Sets a ${terms.followUp.sentence.one} on ${list(names.map(quote), "and")}.`,
+      ahead: { 1: "Tomorrow", 3: "3 Days", 7: "1 Week" },
+      choose: "Choose",
+      goesOn: (names: readonly string[], day: string) => `Sets a ${terms.followUp.sentence.one} on ${list(names.map(quote), "and")} for ${day}.`,
     },
   },
 

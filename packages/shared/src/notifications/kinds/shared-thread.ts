@@ -1,5 +1,6 @@
 import type { RecordRef } from "../../registry.js";
-import type { NoticeState, WaitingSubject, WaitingSubjectType } from "../facts.js";
+import type { WaitingState } from "../../fixed-lists.js";
+import type { WaitingSubject, WaitingSubjectType } from "../facts.js";
 
 export interface SharedThreadFacts {
   names: string[];
@@ -13,7 +14,7 @@ function joinedBy(subject: WaitingSubject): string {
   return thread === null || followUp === null ? subject.id : JSON.stringify([thread, followUp.at, followUp.timed, followUp.note]);
 }
 
-export function sharedThreads(subjects: readonly WaitingSubject[], state: NoticeState) {
+export function sharedThreads(subjects: readonly WaitingSubject[], state: WaitingState) {
   const threads = new Map<string, WaitingSubject[]>();
   for (const subject of subjects) {
     if (subject.state !== state) continue;

@@ -1,9 +1,11 @@
-import { copy, type DayTime, type FollowUp, resolveFilterDay } from "@nextrole/shared";
+import { copy, type DayTime, type FollowUp, followUpAhead, resolveFilterDay } from "@nextrole/shared";
 import { clockOf, placed } from "../entities/fields/controls";
 
 const words = copy.dashboard.days;
 
 const monday = 1;
+
+const [oneDay, threeDays, oneWeek] = followUpAhead;
 
 function daysToMonday(today: string): number {
   const [year, month, date] = today.split("-").map(Number) as [number, number, number];
@@ -25,14 +27,14 @@ export function dayChoices(today: string, from?: string): DayChoice[] {
   const choices =
     start === today
       ? [
-          { label: words.tomorrow, day: dayAfter(today, 1) },
-          { label: words.inDays(3), day: dayAfter(today, 3) },
+          { label: words.tomorrow, day: dayAfter(today, oneDay) },
+          { label: words.inDays(threeDays), day: dayAfter(today, threeDays) },
           { label: words.nextMonday, day: dayAfter(today, daysToMonday(today)) },
         ]
       : [
-          { label: words.dayLater, day: dayAfter(start, 1) },
-          { label: words.daysLater(3), day: dayAfter(start, 3) },
-          { label: words.weekLater, day: dayAfter(start, 7) },
+          { label: words.dayLater, day: dayAfter(start, oneDay) },
+          { label: words.daysLater(threeDays), day: dayAfter(start, threeDays) },
+          { label: words.weekLater, day: dayAfter(start, oneWeek) },
         ];
   return choices.filter((choice, index) => choices.findIndex((other) => other.day === choice.day) === index);
 }

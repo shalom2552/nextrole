@@ -16,7 +16,7 @@ import type { FieldControl } from "./controls";
 
 const targetOf = (slug: string) => entityTypeOf(slug) as EntityType;
 
-export const RelationControl: FieldControl<"relation"> = ({ id, field, value, related, placeholder, invalid, describedBy, required, recordId, onChange }) => {
+export const RelationControl: FieldControl<"relation"> = ({ id, field, value, related, onRelated, placeholder, invalid, describedBy, required, recordId, onChange }) => {
   const target = targetOf(field.target);
   const self = recordId ? [recordId] : [];
   const create = useCreateEntity(target);
@@ -28,6 +28,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
 
   function take(record: RelatedRecord) {
     setPicked((current) => ({ ...current, [record.id]: record }));
+    onRelated?.(record);
     onChange(field.several ? [...ids, record.id] : record.id);
   }
 

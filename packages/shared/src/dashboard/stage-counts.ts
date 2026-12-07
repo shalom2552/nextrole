@@ -12,8 +12,6 @@ export interface StageCounts {
   next: string | null;
 }
 
-export const needingStates: ReadonlySet<WaitingState> = new Set<WaitingState>(["followUpDue", "quiet"]);
-
 export function stageOf(values: EntityValues): string | null {
   const stage = values[applicationStageField.key];
   return typeof stage === "string" ? stage : null;
@@ -24,7 +22,7 @@ export function countByStage(records: Iterable<{ stage: string | null; waiting: 
   for (const { stage, waiting } of records) {
     if (stage === null) continue;
     const { applications, needing } = counts[stage] ?? { applications: 0, needing: 0 };
-    counts[stage] = { applications: applications + 1, needing: needing + (waiting !== null && needingStates.has(waiting) ? 1 : 0) };
+    counts[stage] = { applications: applications + 1, needing: needing + (waiting === null ? 0 : 1) };
   }
   return counts;
 }

@@ -310,3 +310,27 @@ test("a side panel docked beside the page runs its after-close step once when it
     docked.slot.remove();
   }
 });
+
+test.each([".28s", "280ms"])("on a phone a sheet stays marked as entering for the sheet duration written as %s", async (written) => {
+  const desktopWidth = window.innerWidth;
+  window.innerWidth = 500;
+  document.documentElement.style.setProperty("--duration-sheet", written);
+  const delays: unknown[] = [];
+  const setTimer = window.setTimeout;
+  const spy = vi.spyOn(window, "setTimeout").mockImplementation(((handler: TimerHandler, delay?: number, ...rest: unknown[]) => {
+    delays.push(delay);
+    return setTimer(handler, delay, ...rest);
+  }) as typeof window.setTimeout);
+  try {
+    const router = createRouter({ routeTree: createRootRoute({ component: Opener }), history: createMemoryHistory({ initialEntries: ["/"] }) });
+    render(<RouterProvider router={router} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    await screen.findByRole("dialog", { name: "New thing" });
+
+    expect(delays).toContain(280);
+  } finally {
+    spy.mockRestore();
+    document.documentElement.removeAttribute("style");
+    window.innerWidth = desktopWidth;
+  }
+});

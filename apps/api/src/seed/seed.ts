@@ -12,10 +12,10 @@ import {
   type FollowUp,
   lastDateOf,
   monthDay,
-  needingStates,
   type SalaryPeriod,
   type WaitingState,
   waitingField,
+  waitingStates,
   wallInstant,
   weekStartOf,
 } from "@nextrole/shared";
@@ -615,7 +615,7 @@ async function main() {
   });
   ownNoteIds.push(prep.id);
 
-  const needsMe = { field: waitingField.key, type: "fixed", values: [...needingStates] };
+  const needsMe = { field: waitingField.key, type: "fixed", values: waitingStates.values.map(({ value }) => value) };
   const [year, month] = dayParts(daysFromNow(0));
   const monthStart = monthDay(year, month - 1, 1);
   const monthEnd = monthDay(year, month - 1, lastDateOf(year, month - 1));

@@ -179,7 +179,7 @@ export function RecordProperties({ title, fieldsPath, switches, children }: Reco
           {switches}
         </div>
       )}
-      {Children.count(children) > 0 ? (
+      {Children.toArray(children).length > 0 ? (
         <div data-slot="record-properties" className="columns-(--spacing-property-min) gap-x-property-columns">
           {children}
         </div>

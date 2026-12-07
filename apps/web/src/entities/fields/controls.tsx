@@ -57,6 +57,7 @@ interface FieldControlProps<K extends DeclaredFieldKind> {
   inPlace?: boolean;
   recordId?: string;
   related?: Record<string, RelatedRecord>;
+  onRelated?: (record: RelatedRecord) => void;
   values?: EntityValues;
   tint?: string;
   onChange: (value: unknown) => void;

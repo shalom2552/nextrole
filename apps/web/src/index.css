@@ -245,7 +245,7 @@
   --spacing-segment: 0.125rem;
   --spacing-segment-choice: calc(var(--spacing-control) - 2 * var(--spacing-segment) - 2 * var(--spacing-hairline));
   --spacing-segment-x: 0.5rem;
-  --spacing-segment-fill-x: 0.25rem;
+  --spacing-segment-fill-x: 0.1875rem;
   --spacing-panel-margin: var(--spacing-edge);
   --spacing-panel-x: 2rem;
   --spacing-panel-y: 1.5rem;
@@ -1277,12 +1277,8 @@
     display: flex;
     width: 100%;
   }
-  [data-fill-row] [data-slot="segmented-control"] {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(max-content, 1fr);
-  }
   [data-fill-row] [data-slot="segmented-control"] > [data-slot="segmented-choice"] {
+    flex: 1 1 auto;
     padding-inline: var(--spacing-segment-fill-x);
   }
   [data-fill-row] [data-slot="segmented-nav"] > * {

@@ -170,7 +170,7 @@ export const optionLists = {
     },
     waitingStates: {
       title: terms.waiting.title,
-      why: `What needs you on an open ${terms.application.sentence.one}: its ${terms.followUp.sentence.one} came due, or it went ${terms.quiet.sentence} with no ${terms.interaction.sentence.one} or ${terms.stage.sentence.one} change for a while.`,
+      why: `What needs you on an ${terms.application.sentence.one}: its ${terms.followUp.sentence.one} came due, or it went ${terms.quiet.sentence} with no ${terms.interaction.sentence.one} or ${terms.stage.sentence.one} change for a while.`,
       followUpDue: `${terms.followUp.title.one} Due`,
       followUpOverdue: (days: number) => `${terms.followUp.title.one} ${formatOverdue(days)}`,
       quiet: terms.quiet.title,

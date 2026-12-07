@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isEmptyValue, isStoredField, linkRuleErrors } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isEmptyValue, isStoredField, linkRuleErrors, type RelatedRecord } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,6 +40,7 @@ interface EntityRecordViewProps {
   recordId?: string;
   current?: boolean;
   relatedRecords?: EntityRecord["related"];
+  onRelated?: (record: RelatedRecord) => void;
   idPrefix?: string;
   draftDirty?: boolean;
   controls?: ComputedControls;
@@ -151,6 +152,7 @@ export function EntityRecordView({
   recordId,
   current,
   relatedRecords,
+  onRelated,
   idPrefix: givenPrefix,
   draftDirty,
   controls = {},
@@ -187,6 +189,7 @@ export function EntityRecordView({
         recordId={recordId}
         current={current}
         related={relatedRecords}
+        onRelated={onRelated}
         field={field}
         value={applies ? values[field.key] : null}
         placeholder={placeholder}
@@ -229,7 +232,7 @@ export function EntityRecordView({
           </RecordProperty>
         );
       })}
-      {detailsEnd || []}
+      {detailsEnd}
     </RecordProperties>
   );
 
