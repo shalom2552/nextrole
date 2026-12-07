@@ -3,7 +3,7 @@
 _Cap: 150 lines. List them: `grep -n '^## D' decisions.md`._
 
 What is in force and why. How it is built: the code.
-Notifications and the Dashboard (D82 to D86, D89, D92 to D94) are on [decisions-dashboard](decisions-dashboard.md); the Calendar, Blocks, Tasks and Goals (D95 to D99) on [decisions-calendar](decisions-calendar.md). Numbers run across all three pages: a new one is the highest plus one.
+Notifications and the Dashboard (D82 to D86, D89, D92 to D94) are on [decisions-dashboard](decisions-dashboard.md); the Calendar, Blocks, Tasks and Goals (D95 to D99) on [decisions-calendar](decisions-calendar.md); Quiet and Follow-Ups (D16, D81, D105 to D107) on [decisions-follow-ups](decisions-follow-ups.md). Numbers run across all four pages: a new one is the highest plus one.
 
 ## D1 Application is the hub; there is no Role entity
 - Why: referrals often have no opening yet; a Role option on the Application covers the rest. (user)
@@ -43,10 +43,6 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94) are on [decisions-
 ## D15 Every change is undoable through a server change journal for 24 hours; deletes are hard
 - Rejected: soft delete, because every query and unique index would filter it. (user)
 - Rejected: delaying deletes in the browser, because closing the tab loses them.
-
-## D16 Waiting is derived per subject, an Application or a Contact, never stored
-- A Follow-Up overrides the latest Interaction. (user)
-- Rejected: a Thread entity grouped by hand; a per-Interaction "awaiting reply" flag. (user)
 
 ## D18 Notes are one rich-text field per record, stored as editor JSON with a mentions table
 - Why one field, not dated entries: Interactions are already the timeline. (user)
@@ -107,11 +103,6 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94) are on [decisions-
 - Why: a saved view stays current on later days, and old filters read unchanged. (user)
 - Today is the browser's local day.
 
-## D81 A Contact's Waiting reads every Interaction with the Contact, including ones about an Application
-- Why: the design shows it that way. (user)
-- Every feature is optional and an unused one stays silent: a user who logs nothing gets no nagging states. (user)
-- Logging clears the Follow-Ups of the records in its threads; the toast offers Keep. (user)
-
 ## D87 The Profile is one row in its own typed table, apart from Settings
 - Why: the user chose its own record, one checked column per field (2026-11-29). (user)
 - Its fields are record field definitions (`profileFields`), so each kind brings its column, check, parser and control (D32).
@@ -133,14 +124,10 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94) are on [decisions-
 ## D90 Archived is a date on each record table; the api list answers live records, archived ones only when asked
 - Why: every reader of a list (pickers, Widgets, the Notes page) leaves archived records out with no code of its own, and lists stay as light as the live records.
 - Not the soft delete D15 rejected: a record's page, the records linked to it and search still show an archived record, marked.
-- An archived Interaction still counts for Waiting, Last Contact and the timeline, because it happened; archiving an Organization leaves its Applications.
+- An archived Interaction still counts for Quiet, Last Contact and the timeline, because it happened; archiving an Organization leaves its Applications.
 - Rejected: one list with a filter in the shared list function, because each other reader would need the same filter.
 
 ## D91 Import, Reset Everything and Delete All Records cannot be undone and clear the undo history
 - Why: one undo step holding every row needs an index on the journal and a slow whole-database write; a confirm that suggests an export first is as safe and leaves the journal alone. Older steps would point at rows that are gone. (user)
 - Rejected: an automatic export download before each wipe, because Download is on the same tab. (user)
 - The export is one JSON file: every journaled table's rows, which import reads, and a readable copy per record type. Rejected: CSV in a zip, because it needs a dependency and import cannot read it back whole.
-
-## D105 Only an incoming Message makes Waiting on Me; a Call or Meeting either way counts as an outgoing touch (2026-12-07)
-- Why: a call or meeting is a two-way talk, so no reply is owed; its Direction only records who started it. (user)
-- Amends D16: `waitingState` reads the Interaction kind as well as its direction.

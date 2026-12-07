@@ -5,7 +5,7 @@ _Cap: 150 lines. List them: `grep -n '^## D' decisions-dashboard.md`._
 Decisions on Notifications and the Dashboard, split out of [decisions](decisions.md) at its cap. Format and numbering: [decisions](decisions.md).
 
 ## D82 Notifications are derived on each read; only read and dismissed state is stored, outside the change journal
-- Why: like Waiting (decisions D16), a derived list cannot go stale and needs no scheduler.
+- Why: like Quiet (decisions-follow-ups D106), a derived list cannot go stale and needs no scheduler.
 - Read, unread and dismiss never enter the journal, an exception to decisions D15: undoing "read" later would surprise. Their toast has its own Undo. (user)
 - Ctrl+Z runs that toast's Undo only while the toast shows (`outsideJournal` in `undo.tsx`): otherwise it undid an unrelated record right after a dismiss. (user)
 - State is keyed by Notification and cause, so a dismissed one returns only when its cause changes. (user)
@@ -23,7 +23,7 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 - Rejected: free placement (react-grid-layout), because it adds a dependency with fixed row heights, its own drag and weak keyboard support.
 
 ## D84 Dashboard Widgets read the records through their own cut routes, not the bell's list
-- Why: a Widget lists what the records say, like the Waiting views, so dismissing a Follow-Up or Reminder in the bell does not hide its row.
+- Why: a Widget lists what the records say, like the Applications list, so dismissing a Follow-Up or Reminder in the bell does not hide its row.
 - The Reminders Widget lists every open Reminder, due ones first, then the ones ahead, from `GET /api/reminders`; Choose a Note reads `GET /api/notes/choices`.
 - Each route answers a fixed, cut amount with totals: the full waiting list was 362 KB decoded at the L speed seed, the cut 9 KB (as of 2026-11-27).
 - Rejected: reading the bell's list, because a dismiss would hide a row the record still has.
