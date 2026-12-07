@@ -19,6 +19,7 @@ import {
   importPath,
   resetPath,
   type SavedView,
+  type ViewCut,
   starterFields,
 } from "@nextrole/shared";
 import { afterEach, expect, test, vi } from "vitest";
@@ -162,10 +163,24 @@ test("an import of an export naming things since removed loads, and the pages dr
   const waitingOnMe = { id: crypto.randomUUID(), kind: "waitingOnMe", options: { show: 5 }, width: 1, home: "main", stack: 0 };
   const layout = { ...defaultDashboard, widgets: [...defaultDashboard.widgets, waitingOnMe] };
 
-  const response = await importInto(app, { ...file, tables: { ...file.tables, settings: settingsRows, dashboard: [{ id: crypto.randomUUID(), layout }] } });
+  const waitingState = {
+    filters: [{ field: "waiting", type: "fixed", values: ["waitingOnMe"] }],
+    sort: { field: "waiting", direction: "desc" },
+    group: "waiting",
+    columns: ["email", "waiting"],
+    hiddenColumns: ["waitingOnMe"],
+  };
+  const views = file.tables.saved_views?.map((row) => (row.name === "Recruiters" ? { ...row, state: waitingState } : row));
+
+  const response = await importInto(app, { ...file, tables: { ...file.tables, settings: settingsRows, dashboard: [{ id: crypto.randomUUID(), layout }], saved_views: views } });
 
   expect(response.statusCode, response.body).toBe(200);
   await pagesAnswer(app);
+  const contactViews = await answer<SavedView[]>(app, "GET", "/api/views?entityType=contacts");
+  const recruiters = contactViews.find((view) => view.name === "Recruiters");
+  const cut = await answer<ViewCut>(app, "GET", `/api/views/${recruiters?.id}/cut?${new URLSearchParams({ show: "5", today: "2026-12-04", timeZone: "UTC" })}`);
+  expect(cut.state).toMatchObject({ filters: [], sort: { field: "relevance" }, group: null, columns: ["email"], hiddenColumns: [] });
+  expect(cut.matched).toBe(1);
   expect(await answer(app, "GET", "/api/settings")).not.toHaveProperty("notifyReply");
   expect(await answer(app, "GET", "/api/dashboard")).toEqual(layout);
 });

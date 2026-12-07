@@ -75,61 +75,57 @@ async function waiting(slug: string, id: string) {
 
 const quietAfter = async (days: number) => expect((await request("PATCH", "/api/settings", { quietDays: days })).statusCode).toBe(200);
 
-test("a Contact with nothing logged has no state, and an Application in an open Stage is Not Started", async () => {
-  expect(await waiting("contacts", await contact("Lena Hartmann"))).toBeNull();
+test("a Contact has no Waiting value, and an Application in an open Stage with nothing logged is Not Started", async () => {
+  const lena = await contact("Lena Hartmann");
+  await log("incoming", iso(21), { contacts: [lena] });
+  expect(Object.hasOwn((await request("GET", `/api/entities/contacts/${lena}`)).json().values, "waiting")).toBe(false);
+  expect((await request("GET", "/api/entities/contacts")).json().map((record: EntityRecord) => Object.hasOwn(record.values, "waiting"))).toEqual([false]);
   expect(await waiting("applications", await application())).toBe("notStarted");
 });
 
 test("the latest past Interaction decides: incoming waits on me however old, outgoing waits on them until Quiet After has passed", async () => {
-  const [lena, amit, noa] = [await contact("Lena Hartmann"), await contact("Amit Levi"), await contact("Noa Peretz")];
-  await log("outgoing", iso(1), { contacts: [lena] });
-  await log("incoming", iso(2), { contacts: [lena] });
-  await log("outgoing", iso(16, 13), { contacts: [amit] });
-  await log("outgoing", iso(15, 11), { contacts: [noa] });
+  const [lena, amit, noa] = [await application(), await application(), await application()];
+  await log("outgoing", iso(1), { applications: [lena] });
+  await log("incoming", iso(2), { applications: [lena] });
+  await log("outgoing", iso(16, 13), { applications: [amit] });
+  await log("outgoing", iso(15, 11), { applications: [noa] });
 
-  expect(await waiting("contacts", lena)).toBe("waitingOnMe");
-  expect(await waiting("contacts", amit)).toBe("waitingOnThem");
-  expect(await waiting("contacts", noa)).toBe("quiet");
+  expect(await waiting("applications", lena)).toBe("waitingOnMe");
+  expect(await waiting("applications", amit)).toBe("waitingOnThem");
+  expect(await waiting("applications", noa)).toBe("quiet");
 });
 
 test("Quiet follows the Quiet After setting", async () => {
-  const lena = await contact("Lena Hartmann");
-  await log("outgoing", iso(13), { contacts: [lena] });
-  expect(await waiting("contacts", lena)).toBe("quiet");
+  const backend = await application();
+  await log("outgoing", iso(13), { applications: [backend] });
+  expect(await waiting("applications", backend)).toBe("quiet");
 
   await quietAfter(14);
-  expect(await waiting("contacts", lena)).toBe("waitingOnThem");
+  expect(await waiting("applications", backend)).toBe("waitingOnThem");
 
   await quietAfter(7);
-  expect(await waiting("contacts", lena)).toBe("quiet");
+  expect(await waiting("applications", backend)).toBe("quiet");
 });
 
-test("a Contact with nothing logged for Quiet After plus 30 days has no state, an Application keeps one", async () => {
-  const [lena, amit] = [await contact("Lena Hartmann"), await contact("Amit Levi")];
+test("an Application with nothing logged for Quiet After plus 30 days keeps its state", async () => {
   const backend = await application();
-  await log("incoming", "2026-10-17T12:00:00.000Z", { contacts: [lena], applications: [backend] });
-  await log("outgoing", "2026-10-17T12:00:01.000Z", { contacts: [amit] });
+  await log("incoming", "2026-10-17T12:00:00.000Z", { applications: [backend] });
 
-  expect(await waiting("contacts", lena)).toBeNull();
-  expect(await waiting("contacts", amit)).toBe("quiet");
   expect(await waiting("applications", backend)).toBe("waitingOnMe");
-
-  await quietAfter(8);
-  expect(await waiting("contacts", lena)).toBe("waitingOnMe");
 });
 
 test("a Follow-Up overrides the Interactions: due is Follow-Up Due, still ahead is Waiting on Them", async () => {
-  const lena = await contact("Lena Hartmann");
-  await log("incoming", iso(1), { contacts: [lena] });
-  const followUp = (at: string) => request("PATCH", `/api/entities/contacts/${lena}`, { followUp: { at, timed: false, note: null } });
+  const backend = await application();
+  await log("incoming", iso(1), { applications: [backend] });
+  const followUp = (at: string) => request("PATCH", `/api/entities/applications/${backend}`, { followUp: { at, timed: false, note: null } });
 
   expect((await followUp(iso(26, 5))).statusCode).toBe(200);
-  expect(await waiting("contacts", lena)).toBe("waitingOnThem");
+  expect(await waiting("applications", backend)).toBe("waitingOnThem");
 
   expect((await followUp(iso(23, 5))).statusCode).toBe(200);
-  expect(await waiting("contacts", lena)).toBe("followUpDue");
+  expect(await waiting("applications", backend)).toBe("followUpDue");
 
-  expect(await waiting("contacts", await contact("Amit Levi", { followUp: { at: iso(30), timed: false, note: null } }))).toBe("waitingOnThem");
+  expect(await waiting("applications", await application({ followUp: { at: iso(30), timed: false, note: null } }))).toBe("waitingOnThem");
 });
 
 test("a won or lost Application is Closed whatever its Follow-Up and Interactions say", async () => {
@@ -144,49 +140,45 @@ test("a won or lost Application is Closed whatever its Follow-Up and Interaction
 });
 
 test("a planned Interaction holds the thread at Waiting on Them, never Quiet, and counts as itself once the clock passes it", async () => {
-  const lena = await contact("Lena Hartmann");
-  const quiet = await contact("Amit Levi");
+  const quiet = await application();
   const backend = await application();
-  await log("outgoing", iso(1), { contacts: [quiet] });
-  await log("incoming", iso(25, 9), { contacts: [lena, quiet], applications: [backend] });
+  await log("outgoing", iso(1), { applications: [quiet] });
+  await log("incoming", iso(25, 9), { applications: [quiet, backend] });
 
-  expect(await waiting("contacts", lena)).toBe("waitingOnThem");
-  expect(await waiting("contacts", quiet)).toBe("waitingOnThem");
+  expect(await waiting("applications", quiet)).toBe("waitingOnThem");
   expect(await waiting("applications", backend)).toBe("notStarted");
 
   clock = on(25, 10);
-  expect(await waiting("contacts", lena)).toBe("waitingOnMe");
+  expect(await waiting("applications", quiet)).toBe("waitingOnMe");
   expect(await waiting("applications", backend)).toBe("waitingOnMe");
 });
 
 test("an Interaction up to a minute ahead of the clock counts as taken place, one further ahead as planned", async () => {
-  const lena = await contact("Lena Hartmann");
-  const amit = await contact("Amit Levi");
-  await log("incoming", new Date(start.getTime() + 30_000).toISOString(), { contacts: [lena] });
-  await log("incoming", new Date(start.getTime() + 61_000).toISOString(), { contacts: [amit] });
+  const [soon, later] = [await application(), await application()];
+  await log("incoming", new Date(start.getTime() + 30_000).toISOString(), { applications: [soon] });
+  await log("incoming", new Date(start.getTime() + 61_000).toISOString(), { applications: [later] });
 
-  expect(await waiting("contacts", lena)).toBe("waitingOnMe");
-  expect(await waiting("contacts", amit)).toBe("waitingOnThem");
+  expect(await waiting("applications", soon)).toBe("waitingOnMe");
+  expect(await waiting("applications", later)).toBe("notStarted");
 });
 
 test("two Interactions at the same moment: the one with the greater id decides", async () => {
-  const lena = await contact("Lena Hartmann");
-  const first = await log("outgoing", iso(20), { contacts: [lena] });
-  const second = await log("incoming", iso(20), { contacts: [lena] });
+  const backend = await application();
+  const first = await log("outgoing", iso(20), { applications: [backend] });
+  const second = await log("incoming", iso(20), { applications: [backend] });
 
-  expect(await waiting("contacts", lena)).toBe(first.id > second.id ? "waitingOnThem" : "waitingOnMe");
+  expect(await waiting("applications", backend)).toBe(first.id > second.id ? "waitingOnThem" : "waitingOnMe");
 });
 
-test("an Interaction with a Contact and an Application moves both, and one only with the Contact moves only the Contact", async () => {
-  const lena = await contact("Lena Hartmann");
-  const backend = await application();
-  await log("incoming", iso(20), { contacts: [lena], applications: [backend] });
-  expect(await waiting("contacts", lena)).toBe("waitingOnMe");
+test("an Interaction about two Applications moves both, and one about one moves only that one", async () => {
+  const [backend, frontend] = [await application(), await application()];
+  await log("incoming", iso(20), { applications: [backend, frontend] });
   expect(await waiting("applications", backend)).toBe("waitingOnMe");
+  expect(await waiting("applications", frontend)).toBe("waitingOnMe");
 
-  await log("outgoing", iso(21), { contacts: [lena] });
-  expect(await waiting("contacts", lena)).toBe("waitingOnThem");
-  expect(await waiting("applications", backend)).toBe("waitingOnMe");
+  await log("outgoing", iso(21), { applications: [backend] });
+  expect(await waiting("applications", backend)).toBe("waitingOnThem");
+  expect(await waiting("applications", frontend)).toBe("waitingOnMe");
 });
 
 test("applying and a later Stage change count as outgoing with nothing logged, and a newer Interaction wins over them", async () => {
@@ -212,19 +204,18 @@ test("an Application moved back to an open Stage is Not Started again, its Stage
 });
 
 test("a write answers fresh Waiting, a bulk one for every record", async () => {
-  const [lena, amit] = [await contact("Lena Hartmann"), await contact("Amit Levi")];
-  await log("outgoing", iso(22), { contacts: [lena, amit] });
+  const [backend, frontend] = [await application(), await application()];
+  await log("outgoing", iso(22), { applications: [backend, frontend] });
   const due = { at: iso(23, 5), timed: false, note: null };
 
-  const one = await request("PATCH", `/api/entities/contacts/${lena}`, { followUp: due });
+  const one = await request("PATCH", `/api/entities/applications/${backend}`, { followUp: due });
   expect(one.json().data.values.waiting).toBe("followUpDue");
 
-  const bulk = await request("PATCH", "/api/entities/contacts", { ids: [lena, amit], values: { followUp: null } });
+  const bulk = await request("PATCH", "/api/entities/applications", { ids: [backend, frontend], values: { followUp: null } });
   expect(bulk.statusCode, bulk.body).toBe(200);
   expect((bulk.json().data as EntityRecord[]).map((record) => record.values.waiting)).toEqual(["waitingOnThem", "waitingOnThem"]);
 
-  const backend = await application();
-  const moved = await request("PATCH", "/api/entities/applications", { ids: [backend], values: { stage: stage("Applied") } });
+  const moved = await request("PATCH", "/api/entities/applications", { ids: [await application()], values: { stage: stage("Applied") } });
   expect((moved.json().data as EntityRecord[])[0]?.values.waiting).toBe("waitingOnThem");
 });
 

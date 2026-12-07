@@ -122,5 +122,5 @@ test("reading a side's links checks the record with one statement, not a whole r
   const person = await countStatements(() => request("GET", `${url}?person=${dana.id}`));
   const openingSide = await countStatements(() => request("GET", `${url}?opening=${opening.id}`));
 
-  expect({ person, opening: openingSide }).toEqual({ person: 10, opening: 6 });
+  expect({ person, opening: openingSide }).toEqual({ person: 10, opening: 5 });
 });

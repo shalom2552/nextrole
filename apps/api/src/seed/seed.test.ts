@@ -8,7 +8,6 @@ import {
   datedQuery,
   dayMs,
   defaultDashboard,
-  dormantDaysAfterQuiet,
   isEmptyValue,
   type Dashboard,
   type ListState,
@@ -18,7 +17,6 @@ import {
   type RecentInteractions,
   type RemindersCut,
   remindersPath,
-  settingDefinitions,
   showChoices,
   starterFields,
   type UserOptionList,
@@ -105,18 +103,14 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   });
   expect(values.some((value) => value.applications.length > 0 && value.contacts.length > 0)).toBe(true);
 
-  type Followed = { values: { waiting: string | null; lastContact?: string | null; followUp: { at: string; timed: boolean; note: string | null } | null } };
+  type Followed = { values: { waiting?: string | null; followUp: { at: string; timed: boolean; note: string | null } | null } };
   const records = {
     applications: (await testApp.app.inject({ url: "/api/entities/applications" })).json<Followed[]>(),
     contacts: (await testApp.app.inject({ url: "/api/entities/contacts" })).json<Followed[]>(),
   };
   const states = (type: keyof typeof records) => new Set(records[type].map((record) => record.values.waiting));
   expect(states("applications")).toEqual(new Set(["followUpDue", "waitingOnMe", "quiet", "waitingOnThem", "notStarted", "closed"]));
-  expect(states("contacts")).toEqual(new Set(["followUpDue", "waitingOnMe", "quiet", "waitingOnThem", null]));
-  const dormantDays = settingDefinitions.quietDays.default + dormantDaysAfterQuiet;
-  const lastContactDaysAgo = (record: Followed) => (record.values.lastContact ? (Date.now() - Date.parse(record.values.lastContact)) / dayMs : null);
-  expect(records.contacts.some((record) => record.values.waiting === null && lastContactDaysAgo(record) === null)).toBe(true);
-  expect(records.contacts.some((record) => record.values.waiting === null && (lastContactDaysAgo(record) ?? 0) > dormantDays)).toBe(true);
+  expect(records.contacts.every((record) => !Object.hasOwn(record.values, "waiting"))).toBe(true);
 
   const followUps = [...records.applications, ...records.contacts].flatMap((record) => record.values.followUp ?? []);
   const today = new Date().toISOString().slice(0, 10);
@@ -128,7 +122,6 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   for (const [type, name] of [
     ["applications", copy.terms.waitingOnMe.title],
     ["applications", copy.terms.quiet.title],
-    ["contacts", copy.terms.waitingOnMe.title],
   ] as const) {
     const saved = (await testApp.app.inject({ url: `/api/views?entityType=${type}` })).json<{ name: string; state: { filters?: { field: string; values?: string[] }[] } }[]>();
     const filter = saved.find((view) => view.name === name)?.state.filters?.find((entry) => entry.field === "waiting");

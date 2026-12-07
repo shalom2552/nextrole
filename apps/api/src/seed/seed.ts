@@ -645,7 +645,6 @@ async function main() {
     ["contacts", "By How You Met", { group: contactFields.howWeMet.id, columns: [contactFields.howWeMet.id, contactFields.role.id] }],
     ["contacts", `Coffee Chats in ${monthName}`, { filters: [{ field: contactFields.coffeeChat.id, type: "date", op: "between", from: monthStart, to: monthEnd }] }],
     ["contacts", "Recently Contacted", { filters: [{ field: "lastContact", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: "lastContact", direction: "desc" } }],
-    ["contacts", copy.terms.waitingOnMe.title, { filters: [needsMe] }],
     ["contacts", "Close Network", { filters: [{ field: contactFields.rating.id, type: "number", op: "between", from: 4, to: 5 }], search: "" }],
     ["contacts", "Everyone, Archived Too", { showArchived: true, sort: { field: "name", direction: "asc" } }],
     ["applications", copy.terms.waitingOnMe.title, { filters: [needsMe] }],

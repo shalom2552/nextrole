@@ -154,14 +154,15 @@ test("Waiting is worked out by the shared rule, and a log clears the Follow-Ups 
     lists: { stages: [{ id: wishlist, name: "Wishlist", position: 0, color: "gray", extras: { category: "open" } }] },
   });
   const waiting = async (slug: string, id: string) => (await send(api, "GET", `/api/entities/${slug}/${id}`)).body.values.waiting;
-  expect([await waiting("contacts", lena.id), await waiting("contacts", amit.id), await waiting("applications", halcyon.id)]).toEqual(["followUpDue", "waitingOnMe", "notStarted"]);
+  expect(Object.hasOwn((await send(api, "GET", `/api/entities/contacts/${lena.id}`)).body.values, "waiting")).toBe(false);
+  expect(await waiting("applications", halcyon.id)).toBe("notStarted");
 
   const planned = await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id], occurredAt: daysAgo(-2) });
   expect(planned.body.clearedFollowUps).toEqual([]);
 
   const logged = await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id, amit.id], applications: [halcyon.id] });
   expect(logged.body.clearedFollowUps).toEqual([{ type: "contacts", id: lena.id, followUp: due }]);
-  expect([await waiting("contacts", lena.id), await waiting("contacts", amit.id), await waiting("applications", halcyon.id)]).toEqual(["waitingOnThem", "waitingOnThem", "waitingOnThem"]);
+  expect(await waiting("applications", halcyon.id)).toBe("waitingOnThem");
 });
 
 test("Waiting in the fake reads its Quiet After setting, holds a thread with a planned Interaction at Waiting on Them, and a clear moves Updated", async () => {
@@ -169,26 +170,26 @@ test("Waiting in the fake reads its Quiet After setting, holds a thread with a p
   const settings: Record<string, unknown> = {};
   const api = fakeEntitiesApi({
     records: structuredClone({
-      contacts: [{ ...lena, values: { ...lena.values, followUp: { at: daysAgo(1), timed: false, note: null } } }, amit],
+      contacts: [{ ...lena, values: { ...lena.values, followUp: { at: daysAgo(1), timed: false, note: null } } }],
       organizations: [acme],
-      applications: [],
-      interactions: [interaction(13, { direction: "outgoing", contacts: [amit.id], occurredAt: daysAgo(10) })],
+      applications: [halcyon],
+      interactions: [interaction(13, { direction: "outgoing", applications: [halcyon.id], occurredAt: daysAgo(10) })],
     }),
     fallback: async () => Response.json({}, { status: 404 }),
     settings,
   });
-  const read = async (id: string) => (await send(api, "GET", `/api/entities/contacts/${id}`)).body;
-  expect((await read(amit.id)).values.waiting).toBe("quiet");
+  const read = async (slug: string, id: string) => (await send(api, "GET", `/api/entities/${slug}/${id}`)).body;
+  expect((await read("applications", halcyon.id)).values.waiting).toBe("quiet");
 
   settings.quietDays = 14;
-  expect((await read(amit.id)).values.waiting).toBe("waitingOnThem");
+  expect((await read("applications", halcyon.id)).values.waiting).toBe("waitingOnThem");
 
   settings.quietDays = 7;
-  await send(api, "POST", "/api/entities/interactions", { contacts: [amit.id], occurredAt: daysAgo(-2) });
-  expect((await read(amit.id)).values.waiting).toBe("waitingOnThem");
+  await send(api, "POST", "/api/entities/interactions", { applications: [halcyon.id], occurredAt: daysAgo(-2) });
+  expect((await read("applications", halcyon.id)).values.waiting).toBe("waitingOnThem");
 
   await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id] });
-  expect((await read(lena.id)).updatedAt > lena.updatedAt).toBe(true);
+  expect((await read("contacts", lena.id)).updatedAt > lena.updatedAt).toBe(true);
 });
 
 test("the fake's Note Reminders follow the shared rules: a stored Done on a repeating one still notifies, and a written Reminder writes State Open", async () => {

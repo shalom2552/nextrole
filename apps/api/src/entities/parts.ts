@@ -27,7 +27,7 @@ export const apiEntityParts: EntityParts<ApiEntityPart> = {
   organizations: entityTables(organizationType, apiOptionListParts, tablesOf),
   contacts: {
     ...entityTables(contactType, apiOptionListParts, tablesOf),
-    computed: { lastContact: lastContact(contactThread), waiting: waiting(contactThread) },
+    computed: { lastContact: lastContact(contactThread) },
   },
   applications: {
     ...applications,

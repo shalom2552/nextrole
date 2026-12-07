@@ -45,7 +45,6 @@ interface NoKindSettings {
   target?: never;
   several?: never;
   fixedList?: never;
-  holds?: never;
   initial?: never;
   dayOnly?: never;
 }
@@ -58,7 +57,7 @@ export type FieldDefinition<Key extends string = string, List extends OptionList
   | (FieldBase<Key> & SettingsFor<{ kind: "singleOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)
-  | (FieldBase<Key> & SettingsFor<{ kind: "fixedOption"; fixedList: FixedListSlug; holds?: readonly string[] }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "fixedOption"; fixedList: FixedListSlug }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "followUp" | "reminder"; role?: DateRole }>)
   | (FieldBase<Key> & SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption" | "followUp" | "reminder"> }>);
 

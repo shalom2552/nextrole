@@ -59,14 +59,14 @@ const waitingRank = (value: unknown) => {
   return index === -1 ? waitingStates.values.length : index;
 };
 
-const relevance = (waiting: string): ListField => ({
+const relevance = (waiting: string | undefined): ListField => ({
   key: relevanceKey,
   label: lists.state.relevance,
   field: null,
   title: false,
   required: false,
   text: null,
-  sortKey: (record) => byRankThenNewest(waitingRank(record.values[waiting]), lastActivity(record)),
+  sortKey: (record) => byRankThenNewest(waiting ? waitingRank(record.values[waiting]) : 0, lastActivity(record)),
   filter: null,
   filterValue: () => null,
   options: null,
@@ -99,7 +99,8 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
   const opens = type.list?.sort;
   const board = type.list?.kanban;
   const waiting = type.fields.find((field) => field.kind === "fixedOption" && field.fixedList === waitingStates.slug);
-  return [...fields, updated, ...(waiting ? [relevance(waiting.key)] : [])].map((field) => ({
+  const tracked = waiting || type.fields.some((field) => field.key === lastContactField.key);
+  return [...fields, updated, ...(tracked ? [relevance(waiting?.key)] : [])].map((field) => ({
     ...field,
     ...(field.key === opens?.field && { opensOn: opens.direction }),
     ...(field.key === board && { boardDefault: true as const }),

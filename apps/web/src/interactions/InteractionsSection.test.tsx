@@ -302,22 +302,20 @@ test("on an Application the line names its Organization, and on an Organization 
   expect(await within(organizationCard).findByRole("button", { name: quick.directionLine(quick.you, "Acme") })).toBeDefined();
 });
 
-test("an incoming message leaves the Contact Waiting on Me and an incoming call Waiting on Them", async () => {
+test("an incoming message and an incoming call log with the direction picked", async () => {
   setup([]);
   const card = await openCard();
   await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
-  const waiting = copy.optionLists.fixed.waitingStates;
 
   fireEvent.click(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann")));
   fireEvent.click(logButton(card, "message"));
-  expect(await screen.findByText(waiting.waitingOnMe)).toBeDefined();
   await waitFor(() => expect(rowNames(card)).toEqual([made("message", "incoming", [])]));
 
   await waitFor(() => expect(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann"))).toBeDefined());
   await pastCooldown();
   fireEvent.click(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann")));
   fireEvent.click(logButton(card, "call"));
-  expect(await screen.findByText(waiting.waitingOnThem)).toBeDefined();
+  await waitFor(() => expect(api.writes).toHaveLength(2));
   expect(api.writes.map(({ body }) => body as { kind: string; direction: string }).map(({ kind, direction }) => [kind, direction])).toEqual([
     ["message", "incoming"],
     ["call", "incoming"],

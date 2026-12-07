@@ -148,7 +148,7 @@ const byRelevance = (records: ReturnType<typeof thread>[], direction: "asc" | "d
     (record) => record.id,
   );
 
-test("Relevance is a sort offered only on a type with a Waiting field, never a column, filter or group", () => {
+test("Relevance is a sort offered only on a type with a Waiting or Last Contact field, never a column, filter or group", () => {
   expect(listFieldsOf(resolveEntityType(organizationType, [])).some((field) => field.key === relevanceKey)).toBe(false);
   const relevance = listFieldsOf(tracked).find((field) => field.key === relevanceKey);
   expect(relevance?.label).toBe(copy.lists.state.relevance);
@@ -183,4 +183,15 @@ test("Relevance orders one state by the most recent activity, the later of Last 
 test("Relevance still orders a list where nothing is logged, newest update first", () => {
   const records = [thread("old", null, "2026-10-01T09:00:00.000Z"), thread("new", null, "2026-11-22T09:00:00.000Z"), thread("mid", null, "2026-11-01T09:00:00.000Z")];
   expect(byRelevance(records)).toEqual(["new", "mid", "old"]);
+});
+
+test("Relevance on Contacts, which hold no Waiting, is the newest activity first, whatever an old record says", () => {
+  const contacts = resolveEntityType(contactType, []);
+  const records = [
+    thread("updatedNov10", "followUpDue", "2026-11-10T09:00:00.000Z"),
+    thread("contactedNov14", null, "2026-11-01T09:00:00.000Z", "2026-11-14T09:00:00.000Z"),
+    thread("updatedNov20", null, "2026-11-20T09:00:00.000Z"),
+  ];
+  const sorted = applyListState(records, { ...defaultListState(contacts), sort: { field: relevanceKey, direction: "asc" } }, listFieldsOf(contacts), { options: () => [], linked: () => [] }, today);
+  expect(sorted.records.map((record) => record.id)).toEqual(["updatedNov20", "contactedNov14", "updatedNov10"]);
 });

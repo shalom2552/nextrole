@@ -107,9 +107,8 @@ export function fixedListOf(slug: FixedListSlug): FixedList {
   return found;
 }
 
-export function fixedValuesOf(field: { fixedList: FixedListSlug; holds?: readonly string[] }): readonly FixedValue[] {
-  const { values } = fixedListOf(field.fixedList);
-  return field.holds ? values.filter((entry) => field.holds?.includes(entry.value)) : values;
+export function fixedValuesOf(field: { fixedList: FixedListSlug }): readonly FixedValue[] {
+  return fixedListOf(field.fixedList).values;
 }
 
 export function fixedValueOf<V extends string>(list: FixedList<V>, value: unknown): FixedValue<V> | undefined {

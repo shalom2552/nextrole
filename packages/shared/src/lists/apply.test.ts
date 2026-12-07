@@ -317,20 +317,16 @@ test("Contacts sort and filter by the Follow-Up's date, empties last, and group 
   ]);
 });
 
-test("Contacts group by Waiting into only the states a Contact can hold, those with none last", () => {
+test("a Contacts view stored with Waiting in its filter, sort, group, columns and hidden groups opens on Relevance and keeps the rest", () => {
   const contactFields = listFieldsOf(resolveEntityType(contactType, []));
-  const contact = (name: string, waiting: string | null) => record(name, { waiting });
-  const records = [contact("Owed", "waitingOnMe"), contact("New", null), contact("Asked", "waitingOnThem")];
+  const stored = {
+    ...defaultListState(contactType),
+    filters: [{ field: "waiting", type: "fixed", values: ["waitingOnMe"] }],
+    sort: { field: "waiting", direction: "desc" },
+    group: "waiting",
+    columns: ["name", "waiting", "email"],
+    hiddenColumns: ["waitingOnMe"],
+  } as ListState;
 
-  const { groups } = applyListState(records, { ...defaultListState(contactType), group: "waiting" }, contactFields, context, today);
-  const field = contactFields.find((one) => one.key === "waiting");
-
-  expect(field?.grouping?.groups(context, records, null).map((group) => group.key)).toEqual(["followUpDue", "waitingOnMe", "quiet", "waitingOnThem"]);
-  expect(groups.map((group) => [group.key, group.rows.map((row) => row.values.name)])).toEqual([
-    ["followUpDue", []],
-    ["waitingOnMe", ["Owed"]],
-    ["quiet", []],
-    ["waitingOnThem", ["Asked"]],
-    [null, ["New"]],
-  ]);
+  expect(resolveListState(stored, contactFields, context)).toMatchObject({ filters: [], sort: { field: "relevance", direction: "asc" }, group: null, columns: ["name", "email"], hiddenColumns: [] });
 });
