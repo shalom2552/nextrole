@@ -140,3 +140,7 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94) are on [decisions-
 - Why: one undo step holding every row needs an index on the journal and a slow whole-database write; a confirm that suggests an export first is as safe and leaves the journal alone. Older steps would point at rows that are gone. (user)
 - Rejected: an automatic export download before each wipe, because Download is on the same tab. (user)
 - The export is one JSON file: every journaled table's rows, which import reads, and a readable copy per record type. Rejected: CSV in a zip, because it needs a dependency and import cannot read it back whole.
+
+## D105 Only an incoming Message makes Waiting on Me; a Call or Meeting either way counts as an outgoing touch (2026-12-07)
+- Why: a call or meeting is a two-way talk, so no reply is owed; its Direction only records who started it. (user)
+- Amends D16: `waitingState` reads the Interaction kind as well as its direction.

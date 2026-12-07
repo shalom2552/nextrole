@@ -4,9 +4,9 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import type { EntityTables } from "../entities/table.js";
 
 export function interactionColumns({ table }: Pick<EntityTables, "table">) {
-  const { occurredAt, direction } = table as typeof table & { occurredAt?: PgColumn; direction?: PgColumn };
-  if (!occurredAt || !direction) throw new Error("interactions have no occurredAt or direction column");
-  return { occurredAt, direction };
+  const { occurredAt, kind, direction } = table as typeof table & { occurredAt?: PgColumn; kind?: PgColumn; direction?: PgColumn };
+  if (!occurredAt || !kind || !direction) throw new Error("interactions have no occurredAt, kind or direction column");
+  return { occurredAt, kind, direction };
 }
 
 export const happened = (occurredAt: PgColumn, now: Date): SQL => lte(occurredAt, happenedBy(now)) as SQL;

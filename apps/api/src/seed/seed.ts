@@ -474,6 +474,7 @@ async function main() {
     ["incoming", "message", 1, "Jonas Keller", ["Nimbus Cloud Works", "Data Engineering"]],
     ["outgoing", "message", 10, "Priya Nair"],
     ["outgoing", "call", 2, "Rachel Gold"],
+    ["incoming", "message", 1, "Hannah Weiss"],
   ];
   for (const [direction, kind, daysAgo, contact, application] of threads) {
     await call("POST", "/api/entities/interactions", {

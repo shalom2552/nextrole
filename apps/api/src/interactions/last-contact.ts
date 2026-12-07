@@ -11,7 +11,7 @@ export function latestInteractions(interactions: () => EntityTables, key: string
   return async (db, ids, now) => {
     const { table, relationLink } = interactions();
     const link = relationLink(key);
-    const { occurredAt, direction } = interactionColumns(interactions());
+    const { occurredAt, kind, direction } = interactionColumns(interactions());
     const past = happened(occurredAt, now);
     const rows = await inBatches(ids, 1, (batch) =>
       db
@@ -19,6 +19,7 @@ export function latestInteractions(interactions: () => EntityTables, key: string
           target: link.targetId,
           id: table.id,
           occurredAt,
+          kind,
           direction,
           past: sql<boolean>`${past}`,
           planned: sql<boolean>`bool_or(NOT ${past}) OVER (PARTITION BY ${link.targetId})`,
@@ -33,7 +34,7 @@ export function latestInteractions(interactions: () => EntityTables, key: string
       rows.map((row): [string, ThreadOutlook] => [
         row.target as string,
         {
-          last: row.past ? { id: row.id as string, occurredAt: (row.occurredAt as Date).toISOString(), direction: row.direction as ThreadInteraction["direction"] } : null,
+          last: row.past ? { id: row.id as string, occurredAt: (row.occurredAt as Date).toISOString(), kind: row.kind as ThreadInteraction["kind"], direction: row.direction as ThreadInteraction["direction"] } : null,
           planned: row.planned,
           nextPlanned: row.nextPlanned ? (row.nextPlanned as Date).toISOString() : null,
         },

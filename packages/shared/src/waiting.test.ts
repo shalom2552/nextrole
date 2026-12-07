@@ -23,7 +23,12 @@ const history = (...entries: StageHistoryEntry[]) => ({ stageId: entries.at(-1)?
 const inWishlist = history(entry(wishlist, "2026-11-01T09:00:00.000Z"));
 const appliedOn = (at: string) => history(entry(wishlist, "2026-11-01T09:00:00.000Z"), entry(applied, at));
 
-const said = (direction: ThreadInteraction["direction"], occurredAt: string): ThreadInteraction => ({ id: "0192f0a0-0000-7000-8000-000000000201", occurredAt, direction });
+const said = (direction: ThreadInteraction["direction"], occurredAt: string, kind: ThreadInteraction["kind"] = "message"): ThreadInteraction => ({
+  id: "0192f0a0-0000-7000-8000-000000000201",
+  occurredAt,
+  kind,
+  direction,
+});
 const sent = (at: string) => said("outgoing", at);
 const replied = (at: string) => said("incoming", at);
 
@@ -58,6 +63,16 @@ describe("an Application", () => {
   test("whose last Interaction is incoming is Waiting on Me, however old", () => {
     expect(application({ last: replied("2026-11-01T09:00:00.000Z") })).toBe("waitingOnMe");
       });
+
+  test("whose last Interaction is a Call or Meeting is Waiting on Them, either way, then Quiet like a sent message", () => {
+    for (const kind of ["call", "meeting"] as const) {
+      for (const direction of ["incoming", "outgoing"] as const) {
+        expect(application({ last: said(direction, "2026-11-21T09:00:00.000Z", kind) })).toBe("waitingOnThem");
+        expect(application({ last: said(direction, "2026-11-15T11:00:00.000Z", kind) })).toBe("quiet");
+        expect(contact({ last: said(direction, "2026-11-21T09:00:00.000Z", kind) })).toBe("waitingOnThem");
+      }
+    }
+  });
 
   test("whose last Interaction is outgoing is Waiting on Them, then Quiet once more than the set days pass", () => {
     expect(application({ last: sent("2026-11-16T13:00:00.000Z") })).toBe("waitingOnThem");

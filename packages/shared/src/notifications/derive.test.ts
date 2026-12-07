@@ -212,7 +212,10 @@ describe("the list", () => {
 });
 
 describe("waiting notices", () => {
-  const thread = (direction: "incoming" | "outgoing", occurredAt: string) => ({ last: { id: message, occurredAt, direction }, planned: false });
+  const thread = (direction: "incoming" | "outgoing", occurredAt: string, kind: "message" | "call" | "meeting" = "message") => ({
+    last: { id: message, occurredAt, kind, direction },
+    planned: false,
+  });
 
   test("keep only the records with a cause, with the earliest next change of any record", () => {
     const { notices, next } = waitingNotices([
@@ -222,5 +225,17 @@ describe("waiting notices", () => {
     ]);
     expect(notices).toEqual([{ type: "contacts", id: mia, state: "waitingOnMe", cause: { at: "2026-11-21T09:00:00.000Z", interaction: message }, thread: message, followUp: null }]);
     expect(next).toBe("2026-11-24T09:59:00.000Z");
+  });
+  test("never ask a reply after an incoming Call or Meeting", () => {
+    const { notices } = waitingNotices(
+      (["call", "meeting"] as const).map((kind) => ({
+        type: "contacts" as const,
+        id: mia,
+        facts: { now, quietDays: 7, followUp: null, ...thread("incoming", "2026-11-21T09:00:00.000Z", kind) },
+        followUp: null,
+        nextPlanned: null,
+      })),
+    );
+    expect(notices).toEqual([]);
   });
 });

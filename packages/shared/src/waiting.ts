@@ -1,5 +1,5 @@
 import type { FollowUp } from "./fields/follow-up.js";
-import type { InteractionDirection, WaitingState } from "./fixed-lists.js";
+import type { InteractionDirection, InteractionKind, WaitingState } from "./fixed-lists.js";
 import { isClosedStage, isOpenStage } from "./option-lists/registry.js";
 import type { EntitySlug } from "./registry.js";
 import { dayMs, hasHappened, happensAt, quietAt } from "./clock.js";
@@ -8,6 +8,7 @@ import { currentEntry, type StageHistoryEntry, type StageOption } from "./stage-
 export interface ThreadInteraction {
   id: string;
   occurredAt: string;
+  kind: InteractionKind;
   direction: InteractionDirection;
 }
 
@@ -36,10 +37,10 @@ export interface WaitingFacts extends ThreadFacts {
 export const dormantDaysAfterQuiet = 30;
 
 function lastTouch({ last, stage }: Pick<WaitingFacts, "last" | "stage">, option: StageOption | undefined) {
-  const logged = last && { at: Date.parse(last.occurredAt), direction: last.direction, interaction: last.id };
+  const logged = last && { at: Date.parse(last.occurredAt), asksReply: last.kind === "message" && last.direction === "incoming", interaction: last.id };
   const movedAt = stage && !(option && isOpenStage(option)) ? currentEntry(stage.entries)?.enteredAt : undefined;
   const moved = movedAt === undefined ? null : Date.parse(movedAt);
-  return moved !== null && (logged === null || moved > logged.at) ? { at: moved, direction: "outgoing", interaction: null } : logged;
+  return moved !== null && (logged === null || moved > logged.at) ? { at: moved, asksReply: false, interaction: null } : logged;
 }
 
 const dormant = (last: ThreadInteraction | null, now: Date, quietDays: number) =>
@@ -57,7 +58,7 @@ export function waitingState(facts: WaitingFacts): WaitingState | null {
   if (option && isClosedStage(option)) return "closed";
   if (followUp) return Date.parse(followUp.at) <= now.getTime() ? "followUpDue" : "waitingOnThem";
   if (!touch) return stage ? "notStarted" : planned ? "waitingOnThem" : null;
-  if (touch.direction === "incoming") return "waitingOnMe";
+  if (touch.asksReply) return "waitingOnMe";
   return !planned && now.getTime() > quietAt(touch.at, quietDays) ? "quiet" : "waitingOnThem";
 }
 
