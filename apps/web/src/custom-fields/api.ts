@@ -58,7 +58,8 @@ export function useFilledCounts(type: EntityType) {
 
 export function useAllCustomFields(types: readonly EntityType[]): LoadingQuery<CustomFieldDefinition[]> {
   const all = useQueries({ queries: types.map(customFieldsOptions), combine: allLoaded });
-  return { ...all, data: all.data?.flat() };
+  const data = useMemo(() => all.data?.flat(), [all.data]);
+  return { ...all, data };
 }
 
 export function useResolvedType(type: EntityType): { type: ResolvedEntityType; fields: LoadingQuery<CustomFieldDefinition[]> } {

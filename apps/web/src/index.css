@@ -285,6 +285,40 @@
     --spacing-kanban-card-y: 0.625rem;
     --spacing-kanban-card-gap: 0.375rem;
     --spacing-kanban-insert: 0.125rem;
+    --spacing-calendar-gutter: 3rem;
+    --spacing-calendar-day-head: 2.75rem;
+    --spacing-calendar-day-head-x: 0.625rem;
+    --spacing-calendar-day-head-gap: 0.375rem;
+    --spacing-calendar-today: 1.625rem;
+    --spacing-calendar-cell: 0.25rem;
+    --spacing-calendar-chips: 0.125rem;
+    --spacing-calendar-chip: 0.375rem;
+    --spacing-calendar-item: var(--spacing-chip);
+    --spacing-calendar-item-x: 0.375rem;
+    --spacing-calendar-item-y: 0.125rem;
+    --spacing-calendar-item-gap: 0.125rem;
+    --spacing-calendar-hour-min: 2.5rem;
+    --spacing-calendar-hour-x: 0.5rem;
+    --spacing-calendar-head: calc(var(--spacing-calendar-day-head) + var(--spacing-chip) + 2 * var(--spacing-calendar-cell) + var(--spacing-hairline));
+    --spacing-calendar-now-line: 0.125rem;
+    --spacing-calendar-now-dot: 0.625rem;
+    --spacing-calendar-now-dot-x: calc(var(--spacing-calendar-now-dot) / 2);
+    --spacing-calendar-min: 20rem;
+    --text-calendar-title: var(--text-step-2);
+    --text-calendar-title--line-height: 1rem;
+    --text-calendar-title--font-weight: 500;
+    --text-calendar-time: var(--text-step-2);
+    --text-calendar-time--line-height: 1rem;
+    --text-calendar-time--font-weight: 400;
+    --text-calendar-hour: var(--text-step-1);
+    --text-calendar-hour--line-height: 1rem;
+    --text-calendar-hour--font-weight: 400;
+    --text-calendar-weekday: var(--text-step-1);
+    --text-calendar-weekday--line-height: 1rem;
+    --text-calendar-weekday--font-weight: 500;
+    --text-calendar-date: var(--text-step-4);
+    --text-calendar-date--line-height: 1.25rem;
+    --text-calendar-date--font-weight: 600;
     --shadow-kanban-card: var(--kanban-card-shadow);
     --spacing-list-toolbar-y: 0.75rem;
     --spacing-list-toolbar-rows: 0.625rem;
@@ -576,6 +610,10 @@
         --spacing-setting-label: 6rem;
         --spacing-option-row: var(--spacing-picker-item-phone);
         --spacing-toast-offset: calc(var(--spacing-tab-bar-clear) + 0.75rem);
+        --spacing-calendar-gutter: 2.25rem;
+        --spacing-calendar-hour-x: 0.25rem;
+        --spacing-calendar-today: 1.5rem;
+        --text-calendar-date: var(--text-step-3);
     }
     @media (pointer: coarse) {
         --spacing-swatch-cell: var(--spacing-button-hit);
@@ -1780,7 +1818,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 :is(button, a)[data-variant][data-size][data-add-chip]:not([data-slot="input-group"] *) {
     border-radius: var(--radius-chip);
 }
-:is([data-slot="card-row"] > :is(a, button), button[data-slot="card-foot-row"], [data-slot="page-nav-link"], a[data-slot="segmented-choice"], [data-slot="kanban-card"], [data-slot="note-card-link"]):focus-visible {
+:is([data-slot="card-row"] > :is(a, button), button[data-slot="card-foot-row"], [data-slot="page-nav-link"], a[data-slot="segmented-choice"], [data-slot="kanban-card"], [data-slot="note-card-link"], [data-slot="calendar-item"], [data-slot="calendar-chip"]):focus-visible {
     outline-offset: calc(-1 * var(--spacing-focus-outline));
 }
 
@@ -2291,6 +2329,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --color-border: var(--border);
     --color-destructive: var(--destructive);
     --color-overdue: var(--overdue);
+    --color-now-line: var(--now-line);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -2343,6 +2382,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --accent-foreground: #1b1c1f;
     --destructive: #c53030;
     --overdue: #98443a;
+    --now-line: #d93025;
     --success: #2f9461;
     --warning: oklch(0.64 0.15 65);
     --border: rgba(15, 20, 35, 0.13);
@@ -2418,6 +2458,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
     --destructive-tint: rgba(255, 107, 107, 0.12);
     --destructive: #ff6b6b;
     --overdue: #e0937f;
+    --now-line: #f28b82;
     --success: #4cb782;
     --warning: oklch(0.8 0.16 80);
     --border: rgba(255, 255, 255, 0.09);
@@ -2585,4 +2626,36 @@ html[data-theme-switching] {
 [data-slot="no-color"] > circle {
     r: calc(50% - var(--spacing-no-color-line) / 2);
     stroke-width: var(--spacing-no-color-line);
+}
+
+@property --calendar-hour {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+}
+[data-slot="calendar"] {
+    container: calendar / size;
+    --calendar-columns: var(--spacing-calendar-gutter) repeat(var(--calendar-days), minmax(0, 1fr));
+}
+[data-slot="calendar-head"] {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+}
+[data-slot="calendar-scroller"] {
+    scrollbar-gutter: stable;
+}
+[data-slot="calendar-grid"] {
+    --calendar-hour: max(var(--spacing-calendar-hour-min), (100cqh - var(--spacing-calendar-head)) / var(--calendar-hours-shown));
+    height: calc(24 * var(--calendar-hour));
+}
+[data-slot="calendar-item"] {
+    left: calc(var(--item-lane) * 100% / var(--item-lanes) + var(--spacing-calendar-item-gap) / 2);
+    width: calc(100% / var(--item-lanes) - var(--spacing-calendar-item-gap));
+    padding-inline: min(var(--spacing-calendar-item-x), 100% / var(--item-lanes) / 8);
+    container: calendar-item / size;
+}
+@container calendar-item (width < 4rem) or (height < 2rem) {
+    [data-slot="calendar-item-time"] {
+        display: none;
+    }
 }

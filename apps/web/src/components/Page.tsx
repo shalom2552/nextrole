@@ -21,6 +21,7 @@ export type SectionsNav = Omit<PageNavProps, "className">;
 type PageLayout =
   | { layout: "collection"; nav?: never; panel?: never; banner?: never; onContentWidth?: never }
   | { layout: "dashboard"; nav?: never; panel?: never; banner?: never; onContentWidth: (width: number) => void }
+  | { layout: "fill"; nav?: never; panel?: never; banner?: never; onContentWidth?: never }
   | { layout: "record"; nav?: never; panel?: ReactNode; banner?: ReactNode; onContentWidth?: never }
   | { layout: "config"; nav: SectionsNav; panel?: never; banner?: never; onContentWidth?: never };
 
@@ -86,6 +87,10 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
         <RecordColumns panel={layout.panel}>{children}</RecordColumns>
       ) : layout.layout === "dashboard" ? (
         <DashboardFrame onContentWidth={layout.onContentWidth}>{children}</DashboardFrame>
+      ) : layout.layout === "fill" ? (
+        <WithSidePanel>
+          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        </WithSidePanel>
       ) : (
         <div className={cn(collection, "md:min-h-0 md:flex-1")}>{children}</div>
       )}

@@ -5,7 +5,7 @@ export * from "./archive.js";
 export * from "./bulk.js";
 export * from "./calendar/dated.js";
 export * from "./data.js";
-export { dayParts, daysAfter, lastDateOf, monthDay, type WeekStart, weekOf, weekStartOf } from "./days.js";
+export { dayParts, daysAfter, lastDateOf, monthDay, type WeekStart, weekDays, weekdayOf, weekOf, weekStartOf } from "./days.js";
 export * from "./dashboard/index.js";
 export * from "./entities/applications.js";
 export * from "./entities/blocks.js";

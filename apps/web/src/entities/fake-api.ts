@@ -102,6 +102,11 @@ import {
   emptyProfile,
   nameRank,
   isArchived,
+  cutPerDay,
+  datedFieldsOf,
+  datedItemsOf,
+  datedPath,
+  resolveEntityType,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
@@ -324,6 +329,7 @@ export function fakeEntitiesApi({
     if (url === waitingPath) return Response.json(waitingRows(notificationFactsIn(api, new Date()).waiting));
     if (url === recentInteractionsPath) return recentInteractionsRoute(api);
     if (url === remindersPath) return remindersRoute(api);
+    if (url.startsWith(`${datedPath}?`)) return datedRoute(api, new URLSearchParams(url.slice(datedPath.length + 1)));
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === archiveCountsPath) return archiveCountsRoute(api);
@@ -803,6 +809,17 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
   }
   store.links.splice(store.links.indexOf(row), 1);
   return Response.json(written("unlinked", row));
+}
+
+function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
+  const range = { from: params.get("from") ?? "", to: params.get("to") ?? "", timeZone: params.get("timeZone") ?? "UTC" };
+  const items = entityTypes.flatMap((type) => {
+    const fields = datedFieldsOf(resolveEntityType(type, []));
+    return (world.records[type.slug] ?? [])
+      .filter((record) => !isArchived(record))
+      .flatMap((record) => datedItemsOf(fields, record, range).map((item) => ({ ...item, title: oneLineIn(world, type, record) })));
+  });
+  return Response.json(cutPerDay(items, range));
 }
 
 function search(world: RecordsAndLists, params: URLSearchParams): Response {

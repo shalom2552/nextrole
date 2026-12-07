@@ -63,6 +63,7 @@ async function targets(browser) {
   }
   for (const show of ["notes", "reminders"]) list.push({ path: `/notes?show=${show}`, label: `/notes (${show})` });
   list.push({ path: "/pipeline" });
+  list.push({ path: "/calendar" }, { path: "/calendar", label: "/calendar (Show menu)", menu: "Show" });
   for (const [path, menu] of [["/pipeline", "Display"], ["/applications", "Display"], ["/applications?type=kanban", "Display"], ["/contacts", "Display"], ["/organizations", "Display"], ["/applications", "Filter"]]) {
     list.push({ path, label: `${path} (${menu} menu)`, menu });
   }
@@ -167,6 +168,7 @@ function measure() {
       const actionRow = a.closest("[data-action-row]");
       if (actionRow && actionRow === b.closest("[data-action-row]")) continue;
       if (a.closest("[data-slot=record-name]") && b.closest("[data-slot=record-name]")) continue;
+      if (a.closest("[data-slot=calendar-grid]") && b.closest("[data-slot=calendar-grid]")) continue;
       const rb = b.getBoundingClientRect();
       if (Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) < Math.min(ra.height, rb.height) * 0.5) continue;
       const p = nearestCommon(a, b);

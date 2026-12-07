@@ -38,6 +38,34 @@ export function formatLocal(date: Date, options: Intl.DateTimeFormatOptions): st
 
 export const formatTime = (at: string) => formatLocal(new Date(at), { timeStyle: "short" });
 
+const zonedFormats = new Map<string, Intl.DateTimeFormat>();
+
+function zonedFormat(options: Intl.DateTimeFormatOptions & { timeZone: string }): Intl.DateTimeFormat {
+  const key = JSON.stringify(options);
+  let format = zonedFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(undefined, options);
+    zonedFormats.set(key, format);
+  }
+  return format;
+}
+
+const dayNoon = (day: string) => new Date(`${day}T12:00:00.000Z`);
+
+export const formatClock = (at: string, timeZone: string) => zonedFormat({ timeStyle: "short", timeZone }).format(new Date(at));
+
+export const formatClockRange = (start: string, end: string, timeZone: string) => zonedFormat({ timeStyle: "short", timeZone }).formatRange(new Date(start), new Date(end));
+
+export const formatDay = (day: string, options: Omit<Intl.DateTimeFormatOptions, "timeZone">) => zonedFormat({ ...options, timeZone: "UTC" }).format(dayNoon(day));
+
+export const formatDayRange = (from: string, to: string, year: boolean) =>
+  zonedFormat({ month: "short", day: "numeric", ...(year && { year: "numeric" }), timeZone: "UTC" }).formatRange(dayNoon(from), dayNoon(to));
+
+export function formatHour(hour: number): string {
+  const twelve = zonedFormat({ hour: "numeric", timeZone: "UTC" }).resolvedOptions().hour12 === true;
+  return zonedFormat(twelve ? { hour: "numeric", timeZone: "UTC" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }).format(new Date(Date.UTC(2023, 0, 1, hour)));
+}
+
 const firstSunday = Date.UTC(2023, 0, 1);
 
 export const formatWeekdayOf = (weekday: number, width: "long" | "short" | "narrow") =>

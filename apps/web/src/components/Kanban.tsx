@@ -24,7 +24,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type CSSProperties, memo, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, type ReactNode, type RefObject, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { LoadingQuery } from "../api/query-client";
@@ -37,6 +37,7 @@ import { cardFrame } from "./card-frame";
 import { useListWindow } from "./list-window";
 import { Loaded } from "./LoadError";
 import { SkeletonLines } from "./SkeletonLines";
+import { useFitHeight } from "./fit-height";
 import { kanbanColumnScrollerProps, kanbanColumnSelector } from "./page-scroller";
 import { useScrollEdges, useSidewaysWheel } from "./scroll-edges";
 import { usePressSensors } from "./drag-start";
@@ -150,6 +151,8 @@ const columnFrame = "flex w-kanban-column shrink-0 flex-col rounded-card border 
 
 const boardFrame = "flex gap-kanban-gap px-edge pt-kanban-top pb-kanban-bottom";
 
+const kanbanMin = "var(--spacing-kanban-min)";
+
 export function Kanban<Row>({ columns, errorTitle, empty, allHidden, ...board }: KanbanProps<Row>) {
   return (
     <div className="flex flex-col md:min-h-0 md:flex-1">
@@ -179,7 +182,7 @@ interface BoardLoadingProps {
 
 export function BoardLoading({ cards = loadingCards, fitted = true }: BoardLoadingProps) {
   const board = useRef<HTMLDivElement>(null);
-  const fit = useFitHeight(board, useBelow("md") && fitted);
+  const fit = useFitHeight(board, useBelow("md") && fitted, kanbanMin);
   return (
     <div ref={board} role="status" aria-label={copy.common.loadingLabel} data-slot="kanban-loading" style={fit} className={cn(boardFrame, "overflow-hidden md:min-h-0 md:flex-1")}>
       {loadingColumns.map((column) => (
@@ -198,27 +201,6 @@ export function BoardLoading({ cards = loadingCards, fitted = true }: BoardLoadi
       ))}
     </div>
   );
-}
-
-function useFitHeight(board: RefObject<HTMLElement | null>, on: boolean): CSSProperties | undefined {
-  const [top, setTop] = useState<number>();
-  const place = useCallback(() => {
-    const box = board.current;
-    if (!box) return;
-    const at = Math.round(box.getBoundingClientRect().top + window.scrollY);
-    setTop((before) => (before === at ? before : at));
-  }, [board]);
-  useLayoutEffect(() => {
-    if (on) place();
-  }, [on, place]);
-  useEffect(() => {
-    const box = board.current;
-    if (!on || !box) return;
-    const observer = new ResizeObserver(place);
-    for (let above = box.parentElement; above; above = above.parentElement) observer.observe(above);
-    return () => observer.disconnect();
-  }, [on, place, board]);
-  return on ? { height: `max(var(--spacing-kanban-min), calc(100dvh - ${top ?? 0}px - var(--spacing-tab-bar-clear)))` } : undefined;
 }
 
 interface Dragged<Row> {
@@ -274,7 +256,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
   const { more, measure } = useScrollEdges(board);
   useSidewaysWheel(board, undefined, kanbanColumnSelector, !cut);
   const phone = useBelow("md");
-  const fit = useFitHeight(board, phone && !cut);
+  const fit = useFitHeight(board, phone && !cut, kanbanMin);
   const oneColumn = useUnderTwoColumns(board, cut !== undefined);
   const snaps = phone || oneColumn;
   const centered = useRef(snaps);
