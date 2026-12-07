@@ -2,8 +2,12 @@ import { createContext, type ReactNode, useContext } from "react";
 
 const NestedContext = createContext(false);
 
-export function NestedLayer({ children, nested = true }: { children: ReactNode; nested?: boolean }) {
-  return <NestedContext.Provider value={nested}>{children}</NestedContext.Provider>;
+export function NestedLayer({ children }: { children: ReactNode }) {
+  return <NestedContext.Provider value={true}>{children}</NestedContext.Provider>;
+}
+
+export function TopLayer({ children }: { children: ReactNode }) {
+  return <NestedContext.Provider value={false}>{children}</NestedContext.Provider>;
 }
 
 export function useNestedLayer(): boolean {

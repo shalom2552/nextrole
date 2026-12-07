@@ -14,6 +14,7 @@ export type SlideAt = string | number;
 export interface Slide<At extends SlideAt> {
   step: (step: Step) => void;
   to: (at: At, go: () => void) => void;
+  stay: () => void;
 }
 
 interface SlideOptions<At extends SlideAt> {
@@ -24,6 +25,7 @@ interface SlideOptions<At extends SlideAt> {
 const still: Shift = { x: 0, opacity: 1 };
 const settleMs = 1000;
 const resistance = 0.25;
+const steepest = 3;
 const always = () => true;
 const sidewaysWidgets = "input, textarea, select, [contenteditable]:not([contenteditable='false']), [aria-orientation='horizontal']";
 const partsOf = (surface: HTMLElement) => [...surface.querySelectorAll<HTMLElement>("[data-slide]")];
@@ -186,12 +188,13 @@ export function useSlide<At extends SlideAt>(surface: RefObject<HTMLElement | nu
             if (!decided) {
               if (Math.hypot(dx, dy) <= dragStart.tolerance) return;
               decided = true;
-              if (Math.abs(dx) < Math.abs(dy) || startsOnSideways(down.target, element)) return give();
-              if (!follows) return;
+              if (Math.abs(dy) > steepest * Math.abs(dx) || startsOnSideways(down.target, element)) return give();
+            }
+            if (!parts) {
+              if (!follows || Math.abs(dx) < Math.abs(dy)) return;
               parts = partsOf(element);
               stop();
             }
-            if (!parts) return;
             const x = allowed(dx < 0 ? 1 : -1) ? dx : dx * resistance;
             shift = { x, opacity: Math.max(0, 1 - Math.abs(x) / width) };
             if (drawing === 0) drawing = requestAnimationFrame(draw);
@@ -240,7 +243,18 @@ export function useSlide<At extends SlideAt>(surface: RefObject<HTMLElement | nu
         if (target === shown.current) return go();
         leave(stepOf(shown.current, target), go);
       },
+      stay: () => {
+        cancelAnimationFrame(frame.current);
+        frame.current = 0;
+        queued.current = [];
+        const element = surface.current;
+        if (!element || running.current.length === 0) return;
+        const parts = partsOf(element);
+        if (!canMove(element)) return stop();
+        const { collapse, easing } = timing();
+        run(parts, [frameOf(shiftOf(parts[0])), frameOf(still)], { duration: collapse, easing });
+      },
     }),
-    [leave, later],
+    [leave, later, surface, run, stop],
   );
 }

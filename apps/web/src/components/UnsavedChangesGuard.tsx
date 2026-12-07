@@ -9,6 +9,7 @@ interface UnsavedDraft {
 
 const DraftsContext = createContext<Set<UnsavedDraft> | null>(null);
 const SavingToLeaveContext = createContext(false);
+const KeptContext = createContext<Set<() => void> | null>(null);
 
 export function useSavingToLeave(): boolean {
   return useContext(SavingToLeaveContext);
@@ -28,6 +29,20 @@ export function useUnsavedDraft(draft: UnsavedDraft) {
   }, [drafts]);
 }
 
+export function useLeaveKept(kept: () => void) {
+  const listeners = useContext(KeptContext);
+  const current = useRef(kept);
+  current.current = kept;
+  useEffect(() => {
+    if (!listeners) return;
+    const entry = () => current.current();
+    listeners.add(entry);
+    return () => {
+      listeners.delete(entry);
+    };
+  }, [listeners]);
+}
+
 interface UnsavedChangesGuardProps {
   when?: boolean;
   saveOnLeave?: boolean;
@@ -36,6 +51,7 @@ interface UnsavedChangesGuardProps {
 
 export function UnsavedChangesGuard({ when = false, saveOnLeave = false, children }: UnsavedChangesGuardProps) {
   const [drafts] = useState(() => new Set<UnsavedDraft>());
+  const [keptListeners] = useState(() => new Set<() => void>());
   const [saving, setSaving] = useState(false);
   const pageDirty = useRef(when);
   pageDirty.current = when;
@@ -69,10 +85,17 @@ export function UnsavedChangesGuard({ when = false, saveOnLeave = false, childre
     return () => document.removeEventListener("visibilitychange", onHide);
   }, [saveOnLeave, pending]);
 
+  const keepEditing = () => {
+    if (!open) return;
+    blocker.reset();
+    for (const kept of keptListeners) kept();
+  };
   const guarded = (
     <DraftsContext.Provider value={drafts}>
-      {children}
-      <DiscardChangesDialog open={open} onKeepEditing={() => open && blocker.reset()} onDiscard={() => open && blocker.proceed()} />
+      <KeptContext.Provider value={keptListeners}>
+        {children}
+        <DiscardChangesDialog open={open} onKeepEditing={keepEditing} onDiscard={() => open && blocker.proceed()} />
+      </KeptContext.Provider>
     </DraftsContext.Provider>
   );
   return saveOnLeave ? <SavingToLeaveContext.Provider value={saving}>{guarded}</SavingToLeaveContext.Provider> : guarded;

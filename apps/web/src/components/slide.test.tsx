@@ -36,6 +36,9 @@ function Host({ firstDay, goStep, toToday = () => {}, from, can }: HostProps) {
       <button type="button" onClick={() => slide.to(thisWeek, toToday)}>
         Today
       </button>
+      <button type="button" onClick={() => slide.stay()}>
+        Stay
+      </button>
     </>
   );
 }
@@ -287,4 +290,58 @@ test("numbers order by value, not as text", () => {
   const shown = render(<Host firstDay={9} goStep={vi.fn()} />);
   shown.rerender(<Host firstDay={10} goStep={vi.fn()} />);
   expect(side(keyframes(animate).at(-1)?.[0])).toBe(1);
+});
+
+test("a change that does not happen brings the slid-out surface back", () => {
+  const animate = withMotion();
+  const goStep = vi.fn();
+  const shown = render(<Host firstDay={thisWeek} goStep={goStep} />);
+
+  fireEvent.click(shown.getByRole("button", { name: "Next" }));
+  twoFrames();
+  fireEvent.click(shown.getByRole("button", { name: "Stay" }));
+  expect(keyframes(animate).at(-1)?.at(-1)).toMatchObject({ translate: "0px", opacity: 1 });
+});
+
+test("staying before the change goes cancels it", () => {
+  withMotion();
+  const goStep = vi.fn();
+  const shown = render(<Host firstDay={thisWeek} goStep={goStep} />);
+
+  fireEvent.click(shown.getByRole("button", { name: "Next" }));
+  fireEvent.click(shown.getByRole("button", { name: "Stay" }));
+  twoFrames();
+  expect(goStep).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["a little diagonal", -7, -4],
+  ["a little down first", -4, 10],
+])("a thumb swipe that starts %s still steps", (_, startX, startY) => {
+  withMotion();
+  const goStep = vi.fn();
+  const shown = render(<Host firstDay={thisWeek} goStep={goStep} />);
+
+  fireEvent.pointerDown(shown.getByTestId("surface"), { ...touch, clientX: 300, clientY: 300 });
+  fireEvent.pointerMove(window, { ...touch, clientX: 300 + startX, clientY: 300 + startY });
+  fireEvent.pointerMove(window, { ...touch, clientX: 150, clientY: 300 + startY + 3 });
+  fireEvent.pointerUp(window, { ...touch, clientX: 120, clientY: 300 + startY + 3 });
+  twoFrames();
+  expect(goStep.mock.calls).toEqual([[1]]);
+});
+
+test("a scroll that drifts sideways a little never moves the surface", () => {
+  withMotion();
+  const goStep = vi.fn();
+  const shown = render(<Host firstDay={thisWeek} goStep={goStep} />);
+  const part = shown.container.querySelector<HTMLElement>("[data-slide]") as HTMLElement;
+
+  fireEvent.pointerDown(shown.getByTestId("surface"), { ...touch, clientX: 200, clientY: 300 });
+  for (const step of [1, 2, 3, 4]) {
+    fireEvent.pointerMove(window, { ...touch, clientX: 200 + 4 * step, clientY: 300 - 10 * step });
+    vi.advanceTimersToNextFrame();
+    expect(part.style.translate).toBe("");
+  }
+  fireEvent.pointerUp(window, { ...touch, clientX: 216, clientY: 260 });
+  expect(goStep).not.toHaveBeenCalled();
 });

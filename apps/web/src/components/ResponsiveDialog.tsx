@@ -11,7 +11,7 @@ import { useBelow } from "../hooks/use-below";
 import { useExit } from "../hooks/use-exit";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
 import { useBackCloses } from "./history-layers";
-import { NestedLayer, useNestedLayer } from "./nested-layer";
+import { TopLayer, useNestedLayer } from "./nested-layer";
 import { IconButton } from "./IconButton";
 import { type Turn, useHeldSheetHeight } from "./held-height";
 import { focusFirst, pressedOpener, useReturnFocus } from "./return-focus";
@@ -331,7 +331,7 @@ export function ResponsiveDialog({
 
   const content = (
     <StackContext.Provider value={stack}>
-      <NestedLayer nested={false}>
+      <TopLayer>
         <TurnContext.Provider value={turn}>
           {views.map((view) => (
             <ViewScope key={view.id} id={view.id} markDirty={markDirty} action={viewAction}>
@@ -341,7 +341,7 @@ export function ResponsiveDialog({
             </ViewScope>
           ))}
         </TurnContext.Provider>
-      </NestedLayer>
+      </TopLayer>
     </StackContext.Provider>
   );
 

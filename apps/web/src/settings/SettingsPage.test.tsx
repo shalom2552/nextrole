@@ -73,6 +73,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(Element.prototype, "animate");
+  document.documentElement.removeAttribute("style");
   window.history.replaceState(null, "", "/");
   localStorage.clear();
 });
@@ -204,38 +206,36 @@ test.each([
   await waitFor(() => expect(window.location.pathname).toBe("/"));
 });
 
+const touch = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientY: 300 };
+
+async function swipeSection(from: number, to: number) {
+  const panel = (await screen.findByRole("heading", { level: 2 })).closest("[data-config-scroller]") as HTMLElement;
+  fireEvent.pointerDown(panel, { ...touch, clientX: from });
+  fireEvent.pointerMove(window, { ...touch, clientX: (from + to) / 2 });
+  fireEvent.pointerUp(window, { ...touch, clientX: to });
+}
+
 test("on a phone a swipe on the section opens the next or previous one, and the first has no previous", async () => {
   vi.stubGlobal("innerWidth", 400);
   window.history.replaceState(null, "", `/settings/${settingsLayout[0].id}`);
   render(<App />);
-  const swipe = async (from: number, to: number) => {
-    const panel = (await screen.findByRole("heading", { level: 2 })).closest("[data-config-scroller]") as HTMLElement;
-    const touch = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientY: 300 };
-    fireEvent.pointerDown(panel, { ...touch, clientX: from });
-    fireEvent.pointerMove(window, { ...touch, clientX: (from + to) / 2 });
-    fireEvent.pointerUp(window, { ...touch, clientX: to });
-  };
   await screen.findByRole("region", { name: settingsLayout[0].title });
 
-  await swipe(150, 300);
+  await swipeSection(150, 300);
   expect(window.location.pathname).toBe(`/settings/${settingsLayout[0].id}`);
 
-  await swipe(300, 150);
+  await swipeSection(300, 150);
   await waitFor(() => expect(window.location.pathname).toBe(`/settings/${settingsLayout[1].id}`));
-  await swipe(300, 150);
+  await swipeSection(300, 150);
   await waitFor(() => expect(window.location.pathname).toBe(`/settings/${settingsLayout[2].id}`));
-  await swipe(150, 300);
+  await swipeSection(150, 300);
   await waitFor(() => expect(window.location.pathname).toBe(`/settings/${settingsLayout[1].id}`));
 });
 
 test("on a desktop a touch swipe does not change the section", async () => {
   vi.stubGlobal("innerWidth", 1280);
   await openSettings();
-  const panel = screen.getByRole("heading", { level: 2 }).closest("[data-config-scroller]") as HTMLElement;
-  const touch = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientY: 300 };
-  fireEvent.pointerDown(panel, { ...touch, clientX: 900 });
-  fireEvent.pointerMove(window, { ...touch, clientX: 700 });
-  fireEvent.pointerUp(window, { ...touch, clientX: 500 });
+  await swipeSection(900, 500);
   expect(window.location.pathname).toBe(`/settings/${settingsSections.general.id}`);
 });
 
@@ -480,4 +480,62 @@ test("Help is in the section tabs on a phone", async () => {
   const tabs = screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel });
   expect(within(tabs).getByRole("link", { name: copy.app.settings.help }).getAttribute("aria-current")).toBe("page");
   expect(shortcut(shortcutsOf(section), copy.common.goTo(contactType.labels.title.many))).toBe("C");
+});
+
+function watchSlides() {
+  document.documentElement.style.setProperty("--spacing-slide", "2rem");
+  const slides: Keyframe[][] = [];
+  Element.prototype.animate = function (this: Element, frames: Keyframe[] | PropertyIndexedKeyframes | null) {
+    if (this.hasAttribute("data-slide")) slides.push(frames as Keyframe[]);
+    return { cancel: () => {} } as Animation;
+  };
+  return slides;
+}
+
+const sectionTab = async (title: string) =>
+  within(await screen.findByRole("navigation", { name: copy.app.settings.sectionsLabel })).getByRole("link", { name: title });
+
+async function leaveKept() {
+  fireEvent.click(await screen.findByRole("button", { name: copy.common.components.discardChanges.cancelButton }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: copy.common.components.discardChanges.cancelButton })).toBeNull());
+}
+
+test("on a phone a tab change the unsaved changes guard holds back brings the section back, and a later swipe goes to the neighbor", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  const region = await openCalendar();
+  const slides = watchSlides();
+  const to = within(region).getByLabelText(calendar.calendarTo.label) as HTMLInputElement;
+  to.focus();
+  fireEvent.change(to, { target: { value: "07:00" } });
+
+  await swipeSection(300, 150);
+  await leaveKept();
+  expect(window.location.pathname).toBe(`/settings/${settingsSections.calendar.id}`);
+  expect(slides.at(-1)?.at(-1)).toMatchObject({ translate: "0px", opacity: 1 });
+
+  fireEvent.click(await sectionTab(settingsSections.data.title));
+  await leaveKept();
+  expect(slides.at(-1)?.at(-1)).toMatchObject({ translate: "0px", opacity: 1 });
+
+  fireEvent.change(to, { target: { value: "23:00" } });
+  await swipeSection(300, 150);
+  await waitFor(() => expect(window.location.pathname).toBe(`/settings/${settingsSections.notifications.id}`));
+});
+
+test("on a phone a section reached by a swipe slides in from the side it lies on, and one opened from elsewhere does not slide", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  await openSettings();
+  const slides = watchSlides();
+
+  await swipeSection(300, 150);
+  await screen.findByRole("region", { name: settingsSections.calendar.title });
+  const comeIn = slides.filter((frames) => frames[0]?.opacity === 0);
+  expect(Number.parseFloat(String(comeIn.at(-1)?.[0]?.translate))).toBeGreaterThan(0);
+
+  slides.length = 0;
+  fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.dashboard }));
+  await waitFor(() => expect(window.location.pathname).toBe("/"));
+  window.history.back();
+  await screen.findByRole("region", { name: settingsSections.calendar.title });
+  expect(slides).toEqual([]);
 });
