@@ -204,6 +204,41 @@ test.each([
   await waitFor(() => expect(window.location.pathname).toBe("/"));
 });
 
+test("on a phone a swipe on the section opens the next or previous one, and the first has no previous", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  window.history.replaceState(null, "", `/settings/${settingsLayout[0].id}`);
+  render(<App />);
+  const swipe = async (from: number, to: number) => {
+    const panel = (await screen.findByRole("heading", { level: 2 })).closest("[data-config-scroller]") as HTMLElement;
+    const touch = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientY: 300 };
+    fireEvent.pointerDown(panel, { ...touch, clientX: from });
+    fireEvent.pointerMove(window, { ...touch, clientX: (from + to) / 2 });
+    fireEvent.pointerUp(window, { ...touch, clientX: to });
+  };
+  await screen.findByRole("region", { name: settingsLayout[0].title });
+
+  await swipe(150, 300);
+  expect(window.location.pathname).toBe(`/settings/${settingsLayout[0].id}`);
+
+  await swipe(300, 150);
+  await waitFor(() => expect(window.location.pathname).toBe(`/settings/${settingsLayout[1].id}`));
+  await swipe(300, 150);
+  await waitFor(() => expect(window.location.pathname).toBe(`/settings/${settingsLayout[2].id}`));
+  await swipe(150, 300);
+  await waitFor(() => expect(window.location.pathname).toBe(`/settings/${settingsLayout[1].id}`));
+});
+
+test("on a desktop a touch swipe does not change the section", async () => {
+  vi.stubGlobal("innerWidth", 1280);
+  await openSettings();
+  const panel = screen.getByRole("heading", { level: 2 }).closest("[data-config-scroller]") as HTMLElement;
+  const touch = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientY: 300 };
+  fireEvent.pointerDown(panel, { ...touch, clientX: 900 });
+  fireEvent.pointerMove(window, { ...touch, clientX: 700 });
+  fireEvent.pointerUp(window, { ...touch, clientX: 500 });
+  expect(window.location.pathname).toBe(`/settings/${settingsSections.general.id}`);
+});
+
 test("Reduce Motion shows no description whatever is chosen", async () => {
   await openSettings();
 

@@ -32,7 +32,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 
 ## React
 
-- `usePeriodSlide` goes two frames after its slide-out starts: navigating in the same task, the new week's long render ran before the animation reached the compositor.
+- `useSlide` goes two frames after its slide-out starts: navigating in the same task, the new week's long render ran before the animation reached the compositor.
 - `crypto.randomUUID` is missing over plain http (no secure context), so adding a Widget failed silently in dev: use `newId` (`lib/new-id.ts`).
 - React bubbles events from a portaled menu to its React parents: row handlers skip targets outside the row (`outsideRowOnly`).
 - `ResponsiveDialog` clears its dirty map with `flushSync`, since a view often navigates right after closing.

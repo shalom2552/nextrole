@@ -302,7 +302,7 @@
     --spacing-calendar-handle: 0.625rem;
     --spacing-calendar-handle-over: 0.75rem;
     --spacing-calendar-min: 20rem;
-    --spacing-calendar-slide: 2rem;
+    --spacing-slide: 2rem;
     --text-calendar-title: var(--text-step-2);
     --text-calendar-title--line-height: 1rem;
     --text-calendar-title--font-weight: 600;
@@ -2611,7 +2611,7 @@ html[data-theme-switching] {
     container: calendar / size;
     --calendar-columns: var(--spacing-calendar-gutter) repeat(var(--calendar-days), minmax(0, 1fr));
 }
-[data-period] {
+[data-slide] {
     translate: 0;
 }
 [data-slot="calendar-head"] {

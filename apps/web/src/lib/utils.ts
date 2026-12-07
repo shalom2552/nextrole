@@ -185,7 +185,7 @@ export const spacingTokens = [
   "calendar-handle",
   "calendar-handle-over",
   "calendar-min",
-  "calendar-slide",
+  "slide",
   "stacked-y",
   "stacked-gap",
   "stacked-fact",

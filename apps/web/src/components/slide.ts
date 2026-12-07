@@ -1,7 +1,7 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { dragStart } from "../components/drag-start";
 import { tokenWidth } from "../hooks/use-main-reaches";
 import { canMove, timing } from "../settings/motion";
+import { dragStart } from "./drag-start";
 import { byEdge, type Step, swipeStep } from "./swipe";
 
 interface Shift {
@@ -9,16 +9,27 @@ interface Shift {
   opacity: number;
 }
 
-export interface PeriodSlide {
+export type SlideAt = string | number;
+
+export interface Slide<At extends SlideAt> {
   step: (step: Step) => void;
-  to: (firstDay: string, go: () => void) => void;
+  to: (at: At, go: () => void) => void;
+}
+
+interface SlideOptions<At extends SlideAt> {
+  from?: At;
+  can?: (step: Step) => boolean;
 }
 
 const still: Shift = { x: 0, opacity: 1 };
 const settleMs = 1000;
-const partsOf = (surface: HTMLElement) => [...surface.querySelectorAll<HTMLElement>("[data-period]")];
+const resistance = 0.25;
+const always = () => true;
+const sidewaysWidgets = "input, textarea, select, [contenteditable]:not([contenteditable='false']), [aria-orientation='horizontal']";
+const partsOf = (surface: HTMLElement) => [...surface.querySelectorAll<HTMLElement>("[data-slide]")];
 const frameOf = ({ x, opacity }: Shift): Keyframe => ({ translate: `${x}px`, opacity });
-const slideWidth = () => tokenWidth("--spacing-calendar-slide");
+const slideWidth = () => tokenWidth("--spacing-slide");
+const stepOf = (from: SlideAt, to: SlideAt): Step => (to > from ? 1 : -1);
 
 function shiftOf(part: HTMLElement | undefined): Shift {
   if (!part) return still;
@@ -34,13 +45,26 @@ function hold(parts: readonly HTMLElement[], shift: Shift | null) {
   }
 }
 
-export function usePeriodSlide(surface: RefObject<HTMLElement | null>, firstDay: string, goStep: (step: Step) => void): PeriodSlide {
-  const latest = useRef(goStep);
+function ownSideways(element: Element) {
+  if (element.matches(sidewaysWidgets)) return true;
+  const style = getComputedStyle(element);
+  if (!/auto|manipulation|pan-x|pan-left|pan-right/.test(style.touchAction)) return true;
+  const scrolls = style.overflowX === "auto" || style.overflowX === "scroll";
+  return scrolls && (element.scrollWidth > element.clientWidth || style.overflowY === "hidden" || style.overflowY === "clip");
+}
+
+function startsOnSideways(target: EventTarget | null, surface: Element) {
+  for (let at = target instanceof Element ? target : null; at && at !== surface; at = at.parentElement) if (ownSideways(at)) return true;
+  return false;
+}
+
+export function useSlide<At extends SlideAt>(surface: RefObject<HTMLElement | null>, at: At, goStep: (step: Step) => void, { from = at, can = always }: SlideOptions<At> = {}): Slide<At> {
+  const latest = useRef({ goStep, can });
   useLayoutEffect(() => {
-    latest.current = goStep;
+    latest.current = { goStep, can };
   });
   const running = useRef<Animation[]>([]);
-  const shown = useRef(firstDay);
+  const shown = useRef<SlideAt>(from);
   const queued = useRef<(() => void)[]>([]);
   const frame = useRef(0);
 
@@ -86,9 +110,9 @@ export function usePeriodSlide(surface: RefObject<HTMLElement | null>, firstDay:
       if (!element || !canMove(element)) return go();
       const { fade, easing } = timing();
       const parts = partsOf(element);
-      const from = dragged ?? (running.current.length > 0 ? shiftOf(parts[0]) : still);
+      const start = dragged ?? (running.current.length > 0 ? shiftOf(parts[0]) : still);
       if (dragged) hold(parts, null);
-      run(parts, [frameOf(from), frameOf({ x: from.x - step * slideWidth(), opacity: 0 })], { duration: fade, easing, fill: "forwards" });
+      run(parts, [frameOf(start), frameOf({ x: start.x - step * slideWidth(), opacity: 0 })], { duration: fade, easing, fill: "forwards" });
       later(go);
     },
     [surface, run, later],
@@ -96,14 +120,14 @@ export function usePeriodSlide(surface: RefObject<HTMLElement | null>, firstDay:
 
   useLayoutEffect(() => {
     const before = shown.current;
-    shown.current = firstDay;
+    shown.current = at;
     const element = surface.current;
-    if (before === firstDay || !element) return;
+    if (before === at || !element) return;
     if (!canMove(element)) return stop();
-    const step: Step = firstDay > before ? 1 : -1;
+    const step = stepOf(before, at);
     const { collapse, easing } = timing();
     run(partsOf(element), [frameOf({ x: step * slideWidth(), opacity: 0 }), frameOf(still)], { duration: collapse, easing });
-  }, [firstDay, surface, run, stop]);
+  }, [at, surface, run, stop]);
 
   useEffect(() => {
     const element = surface.current;
@@ -121,16 +145,19 @@ export function usePeriodSlide(surface: RefObject<HTMLElement | null>, firstDay:
       "pointerdown",
       (down) => {
         if (down.pointerType !== "touch" || !down.isPrimary) return;
+        const allowed = latest.current.can;
+        if (byEdge(down.clientX, window.innerWidth) || !(allowed(1) || allowed(-1))) return;
+        const follows = canMove(element);
         const gesture = new AbortController();
         const on = { signal: gesture.signal };
         off.signal.addEventListener("abort", () => gesture.abort(), on);
         const ours = (event: PointerEvent) => event.pointerId === down.pointerId;
-        const follows = canMove(element) && !byEdge(down.clientX, window.innerWidth);
         const width = Math.max(element.clientWidth, 1);
         let parts: HTMLElement[] | null = null;
         let shift = still;
         let drawing = 0;
         let taken = false;
+        let decided = false;
         gesture.signal.addEventListener("abort", () => cancelAnimationFrame(drawing));
         const draw = () => {
           drawing = 0;
@@ -142,28 +169,31 @@ export function usePeriodSlide(surface: RefObject<HTMLElement | null>, firstDay:
           const { fade, easing } = timing();
           run(parts, [frameOf(shift), frameOf(still)], { duration: fade, easing });
         };
-        element.addEventListener(
-          "gotpointercapture",
-          (event) => {
-            if (!ours(event) || event.target === down.target) return;
-            taken = true;
-            cancelAnimationFrame(drawing);
-            settle();
-            parts = null;
-          },
-          on,
-        );
+        const give = () => {
+          taken = true;
+          cancelAnimationFrame(drawing);
+          settle();
+          parts = null;
+        };
+        element.addEventListener("gotpointercapture", (event) => ours(event) && event.target !== down.target && give(), on);
+        window.addEventListener("touchmove", (event) => !taken && event.defaultPrevented && give(), on);
         window.addEventListener(
           "pointermove",
           (move) => {
-            if (!ours(move) || taken || !follows) return;
+            if (!ours(move) || taken) return;
             const dx = move.clientX - down.clientX;
-            if (!parts) {
-              if (Math.abs(dx) <= dragStart.tolerance || Math.abs(dx) < Math.abs(move.clientY - down.clientY)) return;
+            const dy = move.clientY - down.clientY;
+            if (!decided) {
+              if (Math.hypot(dx, dy) <= dragStart.tolerance) return;
+              decided = true;
+              if (Math.abs(dx) < Math.abs(dy) || startsOnSideways(down.target, element)) return give();
+              if (!follows) return;
               parts = partsOf(element);
               stop();
             }
-            shift = { x: dx, opacity: Math.max(0, 1 - Math.abs(dx) / width) };
+            if (!parts) return;
+            const x = allowed(dx < 0 ? 1 : -1) ? dx : dx * resistance;
+            shift = { x, opacity: Math.max(0, 1 - Math.abs(x) / width) };
             if (drawing === 0) drawing = requestAnimationFrame(draw);
           },
           on,
@@ -173,13 +203,14 @@ export function usePeriodSlide(surface: RefObject<HTMLElement | null>, firstDay:
           (up) => {
             if (!ours(up)) return;
             gesture.abort();
-            const step = taken ? null : swipeStep({ startX: down.clientX, width: window.innerWidth, dx: up.clientX - down.clientX, dy: up.clientY - down.clientY, ms: up.timeStamp - down.timeStamp });
+            const swiped = taken ? null : swipeStep({ startX: down.clientX, width: window.innerWidth, dx: up.clientX - down.clientX, dy: up.clientY - down.clientY, ms: up.timeStamp - down.timeStamp });
+            const step = swiped !== null && latest.current.can(swiped) ? swiped : null;
             if (step === null) {
               if (parts) swallowTap();
               return settle();
             }
             swallowTap();
-            leave(step, () => latest.current(step), parts ? shift : undefined);
+            leave(step, () => latest.current.goStep(step), parts ? shift : undefined);
           },
           on,
         );
@@ -203,11 +234,11 @@ export function usePeriodSlide(surface: RefObject<HTMLElement | null>, firstDay:
 
   return useMemo(
     () => ({
-      step: (step: Step) => leave(step, () => latest.current(step)),
-      to: (day: string, go: () => void) => {
+      step: (step: Step) => leave(step, () => latest.current.goStep(step)),
+      to: (target: At, go: () => void) => {
         if (queued.current.length > 0) return later(go);
-        if (day === shown.current) return go();
-        leave(day > shown.current ? 1 : -1, go);
+        if (target === shown.current) return go();
+        leave(stepOf(shown.current, target), go);
       },
     }),
     [leave, later],

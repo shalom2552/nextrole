@@ -53,10 +53,10 @@ import { BlockPanel, type PanelBlock } from "./BlockPanel";
 import { Calendar, itemAfter } from "./Calendar";
 import { clickSpan, nextHourSpan, spanTimes } from "./layout";
 import { calendarPath } from "./paths";
-import { usePeriodSlide } from "./period-slide";
+import { useSlide } from "../components/slide";
 import { ShowMenu } from "./ShowMenu";
 import { useHiddenGroups } from "./shown-groups";
-import type { Step } from "./swipe";
+import type { Step } from "../components/swipe";
 
 interface BlockDraft extends BlockTimes {
   key: string;
@@ -202,7 +202,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const goTo = (next: string | null) => void navigate({ to: calendarPath, search: next === null ? {} : { day: next }, resetScroll: false });
   const goStep = (by: Step) => void navigate({ to: calendarPath, search: (current: Search) => ({ day: daysAfter(dayOf(current, today), by * weekDays) }), resetScroll: false });
   const frame = useRef<HTMLDivElement>(null);
-  const slide = usePeriodSlide(frame, from, goStep);
+  const slide = useSlide(frame, from, goStep);
   const onOpen = useCallback(
     (opened: DatedItem) => {
       if (isBlockItem(opened)) return show((current) => ({ ...current, block: opened.id }));

@@ -127,7 +127,7 @@ export function Calendar({ days, items, timeZone, today, hours, snap, selected, 
 function DayHead({ day, today }: { day: string; today: boolean }) {
   const weekday = weekdayOf(day);
   return (
-    <div aria-hidden data-period="" data-today={today ? "" : undefined} className="flex h-calendar-day-head min-w-0 items-center justify-center gap-calendar-day-head-gap border-l md:justify-start md:px-calendar-day-head-x">
+    <div aria-hidden data-slide="" data-today={today ? "" : undefined} className="flex h-calendar-day-head min-w-0 items-center justify-center gap-calendar-day-head-gap border-l md:justify-start md:px-calendar-day-head-x">
       <span className="text-calendar-weekday text-muted-foreground uppercase">
         <span className="md:hidden">{formatWeekdayOf(weekday, "narrow")}</span>
         <span className="max-md:hidden">{formatWeekdayOf(weekday, "short")}</span>
@@ -149,7 +149,7 @@ interface AllDayCellProps {
 
 function AllDayCell({ name, items, hidden, busy, selected, held, parts }: AllDayCellProps) {
   return (
-    <fieldset aria-label={name} data-period="" className="flex min-w-0 flex-col gap-calendar-chips border-l px-calendar-cell py-calendar-cell">
+    <fieldset aria-label={name} data-slide="" className="flex min-w-0 flex-col gap-calendar-chips border-l px-calendar-cell py-calendar-cell">
       {busy && <Skeleton aria-hidden className="h-chip w-full shrink-0 rounded-item" />}
       {items.map((item) => (
         <ItemButton key={`${item.type}:${item.id}:${item.field}`} item={item} selected={marked(item.id, selected, held)} parts={parts} data-slot="calendar-chip" className="flex h-chip w-full shrink-0 items-center gap-calendar-chip px-calendar-item-x text-calendar-chip">
@@ -302,7 +302,7 @@ const sameColumn = (a: DayColumnProps, b: DayColumnProps) =>
 
 const DayColumn = memo(function DayColumn({ day, today, placed, draft, selected, held, parts }: DayColumnProps) {
   return (
-    <fieldset aria-label={dayName(day, today ? day : "")} data-day={day} data-period="" className="relative min-w-0 overflow-x-clip border-l">
+    <fieldset aria-label={dayName(day, today ? day : "")} data-day={day} data-slide="" className="relative min-w-0 overflow-x-clip border-l">
       {placed.map(({ item, ...place }) => {
         const ends = isBlockItem(item) && place.ends;
         const chosen = marked(item.id, selected, held);
@@ -417,7 +417,7 @@ function NowLine({ column, timeZone }: { column: number; timeZone: string }) {
   const now = useMinuteClock();
   const { minutes } = zonedWall(now.toISOString(), timeZone);
   return (
-    <div aria-hidden data-slot="calendar-now" data-period="" style={{ top: percent(minutes), gridColumn: `${column} / span 1` }} className="pointer-events-none absolute inset-x-0 z-10">
+    <div aria-hidden data-slot="calendar-now" data-slide="" style={{ top: percent(minutes), gridColumn: `${column} / span 1` }} className="pointer-events-none absolute inset-x-0 z-10">
       <div className="flex h-calendar-now-line -translate-y-1/2 items-center bg-now-line">
         <span className="-ms-calendar-now-dot-x size-calendar-now-dot shrink-0 rounded-full bg-now-line" />
       </div>

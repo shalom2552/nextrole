@@ -42,10 +42,12 @@ export function useShownWhenCurrent(ref: RefObject<HTMLElement | null>, current:
   }, [ref, current]);
 }
 
+export const plainClick = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
 export function useFocusPanelAfterNavigate(current: boolean): (event: MouseEvent) => void {
   const router = useRouter();
   return (event) => {
-    if (current || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (current || !plainClick(event)) return;
     const label = event.currentTarget.closest("nav")?.getAttribute("aria-label") ?? "";
     const byKey = event.detail === 0;
     const stop = router.subscribe("onRendered", () => {
