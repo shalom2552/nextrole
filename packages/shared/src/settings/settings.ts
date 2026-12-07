@@ -104,8 +104,8 @@ const calendarSettings = defineSettings({
     ],
     default: "monday",
   },
-  calendarFrom: { kind: "time", label: calendar.calendarFrom.label, default: "08:00" },
-  calendarTo: { kind: "time", label: calendar.calendarTo.label, default: "22:00" },
+  calendarFrom: { kind: "time", label: calendar.calendarFrom.label, description: calendar.calendarFrom.description, default: "08:00" },
+  calendarTo: { kind: "time", label: calendar.calendarTo.label, description: calendar.calendarTo.description, default: "22:00" },
   calendarSnap: {
     kind: "select",
     label: calendar.calendarSnap.label,

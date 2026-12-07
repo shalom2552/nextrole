@@ -38,7 +38,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 ## D100 The dated read (`GET /api/dated`) answers every dated value in the range, past Interactions and done one-time Reminders included; only archived records are left out
 - Rejected: leaving out past or done items, because the Calendar also shows what happened; a done mark on dated items comes with Tasks (#33).
 
-## D101 The Week grid is always 24 hours; the visible hours only set the fit and the opening scroll
+## D101 The Week grid is always 24 hours; Day Starts and Day Ends set the fit, the opening scroll and the dimmed hours outside them
 - Why: data never disappears; a Block outside the hours stays reachable by scrolling.
 - Rejected: clipping the grid to the visible hours, because Blocks outside them would vanish.
 

@@ -228,8 +228,8 @@ export const app = {
     calendar: {
       title: calendarTitle,
       weekStart: { label: "Week Starts On", sunday: "Sunday", monday: "Monday" },
-      calendarFrom: { label: dayStarts },
-      calendarTo: { label: dayEnds },
+      calendarFrom: { label: dayStarts, description: `The ${calendarTitle} opens at this time and dims the hours before it.` },
+      calendarTo: { label: dayEnds, description: `The ${calendarTitle} dims the hours after this time.` },
       calendarSnap: { label: "Snap To", minutes5: "5 Min", minutes10: "10 Min", minutes15: "15 Min", minutes30: "30 Min" },
       endsAfterStarts: `${dayEnds} must be after ${dayStarts}.`,
     },

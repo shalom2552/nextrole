@@ -2631,6 +2631,9 @@ html[data-theme-switching] {
     --calendar-hour: max(var(--spacing-calendar-hour-min), (100cqh - var(--spacing-calendar-head)) / var(--calendar-hours-shown));
     height: calc(24 * var(--calendar-hour));
 }
+:is([data-slot="calendar-grid"], [data-slot="calendar-gutter"]) {
+    background: linear-gradient(var(--sidebar) var(--calendar-quiet-from), var(--background) var(--calendar-quiet-from) var(--calendar-quiet-to), var(--sidebar) var(--calendar-quiet-to));
+}
 [data-slot="calendar-item"],
 [data-slot="calendar-draft"] {
     left: calc(var(--item-lane) * 100% / var(--item-lanes) + var(--spacing-calendar-item-gap) / 2);

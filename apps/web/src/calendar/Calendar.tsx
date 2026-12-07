@@ -119,7 +119,7 @@ export function Calendar({ days, items, timeZone, today, hours, snap, selected, 
           ))}
         </div>
       </div>
-      <WeekGrid days={days} today={today} from={hours.from} snap={snap} busy={busy} timed={timed} drafted={drafted} selected={selected} held={held} parts={parts} onDraft={onDraft} onPlace={onPlace} onLift={onLift} onHeld={setHeld} />
+      <WeekGrid days={days} today={today} from={hours.from} to={hours.to} snap={snap} busy={busy} timed={timed} drafted={drafted} selected={selected} held={held} parts={parts} onDraft={onDraft} onPlace={onPlace} onLift={onLift} onHeld={setHeld} />
     </section>
   );
 }
@@ -170,6 +170,7 @@ interface WeekGridProps {
   days: readonly string[];
   today: string;
   from: number;
+  to: number;
   snap: number;
   busy: boolean;
   timed: ReadonlyMap<string, Placed[]>;
@@ -183,13 +184,14 @@ interface WeekGridProps {
   onHeld: (id: string | null) => void;
 }
 
-const WeekGrid = memo(function WeekGrid({ days, today, from, snap, busy, timed, drafted, selected, held, parts, onDraft, onPlace, onLift, onHeld }: WeekGridProps) {
+const WeekGrid = memo(function WeekGrid({ days, today, from, to, snap, busy, timed, drafted, selected, held, parts, onDraft, onPlace, onLift, onHeld }: WeekGridProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
   const dragParts = useMemo(() => ({ grid, scroller, ghost, said }), []);
   useGridDrag(dragParts, { days, snap, timeZone: parts.timeZone, timed, drafted, held, onDraft, onPlace, onLift, onHeld });
+  const quiet = useMemo(() => ({ "--calendar-quiet-from": percent(from), "--calendar-quiet-to": percent(to) }) as CSSProperties, [from, to]);
   const top = useRef(from);
   const opening = useRef(true);
   useLayoutEffect(() => {
@@ -237,10 +239,16 @@ const WeekGrid = memo(function WeekGrid({ days, today, from, snap, busy, timed, 
     <div ref={scroller} data-slot="calendar-scroller" className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: New Block in the toolbar is the keyboard's way to the same draft. */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a click on an empty slot starts a draft there; New Block does it by keyboard. */}
-      <div ref={grid} data-slot="calendar-grid" className="relative grid grid-cols-(--calendar-columns) select-none [-webkit-touch-callout:none]" onClick={onSlot}>
-        <div aria-hidden data-slot="calendar-gutter" className="relative z-10 bg-background">
+      <div ref={grid} data-slot="calendar-grid" style={quiet} className="relative grid grid-cols-(--calendar-columns) select-none [-webkit-touch-callout:none]" onClick={onSlot}>
+        <div aria-hidden data-slot="calendar-gutter" className="relative z-10">
           {hourMarks.map((hour) => (
-            <span key={hour} data-slot="calendar-hour" style={{ top: percent(hour * 60) }} className="absolute end-calendar-hour-x -translate-y-1/2 text-calendar-hour whitespace-nowrap text-muted-foreground">
+            <span
+              key={hour}
+              data-slot="calendar-hour"
+              data-quiet={hour * 60 < from || hour * 60 > to ? "" : undefined}
+              style={{ top: percent(hour * 60) }}
+              className="absolute end-calendar-hour-x -translate-y-1/2 text-calendar-hour whitespace-nowrap text-muted-foreground data-quiet:text-faint"
+            >
               {formatHour(hour)}
             </span>
           ))}
