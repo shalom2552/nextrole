@@ -37,3 +37,17 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 
 ## D100 The dated read (`GET /api/dated`) answers every dated value in the range, past Interactions and done one-time Reminders included; only archived records are left out
 - Rejected: leaving out past or done items, because the Calendar also shows what happened; a done mark on dated items comes with Tasks (#33).
+
+## D101 The Week grid is always 24 hours; the visible hours only set the fit and the opening scroll
+- Why: data never disappears; a Block outside the hours stays reachable by scrolling.
+- Rejected: clipping the grid to the visible hours, because Blocks outside them would vanish.
+
+## D102 Block writes go out per Block in order and only the newest answer touches the cache
+- A delete outranks pending writes; one gate holds refetches until writes settle (`calendar/api.ts`).
+- Rejected: restoring a cache snapshot on failure, because it undid other drops made meanwhile.
+
+## D103 The dated read answers a type with an `end` role by overlap with the range, not by start in range
+- Why: a Block over midnight or from before the week must draw its piece in the shown week.
+
+## D104 Week lanes are packed by drawn height, from one `shortest` value the CSS minimum also follows
+- Why: packing by real end put a short Block under the next one, since it draws taller than its length.
