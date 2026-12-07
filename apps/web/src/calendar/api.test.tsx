@@ -132,6 +132,34 @@ test("a saved move reads again only the dated weeks, not the open Block or the b
   expect(reads()).toEqual([{ method: "GET", url: "/api/dated" }]);
 });
 
+test("once the week is read the weeks around it are read ahead, and a move updates them without reading them again", async () => {
+  const lastWeek = { from: "2026-11-30", to: "2026-12-06", timeZone: "UTC" };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
+  const ahead = [lastWeek, nextWeek];
+  const hook = renderHook(
+    () => {
+      useDated(range, ahead);
+      return useBlockWrites();
+    },
+    { wrapper },
+  );
+  await waitFor(() => expect(client.getQueryData(datedKey(nextWeek))).toBeDefined());
+  expect(reads().map((call) => call.url)).toEqual(["/api/dated", "/api/dated", "/api/dated"]);
+  expect(client.getQueryData(datedKey(lastWeek))).toBeDefined();
+  calls.length = 0;
+  const moved = { start: "2026-12-15T10:00:00.000Z", end: "2026-12-15T11:00:00.000Z" };
+
+  act(() => hook.result.current.place(outreach, moved));
+  await answer();
+  await waitFor(() => expect(reads()).toHaveLength(1));
+  await settle();
+
+  expect(reads()).toHaveLength(1);
+  expect(cached(client, nextWeek)).toEqual([["b1", moved.start, moved.end]]);
+  expect(client.getQueryState(datedKey(nextWeek))?.isInvalidated).toBe(true);
+});
+
 test("a resize sends only the new end", async () => {
   const { writes } = await loaded();
 

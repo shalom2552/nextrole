@@ -52,7 +52,7 @@ async function openCalendar(path = "/calendar") {
   await screen.findByRole("heading", { level: 1, name: copy.app.nav.calendar });
 }
 
-test("the week opens on today's week, reads it once in the browser's zone, and puts each item in its day", async () => {
+test("the week opens on today's week, reads it in the browser's zone, then the weeks around it, and puts each item in its day", async () => {
   await openCalendar();
 
   expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") })).toBeDefined();
@@ -61,7 +61,12 @@ test("the week opens on today's week, reads it once in the browser's zone, and p
   expect(within(dayGroup(copy.calendar.todayName("Wednesday, December 9"))).getByRole("button", { name: blockName("Interview Prep") })).toBeDefined();
   expect(within(allDayGroup("Tuesday, December 8")).getByRole("button", { name: followUpName })).toBeDefined();
   expect(screen.queryByRole("button", { name: blockName("Side Project") })).toBeNull();
-  expect(datedReads()).toEqual([{ from: "2026-12-07", to: "2026-12-13", timeZone: zone }]);
+  await waitFor(() => expect(datedReads()).toHaveLength(3));
+  expect(datedReads()).toEqual([
+    { from: "2026-12-07", to: "2026-12-13", timeZone: zone },
+    { from: "2026-11-30", to: "2026-12-06", timeZone: zone },
+    { from: "2026-12-14", to: "2026-12-20", timeZone: zone },
+  ]);
 });
 
 test("a Block from the night before the week shows its part after midnight on the first day", async () => {
@@ -90,10 +95,10 @@ test("a Sunday week start shows Sunday to Saturday", async () => {
 
   expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 6") })).toBeDefined();
   expect(dayGroup("Sunday, December 6")).toBeDefined();
-  await waitFor(() => expect(datedReads()).toEqual([{ from: "2026-12-06", to: "2026-12-12", timeZone: zone }]));
+  await waitFor(() => expect(datedReads()[0]).toEqual({ from: "2026-12-06", to: "2026-12-12", timeZone: zone }));
 });
 
-test("Next Week, Previous Week and Today move the week through the address, and visited weeks stay read", async () => {
+test("Next Week, Previous Week and Today move the week through the address, and weeks read ahead or visited are not read again", async () => {
   await openCalendar();
   await screen.findByRole("button", { name: blockName("Outreach") });
 
@@ -112,7 +117,7 @@ test("Next Week, Previous Week and Today move the week through the address, and 
   await waitFor(() => expect(address()).toBe("/calendar"));
   expect(await screen.findByRole("button", { name: blockName("Outreach") })).toBeDefined();
 
-  expect(datedReads().map((range) => range.from)).toEqual(["2026-12-07", "2026-12-14", "2026-11-30"]);
+  await waitFor(() => expect(datedReads().map((range) => range.from)).toEqual(["2026-12-07", "2026-11-30", "2026-12-14", "2026-12-21", "2026-11-23"]));
 });
 
 test("on a phone the page title is the week's dates, the year only when not this year, and the tab still says Calendar", async () => {
@@ -147,7 +152,7 @@ test("hiding a group in Show takes its items off without a new read, and stays h
 
   await waitFor(() => expect(screen.queryByRole("button", { name: blockName("Outreach") })).toBeNull());
   expect(screen.getByRole("button", { name: followUpName })).toBeDefined();
-  expect(datedReads()).toHaveLength(1);
+  await waitFor(() => expect(datedReads()).toHaveLength(3));
 
   cleanup();
   await openCalendar();

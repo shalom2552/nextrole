@@ -3,12 +3,14 @@ import { type ComponentProps, Fragment, type CSSProperties, type KeyboardEvent, 
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { FoldButton } from "../components/FoldButton";
+import { canMove } from "../dashboard/row-motion";
 import { entityLooks } from "../entities/look";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { usePaletteHex } from "../option-lists/colors";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { useGridDrag } from "./grid-drag";
 import { clickSpan, minutesAt, openingScroll, packAllDay, type Placed, placeTimed, spanTimes } from "./layout";
+import { type Step, useSwipe } from "./swipe";
 
 export interface CalendarProps {
   days: readonly string[];
@@ -26,6 +28,7 @@ export interface CalendarProps {
   onPlace: (item: DatedItem, times: BlockTimes) => void;
   onLift: () => () => void;
   onDelete: (item: DatedItem) => boolean;
+  onPeriod: (days: number) => void;
 }
 
 interface ItemParts {
@@ -59,7 +62,15 @@ const samePiece = (a: Placed, b: Placed | undefined) =>
 
 const samePieces = (a: readonly Placed[], b: readonly Placed[]) => a === b || (a.length === b.length && a.every((piece, index) => samePiece(piece, b[index])));
 
-export function Calendar({ days, items, timeZone, today, hours, snap, selected, draft, busy, labelOf, onOpen, onDraft, onPlace, onLift, onDelete }: CalendarProps) {
+function slideIn(surface: HTMLElement, step: Step) {
+  if (!canMove(surface)) return;
+  const root = getComputedStyle(document.documentElement);
+  const timing = { duration: Number.parseFloat(root.getPropertyValue("--duration-surface")) || 0, easing: root.getPropertyValue("--ease-out").trim() || "ease-out" };
+  const from = { translate: `calc(${step} * var(--spacing-calendar-slide)) 0`, opacity: 0 };
+  for (const part of surface.querySelectorAll("[data-period]")) part.animate([from, { translate: "0 0", opacity: 1 }], timing);
+}
+
+export function Calendar({ days, items, timeZone, today, hours, snap, selected, draft, busy, labelOf, onOpen, onDraft, onPlace, onLift, onDelete, onPeriod }: CalendarProps) {
   const hexOf = usePaletteHex();
   const timed = useMemo(() => placeTimed(items, days, timeZone, shortest), [items, days, timeZone]);
   const folded = useMemo(() => packAllDay(items, days, foldRows), [items, days]);
@@ -73,6 +84,18 @@ export function Calendar({ days, items, timeZone, today, hours, snap, selected, 
   const drafted = useMemo(() => (draft ? placeTimed([{ type: blockType.slug, id: "", title: "", field: "", day: "", at: draft.start, end: draft.end, color: null }], days, timeZone, shortest) : null), [draft, days, timeZone]);
   const first = days[0] ?? today;
   const style = { "--calendar-days": days.length, "--calendar-hours-shown": Math.max(1, (hours.to - hours.from) / 60), "--calendar-shortest": shortest } as CSSProperties;
+  const surface = useRef<HTMLElement>(null);
+  const swiped = useRef<Step | null>(null);
+  useSwipe(surface, (step) => {
+    swiped.current = step;
+    onPeriod(step * days.length);
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the swiped period's days are drawn, so they slide in.
+  useLayoutEffect(() => {
+    const step = swiped.current;
+    swiped.current = null;
+    if (step !== null && surface.current) slideIn(surface.current, step);
+  }, [first]);
   const allDayBox = useRef<HTMLDivElement>(null);
   const allDayHeight = useRef(0);
   useLayoutEffect(() => {
@@ -88,11 +111,12 @@ export function Calendar({ days, items, timeZone, today, hours, snap, selected, 
 
   return (
     <section
+      ref={surface}
       data-slot="calendar"
       aria-label={copy.calendar.weekOf(formatDay(first, { month: "short", day: "numeric" }))}
       aria-busy={busy}
       style={style}
-      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      className="flex min-h-0 min-w-0 flex-1 touch-pan-y touch-pinch-zoom flex-col"
     >
       <div data-slot="calendar-head" className="shrink-0 border-b">
         <div className="grid grid-cols-(--calendar-columns)">
@@ -127,7 +151,7 @@ export function Calendar({ days, items, timeZone, today, hours, snap, selected, 
 function DayHead({ day, today }: { day: string; today: boolean }) {
   const weekday = weekdayOf(day);
   return (
-    <div aria-hidden data-today={today ? "" : undefined} className="flex h-calendar-day-head min-w-0 items-center justify-center gap-calendar-day-head-gap border-l md:justify-start md:px-calendar-day-head-x">
+    <div aria-hidden data-period="" data-today={today ? "" : undefined} className="flex h-calendar-day-head min-w-0 items-center justify-center gap-calendar-day-head-gap border-l md:justify-start md:px-calendar-day-head-x">
       <span className="text-calendar-weekday text-muted-foreground uppercase">
         <span className="md:hidden">{formatWeekdayOf(weekday, "narrow")}</span>
         <span className="max-md:hidden">{formatWeekdayOf(weekday, "short")}</span>
@@ -149,7 +173,7 @@ interface AllDayCellProps {
 
 function AllDayCell({ name, items, hidden, busy, selected, held, parts }: AllDayCellProps) {
   return (
-    <fieldset aria-label={name} className="flex min-w-0 flex-col gap-calendar-chips border-l px-calendar-cell py-calendar-cell">
+    <fieldset aria-label={name} data-period="" className="flex min-w-0 flex-col gap-calendar-chips border-l px-calendar-cell py-calendar-cell">
       {busy && <Skeleton aria-hidden className="h-chip w-full shrink-0 rounded-item" />}
       {items.map((item) => (
         <ItemButton key={`${item.type}:${item.id}:${item.field}`} item={item} selected={marked(item.id, selected, held)} parts={parts} data-slot="calendar-chip" className="flex h-chip w-full shrink-0 items-center gap-calendar-chip px-calendar-item-x text-calendar-chip">
@@ -234,7 +258,7 @@ const WeekGrid = memo(function WeekGrid({ days, today, from, snap, busy, timed, 
   }
 
   return (
-    <div ref={scroller} data-slot="calendar-scroller" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <div ref={scroller} data-slot="calendar-scroller" className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: New Block in the toolbar is the keyboard's way to the same draft. */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a click on an empty slot starts a draft there; New Block does it by keyboard. */}
       <div ref={grid} data-slot="calendar-grid" className="relative grid grid-cols-(--calendar-columns) select-none [-webkit-touch-callout:none]" onClick={onSlot}>
@@ -294,7 +318,7 @@ const sameColumn = (a: DayColumnProps, b: DayColumnProps) =>
 
 const DayColumn = memo(function DayColumn({ day, today, placed, draft, selected, held, parts }: DayColumnProps) {
   return (
-    <fieldset aria-label={dayName(day, today ? day : "")} data-day={day} className="relative min-w-0 overflow-x-clip border-l">
+    <fieldset aria-label={dayName(day, today ? day : "")} data-day={day} data-period="" className="relative min-w-0 overflow-x-clip border-l">
       {placed.map(({ item, ...place }) => {
         const ends = isBlockItem(item) && place.ends;
         const chosen = marked(item.id, selected, held);

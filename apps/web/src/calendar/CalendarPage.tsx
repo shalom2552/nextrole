@@ -150,7 +150,8 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const { from, to } = weekOf(day, settings.weekStart);
   const days = useMemo(() => Array.from({ length: weekDays }, (_, index) => daysAfter(from, index)), [from]);
   const timeZone = browserTimeZone();
-  const dated = useDated({ from, to, timeZone });
+  const ahead = useMemo(() => [-days.length, days.length].map((by) => ({ from: daysAfter(from, by), to: daysAfter(to, by), timeZone })), [from, to, days.length, timeZone]);
+  const dated = useDated({ from, to, timeZone }, ahead);
   const failure = loadFailure(dated);
   const kinds = useDatedKinds();
   const { hidden, toggle, showAll } = useHiddenGroups();
@@ -378,6 +379,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
           onPlace={writes.place}
           onLift={writes.pause}
           onDelete={onDelete}
+          onPeriod={(by) => goTo(daysAfter(day, by))}
         />
       </div>
       <BlockPanel

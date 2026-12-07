@@ -16,8 +16,8 @@ import {
   resolveEntityType,
   type Written,
 } from "@nextrole/shared";
-import { type QueryClient, type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { type QueryClient, type QueryKey, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo } from "react";
 import { apiRequest } from "../api/client";
 import { entitiesKey } from "../api/keys";
 import { focusMainColumnIfLost } from "../components/page-scroller";
@@ -34,8 +34,18 @@ export interface DatedWeek extends DatedAnswer {
   range: DatedRange;
 }
 
-export function useDated(range: DatedRange) {
-  return useQuery({ queryKey: datedKey(range), queryFn: async (): Promise<DatedWeek> => ({ ...(await apiRequest<DatedAnswer>(datedQuery(range))), range }), staleTime: weekFresh });
+const datedOptions = (range: DatedRange) =>
+  queryOptions({ queryKey: datedKey(range), queryFn: async (): Promise<DatedWeek> => ({ ...(await apiRequest<DatedAnswer>(datedQuery(range))), range }), staleTime: weekFresh });
+
+export function useDated(range: DatedRange, ahead: readonly DatedRange[] = []) {
+  const queryClient = useQueryClient();
+  const query = useQuery(datedOptions(range));
+  const loaded = query.data !== undefined;
+  useEffect(() => {
+    if (!loaded || gateOf(queryClient).holds > 0) return;
+    for (const next of ahead) void queryClient.prefetchQuery(datedOptions(next));
+  }, [loaded, ahead, queryClient]);
+  return query;
 }
 
 const blocksPath = `/api/entities/${blockType.slug}`;
