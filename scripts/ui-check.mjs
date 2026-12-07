@@ -204,6 +204,33 @@ function measure() {
     if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) add("icon-center", `${desc(b)} glyph off by x ${tenths(dx)}px, y ${tenths(dy)}px`);
   }
 
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const hitArea = (e) => {
+    const r = e.getBoundingClientRect();
+    const s = getComputedStyle(e, "::after");
+    if (s.content === "none" || s.position !== "absolute") return { left: r.left, right: r.right };
+    const width = Number.parseFloat(s.width);
+    const inner = r.width - 2 * e.clientLeft;
+    const start = s.left === "auto" ? inner - Number.parseFloat(s.right) - width : Number.parseFloat(s.left);
+    const shift = s.translate.split(" ")[0];
+    const left = r.left + e.clientLeft + start + (shift.endsWith("%") ? (Number.parseFloat(shift) / 100) * width : Number.parseFloat(shift) || 0);
+    return { left, right: left + width };
+  };
+  const pressable = "button[data-variant], a[data-variant]";
+  for (const b of controls.filter((e) => e.matches(pressable) && !e.parentElement.matches("[data-joined]"))) {
+    const a = b.previousElementSibling;
+    if (!a?.matches(pressable) || !controls.includes(a)) continue;
+    const [ra, rb] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+    if (rb.top >= ra.bottom || ra.top >= rb.bottom) continue;
+    const gap = rb.left - ra.right;
+    const rowGap = Number.parseFloat(getComputedStyle(b.parentElement).columnGap);
+    if (rowGap > 0 && a.matches("[data-size^=icon]") && b.matches("[data-size^=icon]") && Math.abs(gap - rowGap) > 0.5) {
+      add("button-gap", `${desc(b)} sits ${tenths(gap)}px after ${desc(a)}, not the row's ${tenths(rowGap)}px gap`);
+    }
+    const overlap = touch ? hitArea(a).right - hitArea(b).left : 0;
+    if (overlap > 0.5) add("tap-overlap", `${desc(a)} and ${desc(b)} tap areas overlap by ${tenths(overlap)}px`);
+  }
+
   for (const e of controls) {
     const r = e.getBoundingClientRect();
     if (r.right > innerWidth + 0.5 || r.left < -0.5) {

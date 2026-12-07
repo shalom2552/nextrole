@@ -418,7 +418,7 @@ function ColumnTurns({ board, more, words }: ColumnTurnsProps) {
   const back = edges.includes("start");
   const ahead = edges.includes("end");
   return (
-    <div data-slot="column-turns" className="flex shrink-0 items-center gap-chips">
+    <div data-slot="column-turns" className="flex shrink-0 items-center gap-chips pointer-coarse:gap-icon-sm-apart">
       <IconButton label={words.previous} icon={ChevronLeftIcon} aria-disabled={!back || undefined} className={turnButton} onClick={() => turn(-1, back)} />
       <IconButton label={words.next} icon={ChevronRightIcon} aria-disabled={!ahead || undefined} className={turnButton} data-edge="end" onClick={() => turn(1, ahead)} />
     </div>
@@ -486,7 +486,7 @@ function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, ke
           </Head>
         )}
         {(column.add || column.menu) && (
-          <div className="flex h-kanban-head shrink-0 items-center gap-group-gap self-start">
+          <div className="flex h-kanban-head shrink-0 items-center gap-group-gap self-start pointer-coarse:gap-icon-sm-apart">
             {column.add && (
               <IconButton label={column.add.label} tooltip={column.add.tooltip} icon={PlusIcon} to={column.add.to} search={column.add.search} data-edge={column.menu ? undefined : "end"} />
             )}

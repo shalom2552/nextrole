@@ -247,6 +247,7 @@ export const spacingTokens = [
   "button-x",
   "button-gap",
   "button-hit",
+  "icon-sm-apart",
   "control-icon",
   "picker-x",
   "picker-chevron",
