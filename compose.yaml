@@ -44,7 +44,7 @@ services:
       deps:
         condition: service_completed_successfully
 
-  api:
+  api: &api
     <<: *node
     command: npm start -w @nextrole/api
     volumes: &api-volumes
@@ -67,6 +67,12 @@ services:
         condition: service_completed_successfully
       db:
         condition: service_healthy
+
+  app:
+    <<: *api
+    environment:
+      <<: *api-env
+      PGDATABASE: ${APP_DB:-${POSTGRES_DB}}
 
   api-dev:
     <<: *node
@@ -115,7 +121,7 @@ services:
       - NET_ADMIN
     restart: unless-stopped
     depends_on:
-      api:
+      app:
         condition: service_started
 
   browser:
@@ -141,7 +147,7 @@ services:
       POSTGRES_HOST: db
       POSTGRES_USER: ${POSTGRES_USER:?set in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
-      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+      POSTGRES_DB: ${APP_DB:-${POSTGRES_DB}}
       SCHEDULE: "@daily"
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
       BACKUP_KEEP_WEEKS: ${BACKUP_KEEP_WEEKS:-4}
@@ -168,7 +174,7 @@ configs:
         "TCP": { "443": { "HTTPS": true } },
         "Web": {
           "$${TS_CERT_DOMAIN}:443": {
-            "Handlers": { "/": { "Proxy": "http://api:3000" } }
+            "Handlers": { "/": { "Proxy": "http://app:3000" } }
           }
         }
       }

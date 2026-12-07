@@ -8,8 +8,10 @@ The host has only Docker. Node, npm and every dependency live in the containers.
 
 On a fresh clone, copy `.env.example` to `.env` and change `POSTGRES_PASSWORD` before the first start: Postgres sets it only when the volume is new.
 
-- `./start`: the built app. It creates the external volumes if missing, builds the image and the web app, stops the dev pair, runs `docker compose up -d` and restarts `api` so it serves the current code. Run it again after a change. It prints the Tailscale login link while the node needs one (a human step, once per state volume), then the app's tailnet address.
-- `./start dev`: the same, plus `web-dev` (Vite, hot reload) at `http://127.0.0.1:5173` and `api-dev` (`tsx watch`) behind it. Both modes use the one database. The tailnet keeps showing the built app.
+- `./start`: the built app. It creates the external volumes if missing, builds the image and the web app, stops the dev pair, runs `docker compose up -d` and restarts `api` and `app` so they serve the current code. It is the user's command: it puts the current code on their own app. It prints the Tailscale login link while the node needs one (a human step, once per state volume), then the app's tailnet address.
+- `./start dev`: the same without restarting `app`, plus `web-dev` (Vite, hot reload) at `http://127.0.0.1:5173` and `api-dev` (`tsx watch`) behind it. Run it again after a change. The tailnet keeps showing `app`.
+
+Two databases on the one server: `POSTGRES_DB` is the dev database, and every service, command and script here uses it. `APP_DB` in `.env` is the user's own database with their real records; only `app` and `backup` open it, and it is `POSTGRES_DB` when unset. Leave `app`, its database and the dumps in `BACKUP_DIR` alone.
 
 ## Services
 
@@ -18,11 +20,12 @@ Defined in `compose.yaml`, where ports and hosts are set once.
 - `db`: PostgreSQL, not published to the host. Credentials come from `.env`.
 - `deps`: runs `npm install` into the `node_modules` volume, then exits. Commands run through it reach the database.
 - `web-build`: builds `apps/web/dist`. Only `./start` runs it, so a check never replaces the files the live app serves.
-- `api`: Fastify with no watcher; also serves the built web app. Not published to the host. Health: `/api/health`. It and `api-dev` mount `BACKUP_DIR` read-only to show the last backup's time.
+- `api`: Fastify with no watcher on the dev database; also serves the built web app. Not published to the host. Health: `/api/health`. It and `api-dev` mount `BACKUP_DIR` read-only to show the last backup's time.
+- `app`: `api` again, on the user's database. The tailnet address serves it.
 - `api-dev`, `web-dev`: the dev pair, profile `dev`. `web-dev` is published on port 5173 of every host interface with no login: anyone on the network can read and change the data. Another hostname must be added to `ALLOWED_HOSTS`.
-- `tailscale`: serves the tailnet HTTPS address to `api`. Check: `docker compose exec tailscale tailscale serve status`.
+- `tailscale`: serves the tailnet HTTPS address to `app`. Check: `docker compose exec tailscale tailscale serve status`.
 - `browser`: Playwright's image, on demand only (profile `tools`). See "Browser checks".
-- `backup`: scheduled dumps to `BACKUP_DIR`. Run one now: `docker compose exec backup /backup.sh`. Restore: README "Restore".
+- `backup`: scheduled dumps of the user's database to `BACKUP_DIR`. Run one now: `docker compose exec backup /backup.sh`. Restore: README "Restore".
 
 ## Commands
 
@@ -97,7 +100,7 @@ api POST /api/changes/undo-latest '{}'
 
 ## Dev data
 
-Reset the dev database. This deletes all data, and the database may hold records the user entered: take a dump first (`docker compose exec backup /backup.sh`).
+Reset the dev database. Nothing in it is real.
 
 ```sh
 docker compose stop api api-dev
@@ -126,6 +129,12 @@ Drizzle. Schema in `apps/api/src/db/schema.ts`, one generated baseline in `apps/
 1. `docker compose stop api api-dev`
 2. `docker compose run --rm deps npm run db:generate -w @nextrole/api`
 3. Reset and seed (see "Dev data"). Seed the speed databases again when next needed.
+4. Say in the report that the tables changed. `app` will not start on the user's database after it: before their next `./start` the user exports in Settings, and after it empties their database and imports the file.
+
+```sh
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "${APP_DB:-$POSTGRES_DB}" -c "DROP SCHEMA public, drizzle CASCADE; CREATE SCHEMA public"'
+docker compose restart app
+```
 
 `apps/api/src/db/schema.test.ts` fails while the schema differs from the baseline, on a second migration, and on a foreign key column with no index.
 
