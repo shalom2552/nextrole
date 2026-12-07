@@ -44,7 +44,11 @@ export async function relatedRecords({ table, type, title: titleOf }: EntityRegi
     subtitle: unknown;
     archivedAt: Date | null;
   }[];
-  const named = await subtitles.of(db, type, rows.map((row) => ({ id: row.id, values: field === undefined ? {} : { [field.key]: row.subtitle } })));
+  const named = await subtitles.of(
+    db,
+    type,
+    rows.map((row) => ({ id: row.id, values: field === undefined ? {} : { [field.key]: row.subtitle } })),
+  );
   const firstAt = new Map<string, number>();
   for (const [index, row] of rows.entries()) if (!firstAt.has(row.title)) firstAt.set(row.title, index);
   const byName = (a: string | null, b: string | null) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a.localeCompare(b));

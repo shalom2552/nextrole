@@ -1,13 +1,4 @@
-import {
-  applicationStageField,
-  applicationType,
-  copy,
-  type StageHistoryDraft,
-  type StageHistoryEntry,
-  type StageHistoryPatch,
-  type StageHistoryWritten,
-  type Written,
-} from "@nextrole/shared";
+import { applicationStageField, applicationType, copy, type StageHistoryDraft, type StageHistoryEntry, type StageHistoryPatch, type StageHistoryWritten, type Written } from "@nextrole/shared";
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "../api/client";
 import { sectionRead } from "../api/query-client";
@@ -36,8 +27,7 @@ function cacheWritten(queryClient: QueryClient, applicationId: string, written: 
 
 export function useAddStageHistoryEntry(applicationId: string) {
   return useUndoableMutation({
-    mutationFn: (draft: StageHistoryDraft) =>
-      apiRequest<Written<StageHistoryWritten>>(historyUrl(applicationId), { method: "POST", body: draft }),
+    mutationFn: (draft: StageHistoryDraft) => apiRequest<Written<StageHistoryWritten>>(historyUrl(applicationId), { method: "POST", body: draft }),
     cache: (queryClient, written) => cacheWritten(queryClient, applicationId, written),
     refetch: entityWrites,
   });

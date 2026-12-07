@@ -21,8 +21,22 @@ const sample = defineWidgetKind({
   width: 1,
   several: true,
   options: {
-    rows: { label: "Row Count", choices: [{ value: 3, label: "Three Rows" }, { value: 6, label: "Six Rows" }], default: 3 },
-    shade: { label: "Shade", choices: [{ value: "plain", label: "Plain Shade" }, { value: "bold", label: "Bold Shade" }], default: "plain" },
+    rows: {
+      label: "Row Count",
+      choices: [
+        { value: 3, label: "Three Rows" },
+        { value: 6, label: "Six Rows" },
+      ],
+      default: 3,
+    },
+    shade: {
+      label: "Shade",
+      choices: [
+        { value: "plain", label: "Plain Shade" },
+        { value: "bold", label: "Bold Shade" },
+      ],
+      default: "plain",
+    },
   },
   Body: ({ options }) => <p>{`Showing ${options.rows} ${options.shade}`}</p>,
 });
@@ -233,7 +247,9 @@ test("in Edit mode the header holds the Move grip, the title and the edit contro
 
   const region = await screen.findByRole("region", { name: noted.words.title });
   expect(within(region).queryByRole("textbox")).toBeNull();
-  const outsideBody = within(region).getAllByRole("button").filter((button) => !button.closest("[data-slot=widget-body]"));
+  const outsideBody = within(region)
+    .getAllByRole("button")
+    .filter((button) => !button.closest("[data-slot=widget-body]"));
   expect(outsideBody.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([copy.dashboard.edit.named.move(noted.words.title), "Edit Control"]);
   expect(within(region).getByRole("button", { name: "Edit Control" }).closest("[data-slot=widget-header-actions]")?.closest("[data-slot=card-header]")).not.toBeNull();
   expect(region.querySelector("[data-slot=widget-body]")?.hasAttribute("inert")).toBe(true);

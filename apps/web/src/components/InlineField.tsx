@@ -243,13 +243,7 @@ export function InlineField<T>({
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: it only hears keys and focus bubbling up from the control inside.
-    <div
-      data-slot={boxed ? undefined : "inline-field"}
-      data-editing={draft && saveOn === "commit" ? "" : undefined}
-      className={cn("min-w-0", className)}
-      onKeyDown={onKeyDown}
-      onBlur={onBlur}
-    >
+    <div data-slot={boxed ? undefined : "inline-field"} data-editing={draft && saveOn === "commit" ? "" : undefined} className={cn("min-w-0", className)} onKeyDown={onKeyDown} onBlur={onBlur}>
       {children({
         id: controlId,
         value: draft ? draft.value : value,
@@ -260,7 +254,9 @@ export function InlineField<T>({
         commit,
       })}
       {error && (
-        <ErrorText id={errorId} className="mt-label">{error}</ErrorText>
+        <ErrorText id={errorId} className="mt-label">
+          {error}
+        </ErrorText>
       )}
     </div>
   );

@@ -13,18 +13,12 @@ test("one record names a single dependent without a number", () => {
 
 test("one record counts several dependents and the records it is removed from", () => {
   const text = lossText({ removedFrom: 2, deleted: applications(3) });
-  expect(text).toBe(
-    `${copy.records.delete.deletedToo(true, [count(3, application)])} ${copy.records.delete.removedFromOne(2)}`,
-  );
+  expect(text).toBe(`${copy.records.delete.deletedToo(true, [count(3, application)])} ${copy.records.delete.removedFromOne(2)}`);
 });
 
 test("several records count their dependents together", () => {
-  expect(lossText({ removedFrom: 0, deleted: applications(1) }, 2)).toBe(
-    copy.records.delete.deletedToo(false, [count(1, application)]),
-  );
-  expect(lossText({ removedFrom: 0, deleted: applications(3) }, 2)).toBe(
-    copy.records.delete.deletedToo(false, [count(3, application)]),
-  );
+  expect(lossText({ removedFrom: 0, deleted: applications(1) }, 2)).toBe(copy.records.delete.deletedToo(false, [count(1, application)]));
+  expect(lossText({ removedFrom: 0, deleted: applications(3) }, 2)).toBe(copy.records.delete.deletedToo(false, [count(3, application)]));
 });
 
 test("several records say they are removed from others without a number", () => {

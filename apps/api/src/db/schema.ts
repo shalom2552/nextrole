@@ -19,11 +19,7 @@ export { profile } from "../profile/table.js";
 export { userListOptions, userLists } from "../option-lists/user-tables.js";
 export { savedViews } from "../views/table.js";
 
-export const settings = pgTable(
-  "settings",
-  { ...baseColumns(), ...settingColumns(settingDefinitions) },
-  () => [uniqueIndex("settings_single_row").on(sql`(true)`)],
-);
+export const settings = pgTable("settings", { ...baseColumns(), ...settingColumns(settingDefinitions) }, () => [uniqueIndex("settings_single_row").on(sql`(true)`)]);
 
 export const organizations = apiEntityParts.organizations.table;
 

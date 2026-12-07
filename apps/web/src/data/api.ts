@@ -34,8 +34,7 @@ const wipePaths = { import: importPath, deleteRecords: deleteRecordsPath, reset:
 export function useDataWipe() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (wipe: DataWipe) =>
-      apiRequest<Written<null>>(wipePaths[wipe.kind], { method: "POST", body: wipe.kind === "import" ? wipe.file : {}, timeout: false }),
+    mutationFn: (wipe: DataWipe) => apiRequest<Written<null>>(wipePaths[wipe.kind], { method: "POST", body: wipe.kind === "import" ? wipe.file : {}, timeout: false }),
     onSuccess: (_answer, wipe) => {
       showToast(words[wipe.kind].done);
       return refetchEverything(queryClient);

@@ -21,12 +21,7 @@ const newCommandIds = ["new:interactions", "new:applications", "new:reminder"];
 export function TopBand({ band, editing }: { band: Band; editing: boolean }) {
   if (band.show === "hidden") return null;
   return (
-    <section
-      aria-label={words.label}
-      inert={editing}
-      data-slot="top-band"
-      className={cn("flex flex-col gap-card inert:opacity-inert", band.look === "card" && "rounded-card border bg-card p-card")}
-    >
+    <section aria-label={words.label} inert={editing} data-slot="top-band" className={cn("flex flex-col gap-card inert:opacity-inert", band.look === "card" && "rounded-card border bg-card p-card")}>
       <div className="flex flex-col gap-card md:flex-row md:items-start md:justify-between">
         <Greeting />
         {band.show === "buttons" && <NewButtons count={band.buttons} />}

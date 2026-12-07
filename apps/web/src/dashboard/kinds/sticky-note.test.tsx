@@ -22,7 +22,11 @@ const note = (n: number, values: Record<string, unknown>, updatedAt = "2026-11-1
 });
 
 const salary = note(1, { title: "Salary research", body: paragraphs("Berlin pays 85K.", "Remote pays more.") }, "2026-11-20T09:00:00.000Z");
-const weekly = note(2, { title: "Weekly review", body: paragraphs("Check every open application."), reminder: { at: "2026-11-20T00:00:00.000Z", timed: false, repeat: "weekly", days: [], anchor: null } }, "2026-11-25T09:00:00.000Z");
+const weekly = note(
+  2,
+  { title: "Weekly review", body: paragraphs("Check every open application."), reminder: { at: "2026-11-20T00:00:00.000Z", timed: false, repeat: "weekly", days: [], anchor: null } },
+  "2026-11-25T09:00:00.000Z",
+);
 const empty = note(3, { title: "Empty one" }, "2026-11-01T09:00:00.000Z");
 
 const sticky = (n: number, options: Record<string, unknown>): Widget => ({ id: testId(n), kind: stickyNote.slug, width: 1, home: "main", stack: 0, options });
@@ -291,11 +295,16 @@ test("Choose a Note shows a Note's color as a dot before its title", async () =>
   const dialog = await chooseFromGear("Salary research");
   const row = (await within(dialog).findAllByRole("option")).find((option) => option.textContent?.includes("Interview prep")) as HTMLElement;
   await waitFor(() => expect((row.querySelector("[data-slot=color-dot]") as HTMLElement | null)?.style.getPropertyValue("--option-color")).toBe(red.color));
-  const plain = within(dialog).getAllByRole("option").find((option) => option.textContent?.includes("Weekly review")) as HTMLElement;
+  const plain = within(dialog)
+    .getAllByRole("option")
+    .find((option) => option.textContent?.includes("Weekly review")) as HTMLElement;
   expect(plain.querySelector("[data-slot=color-dot]")).toBeNull();
 });
 
-const rowsIn = (dialog: HTMLElement) => within(dialog).getAllByRole("option").map((row) => row.textContent);
+const rowsIn = (dialog: HTMLElement) =>
+  within(dialog)
+    .getAllByRole("option")
+    .map((row) => row.textContent);
 
 async function chooseFromGear(name: string) {
   const menu = await openGear(name);
@@ -309,7 +318,11 @@ test("Choose Note lists Notes newest edited first with their text, then Reminder
 
   await waitFor(() => expect(rowsIn(dialog)).toEqual(["Salary researchBerlin pays 85K.\nRemote pays more.", `Empty one${words.noText}`, expect.stringMatching(/^Weekly review/)]));
   expect([...dialog.querySelectorAll("[cmdk-group-heading]")].map((heading) => heading.textContent)).toEqual([copy.records.notes.segments.notes, copy.records.notes.segments.reminders]);
-  expect(within(dialog).getByRole("option", { name: /Weekly review/ }).querySelector("[data-slot=note-when]")).not.toBeNull();
+  expect(
+    within(dialog)
+      .getByRole("option", { name: /Weekly review/ })
+      .querySelector("[data-slot=note-when]"),
+  ).not.toBeNull();
   const current = within(dialog).getByRole("option", { name: /Salary research/ });
   expect(current.getAttribute("aria-checked")).toBe("true");
   const preview = dialog.querySelector<HTMLElement>("[data-slot=note-picker-preview]");
@@ -333,8 +346,16 @@ test("a Reminder row shows its Reminder line as its second line, a Note with no 
   const api = await openDashboard([sticky(1, { note: salary.id })], [salary, weekly, empty, callBack, equity]);
   const dialog = await chooseFromGear("Salary research");
   await waitFor(() => expect(rowsIn(dialog)).toHaveLength(5));
-  expect(within(dialog).getByRole("option", { name: /Call back/ }).querySelector("[data-slot=note-when]")).not.toBeNull();
-  expect(within(dialog).getByRole("option", { name: /Empty one/ }).querySelector("[data-slot=note-when]")).toBeNull();
+  expect(
+    within(dialog)
+      .getByRole("option", { name: /Call back/ })
+      .querySelector("[data-slot=note-when]"),
+  ).not.toBeNull();
+  expect(
+    within(dialog)
+      .getByRole("option", { name: /Empty one/ })
+      .querySelector("[data-slot=note-when]"),
+  ).toBeNull();
   expect(rowsIn(dialog)).toContain(`Empty one${words.noText}`);
 
   const reads = () => api.fetch.mock.calls.filter(([url]) => typeof url === "string" && url.startsWith("/api/entities/notes/")).length;
@@ -429,6 +450,10 @@ test("a Sticky Note added from the gallery asks for its Note first, then lands i
   expect(api.dashboard.writes).toEqual([]);
 
   fireEvent.click(screen.getByRole("button", { name: copy.dashboard.edit.save }));
-  await waitFor(() => expect(api.dashboard.writes).toEqual([{ method: "PUT", body: { ...defaultDashboard, widgets: [{ id: card?.getAttribute("data-widget-id"), kind: stickyNote.slug, width: 1, home: "main", stack: 0, options: { note: weekly.id } }] } }]));
+  await waitFor(() =>
+    expect(api.dashboard.writes).toEqual([
+      { method: "PUT", body: { ...defaultDashboard, widgets: [{ id: card?.getAttribute("data-widget-id"), kind: stickyNote.slug, width: 1, home: "main", stack: 0, options: { note: weekly.id } }] } },
+    ]),
+  );
   expect(await screen.findByRole("button", { name: copy.dashboard.edit.editDashboard })).toBeDefined();
 });

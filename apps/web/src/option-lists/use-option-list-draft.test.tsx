@@ -38,11 +38,7 @@ test("a save refused in the middle of the queue drops only its own edit, and the
 
   let outcomes: PromiseSettledResult<string | null>[] = [];
   await act(async () => {
-    outcomes = await Promise.allSettled([
-      result.current.update(idOf(0), { name: "Ash" }),
-      result.current.update(idOf(1), { name: "Rose" }),
-      result.current.update(idOf(2), { name: "Navy" }),
-    ]);
+    outcomes = await Promise.allSettled([result.current.update(idOf(0), { name: "Ash" }), result.current.update(idOf(1), { name: "Rose" }), result.current.update(idOf(2), { name: "Navy" })]);
   });
 
   expect(outcomes.map((outcome) => outcome.status)).toEqual(["fulfilled", "rejected", "fulfilled"]);

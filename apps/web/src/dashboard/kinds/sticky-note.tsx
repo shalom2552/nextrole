@@ -131,12 +131,7 @@ function NoteText({ record, label }: { record: EntityRecord; label: string }) {
     >
       {(control) => (
         // biome-ignore lint/a11y/noStaticElementInteractions: it hears Escape from the note's text box, and a press on its blank part moves focus into that box, which keys already reach.
-        <div
-          data-slot="sticky-note"
-          className="flex flex-1 cursor-text flex-col"
-          onKeyDown={leaveOnEscape}
-          onMouseDown={(event) => focusFromBlank(event, text)}
-        >
+        <div data-slot="sticky-note" className="flex flex-1 cursor-text flex-col" onKeyDown={leaveOnEscape} onMouseDown={(event) => focusFromBlank(event, text)}>
           <RichTextEditor
             ref={text}
             label={label}
@@ -229,13 +224,7 @@ function NoteMenu({ title, options: { note }, touch, close, openOption }: Widget
       list={(openView) => (
         <PickerCommand>
           <PickerList label={copy.dashboard.settings(title)} touch={touch}>
-            <SubViewItem
-              id={noteRow}
-              label={noteType.labels.title.one}
-              value={chosen}
-              touch={touch}
-              onOpen={() => openOption("note")}
-            />
+            <SubViewItem id={noteRow} label={noteType.labels.title.one} value={chosen} touch={touch} onOpen={() => openOption("note")} />
             {record && <NoteColorItem record={record} touch={touch} onOpen={() => openView(colorView)} />}
           </PickerList>
         </PickerCommand>

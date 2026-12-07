@@ -1,15 +1,4 @@
-import {
-  type CardSetup,
-  copy,
-  type EntityRecord,
-  filterMatcher,
-  groupKeyOf,
-  type ListContext,
-  type ListField,
-  type ListState,
-  type ResolvedEntityType,
-  toggleKey,
-} from "@nextrole/shared";
+import { type CardSetup, copy, type EntityRecord, filterMatcher, groupKeyOf, type ListContext, type ListField, type ListState, type ResolvedEntityType, toggleKey } from "@nextrole/shared";
 import { countOf, type TableGroup } from "../components/DataTable";
 import type { KanbanColumn } from "../components/Kanban";
 import { newLabel, newPath } from "../entities/paths";

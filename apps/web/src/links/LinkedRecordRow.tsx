@@ -28,7 +28,25 @@ interface LinkedRecordRowProps {
   item?: Omit<ComponentProps<"li">, "className" | "children" | "ref">;
 }
 
-export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitleTone, note, avatar = true, trailing, actions, select, inCard = false, twoLines = false, icon, archived = false, ref, item }: LinkedRecordRowProps) {
+export function LinkedRecordRow({
+  type,
+  id,
+  title,
+  emptyTitle,
+  subtitle,
+  subtitleTone,
+  note,
+  avatar = true,
+  trailing,
+  actions,
+  select,
+  inCard = false,
+  twoLines = false,
+  icon,
+  archived = false,
+  ref,
+  item,
+}: LinkedRecordRowProps) {
   const second = !!subtitle || !!note;
   return (
     <li
@@ -65,7 +83,12 @@ export function LinkedRecordRow({ type, id, title, emptyTitle, subtitle, subtitl
           {second && (
             <span className="flex min-h-lh min-w-0 gap-chips text-caption text-muted-foreground">
               {subtitle && (
-                <span data-slot="linked-row-subtitle" data-tone={subtitleTone} className={cn("truncate", subtitleTone && whenTones[subtitleTone])} title={typeof subtitle === "string" ? subtitle : undefined}>
+                <span
+                  data-slot="linked-row-subtitle"
+                  data-tone={subtitleTone}
+                  className={cn("truncate", subtitleTone && whenTones[subtitleTone])}
+                  title={typeof subtitle === "string" ? subtitle : undefined}
+                >
                   {subtitle}
                 </span>
               )}

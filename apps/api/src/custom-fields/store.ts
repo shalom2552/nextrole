@@ -58,18 +58,8 @@ export interface CustomFieldStore {
   get: (db: JournalReader, id: string) => Promise<CustomFieldDefinition | undefined>;
   lock: (tx: JournalTx, id: string) => Promise<CustomFieldDefinition | undefined>;
   filled: (db: JournalReader, entityType: EntitySlug) => Promise<Record<string, number>>;
-  create: <List extends ListChoice>(
-    tx: JournalTx,
-    entityType: EntitySlug,
-    draft: CustomFieldDraft<List>,
-    listRef: (list: List) => Promise<OptionListRef>,
-  ) => Promise<CustomFieldDefinition>;
-  losses: (
-    db: JournalReader,
-    current: CustomFieldDefinition,
-    next: CustomFieldDefinition<ListChoice>,
-    timeZone: string,
-  ) => Promise<CustomFieldLoss[]>;
+  create: <List extends ListChoice>(tx: JournalTx, entityType: EntitySlug, draft: CustomFieldDraft<List>, listRef: (list: List) => Promise<OptionListRef>) => Promise<CustomFieldDefinition>;
+  losses: (db: JournalReader, current: CustomFieldDefinition, next: CustomFieldDefinition<ListChoice>, timeZone: string) => Promise<CustomFieldLoss[]>;
   update: (
     tx: JournalTx,
     current: CustomFieldDefinition,
@@ -97,11 +87,7 @@ function toRow(definition: CustomFieldDefinition<ListChoice>) {
   return { entityType, label, position, ...switchesOf(definition), kind, settings, userListId };
 }
 
-export async function readDefinitions(
-  db: JournalReader,
-  entityType?: EntitySlug,
-  { lock = false }: { lock?: boolean } = {},
-): Promise<CustomFieldDefinition[]> {
+export async function readDefinitions(db: JournalReader, entityType?: EntitySlug, { lock = false }: { lock?: boolean } = {}): Promise<CustomFieldDefinition[]> {
   const query = db
     .select()
     .from(table)
@@ -125,10 +111,7 @@ function sameLosses(actual: readonly ExpectedLoss[], expected: readonly Expected
   return actual.length === want.size && actual.every((loss) => want.has(lossKey(loss)));
 }
 
-export function createCustomFieldStore(
-  entities: readonly EntityRegistration[],
-  lists: OptionListParts<ApiOptionListPart>,
-): CustomFieldStore {
+export function createCustomFieldStore(entities: readonly EntityRegistration[], lists: OptionListParts<ApiOptionListPart>): CustomFieldStore {
   const registration = (entityType: string) => registrationOf(entities, entityType);
   const recordTable = (entityType: string) => recordsTable(registration(entityType));
 
@@ -138,11 +121,7 @@ export function createCustomFieldStore(
     }
     if (settings.kind !== "list" || isNewList(settings.list)) return [];
     const { table: options, scope } = optionSource(lists, settings.list);
-    return db
-      .select({ id: options.id, name: options.name })
-      .from(options)
-      .where(scope)
-      .orderBy(asc(options.position), asc(options.name)) as Promise<ConvertOption[]>;
+    return db.select({ id: options.id, name: options.name }).from(options).where(scope).orderBy(asc(options.position), asc(options.name)) as Promise<ConvertOption[]>;
   }
 
   function knownIds(field: CustomFieldDefinition): KnownIds | undefined {
@@ -176,10 +155,7 @@ export function createCustomFieldStore(
     );
 
   async function plan(db: JournalReader, read: Stored, current: CustomFieldDefinition, next: CustomFieldDefinition<ListChoice>, timeZone: string) {
-    const to =
-      next.kind === "list" && isNewList(next.list)
-        ? seedNames(read, current, next.several, timeZone).map((name, index) => ({ id: `new:${index}`, name }))
-        : await optionsOf(db, next);
+    const to = next.kind === "list" && isNewList(next.list) ? seedNames(read, current, next.several, timeZone).map((name, index) => ({ id: `new:${index}`, name })) : await optionsOf(db, next);
     const context = { from: read.from, to, timeZone };
     return read.rows.map(({ id, title, value }) => ({ id, title, stored: value, ...convertValue(value, current, next, context) }));
   }
@@ -204,9 +180,7 @@ export function createCustomFieldStore(
       const fields = await list(db, entityType);
       if (fields.length === 0) return {};
       const owner = sql`${sql.identifier("owner")}`;
-      const counts = fields.map(
-        (field, index) => sql`count(*) FILTER (WHERE ${isFilled(owner, field.id, knownIds(field))})::int AS ${sql.identifier(`f${index}`)}`,
-      );
+      const counts = fields.map((field, index) => sql`count(*) FILTER (WHERE ${isFilled(owner, field.id, knownIds(field))})::int AS ${sql.identifier(`f${index}`)}`);
       const result = await db.execute(sql`SELECT ${sql.join(counts, sql`, `)} FROM ${recordTable(entityType)} AS ${owner}`);
       const row = result.rows[0] as Record<string, number>;
       return Object.fromEntries(fields.map((field, index) => [field.id, row[`f${index}`] ?? 0]));
@@ -215,7 +189,10 @@ export function createCustomFieldStore(
     async create(tx, entityType, draft, listRef) {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`custom_field_definitions:${entityType}`}))`);
       const resolved: CustomFieldDraft = draft.kind === "list" ? { ...draft, list: await listRef(draft.list) } : draft;
-      const [last] = await tx.select({ position: max(table.position) }).from(table).where(eq(table.entityType, entityType));
+      const [last] = await tx
+        .select({ position: max(table.position) })
+        .from(table)
+        .where(eq(table.entityType, entityType));
       const position = (last?.position ?? -1) + 1;
       const [row] = await tx
         .insert(table)
@@ -226,16 +203,13 @@ export function createCustomFieldStore(
 
     async losses(db, current, next, timeZone) {
       if (sameSettings(current, next)) return [];
-      return (await plan(db, await stored(db, current), current, next, timeZone)).flatMap(({ id, title, lost }) =>
-        lost === null ? [] : [{ id, title, value: lost }],
-      );
+      return (await plan(db, await stored(db, current), current, next, timeZone)).flatMap(({ id, title, lost }) => (lost === null ? [] : [{ id, title, value: lost }]));
     },
 
     async update(tx, current, value, timeZone, expected, listRef) {
       const converts = !sameSettings(current, value);
       const read = converts ? await stored(tx, current) : { rows: [], from: [] };
-      const next: CustomFieldDefinition =
-        value.kind === "list" ? { ...value, list: await listRef(value.list, async () => seedNames(read, current, value.several, timeZone)) } : value;
+      const next: CustomFieldDefinition = value.kind === "list" ? { ...value, list: await listRef(value.list, async () => seedNames(read, current, value.several, timeZone)) } : value;
       await updateChanged(tx, table, next.id, toRow(next));
       const updated = await get(tx, next.id);
       if (!updated) throw new CustomFieldGone();
@@ -263,7 +237,10 @@ export function createCustomFieldStore(
       const positions = new Map(current.map((row) => [row.id, row.position]));
       for (const [position, id] of ids.entries()) {
         if (positions.get(id) !== position) {
-          await tx.update(table).set({ position }).where(and(eq(table.id, id), eq(table.entityType, entityType)));
+          await tx
+            .update(table)
+            .set({ position })
+            .where(and(eq(table.id, id), eq(table.entityType, entityType)));
         }
       }
       return list(tx, entityType);

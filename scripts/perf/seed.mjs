@@ -97,8 +97,70 @@ function note(mentionable) {
 
 const orgKinds = await optionIds("organization-kinds", ["Employer", "Agency", "Startup", "Community", "Course"]);
 const contactKinds = await optionIds("contact-kinds", ["Friend", "Recruiter", "HR", "Engineer", "Hiring Manager"]);
-const locations = await ids("locations", ["New York", "Toronto", "Amsterdam", "Berlin", "London", "Remote", "Paris", "Madrid", "Lisbon", "Dublin", "Austin", "Seattle", "Boston", "Chicago", "Denver", "Tel Aviv", "Singapore", "Sydney", "Zurich", "Stockholm"]);
-const roleNames = ["Recruiter", "Engineer", "Hiring manager", "Founder", "Team lead", "Software engineer", "Senior software engineer", "Staff engineer", "Backend engineer", "Frontend engineer", "Full stack engineer", "Platform engineer", "Data engineer", "ML engineer", "AI integration", "Embedded developer", "Mobile developer", "DevOps engineer", "Site reliability engineer", "Security engineer", "QA engineer", "Engineering manager", "Tech lead", "Solutions architect", "Developer advocate", "Product engineer", "Data scientist", "Analytics engineer", "Infrastructure engineer", "Game developer", "Firmware engineer", "Cloud engineer", "Database engineer", "Build engineer", "Release engineer", "Support engineer", "Research engineer", "Graphics engineer", "Compiler engineer", "Developer tooling and internal platform engineering for large distributed teams"];
+const locations = await ids("locations", [
+  "New York",
+  "Toronto",
+  "Amsterdam",
+  "Berlin",
+  "London",
+  "Remote",
+  "Paris",
+  "Madrid",
+  "Lisbon",
+  "Dublin",
+  "Austin",
+  "Seattle",
+  "Boston",
+  "Chicago",
+  "Denver",
+  "Tel Aviv",
+  "Singapore",
+  "Sydney",
+  "Zurich",
+  "Stockholm",
+]);
+const roleNames = [
+  "Recruiter",
+  "Engineer",
+  "Hiring manager",
+  "Founder",
+  "Team lead",
+  "Software engineer",
+  "Senior software engineer",
+  "Staff engineer",
+  "Backend engineer",
+  "Frontend engineer",
+  "Full stack engineer",
+  "Platform engineer",
+  "Data engineer",
+  "ML engineer",
+  "AI integration",
+  "Embedded developer",
+  "Mobile developer",
+  "DevOps engineer",
+  "Site reliability engineer",
+  "Security engineer",
+  "QA engineer",
+  "Engineering manager",
+  "Tech lead",
+  "Solutions architect",
+  "Developer advocate",
+  "Product engineer",
+  "Data scientist",
+  "Analytics engineer",
+  "Infrastructure engineer",
+  "Game developer",
+  "Firmware engineer",
+  "Cloud engineer",
+  "Database engineer",
+  "Build engineer",
+  "Release engineer",
+  "Support engineer",
+  "Research engineer",
+  "Graphics engineer",
+  "Compiler engineer",
+  "Developer tooling and internal platform engineering for large distributed teams",
+];
 const roles = await ids("roles", roleNames);
 const stages = await optionIds("stages", []);
 const hiringRoles = await ids("hiring-roles", ["Recruiter", "Hiring Manager", "Interviewer"]);
@@ -157,10 +219,22 @@ const channels = await ids(appFields.source.list);
 const employmentTypes = await ids(appFields.employmentType.list);
 const levels = await ids(appFields.level.list);
 
-const orgPrefixes = "Bright North Lumen Harbor Green Paper Cobalt Meridian Foxglove Open Tide Quartz Sparrow Nimbus Evergreen Silver Red Blue Iron Cedar Maple Granite Atlas Vertex Orbit Pixel Signal Summit Delta River Stone Falcon Aurora Beacon Copper Crystal Ember Frontier Horizon Juniper".split(" ");
-const orgCores = "Labs Software Analytics Systems Studio Robotics Health Logistics Cloud Payments Works Dynamics Networks Ventures Media Data Energy Bio Security Games Finance Mobility Learning Foods Retail".split(" ");
-const firstNames = "Maya Daniel Nora Liam Sofia Ethan Tara Oliver Yasmin Lena Omar Hannah Jonas Priya Evan Chloe Alex Grace Rachel Marcus Aisha Ben Clara David Elena Felix Gina Hugo Iris Jack Kira Leo Mila Noah Olga Paul Quinn Rosa Sam Tess Uma Victor Wren Xavi Yara Zane Ada Bruno Cleo Dmitri".split(" ");
-const lastNames = "Collins Ross Kent Becker Marino Brooks Abbott Grant Malik Fischer Haddad Weiss Keller Nair Shaw Dubois Lowe Turner Gold Lindqvist Novak Silva Rossi Kowalski Tanaka Okafor Larsen Moreau Costa Ivanova Park Nguyen Haas Berg Romano Duarte Walsh Byrne Kaur Mensah".split(" ");
+const orgPrefixes =
+  "Bright North Lumen Harbor Green Paper Cobalt Meridian Foxglove Open Tide Quartz Sparrow Nimbus Evergreen Silver Red Blue Iron Cedar Maple Granite Atlas Vertex Orbit Pixel Signal Summit Delta River Stone Falcon Aurora Beacon Copper Crystal Ember Frontier Horizon Juniper".split(
+    " ",
+  );
+const orgCores =
+  "Labs Software Analytics Systems Studio Robotics Health Logistics Cloud Payments Works Dynamics Networks Ventures Media Data Energy Bio Security Games Finance Mobility Learning Foods Retail".split(
+    " ",
+  );
+const firstNames =
+  "Maya Daniel Nora Liam Sofia Ethan Tara Oliver Yasmin Lena Omar Hannah Jonas Priya Evan Chloe Alex Grace Rachel Marcus Aisha Ben Clara David Elena Felix Gina Hugo Iris Jack Kira Leo Mila Noah Olga Paul Quinn Rosa Sam Tess Uma Victor Wren Xavi Yara Zane Ada Bruno Cleo Dmitri".split(
+    " ",
+  );
+const lastNames =
+  "Collins Ross Kent Becker Marino Brooks Abbott Grant Malik Fischer Haddad Weiss Keller Nair Shaw Dubois Lowe Turner Gold Lindqvist Novak Silva Rossi Kowalski Tanaka Okafor Larsen Moreau Costa Ivanova Park Nguyen Haas Berg Romano Duarte Walsh Byrne Kaur Mensah".split(
+    " ",
+  );
 
 const now = Date.now();
 const dayStart = (offset) => {
@@ -245,9 +319,21 @@ function stagePath() {
     return null;
   };
   const after = {
-    Applied: [["Rejected", 0.35], [null, 0.3], ["Interviewing", 0.35]],
-    Interviewing: [["Rejected", 0.45], [null, 0.15], ["Offer", 0.4]],
-    Offer: [["Accepted", 0.5], ["Rejected", 0.3], [null, 0.2]],
+    Applied: [
+      ["Rejected", 0.35],
+      [null, 0.3],
+      ["Interviewing", 0.35],
+    ],
+    Interviewing: [
+      ["Rejected", 0.45],
+      [null, 0.15],
+      ["Offer", 0.4],
+    ],
+    Offer: [
+      ["Accepted", 0.5],
+      ["Rejected", 0.3],
+      [null, 0.2],
+    ],
   };
   for (let next = step(after.Applied); next; next = after[next] ? step(after[next]) : null) path.push(next);
   return path;
@@ -274,7 +360,12 @@ for (let i = 0; i < counts.applications; i++) {
     ...(chance(0.66) && { [appFields.employmentType.id]: one(employmentTypes) }),
     ...(chance(0.75) && { [appFields.level.id]: one(levels) }),
     ...(chance(0.25) && { [appFields.questions.id]: `${sentence()} ${sentence()}` }),
-    ...(chance(0.5) && { notes: note([["contacts", people], ["organizations", orgs]]) }),
+    ...(chance(0.5) && {
+      notes: note([
+        ["contacts", people],
+        ["organizations", orgs],
+      ]),
+    }),
   };
   const id = (await written("POST", "/api/entities/applications", values)).id;
   applications.push(id);
@@ -308,16 +399,27 @@ for (let i = 0; i < counts.interactions; i++) {
     direction: chance(0.4) ? "incoming" : "outgoing",
     occurredAt: new Date(Date.now() + (future ? int(1, 30) : -int(1, 400)) * day).toISOString(),
     ...(chance(0.7) && { medium: one(mediums) }),
-    ...(chance(0.4) && { notes: note([["contacts", people], ["organizations", orgs]]) }),
+    ...(chance(0.4) && {
+      notes: note([
+        ["contacts", people],
+        ["organizations", orgs],
+      ]),
+    }),
     ...links,
   });
 }
 
-for (const [slug, list] of [["contacts", people.map((person) => person.id)], ["applications", applications]]) {
+for (const [slug, list] of [
+  ["contacts", people.map((person) => person.id)],
+  ["applications", applications],
+]) {
   for (let i = 0; i < list.length; i += 10) await call("PATCH", `/api/entities/${slug}/${list[i]}`, { followUp: followUpOf() });
 }
 
-const mentionable = [["contacts", people], ["organizations", orgs]];
+const mentionable = [
+  ["contacts", people],
+  ["organizations", orgs],
+];
 function noteBody(mentions) {
   const paragraphs = Array.from({ length: Math.max(int(1, 4), mentions) }, () => [text(`${sentence()} `)]);
   for (let i = 0; i < mentions; i++) {
@@ -334,7 +436,9 @@ for (let i = 0; i < counts.notes; i++) {
   const turn = Math.floor(i / 5) % 3;
   const mentions = i % 3 === 0 ? int(1, 3) : 0;
   const values = {
-    title: sentence().slice(0, int(16, 60)).replace(/\s+\S*$/, ""),
+    title: sentence()
+      .slice(0, int(16, 60))
+      .replace(/\s+\S*$/, ""),
     ...((mentions > 0 || chance(0.75)) && { body: noteBody(mentions) }),
     ...(dated && turn === 0 && { reminder: reminderOf(-int(10, 120)), state: "done" }),
     ...(dated && turn === 1 && { reminder: mayRepeat(reminderOf(-int(1, 60))) }),

@@ -58,7 +58,10 @@ export function useHeldSheetHeight(sheet: HTMLElement | null): Turn {
     const to = surface.getBoundingClientRect().height;
     if (Math.abs(to - from) < 1 || motionIsReduced()) return hold(surface, current);
     const root = getComputedStyle(document.documentElement);
-    const moving = surface.animate({ height: [`${from}px`, `${to}px`] }, { duration: parseFloat(root.getPropertyValue("--duration-surface")) || 0, easing: root.getPropertyValue("--ease-sheet") || "ease-out" });
+    const moving = surface.animate(
+      { height: [`${from}px`, `${to}px`] },
+      { duration: parseFloat(root.getPropertyValue("--duration-surface")) || 0, easing: root.getPropertyValue("--ease-sheet") || "ease-out" },
+    );
     current.moving = moving;
     moving.onfinish = () => {
       if (current.moving !== moving) return;

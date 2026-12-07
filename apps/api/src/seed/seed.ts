@@ -40,8 +40,7 @@ async function call<T = Json>(method: string, path: string, body?: unknown): Pro
   return JSON.parse(text) as T;
 }
 
-const written = async <T = Json>(method: string, path: string, body?: unknown) =>
-  (await call<{ data: T }>(method, path, body)).data;
+const written = async <T = Json>(method: string, path: string, body?: unknown) => (await call<{ data: T }>(method, path, body)).data;
 
 interface Option {
   id: string;
@@ -68,7 +67,7 @@ const pick = (map: Map<string, string>, name: string): string => {
 
 const organizationKindNames = ["Employer", "Agency", "Startup", "Community", "Course"];
 const locationNames = ["New York", "Toronto", "Amsterdam", "Berlin", "London", "Remote"];
-const contactKindNames =["Friend", "Recruiter", "HR", "Engineer", "Hiring Manager"];
+const contactKindNames = ["Friend", "Recruiter", "HR", "Engineer", "Hiring Manager"];
 const roleNames = ["Recruiter", "Engineer", "Hiring Manager", "Founder", "Team Lead"];
 
 const organizations: [name: string, kind: string, location: string, slug: string][] = [
@@ -113,10 +112,25 @@ const contacts: [name: string, kind: string, location: string, handle: string][]
 ];
 
 const links: [number, number, string][] = [
-  [0, 3, "Recruiter"], [1, 0, "Hiring Manager"], [2, 1, "Engineer"], [3, 8, "Recruiter"], [4, 4, "Team Lead"],
-  [5, 13, "Engineer"], [6, 6, "Hiring Manager"], [7, 3, "Recruiter"], [9, 4, "Team Lead"], [10, 5, "Engineer"],
-  [11, 4, "Hiring Manager"], [12, 13, "Engineer"], [13, 8, "Recruiter"], [16, 11, "Hiring Manager"], [17, 1, "Engineer"],
-  [18, 2, "Recruiter"], [19, 7, "Engineer"], [1, 6, "Founder"], [15, 10, "Team Lead"],
+  [0, 3, "Recruiter"],
+  [1, 0, "Hiring Manager"],
+  [2, 1, "Engineer"],
+  [3, 8, "Recruiter"],
+  [4, 4, "Team Lead"],
+  [5, 13, "Engineer"],
+  [6, 6, "Hiring Manager"],
+  [7, 3, "Recruiter"],
+  [9, 4, "Team Lead"],
+  [10, 5, "Engineer"],
+  [11, 4, "Hiring Manager"],
+  [12, 13, "Engineer"],
+  [13, 8, "Recruiter"],
+  [16, 11, "Hiring Manager"],
+  [17, 1, "Engineer"],
+  [18, 2, "Recruiter"],
+  [19, 7, "Engineer"],
+  [1, 6, "Founder"],
+  [15, 10, "Team Lead"],
 ];
 
 const [onsite, hybrid, remote] = copy.starter.lists.workModes.options;
@@ -154,7 +168,20 @@ const applications: [
   [7, "Platform Engineering", "Applied", 12, "Remote", remote, [160000, "year"], referral, 9],
   [12, "AI Integration", "Offer", 35, "Toronto", hybrid, [11500, "month"], direct],
   [13, "Data Engineering", "Interviewing", 14, "Berlin", hybrid, [120000, "year"], referral],
-  [5, "Developer Tooling and Internal Platform Engineering for Large Distributed Teams", "Applied", [["Wishlist", 35], ["Applied", 28], ["Wishlist", 20], ["Applied", 2]], "London", remote, [8000, "month"]],
+  [
+    5,
+    "Developer Tooling and Internal Platform Engineering for Large Distributed Teams",
+    "Applied",
+    [
+      ["Wishlist", 35],
+      ["Applied", 28],
+      ["Wishlist", 20],
+      ["Applied", 2],
+    ],
+    "London",
+    remote,
+    [8000, "month"],
+  ],
 ];
 
 const afterApplied: Record<string, (index: number) => string[]> = {
@@ -202,8 +229,7 @@ async function main() {
   const appStarter = await starter("applications");
   const listOptions = async (list: string) => [...(await optionIds(list, [])).values()];
 
-  const field = (entityType: string, definition: Json) =>
-    written<Record_ & { list?: string }>("POST", "/api/custom-fields", { entityType, ...definition });
+  const field = (entityType: string, definition: Json) => written<Record_ & { list?: string }>("POST", "/api/custom-fields", { entityType, ...definition });
 
   const orgFields = {
     industry: orgStarter.list(names.industry),
@@ -293,7 +319,13 @@ async function main() {
   }
 
   const organizationLinks: [organization: number, parent: number | null, keyContacts: number[]][] = [
-    [7, 2, [19]], [13, 11, [5, 12]], [12, 1, []], [0, null, [1]], [3, null, [0, 7]], [4, null, [4, 9, 11]], [8, null, [3, 13]],
+    [7, 2, [19]],
+    [13, 11, [5, 12]],
+    [12, 1, []],
+    [0, null, [1]],
+    [3, null, [0, 7]],
+    [4, null, [4, 9, 11]],
+    [8, null, [3, 13]],
   ];
   for (const [organization, parent, keyContacts] of organizationLinks) {
     await call("PATCH", `/api/entities/organizations/${orgIds[organization]}`, {
@@ -301,7 +333,14 @@ async function main() {
       [orgFields.keyContacts.id]: keyContacts.map((i) => contactIds[i]),
     });
   }
-  const introductions: [contact: number, introducedBy: number][] = [[2, 5], [6, 1], [12, 5], [14, 8], [17, 2], [10, 14]];
+  const introductions: [contact: number, introducedBy: number][] = [
+    [2, 5],
+    [6, 1],
+    [12, 5],
+    [14, 8],
+    [17, 2],
+    [10, 14],
+  ];
   for (const [contact, introducedBy] of introductions) {
     await call("PATCH", `/api/entities/contacts/${contactIds[contact]}`, { [contactFields.introducedBy.id]: contactIds[introducedBy] });
   }
@@ -418,7 +457,11 @@ async function main() {
     const kind = interactionKinds[index % 3] as string;
     const link: Json =
       index % 6 === 5
-        ? { contacts: [contactIds[index % contactIds.length], contactIds[(index + 3) % contactIds.length]], applications: [applicationIds[index % applicationIds.length]], organizations: [orgIds[index % orgIds.length]] }
+        ? {
+            contacts: [contactIds[index % contactIds.length], contactIds[(index + 3) % contactIds.length]],
+            applications: [applicationIds[index % applicationIds.length]],
+            organizations: [orgIds[index % orgIds.length]],
+          }
         : index % 6 === 4
           ? { applications: [applicationIds[index % applicationIds.length]] }
           : index % 6 === 3
@@ -468,8 +511,7 @@ async function main() {
   interactionCount++;
 
   const contactNamed = (name: string) => contactIds[contacts.findIndex(([contact]) => contact === name)] as string;
-  const applicationNamed = (organization: string, role: string) =>
-    applicationIds[applications.findIndex(([org, appRole]) => organizations[org]?.[0] === organization && appRole === role)] as string;
+  const applicationNamed = (organization: string, role: string) => applicationIds[applications.findIndex(([org, appRole]) => organizations[org]?.[0] === organization && appRole === role)] as string;
   const threads: [direction: InteractionDirection, kind: string, daysAgo: number, contact: string, application?: [organization: string, role: string]][] = [
     ["incoming", "message", 1, "Jonas Keller", ["Nimbus Cloud Works", "Data Engineering"]],
     ["outgoing", "message", 10, "Priya Nair"],
@@ -508,18 +550,32 @@ async function main() {
       body: note(paragraph(text("Ask "), c(1), text(" how on-call works at "), o(1), text(".")), paragraph(text("Bring the payments migration story."))),
     },
     { title: "Salary research", pinned: true, body: note(paragraph(text("Senior backend in Berlin: 85K to 110K. Remote roles from the US pay more but want overlap until 6 PM."))) },
-    { title: "Update CV with the payments project", reminder: reminder(new Date(Date.now() - 60 * 60_000).toISOString(), true), body: note(paragraph(text("Lead with the ledger rewrite and the 40% latency cut."))) },
+    {
+      title: "Update CV with the payments project",
+      reminder: reminder(new Date(Date.now() - 60 * 60_000).toISOString(), true),
+      body: note(paragraph(text("Lead with the ledger rewrite and the 40% latency cut."))),
+    },
     { title: "Send thank-you notes", reminder: reminder(dayStart(0), false), body: note(paragraph(text("Thank "), c(16), text(" for the intro call."))) },
     { title: "Renew the portfolio domain", reminder: reminder(dayStart(-3), false) },
-    { title: "Practice system design", color: pick(palette, colorNames.violet), reminder: reminder(stamp(7, 9), true), body: note(paragraph(text("Rate limiter, then a job queue. Time each to 45 minutes."))) },
+    {
+      title: "Practice system design",
+      color: pick(palette, colorNames.violet),
+      reminder: reminder(stamp(7, 9), true),
+      body: note(paragraph(text("Rate limiter, then a job queue. Time each to 45 minutes."))),
+    },
     {
       title: "Weekly review",
       color: pick(palette, colorNames.teal),
       reminder: reminder(dayStart(0), false, "weekly", [todayWeekday, (todayWeekday + 3) % 7]),
-      body: note(paragraph(text("Check every open application and plan next week's outreach."))) },
+      body: note(paragraph(text("Check every open application and plan next week's outreach."))),
+    },
     { title: "Review saved job searches", reminder: reminder(dayStart(12), false, "monthly") },
     { title: "Book a mock interview", reminder: reminder(dayStart(-2), false), state: "done" },
-    { title: "Check new postings", reminder: reminder(`${daysFromNow(-5)}T08:30:00.000Z`, true, "daily"), body: note(paragraph(text("LinkedIn, the agency boards, then the careers pages on the shortlist."))) },
+    {
+      title: "Check new postings",
+      reminder: reminder(`${daysFromNow(-5)}T08:30:00.000Z`, true, "daily"),
+      body: note(paragraph(text("LinkedIn, the agency boards, then the careers pages on the shortlist."))),
+    },
     { title: "Cover letter draft for Paperplane", body: note(paragraph(text("Replaced by the shorter version in the application."))) },
   ];
   const ownNoteIds: string[] = [];
@@ -556,7 +612,15 @@ async function main() {
   const warmUp = "Practice system design";
   const prep = await written<Record_>("POST", "/api/entities/notes", {
     title: "Brightwave system design prep",
-    body: note(paragraph(text("For the second round at "), mention("applications", applicationIds[0] as string, organizations[0]?.[0] as string), text(". Warm up with "), mention("notes", ownNoteNamed(warmUp), warmUp), text(" first."))),
+    body: note(
+      paragraph(
+        text("For the second round at "),
+        mention("applications", applicationIds[0] as string, organizations[0]?.[0] as string),
+        text(". Warm up with "),
+        mention("notes", ownNoteNamed(warmUp), warmUp),
+        text(" first."),
+      ),
+    ),
   });
   ownNoteIds.push(prep.id);
 
@@ -588,13 +652,29 @@ async function main() {
     ["applications", copy.terms.quiet.title, { filters: [{ field: waitingField.key, type: "fixed", values: ["quiet"] satisfies WaitingState[] }] }],
     ["applications", "By Priority", { group: appFields.priority.id }],
     ["applications", "Board by Priority", { viewType: "kanban", group: appFields.priority.id }],
-    ["applications", "Open Pipeline", { viewType: "kanban", group: "stage", hiddenColumns: lostStages, hideEmpty: true, cardFields: [appFields.salary.id, appFields.deadline.id, applicationAppliedField.key] }],
+    [
+      "applications",
+      "Open Pipeline",
+      { viewType: "kanban", group: "stage", hiddenColumns: lostStages, hideEmpty: true, cardFields: [appFields.salary.id, appFields.deadline.id, applicationAppliedField.key] },
+    ],
     ["applications", "Overdue", { filters: [{ field: appFields.deadline.id, type: "date", op: "before", date: { days: 0 } }], sort: { field: appFields.deadline.id, direction: "asc" } }],
-    ["applications", "Deadline in 2 Weeks", { filters: [{ field: appFields.deadline.id, type: "date", op: "between", from: { days: 0 }, to: { days: 14 } }], sort: { field: appFields.deadline.id, direction: "asc" } }],
-    ["applications", "Applied in the Past 7 Days", { filters: [{ field: applicationAppliedField.key, type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: applicationAppliedField.key, direction: "desc" } }],
+    [
+      "applications",
+      "Deadline in 2 Weeks",
+      { filters: [{ field: appFields.deadline.id, type: "date", op: "between", from: { days: 0 }, to: { days: 14 } }], sort: { field: appFields.deadline.id, direction: "asc" } },
+    ],
+    [
+      "applications",
+      "Applied in the Past 7 Days",
+      { filters: [{ field: applicationAppliedField.key, type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: applicationAppliedField.key, direction: "desc" } },
+    ],
     ["applications", "Over 150K a Year", { filters: [{ field: appFields.salary.id, type: "number", op: "gt", value: 150000 }], sort: { field: appFields.salary.id, direction: "desc" } }],
     ["interactions", "Upcoming", { filters: [{ field: "occurredAt", type: "date", op: "after", date: { days: 0 } }], sort: { field: "occurredAt", direction: "asc" } }],
-    ["interactions", "Interview Rounds", { filters: [{ field: roundField.id, type: "options", ids: [], empty: true, not: true }], group: roundField.id, sort: { field: "occurredAt", direction: "desc" } }],
+    [
+      "interactions",
+      "Interview Rounds",
+      { filters: [{ field: roundField.id, type: "options", ids: [], empty: true, not: true }], group: roundField.id, sort: { field: "occurredAt", direction: "desc" } },
+    ],
     ["interactions", "About an Application, by Contact", { filters: [{ field: "applications", type: "options", ids: [], empty: true, not: true }], group: "contacts" }],
   ];
   const viewIds = new Map<string, string>();
@@ -615,7 +695,10 @@ async function main() {
   await call("PUT", "/api/dashboard", { ...defaultDashboard, sides: "both", widgets: [pinned, ...defaultDashboard.widgets, ...viewWidgets] });
 
   const { notifications } = await call<{ notifications: { key: string; cause: string; kind: string }[] }>("GET", "/api/notifications?timeZone=UTC");
-  const marks: [kind: string, change: Json][] = [["reply", { read: true }], ["quiet", { dismissed: true }]];
+  const marks: [kind: string, change: Json][] = [
+    ["reply", { read: true }],
+    ["quiet", { dismissed: true }],
+  ];
   for (const [kind, change] of marks) {
     const found = notifications.find((notification) => notification.kind === kind);
     if (!found) throw new Error(`no ${kind} notification`);
@@ -643,7 +726,9 @@ async function main() {
   });
 
   const customFields = await call<unknown[]>("GET", "/api/custom-fields");
-  console.log(`Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNoteIds.length} notes of your own, ${interactionCount} interactions, ${ownBlocks.length} blocks, ${customFields.length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`);
+  console.log(
+    `Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNoteIds.length} notes of your own, ${interactionCount} interactions, ${ownBlocks.length} blocks, ${customFields.length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`,
+  );
 }
 
 main().catch((error) => {

@@ -114,53 +114,47 @@ export function BulkBar({ type, records, total, selection, actions: every }: Bul
         {shown ? selected : ""}
       </span>
       <BottomBar
-          exit={exit}
-          role="toolbar"
-          aria-label={selected}
-          data-slot="bulk-bar"
-          onFocus={() => {
-            holdsFocus.current = true;
-          }}
-          onBlur={() => {
-            holdsFocus.current = false;
-          }}
-          className="gap-buttons"
-        >
-          {phone && (
-            <div className="flex size-control shrink-0 items-center justify-center">
-              <SelectBox kind="bar" label={copy.lists.bulk.selectAll} checked={all} onToggle={() => setAll(all !== true)} />
-            </div>
-          )}
-          <span aria-hidden className={cn("shrink-0 whitespace-nowrap text-button text-foreground", !phone && "ps-button-x")}>
-            {phone ? amount : selected}
-          </span>
-          <ActionRow className="min-w-0 empty:hidden">
-            {inBar.map(({ key, Control }) => (
-              <Control key={key} type={type} records={held} done={clear} />
-            ))}
-            {inMenu.length > 0 && (
-              <MoreMenu
-                look="ghost"
-                actions={inMenu.map(({ key, label, icon, destructive }) => ({
-                  label,
-                  icon,
-                  variant: destructive ? "destructive" : "default",
-                  afterClose: (at: HTMLElement) => setLaunched({ key, at, open: true }),
-                }))}
-              />
-            )}
-          </ActionRow>
-          {inMenu.map(({ key, Control }) => (
-            <Control
-              key={key}
-              type={type}
-              records={held}
-              done={clear}
-              launch={{ at: launched?.key === key ? launched.at : null, open: launched?.key === key && launched.open, close: closeLaunched }}
-            />
+        exit={exit}
+        role="toolbar"
+        aria-label={selected}
+        data-slot="bulk-bar"
+        onFocus={() => {
+          holdsFocus.current = true;
+        }}
+        onBlur={() => {
+          holdsFocus.current = false;
+        }}
+        className="gap-buttons"
+      >
+        {phone && (
+          <div className="flex size-control shrink-0 items-center justify-center">
+            <SelectBox kind="bar" label={copy.lists.bulk.selectAll} checked={all} onToggle={() => setAll(all !== true)} />
+          </div>
+        )}
+        <span aria-hidden className={cn("shrink-0 whitespace-nowrap text-button text-foreground", !phone && "ps-button-x")}>
+          {phone ? amount : selected}
+        </span>
+        <ActionRow className="min-w-0 empty:hidden">
+          {inBar.map(({ key, Control }) => (
+            <Control key={key} type={type} records={held} done={clear} />
           ))}
-          <IconButton label={copy.lists.bulk.clearSelection} icon={XIcon} size="icon" onClick={clear} />
-        </BottomBar>
+          {inMenu.length > 0 && (
+            <MoreMenu
+              look="ghost"
+              actions={inMenu.map(({ key, label, icon, destructive }) => ({
+                label,
+                icon,
+                variant: destructive ? "destructive" : "default",
+                afterClose: (at: HTMLElement) => setLaunched({ key, at, open: true }),
+              }))}
+            />
+          )}
+        </ActionRow>
+        {inMenu.map(({ key, Control }) => (
+          <Control key={key} type={type} records={held} done={clear} launch={{ at: launched?.key === key ? launched.at : null, open: launched?.key === key && launched.open, close: closeLaunched }} />
+        ))}
+        <IconButton label={copy.lists.bulk.clearSelection} icon={XIcon} size="icon" onClick={clear} />
+      </BottomBar>
     </>
   );
 }

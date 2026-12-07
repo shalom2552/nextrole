@@ -126,10 +126,7 @@ export function isSameSetting(a: unknown, b: unknown): boolean {
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
   const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every((key) => Object.hasOwn(b, key) && isSameSetting((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]))
-  );
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && isSameSetting((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
 }
 
 export function parseListState(input: unknown, type: EntityType): ParseResult<ListState> {

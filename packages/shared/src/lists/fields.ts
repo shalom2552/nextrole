@@ -89,9 +89,7 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
       text: text && type.searchable.includes(field.key) ? (record, context) => text(record.values[field.key], field, record, context) : null,
       sortKey: sortable ? (record, context) => sortKey(record.values[field.key], field, record, context) : null,
       filter: kind.filter,
-      filterValue: filterValue
-        ? (record, context) => filterValue(record.values[field.key], field, record, context)
-        : (record) => record.values[field.key],
+      filterValue: filterValue ? (record, context) => filterValue(record.values[field.key], field, record, context) : (record) => record.values[field.key],
       ...(kind.filterHint !== undefined && { filterHint: kind.filterHint }),
       options: options ? (context) => options(field, context) : null,
       grouping: kind.grouping?.(field) ?? null,

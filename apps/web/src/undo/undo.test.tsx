@@ -218,7 +218,10 @@ test("a save answered while an undo's refetch is out, whose own refetch then fai
 });
 
 test("a toast keeps the user's text apart, so a phone can cut a long name and keep what happened, and reads the whole label to a screen reader", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ undone: { id: "change-1", label: "Contact “A very long name indeed” deleted" } })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ undone: { id: "change-1", label: "Contact “A very long name indeed” deleted" } })),
+  );
   render(
     <QueryClientProvider client={createQueryClient()}>
       <UndoProvider>

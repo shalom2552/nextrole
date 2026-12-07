@@ -358,8 +358,16 @@ test("a Contact's page: kind under the name, email and phone in Details with the
   expect(within(details).queryByRole("combobox", { name: copy.terms.kind.title.one })).toBeNull();
   expect(within(details).getByRole("textbox", { name: copy.records.fields.email })).toHaveProperty("value", "jane@example.com");
   expect(within(details).getByRole("textbox", { name: copy.records.fields.phone })).toHaveProperty("value", "+1 555 123 4567");
-  expect(within(details).getByRole("link", { name: copy.records.fields.emailLink("jane@example.com") }).getAttribute("href")).toBe("mailto:jane@example.com");
-  expect(within(details).getByRole("link", { name: copy.records.fields.callLink("+1 555 123 4567") }).getAttribute("href")).toMatch(/^tel:/);
+  expect(
+    within(details)
+      .getByRole("link", { name: copy.records.fields.emailLink("jane@example.com") })
+      .getAttribute("href"),
+  ).toBe("mailto:jane@example.com");
+  expect(
+    within(details)
+      .getByRole("link", { name: copy.records.fields.callLink("+1 555 123 4567") })
+      .getAttribute("href"),
+  ).toMatch(/^tel:/);
   expect(screen.getByRole("textbox", { name: copy.terms.notes.title })).toBeDefined();
 });
 
@@ -389,7 +397,7 @@ function setupRelations(values: Record<string, unknown> = {}) {
   setup([record, bootcamp], {}, [partner, peers]);
 }
 
-test("a number field keeps \"2,5\" as typed and marks it wrong instead of saving 25", async () => {
+test('a number field keeps "2,5" as typed and marks it wrong instead of saving 25', async () => {
   setup([testRecord(1, { ...acme.values, [size.id]: 50 })], {}, [size]);
   await openAcme();
 
@@ -465,6 +473,10 @@ test("the list shows a relation's titles", async () => {
   await openList();
 
   const rows = await loadedRows();
-  expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toContain("Partner");
+  expect(
+    within(rows[0] as HTMLElement)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent),
+  ).toContain("Partner");
   expect(within(rows[1] as HTMLElement).getAllByText("Bootcamp").length).toBeGreaterThan(0);
 });

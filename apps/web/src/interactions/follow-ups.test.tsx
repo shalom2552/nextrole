@@ -171,10 +171,7 @@ test("an Interaction saved from the full form with a Contact and an Application 
   await screen.findByText(words.kept(2));
   expect(stored("contacts")).toEqual(due);
   expect(stored("applications")).toEqual(later);
-  expect(api.writes.filter(({ method }) => method === "PATCH").map(({ url }) => url)).toEqual([
-    `/api/entities/contacts/${lena.id}`,
-    `/api/entities/applications/${application.id}`,
-  ]);
+  expect(api.writes.filter(({ method }) => method === "PATCH").map(({ url }) => url)).toEqual([`/api/entities/contacts/${lena.id}`, `/api/entities/applications/${application.id}`]);
 });
 
 test("a planned Interaction clears nothing and toasts as any new record does", async () => {

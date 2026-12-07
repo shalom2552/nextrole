@@ -19,7 +19,13 @@ export const commandGroups = [
     lists: words.lists.goTo,
     example: { typed: words.examples.goTo, finds: copy.common.goTo(copy.common.sectionOf(copy.app.nav.settings, copy.app.settings.profile.title)) },
   },
-  { id: "actions", heading: words.groups.actions, prefix: words.prefixes.actions, lists: words.lists.actions, example: { typed: words.examples.actions, finds: words.setTheme(copy.app.settings.theme.dark) } },
+  {
+    id: "actions",
+    heading: words.groups.actions,
+    prefix: words.prefixes.actions,
+    lists: words.lists.actions,
+    example: { typed: words.examples.actions, finds: words.setTheme(copy.app.settings.theme.dark) },
+  },
 ] as const;
 
 export type CommandGroup = (typeof commandGroups)[number]["id"];
@@ -39,9 +45,7 @@ export interface CommandContext {
   openNotifications: () => void;
 }
 
-export type CommandRun =
-  | { to: string; hash?: string; from?: PrefillFrom; search?: (today: string) => Record<string, string> }
-  | { act: (context: CommandContext) => void };
+export type CommandRun = { to: string; hash?: string; from?: PrefillFrom; search?: (today: string) => Record<string, string> } | { act: (context: CommandContext) => void };
 
 interface CommandBase {
   id: string;
@@ -66,14 +70,16 @@ function goToCommands(nav: Nav): Command[] {
         chord: singleKey(section.shortcut),
         run: { to: section.to },
       },
-      ...(section.parts ?? []).map((part): Command => ({
-        id: `goTo:${section.to}#${part.id}`,
-        group: "goTo",
-        label: copy.common.goTo(part.label),
-        icon: part.icon,
-        chord: singleKey(part.shortcut),
-        run: { to: section.to, hash: part.id },
-      })),
+      ...(section.parts ?? []).map(
+        (part): Command => ({
+          id: `goTo:${section.to}#${part.id}`,
+          group: "goTo",
+          label: copy.common.goTo(part.label),
+          icon: part.icon,
+          chord: singleKey(part.shortcut),
+          run: { to: section.to, hash: part.id },
+        }),
+      ),
     ]),
   ]);
 }
@@ -82,11 +88,13 @@ const openNotifications: Command = { id: "openNotifications", group: "goTo", lab
 
 function newCommands<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): Command[] {
   return [
-    ...types.filter((type) => !parts[type.slug].ownPages).map((type): Command => {
-      const part = parts[type.slug];
-      const named = namedByText(type) ? { named: { field: type.titleField, thing: type.labels.title.one } } : {};
-      return { id: `new:${type.slug}`, group: "new", label: newLabel(type), icon: part.icon, chord: singleKey(part.newShortcut), run: { to: newPath(type), from: part.newFrom }, ...named };
-    }),
+    ...types
+      .filter((type) => !parts[type.slug].ownPages)
+      .map((type): Command => {
+        const part = parts[type.slug];
+        const named = namedByText(type) ? { named: { field: type.titleField, thing: type.labels.title.one } } : {};
+        return { id: `new:${type.slug}`, group: "new", label: newLabel(type), icon: part.icon, chord: singleKey(part.newShortcut), run: { to: newPath(type), from: part.newFrom }, ...named };
+      }),
     {
       id: "new:reminder",
       group: "new",

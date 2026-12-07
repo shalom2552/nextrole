@@ -1,16 +1,4 @@
-import {
-  copy,
-  changeLabel,
-  defaultListState,
-  type EntityType,
-  entityTypeOf,
-  type FieldErrors,
-  parseViewDraft,
-  parseViewPatch,
-  type SavedView,
-  viewGone,
-  viewNameTaken,
-} from "@nextrole/shared";
+import { copy, changeLabel, defaultListState, type EntityType, entityTypeOf, type FieldErrors, parseViewDraft, parseViewPatch, type SavedView, viewGone, viewNameTaken } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { testId } from "../option-lists/fake-api";
 

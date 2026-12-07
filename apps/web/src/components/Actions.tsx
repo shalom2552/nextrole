@@ -24,7 +24,10 @@ interface ActionLook {
   afterClose?: (opener: HTMLElement) => void;
 }
 
-type ActionTarget = { onClick: () => void; to?: never } | { to: string; search?: Record<string, unknown>; onClick?: never } | { afterClose: (opener: HTMLElement) => void; onClick?: never; to?: never };
+type ActionTarget =
+  | { onClick: () => void; to?: never }
+  | { to: string; search?: Record<string, unknown>; onClick?: never }
+  | { afterClose: (opener: HTMLElement) => void; onClick?: never; to?: never };
 
 export type Action = ActionLook & ActionTarget;
 
@@ -64,13 +67,7 @@ export function Actions({ actions, className }: { actions: readonly BarAction[];
 
   return (
     <ActionRow className={cn("shrink-0", className)}>
-      {shown.map((action) =>
-        isControl(action) ? (
-          <Fragment key={action.key}>{action.control}</Fragment>
-        ) : (
-          <ActionButton key={action.label} action={action} labeled={action.primary === true} />
-        ),
-      )}
+      {shown.map((action) => (isControl(action) ? <Fragment key={action.key}>{action.control}</Fragment> : <ActionButton key={action.label} action={action} labeled={action.primary === true} />))}
       {inMenu.length > 0 && <MoreMenu actions={inMenu} />}
     </ActionRow>
   );
@@ -114,16 +111,7 @@ export function MoreMenu({ actions, label = copy.common.moreActions, look = "out
       align="end"
       afterClose={afterClose}
       trigger={
-        <IconButton
-          ref={opener}
-          label={label}
-          tooltip={copy.common.moreActions}
-          icon={EllipsisIcon}
-          variant={look}
-          size={ghost ? "icon-sm" : "icon"}
-          tone={ghost ? "muted" : "default"}
-          {...trigger}
-        />
+        <IconButton ref={opener} label={label} tooltip={copy.common.moreActions} icon={EllipsisIcon} variant={look} size={ghost ? "icon-sm" : "icon"} tone={ghost ? "muted" : "default"} {...trigger} />
       }
     >
       {(touch) => (

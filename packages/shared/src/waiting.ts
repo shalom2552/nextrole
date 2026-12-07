@@ -43,8 +43,7 @@ function lastTouch({ last, stage }: Pick<WaitingFacts, "last" | "stage">, option
   return moved !== null && (logged === null || moved > logged.at) ? { at: moved, asksReply: false, interaction: null } : logged;
 }
 
-const dormant = (last: ThreadInteraction | null, now: Date, quietDays: number) =>
-  last !== null && now.getTime() - Date.parse(last.occurredAt) >= (quietDays + dormantDaysAfterQuiet) * dayMs;
+const dormant = (last: ThreadInteraction | null, now: Date, quietDays: number) => last !== null && now.getTime() - Date.parse(last.occurredAt) >= (quietDays + dormantDaysAfterQuiet) * dayMs;
 
 function touchOf({ now, quietDays, last, stage }: WaitingFacts) {
   const option = stage?.stages.find((candidate) => candidate.id === stage.stageId);
@@ -87,10 +86,7 @@ export function waitingNext(facts: WaitingFacts, nextPlanned: string | null): st
   const { quietDays, last, followUp, stage } = facts;
   const moved = stage && currentEntry(stage.entries)?.enteredAt;
   const touches = [last?.occurredAt, moved].flatMap((at) => (at ? [Date.parse(at)] : []));
-  const candidates = [
-    ...(followUp ? [Date.parse(followUp.at)] : []),
-    ...touches.flatMap((at) => [quietAt(at, quietDays) + 1, at + (quietDays + dormantDaysAfterQuiet) * dayMs]),
-  ]
+  const candidates = [...(followUp ? [Date.parse(followUp.at)] : []), ...touches.flatMap((at) => [quietAt(at, quietDays) + 1, at + (quietDays + dormantDaysAfterQuiet) * dayMs])]
     .filter((at) => at > now)
     .toSorted((a, b) => a - b);
   const changed = candidates.find((at) => reading(at) !== current);

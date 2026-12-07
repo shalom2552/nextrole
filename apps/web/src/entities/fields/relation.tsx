@@ -60,14 +60,7 @@ export const RelationControl: FieldControl<"relation"> = ({ id, field, value, re
           onCreate={onCreate}
           onClear={required ? undefined : () => onChange(null)}
           trigger={
-            <PickerTrigger
-              id={id}
-              aria-label={field.label}
-              aria-describedby={describedBy}
-              text={name}
-              placeholder={placeholder ?? copy.common.none}
-              loading={current !== undefined && name === ""}
-            />
+            <PickerTrigger id={id} aria-label={field.label} aria-describedby={describedBy} text={name} placeholder={placeholder ?? copy.common.none} loading={current !== undefined && name === ""} />
           }
         />
         {current && <IconButton label={copy.records.relation.open(name)} tooltip={copy.common.open} icon={ExternalLinkIcon} to={recordPath(target, current)} />}

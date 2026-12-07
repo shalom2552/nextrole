@@ -95,31 +95,22 @@ async function withUnlinkedChoices(db: Db, registrations: readonly EntityRegistr
 
 export function viewCutRoutes(db: Db, { views, stores, registrations, now }: ViewCutParts) {
   return async (app: FastifyInstance) => {
-    app.get<{ Params: { id: string }; Querystring: CutQuery }>(
-      "/api/views/:id/cut",
-      { schema: queryOf("show", "today", "timeZone") },
-      async (request): Promise<ViewCut> => {
-        const { show, today, timeZone } = askedOf(request.query);
-        const { id } = request.params;
-        const view = isUuid(id) ? await views.get(db, id) : undefined;
-        if (!view) throw new Refusal(404, viewGone);
-        const store = registrationOf(stores, view.entityType);
-        const typeRead = store.resolve(db);
-        const shown = viewState(view);
-        const [type, live, archived, options] = await Promise.all([
-          typeRead,
-          store.list(db),
-          shown.showArchived ? store.list(db, true) : [],
-          typeRead.then((resolved) => optionsOf(db, resolved)),
-        ]);
-        const records = [...live, ...archived];
-        const fields = listFieldsOf(type);
-        const context = await withUnlinkedChoices(db, registrations, shown, fields, { options, linked: linkedRecordsOf(records), timeZone });
-        const result = applyListState(records, shown, fields, context, today);
-        const state = resolveListState(shown, fields, context);
-        const next = soonestFollowUp(records, now().getTime());
-        return { view, state, ...cutListResult(result, state, show), next: next === null ? null : new Date(next).toISOString() };
-      },
-    );
+    app.get<{ Params: { id: string }; Querystring: CutQuery }>("/api/views/:id/cut", { schema: queryOf("show", "today", "timeZone") }, async (request): Promise<ViewCut> => {
+      const { show, today, timeZone } = askedOf(request.query);
+      const { id } = request.params;
+      const view = isUuid(id) ? await views.get(db, id) : undefined;
+      if (!view) throw new Refusal(404, viewGone);
+      const store = registrationOf(stores, view.entityType);
+      const typeRead = store.resolve(db);
+      const shown = viewState(view);
+      const [type, live, archived, options] = await Promise.all([typeRead, store.list(db), shown.showArchived ? store.list(db, true) : [], typeRead.then((resolved) => optionsOf(db, resolved))]);
+      const records = [...live, ...archived];
+      const fields = listFieldsOf(type);
+      const context = await withUnlinkedChoices(db, registrations, shown, fields, { options, linked: linkedRecordsOf(records), timeZone });
+      const result = applyListState(records, shown, fields, context, today);
+      const state = resolveListState(shown, fields, context);
+      const next = soonestFollowUp(records, now().getTime());
+      return { view, state, ...cutListResult(result, state, show), next: next === null ? null : new Date(next).toISOString() };
+    });
   };
 }

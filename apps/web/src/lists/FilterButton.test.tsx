@@ -44,19 +44,26 @@ test("each kind of field opens its own editor", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
   fireEvent.click(await screen.findByRole("option", { name: "Founded" }));
-  expect(within(condition()).getAllByRole("radio").map((radio) => radio.textContent)).toEqual([
-    copy.lists.filter.ops.on,
-    copy.lists.filter.ops.before,
-    copy.lists.filter.ops.after,
-    copy.lists.filter.ops.between,
-  ]);
+  expect(
+    within(condition())
+      .getAllByRole("radio")
+      .map((radio) => radio.textContent),
+  ).toEqual([copy.lists.filter.ops.on, copy.lists.filter.ops.before, copy.lists.filter.ops.after, copy.lists.filter.ops.between]);
   expect(within(condition()).getByRole("radio", { name: copy.lists.filter.ops.on }).getAttribute("aria-checked")).toBe("true");
   expect(document.activeElement?.getAttribute("type")).toBe("date");
 
   fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
   fireEvent.click(await screen.findByRole("option", { name: "Stage" }));
-  expect(within(screen.getByRole("listbox", { name: "Stage" })).getAllByRole("option").map((row) => row.textContent)).toEqual([copy.lists.state.noValue("Stage"), "Seed", "Series A"]);
-  expect(within(condition()).getAllByRole("radio").map((radio) => radio.textContent)).toEqual([copy.lists.filter.is, copy.lists.filter.isNot]);
+  expect(
+    within(screen.getByRole("listbox", { name: "Stage" }))
+      .getAllByRole("option")
+      .map((row) => row.textContent),
+  ).toEqual([copy.lists.state.noValue("Stage"), "Seed", "Series A"]);
+  expect(
+    within(condition())
+      .getAllByRole("radio")
+      .map((radio) => radio.textContent),
+  ).toEqual([copy.lists.filter.is, copy.lists.filter.isNot]);
 
   fireEvent.click(screen.getByRole("button", { name: copy.common.back }));
   fireEvent.click(await screen.findByRole("option", { name: "Remote" }));
@@ -332,7 +339,11 @@ const shortcuts: [string, ListFilter][] = [
 ];
 
 const shortcut = (label: string) => within(screen.getByRole("group", { name: words.shortcuts })).getByRole("button", { name: label });
-const pressed = () => within(screen.getByRole("group", { name: words.shortcuts })).getAllByRole("button").filter((button) => button.getAttribute("aria-pressed") === "true").map((button) => button.textContent);
+const pressed = () =>
+  within(screen.getByRole("group", { name: words.shortcuts }))
+    .getAllByRole("button")
+    .filter((button) => button.getAttribute("aria-pressed") === "true")
+    .map((button) => button.textContent);
 
 test.each(shortcuts)("the %s shortcut fills the boxes with its days and shows pressed, and a second tap takes the filter off", async (label, shortcutFilter) => {
   const list = renderMenu([{ ...founded, op: "after", date: "2020-01-01" }]);
@@ -440,11 +451,11 @@ test("a filter that is Is Not opens on Is Not, and its row says so", async () =>
 test("a relation filters by the records the list links to, with No <Field> first", async () => {
   const list = renderMenu([], relationFields, relationContext);
   await openField("Referrer");
-  expect(within(screen.getByRole("listbox", { name: "Referrer" })).getAllByRole("option").map((row) => row.textContent)).toEqual([
-    copy.lists.state.noValue("Referrer"),
-    "Dana Cole",
-    "Eli Brandt",
-  ]);
+  expect(
+    within(screen.getByRole("listbox", { name: "Referrer" }))
+      .getAllByRole("option")
+      .map((row) => row.textContent),
+  ).toEqual([copy.lists.state.noValue("Referrer"), "Dana Cole", "Eli Brandt"]);
   fireEvent.click(screen.getByRole("option", { name: "Eli Brandt" }));
   expect(list.filters()).toEqual([{ field: ids.referrer, type: "options", ids: [ids.eli] }]);
   choose(copy.lists.filter.isNot);
@@ -537,7 +548,11 @@ test("on a phone Back after a change lands on the list, the field's row active",
   expect(list.filters()).toEqual([{ field: ids.remote, type: "checkbox", checked: true }]);
   const fieldList = await screen.findByRole("listbox", { name: copy.lists.filter.filterBy });
   await waitFor(() => expect(document.activeElement).toBe(fieldList));
-  expect(within(fieldList).getByRole("option", { name: /^Remote/ }).getAttribute("aria-selected")).toBe("true");
+  expect(
+    within(fieldList)
+      .getByRole("option", { name: /^Remote/ })
+      .getAttribute("aria-selected"),
+  ).toBe("true");
 });
 
 test("Remove filter takes the field's filter off and goes back to the fields", async () => {

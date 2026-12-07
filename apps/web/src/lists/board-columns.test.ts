@@ -1,14 +1,4 @@
-import {
-  applicationType,
-  defaultListState,
-  type EntityRecord,
-  emptyEntityValues,
-  type ListContext,
-  type ListState,
-  listFieldsOf,
-  organizationType,
-  resolveEntityType,
-} from "@nextrole/shared";
+import { applicationType, defaultListState, type EntityRecord, emptyEntityValues, type ListContext, type ListState, listFieldsOf, organizationType, resolveEntityType } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import type { TableGroup } from "../components/DataTable";
 import { boardColumns, movedCut } from "./board-columns";

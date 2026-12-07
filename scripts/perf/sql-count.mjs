@@ -7,7 +7,7 @@ let texts = new Map();
 const query = pg.Client.prototype.query;
 pg.Client.prototype.query = function (config, ...rest) {
   statements++;
-  const text = (typeof config === "string" ? config : config?.text ?? "").replace(/\s+/g, " ").slice(0, 160);
+  const text = (typeof config === "string" ? config : (config?.text ?? "")).replace(/\s+/g, " ").slice(0, 160);
   texts.set(text, (texts.get(text) ?? 0) + 1);
   return query.call(this, config, ...rest);
 };

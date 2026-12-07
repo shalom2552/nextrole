@@ -5,8 +5,7 @@ import type { PanelPickerProps } from "./list-controls";
 
 const noneValue = "~ungrouped";
 
-export const groupLabel = ({ group }: ListState, fields: readonly ListField[]) =>
-  group === null ? undefined : fields.find((field) => field.key === group)?.label;
+export const groupLabel = ({ group }: ListState, fields: readonly ListField[]) => (group === null ? undefined : fields.find((field) => field.key === group)?.label);
 
 export function groupChanged(state: ListState, fields: readonly ListField[]): string | null {
   if (state.viewType === "kanban" && state.group === boardGroup(fields, null)) return null;

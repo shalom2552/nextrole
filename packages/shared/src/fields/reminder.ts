@@ -35,5 +35,4 @@ export function rescheduled(last: Reminder | null, when: DayTime, sameDay: boole
   return last === null ? reminderOf(when, "never") : reminderOf(when, last.repeat, last.days, sameDay ? last.anchor : null);
 }
 
-export const repeatedAs = (last: Reminder, repeat: Repeat, days: readonly number[] = last.days): Reminder =>
-  reminderOf(last, repeat, days, repeat === last.repeat ? last.anchor : null);
+export const repeatedAs = (last: Reminder, repeat: Repeat, days: readonly number[] = last.days): Reminder => reminderOf(last, repeat, days, repeat === last.repeat ? last.anchor : null);

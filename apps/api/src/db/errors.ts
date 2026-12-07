@@ -11,12 +11,7 @@ export const pgErrors = {
   serializationFailure: "40001",
 } as const;
 
-export const busyErrors: ReadonlySet<string> = new Set([
-  pgErrors.queryCanceled,
-  pgErrors.lockNotAvailable,
-  pgErrors.deadlockDetected,
-  pgErrors.serializationFailure,
-]);
+export const busyErrors: ReadonlySet<string> = new Set([pgErrors.queryCanceled, pgErrors.lockNotAvailable, pgErrors.deadlockDetected, pgErrors.serializationFailure]);
 
 export function pgErrorConstraint(error: unknown): string | undefined {
   for (let current = error; current instanceof Error; current = current.cause) {

@@ -22,8 +22,7 @@ const custom = (id: string, settings: CustomFieldSettings): CustomFieldDefinitio
   ...settings,
 });
 
-const fieldsOf = (definitions: CustomFieldDefinition[]) =>
-  Object.fromEntries(listFieldsOf(resolveEntityType(organizationType, definitions)).map((field) => [field.key, field]));
+const fieldsOf = (definitions: CustomFieldDefinition[]) => Object.fromEntries(listFieldsOf(resolveEntityType(organizationType, definitions)).map((field) => [field.key, field]));
 
 test("richText and multiOption are unsortable", () => {
   const fields = fieldsOf([custom("tags", { kind: "list", list: "locations", several: true })]);
@@ -33,10 +32,7 @@ test("richText and multiOption are unsortable", () => {
 });
 
 test("a relation sorts only when it holds one record", () => {
-  const fields = fieldsOf([
-    custom("one", { kind: "relation", target: "contacts", several: false }),
-    custom("many", { kind: "relation", target: "contacts", several: true }),
-  ]);
+  const fields = fieldsOf([custom("one", { kind: "relation", target: "contacts", several: false }), custom("many", { kind: "relation", target: "contacts", several: true })]);
   expect(fields.one?.sortKey).not.toBeNull();
   expect(fields.many?.sortKey).toBeNull();
 });
@@ -129,7 +125,12 @@ test("a board groups by the field asked for when it can, else by the type's boar
   expect(boardGroup(applications, null)).toBe("stage");
   expect(boardGroup(applications, "notes")).toBe("stage");
   expect(boardGroup(listFieldsOf(resolveEntityType(organizationType, [])), null)).toBe("kind");
-  expect(boardGroup(listFieldsOf(resolveEntityType(contactType, [])).filter((field) => !field.grouping), null)).toBeNull();
+  expect(
+    boardGroup(
+      listFieldsOf(resolveEntityType(contactType, [])).filter((field) => !field.grouping),
+      null,
+    ),
+  ).toBeNull();
 });
 
 const waitingField = { key: "waiting", label: waitingStates.title, kind: "fixedOption", fixedList: waitingStates.slug, computed: true } as const;

@@ -141,11 +141,7 @@ function SavedViewBody({ options: { view, show }, openMenu }: WidgetBodyProps<Vi
   const looks = useMemo(() => ({ definitionOf, colorOf }), [definitionOf, colorOf]);
   return (
     <div ref={box} data-slot="saved-view" className="flex min-w-0 flex-col">
-      {view === null ? (
-        <Choose state={words.noView} action={words.choose} openMenu={openMenu} />
-      ) : (
-        <ViewRows id={view} show={show} narrow={narrow} looks={looks} openMenu={openMenu} />
-      )}
+      {view === null ? <Choose state={words.noView} action={words.choose} openMenu={openMenu} /> : <ViewRows id={view} show={show} narrow={narrow} looks={looks} openMenu={openMenu} />}
     </div>
   );
 }
@@ -244,12 +240,12 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const fields = useMemo(() => listFieldsOf(resolved), [resolved]);
   const board = useMemo(() => cardsOf(type, resolved, fields, state), [type, resolved, fields, state]);
   const shownFields = useMemo(() => visibleFields(state.columns, fields), [state.columns, fields]);
-  const listed = useMemo(
-    () => (board ? fields.filter((field) => field === board.field || board.cards.includes(field.key)) : shownFields),
-    [board, fields, shownFields],
-  );
+  const listed = useMemo(() => (board ? fields.filter((field) => field === board.field || board.cards.includes(field.key)) : shownFields), [board, fields, shownFields]);
   const refs = useMemo(() => optionListRefsIn(listed.map(({ field }) => field)), [listed]);
-  const lists = useOptionLists(useMemo(() => refs.map(listDefinitionOf), [refs]), { refetchOnMount: false });
+  const lists = useOptionLists(
+    useMemo(() => refs.map(listDefinitionOf), [refs]),
+    { refetchOnMount: false },
+  );
   const options = useListOptions(
     refs,
     lists.map((list) => list.data),
@@ -258,7 +254,16 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const optionSource = useMemo(() => optionSourceOf(options, definitionOf, colorOf), [options, definitionOf, colorOf]);
   const groupField = useMemo(() => fields.find((field) => field.key === state.group), [fields, state.group]);
   const groups = useMemo(() => tableGroups(bandWords(cut.groups, groupField), colorOf), [cut.groups, groupField, colorOf]);
-  const columns = useMemo(() => entityColumns(resolved, fields, shownFields.map((field) => field.key), today), [resolved, fields, shownFields, today]);
+  const columns = useMemo(
+    () =>
+      entityColumns(
+        resolved,
+        fields,
+        shownFields.map((field) => field.key),
+        today,
+      ),
+    [resolved, fields, shownFields, today],
+  );
   const context = useMemo(() => ({ options, linked: noLinked }), [options]);
   const days = useMemo(() => rowDays(fields, [state.sort.field, state.group], context, today), [fields, state.sort.field, state.group, context, today]);
   const groupedBy = useMemo(() => groupHidesColumn(fields, state.group), [fields, state.group]);
@@ -362,11 +367,7 @@ function RowsLoading({ show, narrow, banded }: { show: number; narrow: boolean; 
       {banded && <GroupBand />}
       {rows.map((row) => (
         <div key={row} className={cn("flex items-center gap-stacked-gap border-b px-card last:border-b-0", narrow ? "py-stacked-y" : "h-table-row")}>
-          {narrow ? (
-            <SkeletonLines stacked className="flex-1" />
-          ) : (
-            <Skeleton className="h-loading-line w-loading-name max-w-full" />
-          )}
+          {narrow ? <SkeletonLines stacked className="flex-1" /> : <Skeleton className="h-loading-line w-loading-name max-w-full" />}
         </div>
       ))}
     </div>

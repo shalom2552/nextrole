@@ -70,8 +70,10 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
       (failure: unknown) => fail(errorMessage(failure)),
     );
 
-  const editing = (id: string, edit: OptionEdit) => <O extends Option>(options: O[]) =>
-    options.map((option) => (option.id === id ? { ...option, ...edit } : option));
+  const editing =
+    (id: string, edit: OptionEdit) =>
+    <O extends Option>(options: O[]) =>
+      options.map((option) => (option.id === id ? { ...option, ...edit } : option));
 
   function refusal(id: string, edit: OptionEdit): string | null {
     if (edit.name !== undefined) {
@@ -144,9 +146,7 @@ export function useOptionListDraft(definition: OptionListDefinition, { onError, 
     );
   }
 
-  const candidates: ReplacementCandidate[] = saved
-    .filter((row) => row.id !== deleting?.option.id)
-    .map((row) => ({ id: row.id, name: row.name, hex: hexOf(row.color) }));
+  const candidates: ReplacementCandidate[] = saved.filter((row) => row.id !== deleting?.option.id).map((row) => ({ id: row.id, name: row.name, hex: hexOf(row.color) }));
 
   return {
     definition,

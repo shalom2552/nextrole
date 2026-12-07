@@ -91,7 +91,13 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
   const rankOf = (table: PgTable) => ranks.get(nameOf(table)) ?? 0;
   const parentsFirst = fileTables.toSorted((a, b) => rankOf(a) - rankOf(b));
   const childrenFirst = parentsFirst.toReversed();
-  const recordData = new Set([...withCascades(entities.map(({ table }) => table), fileTables), mentions]);
+  const recordData = new Set([
+    ...withCascades(
+      entities.map(({ table }) => table),
+      fileTables,
+    ),
+    mentions,
+  ]);
   const inLockOrder = parentsFirst.toSorted((a, b) => lockRank(nameOf(a), true) - lockRank(nameOf(b), true));
   const lockAll = sql`LOCK TABLE ${sql.join(
     inLockOrder.map((table) => sql.identifier(nameOf(table))),
@@ -148,9 +154,7 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
   return {
     async summary() {
       const counted = entities.map(({ type, table }) => sql`(SELECT count(*)::int FROM ${table}) AS ${sql.identifier(type.slug)}`);
-      const { rows } = await db.execute<Record<string, number>>(
-        sql`SELECT ${sql.join(counted, sql`, `)}, pg_database_size(current_database())::float8 AS ${sql.identifier("databaseBytes")}`,
-      );
+      const { rows } = await db.execute<Record<string, number>>(sql`SELECT ${sql.join(counted, sql`, `)}, pg_database_size(current_database())::float8 AS ${sql.identifier("databaseBytes")}`);
       const [row = {}] = rows;
       return {
         counts: entities.map(({ type }) => ({ type: type.slug, count: row[type.slug] ?? 0 })) as DataSummary["counts"],
@@ -164,9 +168,7 @@ export function createDataStore(db: JournalDb, { tables, entities, stores, links
         await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`);
         const read: Record<string, ExportRow[]> = {};
         for (const name of [...byName.keys()].toSorted()) {
-          const { rows } = await tx.execute<{ rows: ExportRow[] }>(
-            sql`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.id), '[]'::jsonb) AS rows FROM ${sql.identifier(name)} AS t`,
-          );
+          const { rows } = await tx.execute<{ rows: ExportRow[] }>(sql`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.id), '[]'::jsonb) AS rows FROM ${sql.identifier(name)} AS t`);
           read[name] = rows[0]?.rows ?? [];
         }
         return { app: exportApp, format: exportFormat, exportedAt: now().toISOString(), records: await readableRecords(tx, stores, links), tables: read };

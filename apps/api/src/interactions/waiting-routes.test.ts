@@ -1,15 +1,4 @@
-import {
-  countByStage,
-  type EntityRecord,
-  type NotificationList,
-  type Option,
-  type StageCounts,
-  showMax,
-  stageOf,
-  type WaitingCut,
-  type WaitingRows,
-  type WaitingState,
-} from "@nextrole/shared";
+import { countByStage, type EntityRecord, type NotificationList, type Option, type StageCounts, showMax, stageOf, type WaitingCut, type WaitingRows, type WaitingState } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, interactions, notificationStates, organizations, settings } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -210,9 +199,24 @@ test("a Quiet thread counts from its last touch: a Stage move has no second line
 });
 
 test("each list comes oldest first, ties by name: most overdue Follow-Up, oldest reply, longest quiet", async () => {
-  for (const [name, day] of [["Cleo", 21], ["Bea", 20], ["Abe", 21]] as const) await contact(`${name} Due`, followUp(iso(day)));
-  for (const [name, day] of [["Cleo", 21], ["Bea", 19], ["Abe", 21]] as const) await log("incoming", iso(day), { contacts: [await contact(`${name} Owed`)] });
-  for (const [name, day] of [["Cleo", 5], ["Bea", 3], ["Abe", 5]] as const) await log("outgoing", iso(day), { contacts: [await contact(`${name} Quiet`)] });
+  for (const [name, day] of [
+    ["Cleo", 21],
+    ["Bea", 20],
+    ["Abe", 21],
+  ] as const)
+    await contact(`${name} Due`, followUp(iso(day)));
+  for (const [name, day] of [
+    ["Cleo", 21],
+    ["Bea", 19],
+    ["Abe", 21],
+  ] as const)
+    await log("incoming", iso(day), { contacts: [await contact(`${name} Owed`)] });
+  for (const [name, day] of [
+    ["Cleo", 5],
+    ["Bea", 3],
+    ["Abe", 5],
+  ] as const)
+    await log("outgoing", iso(day), { contacts: [await contact(`${name} Quiet`)] });
 
   const names = (cut: WaitingCut) => cut.rows.map((row) => row.name);
   const { states } = await waiting();
@@ -231,7 +235,12 @@ test("each list holds at most the largest Show choice, the oldest ones, with the
 
   const { quiet } = (await waiting()).states;
   expect(quiet.total).toBe(showMax + 2);
-  expect(quiet.rows.map((row) => row.record.id)).toEqual(quinns.toSorted((a, b) => a.at.localeCompare(b.at)).slice(0, showMax).map((quinn) => quinn.id));
+  expect(quiet.rows.map((row) => row.record.id)).toEqual(
+    quinns
+      .toSorted((a, b) => a.at.localeCompare(b.at))
+      .slice(0, showMax)
+      .map((quinn) => quinn.id),
+  );
 });
 
 test("next is when the answer changes, as the bell's", async () => {
@@ -267,8 +276,8 @@ test("takes the same statements for a handful of records as for two hundred", as
   const add = async (n: number) => {
     const mia = await contact(`Mia ${n}`, n % 2 ? followUp(iso(22)) : {});
     const halcyon = await application(`Halcyon ${n}`);
-    await moveTo(halcyon.id, "Applied", iso(n % 20 + 1));
-    if (n % 3 === 0) await log(n % 2 ? "incoming" : "outgoing", iso(n % 20 + 1, 14), { contacts: [mia], applications: [halcyon.id] });
+    await moveTo(halcyon.id, "Applied", iso((n % 20) + 1));
+    if (n % 3 === 0) await log(n % 2 ? "incoming" : "outgoing", iso((n % 20) + 1, 14), { contacts: [mia], applications: [halcyon.id] });
   };
   const read = () => request("GET", "/api/waiting");
   const halcyon = await application("Halcyon");

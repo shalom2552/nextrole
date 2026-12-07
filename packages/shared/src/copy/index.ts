@@ -13,5 +13,24 @@ import { terms } from "./terms.js";
 
 export const copy = { terms, common, app, lists, records, fields, optionLists, server, changes, starter, dashboard, calendar } as const;
 
-export { article, capitalized, count, formatClock, formatClockRange, formatClockRangeParts, formatDay, formatDayDate, formatDayRange, formatDays, formatLongDay, formatHour, formatLocal, formatTime, formatWeekdayOf, list, plural, quote } from "./format.js";
+export {
+  article,
+  capitalized,
+  count,
+  formatClock,
+  formatClockRange,
+  formatClockRangeParts,
+  formatDay,
+  formatDayDate,
+  formatDayRange,
+  formatDays,
+  formatLongDay,
+  formatHour,
+  formatLocal,
+  formatTime,
+  formatWeekdayOf,
+  list,
+  plural,
+  quote,
+} from "./format.js";
 export type { Forms, Noun, Term } from "./terms.js";

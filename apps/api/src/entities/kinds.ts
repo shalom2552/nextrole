@@ -13,18 +13,7 @@ import {
   salaryPeriods,
 } from "@nextrole/shared";
 import { ilike, type SQL, sql } from "drizzle-orm";
-import {
-  boolean,
-  check,
-  date,
-  doublePrecision,
-  type PgColumn,
-  type PgColumnBuilderBase,
-  smallint,
-  text,
-  timestamp,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { boolean, check, date, doublePrecision, type PgColumn, type PgColumnBuilderBase, smallint, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { oneOf, snakeCase } from "../db/columns.js";
 import { builtInOptions, type ListsContext } from "../option-lists/parts.js";
 import { richTextColumns, richTextTextKey, richTextValues } from "../rich-text/columns.js";
@@ -210,9 +199,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     checks: (field, tableName, columns) => {
       const keys = followUpKeys(field);
       const [at, timed, note] = [columns[keys.at], columns[keys.timed], columns[keys.note]] as PgColumn[];
-      return [
-        check(`${tableName}_${snakeCase(field.key)}_date`, sql`CASE WHEN ${at} IS NULL THEN ${timed} IS NULL AND ${note} IS NULL ELSE ${timed} IS NOT NULL END`),
-      ];
+      return [check(`${tableName}_${snakeCase(field.key)}_date`, sql`CASE WHEN ${at} IS NULL THEN ${timed} IS NULL AND ${note} IS NULL ELSE ${timed} IS NOT NULL END`)];
     },
   },
   reminder: {
@@ -220,7 +207,10 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
     columns: (field) => ({
       ...dayTimeColumns(field),
       [reminderKeys(field).repeat]: text(`${snakeCase(field.key)}_repeat`),
-      [reminderKeys(field).days]: smallint(`${snakeCase(field.key)}_days`).array().notNull().default(sql`'{}'`),
+      [reminderKeys(field).days]: smallint(`${snakeCase(field.key)}_days`)
+        .array()
+        .notNull()
+        .default(sql`'{}'`),
       [reminderKeys(field).anchor]: smallint(`${snakeCase(field.key)}_anchor`),
     }),
     write: (field, value) => {
@@ -239,8 +229,15 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
       const [at, timed, repeat, days, anchor] = [keys.at, keys.timed, keys.repeat, keys.days, keys.anchor].map((key) => columns[key]) as [PgColumn, PgColumn, PgColumn, PgColumn, PgColumn];
       const name = `${tableName}_${snakeCase(field.key)}`;
       return [
-        check(`${name}_date`, sql`CASE WHEN ${at} IS NULL THEN ${timed} IS NULL AND ${repeat} IS NULL AND ${anchor} IS NULL AND cardinality(${days}) = 0 ELSE ${timed} IS NOT NULL AND ${repeat} IS NOT NULL END`),
-        oneOf(tableName, repeat, repeats.values.map((entry) => entry.value)),
+        check(
+          `${name}_date`,
+          sql`CASE WHEN ${at} IS NULL THEN ${timed} IS NULL AND ${repeat} IS NULL AND ${anchor} IS NULL AND cardinality(${days}) = 0 ELSE ${timed} IS NOT NULL AND ${repeat} IS NOT NULL END`,
+        ),
+        oneOf(
+          tableName,
+          repeat,
+          repeats.values.map((entry) => entry.value),
+        ),
         check(`${name}_days_known`, sql`${days} <@ '{0,1,2,3,4,5,6}'::smallint[] AND (${repeat} = 'weekly' OR cardinality(${days}) = 0)`),
         check(`${name}_anchor_known`, sql`${anchor} IS NULL OR (${repeat} = 'monthly' AND ${anchor} BETWEEN 1 AND 31)`),
       ];

@@ -25,7 +25,11 @@ export function FilterButton({ touch, disabled, ...controls }: FilterButtonProps
   const [open, setOpen] = useState(false);
   const count = controls.state.filters.length;
   const name = count === 0 ? title : copy.lists.filter.active(title, count);
-  const badge = count > 0 && <span className="pointer-events-none absolute top-0 right-0 min-w-dot translate-x-1/2 -translate-y-1/2 rounded-chip bg-primary px-hairline text-center text-chip leading-(--spacing-dot) text-primary-foreground tabular-nums">{count}</span>;
+  const badge = count > 0 && (
+    <span className="pointer-events-none absolute top-0 right-0 min-w-dot translate-x-1/2 -translate-y-1/2 rounded-chip bg-primary px-hairline text-center text-chip leading-(--spacing-dot) text-primary-foreground tabular-nums">
+      {count}
+    </span>
+  );
   const trigger = touch ? (
     <IconButton label={name} tooltip={title} icon={FunnelIcon} variant="outline" size="icon" disabled={disabled} className="relative" badge={badge} />
   ) : (

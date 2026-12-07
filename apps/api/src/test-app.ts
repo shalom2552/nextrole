@@ -36,13 +36,18 @@ export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestAp
     await installJournal(database.db, fixtureTables);
   }
 
-  const app = buildApp(database, {}, {
-    tables: [...appParts.tables, ...fixtureTables],
-    optionLists: [...appParts.optionLists, ...(fixtures.optionLists ?? [])],
-    entities: appParts.entities,
-    links: [...appParts.links, ...(fixtures.links ?? [])],
-    optionLinks: [...appParts.optionLinks, ...(fixtures.optionLinks ?? [])],
-  }, fixtures.now);
+  const app = buildApp(
+    database,
+    {},
+    {
+      tables: [...appParts.tables, ...fixtureTables],
+      optionLists: [...appParts.optionLists, ...(fixtures.optionLists ?? [])],
+      entities: appParts.entities,
+      links: [...appParts.links, ...(fixtures.links ?? [])],
+      optionLinks: [...appParts.optionLinks, ...(fixtures.optionLinks ?? [])],
+    },
+    fixtures.now,
+  );
 
   return {
     app,
@@ -54,20 +59,13 @@ export async function createTestApp(fixtures: TestFixtures = {}): Promise<TestAp
   };
 }
 
-export async function whileHeld<T>(
-  db: JournalDb,
-  hold: (tx: JournalTx) => Promise<unknown>,
-  racing: () => Promise<T>,
-  then?: (tx: JournalTx) => Promise<unknown>,
-): Promise<T> {
+export async function whileHeld<T>(db: JournalDb, hold: (tx: JournalTx) => Promise<unknown>, racing: () => Promise<T>, then?: (tx: JournalTx) => Promise<unknown>): Promise<T> {
   let pending: Promise<T> | undefined;
   await withoutJournal(db, async (tx) => {
     await hold(tx);
     pending = racing();
     for (let tries = 0; ; tries++) {
-      const result = await db.execute(
-        sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-      );
+      const result = await db.execute(sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`);
       if ((result.rows[0] as { waiting: number }).waiting > 0) break;
       if (tries > 200) throw new Error("the racing request never waited on the lock");
       await new Promise((resolve) => setTimeout(resolve, 10));

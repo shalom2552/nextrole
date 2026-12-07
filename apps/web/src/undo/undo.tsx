@@ -111,8 +111,7 @@ export async function refetchEverything(queryClient: QueryClient) {
 
 const moving = new WeakMap<QueryClient, number>();
 
-const resetFailedSince = (queryClient: QueryClient, since: number) =>
-  queryClient.resetQueries({ predicate: ({ state }) => state.status === "error" && state.errorUpdatedAt >= since });
+const resetFailedSince = (queryClient: QueryClient, since: number) => queryClient.resetQueries({ predicate: ({ state }) => state.status === "error" && state.errorUpdatedAt >= since });
 
 async function refetchAfterWrite(queryClient: QueryClient, refetch: Refetch, overMove: boolean) {
   const refetchedAt = Date.now();
@@ -125,8 +124,7 @@ type Move = UndoTarget | { kind: "redo" };
 function useUndo() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (target: Move & { refocus?: Element | null }) =>
-      apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
+    mutationFn: (target: Move & { refocus?: Element | null }) => apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
     onSuccess: async (moved, { refocus }) => {
       if ("nothing" in moved) {
         showToast(moved.nothing, { plain: true });
@@ -272,10 +270,7 @@ export function useUndoableMutation<Data, Variables>({
       await onSuccess?.(data);
       void refetchAfterWrite(queryClient, keys, overMove);
     },
-    onError:
-      errorToast === undefined
-        ? undefined
-        : (error, variables) => showErrorToast(error, typeof errorToast === "function" ? errorToast(variables) : errorToast),
+    onError: errorToast === undefined ? undefined : (error, variables) => showErrorToast(error, typeof errorToast === "function" ? errorToast(variables) : errorToast),
   });
 
   const running = useRef(new Map<string, Promise<Written<Data>>>());
@@ -345,8 +340,7 @@ export function UndoProvider({ children }: { children: ReactNode }) {
         toastOptions={{
           unstyled: true,
           classNames: {
-            toast:
-              "pointer-events-auto flex items-center gap-icon-label rounded-menu bg-popover px-toast-x py-toast-y font-sans text-toast text-popover-foreground shadow-lg",
+            toast: "pointer-events-auto flex items-center gap-icon-label rounded-menu bg-popover px-toast-x py-toast-y font-sans text-toast text-popover-foreground shadow-lg",
             icon: "flex shrink-0",
             content: "min-w-0",
             title: "line-clamp-2",

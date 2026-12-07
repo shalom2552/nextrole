@@ -21,9 +21,7 @@ export const filterFor = (state: ListState, field: string) => state.filters.find
 
 export function putFilter(filter: ListFilter): FilterChange {
   return ({ filters }) => ({
-    filters: filters.some((other) => other.field === filter.field)
-      ? filters.map((other) => (other.field === filter.field ? filter : other))
-      : [...filters, filter],
+    filters: filters.some((other) => other.field === filter.field) ? filters.map((other) => (other.field === filter.field ? filter : other)) : [...filters, filter],
   });
 }
 

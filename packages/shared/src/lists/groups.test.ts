@@ -77,12 +77,7 @@ test("groups follow list order, every option is kept even when empty, and No com
 
 test("an option's group carries the option's color and its list; the No group and checkbox groups carry none", () => {
   const colors = (patch: Partial<ListState>) => applyListState(records, state(patch), fields, context, today).groups.map((group) => group.color);
-  expect(colors({ group: "kind" })).toEqual([
-    { list: "organization-kinds", color: "gray" },
-    { list: "organization-kinds", color: "gray" },
-    { list: "organization-kinds", color: "gray" },
-    undefined,
-  ]);
+  expect(colors({ group: "kind" })).toEqual([{ list: "organization-kinds", color: "gray" }, { list: "organization-kinds", color: "gray" }, { list: "organization-kinds", color: "gray" }, undefined]);
   expect(colors({ group: "remote" })).toEqual([undefined, undefined]);
   expect(colors({})).toEqual([undefined]);
 });
@@ -94,12 +89,7 @@ test("a record holding an option since deleted sits in the No group", () => {
 test("rows inside each group follow the sort, and the group order ignores it", () => {
   const sorted = grouped(records, { group: "kind", sort: { field: "kind", direction: "desc" } });
   expect(sorted.map((group) => group.key)).toEqual([employer, agency, staffing, null]);
-  expect(grouped(records, { group: "kind", sort: { field: "name", direction: "desc" } }).map((group) => group.names)).toEqual([
-    ["Acme"],
-    ["Initech", "Globex"],
-    [],
-    ["Umbrella", "Hooli"],
-  ]);
+  expect(grouped(records, { group: "kind", sort: { field: "name", direction: "desc" } }).map((group) => group.names)).toEqual([["Acme"], ["Initech", "Globex"], [], ["Umbrella", "Hooli"]]);
 });
 
 test("groups hold only matched records, keep their empty groups, and records run group by group", () => {
@@ -253,13 +243,14 @@ describe("a date", () => {
   });
 
   test.each([
-    ["America/New_York", [
-      { key: "2026-01", label: "January 2026", names: ["Late"] },
-      { key: "2025-12", label: "December 2025", names: ["Early", "Edge"] },
-    ]],
-    ["Asia/Tokyo", [
-      { key: "2026-01", label: "January 2026", names: ["Early", "Edge", "Late"] },
-    ]],
+    [
+      "America/New_York",
+      [
+        { key: "2026-01", label: "January 2026", names: ["Late"] },
+        { key: "2025-12", label: "December 2025", names: ["Early", "Edge"] },
+      ],
+    ],
+    ["Asia/Tokyo", [{ key: "2026-01", label: "January 2026", names: ["Early", "Edge", "Late"] }]],
   ])("groups a date and time by its month in the local zone (%s)", (zone, months) => {
     vi.stubEnv("TZ", zone);
     const rows = [
@@ -276,11 +267,7 @@ describe("a date", () => {
     ["Asia/Tokyo", ["2026-01", "2026-01", "2026-01"]],
   ])("groups a date and time by its month in the list's time zone (%s), not the zone the code runs in", (timeZone, months) => {
     vi.stubEnv("TZ", "UTC");
-    const rows = [
-      record("Early", { met: "2025-12-31T20:00:00.000Z" }),
-      record("Edge", { met: "2026-01-01T03:00:00.000Z" }),
-      record("Late", { met: "2026-01-01T12:00:00.000Z" }),
-    ];
+    const rows = [record("Early", { met: "2025-12-31T20:00:00.000Z" }), record("Edge", { met: "2026-01-01T03:00:00.000Z" }), record("Late", { met: "2026-01-01T12:00:00.000Z" })];
     const groups = applyListState(rows, { ...state({}), group: "met" }, dated, { ...context, timeZone }, today).groups;
     const monthOf = (name: string) => groups.find((group) => group.rows.some((row) => row.values.name === name))?.key;
     expect(["Late", "Edge", "Early"].map(monthOf)).toEqual(months);
@@ -289,19 +276,13 @@ describe("a date", () => {
   test("groups the computed Applied and Last Contact by month; Applied's no-date group reads as on the record", () => {
     vi.stubEnv("TZ", "UTC");
     const applications = listFieldsOf(resolveEntityType(applicationType, []));
-    const rows = [
-      record("x", { role: "Designer", applied: "2026-11-02T09:00:00.000Z", lastContact: "2026-10-30T09:00:00.000Z" }),
-      record("x", { role: "Engineer", applied: null, lastContact: null }),
-    ];
+    const rows = [record("x", { role: "Designer", applied: "2026-11-02T09:00:00.000Z", lastContact: "2026-10-30T09:00:00.000Z" }), record("x", { role: "Engineer", applied: null, lastContact: null })];
     const base = defaultListState(applicationType);
     expect(byMonth(rows, { group: "applied" }, applications, base)).toEqual([
       { key: "2026-11", label: "November 2026", names: ["Designer"] },
       { key: null, label: copy.records.applied.none, names: ["Engineer"] },
     ]);
-    expect(byMonth(rows, { group: "lastContact" }, applications, base).map((group) => group.label)).toEqual([
-      "October 2026",
-      copy.lists.state.noValue(copy.terms.lastContact.title),
-    ]);
+    expect(byMonth(rows, { group: "lastContact" }, applications, base).map((group) => group.label)).toEqual(["October 2026", copy.lists.state.noValue(copy.terms.lastContact.title)]);
     const contacts = listFieldsOf(resolveEntityType(contactType, []));
     expect(contacts.find((field) => field.key === "lastContact")?.grouping).not.toBeNull();
   });
@@ -364,11 +345,7 @@ describe("a relation", () => {
   });
 
   test("bands run Z to A when the list is sorted by that relation, descending", () => {
-    expect(byRelation({ group: "contact", sort: { field: "contact", direction: "desc" } }).map((group) => group.label)).toEqual([
-      "eli Brandt",
-      "Dana Cole",
-      copy.lists.state.noValue("contact"),
-    ]);
+    expect(byRelation({ group: "contact", sort: { field: "contact", direction: "desc" } }).map((group) => group.label)).toEqual(["eli Brandt", "Dana Cole", copy.lists.state.noValue("contact")]);
     expect(byRelation({ group: "contact", sort: { field: "name", direction: "desc" } }).map((group) => group.key)).toEqual([dana, eli, null]);
   });
 

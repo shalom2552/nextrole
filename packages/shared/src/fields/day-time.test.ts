@@ -25,7 +25,11 @@ describe.each(["America/Los_Angeles", "Pacific/Auckland"])("a day-only date read
   });
 
   test("sits on its own day on the Calendar", () => {
-    const items = datedItemsOf(datedFieldsOf(resolveEntityType(applicationType, [])), { id: "a", values: { followUp: { ...saved, note: null } } }, { from: "2026-12-07", to: "2026-12-09", timeZone: zone });
+    const items = datedItemsOf(
+      datedFieldsOf(resolveEntityType(applicationType, [])),
+      { id: "a", values: { followUp: { ...saved, note: null } } },
+      { from: "2026-12-07", to: "2026-12-09", timeZone: zone },
+    );
     expect(items.map((item) => [item.day, item.at])).toEqual([["2026-12-08", null]]);
   });
 

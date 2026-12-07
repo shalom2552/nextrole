@@ -65,8 +65,7 @@ export function NotesPage() {
   const newNote = { to: newPath(noteType), search: segment === "reminders" ? { reminder: today } : undefined };
   const create = data?.records.length === 0 ? undefined : { label: newLabel(noteType), ...newNote };
 
-  const choose = (next: NoteSegment) =>
-    void navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, [segmentParam]: next === "all" ? undefined : next }), replace: true });
+  const choose = (next: NoteSegment) => void navigate({ to: ".", search: (previous: Record<string, unknown>) => ({ ...previous, [segmentParam]: next === "all" ? undefined : next }), replace: true });
 
   const clearSearch = () => {
     list.change({ search: "" });

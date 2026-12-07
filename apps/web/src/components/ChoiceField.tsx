@@ -196,8 +196,7 @@ function ChoiceMenu<V extends string>({ label, value, choices, footer, search, c
           >
             {choice.detail && (
               <>
-                <span className="shrink-0">{choice.label}</span>{" "}
-                <span className="min-w-0 truncate text-muted-foreground">{choice.detail}</span>
+                <span className="shrink-0">{choice.label}</span> <span className="min-w-0 truncate text-muted-foreground">{choice.detail}</span>
               </>
             )}
           </PickerChoiceItem>

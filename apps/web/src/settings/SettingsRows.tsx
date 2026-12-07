@@ -1,10 +1,4 @@
-import {
-  parseSettingsPatch,
-  type SettingDefinition,
-  type SettingDefinitions,
-  type SettingsOf,
-  type SettingsPatchOf,
-} from "@nextrole/shared";
+import { parseSettingsPatch, type SettingDefinition, type SettingDefinitions, type SettingsOf, type SettingsPatchOf } from "@nextrole/shared";
 import type { ReactElement } from "react";
 import { inputName } from "../components/native-input";
 import { fieldSaver, SettingField } from "../components/SettingField";

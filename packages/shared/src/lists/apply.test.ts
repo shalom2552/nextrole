@@ -39,8 +39,7 @@ function record(name: string, values: Record<string, unknown> = {}): EntityRecor
 }
 
 const state = (patch: Partial<ListState>): ListState => ({ ...defaultListState(type), ...patch });
-const names = (records: readonly EntityRecord[], patch: Partial<ListState>) =>
-  applyListState(records, state(patch), fields, context, today).records.map((found) => found.values.name);
+const names = (records: readonly EntityRecord[], patch: Partial<ListState>) => applyListState(records, state(patch), fields, context, today).records.map((found) => found.values.name);
 
 const paragraph = (...content: unknown[]) => ({ type: "paragraph", content });
 const doc = (...content: unknown[]) => ({ type: "doc", content });
@@ -109,10 +108,8 @@ function sortsWithEmptiesLast(field: string, values: [low: unknown, high: unknow
 
 test("a number sort puts empties last both ways", () => sortsWithEmptiesLast("score", [-3, 20]));
 test("a date sort puts empties last both ways", () => sortsWithEmptiesLast("founded", ["2024-02-01", "2024-10-01"]));
-test("a date-and-time sort puts empties last both ways", () =>
-  sortsWithEmptiesLast("met", ["2024-02-01T09:00:00.000Z", "2024-02-01T17:30:00.000Z"]));
-test("an option sort follows list position, empties last both ways", () =>
-  sortsWithEmptiesLast("kind", ["k-employer", "k-agency"]));
+test("a date-and-time sort puts empties last both ways", () => sortsWithEmptiesLast("met", ["2024-02-01T09:00:00.000Z", "2024-02-01T17:30:00.000Z"]));
+test("an option sort follows list position, empties last both ways", () => sortsWithEmptiesLast("kind", ["k-employer", "k-agency"]));
 
 test("an option missing from its list sorts as empty", () => {
   const records = [record("Gone", { kind: "k-deleted" }), record("Kept", { kind: "k-agency" })];
@@ -187,7 +184,11 @@ test("resolve keeps a board's hidden columns and card fields as they were when a
 });
 
 test("resolve puts hidden columns in board order and columns and card fields in field order, so a reorder is no change", () => {
-  const resolved = resolveListState(state({ viewType: "kanban", group: "kind", hiddenColumns: ["~none", "k-agency"], columns: ["location", "kind"], cardFields: ["location", "kind"] }), fields, context);
+  const resolved = resolveListState(
+    state({ viewType: "kanban", group: "kind", hiddenColumns: ["~none", "k-agency"], columns: ["location", "kind"], cardFields: ["location", "kind"] }),
+    fields,
+    context,
+  );
   expect(resolved.hiddenColumns).toEqual(["k-agency", "~none"]);
   expect(resolved.columns).toEqual(["kind", "location"]);
   expect(resolved.cardFields).toEqual(["kind", "location"]);
@@ -272,11 +273,7 @@ test("a salary sorts by its yearly value, empties last both ways", () => {
 });
 
 test("a salary filter compares the yearly value", () => {
-  const records = [
-    record("Monthly 10k", { salary: { amount: 10000, period: "month" } }),
-    record("Yearly 100k", { salary: { amount: 100000, period: "year" } }),
-    record("Empty"),
-  ];
+  const records = [record("Monthly 10k", { salary: { amount: 10000, period: "month" } }), record("Yearly 100k", { salary: { amount: 100000, period: "year" } }), record("Empty")];
   const over = (value: number) => jobNames(records, { filters: [{ field: "salary", type: "number", op: "gt", value }] });
   expect(over(110000)).toEqual(["Monthly 10k"]);
   expect(over(50000)).toEqual(["Monthly 10k", "Yearly 100k"]);
@@ -294,8 +291,7 @@ test("Applications sort by Applied with empties last, and filter it to the past 
   const applicationFields = listFieldsOf(resolveEntityType(applicationType, []));
   const application = (role: string, applied: string | null) => record(role, { role, applied });
   const records = [application("Old", "2024-01-10T12:00:00.000Z"), application("Never", null), application("Recent", "2024-01-30T12:00:00.000Z"), application("Today", "2024-02-01T12:00:00.000Z")];
-  const shown = (patch: Partial<ListState>) =>
-    applyListState(records, { ...defaultListState(applicationType), ...patch }, applicationFields, context, today).records.map((found) => found.values.role);
+  const shown = (patch: Partial<ListState>) => applyListState(records, { ...defaultListState(applicationType), ...patch }, applicationFields, context, today).records.map((found) => found.values.role);
 
   expect(shown({ sort: { field: "applied", direction: "desc" } })).toEqual(["Today", "Recent", "Old", "Never"]);
   expect(shown({ sort: { field: "applied", direction: "asc" } })).toEqual(["Old", "Recent", "Today", "Never"]);

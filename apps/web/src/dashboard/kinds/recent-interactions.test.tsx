@@ -170,7 +170,11 @@ test("with nothing logged, or only planned ones, it says how Interactions get he
   expect(within(box).getByText(words.empty.description)).toBeDefined();
   const add = within(box).getByRole("link", { name: newLabel(interactionType) });
   expect(within(bodyOf(box)).getAllByRole("link")).toEqual([add]);
-  expect(within(box).getByRole("link", { name: words.open(words.title) }).getAttribute("href")).toBe(listPath(interactionType));
+  expect(
+    within(box)
+      .getByRole("link", { name: words.open(words.title) })
+      .getAttribute("href"),
+  ).toBe(listPath(interactionType));
   expect(add.getAttribute("href")).toBe(newPath(interactionType));
 });
 

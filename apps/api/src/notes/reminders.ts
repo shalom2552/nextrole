@@ -1,4 +1,17 @@
-import { dayMs, type EntitySlug, noteType, type OpenReminder, type Reminder, readReminder, type RemindersCut, type ReminderState, type Repeat, reminderOrder, remindersPath, showMax } from "@nextrole/shared";
+import {
+  dayMs,
+  type EntitySlug,
+  noteType,
+  type OpenReminder,
+  type Reminder,
+  readReminder,
+  type RemindersCut,
+  type ReminderState,
+  type Repeat,
+  reminderOrder,
+  remindersPath,
+  showMax,
+} from "@nextrole/shared";
 import { and, eq, isNotNull, ne, or, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";

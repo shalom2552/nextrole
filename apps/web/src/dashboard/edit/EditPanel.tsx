@@ -90,9 +90,21 @@ function PanelBody({ dashboard, fit, layout, entry, onLayout, onAdd }: PanelProp
       {layout && (
         <Group title={words.layout.title}>
           <PictureChoice label={words.layout.sides.label} drawing="sides" options={choices(sideChoices, words.layout.sides)} value={dashboard.sides} onChange={(sides) => onLayout({ sides })} />
-          <PictureChoice label={words.layout.columns.label} drawing="columns" options={choices(columnChoices, words.layout.columns)} value={dashboard.columns} onChange={(columns) => onLayout({ columns })} />
+          <PictureChoice
+            label={words.layout.columns.label}
+            drawing="columns"
+            options={choices(columnChoices, words.layout.columns)}
+            value={dashboard.columns}
+            onChange={(columns) => onLayout({ columns })}
+          />
           {dashboard.columns > 1 && (
-            <PictureChoice label={words.layout.heights.label} drawing="heights" options={choices(heightChoices, words.layout.heights)} value={dashboard.heights} onChange={(heights) => onLayout({ heights })} />
+            <PictureChoice
+              label={words.layout.heights.label}
+              drawing="heights"
+              options={choices(heightChoices, words.layout.heights)}
+              value={dashboard.heights}
+              onChange={(heights) => onLayout({ heights })}
+            />
           )}
           <NarrowHint dashboard={dashboard} fit={fit} />
         </Group>
@@ -103,7 +115,13 @@ function PanelBody({ dashboard, fit, layout, entry, onLayout, onAdd }: PanelProp
           <PictureChoice label={words.band.look.label} drawing="look" options={choices(bandLookChoices, words.band.look)} value={band.look} onChange={(look) => onLayout({ band: { look } })} />
         )}
         {band.show === "buttons" && (
-          <PictureChoice label={words.band.buttons.label} drawing="buttons" options={choices(bandButtonChoices, words.band.buttons)} value={band.buttons} onChange={(buttons) => onLayout({ band: { buttons } })} />
+          <PictureChoice
+            label={words.band.buttons.label}
+            drawing="buttons"
+            options={choices(bandButtonChoices, words.band.buttons)}
+            value={band.buttons}
+            onChange={(buttons) => onLayout({ band: { buttons } })}
+          />
         )}
       </Group>
     </div>

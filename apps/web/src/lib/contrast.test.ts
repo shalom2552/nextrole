@@ -138,7 +138,11 @@ const inkLimit = {
 
 const ringOf = {
   light: (ink: number) => {
-    const [step, floor] = (formula(":root", "ring").match(/max\(calc\(l \+ \(1 - l\) \* ([\d.]+)\), ([\d.]+)\)/)?.slice(1) ?? []).map(Number) as [number, number];
+    const [step, floor] = (
+      formula(":root", "ring")
+        .match(/max\(calc\(l \+ \(1 - l\) \* ([\d.]+)\), ([\d.]+)\)/)
+        ?.slice(1) ?? []
+    ).map(Number) as [number, number];
     return Math.max(ink + (1 - ink) * step, floor);
   },
   dark: (ink: number) => ink * Number(formula(".dark", "ring").match(/calc\(l \* ([\d.]+)\)/)?.[1]),

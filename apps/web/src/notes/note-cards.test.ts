@@ -38,20 +38,15 @@ test("only an overdue Reminder takes the overdue tone; ahead and done keep their
   expect(whenLine(values({ at: at(26, 18), timed: true }), today, now)).toEqual({ tone: "overdue", text: due.overdue(3) });
   expect(whenLine(values({ at: at(30), timed: false }), today, now)?.tone).toBe("ahead");
   expect(whenLine(values({ at: at(26), timed: false }, { state: "done" }), today, now)).toEqual({ tone: "done", text: copy.records.notes.doneMark });
-  expect(whenLine(values({ at: at(29), timed: false }, { repeat: "weekly" }), today, now)?.text).toBe(
-    [due.dueToday, copy.records.notes.repeats("weekly")].join(copy.common.separator),
-  );
+  expect(whenLine(values({ at: at(29), timed: false }, { repeat: "weekly" }), today, now)?.text).toBe([due.dueToday, copy.records.notes.repeats("weekly")].join(copy.common.separator));
   expect(whenLine(values(null), today, now)).toBeNull();
 });
 
 test("a weekly Reminder on chosen days names them, through the shared repeat words", () => {
-  expect(whenLine(values({ at: at(29), timed: false }, { repeat: "weekly", days: [0, 3] }), today, now)?.text).toBe(
-    [due.dueToday, repeatWords("weekly", [0, 3])].join(copy.common.separator),
-  );
+  expect(whenLine(values({ at: at(29), timed: false }, { repeat: "weekly", days: [0, 3] }), today, now)?.text).toBe([due.dueToday, repeatWords("weekly", [0, 3])].join(copy.common.separator));
 });
 
-const note = (n: number, reminder: { at: string; timed: boolean } | null, more: Record<string, unknown> = {}): EntityRecord =>
-  testRecord(n, { ...values(reminder, more), title: `Note ${n}` });
+const note = (n: number, reminder: { at: string; timed: boolean } | null, more: Record<string, unknown> = {}): EntityRecord => testRecord(n, { ...values(reminder, more), title: `Note ${n}` });
 
 const plain = note(1, null);
 const done = note(2, { at: at(20), timed: false }, { state: "done" });

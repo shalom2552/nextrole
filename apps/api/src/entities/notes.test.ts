@@ -41,7 +41,15 @@ const undo = async () => expect((await request("POST", "/api/changes/undo-latest
 
 const mentioning = (id: string, label: string) => ({
   type: "doc",
-  content: [{ type: "paragraph", content: [{ type: "text", text: "Ask " }, { type: "mention", attrs: { type: "contacts", id, label } }] }],
+  content: [
+    {
+      type: "paragraph",
+      content: [
+        { type: "text", text: "Ask " },
+        { type: "mention", attrs: { type: "contacts", id, label } },
+      ],
+    },
+  ],
 });
 
 const once = (at: string, timed = false) => ({ at, timed, repeat: "never", days: [], anchor: null });
@@ -81,7 +89,8 @@ test("a bad repeat, day or day of the month is refused", async () => {
 });
 
 test("the table holds a Reminder whole: no time, repeat, days or day of the month without a date, and days only on Weekly", async () => {
-  const insert = (columns: string, values: string) => withoutJournal(testApp.database.db, (tx) => tx.execute(sql.raw(`INSERT INTO notes (title, state, ${columns}) VALUES ('Bad', 'open', ${values})`)));
+  const insert = (columns: string, values: string) =>
+    withoutJournal(testApp.database.db, (tx) => tx.execute(sql.raw(`INSERT INTO notes (title, state, ${columns}) VALUES ('Bad', 'open', ${values})`)));
   await expect(insert("reminder_timed", "true")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_date" } });
   await expect(insert("reminder_repeat", "'daily'")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_date" } });
   await expect(insert("reminder_at, reminder_timed, reminder_repeat", "now(), false, 'yearly'")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_repeat_known" } });

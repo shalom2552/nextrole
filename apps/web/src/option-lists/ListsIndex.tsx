@@ -65,9 +65,7 @@ export function ListsIndex() {
 
   return (
     <PageSection id="lists" title={text.title} description={text.description}>
-      <RowGroup
-        control={<SearchField value={query} onChange={setQuery} />}
-      >
+      <RowGroup control={<SearchField value={query} onChange={setQuery} />}>
         {failures[0] ? (
           <LoadError
             title={text.loadError}
@@ -80,11 +78,7 @@ export function ListsIndex() {
           lists.some((list) => list.isPending) || userLists.data === undefined ? (
             <LoadingBlock size="list" />
           ) : (
-            <EmptyState
-              icon={ListIcon}
-              title={needle ? text.noMatchesTitle : text.emptyTitle}
-              description={needle ? text.noMatchesDescription(query.trim()) : text.emptyDescription}
-            >
+            <EmptyState icon={ListIcon} title={needle ? text.noMatchesTitle : text.emptyTitle} description={needle ? text.noMatchesDescription(query.trim()) : text.emptyDescription}>
               <Button variant="outline" onClick={() => setCreating(true)}>
                 {text.newList}
               </Button>

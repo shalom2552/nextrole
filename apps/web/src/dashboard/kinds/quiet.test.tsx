@@ -99,7 +99,10 @@ function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[
 }
 
 const region = () => screen.findByRole("region", { name: words.title });
-const rowTitles = (box: HTMLElement) => within(box).queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title").map((title) => title.textContent);
+const rowTitles = (box: HTMLElement) =>
+  within(box)
+    .queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title")
+    .map((title) => title.textContent);
 
 test("Quiet Threads is a known kind from its file alone, placed once", () => {
   expect(widgetKinds).toContain(quiet);
@@ -127,10 +130,7 @@ test("it lists the threads past Quiet After, longest quiet first, each with the 
 });
 
 test("a Contact and their Application quiet on one message are one row that opens the Application", async () => {
-  renderWidgets(
-    { contacts: [maya], applications: [backend], interactions: [message(20, daysAgo(12), { contacts: [maya.id], applications: [backend.id] })] },
-    [widget(1)],
-  );
+  renderWidgets({ contacts: [maya], applications: [backend], interactions: [message(20, daysAgo(12), { contacts: [maya.id], applications: [backend.id] })] }, [widget(1)]);
   const box = await region();
 
   await waitFor(() => expect(within(box).getAllByRole("listitem")).toHaveLength(1));

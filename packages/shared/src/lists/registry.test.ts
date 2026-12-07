@@ -63,7 +63,10 @@ const sampleValues: Record<string, [unknown, unknown]> = {
   singleOption: [uuid(901), uuid(902)],
   multiOption: [[uuid(901)], [uuid(902), uuid(901)]],
   relation: [uuid(801), uuid(802)],
-  salary: [{ amount: 1, period: "year" }, { amount: 1, period: "month" }],
+  salary: [
+    { amount: 1, period: "year" },
+    { amount: 1, period: "month" },
+  ],
   followUp: [
     { at: "2024-01-01T00:00:00.000Z", timed: false, note: null },
     { at: "2024-01-02T12:00:00.000Z", timed: true, note: "b" },
@@ -144,8 +147,14 @@ describe.each(entityTypes)("$slug", (entityType) => {
     for (const field of filterable) {
       const filters = [sampleFilter[field.filter](field.key)];
       const result = applyListState(records, { ...defaultListState(type), filters }, fields, context, today);
-      expect(result.records.map((found) => found.id), field.key).toContain(uuid(700));
-      expect(result.records.map((found) => found.id), field.key).not.toContain(uuid(702));
+      expect(
+        result.records.map((found) => found.id),
+        field.key,
+      ).toContain(uuid(700));
+      expect(
+        result.records.map((found) => found.id),
+        field.key,
+      ).not.toContain(uuid(702));
     }
   });
 
@@ -161,7 +170,10 @@ describe.each(entityTypes)("$slug", (entityType) => {
       expect(new Set(groups.flatMap((group) => group.rows.map((row) => row.id))), field.key).toEqual(new Set(records.map((record) => record.id)));
       expect(shown, field.key).toHaveLength(3);
       expect(groups.at(-1)?.key, field.key).toBeNull();
-      expect(groups.at(-1)?.rows.map((row) => row.id), field.key).toContain(uuid(702));
+      expect(
+        groups.at(-1)?.rows.map((row) => row.id),
+        field.key,
+      ).toContain(uuid(702));
     }
   });
 });

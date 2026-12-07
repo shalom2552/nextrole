@@ -1,4 +1,15 @@
-import { type ArchiveCounts, archiveCountsPath, copy, type EntityRecord, type NotificationList, type Option, type RecordHit, remindersPath, type StageCounts, type WaitingRows } from "@nextrole/shared";
+import {
+  type ArchiveCounts,
+  archiveCountsPath,
+  copy,
+  type EntityRecord,
+  type NotificationList,
+  type Option,
+  type RecordHit,
+  remindersPath,
+  type StageCounts,
+  type WaitingRows,
+} from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { applications, contacts, interactions, notes, notificationStates, organizations, settings } from "../db/schema.js";

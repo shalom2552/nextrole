@@ -13,9 +13,7 @@ let history: ReturnType<typeof createMemoryHistory>;
 let client: ReturnType<typeof createQueryClient>;
 
 function renderSection(hits: unknown[], status = 200) {
-  const fetch = vi.fn(async (url: string) =>
-    status === 200 ? Response.json(url.startsWith("/api/mentions?") ? hits : []) : Response.json({ message: "The server is busy." }, { status }),
-  );
+  const fetch = vi.fn(async (url: string) => (status === 200 ? Response.json(url.startsWith("/api/mentions?") ? hits : []) : Response.json({ message: "The server is busy." }, { status })));
   vi.stubGlobal("fetch", fetch);
   history = createMemoryHistory();
   client = createQueryClient();

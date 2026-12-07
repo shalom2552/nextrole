@@ -63,7 +63,15 @@ export function EntityRecordSkeleton({
   action,
   caption = false,
   cards = false,
-}: { type: EntityType; icon: LucideIcon; saved?: boolean; menu?: boolean; action?: boolean; caption?: boolean; cards?: boolean }) {
+}: {
+  type: EntityType;
+  icon: LucideIcon;
+  saved?: boolean;
+  menu?: boolean;
+  action?: boolean;
+  caption?: boolean;
+  cards?: boolean;
+}) {
   const { facts, switches, notes, fieldCards, card } = recordPageFields(type);
   const beside = usePanelBeside();
   const switchRow =
@@ -197,11 +205,7 @@ export function EntityRecordView({
   };
   const inline = (field: FieldDefinition, placeholder?: string, tint?: string) =>
     shownOf(field) ??
-    (field.computed ? (
-      <ComputedValue field={field} value={values[field.key]} values={values} related={relatedRecords} placeholder={placeholder} />
-    ) : (
-      editable(field, placeholder, tint)
-    ));
+    (field.computed ? <ComputedValue field={field} value={values[field.key]} values={values} related={relatedRecords} placeholder={placeholder} /> : editable(field, placeholder, tint));
   const shownFacts = facts.filter((field) => !field.computed || controlOf(field) || !isEmptyValue(values[field.key]));
   const fact = (field: FieldDefinition, placeholder = field.placeholder ?? field.label) => {
     const { saveOn } = webKindPart(field);
@@ -214,11 +218,7 @@ export function EntityRecordView({
 
   const switchRow = switches.length > 0 && switches.map((field) => <RecordSwitch key={field.key}>{inline(field)}</RecordSwitch>);
   const details = (card.length > 0 || fieldsPath !== undefined || (beside && (all.length > 0 || switches.length > 0))) && (
-    <RecordProperties
-      title={copy.records.page.detailsTitle}
-      fieldsPath={fieldsPath}
-      switches={beside && switchRow}
-    >
+    <RecordProperties title={copy.records.page.detailsTitle} fieldsPath={fieldsPath} switches={beside && switchRow}>
       {card.map((field) => {
         const { placeholder = copy.common.none, wide } = webKindPart(field);
         return (
@@ -256,11 +256,7 @@ export function EntityRecordView({
         switches={!beside && switchRow}
         notes={
           notes &&
-          (type.recordPage.tallNotes ? (
-            <div data-slot="tall-notes">{inline(notes, notes.placeholder ?? notes.label, notesTint)}</div>
-          ) : (
-            inline(notes, notes.placeholder ?? notes.label, notesTint)
-          ))
+          (type.recordPage.tallNotes ? <div data-slot="tall-notes">{inline(notes, notes.placeholder ?? notes.label, notesTint)}</div> : inline(notes, notes.placeholder ?? notes.label, notesTint))
         }
         caption={notesCaption}
       />

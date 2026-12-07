@@ -1,16 +1,4 @@
-import {
-  changeLabel,
-  copy,
-  isUuid,
-  listName,
-  parseOptionListSave,
-  parseOptionName,
-  parseUserListCreate,
-  named,
-  optionNameTaken,
-  type OptionUsages,
-  parseUserListPatch,
-} from "@nextrole/shared";
+import { changeLabel, copy, isUuid, listName, parseOptionListSave, parseOptionName, parseUserListCreate, named, optionNameTaken, type OptionUsages, parseUserListPatch } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { Refusal, refusingViolations, accepted } from "../errors.js";
@@ -44,8 +32,7 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
   }
 
   const refusingTitle = <T>(write: () => Promise<T>) => refusingViolations({ [userListTitleUnique]: titleTaken() }, write);
-  const refusingName = <T>(store: OptionListStore, message: string, write: () => Promise<T>) =>
-    refusingViolations({ [store.nameUnique]: message }, write);
+  const refusingName = <T>(store: OptionListStore, message: string, write: () => Promise<T>) => refusingViolations({ [store.nameUnique]: message }, write);
 
   return async (app: FastifyInstance) => {
     app.get("/api/option-lists", async () => userLists.all(db));
@@ -71,18 +58,14 @@ export function optionListRoutes(db: Db, stores: readonly OptionListStore[], use
     app.post<{ Params: ListParams }>("/api/option-lists/:slug", async (request) => {
       const store = await find(request.params.slug);
       const name = accepted(parseOptionName(store.definition, request.body));
-      return refusingName(store, optionNameTaken(store.definition, name), () =>
-        journal.record(changeLabel.addedTo(name, listName(store.definition)), (tx) => store.add(tx, name)),
-      );
+      return refusingName(store, optionNameTaken(store.definition, name), () => journal.record(changeLabel.addedTo(name, listName(store.definition)), (tx) => store.add(tx, name)));
     });
 
     app.put<{ Params: ListParams }>("/api/option-lists/:slug", async (request) => {
       const store = await find(request.params.slug);
       const save = accepted(parseOptionListSave(store.definition, request.body));
       const label = changeLabel.optionsSaved(store.definition, await store.list(db), save);
-      return refusingName(store, copy.server.optionLists.changedError(named(listName(store.definition))), () =>
-        journal.record(label, (tx) => store.save(tx, save)),
-      );
+      return refusingName(store, copy.server.optionLists.changedError(named(listName(store.definition))), () => journal.record(label, (tx) => store.save(tx, save)));
     });
 
     app.get<{ Params: OptionParams }>("/api/option-lists/:slug/:id/usages", async (request) => {

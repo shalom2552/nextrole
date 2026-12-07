@@ -59,7 +59,6 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
 
   const tabFor = (id: string | null) => scroller.current?.querySelector<HTMLElement>(`[data-view-tab="${CSS.escape(keyOf(id))}"]`) ?? null;
 
-
   function refocus(id: string | null) {
     const active = document.activeElement;
     if (active !== document.body && active !== null && !actionsBox.current?.contains(active)) return;
@@ -167,12 +166,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                 {...(menu ? {} : { "aria-controls": undefined })}
                 onClick={() => choose(tab.id)}
                 onPointerEnter={showCutName}
-                className={cn(
-                  segmentedChoice,
-                  segmentedScrollChoice,
-                  "max-w-view-tab gap-inline text-view-tab focus-visible:-outline-offset-(--spacing-focus-outline)!",
-                  on && segmentedCurrent,
-                )}
+                className={cn(segmentedChoice, segmentedScrollChoice, "max-w-view-tab gap-inline text-view-tab focus-visible:-outline-offset-(--spacing-focus-outline)!", on && segmentedCurrent)}
               >
                 <span className="grid min-w-0">
                   <span aria-hidden className="invisible col-start-1 row-start-1 truncate text-view-tab-current">
@@ -209,14 +203,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
         </div>
         {saved === undefined && !failure && <Skeleton className="mx-segment-x h-line w-loading-value shrink-0" />}
       </SegmentedScroller>
-      {saved !== undefined && (
-        <IconButton
-          label={copy.lists.views.new}
-          icon={PlusIcon}
-          aria-disabled={busy || undefined}
-          onClick={() => void create()}
-        />
-      )}
+      {saved !== undefined && <IconButton label={copy.lists.views.new} icon={PlusIcon} aria-disabled={busy || undefined} onClick={() => void create()} />}
     </div>
   );
 

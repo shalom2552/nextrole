@@ -30,9 +30,7 @@ test("with nothing loaded, a server that gives no answer shows as a failure from
   vi.stubGlobal("fetch", fetch);
   const client = createQueryClient();
   const observer = new QueryObserver(client, { queryKey: ["down"], queryFn: () => apiRequest<string[]>("/api/down") });
-  const first = new Promise<ReturnType<typeof observer.getCurrentResult>>((resolve) =>
-    observer.subscribe((result) => result.failureCount > 0 && resolve(result)),
-  );
+  const first = new Promise<ReturnType<typeof observer.getCurrentResult>>((resolve) => observer.subscribe((result) => result.failureCount > 0 && resolve(result)));
   expect(loadFailure(observer.getCurrentResult())).toBeNull();
 
   const failed = await first;

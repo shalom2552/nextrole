@@ -45,5 +45,10 @@ test("a Contact and an Organization are named by their name alone, their Kind on
 });
 
 test("a record a relation points at carries its title and its one-line name", () => {
-  expect(relatedRecord(applicationType, { id: "a-1", values: { organization: "org-1", role: engineer }, related: acme, subtitleText: "Engineer" })).toEqual({ id: "a-1", title: "Acme", oneLine: "Acme · Engineer", archived: false });
+  expect(relatedRecord(applicationType, { id: "a-1", values: { organization: "org-1", role: engineer }, related: acme, subtitleText: "Engineer" })).toEqual({
+    id: "a-1",
+    title: "Acme",
+    oneLine: "Acme · Engineer",
+    archived: false,
+  });
 });

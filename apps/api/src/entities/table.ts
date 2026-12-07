@@ -101,14 +101,8 @@ export interface EntityTables {
 
 export function entityTables(type: EntityType, lists: OptionLists, records: EntityTablesOf = noRecords): EntityTables {
   const table = entityTable(type, lists, records);
-  const optionLinks = new Map(
-    type.fields.flatMap((field) => (field.kind === "multiOption" ? [[field.key, optionLinkTable(entityTableName(type), field, table, lists)] as const] : [])),
-  );
-  const relationLinks = new Map(
-    type.fields.flatMap((field) =>
-      field.kind === "relation" && field.several ? [[field.key, relationLinkTable(type, field, table, records)] as const] : [],
-    ),
-  );
+  const optionLinks = new Map(type.fields.flatMap((field) => (field.kind === "multiOption" ? [[field.key, optionLinkTable(entityTableName(type), field, table, lists)] as const] : [])));
+  const relationLinks = new Map(type.fields.flatMap((field) => (field.kind === "relation" && field.several ? [[field.key, relationLinkTable(type, field, table, records)] as const] : [])));
   const titleField = titleFieldOf(type);
   const titleColumn = table[type.titleField];
   if (!titleField || (!titleColumn && !titleField.computed)) throw new Error(`${type.slug} has no column for its title field`);

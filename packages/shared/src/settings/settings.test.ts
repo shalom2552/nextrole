@@ -74,9 +74,9 @@ test("a patch that is not an object is rejected", () => {
 });
 
 test("a setting with an invalid default is rejected when defined", () => {
-  expect(() =>
-    defineSettings({ snapStep: { kind: "select", label: "Snap", options: [{ value: "15", label: "15" }], default: "45" } }),
-  ).toThrow(`setting snapStep has an invalid default: ${copy.app.settings.mustBeOneOfChoices("Snap")}`);
+  expect(() => defineSettings({ snapStep: { kind: "select", label: "Snap", options: [{ value: "15", label: "15" }], default: "45" } })).toThrow(
+    `setting snapStep has an invalid default: ${copy.app.settings.mustBeOneOfChoices("Snap")}`,
+  );
 });
 
 test("a swatch setting accepts only the key of one of its swatches", () => {
@@ -134,9 +134,7 @@ test("a time setting takes a 24-hour time as HH:MM and refuses the rest at its k
 });
 
 test("a time setting with an invalid default is rejected when defined", () => {
-  expect(() => defineSettings({ at: { kind: "time", label: "At", default: "25:00" } })).toThrow(
-    `setting at has an invalid default: ${copy.app.settings.mustBeTime("At")}`,
-  );
+  expect(() => defineSettings({ at: { kind: "time", label: "At", default: "25:00" } })).toThrow(`setting at has an invalid default: ${copy.app.settings.mustBeTime("At")}`);
 });
 
 test("each Notification kind brings its own on/off setting, on by default", () => {

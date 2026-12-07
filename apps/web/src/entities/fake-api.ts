@@ -174,7 +174,9 @@ function threadOf(world: RecordsAndLists, slug: string, id: string, leaveOut?: s
   const now = new Date();
   const thread = (world.records.interactions ?? []).flatMap(({ id: interactionId, values }): ThreadInteraction[] => {
     const linked = interactionId !== leaveOut && Array.isArray(values[slug]) && (values[slug] as unknown[]).includes(id);
-    return linked ? [{ id: interactionId, occurredAt: String(values.occurredAt), kind: values.kind as ThreadInteraction["kind"], direction: values.direction === "incoming" ? "incoming" : "outgoing" }] : [];
+    return linked
+      ? [{ id: interactionId, occurredAt: String(values.occurredAt), kind: values.kind as ThreadInteraction["kind"], direction: values.direction === "incoming" ? "incoming" : "outgoing" }]
+      : [];
   });
   const newestFirst = (a: ThreadInteraction, b: ThreadInteraction) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || (a.id < b.id ? 1 : -1);
   const happened = thread.filter((interaction) => hasHappened(interaction.occurredAt, now));
@@ -204,9 +206,7 @@ const readers: Record<string, (world: RecordsAndLists, slug: string, record: Ent
   [waitingField.key]: (world, slug, record) => waitingState(waitingFactsIn(world, slug, record, new Date())),
 };
 
-const followUpThreads = interactionType.fields.filter(
-  (field) => field.kind === "relation" && field.several && entityTypeOf(field.target)?.fields.some((target) => target.key === followUpField.key),
-);
+const followUpThreads = interactionType.fields.filter((field) => field.kind === "relation" && field.several && entityTypeOf(field.target)?.fields.some((target) => target.key === followUpField.key));
 
 function clearFollowUps(world: RecordsAndLists, interaction: EntityRecord): ClearedFollowUp[] {
   const now = new Date();
@@ -465,7 +465,13 @@ function archiveRoute(world: RecordsAndLists, slug: string, ids: readonly string
 const waitingTypes: WaitingSubjectType[] = ["contacts", "applications"];
 
 function waitingInputIn(world: RecordsAndLists, slug: WaitingSubjectType, record: EntityRecord, now: Date): WaitingInput {
-  return { type: slug, id: record.id, facts: waitingFactsIn(world, slug, record, now), followUp: readFollowUp(record.values[followUpField.key]), nextPlanned: threadOf(world, slug, record.id).nextPlanned };
+  return {
+    type: slug,
+    id: record.id,
+    facts: waitingFactsIn(world, slug, record, now),
+    followUp: readFollowUp(record.values[followUpField.key]),
+    nextPlanned: threadOf(world, slug, record.id).nextPlanned,
+  };
 }
 
 function identityIn(world: RecordsAndLists, slug: string, record: EntityRecord) {

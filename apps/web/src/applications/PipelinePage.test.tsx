@@ -1,15 +1,4 @@
-import {
-  applicationType,
-  builtInViews,
-  copy,
-  dayMs,
-  emptyEntityValues,
-  type EntityRecord,
-  interactionType,
-  type Option,
-  optionLists,
-  organizationType,
-} from "@nextrole/shared";
+import { applicationType, builtInViews, copy, dayMs, emptyEntityValues, type EntityRecord, interactionType, type Option, optionLists, organizationType } from "@nextrole/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
@@ -89,9 +78,7 @@ test("a changed filter saves into the Pipeline view", async () => {
 
   fireEvent.click(await screen.findByRole("button", { name: copy.lists.views.saveChanges }));
 
-  await waitFor(() =>
-    expect(views.fetch.mock.calls.some(([url, init]) => url === `/api/views/${pipelineView.id}` && init?.method === "PATCH")).toBe(true),
-  );
+  await waitFor(() => expect(views.fetch.mock.calls.some(([url, init]) => url === `/api/views/${pipelineView.id}` && init?.method === "PATCH")).toBe(true));
 });
 
 test("a card shows the days since its Application's last Interaction, counting no planned one, and nothing when there is none", async () => {

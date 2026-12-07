@@ -1,12 +1,4 @@
-import {
-  applicationStageField,
-  changeLabel,
-  copy,
-  type EntityRecord,
-  isUuid,
-  type StageHistoryEntry,
-  type StageHistoryWritten,
-} from "@nextrole/shared";
+import { applicationStageField, changeLabel, copy, type EntityRecord, isUuid, type StageHistoryEntry, type StageHistoryWritten } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { recordRoute } from "../entities/record-route.js";

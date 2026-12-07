@@ -31,9 +31,7 @@ beforeEach(async () => {
   await withoutJournal(testApp.database.db, async (tx) => {
     await tx.delete(stageHolders);
     await tx.delete(stages);
-    await tx.insert(stages).values(
-      seeded.map(({ id, name, position, color, extras }) => ({ id, name, position, color, category: String(extras.category) })),
-    );
+    await tx.insert(stages).values(seeded.map(({ id, name, position, color, extras }) => ({ id, name, position, color, category: String(extras.category) })));
   });
 });
 
@@ -64,9 +62,7 @@ test("a category outside the four is refused by the api and by the database", as
   expect(response.statusCode).toBe(400);
   expect(response.json().message).toContain(copy.optionLists.stages.categoryLabel);
 
-  const insert = withoutJournal(testApp.database.db, (tx) =>
-    tx.execute(sql`INSERT INTO stages (name, position, category, color_id) VALUES ('Closed', 6, 'closed', ${stage("Offer").color})`),
-  );
+  const insert = withoutJournal(testApp.database.db, (tx) => tx.execute(sql`INSERT INTO stages (name, position, category, color_id) VALUES ('Closed', 6, 'closed', ${stage("Offer").color})`));
   await expect(insert).rejects.toMatchObject({ cause: { constraint: "stages_category_known" } });
 });
 

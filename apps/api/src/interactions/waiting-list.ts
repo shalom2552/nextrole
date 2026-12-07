@@ -30,12 +30,7 @@ interface WaitingSources {
   stores: readonly EntityStore[];
 }
 
-export type LoadWaiting = (
-  db: JournalReader,
-  now: Date,
-  quietDays: number,
-  alsoNameInteractions?: readonly string[],
-) => Promise<{ list: WaitingList; interactionNames: ReadonlyMap<string, string> }>;
+export type LoadWaiting = (db: JournalReader, now: Date, quietDays: number, alsoNameInteractions?: readonly string[]) => Promise<{ list: WaitingList; interactionNames: ReadonlyMap<string, string> }>;
 
 const subjectTypes = Object.keys(waitingThreads) as WaitingSubjectType[];
 
@@ -77,10 +72,13 @@ export function stageCounts(entities: readonly EntityRegistration[]): LoadStageC
 }
 
 export function waitingLoader({ entities, stores }: WaitingSources): LoadWaiting {
-  const storeOf = (slug: EntitySlug) => registrationOf(stores.map((store) => ({ type: store.type, store })), slug).store;
+  const storeOf = (slug: EntitySlug) =>
+    registrationOf(
+      stores.map((store) => ({ type: store.type, store })),
+      slug,
+    ).store;
   const subjects = subjectReads(entities, subjectTypes);
-  const named = async (db: JournalReader, slug: EntitySlug, ids: readonly string[]) =>
-    ids.length === 0 ? new Map<string, RelatedRecord>() : await storeOf(slug).related(db, ids);
+  const named = async (db: JournalReader, slug: EntitySlug, ids: readonly string[]) => (ids.length === 0 ? new Map<string, RelatedRecord>() : await storeOf(slug).related(db, ids));
 
   return async (db, now, quietDays, alsoNameInteractions = []) => {
     const read = await Promise.all(subjects.map((subject) => inputsOf(db, subject, now, quietDays)));
@@ -89,7 +87,13 @@ export function waitingLoader({ entities, stores }: WaitingSources): LoadWaiting
     const interactionIds = [...new Set([...messageList, ...alsoNameInteractions])];
     const [interactionRecords, ...subjectRecords] = await Promise.all([
       named(db, interactionType.slug as EntitySlug, interactionIds),
-      ...subjectTypes.map((slug) => named(db, slug, notices.filter((notice) => notice.type === slug).map((notice) => notice.id))),
+      ...subjectTypes.map((slug) =>
+        named(
+          db,
+          slug,
+          notices.filter((notice) => notice.type === slug).map((notice) => notice.id),
+        ),
+      ),
     ]);
     const names = new Map(subjectRecords.flatMap((records) => [...records]));
     const interactionNames = new Map([...interactionRecords].map(([id, record]) => [id, record.title]));

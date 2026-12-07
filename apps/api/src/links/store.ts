@@ -92,7 +92,11 @@ export function createLinkStore(link: LinkDefinition, table: LinkTable, entities
       const other = otherLinkSide(link, side);
       const otherKey = linkIdKey(other);
       const rows = (await selectLinks(db).where(eq(linkSideColumn(table, side), recordId))).map(toLink);
-      const others = await ends(db, other, rows.map((row) => row[otherKey] as string));
+      const others = await ends(
+        db,
+        other,
+        rows.map((row) => row[otherKey] as string),
+      );
       return sortLinks(
         rows.flatMap((row) => {
           const end = others.get(row[otherKey] as string);
@@ -109,7 +113,10 @@ export function createLinkStore(link: LinkDefinition, table: LinkTable, entities
 
     async create(tx, sideIds, fields) {
       await holdRole(tx, fields.roleId);
-      const [row] = await tx.insert(table).values({ ...sideIds, ...fields }).returning({ id: table.id });
+      const [row] = await tx
+        .insert(table)
+        .values({ ...sideIds, ...fields })
+        .returning({ id: table.id });
       if (!row) throw new Error("insert returned no link");
       const created = await written(tx, row.id as string);
       const withSides: Record<string, unknown> = { ...created };

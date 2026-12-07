@@ -69,8 +69,7 @@ function OneField({ field, label, icon, ...props }: OneFieldProps) {
   );
 }
 
-const stageField = (type: ResolvedEntityType) =>
-  type.slug === applicationType.slug ? optionFields(type).find((field) => field.key === applicationStageField.key) : undefined;
+const stageField = (type: ResolvedEntityType) => (type.slug === applicationType.slug ? optionFields(type).find((field) => field.key === applicationStageField.key) : undefined);
 
 function MoveToStage(props: BulkActionProps) {
   const field = stageField(props.type);

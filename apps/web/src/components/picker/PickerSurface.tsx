@@ -68,11 +68,7 @@ export function SheetBody({ slot, form = false, footer, children }: SheetBodyPro
     <>
       <div
         data-slot={slot}
-        className={cn(
-          "flex min-h-0 flex-1 flex-col",
-          form ? "px-dialog-x py-dialog-y" : cn("px-display-x pt-menu-pad", sheetPickerX, footer ? "pb-menu-pad" : "pb-dialog-y"),
-          sheetRules,
-        )}
+        className={cn("flex min-h-0 flex-1 flex-col", form ? "px-dialog-x py-dialog-y" : cn("px-display-x pt-menu-pad", sheetPickerX, footer ? "pb-menu-pad" : "pb-dialog-y"), sheetRules)}
       >
         <UncappedLists value>{children}</UncappedLists>
       </div>
@@ -81,7 +77,22 @@ export function SheetBody({ slot, form = false, footer, children }: SheetBodyPro
   );
 }
 
-export function PickerSurface({ open, onOpenChange, title, shortTitle, trigger, anchor, slot, align = "start", className, hold = false, form = false, afterClose, footer, children }: PickerSurfaceProps) {
+export function PickerSurface({
+  open,
+  onOpenChange,
+  title,
+  shortTitle,
+  trigger,
+  anchor,
+  slot,
+  align = "start",
+  className,
+  hold = false,
+  form = false,
+  afterClose,
+  footer,
+  children,
+}: PickerSurfaceProps) {
   const { sheet, touch } = usePickerSheet();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const tabbedOn = useRef(false);
@@ -177,7 +188,11 @@ function PickerSheetPages({ show, end, children }: Pick<SheetPages, "show" | "en
   return <SheetPagesContext.Provider value={pages}>{children}</SheetPagesContext.Provider>;
 }
 
-type PickerSheetProps = Pick<PickerSurfaceBase, "open" | "onOpenChange" | "title" | "shortTitle" | "slot" | "form" | "afterClose"> & { trigger: ReactElement | undefined; footer: ReactNode; children: ReactNode };
+type PickerSheetProps = Pick<PickerSurfaceBase, "open" | "onOpenChange" | "title" | "shortTitle" | "slot" | "form" | "afterClose"> & {
+  trigger: ReactElement | undefined;
+  footer: ReactNode;
+  children: ReactNode;
+};
 
 function PickerSheet({ open, onOpenChange, title, shortTitle, trigger, slot, form, afterClose, footer, children }: PickerSheetProps) {
   const [page, show] = useState<SheetPage | null>(null);
@@ -190,7 +205,13 @@ function PickerSheet({ open, onOpenChange, title, shortTitle, trigger, slot, for
         open={open}
         onOpenChange={onOpenChange}
         title={page?.title ?? title}
-        heading={!page && shortTitle !== undefined && shortTitle !== title ? <span aria-hidden className="min-w-0 truncate font-heading text-dialog-title text-foreground">{shortTitle}</span> : undefined}
+        heading={
+          !page && shortTitle !== undefined && shortTitle !== title ? (
+            <span aria-hidden className="min-w-0 truncate font-heading text-dialog-title text-foreground">
+              {shortTitle}
+            </span>
+          ) : undefined
+        }
         onBack={page?.back}
         headEnd={<div ref={setEnd} className="flex shrink-0 items-center *:data-[variant=ghost]:-me-button-x" />}
         autoFocus={false}
@@ -206,7 +227,7 @@ function PickerSheet({ open, onOpenChange, title, shortTitle, trigger, slot, for
   );
 }
 
-const tabStop = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]';
+const tabStop = "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]";
 
 export function tabStops(within: Element): HTMLElement[] {
   return [...within.querySelectorAll<HTMLElement>(tabStop)].filter((stop) => stop.tabIndex >= 0 && stop.checkVisibility?.() !== false);

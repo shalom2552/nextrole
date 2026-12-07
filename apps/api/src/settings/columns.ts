@@ -1,14 +1,4 @@
-import type {
-  BooleanSetting,
-  IntegerSetting,
-  SelectSetting,
-  SettingDefinition,
-  SettingDefinitions,
-  SettingKind,
-  SettingOfKind,
-  SwatchSetting,
-  TimeSetting,
-} from "@nextrole/shared";
+import type { BooleanSetting, IntegerSetting, SelectSetting, SettingDefinition, SettingDefinitions, SettingKind, SettingOfKind, SwatchSetting, TimeSetting } from "@nextrole/shared";
 import { boolean, integer, text } from "drizzle-orm/pg-core";
 import { snakeCase } from "../db/columns.js";
 

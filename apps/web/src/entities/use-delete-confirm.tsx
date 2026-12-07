@@ -15,7 +15,11 @@ interface DeleteConfirm {
   deleteNow: () => void;
 }
 
-export function useDeleteConfirm({ references, alwaysAsk, count, subject, title, confirmLabel, failed, deleteNow }: DeleteConfirm): { start: () => Promise<void>; checking: boolean; dialog: ReactNode } {
+export function useDeleteConfirm({ references, alwaysAsk, count, subject, title, confirmLabel, failed, deleteNow }: DeleteConfirm): {
+  start: () => Promise<void>;
+  checking: boolean;
+  dialog: ReactNode;
+} {
   const [found, setFound] = useState<EntityReferences | null>(null);
   const [openFor, setOpenFor] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);

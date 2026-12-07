@@ -58,8 +58,7 @@ function hasUnsafeNode(doc: ProseMirrorNode): boolean {
   return unsafe;
 }
 
-const onlyNul = (node: unknown) =>
-  isRecord(node) && node.type === "text" && typeof node.text === "string" && node.text !== "" && storableText(node.text) === "";
+const onlyNul = (node: unknown) => isRecord(node) && node.type === "text" && typeof node.text === "string" && node.text !== "" && storableText(node.text) === "";
 
 function storable(input: unknown): unknown {
   if (typeof input === "string") return storableText(input);

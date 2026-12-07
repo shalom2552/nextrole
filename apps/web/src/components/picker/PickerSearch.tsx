@@ -18,15 +18,7 @@ export function PickerSearch({ value, onValueChange, name, label, placeholder }:
   useSearchBox();
   return (
     <CommandPrimitive.Input asChild value={value} onValueChange={onValueChange}>
-      <LineInput
-        {...nativeInput.search}
-        name={name}
-        aria-label={label}
-        placeholder={placeholder}
-        onKeyDown={pickActive}
-        data-picker-search=""
-        className="shrink-0 md:text-body"
-      />
+      <LineInput {...nativeInput.search} name={name} aria-label={label} placeholder={placeholder} onKeyDown={pickActive} data-picker-search="" className="shrink-0 md:text-body" />
     </CommandPrimitive.Input>
   );
 }

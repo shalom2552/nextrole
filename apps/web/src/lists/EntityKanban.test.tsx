@@ -43,8 +43,7 @@ const [backendRole, dataRole] = roles as [Option, Option];
 const organization = (n: number, name: string) => testRecord(n, { ...emptyEntityValues(organizationType), name });
 const acme = organization(1, "Acme");
 const bootcamp = organization(2, "Bootcamp");
-const application = (n: number, of: EntityRecord, values: EntityRecord["values"]) =>
-  testRecord(n, { ...emptyEntityValues(applicationType), organization: of.id, ...values });
+const application = (n: number, of: EntityRecord, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(applicationType), organization: of.id, ...values });
 const backend = application(3, acme, { role: backendRole.id, stage: applied.id });
 const data = application(4, bootcamp, { role: dataRole.id, stage: wishlist.id });
 
@@ -125,7 +124,10 @@ beforeAll(async () => {
   window.history.replaceState(null, "", "/");
 });
 
-const columnNames = () => within(board()).getAllByRole("list").map((list) => document.getElementById(list.getAttribute("aria-labelledby")?.split(" ")[0] ?? "")?.textContent);
+const columnNames = () =>
+  within(board())
+    .getAllByRole("list")
+    .map((list) => document.getElementById(list.getAttribute("aria-labelledby")?.split(" ")[0] ?? "")?.textContent);
 
 const column = (name: string) =>
   within(board())
@@ -239,9 +241,7 @@ test("a keyboard move shows the card in its new column before the answer comes, 
 test("a move that fails puts the card back and says what failed", async () => {
   const served = globalThis.fetch;
   const refusal = copy.server.records.noRecordError(copy.terms.application);
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    init?.method === "PATCH" ? Response.json({ message: refusal }, { status: 409 }) : served(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (init?.method === "PATCH" ? Response.json({ message: refusal }, { status: 409 }) : served(url, init)));
   await openBoard();
 
   await dragByKeys(within(column("Applied")).getByRole("link"), ["Space", "ArrowRight", "Space"]);
@@ -390,7 +390,6 @@ test("on a fixed view, Reset hands focus to the search box", async () => {
   expect(document.activeElement).toBe(screen.getByRole("textbox", { name: copy.lists.search.label }));
 });
 
-
 test("every Stage column has a New link that opens New on its Stage, none for no Stage, though cards sit there", async () => {
   setup([backend, application(6, bootcamp, { stage: null })]);
   await openBoard();
@@ -511,7 +510,11 @@ test("a Stage column's menu has Rename, Category, the moves, Hide, Edit Stages a
   await openBoard();
 
   const menu = await openColumnMenu("Applied");
-  expect(within(menu).getAllByRole("menuitem").map((item) => [item.textContent, item.getAttribute("aria-disabled") === "true"])).toEqual([
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => [item.textContent, item.getAttribute("aria-disabled") === "true"]),
+  ).toEqual([
     [copy.lists.board.rename, false],
     [copy.lists.board.moveLeft, true],
     [copy.lists.board.moveRight, false],
@@ -521,7 +524,11 @@ test("a Stage column's menu has Rename, Category, the moves, Hide, Edit Stages a
   ]);
   const category = within(menu).getByRole("group", { name: copy.optionLists.stages.categoryLabel });
   expect(within(category).getByRole("menuitemradio", { checked: true }).textContent).toBe(copy.optionLists.fixed.stageCategories.open);
-  expect(within(menu).getByRole("menuitem", { name: copy.lists.board.editList(copy.optionLists.stages.title) }).getAttribute("href")).toBe("/fields/stages");
+  expect(
+    within(menu)
+      .getByRole("menuitem", { name: copy.lists.board.editList(copy.optionLists.stages.title) })
+      .getAttribute("href"),
+  ).toBe("/fields/stages");
 });
 
 test("Move Right shows the new order at once, saves the Stages in that order as one write, and keeps focus on the column's menu", async () => {
@@ -575,7 +582,11 @@ test("a checkbox column and the column for no value have Hide alone", async () =
   await openBoard(`&group=${remote.id}`);
 
   const menu = await openColumnMenu(copy.lists.filter.checked);
-  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([copy.lists.board.hide]);
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual([copy.lists.board.hide]);
 });
 
 const renameBox = () => screen.getByRole("textbox", { name: copy.optionLists.name });
@@ -712,9 +723,7 @@ test("a hidden replacement column shows again as a deleted Stage's cards move in
 
 test("a Delete that fails leaves focus alone when the column is hidden later", async () => {
   const served = globalThis.fetch;
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    url.endsWith("/usages") ? Response.json({ message: "The server is busy." }, { status: 503 }) : served(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (url.endsWith("/usages") ? Response.json({ message: "The server is busy." }, { status: 503 }) : served(url, init)));
   const error = vi.spyOn(toast, "error");
   await openBoard();
 
@@ -735,9 +744,7 @@ test("a Category chosen from the column menu says so in a toast, since the board
 
   fireEvent.click(within(await openColumnMenu("Saved")).getByRole("menuitemradio", { name: copy.optionLists.fixed.stageCategories.won }));
 
-  expect(
-    await screen.findByText(copy.lists.board.choiceChanged(copy.optionLists.stages.categoryLabel, "Saved", copy.optionLists.fixed.stageCategories.won)),
-  ).toBeDefined();
+  expect(await screen.findByText(copy.lists.board.choiceChanged(copy.optionLists.stages.categoryLabel, "Saved", copy.optionLists.fixed.stageCategories.won))).toBeDefined();
 });
 
 test.each([
@@ -749,9 +756,7 @@ test.each([
   ],
 ])("%s that fails to save says what failed, then why", async (_name, act, failed) => {
   const served = globalThis.fetch;
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    init?.method === "PUT" ? Response.json({ message: copy.server.busyError }, { status: 503 }) : served(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (init?.method === "PUT" ? Response.json({ message: copy.server.busyError }, { status: 503 }) : served(url, init)));
   await openBoard();
 
   await act("Applied");
@@ -761,9 +766,7 @@ test.each([
 
 test("a Delete that fails to save says what failed, then why", async () => {
   const served = globalThis.fetch;
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    init?.method === "PUT" ? Response.json({ message: copy.server.busyError }, { status: 503 }) : served(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (init?.method === "PUT" ? Response.json({ message: copy.server.busyError }, { status: 503 }) : served(url, init)));
   await openBoard();
 
   await chooseInColumn("Saved", copy.common.delete);

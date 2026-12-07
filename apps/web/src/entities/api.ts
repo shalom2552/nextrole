@@ -23,11 +23,7 @@ import { apiRequest } from "../api/client";
 import { sectionRead, useReadSinceMount } from "../api/query-client";
 import { dropDraftCopies } from "../components/draft-copy";
 import { focusMainColumnIfLost } from "../components/page-scroller";
-import {
-  archiveCountsKey,
-  entitiesKey,
-  filledCountsKey,
-} from "../api/keys";
+import { archiveCountsKey, entitiesKey, filledCountsKey } from "../api/keys";
 import { showToast, type ToastOffer, useUndoableMutation } from "../undo/undo";
 
 function typePath(type: EntityType): string {
@@ -134,9 +130,7 @@ export function useKeepFollowUps() {
   const { mutateAsync: keep } = useUndoableMutation({
     mutationFn: async (cleared: readonly ClearedFollowUp[]): Promise<Written<EntityRecord[]>> => {
       const answers = await Promise.all(
-        cleared.map(({ type, id, followUp }) =>
-          apiRequest<Written<EntityRecord>>(recordApiPath(typeOfSlug(type), id), { method: "PATCH", body: { [followUpField.key]: followUp } }),
-        ),
+        cleared.map(({ type, id, followUp }) => apiRequest<Written<EntityRecord>>(recordApiPath(typeOfSlug(type), id), { method: "PATCH", body: { [followUpField.key]: followUp } })),
       );
       return { data: answers.map((answer) => answer.data), change: answers.at(-1)?.change ?? null };
     },

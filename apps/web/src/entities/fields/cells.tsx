@@ -1,4 +1,25 @@
-import { copy, type DayTime, dayOf, type DeclaredFieldKind, type EntityValues, type FieldOfKind, fixedListOf, fixedValueOf, idsOf, isDoneReminder, type Option, type OptionListDefinition, type OptionListRef, parseSalary, readDayTime, readDate, readFollowUp, type RelatedRecord, salaryText, whenText } from "@nextrole/shared";
+import {
+  copy,
+  type DayTime,
+  dayOf,
+  type DeclaredFieldKind,
+  type EntityValues,
+  type FieldOfKind,
+  fixedListOf,
+  fixedValueOf,
+  idsOf,
+  isDoneReminder,
+  type Option,
+  type OptionListDefinition,
+  type OptionListRef,
+  parseSalary,
+  readDayTime,
+  readDate,
+  readFollowUp,
+  type RelatedRecord,
+  salaryText,
+  whenText,
+} from "@nextrole/shared";
 import { CheckIcon, ExternalLinkIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import { Skeleton } from "@/components/ui/skeleton";

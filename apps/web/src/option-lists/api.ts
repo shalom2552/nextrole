@@ -84,8 +84,7 @@ export function useAddOption(definition: OptionListDefinition) {
   });
 }
 
-const sameOption = (a: Option, b: OptionListSave["options"][number]) =>
-  a.name === b.name && a.color === b.color && JSON.stringify(a.extras) === JSON.stringify(b.extras);
+const sameOption = (a: Option, b: OptionListSave["options"][number]) => a.name === b.name && a.color === b.color && JSON.stringify(a.extras) === JSON.stringify(b.extras);
 
 function onlyReorders(before: readonly Option[] | undefined, save: OptionListSave): boolean {
   if (!before || save.deleted.length > 0 || (save.cleared?.length ?? 0) > 0 || before.length !== save.options.length) return false;
@@ -113,7 +112,6 @@ export function useSaveOptionList(definition: OptionListDefinition) {
 export function fetchOptionUsages(definition: OptionListDefinition, optionId: string): Promise<OptionUsages> {
   return apiRequest<OptionUsages>(`${listPath(definition)}/${optionId}/usages`);
 }
-
 
 function useUserLists() {
   return useQuery({ queryKey: userListsKey, queryFn: () => apiRequest<UserOptionList[]>("/api/option-lists") });
@@ -155,8 +153,7 @@ const putList = (queryClient: QueryClient, list: UserOptionList) => putRow(query
 
 export function useCreateList() {
   return useUndoableMutation({
-    mutationFn: (draft: Partial<UserOptionListDraft> & Pick<UserOptionListDraft, "title">) =>
-      apiRequest<Written<UserOptionList>>("/api/option-lists", { method: "POST", body: draft }),
+    mutationFn: (draft: Partial<UserOptionListDraft> & Pick<UserOptionListDraft, "title">) => apiRequest<Written<UserOptionList>>("/api/option-lists", { method: "POST", body: draft }),
     cache: putList,
     refetch: [userListsKey],
   });
@@ -164,8 +161,7 @@ export function useCreateList() {
 
 export function useUpdateList() {
   return useUndoableMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: UserOptionListPatch }) =>
-      apiRequest<Written<UserOptionList>>(`/api/option-lists/${id}`, { method: "PATCH", body: patch }),
+    mutationFn: ({ id, patch }: { id: string; patch: UserOptionListPatch }) => apiRequest<Written<UserOptionList>>(`/api/option-lists/${id}`, { method: "PATCH", body: patch }),
     toastLabel: () => null,
     cache: putList,
     refetch: [userListsKey],
@@ -191,10 +187,9 @@ export function useListDefinitions(): ListDefinitions {
   const settings = useSettings().data;
   return useMemo(
     () => ({
-      definitions: [
-        ...optionLists.filter((list) => !list.ownSection).map((list) => builtInDefinition(list.slug, settings)),
-        ...(data ?? []).map(userListDefinition),
-      ].toSorted((a, b) => a.title.localeCompare(b.title)),
+      definitions: [...optionLists.filter((list) => !list.ownSection).map((list) => builtInDefinition(list.slug, settings)), ...(data ?? []).map(userListDefinition)].toSorted((a, b) =>
+        a.title.localeCompare(b.title),
+      ),
       userLists: { data, isSuccess, error, failureReason, isFetching, refetch },
     }),
     [data, settings, isSuccess, error, failureReason, isFetching, refetch],

@@ -118,11 +118,7 @@ test("a save reorders, renames, recolors, adds and deletes in one undoable chang
   const [gray, red, ...rest] = seededPalette;
   if (!gray || !red) throw new Error("no colors");
 
-  const response = await save("palette", [
-    { ...red, name: "Crimson", color: "#DC2626" },
-    ...rest,
-    { name: "Sand", color: "#d6c7a1", extras: {} },
-  ], { deleted: [gray.id] });
+  const response = await save("palette", [{ ...red, name: "Crimson", color: "#DC2626" }, ...rest, { name: "Sand", color: "#d6c7a1", extras: {} }], { deleted: [gray.id] });
 
   expect(response.statusCode).toBe(200);
   const { data, change } = response.json();
@@ -151,7 +147,14 @@ test("a save is named by what it deletes, else by the one thing it changed, else
   const both = await save("desk-modes", [hybrid, { ...remote, name: "Gone" }, { ...office, extras: { onSite: false } }]);
   expect(both.json().change.label).toBe(copy.changes.changedWhole(quote("Desk modes"), "edited"));
 
-  const one = await save("desk-modes", [{ ...remote, name: "Gone" }, { ...office, extras: { onSite: false } }], { deleted: [hybrid.id] });
+  const one = await save(
+    "desk-modes",
+    [
+      { ...remote, name: "Gone" },
+      { ...office, extras: { onSite: false } },
+    ],
+    { deleted: [hybrid.id] },
+  );
   expect(one.json().change.label).toBe(copy.changes.deleted(workModes.labels, "Hybrid"));
 
   const two = await save("desk-modes", [], { deleted: [remote.id, office.id] });
@@ -179,10 +182,7 @@ test("an invalid save is rejected with a message", async () => {
 });
 
 test("a save keeping an option deleted since is refused", async () => {
-  const response = await save("palette", [
-    ...seededPalette,
-    { id: "0190a1b2-0000-7000-8000-000000000001", name: "Ghost", color: "#000000", extras: {} },
-  ]);
+  const response = await save("palette", [...seededPalette, { id: "0190a1b2-0000-7000-8000-000000000001", name: "Ghost", color: "#000000", extras: {} }]);
 
   expect(response.statusCode).toBe(409);
   expect(response.json()).toEqual({ message: copy.server.optionLists.optionsDeletedError(copy.terms.color) });
@@ -215,7 +215,11 @@ test("a quick-add takes the color the list uses least, so one freed by a delete 
   const office = await addMode("Office");
   const hybrid = await addMode("Hybrid");
   expect(hybrid.color).toBe(color("Orange").id);
-  await save("desk-modes", (await list("desk-modes")).filter((option) => option.id !== office.id), { deleted: [office.id] });
+  await save(
+    "desk-modes",
+    (await list("desk-modes")).filter((option) => option.id !== office.id),
+    { deleted: [office.id] },
+  );
 
   expect(await addMode("Desk")).toMatchObject({ color: color("Red").id, position: 2 });
 });
@@ -251,9 +255,7 @@ test("deleting an option in use needs a replacement, which takes its records", a
   const response = await save("desk-modes", [office], { deleted: [remote.id], replacements: { [remote.id]: office.id } });
   expect(response.statusCode).toBe(200);
   expect(response.json().data.map((option: Option) => option.name)).toEqual(["Office"]);
-  expect(await testApp.database.db.select({ title: jobs.title, modeId: jobs.modeId }).from(jobs).orderBy(asc(jobs.title))).toEqual([
-    { title: "A", modeId: office.id },
-  ]);
+  expect(await testApp.database.db.select({ title: jobs.title, modeId: jobs.modeId }).from(jobs).orderBy(asc(jobs.title))).toEqual([{ title: "A", modeId: office.id }]);
 });
 
 test("deleting a Palette color in use recolors its options", async () => {
@@ -285,8 +287,7 @@ async function customSetup(several: boolean) {
     payload: { entityType: "organizations", label: "Where", kind: "list", list: "locations", several },
   });
   const fieldId: string = field.json().data.id;
-  const place = async (name: string): Promise<Option> =>
-    (await testApp.app.inject({ method: "POST", url: "/api/option-lists/locations", payload: { name } })).json().data;
+  const place = async (name: string): Promise<Option> => (await testApp.app.inject({ method: "POST", url: "/api/option-lists/locations", payload: { name } })).json().data;
   const create = async (name: string, value: unknown) =>
     (await testApp.app.inject({ method: "POST", url: "/api/entities/organizations", payload: { name, [fieldId]: value } })).json().data.id as string;
   return { fieldId, place, create };
@@ -378,8 +379,7 @@ test("clearing drops the option from custom values, single and multi, and undo r
     testApp.app.inject({ method: "POST", url: "/api/custom-fields", payload: { entityType: "organizations", label: several ? "Many" : "One", kind: "list", list: "locations", several } });
   const oneId: string = (await field(false)).json().data.id;
   const manyId: string = (await field(true)).json().data.id;
-  const pick = async (name: string): Promise<Option> =>
-    (await testApp.app.inject({ method: "POST", url: "/api/option-lists/locations", payload: { name } })).json().data;
+  const pick = async (name: string): Promise<Option> => (await testApp.app.inject({ method: "POST", url: "/api/option-lists/locations", payload: { name } })).json().data;
   const finance = await pick("Finance");
   const retail = await pick("Retail");
   const write = async (name: string, values: Record<string, unknown>) =>
@@ -470,10 +470,19 @@ test("a quick-add while a Palette save holds a color waits its turn instead of d
     testApp.database.db,
     async (tx) => {
       await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
-      await tx.select().from(palette).where(eq(palette.id, ids[0] as string)).for("update");
+      await tx
+        .select()
+        .from(palette)
+        .where(eq(palette.id, ids[0] as string))
+        .for("update");
     },
     () => add("desk-modes", "Remote"),
-    (tx) => tx.select().from(palette).where(eq(palette.id, ids.at(-1) as string)).for("update"),
+    (tx) =>
+      tx
+        .select()
+        .from(palette)
+        .where(eq(palette.id, ids.at(-1) as string))
+        .for("update"),
   );
 
   expect(response.statusCode, response.body).toBe(200);

@@ -80,13 +80,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
             {words.repeat}
           </span>
           <div className="col-span-full flex min-w-0 flex-col gap-buttons">
-            <SegmentedControl
-              label={words.repeat}
-              className={segmentedFill}
-              options={repeats.values}
-              value={reminder.repeat}
-              onChange={(repeat: Repeat) => save(repeatedAs(reminder, repeat))}
-            />
+            <SegmentedControl label={words.repeat} className={segmentedFill} options={repeats.values} value={reminder.repeat} onChange={(repeat: Repeat) => save(repeatedAs(reminder, repeat))} />
             {weekly && (
               <SegmentedToggles
                 label={words.days}

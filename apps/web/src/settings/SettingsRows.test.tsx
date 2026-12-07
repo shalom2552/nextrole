@@ -31,15 +31,7 @@ const definitions = defineSettings({
 const values = { quietDays: 14, weekStartsMonday: true, snapStep: "15" } as const;
 
 function renderRows(onSave = vi.fn(async (_patch: object) => {})) {
-  render(
-    <SettingsRows
-      definitions={definitions}
-      keys={["quietDays", "weekStartsMonday", "snapStep"]}
-      values={values}
-      onSave={onSave}
-    />,
-    { wrapper: WithQueries },
-  );
+  render(<SettingsRows definitions={definitions} keys={["quietDays", "weekStartsMonday", "snapStep"]} values={values} onSave={onSave} />, { wrapper: WithQueries });
   return onSave;
 }
 
@@ -111,7 +103,11 @@ test("a few choices show side by side as a radio group named by the setting", ()
   renderRows();
 
   const group = screen.getByRole("radiogroup", { name: "Snap step" });
-  expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["15 minutes", "30 minutes"]);
+  expect(
+    within(group)
+      .getAllByRole("radio")
+      .map((radio) => radio.textContent),
+  ).toEqual(["15 minutes", "30 minutes"]);
   expect(screen.queryByRole("combobox", { name: "Snap step" })).toBeNull();
 });
 

@@ -9,19 +9,7 @@ import { organizationType } from "../entities/organizations.js";
 import { defineEntityType, type EntityType } from "../entity-types.js";
 import { type CustomFieldDefinition, resolveEntityType, switchesOff } from "../fields/custom-fields.js";
 import type { EntitySlug } from "../registry.js";
-import {
-  cutPerDay,
-  datedBounds,
-  datedDays,
-  datedFieldsOf,
-  datedGroupOf,
-  datedGroups,
-  datedItemsOf,
-  datedQuery,
-  type DatedRange,
-  monthPerDay,
-  type UnnamedDatedItem,
-} from "./dated.js";
+import { cutPerDay, datedBounds, datedDays, datedFieldsOf, datedGroupOf, datedGroups, datedItemsOf, datedQuery, type DatedRange, monthPerDay, type UnnamedDatedItem } from "./dated.js";
 
 const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
 
@@ -121,7 +109,11 @@ describe("datedItemsOf", () => {
 
   test("a start with an end answers one item carrying the end, moved along with each date of a repeating start", () => {
     const slots = plain(slotType);
-    const once = datedItemsOf(datedFieldsOf(slots), { id: "o", values: { starts: timed("2026-12-08T09:00:00.000Z", { repeat: "never", days: [], anchor: null }), ends: "2026-12-08T10:30:00.000Z" } }, week);
+    const once = datedItemsOf(
+      datedFieldsOf(slots),
+      { id: "o", values: { starts: timed("2026-12-08T09:00:00.000Z", { repeat: "never", days: [], anchor: null }), ends: "2026-12-08T10:30:00.000Z" } },
+      week,
+    );
     expect(once).toEqual([{ type: "desk-slots", id: "o", field: "starts", day: "2026-12-08", at: "2026-12-08T09:00:00.000Z", end: "2026-12-08T10:30:00.000Z", color: null }]);
 
     const daily = datedItemsOf(

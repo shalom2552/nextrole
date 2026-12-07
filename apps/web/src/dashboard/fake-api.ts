@@ -1,16 +1,4 @@
-import {
-  changeLabel,
-  copy,
-  type Dashboard,
-  parseDashboard,
-  parseOptionsEdit,
-  readDashboard,
-  refusalStatus,
-  sameDashboard,
-  setWidgetOptions,
-  widgetOptionsLabel,
-  type Written,
-} from "@nextrole/shared";
+import { changeLabel, copy, type Dashboard, parseDashboard, parseOptionsEdit, readDashboard, refusalStatus, sameDashboard, setWidgetOptions, widgetOptionsLabel, type Written } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { dashboardPath } from "./api";
 

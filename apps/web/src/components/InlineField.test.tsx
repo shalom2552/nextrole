@@ -43,11 +43,7 @@ function Harness({
             "aria-invalid": field.invalid || undefined,
             "aria-describedby": field.describedBy,
           };
-          return multiline ? (
-            <textarea {...props} onChange={(event) => field.onChange(event.target.value)} />
-          ) : (
-            <input {...props} onChange={(event) => field.onChange(event.target.value)} />
-          );
+          return multiline ? <textarea {...props} onChange={(event) => field.onChange(event.target.value)} /> : <input {...props} onChange={(event) => field.onChange(event.target.value)} />;
         }}
       </InlineField>
       <button type="button">Elsewhere</button>
@@ -217,9 +213,7 @@ function Saved({ value, onSave }: { value: string; onSave: (value: string) => st
   return (
     <>
       <InlineField value={value} onSave={onSave}>
-        {(field) => (
-          <input aria-label="Name" aria-describedby={field.describedBy} value={field.value} onChange={(event) => field.onChange(event.target.value)} />
-        )}
+        {(field) => <input aria-label="Name" aria-describedby={field.describedBy} value={field.value} onChange={(event) => field.onChange(event.target.value)} />}
       </InlineField>
       <button type="button">Elsewhere</button>
     </>

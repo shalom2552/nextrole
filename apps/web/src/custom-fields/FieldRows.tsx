@@ -20,9 +20,7 @@ import { loadFailure } from "../api/query-client";
 
 export type OpenedField = FieldDefinition | CustomFieldDefinition;
 
-
-const grid =
-  "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_auto_auto_auto]";
+const grid = "grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-option-columns md:grid-cols-[auto_minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_auto_auto_auto]";
 const row = cn(ruledRow, "pr-card relative max-md:min-h-linked-row-min max-md:py-0 transition-colors hover:bg-row-hover has-[>button:active]:bg-muted aria-[current=true]:bg-muted");
 const open = "grid grid-cols-subgrid items-center text-start outline-none after:absolute after:inset-0";
 const kindText = "min-w-0 truncate text-help text-muted-foreground";
@@ -99,7 +97,12 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
         <ul className="col-span-full grid grid-cols-subgrid">
           {managedFields(type).map((field) => (
             <li key={field.key} aria-current={field.key === selected || undefined} className={row}>
-              <OpenButton label={field.label} kind={builtInKindText(field)} mark={<IconMark label={copy.fields.sheet.builtInLabel} tip={copy.fields.sheet.builtInField} icon={LockIcon} className="relative z-10 size-option-handle" />} onClick={() => onOpen(field)}>
+              <OpenButton
+                label={field.label}
+                kind={builtInKindText(field)}
+                mark={<IconMark label={copy.fields.sheet.builtInLabel} tip={copy.fields.sheet.builtInField} icon={LockIcon} className="relative z-10 size-option-handle" />}
+                onClick={() => onOpen(field)}
+              >
                 {blank}
                 {listPart(field) ? shownInTable : blank}
                 {onCards.has(field.key) ? shownOnCards : blank}
@@ -117,9 +120,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
           )}
         </Loaded>
       </div>
-      {countsFailure && (
-        <LoadError inline title={copy.fields.rows.countsLoadError} error={countsFailure} onRetry={() => void counts.refetch()} className="px-card pb-option-add-y" />
-      )}
+      {countsFailure && <LoadError inline title={copy.fields.rows.countsLoadError} error={countsFailure} onRetry={() => void counts.refetch()} className="px-card pb-option-add-y" />}
       <CardFootRow label={copy.fields.rows.newLabel} onClick={() => setAdding(true)} />
       <NewFieldSheet
         type={type}
@@ -130,9 +131,7 @@ export function FieldRows({ type, selected, onOpen }: { type: EntityType; select
           onOpen(field);
         }}
       />
-      {error && (
-        <ErrorText className="px-card pb-option-add-y">{error}</ErrorText>
-      )}
+      {error && <ErrorText className="px-card pb-option-add-y">{error}</ErrorText>}
     </>
   );
 }
@@ -147,12 +146,22 @@ function OpenButton({ label, kind, mark, onClick, children }: { label: string; k
       className={cn(open, mark ? "col-span-full" : "col-[2/-1]")}
       onClick={onClick}
     >
-      {mark && <span id={`${id}-mark`} className="contents">{mark}</span>}
+      {mark && (
+        <span id={`${id}-mark`} className="contents">
+          {mark}
+        </span>
+      )}
       <span className="flex min-w-0 flex-col md:contents">
-        <span id={`${id}-label`} className="min-w-0 truncate text-body">{label}</span>
-        <span id={`${id}-kind`} className={kindText}>{kind}</span>
+        <span id={`${id}-label`} className="min-w-0 truncate text-body">
+          {label}
+        </span>
+        <span id={`${id}-kind`} className={kindText}>
+          {kind}
+        </span>
       </span>
-      <span id={`${id}-details`} className="contents">{children}</span>
+      <span id={`${id}-details`} className="contents">
+        {children}
+      </span>
       <ChevronRightIcon aria-hidden className="size-icon text-faint" />
     </button>
   );
@@ -163,7 +172,19 @@ const markClass = "relative z-10 size-option-handle max-md:hidden";
 const shownInTable = <IconMark label={copy.fields.rows.shownInTable} icon={Columns3Icon} className={markClass} />;
 const shownOnCards = <IconMark label={copy.fields.rows.shownOnCards} icon={GalleryVerticalEndIcon} className={markClass} />;
 
-function CustomRow({ field, filled, onCards, selected, onOpen }: { field: CustomFieldDefinition; filled: number | undefined; onCards: boolean; selected: boolean; onOpen: (field: OpenedField) => void }) {
+function CustomRow({
+  field,
+  filled,
+  onCards,
+  selected,
+  onOpen,
+}: {
+  field: CustomFieldDefinition;
+  filled: number | undefined;
+  onCards: boolean;
+  selected: boolean;
+  onOpen: (field: OpenedField) => void;
+}) {
   const { rowProps, isDragging, handle } = useSortableRow(field.id, field.label);
   const listTitle = useListTitle();
   return (

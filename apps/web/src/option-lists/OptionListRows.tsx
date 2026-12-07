@@ -76,10 +76,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
             <EmptyState icon={ListIcon} title={copy.optionLists.options.emptyTitle(definition.labels)} description={copy.optionLists.options.emptyDescription(definition.labels)} />
           ) : (
             <div className="relative -my-focus-ring overflow-x-auto py-focus-ring">
-              <div
-                className="grid min-w-min grid-cols-(--option-grid) overflow-x-clip gap-x-option-columns"
-                style={{ "--option-grid": tracks.join(" ") } as CSSProperties}
-              >
+              <div className="grid min-w-min grid-cols-(--option-grid) overflow-x-clip gap-x-option-columns" style={{ "--option-grid": tracks.join(" ") } as CSSProperties}>
                 {(extras.length > 0 || readout) && (
                   <div className={cn(row, "text-field-label text-faint")}>
                     <span aria-hidden className="justify-self-start ps-input-x" style={{ gridColumnStart: tracks.indexOf(nameTrack) + 1 }}>
@@ -105,9 +102,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
             </div>
           )}
           <AddOption draft={draft} label={copy.optionLists.options.addLabel(definition.labels)} />
-          {draft.error && (
-            <ErrorText className="px-card pb-option-add-y">{draft.error}</ErrorText>
-          )}
+          {draft.error && <ErrorText className="px-card pb-option-add-y">{draft.error}</ErrorText>}
           <DraftDeleteDialog
             draft={draft}
             onCancel={() => {
@@ -162,32 +157,14 @@ function OptionRow({ draft, option, helpId, readout, onDelete }: OptionRowProps)
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild disabled={editingName || adding} onPointerDown={outsideRowOnly} onContextMenu={outsideRowOnly}>
-        <li
-          {...rowProps}
-          data-row
-          data-slot="option-row"
-          tabIndex={-1}
-          className={cn(row, "bg-card outline-none", isDragging && "relative z-10 rounded-control shadow-md")}
-        >
+        <li {...rowProps} data-row data-slot="option-row" tabIndex={-1} className={cn(row, "bg-card outline-none", isDragging && "relative z-10 rounded-control shadow-md")}>
           {handle}
           {!draft.colored ? null : (
             <span className="flex max-md:ml-option-columns">
               {definition.color === "own" ? (
-            <ColorInput
-              ref={colorControl as Ref<HTMLInputElement>}
-              value={option.color}
-              label={colorLabel}
-              disabled={adding}
-              onSave={(color) => draft.update(option.id, { color })}
-            />
-          ) : (
-            <PalettePicker
-              ref={colorControl as Ref<HTMLButtonElement>}
-              value={option.color}
-              label={colorLabel}
-              disabled={adding}
-              onChange={(color) => draft.setColor(option.id, color)}
-            />
+                <ColorInput ref={colorControl as Ref<HTMLInputElement>} value={option.color} label={colorLabel} disabled={adding} onSave={(color) => draft.update(option.id, { color })} />
+              ) : (
+                <PalettePicker ref={colorControl as Ref<HTMLButtonElement>} value={option.color} label={colorLabel} disabled={adding} onChange={(color) => draft.setColor(option.id, color)} />
               )}
             </span>
           )}
@@ -335,7 +312,9 @@ function AddOption({ draft, label }: { draft: OptionListDraft; label: string }) 
         />
       </div>
       {error && (
-        <ErrorText id={errorId} className="pb-option-add-y">{error}</ErrorText>
+        <ErrorText id={errorId} className="pb-option-add-y">
+          {error}
+        </ErrorText>
       )}
     </div>
   );

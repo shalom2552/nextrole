@@ -163,7 +163,15 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
             {hits.length === 0 && found.current && <p className={pickerNote}>{copy.common.noMatches}</p>}
             {failure && <PickerRetry touch={touch} onRetry={() => void found.refetch()} />}
             {hits.map((hit) => (
-              <HitRow key={hitValue(hit)} value={hitValue(hit)} type={typeOf(hit)} record={hit.record} old={waiting} touch={touch} onSelect={() => onChoose({ to: recordPath(typeOf(hit), hit.record.id) })} />
+              <HitRow
+                key={hitValue(hit)}
+                value={hitValue(hit)}
+                type={typeOf(hit)}
+                record={hit.record}
+                old={waiting}
+                touch={touch}
+                onSelect={() => onChoose({ to: recordPath(typeOf(hit), hit.record.id) })}
+              />
             ))}
             {more && <PickerMore touch={touch} loading={found.isFetchingNextPage} onMore={() => void found.fetchNextPage()} />}
           </CommandGroup>
@@ -171,13 +179,7 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
         {groups.map(({ group, heading, rows }) => (
           <CommandGroup key={group} heading={heading} className={pickerGroup}>
             {rows.map((command) => (
-              <CommandItem
-                key={command.id}
-                value={command.id}
-                aria-keyshortcuts={command.chord && ariaKeys(command.chord, mac)}
-                onSelect={() => onChoose(command.run)}
-                className={pickerItem(touch)}
-              >
+              <CommandItem key={command.id} value={command.id} aria-keyshortcuts={command.chord && ariaKeys(command.chord, mac)} onSelect={() => onChoose(command.run)} className={pickerItem(touch)}>
                 <MenuRowIcon icon={command.icon} />
                 <PickerItemName name={command.label} />
                 {!touch && command.chord && <Kbd aria-hidden data-slot="command-shortcut" chord={command.chord} className="ms-auto" />}

@@ -295,19 +295,14 @@ export function ResponsiveDialog({
     <div className="flex min-h-control min-w-0 flex-1 items-center gap-buttons">
       {back && (
         <TooltipProvider>
-          <IconButton
-            ref={focusOnMount}
-            label={copy.common.back}
-            icon={ArrowLeftIcon}
-            tone="default"
-            size="icon"
-            data-edge="start"
-            onFocus={(event) => event.preventDefault()}
-            onClick={back}
-          />
+          <IconButton ref={focusOnMount} label={copy.common.back} icon={ArrowLeftIcon} tone="default" size="icon" data-edge="start" onFocus={(event) => event.preventDefault()} onClick={back} />
         </TooltipProvider>
       )}
-      <ViewTitle id={titleId} kind={dock ? "side" : mobile ? "drawer" : "dialog"} className={top.heading ? "sr-only" : cn("min-w-0 text-start text-dialog-title", (onBack || headEnd) && !drawer ? "truncate" : "wrap-break-word")}>
+      <ViewTitle
+        id={titleId}
+        kind={dock ? "side" : mobile ? "drawer" : "dialog"}
+        className={top.heading ? "sr-only" : cn("min-w-0 text-start text-dialog-title", (onBack || headEnd) && !drawer ? "truncate" : "wrap-break-word")}
+      >
         {top.title}
       </ViewTitle>
       {top.heading}
@@ -361,14 +356,7 @@ export function ResponsiveDialog({
       {dock ? (
         exit.value &&
         createPortal(
-          <section
-            {...exit.props}
-            ref={contentRef}
-            data-slot="side-panel"
-            aria-labelledby={titleId}
-            aria-describedby={describedBy}
-            className="flex min-h-0 w-side-panel flex-1 flex-col"
-          >
+          <section {...exit.props} ref={contentRef} data-slot="side-panel" aria-labelledby={titleId} aria-describedby={describedBy} className="flex min-h-0 w-side-panel flex-1 flex-col">
             {top.description ? (
               <div className="flex shrink-0 flex-col border-b px-dialog-x pb-dialog-y">
                 {described(
@@ -390,7 +378,15 @@ export function ResponsiveDialog({
         )
       ) : mobile ? (
         <Drawer open={open} onOpenChange={dismiss} repositionInputs={false} autoFocus={focusFirstOnPhone}>
-          <DrawerContent ref={contentRef} aria-describedby={describedBy} className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0" onEscapeKeyDown={escapeKeyDown} onInteractOutside={keepForToast} onOpenAutoFocus={autoFocus && focusFirstOnPhone ? undefined : focusDialog} onCloseAutoFocus={onCloseAutoFocus}>
+          <DrawerContent
+            ref={contentRef}
+            aria-describedby={describedBy}
+            className="pb-safe-bottom data-[vaul-drawer-direction=bottom]:max-h-drawer-height data-[vaul-drawer-direction=bottom]:rounded-t-sheet data-[vaul-drawer-direction=bottom]:border-t-0"
+            onEscapeKeyDown={escapeKeyDown}
+            onInteractOutside={keepForToast}
+            onOpenAutoFocus={autoFocus && focusFirstOnPhone ? undefined : focusDialog}
+            onCloseAutoFocus={onCloseAutoFocus}
+          >
             <DrawerHeader className={top.description ? "shrink-0 gap-0 border-b px-dialog-x pt-0 pb-dialog-y text-start" : "shrink-0 border-b px-dialog-x pt-0 pb-grabber-bottom text-start"}>
               {described(header)}
             </DrawerHeader>
@@ -412,7 +408,9 @@ export function ResponsiveDialog({
             {bare ? (
               <DialogTitle className="sr-only">{top.title}</DialogTitle>
             ) : (
-              <DialogHeader className={top.description ? "shrink-0 gap-0 border-b pb-dialog-y pl-dialog-x pr-dialog-close" : "h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close"}>
+              <DialogHeader
+                className={top.description ? "shrink-0 gap-0 border-b pb-dialog-y pl-dialog-x pr-dialog-close" : "h-dialog-head shrink-0 justify-center border-b pl-dialog-x pr-dialog-close"}
+              >
                 {described(header)}
               </DialogHeader>
             )}
@@ -466,9 +464,6 @@ interface ViewScopeProps {
 }
 
 function ViewScope({ id, markDirty, action, children }: ViewScopeProps) {
-  const view = useMemo<DialogView>(
-    () => ({ markDirty: (key, value) => markDirty(id, key, value), cancel: () => action("cancel"), close: () => action("close") }),
-    [id, markDirty, action],
-  );
+  const view = useMemo<DialogView>(() => ({ markDirty: (key, value) => markDirty(id, key, value), cancel: () => action("cancel"), close: () => action("close") }), [id, markDirty, action]);
   return <ViewContext.Provider value={view}>{children}</ViewContext.Provider>;
 }

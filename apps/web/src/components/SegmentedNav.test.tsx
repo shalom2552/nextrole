@@ -13,7 +13,14 @@ const items = [
 ];
 
 test("switching between the views keeps one history entry", async () => {
-  const root = createRootRoute({ component: () => (<><SegmentedNav label="Record types" items={items} /><Outlet /></>) });
+  const root = createRootRoute({
+    component: () => (
+      <>
+        <SegmentedNav label="Record types" items={items} />
+        <Outlet />
+      </>
+    ),
+  });
   const pages = items.map((item) => createRoute({ getParentRoute: () => root, path: item.to, component: () => <p>{item.label} page</p> }));
   const history = createMemoryHistory({ initialEntries: ["/contacts"] });
   const router = createRouter({ routeTree: root.addChildren(pages), history });
@@ -41,7 +48,14 @@ test("the current view scrolls into view, so a tab past a phone's edge shows on 
   vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
     return [...document.querySelectorAll("[data-slot=segmented-choice]")].indexOf(this) * 100;
   });
-  const root = createRootRoute({ component: () => (<><SegmentedNav label="Record types" items={items} /><Outlet /></>) });
+  const root = createRootRoute({
+    component: () => (
+      <>
+        <SegmentedNav label="Record types" items={items} />
+        <Outlet />
+      </>
+    ),
+  });
   const pages = items.map((item) => createRoute({ getParentRoute: () => root, path: item.to, component: () => <p>{item.label} page</p> }));
   const router = createRouter({ routeTree: root.addChildren(pages), history: createMemoryHistory({ initialEntries: ["/organizations"] }) });
   render(<RouterProvider router={router} />);
@@ -52,7 +66,14 @@ test("the current view scrolls into view, so a tab past a phone's edge shows on 
 });
 
 test("the track and its row of choices carry the slots the phone fill rule reads", async () => {
-  const root = createRootRoute({ component: () => (<><SegmentedNav label="Record types" items={items} /><Outlet /></>) });
+  const root = createRootRoute({
+    component: () => (
+      <>
+        <SegmentedNav label="Record types" items={items} />
+        <Outlet />
+      </>
+    ),
+  });
   const pages = items.map((item) => createRoute({ getParentRoute: () => root, path: item.to, component: () => <p>{item.label} page</p> }));
   const router = createRouter({ routeTree: root.addChildren(pages), history: createMemoryHistory({ initialEntries: ["/contacts"] }) });
   render(<RouterProvider router={router} />);

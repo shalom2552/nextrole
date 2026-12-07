@@ -32,7 +32,18 @@ test("a field named as a starter field with Show on Cards off stays off the card
 });
 
 test("a Contacts card shows a field with Show on Cards on by default, after its own lines", () => {
-  const role: CustomFieldDefinition = { entityType: "contacts", showInTable: true, showOnCards: true, showOnCalendar: false, position: 0, id: "role-id", label: names.role, kind: "list", list: "roles", several: false };
+  const role: CustomFieldDefinition = {
+    entityType: "contacts",
+    showInTable: true,
+    showOnCards: true,
+    showOnCalendar: false,
+    position: 0,
+    id: "role-id",
+    label: names.role,
+    kind: "list",
+    list: "roles",
+    several: false,
+  };
   const contacts = resolveEntityType(contactType, [role]);
   expect(shownCardFields(null, cardSetup(contacts, listFieldsOf(contacts), "kind"))).toEqual(["waiting", "role-id"]);
 });

@@ -1,13 +1,4 @@
-import {
-  cleanText,
-  type NoteChoice,
-  type NoteChoices,
-  noteBodyOf,
-  noteChoicesMax,
-  noteChoicesShown,
-  readNoteColor,
-  type ReminderState,
-} from "@nextrole/shared";
+import { cleanText, type NoteChoice, type NoteChoices, noteBodyOf, noteChoicesMax, noteChoicesShown, readNoteColor, type ReminderState } from "@nextrole/shared";
 import { and, asc, desc, ilike, not, or, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
@@ -56,7 +47,11 @@ export function noteChoiceRoutes(db: Db, registrations: readonly EntityRegistrat
         .orderBy(asc(done), desc(notes.pinned as PgColumn), desc(notes.updatedAt), desc(notes.id))
         .limit(asked);
       const rows = [...reminders, ...others].map((row) => ({ ...row, body: noteBodyOf(row.body) }));
-      const current = await currentMentions(db, relations, rows.flatMap((row) => row.body ?? []));
+      const current = await currentMentions(
+        db,
+        relations,
+        rows.flatMap((row) => row.body ?? []),
+      );
       return {
         notes: rows.map(
           (row): NoteChoice => ({

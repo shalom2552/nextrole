@@ -39,7 +39,6 @@ describe("a planned Interaction", () => {
     expect(derive("2026-11-23T13:45:00.000Z", [planned("2026-11-23T14:00:00.000Z")], { reminderLead: "15" }).derived).toHaveLength(1);
   });
 
-
   test("a day ahead is 24 hours ahead, across a DST change too", () => {
     const { derived, next } = derive("2026-10-31T14:00:00.000Z", [planned("2026-11-01T14:00:00.000Z"), planned("2026-11-01T15:00:00.000Z", meeting)], { reminderLead: "1440" });
     expect(derived.map(({ key, at }) => ({ key, at }))).toEqual([{ key: `planned:${call}`, at: "2026-10-31T14:00:00.000Z" }]);

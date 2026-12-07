@@ -179,7 +179,11 @@ test("a rename reads an open Search again, with the week", async () => {
   await waitFor(() => expect(reads()).toHaveLength(2));
   await settle();
 
-  expect(reads().map((call) => call.url).sort()).toEqual(["/api/dated", "/api/search"]);
+  expect(
+    reads()
+      .map((call) => call.url)
+      .sort(),
+  ).toEqual(["/api/dated", "/api/search"]);
 });
 
 test("a move or a delete marks a closed Search stale, so the move reads only the week", async () => {
@@ -303,19 +307,30 @@ test("a second move of one Block is sent once the first answers, and the first a
   act(() => writes().place(outreach, first));
   await waitFor(() => expect(patches()).toHaveLength(1));
   act(() => writes().place(firstPlace, second));
-  await waitFor(() => expect(cached(client)).toEqual([["b1", second.start, second.end], ["b2", prep.at, prep.end]]));
+  await waitFor(() =>
+    expect(cached(client)).toEqual([
+      ["b1", second.start, second.end],
+      ["b2", prep.at, prep.end],
+    ]),
+  );
   expect(patches()).toHaveLength(1);
 
   await answer();
   await settle();
-  expect(cached(client)).toEqual([["b1", second.start, second.end], ["b2", prep.at, prep.end]]);
+  expect(cached(client)).toEqual([
+    ["b1", second.start, second.end],
+    ["b2", prep.at, prep.end],
+  ]);
   await waitFor(() => expect(patches().map((call) => call.body)).toEqual([blockValues(first), blockValues(second)]));
   expect(reads()).toEqual([]);
 
   await answer();
   await waitFor(() => expect(reads()).toHaveLength(1));
   await settle();
-  expect(cached(client)).toEqual([["b1", second.start, second.end], ["b2", prep.at, prep.end]]);
+  expect(cached(client)).toEqual([
+    ["b1", second.start, second.end],
+    ["b2", prep.at, prep.end],
+  ]);
 });
 
 test("a delete during a pending move keeps the Block deleted when the move answers, and is sent after it", async () => {
@@ -381,6 +396,9 @@ test("a failed delete puts the Block back where it was last answered, with an er
   await answer(false);
   await settle();
 
-  expect(cached(client)).toEqual([["b1", outreach.at, outreach.end], ["b2", prep.at, prep.end]]);
+  expect(cached(client)).toEqual([
+    ["b1", outreach.at, outreach.end],
+    ["b2", prep.at, prep.end],
+  ]);
   expect(failed).toHaveBeenCalledTimes(1);
 });

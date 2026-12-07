@@ -61,14 +61,7 @@ export const defaultDashboard: Dashboard = {
   columns: 2,
   heights: "even",
   band: { show: "buttons", look: "card", buttons: 2 },
-  widgets: [
-    main(6, "reminders"),
-    main(1, "followUpsDue"),
-    main(4, "pipeline", 2),
-    main(2, "waitingOnMe"),
-    main(5, "recentInteractions"),
-    { ...main(3, "quiet"), home: "right" },
-  ],
+  widgets: [main(6, "reminders"), main(1, "followUpsDue"), main(4, "pipeline", 2), main(2, "waitingOnMe"), main(5, "recentInteractions"), { ...main(3, "quiet"), home: "right" }],
 };
 
 const { errors } = words;

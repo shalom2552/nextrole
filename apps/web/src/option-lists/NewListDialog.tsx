@@ -87,7 +87,9 @@ function NewListView({ onCreated, initialName = "" }: Pick<NewListDialogProps, "
               }}
             />
             {error && (
-              <ErrorText id={errorId} className="mt-label">{error}</ErrorText>
+              <ErrorText id={errorId} className="mt-label">
+                {error}
+              </ErrorText>
             )}
           </SettingRow>
         </RowGroup>

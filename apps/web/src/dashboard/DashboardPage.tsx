@@ -115,32 +115,32 @@ export function DashboardPage() {
             const shown = draft.draft ?? saved;
             return (
               <>
-              <EditPanel
-                dashboard={draft.draft}
-                beside={beside}
-                fit={fit}
-                entryId={entryId}
-                dirty={draft.dirty}
-                atDefault={draft.atDefault}
-                onLayout={onLayout}
-                onAdd={() => setAdding(true)}
-                onReset={draft.reset}
-                onDiscard={draft.discard}
-                onSave={done}
-              />
-              <TopBand band={shown.band} editing={editing} />
-              <DashboardWidgets
-                dashboard={shown}
-                fit={fit}
-                register={focus.register}
-                edit={editing ? cardEdit : undefined}
-                carry={carry}
-                onAdd={() => {
-                  edit();
-                  setAdding(true);
-                }}
-              />
-              <WidgetGallery open={adding} onOpenChange={setAdding} widgets={shown.widgets} onAdd={add} carry={carry} />
+                <EditPanel
+                  dashboard={draft.draft}
+                  beside={beside}
+                  fit={fit}
+                  entryId={entryId}
+                  dirty={draft.dirty}
+                  atDefault={draft.atDefault}
+                  onLayout={onLayout}
+                  onAdd={() => setAdding(true)}
+                  onReset={draft.reset}
+                  onDiscard={draft.discard}
+                  onSave={done}
+                />
+                <TopBand band={shown.band} editing={editing} />
+                <DashboardWidgets
+                  dashboard={shown}
+                  fit={fit}
+                  register={focus.register}
+                  edit={editing ? cardEdit : undefined}
+                  carry={carry}
+                  onAdd={() => {
+                    edit();
+                    setAdding(true);
+                  }}
+                />
+                <WidgetGallery open={adding} onOpenChange={setAdding} widgets={shown.widgets} onAdd={add} carry={carry} />
               </>
             );
           }}

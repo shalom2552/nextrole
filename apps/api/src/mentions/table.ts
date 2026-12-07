@@ -13,10 +13,5 @@ export const mentions = pgTable(
     toType: text("to_type").notNull(),
     toId: uuid("to_id").notNull(),
   },
-  (table) => [
-    uniqueIndex("mentions_unique").on(table.fromId, table.toId),
-    index("mentions_to_id").on(table.toId),
-    oneOf("mentions", table.fromType, slugs),
-    oneOf("mentions", table.toType, slugs),
-  ],
+  (table) => [uniqueIndex("mentions_unique").on(table.fromId, table.toId), index("mentions_to_id").on(table.toId), oneOf("mentions", table.fromType, slugs), oneOf("mentions", table.toType, slugs)],
 );

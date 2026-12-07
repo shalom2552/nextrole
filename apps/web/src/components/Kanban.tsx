@@ -157,15 +157,7 @@ export function Kanban<Row>({ columns, errorTitle, empty, allHidden, ...board }:
   return (
     <div className="flex flex-col md:min-h-0 md:flex-1">
       <Loaded query={columns} title={errorTitle} loading={<BoardLoading />}>
-        {(data) =>
-          empty && data.every((column) => column.rows.length === 0) ? (
-            empty
-          ) : allHidden && data.every((column) => column.hidden) ? (
-            allHidden
-          ) : (
-            <Board columns={data} {...board} />
-          )
-        }
+        {(data) => (empty && data.every((column) => column.rows.length === 0) ? empty : allHidden && data.every((column) => column.hidden) ? allHidden : <Board columns={data} {...board} />)}
       </Loaded>
     </div>
   );
@@ -453,9 +445,7 @@ function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, ke
     data: { kind: "column", key: column.key, column: id, columnLabel: column.label, count, color: column.color, index },
   });
   const nameId = useId();
-  const cardOf = (row: Row) => (
-    <KanbanCard row={row} id={rowId(row)} column={id} columnLabel={column.label} rowLink={rowLink} rowName={rowName} card={card} keep={keep} focusedRef={focusedRef} />
-  );
+  const cardOf = (row: Row) => <KanbanCard row={row} id={rowId(row)} column={id} columnLabel={column.label} rowLink={rowLink} rowName={rowName} card={card} keep={keep} focusedRef={focusedRef} />;
   const cards = { rows, rowId, nameId, count, cardOf };
   const Head = cut ? "h3" : "h2";
   const headOver = active !== null && isHead(active);
@@ -555,7 +545,12 @@ function AllCards<Row>({ rows, rowId, nameId, count, cardOf, more, open }: Cards
         ))}
       </ul>
       {count > rows.length && (
-        <Link to={open.to} search={open.search} data-slot="column-more" className="flex min-h-picker-item items-center self-start rounded-item px-kanban-card-x text-caption text-faint transition-colors pointer-coarse:min-h-button-hit hover:text-foreground">
+        <Link
+          to={open.to}
+          search={open.search}
+          data-slot="column-more"
+          className="flex min-h-picker-item items-center self-start rounded-item px-kanban-card-x text-caption text-faint transition-colors pointer-coarse:min-h-button-hit hover:text-foreground"
+        >
           {more(count - rows.length)}
         </Link>
       )}

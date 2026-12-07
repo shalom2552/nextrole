@@ -40,10 +40,18 @@ test("Fields & Lists opens from the sidebar on the first record type, with Field
 
   expect(screen.getByRole("heading", { level: 1, name: copy.terms.fieldsAndLists.title })).toBeDefined();
   expect(window.location.pathname).toBe("/fields/applications");
-  expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual([copy.optionLists.sections.fields, copy.optionLists.sections.lists, copy.optionLists.sections.stages, copy.optionLists.sections.colors, copy.optionLists.sections.builtIn]);
+  expect(
+    within(tabs)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual([copy.optionLists.sections.fields, copy.optionLists.sections.lists, copy.optionLists.sections.stages, copy.optionLists.sections.colors, copy.optionLists.sections.builtIn]);
   expect(within(tabs).getByRole("link", { name: copy.optionLists.sections.fields }).getAttribute("aria-current")).toBe("page");
   const types = screen.getByRole("navigation", { name: copy.optionLists.page.recordTypesLabel });
-  expect(within(types).getAllByRole("link").map((link) => link.textContent)).toEqual([copy.terms.application, copy.terms.organization, copy.terms.contact, copy.terms.interaction, copy.terms.note].map((noun) => noun.title.many));
+  expect(
+    within(types)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual([copy.terms.application, copy.terms.organization, copy.terms.contact, copy.terms.interaction, copy.terms.note].map((noun) => noun.title.many));
   expect(within(types).getByRole("link", { name: copy.terms.application.title.many }).getAttribute("aria-current")).toBe("page");
   expect(await screen.findByRole("button", { name: copy.terms.organization.title.one })).toBeDefined();
   expect(screen.getByText(copy.optionLists.fields.description)).toBeDefined();
@@ -60,7 +68,11 @@ test("a record type link opens that type's fields, built-in ones marked, with Fi
   await waitFor(() => expect(window.location.pathname).toBe("/fields/contacts"));
   const section = await screen.findByRole("region", { name: copy.optionLists.sections.fields });
   expect(await within(section).findByRole("button", { name: copy.records.fields.email })).toBeDefined();
-  expect(within(screen.getByRole("navigation", { name: copy.optionLists.page.navLabel })).getByRole("link", { name: copy.optionLists.sections.fields }).getAttribute("aria-current")).toBe("page");
+  expect(
+    within(screen.getByRole("navigation", { name: copy.optionLists.page.navLabel }))
+      .getByRole("link", { name: copy.optionLists.sections.fields })
+      .getAttribute("aria-current"),
+  ).toBe("page");
   expect(within(section).getAllByRole("img", { name: copy.fields.sheet.builtInLabel }).length).toBeGreaterThan(0);
 });
 

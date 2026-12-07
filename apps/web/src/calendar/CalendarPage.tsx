@@ -192,7 +192,13 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const keepDraft = (patch: Partial<BlockDraft>, nextDay?: string) => {
     const { state } = here();
     if (!state.blockDraft) return;
-    void navigate({ to: calendarPath, search: (current: Search) => (nextDay ? { ...current, day: nextDay } : current), state: { blockPanel: state.blockPanel, blockDraft: { ...state.blockDraft, ...patch } }, replace: true, resetScroll: false });
+    void navigate({
+      to: calendarPath,
+      search: (current: Search) => (nextDay ? { ...current, day: nextDay } : current),
+      state: { blockPanel: state.blockPanel, blockDraft: { ...state.blockDraft, ...patch } },
+      replace: true,
+      resetScroll: false,
+    });
   };
   const follow = (times: BlockTimes) => {
     const moved = zonedWall(times.start, timeZone).day;

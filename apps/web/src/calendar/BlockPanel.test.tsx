@@ -99,9 +99,7 @@ test("a new date moves start and end together in one save, keeping the length", 
 
   edit(copy.common.date, "2026-12-08");
 
-  await waitFor(() =>
-    expect(blockWrites()).toEqual([{ method: "PATCH", url: `/api/entities/blocks/${outreach.id}`, body: blockValues({ start: at("2026-12-08", 9), end: at("2026-12-08", 10) }) }]),
-  );
+  await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: `/api/entities/blocks/${outreach.id}`, body: blockValues({ start: at("2026-12-08", 9), end: at("2026-12-08", 10) }) }]));
   const tuesday = screen.getByRole("group", { name: "Tuesday, December 8", hidden: true });
   await waitFor(() => expect(within(tuesday).getByRole("button", { name: /^Outreach, /, hidden: true })).toBeDefined());
 });

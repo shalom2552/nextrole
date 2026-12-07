@@ -51,7 +51,13 @@ test("a time, a repeat or days with no date are refused", () => {
 });
 
 test("a repeat outside the list, a bad day or a bad day of the month is refused by name", () => {
-  expect(parse({ at, repeat: "yearly" })).toEqual({ ok: false, message: copy.fields.value.fixedChoice(words.repeatLabel(label), repeats.values.map((entry) => entry.label)) });
+  expect(parse({ at, repeat: "yearly" })).toEqual({
+    ok: false,
+    message: copy.fields.value.fixedChoice(
+      words.repeatLabel(label),
+      repeats.values.map((entry) => entry.label),
+    ),
+  });
   expect(parse({ at, repeat: "weekly", days: [7] })).toEqual({ ok: false, message: copy.fields.value.weekdayList(words.daysLabel(label)) });
   expect(parse({ at, repeat: "weekly", days: "1" })).toEqual({ ok: false, message: copy.fields.value.weekdayList(words.daysLabel(label)) });
   expect(parse({ at, repeat: "weekly", days: [1, 1] })).toEqual({ ok: false, message: copy.fields.value.weekdayTwice(words.daysLabel(label)) });

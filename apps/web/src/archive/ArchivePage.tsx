@@ -195,7 +195,8 @@ function RestoreButton({ label, phone, busy, onClick }: RestoreButtonProps) {
   const press = () => {
     if (!busy) onClick();
   };
-  if (phone) return <IconButton label={label} tooltip={copy.common.restore} icon={ArchiveRestoreIcon} tone="default" data-edge="end" data-row-action="" aria-disabled={busy || undefined} onClick={press} />;
+  if (phone)
+    return <IconButton label={label} tooltip={copy.common.restore} icon={ArchiveRestoreIcon} tone="default" data-edge="end" data-row-action="" aria-disabled={busy || undefined} onClick={press} />;
   return (
     <Button variant="ghost" size="sm" aria-label={label} data-row-action="" aria-disabled={busy || undefined} onClick={press}>
       <ArchiveRestoreIcon />

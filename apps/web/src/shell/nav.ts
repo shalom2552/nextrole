@@ -64,8 +64,6 @@ export function currentItem(items: readonly NavItem[], pathname: string): NavIte
   return items.filter((item) => isCurrent(item, pathname)).toSorted((a, b) => b.path.length - a.path.length)[0];
 }
 
-export const sidebarButton = cn(
-  "gap-nav-gap rounded-item py-0 hover:bg-row-hover data-active:hover:bg-sidebar-accent group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:p-0!",
-);
+export const sidebarButton = cn("gap-nav-gap rounded-item py-0 hover:bg-row-hover data-active:hover:bg-sidebar-accent group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:p-0!");
 
 export const navButton = cn(sidebarButton, "h-nav-item px-nav-item-x text-nav group-data-[collapsible=icon]:h-nav-item! group-data-[collapsible=icon]:px-nav-item-x!");

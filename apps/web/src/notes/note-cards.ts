@@ -104,7 +104,12 @@ function groupPinned(records: readonly EntityRecord[]): NoteGroups | null {
   const pinned = records.filter((record) => isPinned(record.values));
   if (pinned.length === 0) return null;
   const others = records.filter((record) => !isPinned(record.values));
-  return others.length > 0 ? [{ group: "pinned", notes: pinned }, { group: "others", notes: others }] : [{ group: "pinned", notes: pinned }];
+  return others.length > 0
+    ? [
+        { group: "pinned", notes: pinned },
+        { group: "others", notes: others },
+      ]
+    : [{ group: "pinned", notes: pinned }];
 }
 
 export function groupNotes(records: readonly EntityRecord[], segment: NoteSegment, today: string): NoteGroups | null {

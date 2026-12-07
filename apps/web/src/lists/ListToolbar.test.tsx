@@ -100,7 +100,18 @@ test("on a desktop the left side holds the tabs with Reset and Save, then search
   renderToolbar({ initial: { filters: [kindFilter] }, views });
   await screen.findByRole("button", { name: kindChip });
 
-  expect(order()).toEqual([copy.lists.views.tabs, copy.lists.views.resetChanges, copy.lists.search.label, filterOne, displayTitle, newOrganization, viewType.table, viewType.kanban, kindChip, removeKind]);
+  expect(order()).toEqual([
+    copy.lists.views.tabs,
+    copy.lists.views.resetChanges,
+    copy.lists.search.label,
+    filterOne,
+    displayTitle,
+    newOrganization,
+    viewType.table,
+    viewType.kanban,
+    kindChip,
+    removeKind,
+  ]);
   const { tabs, reset, create, search, filter, display, count, kanban, chip } = parts;
   expect(rowsOf([tabs(), reset(), create(), search(), filter(), display(), count(), kanban(), chip()])).toEqual([0, 0, 0, 1, 1, 1, 1, 1, 2]);
   expect(count().compareDocumentPosition(kanban()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -117,7 +128,8 @@ test("on a phone the rows are the tabs alone; search, Filter, Display and New; t
   expect(screen.queryByRole("radiogroup", { name: viewType.label })).toBeNull();
 });
 
-const shownRows = () => [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => !row.matches("[aria-live]") && (row.textContent !== "" || row.querySelector("button, a, textarea")));
+const shownRows = () =>
+  [...(document.querySelector("[data-slot=list-toolbar]")?.children ?? [])].filter((row) => !row.matches("[aria-live]") && (row.textContent !== "" || row.querySelector("button, a, textarea")));
 
 test("on a phone an unchanged view adds no row after the chips", async () => {
   renderToolbar({ width: 400, views: { tabs: null, actions: null } });
@@ -132,7 +144,11 @@ test("on a phone the view type is the Display sheet's first row, as text, and a 
 
   const sheet = await screen.findByRole("dialog", { name: displayTitle });
   const group = within(sheet).getByRole("radiogroup", { name: viewType.label });
-  expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual([viewType.table, viewType.kanban]);
+  expect(
+    within(group)
+      .getAllByRole("radio")
+      .map((radio) => radio.textContent),
+  ).toEqual([viewType.table, viewType.kanban]);
   const sort = within(sheet).getByRole("button", { name: copy.lists.display.sortedBy(label.name) });
   expect(group.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
@@ -268,7 +284,11 @@ test("on a phone the Display sheet holds the Sort and Group boxes and the column
 });
 
 test.each([
-  ["a sort and a group", { sort: { field: "kind", direction: "asc" }, group: "kind" }, `${displayTitle}, ${copy.lists.display.sortChanged(label.kind, false)}, ${copy.lists.display.groupChanged(label.kind)}`],
+  [
+    "a sort and a group",
+    { sort: { field: "kind", direction: "asc" }, group: "kind" },
+    `${displayTitle}, ${copy.lists.display.sortChanged(label.kind, false)}, ${copy.lists.display.groupChanged(label.kind)}`,
+  ],
   ["a filter only", { filters: [kindFilter] }, displayTitle],
   ["a kanban", { viewType: "kanban" }, `${displayTitle}, ${copy.lists.display.kanbanChanged}`],
 ] as const)("on a phone with %s the Display button is named %s", async (_case, initial, name) => {

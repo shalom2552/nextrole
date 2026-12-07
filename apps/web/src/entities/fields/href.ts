@@ -13,7 +13,10 @@ function hostname(url: string): string {
 }
 
 export function bareUrl(url: string): string {
-  return url.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
+  return url
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/\/$/, "");
 }
 
 const slugHosts = new Set(["linkedin.com", "github.com"]);

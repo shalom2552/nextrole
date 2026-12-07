@@ -23,8 +23,7 @@ async function finishClosing() {
   });
 }
 
-const panelControls = (panel: HTMLElement) =>
-  [...panel.querySelectorAll("button")].map((control) => control.getAttribute("aria-label") ?? control.closest("label")?.textContent);
+const panelControls = (panel: HTMLElement) => [...panel.querySelectorAll("button")].map((control) => control.getAttribute("aria-label") ?? control.closest("label")?.textContent);
 
 test("on a desktop Display is a labeled button whose popover holds Sort, its direction, Group and the column checklist, in that order", async () => {
   renderDisplay();
@@ -34,7 +33,15 @@ test("on a desktop Display is a labeled button whose popover holds Sort, its dir
 
   const panel = await screen.findByRole("dialog", { name: displayTitle });
   expect(document.activeElement).toBe(panel);
-  expect(panelControls(panel)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.noGrouping, copy.lists.display.showArchived, label.name, label.kind, label.location]);
+  expect(panelControls(panel)).toEqual([
+    copy.lists.display.sortedBy(label.name),
+    copy.common.components.sortDirection.ascending,
+    copy.lists.display.noGrouping,
+    copy.lists.display.showArchived,
+    label.name,
+    label.kind,
+    label.location,
+  ]);
   expect(within(panel).getByRole("group", { name: copy.lists.columns.title })).toBeDefined();
 });
 
@@ -143,7 +150,15 @@ test("on a desktop Tab walks the Display popover from the top and on out of it, 
     pressTab();
     walked.push(document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.closest("label")?.textContent ?? document.activeElement?.textContent ?? null);
   }
-  expect(walked).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.noGrouping, copy.lists.display.showArchived, copy.lists.columns.reset, label.kind, label.location]);
+  expect(walked).toEqual([
+    copy.lists.display.sortedBy(label.name),
+    copy.common.components.sortDirection.ascending,
+    copy.lists.display.noGrouping,
+    copy.lists.display.showArchived,
+    copy.lists.columns.reset,
+    label.kind,
+    label.location,
+  ]);
   expect(panel.contains(document.activeElement)).toBe(true);
 
   pressTab();
@@ -152,7 +167,11 @@ test("on a desktop Tab walks the Display popover from the top and on out of it, 
 
   fireEvent.click(button);
   const reopened = await screen.findByRole("dialog", { name: displayTitle });
-  act(() => within(reopened).getByRole("button", { name: copy.lists.display.sortedBy(label.name) }).focus());
+  act(() =>
+    within(reopened)
+      .getByRole("button", { name: copy.lists.display.sortedBy(label.name) })
+      .focus(),
+  );
   pressTab(true);
   await waitFor(() => expect(screen.queryByRole("dialog", { name: displayTitle })).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(button));
@@ -160,7 +179,11 @@ test("on a desktop Tab walks the Display popover from the top and on out of it, 
 
 const kindsTitle = "Kinds of Organization";
 
-const kindColumns = [{ key: "k1", label: "Agency", color: "#ff0000" }, { key: "k2", label: "Employer", color: "#00ff00" }, { key: null, label: "No Kind" }];
+const kindColumns = [
+  { key: "k1", label: "Agency", color: "#ff0000" },
+  { key: "k2", label: "Employer", color: "#00ff00" },
+  { key: null, label: "No Kind" },
+];
 
 const boardOf =
   (columns: typeof kindColumns, empty: readonly (string | null)[] = []) =>
@@ -250,7 +273,12 @@ test("the Hide Empty switch sits with Sort and Group, above the board's columns,
   fireEvent.click(await screen.findByRole("button", { name: displayTitle }));
   const panel = await screen.findByRole("dialog", { name: displayTitle });
   const toggle = within(panel).getByRole("switch", { name: copy.lists.board.hideEmpty });
-  expect(panelControls(panel).slice(0, 4)).toEqual([copy.lists.display.sortedBy(label.name), copy.common.components.sortDirection.ascending, copy.lists.display.groupedBy(label.kind), copy.lists.board.hideEmpty]);
+  expect(panelControls(panel).slice(0, 4)).toEqual([
+    copy.lists.display.sortedBy(label.name),
+    copy.common.components.sortDirection.ascending,
+    copy.lists.display.groupedBy(label.kind),
+    copy.lists.board.hideEmpty,
+  ]);
 
   fireEvent.click(toggle);
   expect(state().hideEmpty).toBe(true);

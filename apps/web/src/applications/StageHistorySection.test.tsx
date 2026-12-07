@@ -32,8 +32,7 @@ function setup(history?: StageHistoryEntry[]) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), roles: structuredClone(roles) });
   api = fakeEntitiesApi({
     records: { organizations: [structuredClone(acme)], applications: [structuredClone(backend)] },
-    fallback: async (url, init) =>
-      url.startsWith("/api/changes") ? Response.json({ undone: { id: "x", label: "x" } }) : fakeViewsApi([], lists.fetch).fetch(url, init),
+    fallback: async (url, init) => (url.startsWith("/api/changes") ? Response.json({ undone: { id: "x", label: "x" } }) : fakeViewsApi([], lists.fetch).fetch(url, init)),
     stageHistory: history ? { [backend.id]: history } : {},
     lists: lists.lists,
   });
@@ -139,9 +138,7 @@ test("shows the api's refusal at the field when it comes back", async () => {
   const region = await renderSection();
   const real = api.fetch.getMockImplementation() as typeof fetch;
   api.fetch.mockImplementation(async (url, init) =>
-    init?.method === "POST"
-      ? Response.json({ message: "Date can't be in the future.", errors: { enteredAt: "Date can't be in the future." } }, { status: 400 })
-      : real(url, init),
+    init?.method === "POST" ? Response.json({ message: "Date can't be in the future.", errors: { enteredAt: "Date can't be in the future." } }, { status: 400 }) : real(url, init),
   );
 
   fireEvent.click(within(region).getByRole("button", { name: copy.records.stageHistory.add }));

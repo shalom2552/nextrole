@@ -1,15 +1,4 @@
-import {
-  copy,
-  extrasDefaults,
-  isInUse,
-  newColorHex,
-  nextColor,
-  type Option,
-  type OptionDraft,
-  type OptionListDefinition,
-  type OptionListSave,
-  type OptionUsers,
-} from "@nextrole/shared";
+import { copy, extrasDefaults, isInUse, newColorHex, nextColor, type Option, type OptionDraft, type OptionListDefinition, type OptionListSave, type OptionUsers } from "@nextrole/shared";
 import { and, asc, eq, getTableName, inArray, type SQL, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
@@ -65,10 +54,7 @@ export async function optionRows(db: JournalReader, table: OptionTable, where: S
   return (await db.select().from(table).where(where).orderBy(asc(table.position), asc(table.name))) as Row[];
 }
 
-export function createOptionListStore(
-  { definition, table, scope }: OptionListRegistration,
-  { palette, references, entities, linkTables, profileTables }: StoreContext,
-): OptionListStore {
+export function createOptionListStore({ definition, table, scope }: OptionListRegistration, { palette, references, entities, linkTables, profileTables }: StoreContext): OptionListStore {
   const inList = scope ? eq(scope.column, scope.id) : undefined;
 
   const toOption = (row: Row): Option => optionOf(definition, row);
@@ -174,12 +160,7 @@ export function createOptionListStore(
     }
   }
 
-  async function deleteOptions(
-    tx: JournalTx,
-    deleted: readonly Row[],
-    replacements: OptionListSave["replacements"],
-    cleared: readonly string[],
-  ) {
+  async function deleteOptions(tx: JournalTx, deleted: readonly Row[], replacements: OptionListSave["replacements"], cleared: readonly string[]) {
     for (const row of deleted) {
       if (cleared.includes(row.id)) {
         if (!references.clearable(table)) {

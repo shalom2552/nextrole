@@ -45,7 +45,10 @@ async function readOrg(id: string) {
 
 async function createOrg(value: RichText | null) {
   const { data } = await journal.record("Add Acme", (tx) =>
-    tx.insert(orgs).values({ name: "Acme", ...richTextValues("notes", value) }).returning(),
+    tx
+      .insert(orgs)
+      .values({ name: "Acme", ...richTextValues("notes", value) })
+      .returning(),
   );
   if (!data[0]) throw new Error("insert returned no row");
   return data[0].id;

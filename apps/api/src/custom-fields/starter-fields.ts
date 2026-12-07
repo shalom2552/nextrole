@@ -1,15 +1,4 @@
-import {
-  type EntitySlug,
-  entityTypes,
-  isNewList,
-  type OptionListRef,
-  optionLists,
-  type StarterList,
-  type StarterOption,
-  starterFields,
-  starterOptions,
-  switchesOff,
-} from "@nextrole/shared";
+import { type EntitySlug, entityTypes, isNewList, type OptionListRef, optionLists, type StarterList, type StarterOption, starterFields, starterOptions, switchesOff } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { journaledTables } from "../db/journaled-tables.js";
 import { entityRegistrations } from "../entities/parts.js";

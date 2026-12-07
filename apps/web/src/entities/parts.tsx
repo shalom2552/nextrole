@@ -124,13 +124,8 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   },
 };
 
-export function entityNavItems<Slug extends string>(
-  types: readonly EntityType<Slug>[],
-  parts: EntityParts<WebEntityPart, Slug>,
-): NavItem[] {
-  return types
-    .filter((type) => type.capabilities.inNav)
-    .map((type) => ({ path: listPath(type), label: type.labels.title.many, icon: parts[type.slug].icon, shortcut: parts[type.slug].shortcut }));
+export function entityNavItems<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): NavItem[] {
+  return types.filter((type) => type.capabilities.inNav).map((type) => ({ path: listPath(type), label: type.labels.title.many, icon: parts[type.slug].icon, shortcut: parts[type.slug].shortcut }));
 }
 
 export function entityPageRoutes<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): PageRoute[] {

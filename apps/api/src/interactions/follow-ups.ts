@@ -16,9 +16,7 @@ export function clearFollowUpsOnLog(entities: readonly EntityRegistration[], int
   const { occurredAt: occurred } = interactionColumns(interactions);
   const threads = recordLockOrder(entities).flatMap((registration) => {
     const field = registration.type.fields.find((candidate) => candidate.key === followUpField.key);
-    const relation = interactions.type.fields.find(
-      (candidate) => candidate.kind === "relation" && candidate.several && candidate.target === registration.type.slug,
-    );
+    const relation = interactions.type.fields.find((candidate) => candidate.kind === "relation" && candidate.several && candidate.target === registration.type.slug);
     return field && relation ? [{ registration, field, link: interactions.relationLink(relation.key), key: relation.key }] : [];
   });
 
@@ -30,9 +28,7 @@ export function clearFollowUpsOnLog(entities: readonly EntityRegistration[], int
     for (const { registration, field, link, key } of threads) {
       const { table, type } = registration;
       const ids = (interaction.values[key] as string[]).toSorted(compareKeys);
-      const rows = (await inBatches(ids, 1, (batch) =>
-        tx.select().from(table).where(inArray(table.id, batch)).orderBy(asc(table.id)).for("no key update"),
-      )) as Row[];
+      const rows = (await inBatches(ids, 1, (batch) => tx.select().from(table).where(inArray(table.id, batch)).orderBy(asc(table.id)).for("no key update"))) as Row[];
       const held = rows.flatMap((row) => {
         const followUp = kindPart(field).read(field, row) as FollowUp | null;
         return followUp ? [{ id: row.id as string, followUp }] : [];

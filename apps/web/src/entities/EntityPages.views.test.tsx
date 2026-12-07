@@ -68,8 +68,7 @@ async function openTypeList(search = "") {
 }
 
 const tab = (name: string) => screen.getByRole("tab", { name });
-const unsaved = (name: string) =>
-  (tab(name).getAttribute("aria-describedby") ?? "").split(" ").some((id) => document.getElementById(id)?.textContent === copy.lists.views.unsaved);
+const unsaved = (name: string) => (tab(name).getAttribute("aria-describedby") ?? "").split(" ").some((id) => document.getElementById(id)?.textContent === copy.lists.views.unsaved);
 const selected = () => {
   const current = screen.queryAllByRole("tab").find((tab) => tab.getAttribute("aria-selected") === "true");
   return current && shownText(current);
@@ -237,8 +236,7 @@ test("while the views load, the list waits for the view the URL names instead of
   const drawn = new Set<string>();
   const observer = new MutationObserver((changes) => {
     for (const change of changes)
-      for (const node of change.addedNodes)
-        if (node instanceof Element) for (const link of [node, ...node.querySelectorAll("a")]) if (link.matches("tr a")) drawn.add(link.textContent ?? "");
+      for (const node of change.addedNodes) if (node instanceof Element) for (const link of [node, ...node.querySelectorAll("a")]) if (link.matches("tr a")) drawn.add(link.textContent ?? "");
   });
   observer.observe(document.body, { childList: true, subtree: true });
 
@@ -282,8 +280,7 @@ test("a failed save or delete says why once", async () => {
   const mine = viewOf(1, "Mine");
   serveViews([mine]);
   const served = fetchViews;
-  fetchViews = async (url, init) =>
-    url.startsWith("/api/views/") && init?.method !== undefined ? Response.json({ message: `Refused ${init.method}.` }, { status: 409 }) : served(url, init);
+  fetchViews = async (url, init) => (url.startsWith("/api/views/") && init?.method !== undefined ? Response.json({ message: `Refused ${init.method}.` }, { status: 409 }) : served(url, init));
   const sort = { field: type.titleField, direction: "desc" };
   await openTypeList(`view=${mine.id}&q=beta&sort=${json(sort)}`);
   await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));

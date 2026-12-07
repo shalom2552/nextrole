@@ -77,7 +77,11 @@ test("past seven fields the list has a search that finds a field by its name", a
   fireEvent.click(panel.getByRole("button", { name: copy.lists.display.sortedBy(label.name) }));
 
   fireEvent.change(panel.getByPlaceholderText(copy.common.search), { target: { value: "score 4" } });
-  expect(within(panel.getByRole("listbox", { name: copy.lists.display.sortBy })).getAllByRole("option").map((option) => option.textContent)).toEqual(["Score 4"]);
+  expect(
+    within(panel.getByRole("listbox", { name: copy.lists.display.sortBy }))
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual(["Score 4"]);
 });
 
 test("changed words the sort only when it is not the title, A to Z", () => {

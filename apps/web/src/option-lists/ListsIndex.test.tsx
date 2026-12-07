@@ -16,18 +16,19 @@ let lists: ReturnType<typeof fakeOptionListsApi>;
 let custom: ReturnType<typeof fakeCustomFieldsApi>;
 
 beforeEach(() => {
-  lists = fakeOptionListsApi(optionLists, {
-    palette: structuredClone(testPalette),
-    "organization-kinds": [option(20, "Employer", 0), option(21, "Course", 1)],
-    locations: [option(30, "Berlin, Germany", 0), option(31, "Remote", 1), option(32, "Online", 2)],
-    [seniority]: [option(50, "Junior", 0)],
-    "hiring-roles": [recruiter, option(61, "Interviewer", 1)],
-  }, { [recruiter.id]: { records: 0, links: 1, history: 0, profile: false } });
-  lists.userLists.push({ id: seniority, title: "Seniority", colored: false });
-  custom = fakeCustomFieldsApi(
-    [testCustomField(0, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false })],
-    lists.fetch,
+  lists = fakeOptionListsApi(
+    optionLists,
+    {
+      palette: structuredClone(testPalette),
+      "organization-kinds": [option(20, "Employer", 0), option(21, "Course", 1)],
+      locations: [option(30, "Berlin, Germany", 0), option(31, "Remote", 1), option(32, "Online", 2)],
+      [seniority]: [option(50, "Junior", 0)],
+      "hiring-roles": [recruiter, option(61, "Interviewer", 1)],
+    },
+    { [recruiter.id]: { records: 0, links: 1, history: 0, profile: false } },
   );
+  lists.userLists.push({ id: seniority, title: "Seniority", colored: false });
+  custom = fakeCustomFieldsApi([testCustomField(0, { entityType: "organizations", label: "Work mode", kind: "list", list: "locations", several: false })], lists.fetch);
   vi.stubGlobal("fetch", custom.fetch);
 });
 
@@ -128,12 +129,11 @@ test("a list's address opens its sheet, whose Used by lists each field as a row 
   await openLists("/fields/lists/locations");
   const sheet = await screen.findByRole("dialog", { name: locationsList.title });
   const usedBy = within(sheet).getByRole("region", { name: new RegExp(`^${copy.optionLists.sheet.usedByTitle}`) });
-  expect(within(usedBy).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-    "/fields/organizations/location",
-    `/fields/organizations/${testId(900)}`,
-    "/settings/profile",
-    "/settings/profile",
-  ]);
+  expect(
+    within(usedBy)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href")),
+  ).toEqual(["/fields/organizations/location", `/fields/organizations/${testId(900)}`, "/settings/profile", "/settings/profile"]);
   const [own, target] = within(usedBy).getAllByRole("link").slice(2) as [HTMLElement, HTMLElement];
   const { title, location, targetLocations } = copy.app.settings.profile;
   expect([within(own).getByText(location), within(own).getByText(title), within(target).getByText(targetLocations), within(target).getByText(title)]).toHaveLength(4);
@@ -207,7 +207,12 @@ test("a user list's sheet has a Color switch, off, that says what it does; on, e
   await within(sheet).findAllByRole("textbox", { name: copy.optionLists.name });
   const colorSwitch = within(sheet).getByRole("switch", { name: copy.terms.color.title.one });
   expect(colorSwitch.getAttribute("aria-checked")).toBe("false");
-  expect(colorSwitch.getAttribute("aria-describedby")?.split(" ").map((id) => document.getElementById(id)?.textContent)).toContain(copy.optionLists.sheet.colorDescription);
+  expect(
+    colorSwitch
+      .getAttribute("aria-describedby")
+      ?.split(" ")
+      .map((id) => document.getElementById(id)?.textContent),
+  ).toContain(copy.optionLists.sheet.colorDescription);
   expect(swatch(sheet, "Junior")).toBeNull();
 
   fireEvent.click(colorSwitch);
@@ -377,9 +382,7 @@ test("from xl wide Escape in a docked list's field with text clears the field an
 test("when the user's lists fail to load, the index says so, and a user list's address waits instead of being dropped", async () => {
   let fail = true;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    fail && url === "/api/option-lists" && (init?.method ?? "GET") === "GET"
-      ? Response.json({ message: copy.common.unexpectedError }, { status: 500 })
-      : custom.fetch(url, init),
+    fail && url === "/api/option-lists" && (init?.method ?? "GET") === "GET" ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : custom.fetch(url, init),
   );
   window.history.replaceState(null, "", `/fields/lists/${seniority}`);
   render(<App />);

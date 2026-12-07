@@ -111,7 +111,9 @@ test("a typed fact is marked so a dot parts it from the typed fact before; a cho
   render(
     <>
       <RecordFact label="Kind" htmlFor="kind">
-        <button type="button" id="kind">Employer</button>
+        <button type="button" id="kind">
+          Employer
+        </button>
       </RecordFact>
       <RecordFact label="Location" htmlFor="location" typed>
         <input id="location" />

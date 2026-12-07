@@ -161,10 +161,11 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
   const search: Record<string, unknown> = useSearch({ strict: false });
   const [now] = useState(() => new Date());
   const initials = useMemo(
-    () => type.fields.flatMap((field) => {
-      const definition = initialListOf(field);
-      return definition ? [{ key: field.key, definition }] : [];
-    }),
+    () =>
+      type.fields.flatMap((field) => {
+        const definition = initialListOf(field);
+        return definition ? [{ key: field.key, definition }] : [];
+      }),
     [type],
   );
   const lists = useOptionLists(useMemo(() => initials.map(({ definition }) => definition), [initials]));

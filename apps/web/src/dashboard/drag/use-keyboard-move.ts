@@ -21,8 +21,7 @@ const grip = "[data-edit-control=move]";
 
 const arrows: Readonly<Record<string, Arrow>> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 
-const cardOf = (target: EventTarget | null): string | undefined =>
-  target instanceof Element ? target.closest(grip)?.closest<HTMLElement>("[data-widget-id]")?.dataset.widgetId : undefined;
+const cardOf = (target: EventTarget | null): string | undefined => (target instanceof Element ? target.closest(grip)?.closest<HTMLElement>("[data-widget-id]")?.dataset.widgetId : undefined);
 
 export function useKeyboardMove(latest: RefObject<Latest>, board: RefObject<HTMLElement | null>, movable: boolean, slide: Slide, say: Say, tell: Tell): KeyboardMove {
   const [lifted, setLifted] = useState<string | null>(null);

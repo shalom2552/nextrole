@@ -47,7 +47,9 @@ test("the list names each Application by its Organization, with its role, Stage 
 
   await waitFor(() => expect(screen.getAllByRole("row").length).toBeGreaterThan(1));
   const rows = screen.getAllByRole("row");
-  const headers = within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent);
+  const headers = within(rows[0] as HTMLElement)
+    .getAllByRole("columnheader")
+    .map((cell) => cell.textContent);
   expect(headers.slice(0, 3)).toEqual([copy.terms.organization.title.one, copy.terms.role.title.one, copy.terms.stage.title.one]);
   expect(headers).toContain(copy.starter.fields.salary);
   const row = within(rows[1] as HTMLElement);
@@ -216,7 +218,13 @@ test("an Organization's page reads only its own Applications, in their order, an
   await openAddress(`/organizations/${acme.id}`);
 
   const section = await screen.findByRole("region", { name: copy.terms.application.title.many });
-  await waitFor(() => expect(within(section).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([`/applications/${backend.id}`, `/applications/${second.id}`]));
+  await waitFor(() =>
+    expect(
+      within(section)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([`/applications/${backend.id}`, `/applications/${second.id}`]),
+  );
   const own = `/api/entities/organizations/${acme.id}/applications`;
   const reads = () => api.fetch.mock.calls.map(([url]) => url);
   expect(reads()).not.toContain("/api/entities/applications");
@@ -240,7 +248,10 @@ test("an Organization with more than 10 Applications shows the first 10 and Show
   await openAddress(`/organizations/${acme.id}`);
 
   const section = await screen.findByRole("region", { name: copy.terms.application.title.many });
-  const hrefs = () => within(section).getAllByRole("link").map((link) => link.getAttribute("href"));
+  const hrefs = () =>
+    within(section)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
   await waitFor(() => expect(hrefs()).toEqual(many.slice(0, 10).map((record) => `/applications/${record.id}`)));
   expect(within(section).getByText("12")).toBeDefined();
 
@@ -297,10 +308,14 @@ test("the Stage menu groups Stages under their categories in order, the current 
   fireEvent.click(screen.getByRole("combobox", { name: copy.terms.stage.title.one }));
 
   await screen.findByRole("option", { name: "Wishlist" });
-  const groups = within(screen.getByRole("listbox")).getAllByRole("group").map((group) => [
-    group.getAttribute("aria-labelledby") && document.getElementById(group.getAttribute("aria-labelledby") as string)?.textContent,
-    within(group).getAllByRole("option").map((option) => option.textContent),
-  ]);
+  const groups = within(screen.getByRole("listbox"))
+    .getAllByRole("group")
+    .map((group) => [
+      group.getAttribute("aria-labelledby") && document.getElementById(group.getAttribute("aria-labelledby") as string)?.textContent,
+      within(group)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ]);
   expect(groups).toEqual([
     [copy.optionLists.fixed.stageCategories.open, ["Wishlist", "Saved"]],
     [copy.optionLists.fixed.stageCategories.active, ["Applied"]],
@@ -348,9 +363,7 @@ test("the list opens on Relevance: an Application waiting on someone before one 
 
   await screen.findByRole("link", { name: "Bootcamp" });
   const rows = screen.getAllByRole("row").slice(1);
-  expect(rows.map((row) => within(row).getAllByRole("link")[0]?.getAttribute("href"))).toEqual(
-    [backend.id, lateApplied.id, elsewhere.id].map((id) => `/applications/${id}`),
-  );
+  expect(rows.map((row) => within(row).getAllByRole("link")[0]?.getAttribute("href"))).toEqual([backend.id, lateApplied.id, elsewhere.id].map((id) => `/applications/${id}`));
 });
 
 test("the list groups and filters by Organization, offering the Organizations it links to and no No Organization", async () => {
@@ -437,9 +450,7 @@ test("a Contact's Application rows show their Stage from the link rows, so a fai
   const served = vi.mocked(fetch);
   vi.stubGlobal(
     "fetch",
-    vi.fn((url: string, init?: RequestInit) =>
-      url === "/api/entities/applications" ? Promise.resolve(Response.json({ message: "The server is busy." }, { status: 500 })) : served(url, init),
-    ),
+    vi.fn((url: string, init?: RequestInit) => (url === "/api/entities/applications" ? Promise.resolve(Response.json({ message: "The server is busy." }, { status: 500 })) : served(url, init))),
   );
   await openAddress(`/contacts/${lena.id}`);
 
@@ -473,9 +484,7 @@ test("Move to stage moves every picked Application in one write, each gets a Sta
   expect(screen.queryByRole("option", { name: copy.optionLists.picker.editList })).toBeNull();
   fireEvent.click(screen.getByRole("option", { name: "Rejected" }));
 
-  await waitFor(() =>
-    expect(api.writes).toEqual([{ method: "PATCH", url: "/api/entities/applications", body: { ids: [backend.id, elsewhere.id], values: { stage: rejected.id } } }]),
-  );
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: "/api/entities/applications", body: { ids: [backend.id, elsewhere.id], values: { stage: rejected.id } } }]));
   expect(api.stageHistory[backend.id]?.[0]?.stageId).toBe(rejected.id);
   expect(api.stageHistory[elsewhere.id]?.[0]?.stageId).toBe(rejected.id);
   const undo = await screen.findByRole("button", { name: copy.common.undo });

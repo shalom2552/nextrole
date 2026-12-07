@@ -21,7 +21,14 @@ const merged: WaitingRow = {
   detail: null,
   followUp: null,
 };
-const single = (n: number, name: string): WaitingRow => ({ record: { type: "contacts", id: testId(n) }, records: [{ type: "contacts", id: testId(n) }], name, at: `2026-11-0${n}T10:00:00.000Z`, detail: null, followUp: null });
+const single = (n: number, name: string): WaitingRow => ({
+  record: { type: "contacts", id: testId(n) },
+  records: [{ type: "contacts", id: testId(n) }],
+  name,
+  at: `2026-11-0${n}T10:00:00.000Z`,
+  detail: null,
+  followUp: null,
+});
 const alone = single(3, "Noa Cohen");
 const empty = { rows: [], total: 0 };
 const answer: WaitingRows = { states: { followUpDue: empty, waitingOnMe: empty, quiet: { rows: [merged, alone], total: 12 } }, next: null };

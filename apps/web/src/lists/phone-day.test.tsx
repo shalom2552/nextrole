@@ -25,11 +25,14 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 23, 12));
   window.innerWidth = 400;
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
-  serve({
-    records: { contacts: [aaron, lena, amit].map((one) => structuredClone(one)), organizations: [], applications: [], interactions: [structuredClone(called)] },
-    fallback: fakeViewsApi([], lists.fetch).fetch,
-    lists: lists.lists,
-  }, [metOn]);
+  serve(
+    {
+      records: { contacts: [aaron, lena, amit].map((one) => structuredClone(one)), organizations: [], applications: [], interactions: [structuredClone(called)] },
+      fallback: fakeViewsApi([], lists.fetch).fetch,
+      lists: lists.lists,
+    },
+    [metOn],
+  );
 });
 
 afterEach(() => {

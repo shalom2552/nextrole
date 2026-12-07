@@ -62,7 +62,7 @@ describe("an Application", () => {
 
   test("whose last Interaction is incoming is Waiting on Me, however old", () => {
     expect(application({ last: replied("2026-11-01T09:00:00.000Z") })).toBe("waitingOnMe");
-      });
+  });
 
   test("whose last Interaction is a Call or Meeting is Waiting on Them, either way, then Quiet like a sent message", () => {
     for (const kind of ["call", "meeting"] as const) {
@@ -246,8 +246,7 @@ describe("the cause of a Waiting state", () => {
 });
 
 describe("the next change of Waiting", () => {
-  const nextOf = (facts: Partial<WaitingFacts>, nextPlanned: string | null = null) =>
-    waitingNext({ now, quietDays, last: null, planned: nextPlanned !== null, followUp: null, ...facts }, nextPlanned);
+  const nextOf = (facts: Partial<WaitingFacts>, nextPlanned: string | null = null) => waitingNext({ now, quietDays, last: null, planned: nextPlanned !== null, followUp: null, ...facts }, nextPlanned);
 
   test("is when a Follow-Up comes due", () => {
     expect(nextOf({ followUp: { at: "2026-11-26T00:00:00.000Z" }, last: sent("2026-11-01T09:00:00.000Z") })).toBe("2026-11-26T00:00:00.000Z");

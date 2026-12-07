@@ -345,7 +345,11 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
       if (placed && item) {
         settle.current = clear;
         options.onPlace(item, placed.times);
-        said(aim.kind === "move" ? words.movedTo(item.title, formatLongDay(placed.span.day), words.timeRange(formatClock(placed.times.start, timeZone), formatClock(placed.times.end, timeZone))) : words.endsAt(item.title, formatClock(placed.times.end, timeZone)));
+        said(
+          aim.kind === "move"
+            ? words.movedTo(item.title, formatLongDay(placed.span.day), words.timeRange(formatClock(placed.times.start, timeZone), formatClock(placed.times.end, timeZone)))
+            : words.endsAt(item.title, formatClock(placed.times.end, timeZone)),
+        );
       } else if (landed && aim.kind === "new") {
         settle.current = clear;
         options.onDraft(landed.times);

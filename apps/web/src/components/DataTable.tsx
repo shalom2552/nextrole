@@ -282,23 +282,26 @@ function RowLink({ to, ...props }: { to: string; title?: string; className: stri
 
 function useOpenRow<Row>(rowLink: (row: Row) => string) {
   const navigate = useNavigate();
-  return useCallback((row: Row): RowOpeners => {
-    const opens = (event: MouseEvent<HTMLElement>) => {
-      const own = (event.target as Element).closest("a, button, input, select, textarea, label, [role=button]");
-      return !event.defaultPrevented && !(own && event.currentTarget.contains(own)) && !window.getSelection()?.toString();
-    };
-    return {
-      onClick: (event: MouseEvent<HTMLElement>) => {
-        if (!opens(event)) return;
-        const to = rowLink(row);
-        if (event.ctrlKey || event.metaKey || event.shiftKey) window.open(to, "_blank", "noopener");
-        else void navigate({ to });
-      },
-      onAuxClick: (event: MouseEvent<HTMLElement>) => {
-        if (event.button === 1 && opens(event)) window.open(rowLink(row), "_blank", "noopener");
-      },
-    };
-  }, [navigate, rowLink]);
+  return useCallback(
+    (row: Row): RowOpeners => {
+      const opens = (event: MouseEvent<HTMLElement>) => {
+        const own = (event.target as Element).closest("a, button, input, select, textarea, label, [role=button]");
+        return !event.defaultPrevented && !(own && event.currentTarget.contains(own)) && !window.getSelection()?.toString();
+      };
+      return {
+        onClick: (event: MouseEvent<HTMLElement>) => {
+          if (!opens(event)) return;
+          const to = rowLink(row);
+          if (event.ctrlKey || event.metaKey || event.shiftKey) window.open(to, "_blank", "noopener");
+          else void navigate({ to });
+        },
+        onAuxClick: (event: MouseEvent<HTMLElement>) => {
+          if (event.button === 1 && opens(event)) window.open(rowLink(row), "_blank", "noopener");
+        },
+      };
+    },
+    [navigate, rowLink],
+  );
 }
 
 type RowOpeners = Pick<HTMLAttributes<HTMLElement>, "onClick" | "onAuxClick">;
@@ -437,7 +440,14 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                   aria-sort={sorted?.word}
                   aria-labelledby={boxed(header.column.id) ? `${id}-title` : undefined}
                   data-pinned={title || undefined}
-                  className={cn("h-table-head text-field-label text-faint shadow-rule-under", !sortable && "truncate", column?.numeric && "text-end", cellPadding, title && pinned, boxed(header.column.id) && boxedCellPadding)}
+                  className={cn(
+                    "h-table-head text-field-label text-faint shadow-rule-under",
+                    !sortable && "truncate",
+                    column?.numeric && "text-end",
+                    cellPadding,
+                    title && pinned,
+                    boxed(header.column.id) && boxedCellPadding,
+                  )}
                 >
                   <BoxedLine
                     box={
@@ -665,10 +675,7 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
               {dayText && (
                 <span className="flex min-w-0 max-w-stacked-fact shrink-0">
                   <span className="min-w-0 truncate">{day.label}</span>
-                  <span className="shrink-0 whitespace-pre tabular-nums">
-                    {" "}
-                    {dayText}
-                  </span>
+                  <span className="shrink-0 whitespace-pre tabular-nums"> {dayText}</span>
                 </span>
               )}
             </div>
@@ -709,12 +716,7 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
   const openRow = useOpenRow(rowLink);
   const picking = selection?.picking;
   const id = useId();
-  const { items, firsts, options, onFocus } = useTableWindow<Row, Window>(
-    groups,
-    rowId,
-    [parts.subtitle, parts.fact, parts.fact2, parts.day].map((part) => (part ? 1 : 0)).join(""),
-    windowed,
-  );
+  const { items, firsts, options, onFocus } = useTableWindow<Row, Window>(groups, rowId, [parts.subtitle, parts.fact, parts.fact2, parts.day].map((part) => (part ? 1 : 0)).join(""), windowed);
   const top = useRef<HTMLDivElement>(null);
   const offset = useListTop(top, window, [groups, primary, columns, rowId, rowLink, groupedBy, days, selection, bar, windowed]);
   const virtualizer = useWindowVirtualizer({ ...options, scrollMargin: offset });

@@ -211,9 +211,7 @@ describe("bulk actions", () => {
     fireEvent.click(await screen.findByRole("option", { name: copy.terms.kind.title.one }));
     fireEvent.click(await screen.findByRole("option", { name: "Course" }));
 
-    await waitFor(() =>
-      expect(api.writes).toEqual([{ method: "PATCH", url: "/api/entities/organizations", body: { ids: [acme.id, bootcamp.id], values: { kind: course.id } } }]),
-    );
+    await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: "/api/entities/organizations", body: { ids: [acme.id, bootcamp.id], values: { kind: course.id } } }]));
     const undo = await screen.findByRole("button", { name: copy.common.undo });
     expect(toastOf(undo).textContent).toMatch(new RegExp(countOf(2, copy.terms.organization.sentence)));
     await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());

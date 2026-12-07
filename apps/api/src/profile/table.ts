@@ -16,11 +16,7 @@ export const profile = pgTable(
   },
   (table) => {
     const columns = table as unknown as Record<string, PgColumn>;
-    return [
-      uniqueIndex("profile_single_row").on(sql`(true)`),
-      check("profile_currency_code", sql`${columns[currencyKey]} ~ '^[A-Z]{3}$'`),
-      ...fieldConstraints(name, profileFields, columns),
-    ];
+    return [uniqueIndex("profile_single_row").on(sql`(true)`), check("profile_currency_code", sql`${columns[currencyKey]} ~ '^[A-Z]{3}$'`), ...fieldConstraints(name, profileFields, columns)];
   },
 );
 

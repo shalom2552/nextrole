@@ -44,11 +44,7 @@ const stateFor = (notification: Pick<NotificationDraft, "key" | "cause">, states
   return state && sameNotification(state, notification) ? state : undefined;
 };
 
-export function deriveNotifications(
-  facts: NotificationFacts,
-  context: DeriveContext,
-  states: readonly NotificationState[] = [],
-): { derived: DerivedNotification[]; next: string | null } {
+export function deriveNotifications(facts: NotificationFacts, context: DeriveContext, states: readonly NotificationState[] = []): { derived: DerivedNotification[]; next: string | null } {
   const derived: DerivedNotification[] = [];
   const shown: Tallied[] = [];
   const byKey = new Map(states.map((state) => [state.key, state]));

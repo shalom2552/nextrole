@@ -1,7 +1,29 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { copy, type CustomFieldDefinition, type DatedAnswer, datedQuery, dayMs, defaultDashboard, dormantDaysAfterQuiet, isEmptyValue, type Dashboard, type ListState, monthPerDay, optionListColorSettings, type Profile, type RecentInteractions, type RemindersCut, remindersPath, settingDefinitions, showChoices, starterFields, type UserOptionList, type WaitingRows } from "@nextrole/shared";
+import {
+  copy,
+  type CustomFieldDefinition,
+  type DatedAnswer,
+  datedQuery,
+  dayMs,
+  defaultDashboard,
+  dormantDaysAfterQuiet,
+  isEmptyValue,
+  type Dashboard,
+  type ListState,
+  monthPerDay,
+  optionListColorSettings,
+  type Profile,
+  type RecentInteractions,
+  type RemindersCut,
+  remindersPath,
+  settingDefinitions,
+  showChoices,
+  starterFields,
+  type UserOptionList,
+  type WaitingRows,
+} from "@nextrole/shared";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { notificationStates } from "../notifications/table.js";
 import { createTestApp, type TestApp } from "../test-app.js";
@@ -31,7 +53,12 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
     expect(fields.slice(0, starters.length).map((field) => field.label)).toEqual(starters);
     expect(new Set(fields.map((field) => field.label.toLowerCase())).size).toBe(fields.length);
     for (const field of fields.slice(0, starters.length)) expect(filled[field.id], `${type} ${field.label}`).toBeGreaterThan(0);
-    ownOnCards.push(...fields.slice(starters.length).filter((field) => field.showOnCards).map((field) => field.label));
+    ownOnCards.push(
+      ...fields
+        .slice(starters.length)
+        .filter((field) => field.showOnCards)
+        .map((field) => field.label),
+    );
   }
   expect(ownOnCards.length).toBeGreaterThan(0);
   const applicationFields = (await testApp.app.inject({ url: "/api/custom-fields?entityType=applications" })).json<CustomFieldDefinition[]>();
@@ -58,7 +85,9 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const views = (await testApp.app.inject({ url: "/api/views?entityType=applications" })).json<{ name: string; state: { filters?: { field: string }[] } }[]>();
   expect(views.find((view) => view.name === "Applied in the Past 7 Days")?.state.filters?.[0]?.field).toBe("applied");
 
-  const list = (await testApp.app.inject({ url: "/api/entities/interactions" })).json<{ values: { kind: string; direction: string; medium: string | null; occurredAt: string; contacts: string[]; applications: string[]; organizations: string[] } }[]>();
+  const list = (await testApp.app.inject({ url: "/api/entities/interactions" })).json<
+    { values: { kind: string; direction: string; medium: string | null; occurredAt: string; contacts: string[]; applications: string[]; organizations: string[] } }[]
+  >();
   const values = list.map((record) => record.values);
   expect(new Set(values.map((value) => value.kind))).toEqual(new Set(["message", "call", "meeting"]));
   expect(new Set(values.map((value) => value.direction))).toEqual(new Set(["outgoing", "incoming"]));
@@ -96,11 +125,18 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(followUps.some((followUp) => followUp.at.slice(0, 10) > today)).toBe(true);
   expect(followUps.some((followUp) => followUp.timed && followUp.note !== null)).toBe(true);
 
-  for (const [type, name] of [["applications", copy.terms.waitingOnMe.title], ["applications", copy.terms.quiet.title], ["contacts", copy.terms.waitingOnMe.title]] as const) {
+  for (const [type, name] of [
+    ["applications", copy.terms.waitingOnMe.title],
+    ["applications", copy.terms.quiet.title],
+    ["contacts", copy.terms.waitingOnMe.title],
+  ] as const) {
     const saved = (await testApp.app.inject({ url: `/api/views?entityType=${type}` })).json<{ name: string; state: { filters?: { field: string; values?: string[] }[] } }[]>();
     const filter = saved.find((view) => view.name === name)?.state.filters?.find((entry) => entry.field === "waiting");
     expect(filter?.values, `${type} ${name}`).toBeDefined();
-    expect(records[type].some((record) => filter?.values?.includes(record.values.waiting ?? "")), `${type} ${name}`).toBe(true);
+    expect(
+      records[type].some((record) => filter?.values?.includes(record.values.waiting ?? "")),
+      `${type} ${name}`,
+    ).toBe(true);
   }
 
   const profile = (await testApp.app.inject({ url: "/api/profile" })).json<Profile>();
@@ -108,7 +144,11 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
 
   const dashboard = (await testApp.app.inject({ url: "/api/dashboard" })).json<Dashboard>();
   expect(dashboard.sides).toBe("both");
-  for (const { kind } of defaultDashboard.widgets) expect(dashboard.widgets.some((widget) => widget.kind === kind), kind).toBe(true);
+  for (const { kind } of defaultDashboard.widgets)
+    expect(
+      dashboard.widgets.some((widget) => widget.kind === kind),
+      kind,
+    ).toBe(true);
   const sticky = dashboard.widgets.find((widget) => widget.kind === "stickyNote");
   expect(sticky?.home).toBe("left");
   const pinned = (await testApp.app.inject({ url: `/api/entities/notes/${sticky?.options.note}` })).json<{ values: { body: unknown } }>();

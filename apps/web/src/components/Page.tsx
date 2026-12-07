@@ -182,10 +182,7 @@ function ConfigPage({ nav, children }: { nav: SectionsNav; children: ReactNode }
               <SegmentedNav label={nav.label} items={nav.items} pick={pick} />
             </div>
           ) : (
-            <PageNav
-              {...nav}
-              className="shrink-0 px-edge @rail-beside/config:w-rail @rail-beside/config:overflow-y-auto @rail-beside/config:px-rail-x @rail-beside/config:py-rail-y"
-            />
+            <PageNav {...nav} className="shrink-0 px-edge @rail-beside/config:w-rail @rail-beside/config:overflow-y-auto @rail-beside/config:px-rail-x @rail-beside/config:py-rail-y" />
           )}
           <div
             ref={panel}
@@ -231,15 +228,7 @@ function PageStatus() {
 function BackButton({ parent }: { parent: PageParent }) {
   const router = useRouter();
   const canGoBack = useCanGoBack();
-  return (
-    <IconButton
-      label={copy.common.back}
-      icon={ArrowLeftIcon}
-      size="icon"
-      data-edge="start"
-      onClick={() => void backOr(router, canGoBack, { to: parent.to })}
-    />
-  );
+  return <IconButton label={copy.common.back} icon={ArrowLeftIcon} size="icon" data-edge="start" onClick={() => void backOr(router, canGoBack, { to: parent.to })} />;
 }
 
 function PageBreadcrumb({ parent, title }: { parent: PageParent; title: string }) {

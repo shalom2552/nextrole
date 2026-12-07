@@ -57,12 +57,7 @@ const textTones: Record<Tone, string> = {
 
 export function FixedValueMark({ label, tone, age }: { label: string; tone: Tone; age?: string | null }) {
   return (
-    <DotName
-      slot="value-mark"
-      dot={<span aria-hidden className={cn("inline-block size-option-dot shrink-0 rounded-chip", dotTones[tone])} />}
-      title={age ?? label}
-      className={textTones[tone]}
-    >
+    <DotName slot="value-mark" dot={<span aria-hidden className={cn("inline-block size-option-dot shrink-0 rounded-chip", dotTones[tone])} />} title={age ?? label} className={textTones[tone]}>
       {age ?? label}
     </DotName>
   );

@@ -1,13 +1,4 @@
-import {
-  applicationStageField as stageField,
-  copy,
-  type FieldErrors,
-  parseStageHistoryEntry,
-  readDate,
-  type StageHistoryEntry,
-  type StageHistoryPatch,
-  stageHistoryLabels,
-} from "@nextrole/shared";
+import { applicationStageField as stageField, copy, type FieldErrors, parseStageHistoryEntry, readDate, type StageHistoryEntry, type StageHistoryPatch, stageHistoryLabels } from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -66,23 +57,11 @@ export function StageHistorySection({ applicationId }: { applicationId: string }
       control={<IconButton id={addId} label={addLabel} tooltip={copy.records.stageHistory.addTooltip} icon={PlusIcon} size="icon-sm" data-edge="end" onClick={() => setSheet({ kind: "add" })} />}
       flush={entries.length > 0}
     >
-      <Loaded
-        query={history}
-        title={copy.common.loadError(copy.terms.stageHistory.title)}
-        inline
-        loading={<LoadingBlock size="row" />}
-      >
+      <Loaded query={history} title={copy.common.loadError(copy.terms.stageHistory.title)} inline loading={<LoadingBlock size="row" />}>
         {() => (
           <ul className="flex flex-col">
             {entries.map((entry, index) => (
-              <EntryRow
-                key={entry.id}
-                id={rowId(entry.id)}
-                entry={entry}
-                nextEnteredAt={entries[index - 1]?.enteredAt}
-                now={now}
-                onEdit={() => setSheet({ kind: "edit", id: entry.id })}
-              />
+              <EntryRow key={entry.id} id={rowId(entry.id)} entry={entry} nextEnteredAt={entries[index - 1]?.enteredAt} now={now} onEdit={() => setSheet({ kind: "edit", id: entry.id })} />
             ))}
           </ul>
         )}
@@ -321,7 +300,13 @@ function EditEntryView({ applicationId, entry, currentStage, isNewest, isOnlyEnt
 
   return (
     <DialogViewBody
-      note={isOnlyEntry && <p id={noteId} className="text-caption text-muted-foreground">{copy.records.stageHistory.onlyEntry}</p>}
+      note={
+        isOnlyEntry && (
+          <p id={noteId} className="text-caption text-muted-foreground">
+            {copy.records.stageHistory.onlyEntry}
+          </p>
+        )
+      }
       footer={
         <Button
           type="button"
@@ -344,13 +329,7 @@ function EditEntryView({ applicationId, entry, currentStage, isNewest, isOnlyEnt
           </InlineField>
         }
         date={
-          <InlineField<string | null>
-            id={dateId}
-            value={entry.enteredAt}
-            boxed
-            check={dateError}
-            onSave={(next) => dateError(next) ?? save({ enteredAt: next ?? undefined })}
-          >
+          <InlineField<string | null> id={dateId} value={entry.enteredAt} boxed check={dateError} onSave={(next) => dateError(next) ?? save({ enteredAt: next ?? undefined })}>
             {(field) => <EnteredAtInput id={field.id} value={field.value} invalid={field.invalid} describedBy={field.describedBy} onChange={field.onChange} />}
           </InlineField>
         }

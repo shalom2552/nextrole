@@ -18,8 +18,7 @@ export const changes = {
   archivedCount: (n: number, things: Noun) => `${count(n, things.sentence)} archived`,
   restoredCount: (n: number, things: Noun) => `${count(n, things.sentence)} restored`,
   editedCount: (n: number, things: Noun) => `${count(n, things.sentence)} edited`,
-  changedCount: (what: string, n: number, things: Noun, to: string | null) =>
-    `${what} of ${count(n, things.sentence)} ${to === null ? "cleared" : `is now ${quote(to)}`}`,
+  changedCount: (what: string, n: number, things: Noun, to: string | null) => `${what} of ${count(n, things.sentence)} ${to === null ? "cleared" : `is now ${quote(to)}`}`,
   renamed: (was: string, now: string) => `${quote(was)} renamed to ${quote(now)}`,
   changed: (what: string, of: string) => `${what} of ${quote(of)} changed`,
   partOf: (what: string, of: string, how: "added" | "deleted") => `${what} of ${quote(of)} ${hows[how]}`,

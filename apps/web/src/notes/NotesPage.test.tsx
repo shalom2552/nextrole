@@ -49,7 +49,12 @@ const seeded = [ideas, cv, domain, weekly, booked];
 
 function setup(notes: EntityRecord[] = seeded, references: Record<string, Partial<EntityReferences>> = {}) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
-  serve({ records: { notes: structuredClone(notes), contacts: [], organizations: [], applications: [], interactions: [] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists, references });
+  serve({
+    records: { notes: structuredClone(notes), contacts: [], organizations: [], applications: [], interactions: [] },
+    fallback: fakeViewsApi([], lists.fetch).fetch,
+    lists: lists.lists,
+    references,
+  });
 }
 
 beforeEach(() => setup());
@@ -174,10 +179,20 @@ test("each segment has its own empty state, and New Note from Reminders starts o
 test("New Note sits in the page's toolbar beside search, as on the other list pages, and not in the top bar", async () => {
   await openNotes();
   const toolbar = document.querySelector("[data-slot=list-toolbar]") as HTMLElement;
-  expect(within(toolbar).getByRole("link", { name: copy.records.page.new(copy.terms.note) }).getAttribute("href")).toBe("/notes/new");
+  expect(
+    within(toolbar)
+      .getByRole("link", { name: copy.records.page.new(copy.terms.note) })
+      .getAttribute("href"),
+  ).toBe("/notes/new");
   expect(within(document.querySelector("header") as HTMLElement).queryByRole("link", { name: copy.records.page.new(copy.terms.note) })).toBeNull();
   segment(words.segments.reminders);
-  await waitFor(() => expect(within(toolbar).getByRole("link", { name: copy.records.page.new(copy.terms.note) }).getAttribute("href")).toBe(`/notes/new?reminder=${dayOf(new Date())}`));
+  await waitFor(() =>
+    expect(
+      within(toolbar)
+        .getByRole("link", { name: copy.records.page.new(copy.terms.note) })
+        .getAttribute("href"),
+    ).toBe(`/notes/new?reminder=${dayOf(new Date())}`),
+  );
 });
 
 test("on a phone the segments sit above the search row, where other lists keep their view tabs", async () => {
@@ -492,7 +507,9 @@ test("a new time on a monthly Reminder that keeps the 31st sends that day with i
   fireEvent.keyDown(screen.getByLabelText(timeLabel), { key: "Enter" });
   const later = new Date(at);
   later.setHours(17, 30);
-  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${rent.id}`, body: { reminder: { at: later.toISOString(), timed: true, repeat: "monthly", days: [], anchor: 31 } } }]));
+  await waitFor(() =>
+    expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/notes/${rent.id}`, body: { reminder: { at: later.toISOString(), timed: true, repeat: "monthly", days: [], anchor: 31 } } }]),
+  );
 
   const next = new Date(later);
   next.setDate(next.getDate() + 1);

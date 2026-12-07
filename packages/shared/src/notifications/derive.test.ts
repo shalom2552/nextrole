@@ -92,8 +92,7 @@ describe("when a Notification happened", () => {
 });
 
 describe("a reply owed", () => {
-  const owed = (type: WaitingSubject["type"], id: string, name: string) =>
-    subject({ type, id, name, state: "waitingOnMe", cause: { at: "2026-11-21T09:00:00.000Z", interaction: message } });
+  const owed = (type: WaitingSubject["type"], id: string, name: string) => subject({ type, id, name, state: "waitingOnMe", cause: { at: "2026-11-21T09:00:00.000Z", interaction: message } });
 
   test("shared by a Contact and their Application is one Notification naming the Contact and opening the Application", () => {
     const notification = one(facts([owed("contacts", mia, "Mia Schröder"), owed("applications", halcyon, "Halcyon · Engineer")]));
@@ -166,11 +165,7 @@ describe("the list", () => {
   test("is newest first, and says when it changes next", () => {
     const { derived, next } = derive(all);
     expect(notificationList(derived, next, [])).toEqual({
-      notifications: [
-        expect.objectContaining({ kind: "followUpDue", read: false }),
-        expect.objectContaining({ kind: "reply", read: false }),
-        expect.objectContaining({ kind: "quiet", read: false }),
-      ],
+      notifications: [expect.objectContaining({ kind: "followUpDue", read: false }), expect.objectContaining({ kind: "reply", read: false }), expect.objectContaining({ kind: "quiet", read: false })],
       total: 3,
       unread: 3,
       next: "2026-11-25T00:00:00.000Z",

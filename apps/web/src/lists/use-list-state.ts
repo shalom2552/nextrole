@@ -156,12 +156,7 @@ export function useListUrl(type: EntityType, views: readonly SavedView[] | undef
   return useMemo(() => ({ search, place, read }), [search, place, read]);
 }
 
-export function useListState(
-  { search, place, read: inUrl }: ListUrl,
-  loaded: ListData | undefined,
-  savedViews: LoadingQuery<readonly SavedView[]>,
-  identify?: Identify,
-): ListStateHandle {
+export function useListState({ search, place, read: inUrl }: ListUrl, loaded: ListData | undefined, savedViews: LoadingQuery<readonly SavedView[]>, identify?: Identify): ListStateHandle {
   const navigate = useNavigate();
   const views = savedViews.data;
   const { builtIn, home } = place;
@@ -198,17 +193,11 @@ export function useListState(
     [views, place, resolve, builtIn],
   );
 
-  const shown = useMemo(
-    () => (typed !== null && (typed.sentFrom === undefined || typed.sentFrom === search) ? patched(search, { search: typed.text }) : search),
-    [typed, search, patched],
-  );
+  const shown = useMemo(() => (typed !== null && (typed.sentFrom === undefined || typed.sentFrom === search) ? patched(search, { search: typed.text }) : search), [typed, search, patched]);
   const read = useMemo(() => (shown === search ? inUrl : readSearch(shown, views, place)), [shown, search, inUrl, views, place]);
   const state = useMemo(() => resolve(read.live), [resolve, read]);
   const saving = useMemo(() => asSaved(read.live), [read]);
-  const dirty = useMemo(
-    () => !!data && read.base !== null && !isSameSetting(asSaved(resolve(saving)), asSaved(resolve(read.base))),
-    [data, read, saving, resolve],
-  );
+  const dirty = useMemo(() => !!data && read.base !== null && !isSameSetting(asSaved(resolve(saving)), asSaved(resolve(read.base))), [data, read, saving, resolve]);
 
   const onAllTab = builtIn === null && home !== null && !Object.hasOwn(shown, viewParam);
   const intoAll = useMemo((): boolean => {
@@ -221,10 +210,7 @@ export function useListState(
   const named = builtIn !== null || home !== null || Object.hasOwn(search, viewParam);
   const { error, failureReason, isFetching, refetch } = savedViews;
   const viewQuery = useMemo(
-    (): LoadingQuery<SavedView | null> =>
-      named
-        ? { data: read.base === null ? undefined : read.view, error, failureReason, isFetching, refetch }
-        : settledQuery(null, refetch),
+    (): LoadingQuery<SavedView | null> => (named ? { data: read.base === null ? undefined : read.view, error, failureReason, isFetching, refetch } : settledQuery(null, refetch)),
     [named, read, error, failureReason, isFetching, refetch],
   );
 

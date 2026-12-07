@@ -43,12 +43,7 @@ function PickerLead({ className, children }: { className?: string; children?: Re
 
 export function PickerCheckBox({ checked }: { checked: boolean }) {
   return (
-    <span
-      aria-hidden
-      data-slot="checkbox"
-      data-state={checked ? "checked" : "unchecked"}
-      className="flex size-control-icon shrink-0 items-center justify-center text-primary-foreground"
-    >
+    <span aria-hidden data-slot="checkbox" data-state={checked ? "checked" : "unchecked"} className="flex size-control-icon shrink-0 items-center justify-center text-primary-foreground">
       {checked && (
         <span data-slot="checkbox-indicator" className="grid place-content-center">
           <CheckIcon />
@@ -157,7 +152,13 @@ export function MenuScroller({ className, children }: { className?: string; chil
   const box = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(box, "y");
   return (
-    <div ref={box} {...menuScroll} data-more={more || undefined} onScroll={measure} className={cn("flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto scroll-py-scroll-fade edge-fade-y", className)}>
+    <div
+      ref={box}
+      {...menuScroll}
+      data-more={more || undefined}
+      onScroll={measure}
+      className={cn("flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto scroll-py-scroll-fade edge-fade-y", className)}
+    >
       {children}
     </div>
   );
@@ -217,7 +218,9 @@ export function PickerMore({ touch, loading, onMore }: { touch: boolean; loading
       onSelect={() => {
         if (!loading) onMore();
       }}
-      aria-disabled={loading || undefined} className={pickerItem(touch)}>
+      aria-disabled={loading || undefined}
+      className={pickerItem(touch)}
+    >
       <ChevronsDownIcon className="size-icon opacity-menu-icon" />
       <span className="min-w-0 truncate">{loading ? copy.common.loading : copy.common.components.picker.showMore}</span>
     </CommandItem>
@@ -240,14 +243,7 @@ interface PickerChoiceItemProps {
 
 export function PickerChoiceItem({ value, checked, disabled, box = false, keywords, lead, name, touch, className, onSelect, children }: PickerChoiceItemProps) {
   return (
-    <CommandItem
-      value={value}
-      disabled={disabled}
-      keywords={keywords}
-      aria-checked={checked}
-      onSelect={onSelect}
-      className={cn(pickerItem(touch), className)}
-    >
+    <CommandItem value={value} disabled={disabled} keywords={keywords} aria-checked={checked} onSelect={onSelect} className={cn(pickerItem(touch), className)}>
       {box && <PickerCheckBox checked={checked === true} />}
       {lead !== undefined && <PickerLead>{lead}</PickerLead>}
       {name !== undefined && <PickerItemName name={name} />}

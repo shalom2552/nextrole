@@ -15,9 +15,7 @@ export type JournalDb = NodePgDatabase<Record<string, unknown>>;
 export type JournalTx = Parameters<Parameters<JournalDb["transaction"]>[0]>[0];
 export type JournalReader = JournalDb | JournalTx;
 
-export type UndoResult =
-  | { ok: true; change: ChangeSummary }
-  | { ok: false; reason: "not_found" | "nothing" | "already_undone" | "conflict"; message: string };
+export type UndoResult = { ok: true; change: ChangeSummary } | { ok: false; reason: "not_found" | "nothing" | "already_undone" | "conflict"; message: string };
 
 export interface Journal {
   record: <T>(label: string | ((tx: JournalTx, data: T) => Promise<string>), write: (tx: JournalTx) => Promise<T>) => Promise<Written<T>>;
@@ -31,10 +29,7 @@ const retentionHours = 24;
 const rowLookupsPerWrite = 1_000_000;
 const rowsPerWrite = (changeRows: number) => Math.max(1, Math.min(1_000, Math.floor(rowLookupsPerWrite / changeRows)));
 
-export type NamedRows = (
-  db: JournalReader,
-  rows: readonly { tableName: string; rowId: string; state: Record<string, unknown> | null }[],
-) => Promise<{ tableName: string; ids: string[] }[]>;
+export type NamedRows = (db: JournalReader, rows: readonly { tableName: string; rowId: string; state: Record<string, unknown> | null }[]) => Promise<{ tableName: string; ids: string[] }[]>;
 
 interface JournalOptions {
   tables: readonly PgTable[];
@@ -109,7 +104,11 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     };
   }
 
-  const values = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}`), sql`, `);
+  const values = (ids: readonly string[]) =>
+    sql.join(
+      ids.map((id) => sql`${id}`),
+      sql`, `,
+    );
   const statesById = (rows: readonly RowChange[], side: Side) => JSON.stringify(Object.fromEntries(rows.map((row) => [row.rowId, row[side]])));
 
   async function areStill(tx: JournalTx, tableName: string, rows: readonly RowChange[], side: Side): Promise<boolean> {
@@ -180,8 +179,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
       const found = await inBatches(
         run.map((lock) => lock.id),
         1,
-        async (batch) =>
-          (await tx.execute(sql`SELECT 1 FROM ${sql.identifier(tableName)} WHERE ${target} IN (${values(batch)}) ORDER BY ${target} FOR KEY SHARE`)).rows,
+        async (batch) => (await tx.execute(sql`SELECT 1 FROM ${sql.identifier(tableName)} WHERE ${target} IN (${values(batch)}) ORDER BY ${target} FOR KEY SHARE`)).rows,
       );
       if (found.length !== run.length) throw new UndoConflict(reasons.pointedAtGone);
     }
@@ -270,11 +268,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
     return { ok: true, change: summary };
   }
 
-  async function moveWhere(
-    find: (tx: JournalTx, since: SQL) => Promise<typeof changes.$inferSelect | undefined>,
-    missing: UndoResult,
-    to: Side,
-  ): Promise<UndoResult> {
+  async function moveWhere(find: (tx: JournalTx, since: SQL) => Promise<typeof changes.$inferSelect | undefined>, missing: UndoResult, to: Side): Promise<UndoResult> {
     const since = retentionStart();
     try {
       return await db.transaction(async (tx): Promise<UndoResult> => {
@@ -283,10 +277,7 @@ export function createJournal(db: JournalDb, { tables, named, lockRank = () => 0
         return moveChange(tx, change, to);
       });
     } catch (error) {
-      const reason =
-        error instanceof UndoConflict
-          ? error.message
-          : (violationOf(violations, error)?.message ?? conflictReasons.get(pgErrorCode(error) ?? ""));
+      const reason = error instanceof UndoConflict ? error.message : (violationOf(violations, error)?.message ?? conflictReasons.get(pgErrorCode(error) ?? ""));
       if (reason) return { ok: false, reason: "conflict", message: moveLabel.refused(to === "before" ? "undo" : "redo", reason) };
       throw error;
     }

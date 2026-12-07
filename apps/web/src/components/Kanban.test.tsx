@@ -42,18 +42,7 @@ function renderBoard(props: Partial<KanbanProps<Task>> = {}) {
   const onMove = vi.fn();
   const root = createRootRoute({
     notFoundComponent: () => null,
-    component: () => (
-      <Kanban
-        columns={loaded(board)}
-        rowId={taskId}
-        rowLink={taskLink}
-        rowName={taskName}
-        card={taskName}
-        onMove={onMove}
-        errorTitle="Couldn't load tasks"
-        {...props}
-      />
-    ),
+    component: () => <Kanban columns={loaded(board)} rowId={taskId} rowLink={taskLink} rowName={taskName} card={taskName} onMove={onMove} errorTitle="Couldn't load tasks" {...props} />,
   });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
   render(
@@ -80,14 +69,25 @@ test("a column per column given, in order, each named by its label and count, em
   renderBoard();
 
   const lists = await screen.findAllByRole("list");
-  expect(lists.map((list) => list.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.textContent))).toEqual([
+  expect(
+    lists.map((list) =>
+      list
+        .getAttribute("aria-labelledby")
+        ?.split(" ")
+        .map((id) => document.getElementById(id)?.textContent),
+    ),
+  ).toEqual([
     ["Todo", "2"],
     ["Doing", "1"],
     ["Done", "0"],
     ["No status", "0"],
   ]);
   const todo = lists[0] as HTMLElement;
-  expect(within(todo).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+  expect(
+    within(todo)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
     ["Paint the fence", "/tasks/t1"],
     ["Fix the gate", "/tasks/t2"],
   ]);
@@ -107,11 +107,7 @@ test("Space, Right, Space moves a card to the next column, announcing the card a
   const said = await drag("Paint the fence", ["Space", "ArrowRight", "Space"]);
 
   expect(onMove.mock.calls).toEqual([[tasks[0], "doing"]]);
-  expect(said).toEqual([
-    copy.lists.kanban.pickedUp("Paint the fence", "Todo"),
-    copy.lists.kanban.over("Paint the fence", "Doing"),
-    copy.lists.kanban.dropped("Paint the fence", "Doing"),
-  ]);
+  expect(said).toEqual([copy.lists.kanban.pickedUp("Paint the fence", "Todo"), copy.lists.kanban.over("Paint the fence", "Doing"), copy.lists.kanban.dropped("Paint the fence", "Doing")]);
   expect(said.join(" ")).not.toContain("t1");
   expect(said.join(" ")).not.toContain("doing");
 });
@@ -572,17 +568,32 @@ test("a cut board draws every card with no column height to fit, counts each col
   renderBoard({ cut: cutWords, columns: loaded([{ ...(board[0] as KanbanColumn<Task>), count: 5 }, { ...(board[1] as KanbanColumn<Task>), count: 1 }, board[2] as KanbanColumn<Task>]) });
 
   const lists = await screen.findAllByRole("list");
-  expect(lists.map((list) => list.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.textContent))).toEqual([
+  expect(
+    lists.map((list) =>
+      list
+        .getAttribute("aria-labelledby")
+        ?.split(" ")
+        .map((id) => document.getElementById(id)?.textContent),
+    ),
+  ).toEqual([
     ["Todo", "5"],
     ["Doing", "1"],
     ["Done", "0"],
   ]);
-  expect(within(lists[0] as HTMLElement).getAllByRole("listitem").map((item) => [item.textContent, item.getAttribute("aria-setsize")])).toEqual([
+  expect(
+    within(lists[0] as HTMLElement)
+      .getAllByRole("listitem")
+      .map((item) => [item.textContent, item.getAttribute("aria-setsize")]),
+  ).toEqual([
     ["Paint the fence", "5"],
     ["Fix the gate", "5"],
   ]);
   const columns = document.querySelectorAll("[data-slot=kanban-column]");
-  expect(within(columns[0] as HTMLElement).getByRole("link", { name: "3 more" }).getAttribute("href")).toBe("/tasks?view=mine");
+  expect(
+    within(columns[0] as HTMLElement)
+      .getByRole("link", { name: "3 more" })
+      .getAttribute("href"),
+  ).toBe("/tasks?view=mine");
   expect(within(columns[1] as HTMLElement).queryByText(/more$/)).toBeNull();
   expect(screen.queryByRole("button", { name: "Column After" })).toBeNull();
 });

@@ -117,8 +117,7 @@ export const optionLists = {
   deleteOption: {
     confirmTitle: (name: string) => `Delete ${quote(name)}?`,
     moveBody: (users: Users) => usedBy(users, (subject, one) => `Choose where ${subject} ${one ? "goes" : "go"}.`),
-    noReplacementBody: (users: Users, option: Noun) =>
-      usedBy(users, (subject, one) => `Add and save another ${option.sentence.one} first, so ${subject} ${one ? "has" : "have"} somewhere to go.`),
+    noReplacementBody: (users: Users, option: Noun) => usedBy(users, (subject, one) => `Add and save another ${option.sentence.one} first, so ${subject} ${one ? "has" : "have"} somewhere to go.`),
     confirmButton: common.delete,
     replacementLabel: "Replacement",
     replacementPlaceholder: "Choose",

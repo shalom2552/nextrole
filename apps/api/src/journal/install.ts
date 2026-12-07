@@ -46,9 +46,7 @@ END
 $$`);
 
 export function tablesToJournal(schema: Record<string, unknown>): PgTable[] {
-  return Object.values(schema).filter(
-    (value): value is PgTable => is(value, PgTable) && !journalTables.includes(value as never),
-  );
+  return Object.values(schema).filter((value): value is PgTable => is(value, PgTable) && !journalTables.includes(value as never));
 }
 
 export async function installJournal(db: JournalDb, tables: readonly PgTable[]): Promise<void> {
@@ -57,9 +55,7 @@ export async function installJournal(db: JournalDb, tables: readonly PgTable[]):
     await tx.execute(createJournalFunction);
     for (const table of tables) {
       const tableName = sql.identifier(getTableConfig(table).name);
-      await tx.execute(
-        sql`CREATE OR REPLACE TRIGGER ${name} AFTER INSERT OR UPDATE OR DELETE ON ${tableName} FOR EACH ROW EXECUTE FUNCTION ${name}()`,
-      );
+      await tx.execute(sql`CREATE OR REPLACE TRIGGER ${name} AFTER INSERT OR UPDATE OR DELETE ON ${tableName} FOR EACH ROW EXECUTE FUNCTION ${name}()`);
     }
   });
 }

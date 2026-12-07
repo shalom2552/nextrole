@@ -13,7 +13,6 @@ import { PickerError } from "../picker/PickerMenu";
 import { usePickerHighlight } from "../picker/picker-highlight";
 import { pageGutter } from "../page-gutter";
 
-
 interface MentionListHandle {
   onKeyDown: (event: KeyboardEvent) => boolean;
 }

@@ -24,7 +24,14 @@ let writes: string[];
 let failSearch: boolean;
 
 beforeEach(() => {
-  setupApplications([backend], { records: { contacts: [structuredClone(lena), structuredClone(mara), structuredClone(ana), ...structuredClone(zeds)], notes: [structuredClone(tracking), structuredClone(applied)], interactions: [], blocks: [structuredClone(deepFocus)] } });
+  setupApplications([backend], {
+    records: {
+      contacts: [structuredClone(lena), structuredClone(mara), structuredClone(ana), ...structuredClone(zeds)],
+      notes: [structuredClone(tracking), structuredClone(applied)],
+      interactions: [],
+      blocks: [structuredClone(deepFocus)],
+    },
+  });
   settings = { ...Object.fromEntries(Object.entries(settingDefinitions).map(([key, definition]) => [key, definition.default])), theme: "dark" };
   sent = [];
   writes = [];
@@ -92,7 +99,10 @@ const pageBar = async (title: string) => (await pageTitle(title)).closest("heade
 const sidebar = () => document.querySelector("[data-slot=sidebar]") as HTMLElement;
 const openers = (region: HTMLElement) => within(region).getAllByRole("button", { name: words.title });
 const bellName = expect.stringMatching(new RegExp(`^${copy.app.notifications.title}`));
-const buttonNames = (region: HTMLElement) => within(region).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent);
+const buttonNames = (region: HTMLElement) =>
+  within(region)
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("aria-label") ?? button.textContent);
 
 test("the sidebar box opens it; on a phone the page bar has one Search or Create, before Notifications, and it opens the menu with the search box focused", async () => {
   await openContacts();
@@ -174,13 +184,7 @@ test("with nothing typed it lists New, Go to and Actions, with keys on desktop a
   const goToContacts = groupRows(dialog, words.groups.goTo).find((row) => row.textContent?.startsWith(copy.common.goTo(contactsTitle))) as HTMLElement;
   expect(keyOf(goToContacts)).toBe("C");
   expect(goToContacts.getAttribute("aria-keyshortcuts")).toBe("C");
-  expect(groupRows(dialog, words.groups.actions).map((row) => labelOf(row))).toEqual([
-    words.switchTheme,
-    ...themeRows,
-    copy.common.undo,
-    copy.common.redo,
-    copy.dashboard.edit.editDashboard,
-  ]);
+  expect(groupRows(dialog, words.groups.actions).map((row) => labelOf(row))).toEqual([words.switchTheme, ...themeRows, copy.common.undo, copy.common.redo, copy.dashboard.edit.editDashboard]);
   expect(within(dialog).getByText(words.hints.run)).toBeDefined();
 
   cleanup();
@@ -189,7 +193,11 @@ test("with nothing typed it lists New, Go to and Actions, with keys on desktop a
   pressMenuKey();
   dialog = await menu();
   expect(dialog.querySelector("[data-slot=command-shortcut]")).toBeNull();
-  expect(groupRows(dialog, words.groups.goTo).find((row) => row.textContent === copy.common.goTo(contactsTitle))?.getAttribute("aria-keyshortcuts")).toBe("C");
+  expect(
+    groupRows(dialog, words.groups.goTo)
+      .find((row) => row.textContent === copy.common.goTo(contactsTitle))
+      ?.getAttribute("aria-keyshortcuts"),
+  ).toBe("C");
   expect(within(dialog).queryByText(words.hints.run)).toBeNull();
 });
 
@@ -205,7 +213,11 @@ test("typing keeps the rows whose label has the term, a start first, then a word
   const newLabels = groupRows(dialog, words.groups.new).map((row) => labelOf(row));
   expect(newLabels[0]).toBe(copy.records.page.new(copy.terms.organization));
   expect(newLabels).not.toContain(copy.records.page.new(copy.terms.reminder));
-  expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row)).slice(0, 2)).toEqual([words.openNotifications, copy.common.goTo(copy.terms.organization.title.many)]);
+  expect(
+    groupRows(dialog, words.groups.goTo)
+      .map((row) => labelOf(row))
+      .slice(0, 2),
+  ).toEqual([words.openNotifications, copy.common.goTo(copy.terms.organization.title.many)]);
 });
 
 async function runRow(name: string) {
@@ -415,7 +427,12 @@ test("New Application shows without the typed text", async () => {
   expect(within(dialog).getAllByRole("group").at(-1)).toBe(within(dialog).getByRole("group", { name: words.groups.new }));
 });
 
-const highlighted = (dialog: HTMLElement) => labelOf(within(dialog).getAllByRole("option").find((row) => row.getAttribute("aria-selected") === "true") as HTMLElement);
+const highlighted = (dialog: HTMLElement) =>
+  labelOf(
+    within(dialog)
+      .getAllByRole("option")
+      .find((row) => row.getAttribute("aria-selected") === "true") as HTMLElement,
+  );
 
 test("typed text finds the plain New rows by name, above the rows with the typed name", async () => {
   await openContacts();
@@ -504,7 +521,10 @@ test("records that arrive after typing take the highlight, even after arrows mov
   pressMenuKey();
   const dialog = await menu();
   const search = within(dialog).getByRole("combobox", { name: words.title });
-  const selected = () => within(dialog).getAllByRole("option").find((row) => row.getAttribute("aria-selected") === "true");
+  const selected = () =>
+    within(dialog)
+      .getAllByRole("option")
+      .find((row) => row.getAttribute("aria-selected") === "true");
   press("ArrowDown", {}, search);
   press("ArrowDown", {}, search);
   expect(labelOf(selected() as HTMLElement)).toBe(copy.records.page.new(copy.terms.application));
@@ -527,7 +547,11 @@ test("once the text changes, records found for the old text are not highlighted 
   fireEvent.change(search, { target: { value: "lena" } });
   press("Enter", {}, search);
 
-  expect(within(dialog).queryAllByRole("option").filter((row) => row.getAttribute("aria-selected") === "true")).toEqual([]);
+  expect(
+    within(dialog)
+      .queryAllByRole("option")
+      .filter((row) => row.getAttribute("aria-selected") === "true"),
+  ).toEqual([]);
   expect(within(dialog).getByText(copy.common.components.relationPicker.searching)).toBeDefined();
   await settle();
   expect(path()).toBe("/contacts");

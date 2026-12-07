@@ -59,19 +59,22 @@ export function UnsavedChangesGuard({ when = false, saveOnLeave = false, childre
   const pending = useCallback(() => [...drafts].filter((draft) => draft.unsaved()), [drafts]);
   const unsaved = useCallback(() => pageDirty.current || pending().length > 0, [pending]);
 
-  const shouldBlockFn = useCallback<ShouldBlockFn>(async ({ current, next }) => {
-    if (current.pathname === next.pathname) return false;
-    if (!saveOnLeave) return unsaved();
-    const toSave = pending();
-    if (toSave.length === 0) return pageDirty.current;
-    setSaving(true);
-    try {
-      const saved = await Promise.all(toSave.map((draft) => draft.save()));
-      return saved.includes(false) || pageDirty.current;
-    } finally {
-      setSaving(false);
-    }
-  }, [saveOnLeave, unsaved, pending]);
+  const shouldBlockFn = useCallback<ShouldBlockFn>(
+    async ({ current, next }) => {
+      if (current.pathname === next.pathname) return false;
+      if (!saveOnLeave) return unsaved();
+      const toSave = pending();
+      if (toSave.length === 0) return pageDirty.current;
+      setSaving(true);
+      try {
+        const saved = await Promise.all(toSave.map((draft) => draft.save()));
+        return saved.includes(false) || pageDirty.current;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [saveOnLeave, unsaved, pending],
+  );
 
   const blocker = useBlocker<RegisteredRouter, true>({ shouldBlockFn, enableBeforeUnload: unsaved, withResolver: true });
   const open = blocker.status === "blocked";

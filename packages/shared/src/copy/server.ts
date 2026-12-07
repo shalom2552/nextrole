@@ -51,7 +51,11 @@ export const server = {
   links: {
     recordGoneError: `A chosen ${record.sentence.one} doesn’t exist. ${reload}`,
     alreadyLinkedError: "It’s already added.",
-    oneSideError: (sides: readonly string[]) => `Name either ${joined(sides.map((name) => `${article(name)} ${name}`), "or")}.`,
+    oneSideError: (sides: readonly string[]) =>
+      `Name either ${joined(
+        sides.map((name) => `${article(name)} ${name}`),
+        "or",
+      )}.`,
     noLinkError: `${link.title.one} not found.`,
   },
 

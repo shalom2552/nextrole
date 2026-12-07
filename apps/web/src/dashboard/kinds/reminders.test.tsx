@@ -75,7 +75,10 @@ function renderWidgets(records: EntityRecord[], widgets: Widget[], answer?: Answ
 }
 
 const region = () => screen.findByRole("region", { name: words.title });
-const rowTitles = (box: HTMLElement) => within(box).queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title").map((title) => title.textContent);
+const rowTitles = (box: HTMLElement) =>
+  within(box)
+    .queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title")
+    .map((title) => title.textContent);
 const doneButton = (box: HTMLElement, title: string) => within(box).getByRole("button", { name: words.done.label(title) });
 const pushButton = (box: HTMLElement, title: string) => within(box).getByRole("button", { name: words.push.label(title) });
 const dayMenu = (title: string) => screen.findByRole("dialog", { name: words.push.label(title) });
@@ -129,7 +132,9 @@ test("it lists the open Reminders, the due ones oldest first in the overdue and 
   const box = await region();
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Update CV", "Weekly review", "Pay rent", "Send thank-you notes", "Renew the domain", "Practice system design"]));
-  const links = within(box).getAllByRole("link").filter((link) => link.closest("li"));
+  const links = within(box)
+    .getAllByRole("link")
+    .filter((link) => link.closest("li"));
   expect(links.map((link) => link.getAttribute("href"))).toEqual([1, 4, 2, 3, 6, 5].map((n) => `/notes/${testId(n)}`));
   const whens = links.map((link) => link.querySelector("[data-tone]") as HTMLElement);
   expect(whens.map((when) => when.getAttribute("data-tone"))).toEqual(["overdue", "overdue", "overdue", "due", "ahead", "ahead"]);
@@ -197,7 +202,9 @@ test("each row has Done and Push after its link, so Tab reaches the link and the
   const box = await region();
   await within(box).findByText("Update CV");
 
-  const row = within(box).getByRole("link", { name: /Update CV/ }).closest("li") as HTMLElement;
+  const row = within(box)
+    .getByRole("link", { name: /Update CV/ })
+    .closest("li") as HTMLElement;
   expect([...row.querySelectorAll("a, button, [tabindex]")]).toEqual([within(row).getByRole("link"), doneButton(box, "Update CV"), pushButton(box, "Update CV")]);
 });
 
@@ -264,7 +271,9 @@ test("Push opens the day menu, and a day moves the Reminder there in one write, 
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Pay rent", "Update CV", "Renew the domain"]));
   await waitFor(() => expect(document.activeElement).toBe(pushButton(box, "Update CV")));
-  expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-11-28", 15, 45).toISOString(), timed: true, repeat: "never", days: [], anchor: null } } }]);
+  expect(noteWrites()).toEqual([
+    { method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-11-28", 15, 45).toISOString(), timed: true, repeat: "never", days: [], anchor: null } } },
+  ]);
   const toast = (await screen.findByText(new RegExp(`^${copy.terms.reminder.title.one} “Update CV” pushed to`))).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(expect.stringMatching(/^\/api\/changes\/.+\/undo$/), expect.objectContaining({ method: "POST" })));
@@ -279,7 +288,11 @@ test("Push on a Reminder ahead offers only days after its own, so it never lands
   fireEvent.click(pushButton(box, "Practice system design"));
   const menu = await dayMenu("Practice system design");
   const days = copy.dashboard.days;
-  expect(within(menu).getAllByRole("option").map((option) => option.textContent)).toEqual([
+  expect(
+    within(menu)
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual([
     `${days.dayLater}${formatDayDate(localInstant("2026-12-07").toISOString())}`,
     `${days.daysLater(3)}${formatDayDate(localInstant("2026-12-09").toISOString())}`,
     `${days.weekLater}${formatDayDate(localInstant("2026-12-13").toISOString())}`,
@@ -289,7 +302,11 @@ test("Push on a Reminder ahead offers only days after its own, so it never lands
   expect((within(menu).getByLabelText(days.day) as HTMLInputElement).value).toBe("2026-12-07");
   fireEvent.click(within(menu).getByRole("button", { name: words.push.submit }));
 
-  await waitFor(() => expect(noteWrites()).toEqual([{ method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-12-07", 9, 3).toISOString(), timed: true, repeat: "never", days: [], anchor: null } } }]));
+  await waitFor(() =>
+    expect(noteWrites()).toEqual([
+      { method: "PATCH", url: `/api/entities/notes/${testId(1)}`, body: { reminder: { at: localInstant("2026-12-07", 9, 3).toISOString(), timed: true, repeat: "never", days: [], anchor: null } } },
+    ]),
+  );
 });
 
 test("Choose Day takes the day entered, and a day already come keeps the row", async () => {

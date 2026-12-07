@@ -41,7 +41,7 @@ docker compose run --rm deps npm install -D <pkg> -w @nextrole/web
 docker compose run --rm deps npx shadcn@latest add <component> -c apps/web
 ```
 
-- `check` runs lint (Biome, where a warning fails too), typecheck and all tests, and exits non-zero on any failure. GitHub runs it on pushes to `main` and on pull requests against a throwaway Postgres, so a test that needs more than the `PG*` env vars fails there.
+- `check` runs Biome (lint, where a warning fails too, and formatting), typecheck and all tests, and exits non-zero on any failure. Format before a commit with `docker compose run --rm deps npx biome format --write .`. GitHub runs it on pushes to `main` and on pull requests against a throwaway Postgres, so a test that needs more than the `PG*` env vars fails there.
 - `lint`, `typecheck` and `test` also run alone. `coverage` is not part of `check`.
 - Database tests run on their own databases (`nextrole_test_<run>_<id>`) and never touch app data.
 - One test file running for minutes usually means a render loop, not a slow test. Stop it with `docker ps -q --filter name=deps-run | xargs -r docker stop`, then check the page in the live app.

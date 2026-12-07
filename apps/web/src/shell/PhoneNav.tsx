@@ -18,20 +18,18 @@ export function PhoneNav({ nav }: { nav: Nav }) {
 
   return (
     <>
-      <nav aria-label={copy.app.nav.main} data-slot="tab-bar" data-tab-bar="" className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar pr-tab-bar-right pl-tab-bar-left pt-tab-bar-y pb-tab-bar-bottom">
+      <nav
+        aria-label={copy.app.nav.main}
+        data-slot="tab-bar"
+        data-tab-bar=""
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-sidebar pr-tab-bar-right pl-tab-bar-left pt-tab-bar-y pb-tab-bar-bottom"
+      >
         {tabs.map((item) => (
           <Link key={item.path} {...navLink(item, pathname)} aria-current={isCurrent(item, pathname) ? "page" : undefined} className={tabClasses}>
             <TabLabel icon={item.icon} label={item.label} />
           </Link>
         ))}
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={moreOpen}
-          aria-current={currentInSheet ? "page" : undefined}
-          className={tabClasses}
-          onClick={() => setMoreOpen(true)}
-        >
+        <button type="button" aria-haspopup="dialog" aria-expanded={moreOpen} aria-current={currentInSheet ? "page" : undefined} className={tabClasses} onClick={() => setMoreOpen(true)}>
           <TabLabel icon={EllipsisIcon} label={copy.app.nav.more} />
         </button>
       </nav>

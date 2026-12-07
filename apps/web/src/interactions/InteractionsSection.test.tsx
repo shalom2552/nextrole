@@ -13,8 +13,7 @@ const acme = testRecord(2, { ...emptyEntityValues(organizationType), name: "Acme
 const application = { ...backend, values: { ...backend.values, organization: acme.id } };
 const linkedin: Option = { id: testId(60), name: "LinkedIn", position: 0, color: testPalette[0]?.id as string, extras: {} };
 
-const interaction = (n: number, values: EntityRecord["values"]) =>
-  testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction: "outgoing", ...values });
+const interaction = (n: number, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction: "outgoing", ...values });
 
 const at = (offset: number) => new Date(Date.now() + offset).toISOString();
 const notes = (line: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: line }] }] });
@@ -78,14 +77,20 @@ async function openCard(path = `/contacts/${lena.id}`) {
   return screen.findByRole("region", { name: title });
 }
 
-const rowNames = (card: HTMLElement) => within(card).queryAllByRole("link").filter((link) => link.closest("li")).map((link) => link.querySelector("[data-slot=linked-row-title]")?.textContent);
+const rowNames = (card: HTMLElement) =>
+  within(card)
+    .queryAllByRole("link")
+    .filter((link) => link.closest("li"))
+    .map((link) => link.querySelector("[data-slot=linked-row-title]")?.textContent);
 
 test("planned Interactions come first under Upcoming, soonest first, then past ones newest first, with the count in the title", async () => {
   const card = await openCard();
   await waitFor(() => expect(rowNames(card)).toHaveLength(4));
 
   expect(rowNames(card)).toEqual([made("call", "outgoing", []), made("meeting", "outgoing", []), made("message", "incoming", []), made("call", "outgoing", [])]);
-  const headings = within(card).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+  const headings = within(card)
+    .getAllByRole("heading", { level: 3 })
+    .map((heading) => heading.textContent);
   expect(headings).toEqual([expect.stringContaining(quick.upcoming), expect.stringContaining(quick.past)]);
   expect(within(card).getByRole("heading", { level: 2 }).parentElement?.textContent).toContain("4");
 });
@@ -120,7 +125,9 @@ test("an Interaction the server stamped as it was logged is past, even when this
   const card = await openCard();
   await waitFor(() => expect(rowNames(card)).toHaveLength(2));
 
-  const bands = within(card).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
+  const bands = within(card)
+    .getAllByRole("heading", { level: 3 })
+    .map((heading) => heading.textContent);
   expect(bands).toEqual([`${quick.upcoming}1`, `${quick.past}1`]);
   expect(rowNames(card)).toEqual([made("meeting", "outgoing", []), made("call", "outgoing", [])]);
 });
@@ -154,17 +161,21 @@ test("with no Interactions the card invites the first log, and its + opens New w
 test("an Application's and an Organization's + open New with that record, and an Organization lists its Applications' Interactions", async () => {
   setup([viaApplication]);
   const applicationCard = await openCard(`/applications/${application.id}`);
-  expect(within(applicationCard).getByRole("link", { name: copy.records.page.new(copy.terms.interaction) }).getAttribute("href")).toBe(
-    `/interactions/new?applications=${application.id}`,
-  );
+  expect(
+    within(applicationCard)
+      .getByRole("link", { name: copy.records.page.new(copy.terms.interaction) })
+      .getAttribute("href"),
+  ).toBe(`/interactions/new?applications=${application.id}`);
   await waitFor(() => expect(rowNames(applicationCard)).toHaveLength(1));
   cleanup();
   setup([viaApplication]);
 
   const organizationCard = await openCard(`/organizations/${acme.id}`);
-  expect(within(organizationCard).getByRole("link", { name: copy.records.page.new(copy.terms.interaction) }).getAttribute("href")).toBe(
-    `/interactions/new?organizations=${acme.id}`,
-  );
+  expect(
+    within(organizationCard)
+      .getByRole("link", { name: copy.records.page.new(copy.terms.interaction) })
+      .getAttribute("href"),
+  ).toBe(`/interactions/new?organizations=${acme.id}`);
   await waitFor(() => expect(rowNames(organizationCard)).toHaveLength(1));
 });
 
@@ -307,7 +318,7 @@ test("an incoming message leaves the Contact Waiting on Me and an incoming call 
   fireEvent.click(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann")));
   fireEvent.click(logButton(card, "call"));
   expect(await screen.findByText(waiting.waitingOnThem)).toBeDefined();
-  expect(api.writes.map(({ body }) => (body as { kind: string; direction: string })).map(({ kind, direction }) => [kind, direction])).toEqual([
+  expect(api.writes.map(({ body }) => body as { kind: string; direction: string }).map(({ kind, direction }) => [kind, direction])).toEqual([
     ["message", "incoming"],
     ["call", "incoming"],
   ]);

@@ -76,7 +76,11 @@ test("the rows' card has no title of its own, as its section's title names the l
   const section = await renderEditor();
   await within(section).findAllByRole("textbox", { name: copy.optionLists.name });
 
-  expect(within(section).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Work modes"]);
+  expect(
+    within(section)
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent),
+  ).toEqual(["Work modes"]);
   expect(section.querySelectorAll("[data-slot=card]")).toHaveLength(1);
 });
 
@@ -412,7 +416,11 @@ test("a row's menu (long press, or right click) holds its color and Delete", asy
 
   fireEvent.contextMenu(row);
   const menu = await screen.findByRole("menu");
-  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([copy.optionLists.colors.change, copy.common.delete]);
+  expect(
+    within(menu)
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent),
+  ).toEqual([copy.optionLists.colors.change, copy.common.delete]);
   fireEvent.click(within(menu).getByRole("menuitem", { name: copy.common.delete }));
 
   await toastOf(changeLabel.deleted(paletteList.labels, "Red"));

@@ -40,9 +40,21 @@ const s = (words) => words.split(" ");
 const p = (words) => words.split("|");
 
 const specials = { ø: "o", Ø: "O", ł: "l", Ł: "L", đ: "d", Đ: "D", ß: "ss", æ: "ae", Æ: "AE", þ: "th", Þ: "Th", ð: "d", ı: "i", œ: "oe" };
-const ascii = (value) => value.normalize("NFD").replace(/\p{M}/gu, "").replace(/[øØłŁđĐßæÆþÞðıœ]/g, (c) => specials[c]);
-const slug = (value) => ascii(value).toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-const handlePart = (value) => ascii(value).toLowerCase().replace(/[^a-z]/g, "");
+const ascii = (value) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[øØłŁđĐßæÆþÞðıœ]/g, (c) => specials[c]);
+const slug = (value) =>
+  ascii(value)
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+const handlePart = (value) =>
+  ascii(value)
+    .toLowerCase()
+    .replace(/[^a-z]/g, "");
 
 const stats = { calls: 0, dropped: 0, busy: 0, createsSentAgain: 0 };
 
@@ -124,28 +136,145 @@ const before = Object.fromEntries(types.map((type) => [type, existing[type].leng
 before.interactions = (await call("GET", "/api/entities/interactions")).length;
 
 const cultures = [
-  [{ first: s("James Olivia Liam Emma Noah Ava Ethan Sophia Mason Isabella Lucas Mia Henry Charlotte Jack Amelia Owen Harper Caleb Zoe Declan Siobhan Callum Niamh Rhys Bronwen Graham Fiona Tyrone Jasmine DeShawn Aaliyah Kai Leilani Aroha Tane Moana Nikau"), last: p("Smith|Johnson|Williams|Brown|Jones|Miller|Davis|Wilson|Anderson|Taylor|Thomas|Moore|Clark|Lewis|Walker|Hall|Young|King|Wright|Scott|O'Brien|O'Connor|Fitzgerald|MacDonald|McAllister|Campbell|Stewart|Hughes|Evans|Bennett|St. James|Kealoha|Ngata|Washington|Jefferson|Parata"), double: 0.06, joiner: "-" }, 13],
-  [{ first: p("Santiago|Valentina|Mateo|Camila|Sebastián|Lucía|Diego|Sofía|Alejandro|Mariana|José Luis|María José|Andrés|Ximena|Joaquín|Paula|Iñaki|Begoña|Guadalupe|Rodrigo|Itziar|Jordi|Montserrat|Xavier"), last: p("García|Rodríguez|Martínez|López|Hernández|González|Pérez|Sánchez|Ramírez|Torres|Flores|Rivera|Gómez|Díaz|Muñoz|Castillo|Ibáñez|de la Cruz|Núñez|Peña|Echeverría|Zubizarreta|Puig|Villanueva"), double: 0.35, joiner: " " }, 9],
-  [{ first: p("João|Ana Clara|Pedro|Beatriz|Thiago|Larissa|Rafael|Fernanda|Gonçalo|Inês|Caetano|Luíza|Vinícius|Mariane|Tiago|Jéssica"), last: p("Silva|Santos|Oliveira|Souza|Pereira|Costa|Ferreira|Almeida|Carvalho|Araújo|Gonçalves|Conceição|dos Santos|Nascimento|Magalhães|Guimarães"), double: 0.3, joiner: " " }, 5],
-  [{ first: p("Camille|Théo|Léa|Hugo|Chloé|Jules|Manon|Étienne|Océane|Benoît|Aurélie|François|Noémie|Rémi|Anaïs|Jean-Baptiste|Marie-Claire|Gaëlle|Cédric|Maëlys"), last: p("Martin|Bernard|Dubois|Moreau|Laurent|Lefèvre|Roux|Fournier|Girard|Lambert|Rousseau|Faure|Mercier|de Villiers|Le Gall|Beaumont|Tremblay|Gagnon|Côté|N'Diaye"), double: 0.06, joiner: "-" }, 6],
-  [{ first: p("Lukas|Hannah|Maximilian|Lena|Jonas|Anneliese|Jürgen|Björn|Sven|Greta|Matthias|Katharina|Wolfgang|Daan|Sanne|Bram|Femke|Joost|Maartje|Günther|Heike|Urs|Regula"), last: p("Müller|Schmidt|Schneider|Fischer|Weber|Wagner|Becker|Hoffmann|Schäfer|Köhler|Krüger|Großmann|von Hohenberg|de Vries|van den Berg|van der Meer|Janssen|Bakker|Visser|Zimmermann|Bühler|Zürcher|Österreicher") }, 8],
-  [{ first: p("Erik|Astrid|Lars|Ingrid|Mikkel|Freja|Søren|Åsa|Björk|Øyvind|Aino|Eero|Sigrid|Magnus|Linnea|Þórunn|Guðrún|Jón|Tuuli|Väinö"), last: p("Johansson|Andersson|Nielsen|Hansen|Lindqvist|Bergström|Sjöberg|Ødegård|Halvorsen|Virtanen|Korhonen|Mäkinen|Guðmundsdóttir|Østergaard|Nyström|Sørensen|Åkesson|Jónsson") }, 6],
-  [{ first: p("Katarzyna|Wojciech|Agnieszka|Paweł|Zofia|Łukasz|Jiří|Tereza|Ondřej|Oleksandr|Yulia|Dmytro|Natalia|Ivan|Milica|Nikola|Jelena|Bogdan|Svetlana|Andrei|Zsófia|Bence|Ioana|Răzvan|Živilė|Kęstutis"), last: p("Kowalski|Nowak|Wiśniewska|Wójcik|Zieliński|Novák|Dvořák|Svoboda|Shevchenko|Kovalenko|Bondarenko|Petrović|Jovanović|Ivanov|Popescu|Ionescu|Horvat|Kovačević|Nagy|Szabó|Kazlauskas|Țurcanu|Đorđević") }, 8],
-  [{ first: p("Giulia|Lorenzo|Francesca|Matteo|Chiara|Alessandro|Giovanni|Elena|Niccolò|Dimitris|Eleni|Yannis|Katerina|Stavros|Ginevra|Salvatore"), last: p("Rossi|Russo|Ferrari|Esposito|Bianchi|Romano|Colombo|Ricci|De Luca|D'Angelo|Papadopoulos|Georgiou|Nikolaidis|Konstantinou|Lo Presti|Della Rovere") }, 5],
-  [{ first: p("Ahmed|Fatima|Omar|Layla|Youssef|Mariam|Khalid|Noor|Hassan|Zainab|Tariq|Amira|Reza|Shirin|Darius|Emre|Elif|Mehmet|Zeynep|Burak|Gülşen|Çağla|Oğuz"), last: p("Al-Sayed|Haddad|Khoury|Mansour|El-Amin|Nasser|Aziz|Rahman|Hosseini|Karimi|Tehrani|Yılmaz|Kaya|Demir|Şahin|Çelik|Öztürk|Ben Ali|Abdullah|Al-Farouqi|Bin Rashid") }, 8],
-  [{ first: s("Noa Yonatan Tamar Itai Shira Eitan Maya Omer Yael Amit Lior Gal Roni Avi Michal Uri Avigail Nadav Hadas Ziv"), last: p("Cohen|Levi|Mizrahi|Peretz|Biton|Friedman|Katz|Shapiro|Ben-David|Bar-Lev|Azoulay|Golan|Dahan|Avraham|Rosenberg|Ben-Haim") }, 4],
-  [{ first: s("Aarav Priya Rohan Ananya Vikram Deepika Arjun Kavya Siddharth Meera Rahul Sneha Imran Ayesha Tanvir Nusrat Harpreet Gurpreet Lakshmi Venkatesh Thilini Nuwan Bikram Sunita"), last: p("Sharma|Patel|Iyer|Nair|Reddy|Gupta|Singh|Kaur|Chatterjee|Banerjee|Mukherjee|Desai|Mehta|Joshi|Khan|Chowdhury|Hussain|Pillai|Krishnamurthy|Venkataraman|Subramanian|Perera|Wickramasinghe|Thapa") }, 10],
-  [{ first: s("Wei Jing Hao Mei Xin Yan Jun Lei Fang Qiang Xiaoming Yuting Zihan Haoran"), last: s("Wang Li Zhang Liu Chen Yang Huang Zhao Wu Zhou Xu Sun Ma Zhu Hu Lin Ouyang Situ"), familyFirst: 0.3 }, 5],
-  [{ first: s("Haruto Yui Sota Sakura Ren Hina Kenji Aiko Takumi Emi Naoki Misaki Daisuke Yuka"), last: s("Sato Suzuki Takahashi Tanaka Watanabe Ito Yamamoto Nakamura Kobayashi Kato Yoshida Yamada Hasegawa Kinoshita") }, 3],
+  [
+    {
+      first: s(
+        "James Olivia Liam Emma Noah Ava Ethan Sophia Mason Isabella Lucas Mia Henry Charlotte Jack Amelia Owen Harper Caleb Zoe Declan Siobhan Callum Niamh Rhys Bronwen Graham Fiona Tyrone Jasmine DeShawn Aaliyah Kai Leilani Aroha Tane Moana Nikau",
+      ),
+      last: p(
+        "Smith|Johnson|Williams|Brown|Jones|Miller|Davis|Wilson|Anderson|Taylor|Thomas|Moore|Clark|Lewis|Walker|Hall|Young|King|Wright|Scott|O'Brien|O'Connor|Fitzgerald|MacDonald|McAllister|Campbell|Stewart|Hughes|Evans|Bennett|St. James|Kealoha|Ngata|Washington|Jefferson|Parata",
+      ),
+      double: 0.06,
+      joiner: "-",
+    },
+    13,
+  ],
+  [
+    {
+      first: p(
+        "Santiago|Valentina|Mateo|Camila|Sebastián|Lucía|Diego|Sofía|Alejandro|Mariana|José Luis|María José|Andrés|Ximena|Joaquín|Paula|Iñaki|Begoña|Guadalupe|Rodrigo|Itziar|Jordi|Montserrat|Xavier",
+      ),
+      last: p(
+        "García|Rodríguez|Martínez|López|Hernández|González|Pérez|Sánchez|Ramírez|Torres|Flores|Rivera|Gómez|Díaz|Muñoz|Castillo|Ibáñez|de la Cruz|Núñez|Peña|Echeverría|Zubizarreta|Puig|Villanueva",
+      ),
+      double: 0.35,
+      joiner: " ",
+    },
+    9,
+  ],
+  [
+    {
+      first: p("João|Ana Clara|Pedro|Beatriz|Thiago|Larissa|Rafael|Fernanda|Gonçalo|Inês|Caetano|Luíza|Vinícius|Mariane|Tiago|Jéssica"),
+      last: p("Silva|Santos|Oliveira|Souza|Pereira|Costa|Ferreira|Almeida|Carvalho|Araújo|Gonçalves|Conceição|dos Santos|Nascimento|Magalhães|Guimarães"),
+      double: 0.3,
+      joiner: " ",
+    },
+    5,
+  ],
+  [
+    {
+      first: p("Camille|Théo|Léa|Hugo|Chloé|Jules|Manon|Étienne|Océane|Benoît|Aurélie|François|Noémie|Rémi|Anaïs|Jean-Baptiste|Marie-Claire|Gaëlle|Cédric|Maëlys"),
+      last: p("Martin|Bernard|Dubois|Moreau|Laurent|Lefèvre|Roux|Fournier|Girard|Lambert|Rousseau|Faure|Mercier|de Villiers|Le Gall|Beaumont|Tremblay|Gagnon|Côté|N'Diaye"),
+      double: 0.06,
+      joiner: "-",
+    },
+    6,
+  ],
+  [
+    {
+      first: p("Lukas|Hannah|Maximilian|Lena|Jonas|Anneliese|Jürgen|Björn|Sven|Greta|Matthias|Katharina|Wolfgang|Daan|Sanne|Bram|Femke|Joost|Maartje|Günther|Heike|Urs|Regula"),
+      last: p(
+        "Müller|Schmidt|Schneider|Fischer|Weber|Wagner|Becker|Hoffmann|Schäfer|Köhler|Krüger|Großmann|von Hohenberg|de Vries|van den Berg|van der Meer|Janssen|Bakker|Visser|Zimmermann|Bühler|Zürcher|Österreicher",
+      ),
+    },
+    8,
+  ],
+  [
+    {
+      first: p("Erik|Astrid|Lars|Ingrid|Mikkel|Freja|Søren|Åsa|Björk|Øyvind|Aino|Eero|Sigrid|Magnus|Linnea|Þórunn|Guðrún|Jón|Tuuli|Väinö"),
+      last: p("Johansson|Andersson|Nielsen|Hansen|Lindqvist|Bergström|Sjöberg|Ødegård|Halvorsen|Virtanen|Korhonen|Mäkinen|Guðmundsdóttir|Østergaard|Nyström|Sørensen|Åkesson|Jónsson"),
+    },
+    6,
+  ],
+  [
+    {
+      first: p(
+        "Katarzyna|Wojciech|Agnieszka|Paweł|Zofia|Łukasz|Jiří|Tereza|Ondřej|Oleksandr|Yulia|Dmytro|Natalia|Ivan|Milica|Nikola|Jelena|Bogdan|Svetlana|Andrei|Zsófia|Bence|Ioana|Răzvan|Živilė|Kęstutis",
+      ),
+      last: p(
+        "Kowalski|Nowak|Wiśniewska|Wójcik|Zieliński|Novák|Dvořák|Svoboda|Shevchenko|Kovalenko|Bondarenko|Petrović|Jovanović|Ivanov|Popescu|Ionescu|Horvat|Kovačević|Nagy|Szabó|Kazlauskas|Țurcanu|Đorđević",
+      ),
+    },
+    8,
+  ],
+  [
+    {
+      first: p("Giulia|Lorenzo|Francesca|Matteo|Chiara|Alessandro|Giovanni|Elena|Niccolò|Dimitris|Eleni|Yannis|Katerina|Stavros|Ginevra|Salvatore"),
+      last: p("Rossi|Russo|Ferrari|Esposito|Bianchi|Romano|Colombo|Ricci|De Luca|D'Angelo|Papadopoulos|Georgiou|Nikolaidis|Konstantinou|Lo Presti|Della Rovere"),
+    },
+    5,
+  ],
+  [
+    {
+      first: p("Ahmed|Fatima|Omar|Layla|Youssef|Mariam|Khalid|Noor|Hassan|Zainab|Tariq|Amira|Reza|Shirin|Darius|Emre|Elif|Mehmet|Zeynep|Burak|Gülşen|Çağla|Oğuz"),
+      last: p("Al-Sayed|Haddad|Khoury|Mansour|El-Amin|Nasser|Aziz|Rahman|Hosseini|Karimi|Tehrani|Yılmaz|Kaya|Demir|Şahin|Çelik|Öztürk|Ben Ali|Abdullah|Al-Farouqi|Bin Rashid"),
+    },
+    8,
+  ],
+  [
+    {
+      first: s("Noa Yonatan Tamar Itai Shira Eitan Maya Omer Yael Amit Lior Gal Roni Avi Michal Uri Avigail Nadav Hadas Ziv"),
+      last: p("Cohen|Levi|Mizrahi|Peretz|Biton|Friedman|Katz|Shapiro|Ben-David|Bar-Lev|Azoulay|Golan|Dahan|Avraham|Rosenberg|Ben-Haim"),
+    },
+    4,
+  ],
+  [
+    {
+      first: s("Aarav Priya Rohan Ananya Vikram Deepika Arjun Kavya Siddharth Meera Rahul Sneha Imran Ayesha Tanvir Nusrat Harpreet Gurpreet Lakshmi Venkatesh Thilini Nuwan Bikram Sunita"),
+      last: p(
+        "Sharma|Patel|Iyer|Nair|Reddy|Gupta|Singh|Kaur|Chatterjee|Banerjee|Mukherjee|Desai|Mehta|Joshi|Khan|Chowdhury|Hussain|Pillai|Krishnamurthy|Venkataraman|Subramanian|Perera|Wickramasinghe|Thapa",
+      ),
+    },
+    10,
+  ],
+  [
+    {
+      first: s("Wei Jing Hao Mei Xin Yan Jun Lei Fang Qiang Xiaoming Yuting Zihan Haoran"),
+      last: s("Wang Li Zhang Liu Chen Yang Huang Zhao Wu Zhou Xu Sun Ma Zhu Hu Lin Ouyang Situ"),
+      familyFirst: 0.3,
+    },
+    5,
+  ],
+  [
+    {
+      first: s("Haruto Yui Sota Sakura Ren Hina Kenji Aiko Takumi Emi Naoki Misaki Daisuke Yuka"),
+      last: s("Sato Suzuki Takahashi Tanaka Watanabe Ito Yamamoto Nakamura Kobayashi Kato Yoshida Yamada Hasegawa Kinoshita"),
+    },
+    3,
+  ],
   [{ first: s("Min-jun Seo-yeon Ji-ho Ha-eun Do-yun Soo-ah Hyun-woo Ji-woo Seo-jun Ji-min Ye-eun Jun-seo"), last: s("Kim Lee Park Choi Jung Kang Cho Yoon Jang Lim Han Shin"), familyFirst: 0.3 }, 3],
   [{ first: p("Anh|Minh|Linh|Huy|Trang|Khoa|Thảo|Phương|Đức|Ngọc Ánh|Quỳnh|Tuấn"), last: p("Nguyễn|Trần|Lê|Phạm|Hoàng|Vũ|Đặng|Bùi|Đỗ|Hồ"), familyFirst: 0.6 }, 2],
-  [{ first: p("Somchai|Siriporn|Putri|Budi|Dewi|Agus|Maria Clara|Jose Miguel|Rizal|Nurul|Aiman|Siti Aisyah|Kanokwan|Thanawat"), last: p("Wongsakul|Suwannarat|Santoso|Wijaya|Hidayat|Reyes|Dela Cruz|Bautista|Macaraeg|bin Abdullah|binti Ismail|Tan|Lim|Pangilinan") }, 3],
-  [{ first: s("Chinedu Ngozi Oluwaseun Adaeze Kwame Ama Kofi Abena Thabo Naledi Sipho Zanele Wanjiru Kamau Amani Tendai Chiamaka Babajide Fatou Mamadou Aminata Selam Dawit Nomvula"), last: p("Okafor|Adeyemi|Okonkwo|Eze|Mensah|Boateng|Owusu|Dlamini|Nkosi|Mokoena|Mwangi|Otieno|Moyo|Diallo|Traoré|Ndiaye|Abebe|Tesfaye|Bekele|van der Merwe|Ogunlesi|Nwachukwu") }, 9],
+  [
+    {
+      first: p("Somchai|Siriporn|Putri|Budi|Dewi|Agus|Maria Clara|Jose Miguel|Rizal|Nurul|Aiman|Siti Aisyah|Kanokwan|Thanawat"),
+      last: p("Wongsakul|Suwannarat|Santoso|Wijaya|Hidayat|Reyes|Dela Cruz|Bautista|Macaraeg|bin Abdullah|binti Ismail|Tan|Lim|Pangilinan"),
+    },
+    3,
+  ],
+  [
+    {
+      first: s("Chinedu Ngozi Oluwaseun Adaeze Kwame Ama Kofi Abena Thabo Naledi Sipho Zanele Wanjiru Kamau Amani Tendai Chiamaka Babajide Fatou Mamadou Aminata Selam Dawit Nomvula"),
+      last: p("Okafor|Adeyemi|Okonkwo|Eze|Mensah|Boateng|Owusu|Dlamini|Nkosi|Mokoena|Mwangi|Otieno|Moyo|Diallo|Traoré|Ndiaye|Abebe|Tesfaye|Bekele|van der Merwe|Ogunlesi|Nwachukwu"),
+    },
+    9,
+  ],
 ];
 
 const pair = (words) => words.split(" ").map((entry) => entry.split(":"));
 const zhLast = pair("王:wang 李:li 张:zhang 刘:liu 陈:chen 杨:yang 黄:huang 赵:zhao 吴:wu 周:zhou 徐:xu 孙:sun 马:ma 朱:zhu 胡:hu 林:lin");
-const zhGiven = pair("伟:wei 芳:fang 娜:na 敏:min 静:jing 磊:lei 洋:yang 艳:yan 勇:yong 杰:jie 娟:juan 涛:tao 明:ming 超:chao 秀英:xiuying 丽:li 强:qiang 军:jun 欣怡:xinyi 子轩:zixuan 梓涵:zihan 浩然:haoran 雨桐:yutong");
+const zhGiven = pair(
+  "伟:wei 芳:fang 娜:na 敏:min 静:jing 磊:lei 洋:yang 艳:yan 勇:yong 杰:jie 娟:juan 涛:tao 明:ming 超:chao 秀英:xiuying 丽:li 强:qiang 军:jun 欣怡:xinyi 子轩:zixuan 梓涵:zihan 浩然:haoran 雨桐:yutong",
+);
 const jaLast = pair("佐藤:sato 鈴木:suzuki 高橋:takahashi 田中:tanaka 渡辺:watanabe 伊藤:ito 山本:yamamoto 中村:nakamura 小林:kobayashi 加藤:kato 吉田:yoshida 山田:yamada");
 const jaGiven = pair("健:ken 美咲:misaki 大輔:daisuke さくら:sakura 翔太:shota 陽菜:hina 蓮:ren 結衣:yui 拓海:takumi 愛子:aiko 直樹:naoki 恵美:emi");
 const koLast = pair("김:kim 이:lee 박:park 최:choi 정:jung 강:kang 조:cho 윤:yoon 장:jang 임:lim");
@@ -155,28 +284,92 @@ const ruFemaleFirst = pair("Екатерина:ekaterina Мария:maria Анн
 const ruLast = pair("Смирнов:smirnov Иванов:ivanov Кузнецов:kuznetsov Попов:popov Соколов:sokolov Лебедев:lebedev Козлов:kozlov Новиков:novikov Морозов:morozov Волков:volkov");
 const heFirst = pair("נועה:noa יונתן:yonatan תמר:tamar איתי:itai שירה:shira איתן:eitan מאיה:maya עומר:omer יעל:yael עמית:amit ליאור:lior דניאל:daniel מיכל:michal אורי:uri רוני:roni אביגיל:avigail");
 const heLast = pair("כהן:cohen לוי:levi מזרחי:mizrahi פרץ:peretz ביטון:biton פרידמן:friedman כץ:katz שפירא:shapira אזולאי:azoulay גולן:golan דהן:dahan אברהם:avraham רוזנברג:rosenberg");
-const arFirst = pair("محمد:mohammed أحمد:ahmed عمر:omar يوسف:youssef خالد:khalid حسن:hassan طارق:tariq علي:ali فاطمة:fatima ليلى:layla مريم:mariam نور:noor زينب:zainab أميرة:amira سارة:sara هدى:huda");
+const arFirst = pair(
+  "محمد:mohammed أحمد:ahmed عمر:omar يوسف:youssef خالد:khalid حسن:hassan طارق:tariq علي:ali فاطمة:fatima ليلى:layla مريم:mariam نور:noor زينب:zainab أميرة:amira سارة:sara هدى:huda",
+);
 const arLast = pair("العلي:alali منصور:mansour حداد:haddad خليل:khalil الخوري:alkhoury ناصر:nasser عزيز:aziz سليمان:suleiman الحسن:alhassan يعقوب:yacoub صالح:saleh النجار:alnajjar قاسم:qasim");
 const otherScripts = [
-  ["Γιώργος Παπαδόπουλος", "giorgos", "papadopoulos"], ["Ελένη Γεωργίου", "eleni", "georgiou"], ["Νίκος Κωνσταντίνου", "nikos", "konstantinou"],
-  ["प्रिया शर्मा", "priya", "sharma"], ["राहुल वर्मा", "rahul", "verma"], ["अनन्या गुप्ता", "ananya", "gupta"],
-  ["তানভীর আহমেদ", "tanvir", "ahmed"], ["নুসরাত চৌধুরী", "nusrat", "chowdhury"],
-  ["கார்த்திக் ராஜன்", "karthik", "rajan"], ["లక్ష్మి రెడ్డి", "lakshmi", "reddy"],
-  ["สมชาย วงศ์สกุล", "somchai", "wongsakul"], ["ศิริพร สุวรรณรัตน์", "siriporn", "suwannarat"],
-  ["رضا حسینی", "reza", "hosseini"], ["شیرین کریمی", "shirin", "karimi"],
-  ["ნინო ბერიძე", "nino", "beridze"], ["გიორგი კაპანაძე", "giorgi", "kapanadze"],
-  ["Արամ Հակոբյան", "aram", "hakobyan"], ["Անի Սարգսյան", "ani", "sargsyan"],
-  ["አበበ በቀለ", "abebe", "bekele"], ["Олена Шевченко", "olena", "shevchenko"], ["Дмитро Коваленко", "dmytro", "kovalenko"],
-  ["Nguyễn Thị Ngọc Ánh", "ngocanh", "nguyen"], ["Trần Văn Đức", "duc", "tran"],
+  ["Γιώργος Παπαδόπουλος", "giorgos", "papadopoulos"],
+  ["Ελένη Γεωργίου", "eleni", "georgiou"],
+  ["Νίκος Κωνσταντίνου", "nikos", "konstantinou"],
+  ["प्रिया शर्मा", "priya", "sharma"],
+  ["राहुल वर्मा", "rahul", "verma"],
+  ["अनन्या गुप्ता", "ananya", "gupta"],
+  ["তানভীর আহমেদ", "tanvir", "ahmed"],
+  ["নুসরাত চৌধুরী", "nusrat", "chowdhury"],
+  ["கார்த்திக் ராஜன்", "karthik", "rajan"],
+  ["లక్ష్మి రెడ్డి", "lakshmi", "reddy"],
+  ["สมชาย วงศ์สกุล", "somchai", "wongsakul"],
+  ["ศิริพร สุวรรณรัตน์", "siriporn", "suwannarat"],
+  ["رضا حسینی", "reza", "hosseini"],
+  ["شیرین کریمی", "shirin", "karimi"],
+  ["ნინო ბერიძე", "nino", "beridze"],
+  ["გიორგი კაპანაძე", "giorgi", "kapanadze"],
+  ["Արամ Հակոբյան", "aram", "hakobyan"],
+  ["Անի Սարգսյան", "ani", "sargsyan"],
+  ["አበበ በቀለ", "abebe", "bekele"],
+  ["Олена Шевченко", "olena", "shevchenko"],
+  ["Дмитро Коваленко", "dmytro", "kovalenko"],
+  ["Nguyễn Thị Ngọc Ánh", "ngocanh", "nguyen"],
+  ["Trần Văn Đức", "duc", "tran"],
 ];
 const nativePeople = [
-  [() => { const [l, lp] = one(zhLast); const [g, gp] = one(zhGiven); return { name: `${l}${g}`, f: gp, l: lp }; }, 5],
-  [() => { const [l, lp] = one(jaLast); const [g, gp] = one(jaGiven); return { name: `${l} ${g}`, f: gp, l: lp }; }, 3],
-  [() => { const [l, lp] = one(koLast); const [g, gp] = one(koGiven); return { name: `${l}${g}`, f: gp, l: lp }; }, 3],
-  [() => { const female = chance(0.5); const [f, fp] = one(female ? ruFemaleFirst : ruMaleFirst); const [l, lp] = one(ruLast); return { name: `${f} ${l}${female ? "а" : ""}`, f: fp, l: `${lp}${female ? "a" : ""}` }; }, 4],
-  [() => { const [f, fp] = one(heFirst); const [l, lp] = one(heLast); return { name: `${f} ${l}`, f: fp, l: lp }; }, 5],
-  [() => { const [f, fp] = one(arFirst); const [l, lp] = one(arLast); return { name: `${f} ${l}`, f: fp, l: lp }; }, 4],
-  [() => { const [name, f, l] = one(otherScripts); return { name, f, l }; }, 3],
+  [
+    () => {
+      const [l, lp] = one(zhLast);
+      const [g, gp] = one(zhGiven);
+      return { name: `${l}${g}`, f: gp, l: lp };
+    },
+    5,
+  ],
+  [
+    () => {
+      const [l, lp] = one(jaLast);
+      const [g, gp] = one(jaGiven);
+      return { name: `${l} ${g}`, f: gp, l: lp };
+    },
+    3,
+  ],
+  [
+    () => {
+      const [l, lp] = one(koLast);
+      const [g, gp] = one(koGiven);
+      return { name: `${l}${g}`, f: gp, l: lp };
+    },
+    3,
+  ],
+  [
+    () => {
+      const female = chance(0.5);
+      const [f, fp] = one(female ? ruFemaleFirst : ruMaleFirst);
+      const [l, lp] = one(ruLast);
+      return { name: `${f} ${l}${female ? "а" : ""}`, f: fp, l: `${lp}${female ? "a" : ""}` };
+    },
+    4,
+  ],
+  [
+    () => {
+      const [f, fp] = one(heFirst);
+      const [l, lp] = one(heLast);
+      return { name: `${f} ${l}`, f: fp, l: lp };
+    },
+    5,
+  ],
+  [
+    () => {
+      const [f, fp] = one(arFirst);
+      const [l, lp] = one(arLast);
+      return { name: `${f} ${l}`, f: fp, l: lp };
+    },
+    4,
+  ],
+  [
+    () => {
+      const [name, f, l] = one(otherScripts);
+      return { name, f, l };
+    },
+    3,
+  ],
 ];
 const longPeople = [
   ["María de los Ángeles Fernández-Villaverde y Ortiz de Zárate", "maria", "fernandez"],
@@ -190,7 +383,20 @@ const longPeople = [
   ["Persephone Calliope Wetherington-Featherstonehaugh", "persephone", "wetherington"],
   ["Sir Bartholomew Montgomery-Ashdown III, OBE", "bartholomew", "montgomery"],
 ];
-const singlePeople = [["Suharti", "suharti", ""], ["Widodo", "widodo", ""], ["Teuku", "teuku", ""], ["Björk", "bjork", ""], ["Zé", "ze", ""], ["Ng", "ng", ""], ["Li", "li", ""], ["Bo Ek", "bo", "ek"], ["Ed O", "ed", "o"], ["J. R.", "jr", ""], ["Xi An", "xi", "an"], ["Io Wu", "io", "wu"]];
+const singlePeople = [
+  ["Suharti", "suharti", ""],
+  ["Widodo", "widodo", ""],
+  ["Teuku", "teuku", ""],
+  ["Björk", "bjork", ""],
+  ["Zé", "ze", ""],
+  ["Ng", "ng", ""],
+  ["Li", "li", ""],
+  ["Bo Ek", "bo", "ek"],
+  ["Ed O", "ed", "o"],
+  ["J. R.", "jr", ""],
+  ["Xi An", "xi", "an"],
+  ["Io Wu", "io", "wu"],
+];
 
 function latinPerson() {
   const culture = weighted(cultures);
@@ -216,8 +422,20 @@ function makePerson() {
     const person = weighted([
       [latinPerson, 85],
       [() => weighted(nativePeople)(), 12],
-      [() => { const [name, f, l] = one(longPeople); return { name, f, l }; }, 1.2],
-      [() => { const [name, f, l] = one(singlePeople); return { name, f, l }; }, 1.3],
+      [
+        () => {
+          const [name, f, l] = one(longPeople);
+          return { name, f, l };
+        },
+        1.2,
+      ],
+      [
+        () => {
+          const [name, f, l] = one(singlePeople);
+          return { name, f, l };
+        },
+        1.3,
+      ],
     ])();
     const key = person.name.toLowerCase();
     if (usedNames.contacts.has(key)) continue;
@@ -229,7 +447,17 @@ function makePerson() {
 
 function handleOf({ f, l }) {
   if (!l) return `${f}${chance(0.5) ? int(1, 99) : ""}`;
-  return weighted([[`${f}.${l}`, 40], [`${f}${l}`, 10], [`${f[0]}${l}`, 14], [`${f}.${l[0]}`, 5], [`${f}_${l}`, 5], [`${l}.${f}`, 5], [f, 6], [`${f}.${l}${int(1, 99)}`, 8], [`${f[0]}.${l}`, 7]]);
+  return weighted([
+    [`${f}.${l}`, 40],
+    [`${f}${l}`, 10],
+    [`${f[0]}${l}`, 14],
+    [`${f}.${l[0]}`, 5],
+    [`${f}_${l}`, 5],
+    [`${l}.${f}`, 5],
+    [f, 6],
+    [`${f}.${l}${int(1, 99)}`, 8],
+    [`${f[0]}.${l}`, 7],
+  ]);
 }
 
 const personalDomains = ["mail.example", "inbox.example", "example.com", "post.example.org", "fastmail.example", "proton.example", "hey.example", "posteo.example", "example.net", "pm.example"];
@@ -282,14 +510,28 @@ const phoneFormats = [
 ];
 const phone = () => one(phoneFormats)();
 
-const brands = s("Halcyon Kestrel Nordwind Aurora Meridian Solstice Ironbark Cinder Lattice Quill Tundra Marlin Obsidian Saffron Verdant Zephyr Bramble Cobalt Drift Ember Fathom Gossamer Harrow Indigo Juniper Kindle Lumen Mosaic Nimbus Onyx Pylon Quartz Riven Sable Tessel Umbra Vellum Wren Xylem Yarrow Zenith Basalt Corvid Dovetail Estuary Fjord Garnet Heron Islet Jetty Keystone Larch Mantle Nettle Osprey Petrel Quarry Rook Spindle Thistle Upland Vesper Wicket Alder Birch Cairn Dune Elm Flint Gale Heath Anvil Beacon Cedar Delta Evergreen Falcon Granite Harbor Ivory Jade Kite Linden Maple North Orchard Pine Quay Ridge Summit Tide");
-const sectors = p("Systems|Software|Labs|Technologies|Analytics|Robotics|Biosciences|Therapeutics|Pharma|Health|Medical|Financial|Capital|Bank|Insurance|Mutual|Energy|Power & Light|Renewables|Logistics|Freight|Shipping|Airlines|Aerospace|Motors|Automotive|Foods|Brewing Co.|Retail Group|Outfitters|Media|Publishing|Games|Interactive|Studios|Telecom|Networks|Semiconductors|Devices|Materials|Mining|Construction|Engineering|Architects|Consulting|Advisory|Legal|Education|Learning|Hospitality|Hotels & Resorts|Security|Defense|Agritech|Water Utilities|Payments|Mobility|Climate|Data|Cloud");
-const legal = p("Inc.|LLC|Ltd|Ltd.|PLC|GmbH|AG|SE|S.A.|S.L.|S.p.A.|S.r.l.|B.V.|N.V.|AB|ASA|A/S|Oy|Oyj|SAS|SARL|Pty Ltd|Pte. Ltd.|K.K.|Co., Ltd.|Corp.|Group|Holdings|& Co.|& Sons|sp. z o.o.|a.s.|d.o.o.|Kft.|Ltda.|S.A. de C.V.|JSC|LLP");
-const places = p("Westmarch|North Harbour|Eastvale|Lakemont|Riverton|Ashbourne|Kingsport|Granite Falls|Port Meridian|Santa Lucía|Neustadt|Villeneuve|Altamira|Nova Lisboa|Oakhaven|Stonebridge|Highmoor|Silverlake|Marrow Bay|Sankt Veit|Puerto Alegre|New Carthage|Kita-Minato|Al Waha|Tel Nof|Mount Pleasant|Hollow Creek|Ravenna Heights");
-const cities = p("Lisbon|Kraków|Nairobi|São Paulo|Tel Aviv|Osaka|Tallinn|Montréal|Bengaluru|Cape Town|Reykjavík|Ho Chi Minh City|Guadalajara|Zürich|Auckland|Seoul|Lagos|Dubai|Buenos Aires|Singapore|Helsinki|Austin|Edinburgh|Lyon|Munich|Toronto|Berlin|Amsterdam|London|New York|Haifa|Warsaw|Accra|Medellín");
-const topics = p("distributed systems|accessibility|machine learning|payments|developer tooling|observability|data pipelines|mobile performance|security reviews|incident response|API design|design systems|compilers|search relevance|pricing|onboarding|embedded firmware|computer vision|privacy engineering|platform migrations|open source|technical writing|hiring|remote work|career growth");
+const brands = s(
+  "Halcyon Kestrel Nordwind Aurora Meridian Solstice Ironbark Cinder Lattice Quill Tundra Marlin Obsidian Saffron Verdant Zephyr Bramble Cobalt Drift Ember Fathom Gossamer Harrow Indigo Juniper Kindle Lumen Mosaic Nimbus Onyx Pylon Quartz Riven Sable Tessel Umbra Vellum Wren Xylem Yarrow Zenith Basalt Corvid Dovetail Estuary Fjord Garnet Heron Islet Jetty Keystone Larch Mantle Nettle Osprey Petrel Quarry Rook Spindle Thistle Upland Vesper Wicket Alder Birch Cairn Dune Elm Flint Gale Heath Anvil Beacon Cedar Delta Evergreen Falcon Granite Harbor Ivory Jade Kite Linden Maple North Orchard Pine Quay Ridge Summit Tide",
+);
+const sectors = p(
+  "Systems|Software|Labs|Technologies|Analytics|Robotics|Biosciences|Therapeutics|Pharma|Health|Medical|Financial|Capital|Bank|Insurance|Mutual|Energy|Power & Light|Renewables|Logistics|Freight|Shipping|Airlines|Aerospace|Motors|Automotive|Foods|Brewing Co.|Retail Group|Outfitters|Media|Publishing|Games|Interactive|Studios|Telecom|Networks|Semiconductors|Devices|Materials|Mining|Construction|Engineering|Architects|Consulting|Advisory|Legal|Education|Learning|Hospitality|Hotels & Resorts|Security|Defense|Agritech|Water Utilities|Payments|Mobility|Climate|Data|Cloud",
+);
+const legal = p(
+  "Inc.|LLC|Ltd|Ltd.|PLC|GmbH|AG|SE|S.A.|S.L.|S.p.A.|S.r.l.|B.V.|N.V.|AB|ASA|A/S|Oy|Oyj|SAS|SARL|Pty Ltd|Pte. Ltd.|K.K.|Co., Ltd.|Corp.|Group|Holdings|& Co.|& Sons|sp. z o.o.|a.s.|d.o.o.|Kft.|Ltda.|S.A. de C.V.|JSC|LLP",
+);
+const places = p(
+  "Westmarch|North Harbour|Eastvale|Lakemont|Riverton|Ashbourne|Kingsport|Granite Falls|Port Meridian|Santa Lucía|Neustadt|Villeneuve|Altamira|Nova Lisboa|Oakhaven|Stonebridge|Highmoor|Silverlake|Marrow Bay|Sankt Veit|Puerto Alegre|New Carthage|Kita-Minato|Al Waha|Tel Nof|Mount Pleasant|Hollow Creek|Ravenna Heights",
+);
+const cities = p(
+  "Lisbon|Kraków|Nairobi|São Paulo|Tel Aviv|Osaka|Tallinn|Montréal|Bengaluru|Cape Town|Reykjavík|Ho Chi Minh City|Guadalajara|Zürich|Auckland|Seoul|Lagos|Dubai|Buenos Aires|Singapore|Helsinki|Austin|Edinburgh|Lyon|Munich|Toronto|Berlin|Amsterdam|London|New York|Haifa|Warsaw|Accra|Medellín",
+);
+const topics = p(
+  "distributed systems|accessibility|machine learning|payments|developer tooling|observability|data pipelines|mobile performance|security reviews|incident response|API design|design systems|compilers|search relevance|pricing|onboarding|embedded firmware|computer vision|privacy engineering|platform migrations|open source|technical writing|hiring|remote work|career growth",
+);
 const techs = p("TypeScript|Python|Go|Rust|Kotlin|Swift|Elixir|Java|C++|React|Postgres|Kubernetes|Terraform|GraphQL|Kafka|Django|Rails|Flutter|PyTorch|dbt|Spark|Svelte|Zig|Scala");
-const professions = p("Software Engineers|Data Scientists|Product Designers|Technical Writers|Site Reliability Engineers|Engineering Managers|Game Developers|Security Researchers|Embedded Engineers|Translators|Civil Engineers|Accountants");
+const professions = p(
+  "Software Engineers|Data Scientists|Product Designers|Technical Writers|Site Reliability Engineers|Engineering Managers|Game Developers|Security Researchers|Embedded Engineers|Translators|Civil Engineers|Accountants",
+);
 const regions = p("Nordic|European|Pan-African|Latin American|Canadian|Israeli|Australasian|South Asian|Iberian|Baltic|Mediterranean|Pacific Northwest|Benelux|East African");
 const syllableA = s("zen lu vi no ka ro mi ta so ne ju pa ko fi ve da bo ri xa qu ar el om yu");
 const syllableB = s("tro mi ra vo lix ndo ki ta zu la ri mo nce pto sca lyn dra bit loop grid va nix ra fy");
@@ -314,18 +556,50 @@ const institutions = [
   () => `${one(regions)} ${one(["Broadcasting Corporation", "Space Agency", "Railways", "Development Bank", "Red Crescent"])}`,
 ];
 const foreignOrgs = [
-  ["Müller & Söhne Maschinenbau GmbH", "mueller-soehne"], ["Atelier Lumière Numérique SAS", "atelier-lumiere"], ["Banco Aurora del Pacífico S.A.", "banco-aurora"],
-  ["Ferrovie Alta Riviera S.p.A.", "ferrovie-alta-riviera"], ["Van der Linden Scheepsbouw B.V.", "vanderlinden"], ["Østfjord Havteknologi AS", "ostfjord"],
-  ["Björkskog Skogsbruk AB", "bjorkskog"], ["Żuraw Oprogramowanie sp. z o.o.", "zuraw"], ["Čistá Energie a.s.", "cista-energie"], ["Kárpát Informatika Kft.", "karpat-informatika"],
-  ["Grupo Açaí Tecnologia Ltda.", "grupo-acai"], ["Türkuaz Yazılım A.Ş.", "turkuaz"], ["株式会社あおば電機", "aoba-denki"], ["合同会社ミナト・ソフトウェア", "minato-software"],
-  ["深圳星河智能科技有限公司", "xinghe-ai"], ["北京云帆数据技术有限公司", "yunfan-data"], ["새벽바람 테크 주식회사", "saebyeok-tech"], ["ООО «Северный Ветер»", "severny-veter"],
-  ["ТОВ «Дніпро Діджитал»", "dnipro-digital"], ["גלי צפון טכנולוגיות בע״מ", "galei-tzafon"], ["אור-טק מערכות בע״מ", "or-tech"], ["شركة النخيل للتقنية", "alnakheel-tech"],
-  ["مجموعة الواحة الرقمية", "alwaha-digital"], ["Ελληνική Ναυτιλιακή Τεχνολογία Α.Ε.", "ent-maritime"], ["प्रगति सॉफ्टवेयर प्राइवेट लिमिटेड", "pragati-software"], ["บริษัท สยามดิจิทัล จำกัด", "siam-digital"],
-  ["Công ty TNHH Phần mềm Sông Hồng", "song-hong"], ["PT Nusantara Teknologi Digital", "nusantara-digital"], ["Oy Revontuli Ab", "revontuli"], ["Þingvellir Hugbúnaður ehf.", "thingvellir"],
-  ["Compañía Minera Cerro Azul S.A. de C.V.", "cerro-azul"], ["Coopérative Laitière des Hautes-Alpes", "coop-hautes-alpes"], ["Stadtwerke Neustadt an der Aue", "stadtwerke-neustadt"],
-  ["Università degli Studi di Montefalco", "unimontefalco"], ["Universidade Federal do Vale Verde", "ufvv"], ["École Polytechnique de Villeneuve", "epv"], ["Technische Hochschule Altenberg", "th-altenberg"],
-  ["Société des Transports de la Côte d'Émeraude", "stce"], ["Българска Софтуерна Компания АД", "bsk"], ["Қазақ Цифрлық Шешімдер ЖШС", "kazdigital"], ["საქართველოს ღრუბლოვანი სერვისები", "geo-cloud"],
-  ["Հայկական Տեխնոլոգիական Կենտրոն", "armtech"], ["Ethio Zemen Software PLC (ዘመን ሶፍትዌር)", "zemen-software"], ["Kampuni ya Teknolojia ya Kilimanjaro", "kilimanjaro-tech"],
+  ["Müller & Söhne Maschinenbau GmbH", "mueller-soehne"],
+  ["Atelier Lumière Numérique SAS", "atelier-lumiere"],
+  ["Banco Aurora del Pacífico S.A.", "banco-aurora"],
+  ["Ferrovie Alta Riviera S.p.A.", "ferrovie-alta-riviera"],
+  ["Van der Linden Scheepsbouw B.V.", "vanderlinden"],
+  ["Østfjord Havteknologi AS", "ostfjord"],
+  ["Björkskog Skogsbruk AB", "bjorkskog"],
+  ["Żuraw Oprogramowanie sp. z o.o.", "zuraw"],
+  ["Čistá Energie a.s.", "cista-energie"],
+  ["Kárpát Informatika Kft.", "karpat-informatika"],
+  ["Grupo Açaí Tecnologia Ltda.", "grupo-acai"],
+  ["Türkuaz Yazılım A.Ş.", "turkuaz"],
+  ["株式会社あおば電機", "aoba-denki"],
+  ["合同会社ミナト・ソフトウェア", "minato-software"],
+  ["深圳星河智能科技有限公司", "xinghe-ai"],
+  ["北京云帆数据技术有限公司", "yunfan-data"],
+  ["새벽바람 테크 주식회사", "saebyeok-tech"],
+  ["ООО «Северный Ветер»", "severny-veter"],
+  ["ТОВ «Дніпро Діджитал»", "dnipro-digital"],
+  ["גלי צפון טכנולוגיות בע״מ", "galei-tzafon"],
+  ["אור-טק מערכות בע״מ", "or-tech"],
+  ["شركة النخيل للتقنية", "alnakheel-tech"],
+  ["مجموعة الواحة الرقمية", "alwaha-digital"],
+  ["Ελληνική Ναυτιλιακή Τεχνολογία Α.Ε.", "ent-maritime"],
+  ["प्रगति सॉफ्टवेयर प्राइवेट लिमिटेड", "pragati-software"],
+  ["บริษัท สยามดิจิทัล จำกัด", "siam-digital"],
+  ["Công ty TNHH Phần mềm Sông Hồng", "song-hong"],
+  ["PT Nusantara Teknologi Digital", "nusantara-digital"],
+  ["Oy Revontuli Ab", "revontuli"],
+  ["Þingvellir Hugbúnaður ehf.", "thingvellir"],
+  ["Compañía Minera Cerro Azul S.A. de C.V.", "cerro-azul"],
+  ["Coopérative Laitière des Hautes-Alpes", "coop-hautes-alpes"],
+  ["Stadtwerke Neustadt an der Aue", "stadtwerke-neustadt"],
+  ["Università degli Studi di Montefalco", "unimontefalco"],
+  ["Universidade Federal do Vale Verde", "ufvv"],
+  ["École Polytechnique de Villeneuve", "epv"],
+  ["Technische Hochschule Altenberg", "th-altenberg"],
+  ["Société des Transports de la Côte d'Émeraude", "stce"],
+  ["Българска Софтуерна Компания АД", "bsk"],
+  ["Қазақ Цифрлық Шешімдер ЖШС", "kazdigital"],
+  ["საქართველოს ღრუბლოვანი სერვისები", "geo-cloud"],
+  ["Հայկական Տեխնոլոգիական Կենտրոն", "armtech"],
+  ["Ethio Zemen Software PLC (ዘመን ሶፍትዌር)", "zemen-software"],
+  ["Kampuni ya Teknolojia ya Kilimanjaro", "kilimanjaro-tech"],
 ];
 const longOrgs = [
   ["The Royal Northern Institute for Advanced Computational Linguistics and Applied Language Technology", "rniacl"],
@@ -337,7 +611,18 @@ const longOrgs = [
   ["Supercalifragilistic Hyperconverged Infrastructure-as-a-Service Platform Engineering Collective", "shipec"],
   ["Zentralverband der Softwareentwicklungsdienstleistungsunternehmen e.V.", "zvsdu"],
 ];
-const shortOrgs = [["X2", "x2"], ["Io", "io-hq"], ["Ø", "oe"], ["42", "fortytwo"], ["N+1", "nplus1"], ["Q", "q-co"], ["ab", "ab-co"], ["7G", "seveng"], ["&yet", "andyet-co"], ["__init__", "dunder-init"]];
+const shortOrgs = [
+  ["X2", "x2"],
+  ["Io", "io-hq"],
+  ["Ø", "oe"],
+  ["42", "fortytwo"],
+  ["N+1", "nplus1"],
+  ["Q", "q-co"],
+  ["ab", "ab-co"],
+  ["7G", "seveng"],
+  ["&yet", "andyet-co"],
+  ["__init__", "dunder-init"],
+];
 
 const orgNames = {
   employer: () =>
@@ -451,18 +736,38 @@ const orgNames = {
     ])(),
 };
 const kindPattern = (name) =>
-  /startup|scale-?up/i.test(name) ? "startup"
-  : /recruit|staffing|headhunt/i.test(name) ? "recruiting"
-  : /agency|consultanc|studio/i.test(name) ? "agency"
-  : /academy|bootcamp|school|universit/i.test(name) ? "academy"
-  : /course|class|program/i.test(name) ? "course"
-  : /associat|society|union|guild/i.test(name) ? "association"
-  : /communit|meetup|club|group/i.test(name) ? "community"
-  : "employer";
+  /startup|scale-?up/i.test(name)
+    ? "startup"
+    : /recruit|staffing|headhunt/i.test(name)
+      ? "recruiting"
+      : /agency|consultanc|studio/i.test(name)
+        ? "agency"
+        : /academy|bootcamp|school|universit/i.test(name)
+          ? "academy"
+          : /course|class|program/i.test(name)
+            ? "course"
+            : /associat|society|union|guild/i.test(name)
+              ? "association"
+              : /communit|meetup|club|group/i.test(name)
+                ? "community"
+                : "employer";
 const kindWeights = { employer: 42, startup: 20, recruiting: 8, agency: 6, academy: 6, course: 5, association: 5, community: 8 };
 const orgKinds = options("organization-kinds").map((option) => [option, kindWeights[kindPattern(option.name)]]);
 const domainEnds = {
-  employer: [".example.com", ".example", ".co.example", ".example.net", ".de.example", ".fr.example", ".co.uk.example", ".jp.example", ".com.br.example", ".in.example", ".group.example", ".co.il.example"],
+  employer: [
+    ".example.com",
+    ".example",
+    ".co.example",
+    ".example.net",
+    ".de.example",
+    ".fr.example",
+    ".co.uk.example",
+    ".jp.example",
+    ".com.br.example",
+    ".in.example",
+    ".group.example",
+    ".co.il.example",
+  ],
   startup: [".ai.example", ".io.example", ".example", ".app.example", ".dev.example", ".so.example", ".xyz.example"],
   recruiting: [".example.com", ".careers.example", ".jobs.example"],
   agency: [".studio.example", ".agency.example", ".example.com"],
@@ -473,7 +778,10 @@ const domainEnds = {
 };
 function shortSlug(value) {
   if (value.length <= 28) return value;
-  const initials = value.split("-").map((word) => word[0]).join("");
+  const initials = value
+    .split("-")
+    .map((word) => word[0])
+    .join("");
   return initials.length >= 3 ? initials : value.slice(0, 28).replace(/-+$/, "");
 }
 
@@ -498,12 +806,23 @@ const now = Date.now();
 const dayMs = 86_400_000;
 const months = s("January February March April May June July August September October November December");
 const weekdays = s("Monday Tuesday Wednesday Thursday Friday");
-const events = p("a meetup|PyCon|a JSConf afterparty|a university alumni dinner|a hackathon|a friend's wedding|a climbing gym|an open source sprint|a DevOps Days hallway|a recruiting fair|an online AMA|a product launch|a book club|a co-working space");
+const events = p(
+  "a meetup|PyCon|a JSConf afterparty|a university alumni dinner|a hackathon|a friend's wedding|a climbing gym|an open source sprint|a DevOps Days hallway|a recruiting fair|an online AMA|a product launch|a book club|a co-working space",
+);
 const teams = p("platform|payments|growth|data|infrastructure|mobile|search|security|developer experience|machine learning|billing|core product|design systems");
 const hobbies = p("bouldering|sourdough|long-distance cycling|chess|trail running|film photography|board games|sailing|jazz piano|football|gardening|mechanical keyboards");
 const channels = p("WhatsApp|Signal|LinkedIn messages|a quick call|Telegram|Slack DMs|text messages");
-const cultureNotes = p("long hours before releases|strong mentoring|slow promotions|great parental leave|a lot of reorganizations|friendly code reviews|unclear roadmap|generous learning budget|heavy on-call|very flat hierarchy|political leadership team|excellent documentation culture");
-const ranges = [() => `${int(70, 140)}k to ${int(150, 260)}k`, () => `€${int(55, 95)}k plus bonus`, () => `£${int(60, 120)},000`, () => `${int(18, 45)}k a month`, () => `around ${int(90, 180)}k base with equity`, () => `¥${int(6, 14)}M`];
+const cultureNotes = p(
+  "long hours before releases|strong mentoring|slow promotions|great parental leave|a lot of reorganizations|friendly code reviews|unclear roadmap|generous learning budget|heavy on-call|very flat hierarchy|political leadership team|excellent documentation culture",
+);
+const ranges = [
+  () => `${int(70, 140)}k to ${int(150, 260)}k`,
+  () => `€${int(55, 95)}k plus bonus`,
+  () => `£${int(60, 120)},000`,
+  () => `${int(18, 45)}k a month`,
+  () => `around ${int(90, 180)}k base with equity`,
+  () => `¥${int(6, 14)}M`,
+];
 const tokens = {
   n: () => String(int(2, 9)),
   dayn: () => String(int(1, 28)),
@@ -583,7 +902,20 @@ const sentences = {
     "Relocation to {city} is on the table.",
   ],
 };
-const bullets = ["Read their engineering blog", "Prepare questions about {topic}", "Brush up on {tool}", "Good: {culture}", "Bad: {culture}", "Send a thank-you note", "Check salary data for {city}", "Ask {c} for an intro", "Update CV with the {topic} project", "Research {o}", "Book time off for the onsite", "Review notes from {event}"];
+const bullets = [
+  "Read their engineering blog",
+  "Prepare questions about {topic}",
+  "Brush up on {tool}",
+  "Good: {culture}",
+  "Bad: {culture}",
+  "Send a thank-you note",
+  "Check salary data for {city}",
+  "Ask {c} for an intro",
+  "Update CV with the {topic} project",
+  "Research {o}",
+  "Book time off for the onsite",
+  "Review notes from {event}",
+];
 const listTitles = ["Prep", "Pros and cons", "Next steps", "To do", "Open questions", "What I learned"];
 const multilingual = [
   "Hablamos en español; prefiere WhatsApp antes que el correo.",
@@ -600,13 +932,36 @@ const multilingual = [
   "Spotkanie przełożone na przyszły tydzień.",
 ];
 const questions = [
-  "How is on-call shared?", "How big is the team, and how do they review code?", "What does the first 90 days look like?", "Why is the role open?", "How are promotions decided?",
-  "What is the deploy cadence?", "How much of the roadmap is fixed for the year?", "Who would I pair with most?", "What happened to the last person in this role?", "Is the salary band public internally?",
-  "How do you handle incidents and postmortems?", "What is the remote policy in practice?", "Which parts of the stack are being rewritten?", "How is performance reviewed?", "What would make someone fail in this role?",
+  "How is on-call shared?",
+  "How big is the team, and how do they review code?",
+  "What does the first 90 days look like?",
+  "Why is the role open?",
+  "How are promotions decided?",
+  "What is the deploy cadence?",
+  "How much of the roadmap is fixed for the year?",
+  "Who would I pair with most?",
+  "What happened to the last person in this role?",
+  "Is the salary band public internally?",
+  "How do you handle incidents and postmortems?",
+  "What is the remote policy in practice?",
+  "Which parts of the stack are being rewritten?",
+  "How is performance reviewed?",
+  "What would make someone fail in this role?",
 ];
-const generalLines = ["Checked in {month}.", "Needs a second look.", "Confirmed by email.", "See the thread from {weekday}.", "Waiting on a reply.", "Agreed during the call in {city}.", "Details in the shared doc.", "Numbers are approximate."];
+const generalLines = [
+  "Checked in {month}.",
+  "Needs a second look.",
+  "Confirmed by email.",
+  "See the thread from {weekday}.",
+  "Waiting on a reply.",
+  "Agreed during the call in {city}.",
+  "Details in the shared doc.",
+  "Numbers are approximate.",
+];
 const shortPhrases = ["See notes", "TBD", "Ask recruiter", "Updated last quarter", "Confirmed by email", "Via a friend", "Needs checking", "From their website", "Second-hand info", "Pending"];
-const jobTitles = p("Staff Engineer|Engineering Manager|Senior Recruiter|Head of Talent|Product Designer|CTO|Founder & CEO|Data Scientist|Developer Advocate|Principal Engineer|VP Engineering|Technical Sourcer|People Partner|QA Lead");
+const jobTitles = p(
+  "Staff Engineer|Engineering Manager|Senior Recruiter|Head of Talent|Product Designer|CTO|Founder & CEO|Data Scientist|Developer Advocate|Principal Engineer|VP Engineering|Technical Sourcer|People Partner|QA Lead",
+);
 const exchanges = s("NASDAQ NYSE LSE TSE FRA TSX ASX Euronext SIX TASE HKEX BSE");
 
 const fillTokens = (template) => template.replace(/\{(\w+)\}/g, (match, key) => (key === "c" || key === "o" ? match : tokens[key]()));
@@ -654,7 +1009,16 @@ function paragraph(bank, ctx, count) {
 
 function note(type, ctx) {
   const bank = sentences[type];
-  const count = weighted([[1, 22], [2, 28], [3, 20], [4, 12], [5, 8], [6, 5], [int(12, 22), 2], [int(30, 45), 0.5]]);
+  const count = weighted([
+    [1, 22],
+    [2, 28],
+    [3, 20],
+    [4, 12],
+    [5, 8],
+    [6, 5],
+    [int(12, 22), 2],
+    [int(30, 45), 0.5],
+  ]);
   const blocks = Array.from({ length: count }, () => paragraph(bank, ctx, int(1, 3)));
   if (chance(0.28)) {
     const items = some(bullets, 2, 6).map((item) => ({ type: "listItem", content: [{ type: "paragraph", content: merged(inline(item, ctx)) }] }));
@@ -678,7 +1042,8 @@ function urlFor(label, ctx) {
     return chance(0.7) ? `https://www.linkedin.com/in/${ctx.f}-${ctx.l || "x"}-${hex(8)}` : `https://www.linkedin.com/in/${ctx.handle.replace(/[._]/g, "-")}-example`;
   }
   if (/glassdoor/.test(l)) return `https://www.glassdoor.com/Overview/Working-at-${short}-example`;
-  if (/career|jobs/.test(l)) return one([`https://careers.${domain}`, `https://${domain}/careers`, `https://jobs.${domain}`, `https://www.${domain}/about/careers`, `https://${domain}/join-us`, `https://${domain}/en/jobs`]);
+  if (/career|jobs/.test(l))
+    return one([`https://careers.${domain}`, `https://${domain}/careers`, `https://jobs.${domain}`, `https://www.${domain}/about/careers`, `https://${domain}/join-us`, `https://${domain}/en/jobs`]);
   if (/posting|job|listing|advert|opening/.test(l)) {
     const role = slug(ctx.roleName ?? "engineer") || "role";
     return one([
@@ -694,7 +1059,15 @@ function urlFor(label, ctx) {
   }
   if (person) {
     const handle = ctx.handle.replace(/[._]/g, "");
-    return one([`https://${handle}.example`, `https://${handle}.dev.example`, `https://github.example/${ctx.handle.replace(/_/g, "-")}`, `https://${ctx.f}.blog.example`, `https://medium.example/@${ctx.handle}`, `https://${ctx.l || ctx.f}.me.example/about`, `https://www.${handle}.example/portfolio`]);
+    return one([
+      `https://${handle}.example`,
+      `https://${handle}.dev.example`,
+      `https://github.example/${ctx.handle.replace(/_/g, "-")}`,
+      `https://${ctx.f}.blog.example`,
+      `https://medium.example/@${ctx.handle}`,
+      `https://${ctx.l || ctx.f}.me.example/about`,
+      `https://www.${handle}.example/portfolio`,
+    ]);
   }
   if (/website|site|home|web|url/.test(l)) return one([`https://www.${domain}`, `https://${domain}`, `https://www.${domain}/en`, `http://${domain}`, `https://${domain}/about`]);
   return `https://${domain}/${slug(label) || "page"}`;
@@ -703,14 +1076,22 @@ function urlFor(label, ctx) {
 function emailFor(label, ctx) {
   if (ctx.type === "contacts") return `${ctx.handle}@${one(personalDomains)}`;
   const l = label.toLowerCase();
-  const box = /hr|people|talent|recruit|hiring/.test(l) ? one(["hr", "people", "talent", "recruiting", "careers", "jobs", "hiring", "personal", "rrhh", "bewerbung", "recrutement"]) : /press|media/.test(l) ? "press" : one(["hello", "info", "contact", "office", "team"]);
+  const box = /hr|people|talent|recruit|hiring/.test(l)
+    ? one(["hr", "people", "talent", "recruiting", "careers", "jobs", "hiring", "personal", "rrhh", "bewerbung", "recrutement"])
+    : /press|media/.test(l)
+      ? "press"
+      : one(["hello", "info", "contact", "office", "team"]);
   return `${box}@${ctx.domain ?? "example.com"}`;
 }
 
 function textFor(label, ctx) {
   const l = label.toLowerCase();
   if (/ticker|symbol|stock/.test(l)) {
-    const letters = ascii(ctx.name ?? "").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, int(2, 5)) || acronym();
+    const letters =
+      ascii(ctx.name ?? "")
+        .replace(/[^A-Za-z]/g, "")
+        .toUpperCase()
+        .slice(0, int(2, 5)) || acronym();
     return chance(0.55) ? `${one(exchanges)}: ${letters}` : letters;
   }
   if (/title|position|job/.test(l)) return one(jobTitles);
@@ -727,7 +1108,16 @@ function numberFor(def) {
   const l = def.label.toLowerCase();
   let min = def.min ?? undefined;
   let max = def.max ?? undefined;
-  if (min === undefined && max === undefined) [min, max] = /year|experience/.test(l) ? [0, 30] : /percent|%|score|match/.test(l) ? [0, 100] : /employee|headcount|people|size/.test(l) ? [1, 20000] : /rating|star|rank|closeness/.test(l) ? [1, 5] : [0, 100];
+  if (min === undefined && max === undefined)
+    [min, max] = /year|experience/.test(l)
+      ? [0, 30]
+      : /percent|%|score|match/.test(l)
+        ? [0, 100]
+        : /employee|headcount|people|size/.test(l)
+          ? [1, 20000]
+          : /rating|star|rank|closeness/.test(l)
+            ? [1, 5]
+            : [0, 100];
   else if (min === undefined) min = Math.min(0, max - 100);
   else if (max === undefined) max = min + 100;
   return int(Math.ceil(min), Math.floor(max));
@@ -744,10 +1134,25 @@ function dateFor(def) {
 
 function salary() {
   if (chance(0.68)) {
-    const amount = weighted([[() => int(28, 60) * 1000, 18], [() => int(60, 150) * 1000, 45], [() => int(150, 320) * 1000, 25], [() => int(32, 65) * 10000, 5], [() => int(45000, 210000), 5], [() => int(18, 96) * 100000, 2]])();
+    const amount = weighted([
+      [() => int(28, 60) * 1000, 18],
+      [() => int(60, 150) * 1000, 45],
+      [() => int(150, 320) * 1000, 25],
+      [() => int(32, 65) * 10000, 5],
+      [() => int(45000, 210000), 5],
+      [() => int(18, 96) * 100000, 2],
+    ])();
     return { amount, period: "year" };
   }
-  return { amount: weighted([[() => int(18, 120) * 100, 55], [() => int(120, 320) * 100, 30], [() => int(2500, 28000), 10], [() => int(15, 90) * 10000, 5]])(), period: "month" };
+  return {
+    amount: weighted([
+      [() => int(18, 120) * 100, 55],
+      [() => int(120, 320) * 100, 30],
+      [() => int(2500, 28000), 10],
+      [() => int(15, 90) * 10000, 5],
+    ])(),
+    period: "month",
+  };
 }
 
 function optionFor(def, ctx) {
@@ -773,18 +1178,30 @@ function relationFor(def, ctx) {
 const unknownKinds = new Set();
 function valueFor(def, ctx) {
   switch (def.kind) {
-    case "text": return textFor(def.label, ctx);
-    case "longText": return longTextFor(def.label);
-    case "richText": return note(ctx.type, ctx);
-    case "number": return numberFor(def);
-    case "date": return dateFor(def);
-    case "checkbox": return chance(0.5);
-    case "url": return urlFor(def.label, ctx);
-    case "email": return emailFor(def.label, ctx);
-    case "phone": return phone();
-    case "list": return optionFor(def, ctx);
-    case "relation": return relationFor(def, ctx);
-    case "salary": return salary();
+    case "text":
+      return textFor(def.label, ctx);
+    case "longText":
+      return longTextFor(def.label);
+    case "richText":
+      return note(ctx.type, ctx);
+    case "number":
+      return numberFor(def);
+    case "date":
+      return dateFor(def);
+    case "checkbox":
+      return chance(0.5);
+    case "url":
+      return urlFor(def.label, ctx);
+    case "email":
+      return emailFor(def.label, ctx);
+    case "phone":
+      return phone();
+    case "list":
+      return optionFor(def, ctx);
+    case "relation":
+      return relationFor(def, ctx);
+    case "salary":
+      return salary();
     default:
       unknownKinds.add(def.kind);
       return undefined;
@@ -841,7 +1258,17 @@ function historyTimes(count) {
 }
 
 const started = Date.now();
-const done = { organizations: 0, contacts: 0, applications: 0, interactions: 0, contactOrganizationLinks: 0, contactApplicationLinks: 0, stageHistoryEntries: 0, organizationsRelationsFilled: 0, contactsRelationsFilled: 0 };
+const done = {
+  organizations: 0,
+  contacts: 0,
+  applications: 0,
+  interactions: 0,
+  contactOrganizationLinks: 0,
+  contactApplicationLinks: 0,
+  stageHistoryEntries: 0,
+  organizationsRelationsFilled: 0,
+  contactsRelationsFilled: 0,
+};
 const samples = { organizations: [], contacts: [], applications: [], interactions: [] };
 const tick = (key, total) => {
   done[key]++;
@@ -892,7 +1319,17 @@ await times(want.contacts, async () => {
   if (employers.length && chance(0.18)) employers.push(...some(pools.organizations, 1, chance(0.2) ? 2 : 1).filter((org) => org !== employers[0]));
   const handle = handleOf(person);
   const personal = kind && /friend|family|personal/i.test(kind.name);
-  const ctx = { type: "contacts", name: person.name, f: person.f, l: person.l, handle, kindName: kind?.name, slug: employers[0]?.slug, domain: employers[0]?.domain, prefer: { organizations: employers } };
+  const ctx = {
+    type: "contacts",
+    name: person.name,
+    f: person.f,
+    l: person.l,
+    handle,
+    kindName: kind?.name,
+    slug: employers[0]?.slug,
+    domain: employers[0]?.domain,
+    prefer: { organizations: employers },
+  };
   const values = {
     name: person.name,
     ...(kind && { kind: kind.id }),
@@ -946,7 +1383,14 @@ await times(want.applications, async () => {
   }
 
   const linked = new Set();
-  const wanted = Math.min(weighted([[1, 50], [2, 35], [3, 15]]), pools.contacts.length);
+  const wanted = Math.min(
+    weighted([
+      [1, 50],
+      [2, 35],
+      [3, 15],
+    ]),
+    pools.contacts.length,
+  );
   for (let i = 0; i < 20 && linked.size < wanted; i++) linked.add(people.length && chance(0.6) ? one(people) : one(pools.contacts));
   for (const person of linked) {
     const hiringRole = hiringRoles.length && chance(0.9) ? one(hiringRoles) : null;
@@ -980,7 +1424,12 @@ const interactionLinks = () => {
   if (fresh.applications.length && (r < 0.6 || !(fresh.contacts.length + fresh.organizations.length))) {
     const app = one(fresh.applications);
     const people = app.contacts.length && chance(0.75) ? some(app.contacts, 1, 2) : [];
-    return { applications: [app.id], ...(people.length && { contacts: people.map((person) => person.id) }), ...(chance(0.3) && { organizations: [app.organization.id] }), ctx: { prefer: { contacts: app.contacts, organizations: [app.organization] } } };
+    return {
+      applications: [app.id],
+      ...(people.length && { contacts: people.map((person) => person.id) }),
+      ...(chance(0.3) && { organizations: [app.organization.id] }),
+      ctx: { prefer: { contacts: app.contacts, organizations: [app.organization] } },
+    };
   }
   if (fresh.contacts.length && (r < 0.9 || !fresh.organizations.length)) {
     const person = one(fresh.contacts);
@@ -998,7 +1447,11 @@ const occurredAt = () => {
 const interactionCount = fresh.applications.length + fresh.contacts.length + fresh.organizations.length ? want.interactions : 0;
 await times(interactionCount, async () => {
   const { ctx: links, ...linked } = interactionLinks();
-  const kind = weighted([["message", 55], ["call", 25], ["meeting", 20]]);
+  const kind = weighted([
+    ["message", 55],
+    ["call", 25],
+    ["meeting", 20],
+  ]);
   const ctx = { type: "interactions", ...links };
   const values = {
     occurredAt: occurredAt(),
@@ -1015,8 +1468,20 @@ await times(interactionCount, async () => {
 });
 
 if (verbose) {
-  console.log("organization names:", fresh.organizations.slice(0, 40).map((record) => record.name).join(" | "));
-  console.log("contact names:", fresh.contacts.slice(0, 60).map((record) => record.name).join(" | "));
+  console.log(
+    "organization names:",
+    fresh.organizations
+      .slice(0, 40)
+      .map((record) => record.name)
+      .join(" | "),
+  );
+  console.log(
+    "contact names:",
+    fresh.contacts
+      .slice(0, 60)
+      .map((record) => record.name)
+      .join(" | "),
+  );
   for (const type of counted) console.log(`sample ${type}:`, JSON.stringify(samples[type][0]));
 }
 const after = {};

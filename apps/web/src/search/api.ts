@@ -18,8 +18,7 @@ export function useRecordSearch({ q, types, needsTerm = false }: RecordSearch) {
   const slugs = types.map((type) => type.slug).join(",");
   const query = useInfiniteQuery({
     queryKey: [...searchKey, slugs, term],
-    queryFn: ({ pageParam }) =>
-      apiRequest<RecordHit[]>(`/api/search?${new URLSearchParams({ q: term, types: slugs, limit: String(pageSize), offset: String(pageParam) })}`),
+    queryFn: ({ pageParam }) => apiRequest<RecordHit[]>(`/api/search?${new URLSearchParams({ q: term, types: slugs, limit: String(pageSize), offset: String(pageParam) })}`),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => (last.length < pageSize ? undefined : pages.length * pageSize),
     placeholderData: keepPreviousData,

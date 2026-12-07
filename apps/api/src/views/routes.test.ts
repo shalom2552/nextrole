@@ -140,8 +140,7 @@ test("a patch that changes nothing records no change", async () => {
 });
 
 test("undo takes back a create, a rename, a save and a delete", async () => {
-  const undo = async (response: { json: () => { change: { id: string } } }) =>
-    expect((await inject("POST", `/api/changes/${response.json().change.id}/undo`)).statusCode).toBe(200);
+  const undo = async (response: { json: () => { change: { id: string } } }) => expect((await inject("POST", `/api/changes/${response.json().change.id}/undo`)).statusCode).toBe(200);
 
   const created = await create("Mine");
   const view = created.json().data;

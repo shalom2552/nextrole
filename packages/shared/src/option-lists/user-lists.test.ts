@@ -36,4 +36,3 @@ test("a user list reads as a Palette-colored list keyed by its id", () => {
     colored: true,
   });
 });
-

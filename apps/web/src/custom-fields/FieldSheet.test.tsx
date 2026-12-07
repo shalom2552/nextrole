@@ -94,7 +94,11 @@ test("a built-in List field's List row opens its list page", async () => {
 
   const typeRow = within(sheet).getByText(copy.fields.settings.kind).closest("[data-setting-row]") as HTMLElement;
   expect(within(typeRow).getByText(copy.fields.types.list)).toBeDefined();
-  expect(within(sheet).getByRole("link", { name: new RegExp(copy.terms.organizationKind.title.many) }).getAttribute("href")).toBe("/fields/lists/organization-kinds");
+  expect(
+    within(sheet)
+      .getByRole("link", { name: new RegExp(copy.terms.organizationKind.title.many) })
+      .getAttribute("href"),
+  ).toBe("/fields/lists/organization-kinds");
 });
 
 test("a rename saves and the row follows", async () => {
@@ -154,10 +158,7 @@ test("a field that is not a date has no Show on Calendar switch", async () => {
 });
 
 test("Show on Cards is left out where the field can never be a card line: the only field a board can be grouped by", async () => {
-  vi.stubGlobal(
-    "fetch",
-    fakeCustomFieldsApi([testCustomField(0, { entityType: "organizations", label: "Tier", kind: "list", list: "locations", several: false })], options.fetch).fetch,
-  );
+  vi.stubGlobal("fetch", fakeCustomFieldsApi([testCustomField(0, { entityType: "organizations", label: "Tier", kind: "list", list: "locations", several: false })], options.fetch).fetch);
   const lone = { ...organizations, fields: organizations.fields.filter((field) => field.kind !== "singleOption") };
   const router = createRouter({ routeTree: createRootRoute({ component: () => <CustomFieldSheet type={lone} fieldId={testId(900)} onClose={() => {}} /> }), history: createMemoryHistory() });
   render(
@@ -252,9 +253,7 @@ test("the wait for the sheet's focus hand-back ends after a second, and with the
 });
 
 test("a delete that fails says so, though the sheet has closed", async () => {
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    init?.method === "DELETE" ? Response.json({ message: copy.common.serverDownError }, { status: 503 }) : api.fetch(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (init?.method === "DELETE" ? Response.json({ message: copy.common.serverDownError }, { status: 503 }) : api.fetch(url, init)));
   const sheet = await openSheet("Notes to self");
 
   fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.sheet.deleteButton }));
@@ -333,9 +332,7 @@ test("a type change previews the values it would clear, saves on confirm and off
   expect(patches()).toEqual([]);
 
   fireEvent.click(screen.getByRole("button", { name: copy.fields.convert.changeAndClear }));
-  await waitFor(() =>
-    expect(patches()).toEqual([{ kind: "number", lost: [salary, { id: "r2", title: "Globex", value: "ask later" }], timeZone: expect.any(String) }]),
-  );
+  await waitFor(() => expect(patches()).toEqual([{ kind: "number", lost: [salary, { id: "r2", title: "Globex", value: "ask later" }], timeZone: expect.any(String) }]));
   expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
   await waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("combobox", { name: copy.fields.settings.kind }).textContent).toContain(copy.fields.types.number));
 });
@@ -343,9 +340,7 @@ test("a type change previews the values it would clear, saves on confirm and off
 test("a preview that fails offers Retry, and the change can go ahead once it works", async () => {
   api.losses = () => [salary];
   let fail = true;
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-    fail && url.endsWith("/preview") ? Response.json({ message: "The server is busy." }, { status: 500 }) : api.fetch(url, init),
-  );
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (fail && url.endsWith("/preview") ? Response.json({ message: "The server is busy." }, { status: 500 }) : api.fetch(url, init)));
   const sheet = await openSheet("Salary range");
   await pickType(sheet, copy.fields.types.number);
 
@@ -443,7 +438,7 @@ test("Edit list pushes the list editor inside the sheet, and Back returns to the
 test("a user list shows its name, not its id, in the type text and the undo toast", async () => {
   const sources = { id: testId(500), title: "Sources", colored: false };
   options.userLists.push(sources);
-  api.definitions = [...api.definitions, { ...workMode(), filled: 2 } as typeof api.definitions[number]];
+  api.definitions = [...api.definitions, { ...workMode(), filled: 2 } as (typeof api.definitions)[number]];
   api.losses = (patch) => (patch.list === sources.id ? [salary] : []);
   const sheet = await openSheet("Work mode");
 
@@ -458,7 +453,7 @@ test("a user list shows its name, not its id, in the type text and the undo toas
 test("when the user's lists fail to load, a field on one says so in its row and List, which offers Retry", async () => {
   const sources = { id: testId(500), title: "Sources", colored: false };
   options.userLists.push(sources);
-  api.definitions = [...api.definitions, { ...workMode(), list: sources.id, filled: 2 } as typeof api.definitions[number]];
+  api.definitions = [...api.definitions, { ...workMode(), list: sources.id, filled: 2 } as (typeof api.definitions)[number]];
   let fail = true;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
     fail && url === "/api/option-lists" ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : api.fetch(url, init),

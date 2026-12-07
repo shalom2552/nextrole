@@ -189,7 +189,14 @@ test("a record deleted since is skipped, and a set where every record is gone wr
   const dana = await contact("Dana Due");
   const gone = randomUUID();
 
-  const some = await setFollowUps([{ type: "applications", id: gone }, { type: "contacts", id: dana.id.toUpperCase() }, { type: "contacts", id: dana.id }], due(iso(26)));
+  const some = await setFollowUps(
+    [
+      { type: "applications", id: gone },
+      { type: "contacts", id: dana.id.toUpperCase() },
+      { type: "contacts", id: dana.id },
+    ],
+    due(iso(26)),
+  );
   expect(some.statusCode, some.body).toBe(200);
   expect(some.json().data.map(({ type, record }: FollowUpWritten) => [type, record.id])).toEqual([["contacts", dana.id]]);
   expect(some.json().change.label).toBe(followUpWith(["Dana Due"], 0, "set"));
@@ -241,7 +248,14 @@ test("takes Contacts before Applications whatever order they are sent in, so a w
       await tx.execute(sql`SET LOCAL deadlock_timeout = '10s'`);
       await tx.execute(sql`SELECT id FROM contacts WHERE id = ${mia.id} FOR UPDATE`);
     },
-    () => setFollowUps([{ type: "applications", id: halcyon.id }, { type: "contacts", id: mia.id }], due(iso(26))),
+    () =>
+      setFollowUps(
+        [
+          { type: "applications", id: halcyon.id },
+          { type: "contacts", id: mia.id },
+        ],
+        due(iso(26)),
+      ),
     (tx) => tx.execute(sql`SELECT id FROM applications WHERE id = ${halcyon.id} FOR UPDATE`),
   );
 

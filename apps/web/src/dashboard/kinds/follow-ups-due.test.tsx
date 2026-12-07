@@ -87,7 +87,10 @@ function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[
 }
 
 const region = () => screen.findByRole("region", { name: words.title });
-const rowTitles = (box: HTMLElement) => within(box).queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title").map((title) => title.textContent);
+const rowTitles = (box: HTMLElement) =>
+  within(box)
+    .queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title")
+    .map((title) => title.textContent);
 
 test("Follow-Ups Due is a known kind from its file alone, placed once", () => {
   expect(widgetKinds).toContain(followUpsDue);
@@ -121,16 +124,19 @@ test("it lists the Follow-Ups due, most overdue first, each saying how overdue, 
   expect(within(links[1] as HTMLElement).getByText(due.overdue(1))).toBeDefined();
   expect(within(links[2] as HTMLElement).getByText(due.dueToday)).toBeDefined();
   expect(within(links[3] as HTMLElement).getByText(due.dueToday)).toBeDefined();
-  expect(links.map((link) => within(link).getByText(/overdue|today/i).getAttribute("data-tone"))).toEqual(["overdue", "overdue", "due", "due"]);
+  expect(
+    links.map((link) =>
+      within(link)
+        .getByText(/overdue|today/i)
+        .getAttribute("data-tone"),
+    ),
+  ).toEqual(["overdue", "overdue", "due", "due"]);
   expect(box.textContent).not.toContain("Noa Cohen");
   expect(box.textContent).not.toContain(copy.dashboard.more(4, 4));
 });
 
 test("each row opens its record, and its second line is the Follow-Up's note when it has one", async () => {
-  renderWidgets(
-    { contacts: [contact(1, "Maya Collins", followUp(at(-5), "Send her the updated resume."))], applications: [application(2, followUp(at(-1)))] },
-    [widget(1)],
-  );
+  renderWidgets({ contacts: [contact(1, "Maya Collins", followUp(at(-5), "Send her the updated resume."))], applications: [application(2, followUp(at(-1)))] }, [widget(1)]);
   const box = await region();
 
   const maya = await within(box).findByRole("link", { name: /Maya Collins/ });
@@ -280,7 +286,10 @@ test("a Follow-Up shows once its time comes, with no reload", async () => {
 
 const doneButton = (box: HTMLElement, name: string) => within(box).getByRole("button", { name: words.done.label(name) });
 const pushButton = (box: HTMLElement, name: string) => within(box).getByRole("button", { name: words.push.label(name) });
-const rowOf = (box: HTMLElement, name: string) => within(box).getByRole("link", { name: new RegExp(name) }).closest("li") as HTMLElement;
+const rowOf = (box: HTMLElement, name: string) =>
+  within(box)
+    .getByRole("link", { name: new RegExp(name) })
+    .closest("li") as HTMLElement;
 const held = () => new Promise<Response>(() => {});
 
 test("each row has Done and Push after its link, so Tab reaches the link and then each button", async () => {

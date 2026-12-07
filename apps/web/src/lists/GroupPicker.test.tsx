@@ -79,7 +79,9 @@ test("in a table the Group list offers every date, built-in and computed", async
   const panel = await openPanel();
   fireEvent.click(panel.getByRole("button", { name: copy.lists.display.noGrouping }));
 
-  const options = within(panel.getByRole("listbox", { name: copy.lists.display.groupBy })).getAllByRole("option").map((option) => option.textContent);
+  const options = within(panel.getByRole("listbox", { name: copy.lists.display.groupBy }))
+    .getAllByRole("option")
+    .map((option) => option.textContent);
   for (const date of [copy.terms.applied.title, copy.terms.lastContact.title]) expect(options).toContain(date);
 });
 

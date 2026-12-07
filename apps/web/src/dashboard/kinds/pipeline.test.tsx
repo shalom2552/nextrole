@@ -17,8 +17,7 @@ const stagesInOrder = ["Applied", "Wishlist", "Saved", "Accepted", "Rejected"];
 const applicationsPath = "/api/entities/applications";
 const hourMs = dayMs / 24;
 
-const application = (n: number, stage: string, values: EntityRecord["values"] = {}) =>
-  testRecord(n, { ...emptyEntityValues(applicationType), organization: acme.id, stage, ...values });
+const application = (n: number, stage: string, values: EntityRecord["values"] = {}) => testRecord(n, { ...emptyEntityValues(applicationType), organization: acme.id, stage, ...values });
 const message = (n: number, application: EntityRecord, direction: "incoming" | "outgoing") =>
   testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction, occurredAt: ago(2), contacts: [], applications: [application.id] });
 
@@ -143,7 +142,11 @@ test("with no Applications it says so in place of tiles, with the button that op
   expect(within(box).getByText(words.empty.description)).toBeDefined();
   const add = within(box).getByRole("link", { name: newLabel(applicationType) });
   expect(within(bodyOf(box)).getAllByRole("link")).toEqual([add]);
-  expect(within(box).getByRole("link", { name: words.open(words.title) }).getAttribute("href")).toBe(listPath(applicationType));
+  expect(
+    within(box)
+      .getByRole("link", { name: words.open(words.title) })
+      .getAttribute("href"),
+  ).toBe(listPath(applicationType));
   expect(add.getAttribute("href")).toBe(newPath(applicationType));
   fireEvent.click(add);
 

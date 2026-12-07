@@ -85,7 +85,10 @@ function sortOrder(sort: ListSort, fields: readonly ListField[], context: ListCo
 
 function sorted(records: readonly EntityRecord[], sort: ListSort, fields: readonly ListField[], context: ListContext) {
   const { keyed, compare } = sortOrder(sort, fields, context);
-  return records.map(keyed).sort(compare).map(({ record }) => record);
+  return records
+    .map(keyed)
+    .sort(compare)
+    .map(({ record }) => record);
 }
 
 export function recordOrder(sort: ListSort, fields: readonly ListField[], context: ListContext): (a: EntityRecord, b: EntityRecord) => number {
@@ -116,8 +119,7 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
   const opening = openingSort(fields);
   const sort = fieldOf(state.sort.field)?.sortKey || !opening ? state.sort : opening;
   const viewType = state.viewType === "kanban" && !canBeBoard(fields) ? "table" : state.viewType;
-  const group =
-    viewType === "kanban" ? boardGroup(fields, state.group) : state.group !== null && fieldOf(state.group)?.grouping ? state.group : null;
+  const group = viewType === "kanban" ? boardGroup(fields, state.group) : state.group !== null && fieldOf(state.group)?.grouping ? state.group : null;
   const fieldOrder = columnFields(fields).map((field) => field.key);
   const columns = state.columns && inOrder(state.columns, fieldOrder);
   const grouping = group === null || (state.group !== null && group !== state.group) ? null : fieldOf(group)?.grouping;
@@ -137,13 +139,7 @@ export function resolveListState(state: ListState, fields: readonly ListField[],
   return { ...state, filters, sort, viewType, group, columns, hiddenColumns, cardFields };
 }
 
-export function applyListState(
-  records: readonly EntityRecord[],
-  state: ListState,
-  fields: readonly ListField[],
-  context: ListContext,
-  today: string,
-): ListResult {
+export function applyListState(records: readonly EntityRecord[], state: ListState, fields: readonly ListField[], context: ListContext, today: string): ListResult {
   const { search, filters, sort, group } = resolveListState(state, fields, context);
   const shown = sorted(filtered(searched(records, search, fields, context), filters, fields, context, today), sort, fields, context);
   const grouping = group === null ? null : (fields.find((field) => field.key === group)?.grouping ?? null);

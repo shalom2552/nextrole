@@ -1,17 +1,5 @@
 import { copy } from "@nextrole/shared";
-import {
-  type Active,
-  type Announcements,
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  KeyboardSensor,
-  type Modifier,
-  type Over,
-  type UniqueIdentifier,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
+import { type Active, type Announcements, closestCenter, DndContext, type DragEndEvent, KeyboardSensor, type Modifier, type Over, type UniqueIdentifier, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon } from "lucide-react";
@@ -65,13 +53,7 @@ export function SortableRows({ ids, onMove, children }: { ids: readonly string[]
   const sensors = useSensors(...usePressSensors(), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const announcements = useDragAnnouncements(sortableWords(ids), ownRow);
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      modifiers={[verticalOnly]}
-      accessibility={{ announcements }}
-      onDragEnd={onMove}
-    >
+    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} accessibility={{ announcements }} onDragEnd={onMove}>
       <SortableContext items={[...ids]} strategy={verticalListSortingStrategy}>
         <ul className="col-span-full grid grid-cols-subgrid">{children}</ul>
       </SortableContext>

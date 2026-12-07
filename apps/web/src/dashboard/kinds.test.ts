@@ -15,8 +15,22 @@ const sample = defineWidgetKind({
   width: 1,
   several: true,
   options: {
-    rows: { label: "Row Count", choices: [{ value: 3, label: "Three Rows" }, { value: 6, label: "Six Rows" }], default: 3 },
-    shade: { label: "Shade", choices: [{ value: "plain", label: "Plain Shade" }, { value: "bold", label: "Bold Shade" }], default: "plain" },
+    rows: {
+      label: "Row Count",
+      choices: [
+        { value: 3, label: "Three Rows" },
+        { value: 6, label: "Six Rows" },
+      ],
+      default: 3,
+    },
+    shade: {
+      label: "Shade",
+      choices: [
+        { value: "plain", label: "Plain Shade" },
+        { value: "bold", label: "Bold Shade" },
+      ],
+      default: "plain",
+    },
   },
   Body: () => null,
 });

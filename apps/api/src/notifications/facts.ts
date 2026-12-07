@@ -47,7 +47,12 @@ export function notificationFacts({ entities, waiting, reminders, settings }: Fa
 
   const plannedAndWaiting = async (db: JournalReader, now: Date, current: Settings) => {
     const planned = await plannedRows(db, now, plannedLeadMs(current));
-    const { list, interactionNames } = await waiting(db, now, current.quietDays, planned.map((row) => row.id));
+    const { list, interactionNames } = await waiting(
+      db,
+      now,
+      current.quietDays,
+      planned.map((row) => row.id),
+    );
     const plannedNamed = planned.flatMap((row) => {
       const name = interactionNames.get(row.id);
       return name === undefined ? [] : [{ ...row, name }];

@@ -70,9 +70,23 @@ test("More opens a sheet with every other entry in one grid, the footer last, an
   fireEvent.click(within(await tabBar()).getByRole("button", { name: copy.app.nav.more }));
 
   const sheet = await screen.findByRole("dialog", { name: copy.app.nav.more });
-  const lists = within(sheet).getAllByRole("list").map((list) => within(list).getAllByRole("link").map((link) => link.textContent));
-  expect(lists).toEqual([[copy.app.nav.stats, "Organizations", copy.app.nav.docs, copy.app.nav.projects], [copy.app.nav.archive, copy.app.nav.fields, copy.app.nav.settings]]);
-  expect(within(sheet).getAllByRole("link").map((link) => link.textContent).slice(-3)).toEqual([copy.app.nav.archive, copy.app.nav.fields, copy.app.nav.settings]);
+  const lists = within(sheet)
+    .getAllByRole("list")
+    .map((list) =>
+      within(list)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    );
+  expect(lists).toEqual([
+    [copy.app.nav.stats, "Organizations", copy.app.nav.docs, copy.app.nav.projects],
+    [copy.app.nav.archive, copy.app.nav.fields, copy.app.nav.settings],
+  ]);
+  expect(
+    within(sheet)
+      .getAllByRole("link")
+      .map((link) => link.textContent)
+      .slice(-3),
+  ).toEqual([copy.app.nav.archive, copy.app.nav.fields, copy.app.nav.settings]);
 
   fireEvent.click(within(sheet).getByRole("link", { name: copy.app.nav.stats }));
 
@@ -88,7 +102,9 @@ test("on Profile, Settings is the entry marked current in the More sheet", async
 
   fireEvent.click(within(await tabBar()).getByRole("button", { name: copy.app.nav.more }));
   const sheet = await screen.findByRole("dialog", { name: copy.app.nav.more });
-  const current = within(sheet).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
+  const current = within(sheet)
+    .getAllByRole("link")
+    .filter((link) => link.getAttribute("aria-current") === "page");
   expect(current.map((link) => link.textContent)).toEqual([copy.app.nav.settings]);
 });
 

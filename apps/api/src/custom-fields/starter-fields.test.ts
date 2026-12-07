@@ -59,7 +59,6 @@ describe("a fresh install", () => {
   });
 
   test.each(["organizations", "contacts", "applications"] as const)("a fresh install has the %s starter fields as declared, in order", async (type) => {
-
     const installed = await Promise.all((await fields(type)).map(asDeclared));
 
     expect(installed).toEqual(starterFields[type].map(({ key: _key, ...draft }) => ({ ...switchesOff, ...draft })));
@@ -88,7 +87,6 @@ describe("a fresh install", () => {
   });
 
   test("starter fields that pick a list made with them start with its options", async () => {
-
     for (const field of starterFields.organizations) {
       if (field.kind !== "list" || !isNewList(field.list)) continue;
       const made = (await fields("organizations")).find((one) => one.label === field.label);
@@ -101,9 +99,7 @@ describe("a fresh install", () => {
   test("the install record is not journaled, so no undo can bring back a deleted starter field", async () => {
     const { database } = testApp;
 
-    const { rows } = await database.db.execute(
-      sql`SELECT count(*)::int AS triggers FROM pg_trigger WHERE tgrelid = 'installed_starter_fields'::regclass AND NOT tgisinternal`,
-    );
+    const { rows } = await database.db.execute(sql`SELECT count(*)::int AS triggers FROM pg_trigger WHERE tgrelid = 'installed_starter_fields'::regclass AND NOT tgisinternal`);
 
     expect(rows[0]).toEqual({ triggers: 0 });
   });

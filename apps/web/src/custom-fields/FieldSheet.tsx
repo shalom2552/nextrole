@@ -1,4 +1,13 @@
-import { copy, type CustomFieldKind, customFieldKindLabels, type EntityType, type FieldDefinition, maxCustomFieldLabelLength, customFieldSettingLabels, type CustomFieldDefinition } from "@nextrole/shared";
+import {
+  copy,
+  type CustomFieldKind,
+  customFieldKindLabels,
+  type EntityType,
+  type FieldDefinition,
+  maxCustomFieldLabelLength,
+  customFieldSettingLabels,
+  type CustomFieldDefinition,
+} from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
 import { ChevronRightIcon, LockIcon, Trash2Icon } from "lucide-react";
 import { useId, useState } from "react";
@@ -19,7 +28,6 @@ import { FieldSettings } from "./FieldSettings";
 import { kindChoices } from "./KindFields";
 import { builtInTypeLabel, listTitles } from "./kind-labels";
 import { listPagePath } from "../option-lists/paths";
-
 
 const dropsValues = (setting: Record<string, unknown>) => "list" in setting || "target" in setting || setting.several === false || setting.time === false || "min" in setting || "max" in setting;
 
@@ -94,8 +102,17 @@ function FieldSheetBody({ type, field, onDelete }: { type: EntityType; field: Cu
         </SettingRow>
         <FieldSettings field={field} onSetting={save} />
         <SwitchRow label={customFieldSettingLabels.showInTable} description={copy.fields.settingDescriptions.showInTable} value={field.showInTable} onSave={(showInTable) => save({ showInTable })} />
-        {cardLine && <SwitchRow label={customFieldSettingLabels.showOnCards} description={copy.fields.settingDescriptions.showOnCards} value={field.showOnCards} onSave={(showOnCards) => save({ showOnCards })} />}
-        {field.kind === "date" && <SwitchRow label={customFieldSettingLabels.showOnCalendar} description={copy.fields.settingDescriptions.showOnCalendar} value={field.showOnCalendar} onSave={(showOnCalendar) => save({ showOnCalendar })} />}
+        {cardLine && (
+          <SwitchRow label={customFieldSettingLabels.showOnCards} description={copy.fields.settingDescriptions.showOnCards} value={field.showOnCards} onSave={(showOnCards) => save({ showOnCards })} />
+        )}
+        {field.kind === "date" && (
+          <SwitchRow
+            label={customFieldSettingLabels.showOnCalendar}
+            description={copy.fields.settingDescriptions.showOnCalendar}
+            value={field.showOnCalendar}
+            onSave={(showOnCalendar) => save({ showOnCalendar })}
+          />
+        )}
       </RowGroup>
     </DialogViewBody>
   );
@@ -119,12 +136,17 @@ export function CustomFieldSheet({ type, fieldId, onClose }: { type: EntityType;
   const gone = fieldId !== null && list.isSuccess && !live;
 
   return (
-    <ResponsiveDialog key={field?.id} side routed open={fieldId !== null} onOpenChange={(open) => !open && onClose()} title={field?.label ?? copy.fields.sheet.fallbackTitle} description={copy.fields.sheet.description(type.labels)} autoFocus={false}>
-      {field && !gone ? (
-        <FieldSheetBody type={type} field={field} onDelete={erase} />
-      ) : (
-        <FieldGoneView onClose={onClose} />
-      )}
+    <ResponsiveDialog
+      key={field?.id}
+      side
+      routed
+      open={fieldId !== null}
+      onOpenChange={(open) => !open && onClose()}
+      title={field?.label ?? copy.fields.sheet.fallbackTitle}
+      description={copy.fields.sheet.description(type.labels)}
+      autoFocus={false}
+    >
+      {field && !gone ? <FieldSheetBody type={type} field={field} onDelete={erase} /> : <FieldGoneView onClose={onClose} />}
     </ResponsiveDialog>
   );
 }
@@ -150,20 +172,17 @@ export function BuiltInFieldSheet({ field, onClose }: { field: FieldDefinition |
       {current && (
         <DialogViewBody>
           <RowGroup>
-              <SettingRow label={customFieldSettingLabels.kind}>
-                <span className="text-body text-muted-foreground">{builtInTypeLabel(current)}</span>
+            <SettingRow label={customFieldSettingLabels.kind}>
+              <span className="text-body text-muted-foreground">{builtInTypeLabel(current)}</span>
+            </SettingRow>
+            {listSlug && (
+              <SettingRow label={customFieldSettingLabels.list}>
+                <Link to={listPagePath(listSlug)} className="inline-flex h-choice max-w-full items-center gap-icon-label rounded-item text-body">
+                  <span className="min-w-0 truncate">{listTitles[listSlug] ?? listSlug}</span>
+                  <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />
+                </Link>
               </SettingRow>
-              {listSlug && (
-                <SettingRow label={customFieldSettingLabels.list}>
-                  <Link
-                    to={listPagePath(listSlug)}
-                    className="inline-flex h-choice max-w-full items-center gap-icon-label rounded-item text-body"
-                  >
-                    <span className="min-w-0 truncate">{listTitles[listSlug] ?? listSlug}</span>
-                    <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />
-                  </Link>
-                </SettingRow>
-              )}
+            )}
           </RowGroup>
         </DialogViewBody>
       )}

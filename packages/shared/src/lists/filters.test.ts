@@ -207,8 +207,7 @@ test("given a time zone, today and an instant's day are read in that zone, whate
 test("a date filter reads an instant by its day in the list's time zone, not the zone the code runs in", () => {
   const records = [record("Late call", { met: "2024-03-10T03:30:00.000Z" })];
   const today: ListFilter = { field: "met", type: "date", op: "on", date: { days: 0 } };
-  const onIn = (day: string, timeZone: string) =>
-    applyListState(records, state([today]), fields, { ...contextOf(records), timeZone }, day).records.map((found) => found.values.name);
+  const onIn = (day: string, timeZone: string) => applyListState(records, state([today]), fields, { ...contextOf(records), timeZone }, day).records.map((found) => found.values.name);
   vi.stubEnv("TZ", "Asia/Tokyo");
   expect(onIn("2024-03-09", "America/New_York")).toEqual(["Late call"]);
   expect(onIn("2024-03-10", "America/New_York")).toEqual([]);
@@ -273,12 +272,7 @@ test("a single select matches any of the chosen options", () => {
 });
 
 test("a multi select matches when it holds any of the chosen options", () => {
-  const records = [
-    record("Both", { sectors: [health, fin] }),
-    record("Health", { sectors: [health] }),
-    record("AI", { sectors: [ai] }),
-    record("None", { sectors: [] }),
-  ];
+  const records = [record("Both", { sectors: [health, fin] }), record("Health", { sectors: [health] }), record("AI", { sectors: [ai] }), record("None", { sectors: [] })];
   expect(matched(records, { field: "sectors", type: "options", ids: [fin, ai] })).toEqual(["AI", "Both"]);
   expect(matched(records, { field: "sectors", type: "options", ids: [health] })).toEqual(["Both", "Health"]);
 });
@@ -347,7 +341,12 @@ describe("a relation filter", () => {
     const filters: ListFilter[] = [{ field: "contact", type: "options", ids: [ava] }];
     const kept = withChosen(contextOf(left), new Map([["contact", { kept: [{ id: ava, name: "Ava" }], pending: [] }]]));
     expect(resolveListState(state(filters), fields, kept).filters).toEqual(filters);
-    expect(fields.find((field) => field.key === "contact")?.options?.(kept).map((choice) => choice.name)).toEqual(["Ava"]);
+    expect(
+      fields
+        .find((field) => field.key === "contact")
+        ?.options?.(kept)
+        .map((choice) => choice.name),
+    ).toEqual(["Ava"]);
     expect(applyListState(left, state(filters), fields, kept, today).records).toEqual([]);
   });
 
@@ -356,7 +355,12 @@ describe("a relation filter", () => {
     const filters: ListFilter[] = [{ field: "people", type: "options", ids: [dana, ava] }];
     const pending = withChosen(contextOf(left), new Map([["people", { kept: [], pending: [ava] }]]));
     expect(resolveListState(state(filters), fields, pending).filters).toEqual(filters);
-    expect(fields.find((field) => field.key === "people")?.options?.(pending).map((choice) => choice.name)).toEqual(["Dana"]);
+    expect(
+      fields
+        .find((field) => field.key === "people")
+        ?.options?.(pending)
+        .map((choice) => choice.name),
+    ).toEqual(["Dana"]);
     expect(resolveListState(state(filters), fields, contextOf(left)).filters).toEqual([{ field: "people", type: "options", ids: [dana] }]);
   });
 
@@ -463,11 +467,7 @@ test("resolve drops a filter whose field is gone, and the state still holds it f
 });
 
 test("resolve drops a filter whose field changed type, or never could filter", () => {
-  const changed = fieldsWith([
-    custom("score", { kind: "date", time: false }),
-    custom("founded", { kind: "text" }),
-    custom("sectors", { kind: "list", list: "sectors", several: false }),
-  ]);
+  const changed = fieldsWith([custom("score", { kind: "date", time: false }), custom("founded", { kind: "text" }), custom("sectors", { kind: "list", list: "sectors", several: false })]);
   const filters: ListFilter[] = [
     { field: "score", type: "number", op: "gt", value: 5 },
     { field: "founded", type: "date", op: "before", date: "2024-01-01" },

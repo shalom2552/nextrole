@@ -22,8 +22,26 @@ test("the greeting names the first word of the Full Name, and with no name it is
 test("due counts follow-ups due and Reminders due by today, and 20+ when every Reminder in a full cut is due", () => {
   expect(dueCount(cut(["2026-12-03", "2026-12-04", "2026-12-05"]), "2026-12-04", 3)).toBe("5");
   expect(dueCount(cut([]), "2026-12-04", 0)).toBe("0");
-  expect(dueCount(cut(Array.from({ length: 20 }, () => "2026-12-01"), 25), "2026-12-04", 0)).toBe("20+");
-  expect(dueCount(cut(Array.from({ length: 20 }, () => "2026-12-01"), 20), "2026-12-04", 2)).toBe("22");
+  expect(
+    dueCount(
+      cut(
+        Array.from({ length: 20 }, () => "2026-12-01"),
+        25,
+      ),
+      "2026-12-04",
+      0,
+    ),
+  ).toBe("20+");
+  expect(
+    dueCount(
+      cut(
+        Array.from({ length: 20 }, () => "2026-12-01"),
+        20,
+      ),
+      "2026-12-04",
+      2,
+    ),
+  ).toBe("22");
   expect(dueCount(cut([...Array.from({ length: 19 }, () => "2026-12-01"), "2026-12-09"], 25), "2026-12-04", 0)).toBe("19");
 });
 

@@ -57,7 +57,10 @@ type Listed = ReturnType<typeof fieldsOf>[number];
 const hasCardValue = (field: FieldDefinition, value: unknown) => !isEmptyValue(value) && value !== false && !leftOffCards(field, value);
 
 function LabeledValue({ field, record, today }: { field: Listed; record: EntityRecord; today: string }) {
-  const { field: one, list: { Cell } } = field;
+  const {
+    field: one,
+    list: { Cell },
+  } = field;
   if (one.kind === "checkbox") return one.label;
   const text = labeledText[one.kind];
   if (text) return copy.lists.board.cardLabeled(one.label, text(one, record.values[one.key], today) ?? "");
@@ -65,7 +68,10 @@ function LabeledValue({ field, record, today }: { field: Listed; record: EntityR
 }
 
 function OwnValue({ field, record, today }: { field: Listed; record: EntityRecord; today: string }) {
-  const { field: one, list: { Cell } } = field;
+  const {
+    field: one,
+    list: { Cell },
+  } = field;
   if (leftOffCards(one, record.values[one.key])) return null;
   return <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} today={today} />;
 }
@@ -112,11 +118,11 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
                 <div className="overflow-hidden text-caption text-muted-foreground">
                   <div data-slot="card-fields" className="-ms-card-join flex flex-wrap">
                     {filled.map((one, index) => (
-                        <span key={one.field.key} className="max-w-full truncate first:ps-card-join">
-                          {index > 0 && <span className="inline-block w-card-join whitespace-pre text-center">{copy.lists.board.cardJoin}</span>}
-                          <LabeledValue field={one} record={record} today={today} />
-                        </span>
-                      ))}
+                      <span key={one.field.key} className="max-w-full truncate first:ps-card-join">
+                        {index > 0 && <span className="inline-block w-card-join whitespace-pre text-center">{copy.lists.board.cardJoin}</span>}
+                        <LabeledValue field={one} record={record} today={today} />
+                      </span>
+                    ))}
                   </div>
                 </div>
               )}

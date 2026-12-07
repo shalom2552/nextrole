@@ -31,7 +31,6 @@ test("a create needs only a name and a kind, its name trimmed and NUL dropped; T
   });
 });
 
-
 test("a create refuses a missing name, a long name and an unknown kind", () => {
   expect(create({ kind: "text" })).toMatchObject({ ok: false, errors: { label: expect.any(String) } });
   expect(create({ label: "x".repeat(81), kind: "text" })).toMatchObject({
@@ -161,16 +160,7 @@ const site = field(9, { label: "Careers page", kind: "url", position: 0 });
 
 test("resolving puts custom fields after built-ins, ordered by position, keyed by id", () => {
   const resolved = resolveEntityType(organizationType, [mode, contactNote, salary, tags, score, met, referrer, site]);
-  expect(resolved.fields.map((f) => f.key)).toEqual([
-    ...organizationType.fields.map((f) => f.key),
-    site.id,
-    salary.id,
-    tags.id,
-    mode.id,
-    score.id,
-    met.id,
-    referrer.id,
-  ]);
+  expect(resolved.fields.map((f) => f.key)).toEqual([...organizationType.fields.map((f) => f.key), site.id, salary.id, tags.id, mode.id, score.id, met.id, referrer.id]);
   expect(resolved.fields[0]).toEqual({ ...organizationType.fields[0], custom: null });
   expect(resolved.fields.slice(organizationType.fields.length)).toEqual([
     { key: site.id, label: "Careers page", kind: "url", custom: site },
@@ -224,4 +214,3 @@ test("a salary field has no settings and resolves to the salary kind, parsed as 
   });
   expect(parseEntityValues(resolved, { [pay.id]: { amount: 1, period: "week" } }, "update")).toMatchObject({ ok: false });
 });
-

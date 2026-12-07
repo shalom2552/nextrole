@@ -1,16 +1,4 @@
-import {
-  copy,
-  entityTitle,
-  type LinkDefinition,
-  type LinkedFrom,
-  type LinkRowOf,
-  type LinkSide,
-  linkSideType,
-  namedByText,
-  otherLinkSide,
-  type EntityType,
-  type Noun,
-} from "@nextrole/shared";
+import { copy, entityTitle, type LinkDefinition, type LinkedFrom, type LinkRowOf, type LinkSide, linkSideType, namedByText, otherLinkSide, type EntityType, type Noun } from "@nextrole/shared";
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -68,12 +56,7 @@ export function LinksSection<Side extends string>({ link, of, noun, detail = "ro
         />
       }
     >
-      <Loaded
-        query={links}
-        title={copy.common.loadError(names.title.many)}
-        inline
-        loading={<LoadingBlock size="row" />}
-      >
+      <Loaded query={links} title={copy.common.loadError(names.title.many)} inline loading={<LoadingBlock size="row" />}>
         {() =>
           rows.length > 0 ? (
             <ul className="flex flex-col">
@@ -154,18 +137,9 @@ function EditLinkView({ link, row }: { link: LinkDefinition; row: LinkRowOf }) {
     >
       <RowsCard>
         <SettingRow label={list.labels.title.one} htmlFor={id}>
-        <InlineField id={id} value={row.role?.id ?? null} saveOn="change" onSave={saveRole}>
-          {(field) => (
-            <OptionPicker
-              definition={list}
-              id={field.id}
-              label={list.labels.title.one}
-              describedBy={field.describedBy}
-              value={field.value}
-              onChange={field.onChange}
-            />
-          )}
-        </InlineField>
+          <InlineField id={id} value={row.role?.id ?? null} saveOn="change" onSave={saveRole}>
+            {(field) => <OptionPicker definition={list} id={field.id} label={list.labels.title.one} describedBy={field.describedBy} value={field.value} onChange={field.onChange} />}
+          </InlineField>
         </SettingRow>
       </RowsCard>
     </DialogViewBody>

@@ -62,7 +62,13 @@ async function railLinks(browser, path, prefix) {
 }
 
 async function targets(browser) {
-  const list = [{ path: "/", label: "/ (Dashboard)" }, { path: "/", label: "/ (Dashboard edit mode)", press: "Edit Dashboard" }, { path: "/", label: "/ (Dashboard options sheet)", press: "Edit Dashboard", open: "Dashboard Options", optional: true }, { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", via: "Dashboard Options", open: "Add Widget" }, { path: "/", label: "/ (Dashboard gallery, Choose Note)", press: "Edit Dashboard", via: "Dashboard Options", open: "Add Widget", step: "Sticky Note" }];
+  const list = [
+    { path: "/", label: "/ (Dashboard)" },
+    { path: "/", label: "/ (Dashboard edit mode)", press: "Edit Dashboard" },
+    { path: "/", label: "/ (Dashboard options sheet)", press: "Edit Dashboard", open: "Dashboard Options", optional: true },
+    { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", via: "Dashboard Options", open: "Add Widget" },
+    { path: "/", label: "/ (Dashboard gallery, Choose Note)", press: "Edit Dashboard", via: "Dashboard Options", open: "Add Widget", step: "Sticky Note" },
+  ];
   const logged = await getJson("/api/entities/interactions");
   const linked = (logged.find((record) => record.values.contacts.length && record.values.applications.length) ?? logged[0])?.values;
   for (const type of TYPES) {
@@ -77,9 +83,18 @@ async function targets(browser) {
   list.push({ path: "/pipeline" });
   list.push({ path: "/calendar" }, { path: "/calendar", label: "/calendar (Show menu)", menu: "Show" });
   const now = Date.now();
-  const block = (await getJson("/api/entities/blocks")).filter((record) => record.values.color).sort((a, b) => Math.abs(Date.parse(a.values.start.at) - now) - Math.abs(Date.parse(b.values.start.at) - now))[0];
+  const block = (await getJson("/api/entities/blocks"))
+    .filter((record) => record.values.color)
+    .sort((a, b) => Math.abs(Date.parse(a.values.start.at) - now) - Math.abs(Date.parse(b.values.start.at) - now))[0];
   if (block) list.push({ path: `/calendar?day=${block.values.start.at.slice(0, 10)}&block=${block.id}`, label: "/calendar?block=:id (Block panel)" });
-  for (const [path, menu] of [["/pipeline", "Display"], ["/applications", "Display"], ["/applications?type=kanban", "Display"], ["/contacts", "Display"], ["/organizations", "Display"], ["/applications", "Filter"]]) {
+  for (const [path, menu] of [
+    ["/pipeline", "Display"],
+    ["/applications", "Display"],
+    ["/applications?type=kanban", "Display"],
+    ["/contacts", "Display"],
+    ["/organizations", "Display"],
+    ["/applications", "Filter"],
+  ]) {
     list.push({ path, label: `${path} (${menu} menu)`, menu });
   }
   list.push({ path: "/applications", label: "/applications (Set Field menu)", menu: "Set Field", select: true });
@@ -96,25 +111,29 @@ async function targets(browser) {
 
 function measure(viewport) {
   const CONTROL = [
-    "button", "a[data-variant]", "[data-slot=list-search]", "[data-slot=line-input]",
-    "input:not([type=checkbox]):not([type=radio]):not([type=hidden])", "textarea",
-    "[data-slot=select-trigger]", "[data-slot=option-picker-trigger]", "[data-slot=segmented-control]", "[data-slot=view-tabs]",
+    "button",
+    "a[data-variant]",
+    "[data-slot=list-search]",
+    "[data-slot=line-input]",
+    "input:not([type=checkbox]):not([type=radio]):not([type=hidden])",
+    "textarea",
+    "[data-slot=select-trigger]",
+    "[data-slot=option-picker-trigger]",
+    "[data-slot=segmented-control]",
+    "[data-slot=view-tabs]",
   ].join(", ");
   const tenths = (n) => Math.round(n * 10) / 10;
   const visible = (e) => {
     const r = e.getBoundingClientRect();
     const s = getComputedStyle(e);
-    return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && Number(s.opacity) > 0.05
-      && !e.closest("[hidden], .sr-only, [data-slot=sidebar], [data-slot=tab-bar]");
+    return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && Number(s.opacity) > 0.05 && !e.closest("[hidden], .sr-only, [data-slot=sidebar], [data-slot=tab-bar]");
   };
   const controls = [...document.querySelectorAll(CONTROL)].filter((e) => visible(e) && !e.parentElement.closest(CONTROL));
   const ROLE = { BUTTON: "button", A: "link", INPUT: "textbox", TEXTAREA: "textbox", SEARCH: "search" };
-  const name = (e) => (e.getAttribute("aria-label") || e.querySelector("input")?.placeholder || e.textContent || e.getAttribute("placeholder") || "")
-    .trim().replace(/\s+/g, " ").slice(0, 30);
+  const name = (e) => (e.getAttribute("aria-label") || e.querySelector("input")?.placeholder || e.textContent || e.getAttribute("placeholder") || "").trim().replace(/\s+/g, " ").slice(0, 30);
   const desc = (e) => `${e.getAttribute("role") || ROLE[e.tagName] || e.dataset.slot || e.tagName.toLowerCase()} "${name(e)}"`;
-  const kind = (e) => (e.matches("button[data-variant], a[data-variant]") ? "button"
-    : e.matches("[data-slot=segmented-control], [data-slot=view-tabs]") ? "segmented"
-    : e.matches("button, a") ? "other" : "field");
+  const kind = (e) =>
+    e.matches("button[data-variant], a[data-variant]") ? "button" : e.matches("[data-slot=segmented-control], [data-slot=view-tabs]") ? "segmented" : e.matches("button, a") ? "other" : "field";
   const issues = [];
   const add = (rule, what) => issues.push({ rule, what });
   const sameCenter = (items) => {
@@ -263,11 +282,24 @@ function measure(viewport) {
   }
 
   const ONE_LINE = [
-    "[data-slot=list-toolbar]", "button", "a[data-variant]", "[role=tab]", "[data-slot=segmented-control]", "[data-slot=view-tabs]",
-    "[data-slot=page-nav-link]", "[data-slot=table-head]", "[data-slot=table-cell]", "[data-slot=stacked-row]", "[data-slot=card-row]",
-    "[data-slot=option-row]", "[data-slot=kanban-head]", "[data-slot=kanban-card]", "[data-slot=card-header]",
+    "[data-slot=list-toolbar]",
+    "button",
+    "a[data-variant]",
+    "[role=tab]",
+    "[data-slot=segmented-control]",
+    "[data-slot=view-tabs]",
+    "[data-slot=page-nav-link]",
+    "[data-slot=table-head]",
+    "[data-slot=table-cell]",
+    "[data-slot=stacked-row]",
+    "[data-slot=card-row]",
+    "[data-slot=option-row]",
+    "[data-slot=kanban-head]",
+    "[data-slot=kanban-card]",
+    "[data-slot=card-header]",
   ].join(", ");
-  const MAY_WRAP = "[data-slot=tile-name], [data-slot=record-properties], [data-slot=record-name], [data-slot$=-title]:not([data-slot=card-title]), [data-slot$=-description], [data-slot=command-item]";
+  const MAY_WRAP =
+    "[data-slot=tile-name], [data-slot=record-properties], [data-slot=record-name], [data-slot$=-title]:not([data-slot=card-title]), [data-slot$=-description], [data-slot=command-item]";
   const lineOwner = (n) => {
     let p = n.parentElement;
     while (p.parentElement && getComputedStyle(p).display === "inline") p = p.parentElement;
@@ -299,7 +331,12 @@ function measure(viewport) {
       else bands.push({ top: r.top, bottom: r.bottom });
     }
     if (bands.length < 2) continue;
-    const text = nodes.map((n) => n.textContent).join("").trim().replace(/\s+/g, " ").slice(0, 40);
+    const text = nodes
+      .map((n) => n.textContent)
+      .join("")
+      .trim()
+      .replace(/\s+/g, " ")
+      .slice(0, 40);
     const inner = owner.closest(ONE_LINE) ?? zone;
     const where = inner.dataset.slot ?? inner.getAttribute("role") ?? inner.tagName.toLowerCase();
     add("text-wrap", `"${text}" in ${where} is on ${bands.length} lines, ${tenths(owner.getBoundingClientRect().width)}px wide`);
@@ -331,7 +368,10 @@ function measure(viewport) {
     for (let p = e.parentElement; p && p !== e.offsetParent; p = p.parentElement) {
       const s = getComputedStyle(p);
       if (!/(auto|scroll)/.test(s.overflowX + s.overflowY)) continue;
-      add("scroll-escape", `${desc(e)} sits in ${p.dataset.slot ?? p.tagName.toLowerCase()}'s scroll area but is placed by ${e.offsetParent.dataset.slot ?? e.offsetParent.tagName.toLowerCase()}, so it can stretch the page`);
+      add(
+        "scroll-escape",
+        `${desc(e)} sits in ${p.dataset.slot ?? p.tagName.toLowerCase()}'s scroll area but is placed by ${e.offsetParent.dataset.slot ?? e.offsetParent.tagName.toLowerCase()}, so it can stretch the page`,
+      );
       break;
     }
   }
@@ -412,7 +452,8 @@ function measure(viewport) {
   const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (/\p{L}-\p{L}/u.test(n.textContent) ? 1 : 2) });
   for (let n = words.nextNode(); n; n = words.nextNode()) {
     const owner = n.parentElement;
-    if (visible(owner) && getComputedStyle(owner).fontVariantNumeric.includes("tabular-nums")) add("tabular-prose", `"${n.textContent.trim().slice(0, 30)}" is prose drawn with tabular numbers, so its hyphen is wide`);
+    if (visible(owner) && getComputedStyle(owner).fontVariantNumeric.includes("tabular-nums"))
+      add("tabular-prose", `"${n.textContent.trim().slice(0, 30)}" is prose drawn with tabular numbers, so its hyphen is wide`);
   }
   return issues;
 }
@@ -634,11 +675,9 @@ async function walkMenu(page, { menu, select }, contrast) {
 async function settle(page) {
   await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
   await page
-    .waitForFunction(
-      () => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect?.getTiming().iterations === Infinity),
-      null,
-      { timeout: 3000 },
-    )
+    .waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect?.getTiming().iterations === Infinity), null, {
+      timeout: 3000,
+    })
     .catch(() => {});
   await page.waitForTimeout(150);
 }
@@ -649,27 +688,35 @@ const failed = [];
 const pages = await targets(browser);
 const found = [];
 const blocked = new Set();
-for (const [theme, width, height] of themes.flatMap((theme) => widths.flatMap((width) => [[theme, width, TALL], [theme, width, SHORT]]))) {
+for (const [theme, width, height] of themes.flatMap((theme) =>
+  widths.flatMap((width) => [
+    [theme, width, TALL],
+    [theme, width, SHORT],
+  ]),
+)) {
   const phone = width < MD;
   const shown = pages.filter((target) => height === TALL || target.menu);
   if (shown.length === 0) continue;
   const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
   await context.addInitScript((choice) => localStorage.setItem("theme", choice), theme);
-  await context.route((url) => url.pathname.startsWith("/api/"), async (route) => {
-    const req = route.request();
-    if (req.method() !== "GET") {
-      blocked.add(`${req.method()} ${new URL(req.url()).pathname}`);
-      return route.abort();
-    }
-    const path = new URL(req.url()).pathname;
-    const lengthen = LONG && /^\/api\/(entities|option-lists)\//.test(path);
-    if (path !== "/api/settings" && !lengthen) return route.continue();
-    const response = await route.fetch().catch(() => null);
-    if (!response) return route.abort();
-    if (lengthen) return route.fulfill({ response, json: lengthened(await response.json().catch(() => null)) });
-    const settings = response.ok ? await response.json().catch(() => null) : null;
-    return route.fulfill(settings ? { response, json: { ...settings, theme } } : { response });
-  });
+  await context.route(
+    (url) => url.pathname.startsWith("/api/"),
+    async (route) => {
+      const req = route.request();
+      if (req.method() !== "GET") {
+        blocked.add(`${req.method()} ${new URL(req.url()).pathname}`);
+        return route.abort();
+      }
+      const path = new URL(req.url()).pathname;
+      const lengthen = LONG && /^\/api\/(entities|option-lists)\//.test(path);
+      if (path !== "/api/settings" && !lengthen) return route.continue();
+      const response = await route.fetch().catch(() => null);
+      if (!response) return route.abort();
+      if (lengthen) return route.fulfill({ response, json: lengthened(await response.json().catch(() => null)) });
+      const settings = response.ok ? await response.json().catch(() => null) : null;
+      return route.fulfill(settings ? { response, json: { ...settings, theme } } : { response });
+    },
+  );
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
   for (const target of shown) {
@@ -701,7 +748,12 @@ for (const [theme, width, height] of themes.flatMap((theme) => widths.flatMap((w
             await page.locator("[role=dialog] [cmdk-item]").first().waitFor();
             await settle(page);
           }
-          if (target.hover && !phone) await page.locator(`[role=dialog] ${target.hover}`).first().hover().catch(() => {});
+          if (target.hover && !phone)
+            await page
+              .locator(`[role=dialog] ${target.hover}`)
+              .first()
+              .hover()
+              .catch(() => {});
         }
         const issues = target.menu ? await walkMenu(page, target, height === TALL) : [...(await page.evaluate(measure, width)), ...(await page.evaluate(measureContrast))];
         for (const issue of issues) found.push({ label, width: size, theme, ...issue });
@@ -722,6 +774,12 @@ console.log(`\n${found.length} issues on ${pages.length} pages x ${widths.length
 for (const theme of themes) {
   const counts = {};
   for (const i of found) if (i.theme === theme) counts[i.rule] = (counts[i.rule] ?? 0) + 1;
-  console.log(`  ${theme}: ${Object.entries(counts).map(([rule, n]) => `${rule} ${n}`).join(", ") || "none"}`);
+  console.log(
+    `  ${theme}: ${
+      Object.entries(counts)
+        .map(([rule, n]) => `${rule} ${n}`)
+        .join(", ") || "none"
+    }`,
+  );
 }
 process.exit(found.length || failed.length ? 1 : 0);

@@ -443,9 +443,7 @@ test("arrow keys move the active option and Enter picks it without submitting a 
 });
 
 function listAnswers(answer: () => Promise<Response>) {
-  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
-    url === "/api/option-lists/work-modes" && (init?.method ?? "GET") === "GET" ? answer() : api.fetch(url, init),
-  );
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (url === "/api/option-lists/work-modes" && (init?.method ?? "GET") === "GET" ? answer() : api.fetch(url, init)));
 }
 
 test("while its options load, the picker says so and offers no Create", async () => {

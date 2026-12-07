@@ -69,9 +69,7 @@ function fieldPatched(current: CustomFieldDefinition<ListChoice>, next: CustomFi
   if (next.kind !== current.kind) return changeLabel.isNow(next.label, customFieldKindLabels[next.kind]);
   if (next.label !== current.label) return changeLabel.renamed(current.label, next.label);
   const [was, now] = [current, next] as unknown as Record<string, unknown>[];
-  const setting = (Object.keys(customFieldSettingLabels) as (keyof typeof customFieldSettingLabels)[]).find(
-    (key) => JSON.stringify(was?.[key]) !== JSON.stringify(now?.[key]),
-  );
+  const setting = (Object.keys(customFieldSettingLabels) as (keyof typeof customFieldSettingLabels)[]).find((key) => JSON.stringify(was?.[key]) !== JSON.stringify(now?.[key]));
   if (!setting) return changeLabel.edited(copy.terms.field, next.label);
   return changeLabel.set({ text: customFieldSettingLabels[setting], user: false }, next.label, settingValue(now?.[setting], userListTitle));
 }
@@ -107,7 +105,13 @@ function optionsSaved(definition: OptionListDefinition, before: readonly Option[
     }
   }
   const kept = save.options.filter((draft) => draft.id !== undefined).map((draft) => draft.id);
-  if (kept.join() !== before.filter((option) => kept.includes(option.id)).map((option) => option.id).join()) {
+  if (
+    kept.join() !==
+    before
+      .filter((option) => kept.includes(option.id))
+      .map((option) => option.id)
+      .join()
+  ) {
     edits.push(changeLabel.changedWhole(listName(definition), "reordered"));
   }
   return edits.length === 1 && edits[0] ? edits[0] : changeLabel.changedWhole(listName(definition), "edited");

@@ -16,10 +16,7 @@ interface FieldStoreParts {
   optionLinks: readonly PgTable[];
 }
 
-export const multiPickLinks = (entities: readonly EntityRegistration[]): readonly PgTable[] => [
-  ...entities.flatMap((entity) => [...entity.optionLinks.values()]),
-  ...profileLinkTables,
-];
+export const multiPickLinks = (entities: readonly EntityRegistration[]): readonly PgTable[] => [...entities.flatMap((entity) => [...entity.optionLinks.values()]), ...profileLinkTables];
 
 export function createFieldStores({ tables, entities, links, optionLinks }: FieldStoreParts) {
   const references = createReferences(tables, [], [applicationStageHistory.applicationId], optionLinks);

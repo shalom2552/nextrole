@@ -147,12 +147,7 @@ interface ParsedFields {
   errors: Record<string, string>;
 }
 
-export function parseFields(
-  fields: readonly FieldDefinition[],
-  input: Record<string, unknown>,
-  mode: EntityWriteMode,
-  required: (field: FieldDefinition) => boolean,
-): ParsedFields {
+export function parseFields(fields: readonly FieldDefinition[], input: Record<string, unknown>, mode: EntityWriteMode, required: (field: FieldDefinition) => boolean): ParsedFields {
   const value: EntityValues = {};
   const errors: Record<string, string> = {};
   for (const field of fields) {

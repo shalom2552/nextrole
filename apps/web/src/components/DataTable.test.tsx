@@ -101,21 +101,27 @@ test("a row per record, a column per column, the primary cell links to the recor
   const rows = await screen.findAllByRole("row");
   expect(rows).toHaveLength(3);
   expect(screen.queryByRole("rowheader")).toBeNull();
-  expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
-    "Name",
-    "City",
-    "Role",
-    "Team",
-  ]);
-  expect(within(rows[2] as HTMLElement).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-    "Grace",
-    "New York",
-    "Admiral",
-    "Navy",
-  ]);
-  expect(within(rows[1] as HTMLElement).getByRole("link").getAttribute("href")).toBe("/people/p1");
+  expect(
+    within(rows[0] as HTMLElement)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent),
+  ).toEqual(["Name", "City", "Role", "Team"]);
+  expect(
+    within(rows[2] as HTMLElement)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent),
+  ).toEqual(["Grace", "New York", "Admiral", "Navy"]);
+  expect(
+    within(rows[1] as HTMLElement)
+      .getByRole("link")
+      .getAttribute("href"),
+  ).toBe("/people/p1");
   expect(within(rows[1] as HTMLElement).getByRole("link").textContent).toBe("Ada");
-  expect(within(rows[1] as HTMLElement).getByRole("link").getAttribute("title")).toBe("Ada");
+  expect(
+    within(rows[1] as HTMLElement)
+      .getByRole("link")
+      .getAttribute("title"),
+  ).toBe("Ada");
 });
 
 test("columns share the table's width in proportion to their minimums; it scrolls only below their sum", async () => {
@@ -223,7 +229,16 @@ test("a button inside a row keeps its own click", async () => {
   const onClick = vi.fn();
   const withButton: DataTableColumn<Person>[] = [
     ...columns.slice(0, 1),
-    { id: "star", header: "Star", minWidth: 100, cell: () => <button type="button" onClick={onClick}>Star</button> },
+    {
+      id: "star",
+      header: "Star",
+      minWidth: 100,
+      cell: () => (
+        <button type="button" onClick={onClick}>
+          Star
+        </button>
+      ),
+    },
   ];
   const router = renderTable({ columns: withButton });
 
@@ -366,10 +381,13 @@ test("below md each group is a band over its own list, named by the band with it
   renderTable({ groups: loaded(teams) });
 
   const lists = await screen.findAllByRole("list");
-  expect(lists.map((list) => within(list).getAllByRole("listitem").map((item) => item.querySelector("a")?.textContent))).toEqual([
-    ["Grace"],
-    ["Ada", "Grace"],
-  ]);
+  expect(
+    lists.map((list) =>
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.querySelector("a")?.textContent),
+    ),
+  ).toEqual([["Grace"], ["Ada", "Grace"]]);
   expect(screen.getByRole("list", { name: "Navy 1" })).toBe(lists[0]);
   expect(screen.getByRole("list", { name: "No team 2" })).toBe(lists[1]);
   expect(screen.queryByText("Army")).toBeNull();
@@ -450,7 +468,11 @@ test("the grouped field's column is left out of the table, the band names it", a
   renderTable({ groups: loaded(grouped), groupedBy: "team" });
 
   expect((await screen.findAllByRole("columnheader")).map((cell) => cell.textContent)).toEqual(["Name", "City", "Role"]);
-  expect(within(screen.getAllByRole("row")[2] as HTMLElement).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Ada", "London", "Engineer"]);
+  expect(
+    within(screen.getAllByRole("row")[2] as HTMLElement)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent),
+  ).toEqual(["Ada", "London", "Engineer"]);
 });
 
 test("the grouped field's value is left out of a stacked row", async () => {
@@ -598,7 +620,16 @@ function renderChanging(initial: Partial<Shown> = {}) {
   render(<RouterProvider router={router} />);
 }
 
-const rowTexts = () => screen.getAllByRole("row").flatMap((row) => (within(row).queryAllByRole("cell").length ? [within(row).getAllByRole("cell").map((cell) => cell.textContent)] : []));
+const rowTexts = () =>
+  screen.getAllByRole("row").flatMap((row) =>
+    within(row).queryAllByRole("cell").length
+      ? [
+          within(row)
+            .getAllByRole("cell")
+            .map((cell) => cell.textContent),
+        ]
+      : [],
+  );
 
 test.each([
   ["a wide screen", desktopWidth],

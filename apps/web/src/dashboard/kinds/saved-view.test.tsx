@@ -265,7 +265,13 @@ test("a view search that matches nothing still offers a way to save a view in ev
   fireEvent.change(within(picker).getByLabelText(words.search), { target: { value: "zzz" } });
 
   const saves = entityTypes.filter((type) => type.capabilities.savedViews).map((type) => words.saveOne(type.labels.title.many));
-  await waitFor(() => expect(within(picker).getAllByRole("option").map((row) => row.textContent)).toEqual(saves));
+  await waitFor(() =>
+    expect(
+      within(picker)
+        .getAllByRole("option")
+        .map((row) => row.textContent),
+    ).toEqual(saves),
+  );
 });
 
 const [recruiterKind, friendKind, mentorKind] = [testId(40), testId(41), testId(42)];
@@ -285,8 +291,14 @@ const columnsOf = (widget: HTMLElement) =>
   within(widget)
     .getAllByRole("list")
     .map((list) => [
-      list.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.textContent).join(" "),
-      within(list).queryAllByRole("link").map((link) => link.textContent),
+      list
+        .getAttribute("aria-labelledby")
+        ?.split(" ")
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(" "),
+      within(list)
+        .queryAllByRole("link")
+        .map((link) => link.textContent),
     ]);
 
 test("a board view draws as a small board: its columns in order with the server's counts, hidden ones left out and counted, cards that open their records, and how many more each column holds", async () => {
@@ -343,12 +355,18 @@ test("a board's cards are compact: the title and the first of the view's card fi
 
   const widget = await region(carded.name);
   await within(widget).findByText("555 0101");
-  const cards = within(widget).getAllByRole("link").filter((link) => link.dataset.slot === "kanban-card");
+  const cards = within(widget)
+    .getAllByRole("link")
+    .filter((link) => link.dataset.slot === "kanban-card");
   expect(cards.map((card) => [...card.children].map((line) => line.textContent))).toEqual([
     ["Ada Park", "555 0101"],
     ["Ben Ito", "ben@example.com"],
   ]);
-  expect(within(widget).getByRole("link", { name: words.columnMore(2) }).getAttribute("href")).toBe(`${listPath(contactType)}?view=${carded.id}`);
+  expect(
+    within(widget)
+      .getByRole("link", { name: words.columnMore(2) })
+      .getAttribute("href"),
+  ).toBe(`${listPath(contactType)}?view=${carded.id}`);
 
   fireEvent.click(screen.getByRole("button", { name: kinds.settings(carded.name) }));
   expect(await screen.findByRole("option", { name: words.shownCards(10) })).toBeDefined();

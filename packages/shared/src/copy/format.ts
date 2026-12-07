@@ -67,8 +67,7 @@ export function formatHour(hour: number): string {
 
 const firstSunday = Date.UTC(2023, 0, 1);
 
-export const formatWeekdayOf = (weekday: number, width: "long" | "short" | "narrow") =>
-  formatLocal(new Date(firstSunday + weekday * dayMs), { weekday: width, timeZone: "UTC" });
+export const formatWeekdayOf = (weekday: number, width: "long" | "short" | "narrow") => formatLocal(new Date(firstSunday + weekday * dayMs), { weekday: width, timeZone: "UTC" });
 
 export const formatDayDate = (at: string) => formatLocal(new Date(at), { weekday: "short", month: "short", day: "numeric" });
 

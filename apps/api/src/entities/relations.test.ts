@@ -28,8 +28,7 @@ beforeEach(async () => {
   });
 });
 
-const inject = (method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: object) =>
-  testApp.app.inject({ method, url, payload });
+const inject = (method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
 
 async function addField(entityType: string, field: object): Promise<string> {
   const response = await inject("POST", "/api/custom-fields", { entityType, kind: "relation", ...field });
@@ -215,7 +214,10 @@ test("a value naming a record that is gone reads as empty", async () => {
   const gone = "0190a1b2-0000-7000-8000-000000000001";
   const acme = await create("organizations", { name: "Acme", [referrer]: ada.id, [people]: [ada.id] });
   await withoutJournal(testApp.database.db, (tx) =>
-    tx.update(organizations).set({ custom: { [referrer]: gone, [people]: [gone, ada.id] } }).where(eq(organizations.id, acme.id)),
+    tx
+      .update(organizations)
+      .set({ custom: { [referrer]: gone, [people]: [gone, ada.id] } })
+      .where(eq(organizations.id, acme.id)),
   );
   const read = await get("organizations", acme.id);
   expect(read.values).toMatchObject({ [referrer]: null, [people]: [ada.id] });
@@ -255,9 +257,7 @@ test("an undo holds the records its relation values name, so a delete waits and 
         settled = true;
       });
       while (!settled) {
-        const result = await testApp.database.db.execute(
-          sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-        );
+        const result = await testApp.database.db.execute(sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`);
         if ((result.rows[0] as { waiting: number }).waiting > 1) break;
         await new Promise((resolve) => setTimeout(resolve, 10));
       }

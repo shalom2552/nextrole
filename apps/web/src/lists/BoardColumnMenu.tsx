@@ -76,14 +76,7 @@ const shownKeys = (columns: readonly Column[] | undefined) => (columns ?? []).fi
 const allKeys = (columns: readonly Column[] | undefined) => (columns ?? []).map((column) => groupKeyOf(column.key));
 
 function ColumnMenu({ column, actions }: { column: Column; actions: readonly MenuEntry[] }) {
-  return (
-    <MoreMenu
-      actions={actions}
-      label={copy.lists.board.columnActions(column.label)}
-      look="ghost"
-      trigger={{ "data-column-menu": groupKeyOf(column.key), "data-edge": "end" }}
-    />
-  );
+  return <MoreMenu actions={actions} label={copy.lists.board.columnActions(column.label)} look="ghost" trigger={{ "data-column-menu": groupKeyOf(column.key), "data-edge": "end" }} />;
 }
 
 export function MenuKanban({ list, ...props }: MenuKanbanProps) {

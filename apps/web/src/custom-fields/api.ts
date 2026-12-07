@@ -81,8 +81,7 @@ const keepsValues = (patch: CustomFieldPatch) => Object.keys(patch).every((key) 
 
 export function useCreateCustomField(type: EntityType) {
   return useUndoableMutation({
-    mutationFn: (draft: CustomFieldDraft<ListChoice>) =>
-      apiRequest<Written<CustomFieldDefinition>>("/api/custom-fields", { method: "POST", body: { entityType: type.slug, ...draft } }),
+    mutationFn: (draft: CustomFieldDraft<ListChoice>) => apiRequest<Written<CustomFieldDefinition>>("/api/custom-fields", { method: "POST", body: { entityType: type.slug, ...draft } }),
     cache: (queryClient, field) => putRow(queryClient, typeKey(type), field),
     refetch: typeWrites(type),
   });
@@ -105,8 +104,7 @@ export function usePatchCustomField(type: EntityType) {
 
 export function useReorderCustomFields(type: EntityType) {
   return useUndoableMutation({
-    mutationFn: (ids: string[]) =>
-      apiRequest<Written<CustomFieldDefinition[]>>("/api/custom-fields/order", { method: "PUT", body: { entityType: type.slug, ids } }),
+    mutationFn: (ids: string[]) => apiRequest<Written<CustomFieldDefinition[]>>("/api/custom-fields/order", { method: "PUT", body: { entityType: type.slug, ids } }),
     cache: (queryClient, fields) => queryClient.setQueryData(typeKey(type), fields),
     refetch: fieldWrites(type),
   });

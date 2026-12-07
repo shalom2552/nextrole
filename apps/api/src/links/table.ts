@@ -12,10 +12,7 @@ export function linkTable<const Side extends string>(link: LinkDefinition<string
   const name = linkTableName(link);
   const [first, second] = linkSideNames(link);
   const sides = Object.fromEntries(
-    linkSideNames(link).map((side) => [
-      linkIdKey(side),
-      sideColumn(`${snakeCase(side)}_id`, () => apiEntityParts[link.sides[side].slug as EntitySlug].table.id),
-    ]),
+    linkSideNames(link).map((side) => [linkIdKey(side), sideColumn(`${snakeCase(side)}_id`, () => apiEntityParts[link.sides[side].slug as EntitySlug].table.id)]),
   ) as Record<`${Side}Id`, ReturnType<typeof sideColumn>>;
   return pgTable(name, { ...baseColumns(), ...sides, roleId: uuid("role_id").references(() => builtInOptions(apiOptionListParts, link.roleList.slug).id) }, (table) => {
     const columns = table as unknown as Record<string, PgColumn>;

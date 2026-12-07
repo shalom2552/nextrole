@@ -57,7 +57,15 @@ function RelationMenu({ types, label, exclude = [], current, touch, onPick, onCr
   const more = found.current && found.hasNextPage;
   const none = onClear !== undefined && search === "";
   const currentHit = hits.find((hit) => hit.record.id === current);
-  const { highlighted, setActive } = usePickerHighlight({ ids: hits.map(hitValue), waiting: !found.current, current: currentHit && hitValue(currentHit), none, more, canCreate, failure: failure !== null });
+  const { highlighted, setActive } = usePickerHighlight({
+    ids: hits.map(hitValue),
+    waiting: !found.current,
+    current: currentHit && hitValue(currentHit),
+    none,
+    more,
+    canCreate,
+    failure: failure !== null,
+  });
 
   function pick(hit: RecordHit) {
     onPick(hit);

@@ -26,8 +26,7 @@ beforeEach(async () => {
   });
 });
 
-const inject = (method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: object) =>
-  testApp.app.inject({ method, url, payload });
+const inject = (method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
 
 async function create(entityType: string, label: string, extra: object = {}) {
   const response = await inject("POST", "/api/custom-fields", { entityType, label, kind: "text", ...extra });
@@ -50,11 +49,7 @@ async function patchAsPreviewed(id: string, patch: object) {
 
 function whileKindChanges(fieldId: string, settings: { kind: string } & Record<string, unknown>, racing: () => Promise<unknown>) {
   const { kind, ...rest } = settings;
-  return whileHeld(
-    testApp.database.db,
-    (tx) => tx.update(customFieldDefinitions).set({ kind, settings: rest }).where(eq(customFieldDefinitions.id, fieldId)),
-    racing,
-  );
+  return whileHeld(testApp.database.db, (tx) => tx.update(customFieldDefinitions).set({ kind, settings: rest }).where(eq(customFieldDefinitions.id, fieldId)), racing);
 }
 
 const textOf = (query: unknown) => (typeof query === "string" ? query : isRecord(query) && typeof query.text === "string" ? query.text : "");
@@ -257,8 +252,7 @@ test("a narrower number range drops values outside it", async () => {
 });
 
 test("text becomes a list by option name, and Several off keeps the first option", async () => {
-  const addOption = async (name: string) =>
-    (await inject("POST", "/api/option-lists/locations", { name })).json().data as { id: string };
+  const addOption = async (name: string) => (await inject("POST", "/api/option-lists/locations", { name })).json().data as { id: string };
   const remote = await addOption("Remote");
   const hybrid = await addOption("Hybrid");
   const mode = await create("organizations", "Mode");
@@ -356,9 +350,9 @@ test("a PATCH that changes nothing writes no change", async () => {
 
 test("a PATCH that overlaps a kind change applies on top of it instead of undoing it", async () => {
   const size = await create("organizations", "Headcount");
-  const response = (await whileKindChanges(size.id, { kind: "number", min: null, max: null }, () =>
-    inject("PATCH", `/api/custom-fields/${size.id}`, { label: "Headcount" }),
-  )) as Awaited<ReturnType<typeof inject>>;
+  const response = (await whileKindChanges(size.id, { kind: "number", min: null, max: null }, () => inject("PATCH", `/api/custom-fields/${size.id}`, { label: "Headcount" }))) as Awaited<
+    ReturnType<typeof inject>
+  >;
   expect(response.statusCode).toBe(200);
   expect(response.json().data).toMatchObject({ label: "Headcount", kind: "number" });
 });
@@ -366,9 +360,9 @@ test("a PATCH that overlaps a kind change applies on top of it instead of undoin
 test("a record write still holding the old kind's value when the kind changes is refused", async () => {
   const size = await create("organizations", "Headcount");
   const a = await addOrganization("A", {});
-  const response = (await whileKindChanges(size.id, { kind: "number", min: null, max: null }, () =>
-    inject("PATCH", `/api/entities/organizations/${a.id}`, { [size.id]: "lots" }),
-  )) as Awaited<ReturnType<typeof inject>>;
+  const response = (await whileKindChanges(size.id, { kind: "number", min: null, max: null }, () => inject("PATCH", `/api/entities/organizations/${a.id}`, { [size.id]: "lots" }))) as Awaited<
+    ReturnType<typeof inject>
+  >;
   expect(response.statusCode).toBe(409);
   expect((await customOf(a.id)).custom).toEqual({});
 });
@@ -389,9 +383,7 @@ test("date and time to date and back read the day and hour in the user's zone", 
 test("the database keeps field names unique per type ignoring case", async () => {
   await create("organizations", "Headcount");
   await create("contacts", "headcount");
-  const duplicate = withoutJournal(testApp.database.db, (tx) =>
-    tx.insert(customFieldDefinitions).values({ entityType: "organizations", label: "HEADCOUNT", position: 1, kind: "text" }),
-  );
+  const duplicate = withoutJournal(testApp.database.db, (tx) => tx.insert(customFieldDefinitions).values({ entityType: "organizations", label: "HEADCOUNT", position: 1, kind: "text" }));
   expect(pgErrorCode(await duplicate.catch((error: unknown) => error))).toBe(pgErrors.uniqueViolation);
 });
 
@@ -523,7 +515,10 @@ test("listing fields of an unknown record type is a bad request, like creating o
 });
 
 test("the database refuses a field naming a record type or kind the registry lacks", async () => {
-  for (const row of [{ entityType: "moods", kind: "text" }, { entityType: "organizations", kind: "mood" }]) {
+  for (const row of [
+    { entityType: "moods", kind: "text" },
+    { entityType: "organizations", kind: "mood" },
+  ]) {
     const insert = withoutJournal(testApp.database.db, (tx) => tx.insert(customFieldDefinitions).values({ ...row, label: "Odd", position: 0 }));
     await expect(insert).rejects.toMatchObject({ cause: { code: "23514" } });
   }
@@ -543,9 +538,7 @@ test("the app refuses a new field named Notes on Contacts or Organizations and a
   expect(list.json().message).toBe(listTitleTaken);
 
   const [field] = (
-    await withoutJournal(testApp.database.db, (tx) =>
-      tx.execute(sql`INSERT INTO custom_field_definitions (entity_type, label, position, kind) VALUES ('contacts', ${notes}, 99, 'text') RETURNING id`),
-    )
+    await withoutJournal(testApp.database.db, (tx) => tx.execute(sql`INSERT INTO custom_field_definitions (entity_type, label, position, kind) VALUES ('contacts', ${notes}, 99, 'text') RETURNING id`))
   ).rows;
   const [own] = (await withoutJournal(testApp.database.db, (tx) => tx.execute(sql`INSERT INTO user_lists (title) VALUES (${colors}) RETURNING id`))).rows;
   expect((await inject("PATCH", `/api/custom-fields/${field?.id}`, { showInTable: true })).statusCode).toBe(200);

@@ -1,14 +1,4 @@
-import {
-  type CustomFieldDefinition,
-  defaultListState,
-  type ListContext,
-  type ListField,
-  type ListFilter,
-  type ListState,
-  listFieldsOf,
-  organizationType,
-  resolveEntityType,
-} from "@nextrole/shared";
+import { type CustomFieldDefinition, defaultListState, type ListContext, type ListField, type ListFilter, type ListState, listFieldsOf, organizationType, resolveEntityType } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
@@ -23,7 +13,18 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 const stages = uuid(900);
 const base = { entityType: "organizations", position: 0, showInTable: true, showOnCards: false, showOnCalendar: false } as const;
 
-export const ids = { headcount: uuid(1), founded: uuid(2), stage: uuid(3), remote: uuid(4), referrer: uuid(10), stageList: stages, seed: uuid(901), seriesA: uuid(902), dana: uuid(801), eli: uuid(802) };
+export const ids = {
+  headcount: uuid(1),
+  founded: uuid(2),
+  stage: uuid(3),
+  remote: uuid(4),
+  referrer: uuid(10),
+  stageList: stages,
+  seed: uuid(901),
+  seriesA: uuid(902),
+  dana: uuid(801),
+  eli: uuid(802),
+};
 
 const custom: CustomFieldDefinition[] = [
   { ...base, id: ids.headcount, label: "Headcount", kind: "number", min: null, max: null },
@@ -35,10 +36,7 @@ const custom: CustomFieldDefinition[] = [
 export const fields = listFieldsOf(resolveEntityType(organizationType, custom));
 
 export const manyFields = listFieldsOf(
-  resolveEntityType(organizationType, [
-    ...custom,
-    ...[5, 6, 7, 8].map((n): CustomFieldDefinition => ({ ...base, id: uuid(n), label: `Flag ${n}`, kind: "checkbox" })),
-  ]),
+  resolveEntityType(organizationType, [...custom, ...[5, 6, 7, 8].map((n): CustomFieldDefinition => ({ ...base, id: uuid(n), label: `Flag ${n}`, kind: "checkbox" }))]),
 );
 
 export const context: ListContext = {
@@ -63,8 +61,7 @@ interface HarnessProps {
 function Harness({ view, initial, listFields, listContext, onState }: HarnessProps) {
   const [state, setState] = useState(initial);
   onState(state);
-  const onChange = (change: ListChange) =>
-    setState((current) => ({ ...current, ...(typeof change === "function" ? change(current) : change) }));
+  const onChange = (change: ListChange) => setState((current) => ({ ...current, ...(typeof change === "function" ? change(current) : change) }));
   return view({ fields: listFields, state, onChange, context: listContext });
 }
 
@@ -87,9 +84,7 @@ export function renderControls(view: HarnessProps["view"], filters: ListFilter[]
   return { filters: () => state().filters };
 }
 
-export const relationFields = listFieldsOf(
-  resolveEntityType(organizationType, [{ ...base, id: ids.referrer, label: "Referrer", kind: "relation", target: "contacts", several: false }]),
-);
+export const relationFields = listFieldsOf(resolveEntityType(organizationType, [{ ...base, id: ids.referrer, label: "Referrer", kind: "relation", target: "contacts", several: false }]));
 
 export const relationContext: ListContext = {
   ...context,
@@ -115,15 +110,7 @@ interface DisplayOptions {
   board?: (state: ListState) => BoardDisplay;
 }
 
-export function renderDisplay({
-  width = window.innerWidth,
-  initial = {},
-  listFields = builtInFields,
-  disabled = false,
-  fixed = false,
-  switchable = false,
-  board,
-}: DisplayOptions = {}) {
+export function renderDisplay({ width = window.innerWidth, initial = {}, listFields = builtInFields, disabled = false, fixed = false, switchable = false, board }: DisplayOptions = {}) {
   window.innerWidth = width;
   const view = (controls: ListControls) => (
     <>

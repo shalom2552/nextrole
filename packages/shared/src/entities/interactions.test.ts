@@ -71,8 +71,7 @@ describe("an Interaction's name", () => {
   const halcyon: RelatedRecord = { id: id(4), title: "Halcyon", oneLine: "Halcyon · Engineer", archived: false };
   const acme: RelatedRecord = { id: id(5), title: "Acme", oneLine: "Acme", archived: false };
   const related = Object.fromEntries([lena, amit, noa, halcyon, acme].map((record) => [record.id, record]));
-  const name = (values: EntityValues) =>
-    entityTitle(interactionType, { values: { kind: "message", direction: "outgoing", contacts: [], applications: [], organizations: [], ...values }, related });
+  const name = (values: EntityValues) => entityTitle(interactionType, { values: { kind: "message", direction: "outgoing", contacts: [], applications: [], organizations: [], ...values }, related });
 
   test("names its Contacts, in a different way for each direction of a message", () => {
     const outgoing = name({ contacts: [lena.id] });

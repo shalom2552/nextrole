@@ -90,9 +90,7 @@ export function SearchField({ value, onChange, onSettle, ref }: SearchFieldProps
         {text !== "" ? (
           <IconButton label={copy.lists.search.clear} tooltip={copy.common.clear} icon={XIcon} onMouseDown={(event) => event.preventDefault()} onClick={clear} />
         ) : (
-          !touch && (
-            <Kbd aria-hidden chord={ownChords.searchList} />
-          )
+          !touch && <Kbd aria-hidden chord={ownChords.searchList} />
         )}
       </div>
     </search>

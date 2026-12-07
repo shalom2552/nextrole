@@ -48,20 +48,18 @@ export async function holdPickedOptions(tx: JournalTx, lists: ListsContext["list
 }
 
 export async function writeLinkRows(tx: JournalTx, { link, other, otherKey }: LinkSide, recordIds: readonly string[], next: readonly string[]): Promise<string[]> {
-  const current = (await inBatches(recordIds, 1, (batch) =>
-    tx.select({ id: link.id, recordId: link.recordId, otherId: other }).from(link).where(inArray(link.recordId, batch)),
-  )) as { id: string; recordId: string; otherId: string }[];
+  const current = (await inBatches(recordIds, 1, (batch) => tx.select({ id: link.id, recordId: link.recordId, otherId: other }).from(link).where(inArray(link.recordId, batch)))) as {
+    id: string;
+    recordId: string;
+    otherId: string;
+  }[];
   const removed = current.filter((row) => !next.includes(row.otherId));
   const added = recordIds.flatMap((recordId) =>
     next.filter((otherId) => !current.some((row) => row.recordId === recordId && row.otherId === otherId)).map((otherId) => ({ recordId, [otherKey]: otherId })),
   );
-  await inBatches(
-    removed.map((row) => row.id).toSorted(compareKeys),
-    1,
-    async (batch) => {
-      await tx.delete(link).where(inIdOrder(link, inArray(link.id, batch), "update"));
-    },
-  );
+  await inBatches(removed.map((row) => row.id).toSorted(compareKeys), 1, async (batch) => {
+    await tx.delete(link).where(inIdOrder(link, inArray(link.id, batch), "update"));
+  });
   await inBatches(added, rowParameters(link), async (batch) => {
     await tx.insert(link).values(batch as never);
   });

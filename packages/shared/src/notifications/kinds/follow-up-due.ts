@@ -22,7 +22,15 @@ export const followUpDueKind = defineNotificationKind({
   derive: ({ waiting }, { zone }) => ({
     drafts: waiting.subjects.flatMap(({ type, id, state, cause, name, followUp }) =>
       state === "followUpDue"
-        ? [{ key: `followUpDue:${type}:${id}`, cause: cause.at, at: followUp ? dueAt(followUp, zone) : cause.at, record: { type, id }, facts: { name, note: followUp?.note ?? null, timed: followUp?.timed ?? false } }]
+        ? [
+            {
+              key: `followUpDue:${type}:${id}`,
+              cause: cause.at,
+              at: followUp ? dueAt(followUp, zone) : cause.at,
+              record: { type, id },
+              facts: { name, note: followUp?.note ?? null, timed: followUp?.timed ?? false },
+            },
+          ]
         : [],
     ),
     next: waiting.next,

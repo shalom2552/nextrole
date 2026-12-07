@@ -46,25 +46,28 @@ export function WidgetChoiceList({ name, option, value, touch, onPick, onLeave }
           query.data === undefined && <PickerLoading label={copy.common.loading} />
         )}
         {query.data && <PickerEmpty />}
-        {shown.map(({ group, choices, leave }) => (none ? group.empty !== undefined : choices.length > 0 || leave) && (
-          <CommandGroup key={group.key} forceMount={none} heading={group.heading} className={pickerGroup}>
-            {choices.map((choice) => {
-              const { icon: ChoiceIcon } = choice;
-              return (
-                <PickerChoiceItem
-                  key={itemValue(group, choice.value)}
-                  value={itemValue(group, choice.value)}
-                  checked={choice.value === value}
-                  lead={iconSlot ? ChoiceIcon ? <ChoiceIcon className="size-icon opacity-menu-icon" /> : null : undefined}
-                  name={choice.label}
-                  touch={touch}
-                  onSelect={() => onPick(choice.value)}
-                />
-              );
-            })}
-            {(none || leave) && <LeaveItem group={group} touch={touch} onLeave={onLeave} />}
-          </CommandGroup>
-        ))}
+        {shown.map(
+          ({ group, choices, leave }) =>
+            (none ? group.empty !== undefined : choices.length > 0 || leave) && (
+              <CommandGroup key={group.key} forceMount={none} heading={group.heading} className={pickerGroup}>
+                {choices.map((choice) => {
+                  const { icon: ChoiceIcon } = choice;
+                  return (
+                    <PickerChoiceItem
+                      key={itemValue(group, choice.value)}
+                      value={itemValue(group, choice.value)}
+                      checked={choice.value === value}
+                      lead={iconSlot ? ChoiceIcon ? <ChoiceIcon className="size-icon opacity-menu-icon" /> : null : undefined}
+                      name={choice.label}
+                      touch={touch}
+                      onSelect={() => onPick(choice.value)}
+                    />
+                  );
+                })}
+                {(none || leave) && <LeaveItem group={group} touch={touch} onLeave={onLeave} />}
+              </CommandGroup>
+            ),
+        )}
       </PickerList>
     </PickerCommand>
   );

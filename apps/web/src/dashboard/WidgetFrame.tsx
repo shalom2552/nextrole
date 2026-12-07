@@ -45,12 +45,14 @@ export function WidgetFrame({ shown, editControls }: WidgetFrameProps) {
   const pick = useWindowPick(body, save, widget.options);
   const gear = configurable && <WidgetOptionsMenu shown={shown} parts={parts} pick={pick} open={menu} onOpenChange={setMenu} />;
   const editing = editControls !== undefined;
-  const actions = editing ? editControls : (Action || gear) && (
-    <>
-      {Action && <Action {...parts} />}
-      {gear}
-    </>
-  );
+  const actions = editing
+    ? editControls
+    : (Action || gear) && (
+        <>
+          {Action && <Action {...parts} />}
+          {gear}
+        </>
+      );
   const pickers = Object.entries(all).flatMap(([key, option]) => (isWindowOption(option) ? [[key, option] as const] : []));
 
   return (

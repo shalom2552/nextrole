@@ -31,13 +31,7 @@ export function parseString(label: string, input: unknown, max: number): ParseRe
   return ok(value);
 }
 
-function parseChecked(
-  field: FieldDefinition,
-  input: unknown,
-  max: number,
-  check: (value: string) => string | null,
-  message: (label: string) => string,
-): ParseResult<string | null> {
+function parseChecked(field: FieldDefinition, input: unknown, max: number, check: (value: string) => string | null, message: (label: string) => string): ParseResult<string | null> {
   const parsed = parseString(field.label, input, max);
   if (!parsed.ok || parsed.value === null) return parsed;
   const value = check(parsed.value);
@@ -101,7 +95,13 @@ function parseReminder(label: string, input: unknown): ParseResult<Reminder | nu
   const when = parseWhen(label, input);
   if (!when.ok) return when;
   const repeat = input.repeat ?? "never";
-  if (!isRepeat(repeat)) return fail(copy.fields.value.fixedChoice(words.repeatLabel(label), repeats.values.map((entry) => entry.label)));
+  if (!isRepeat(repeat))
+    return fail(
+      copy.fields.value.fixedChoice(
+        words.repeatLabel(label),
+        repeats.values.map((entry) => entry.label),
+      ),
+    );
   const days = parseDays(words.daysLabel(label), input.days);
   if (!days.ok) return days;
   const anchor = input.anchor ?? null;
@@ -142,25 +142,14 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     return below ? fail(copy.fields.value.atLeast(field.label, min)) : fail(copy.fields.value.atMost(field.label, max));
   },
   date: (field, input) =>
-    field.time
-      ? parseChecked(field, input, fieldTextLimits.text, instant, copy.fields.value.dateTime)
-      : parseChecked(field, input, fieldTextLimits.text, calendarDate, copy.fields.value.date),
+    field.time ? parseChecked(field, input, fieldTextLimits.text, instant, copy.fields.value.dateTime) : parseChecked(field, input, fieldTextLimits.text, calendarDate, copy.fields.value.date),
   checkbox: (field, input) => {
     if (input === undefined || input === null) return ok(false);
     return typeof input === "boolean" ? ok(input) : fail(copy.fields.value.checked(field.label));
   },
-  url: (field, input) =>
-    parseChecked(field, input, fieldTextLimits.url, webAddress, copy.fields.value.url),
-  email: (field, input) =>
-    parseChecked(field, input, fieldTextLimits.email, (value) => (emailPattern.test(value) ? value : null), copy.fields.value.email),
-  phone: (field, input) =>
-    parseChecked(
-      field,
-      input,
-      fieldTextLimits.phone,
-      (value) => (phonePattern.test(value) && /\d.*\d.*\d/.test(value) ? value : null),
-      copy.fields.value.phone,
-    ),
+  url: (field, input) => parseChecked(field, input, fieldTextLimits.url, webAddress, copy.fields.value.url),
+  email: (field, input) => parseChecked(field, input, fieldTextLimits.email, (value) => (emailPattern.test(value) ? value : null), copy.fields.value.email),
+  phone: (field, input) => parseChecked(field, input, fieldTextLimits.phone, (value) => (phonePattern.test(value) && /\d.*\d.*\d/.test(value) ? value : null), copy.fields.value.phone),
   singleOption: (field, input) => {
     if (isBlank(input)) return ok(null);
     return isUuid(input) ? ok(input) : fail(copy.fields.value.oneOption(field.label));
@@ -189,7 +178,14 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
     if (isBlank(input)) return ok(null);
     const list = fixedListOf(field.fixedList);
     const known = fixedValueOf(list, input);
-    return known ? ok(known.value) : fail(copy.fields.value.fixedChoice(field.label, list.values.map((entry) => entry.label)));
+    return known
+      ? ok(known.value)
+      : fail(
+          copy.fields.value.fixedChoice(
+            field.label,
+            list.values.map((entry) => entry.label),
+          ),
+        );
   },
 };
 

@@ -1,16 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { copy } from "../copy/index.js";
-import {
-  type Dashboard,
-  dashboardWidgetLimit,
-  defaultDashboard,
-  parseDashboard,
-  parseOptionsEdit,
-  readDashboard,
-  sameDashboard,
-  setWidgetOptions,
-  type Widget,
-} from "./model.js";
+import { type Dashboard, dashboardWidgetLimit, defaultDashboard, parseDashboard, parseOptionsEdit, readDashboard, sameDashboard, setWidgetOptions, type Widget } from "./model.js";
 
 const id = (n: number) => `0190a1b2-0000-7000-8000-${String(n).padStart(12, "0")}`;
 const widget = (n: number, more: Partial<Widget> = {}): Widget => ({ id: id(n), kind: "quiet", options: {}, width: 1, home: "main", stack: 0, ...more });

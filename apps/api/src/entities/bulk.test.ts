@@ -52,8 +52,7 @@ async function create(slug: string, values: object): Promise<EntityRecord> {
 const organization = (name: string, values: object = {}) => create("organizations", { name, ...values });
 const get = async (slug: string, id: string) => request("GET", `/api/entities/${slug}/${id}`);
 const undoLatest = () => request("POST", "/api/changes/undo-latest", {});
-const historyOf = async (id: string) =>
-  ((await request("GET", `/api/entities/applications/${id}/stage-history`)).json() as StageHistoryEntry[]).map((entry) => entry.stageId);
+const historyOf = async (id: string) => ((await request("GET", `/api/entities/applications/${id}/stage-history`)).json() as StageHistoryEntry[]).map((entry) => entry.stageId);
 
 async function relationField(entityType: string, target: string, label: string) {
   const response = await request("POST", "/api/custom-fields", { entityType, label, kind: "relation", target, several: false });

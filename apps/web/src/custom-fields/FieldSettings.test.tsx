@@ -9,7 +9,10 @@ import { FieldSettings } from "./FieldSettings";
 import { testCustomField } from "./fake-api";
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json([])),
+  );
 });
 
 afterEach(() => {
@@ -61,7 +64,10 @@ test("a number field's Min saves alone, empty means none, and its box reads its 
 });
 
 test("a Min the save refuses shows its message at the field", async () => {
-  const onSetting = await show(number({ max: 5 }), vi.fn(async () => "Refused."));
+  const onSetting = await show(
+    number({ max: 5 }),
+    vi.fn(async () => "Refused."),
+  );
 
   const min = screen.getByLabelText(copy.fields.settings.min);
   fireEvent.change(min, { target: { value: "9" } });

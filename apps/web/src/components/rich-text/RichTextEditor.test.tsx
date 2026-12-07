@@ -242,7 +242,11 @@ test("@ alone lists records by title", async () => {
 
   await typeInNotes("@");
   await screen.findByRole("option", { name: /Acme/ });
-  expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual([`Acme${organizationType.labels.title.one}`, `Ada${contactType.labels.title.one}`, `Globex${organizationType.labels.title.one}`]);
+  expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual([
+    `Acme${organizationType.labels.title.one}`,
+    `Ada${contactType.labels.title.one}`,
+    `Globex${organizationType.labels.title.one}`,
+  ]);
 });
 
 test.each(["Tab", "Enter"])("Down moves the highlight and %s picks the second row", async (key) => {
@@ -310,7 +314,13 @@ test("the text area is marked invalid, and points at its error, as soon as the f
 
 test("each paragraph and list item takes its direction from its own text, and the saved doc holds no direction", () => {
   const item = (said: string) => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: said }] }] });
-  const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "שורה" }] }, { type: "bulletList", content: [item("- פריט"), item("item")] }] };
+  const doc = {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "שורה" }] },
+      { type: "bulletList", content: [item("- פריט"), item("item")] },
+    ],
+  };
   const { textbox, onChange } = renderEditor(doc);
 
   expect([...textbox.querySelectorAll("p")].map((line) => line.getAttribute("dir"))).toEqual(["auto", null, null]);

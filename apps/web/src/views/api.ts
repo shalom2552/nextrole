@@ -73,8 +73,7 @@ export function useViewCut(id: string | null, show: number) {
 
 export function useCreateView(type: EntityType) {
   return useUndoableMutation({
-    mutationFn: (draft: Omit<SavedViewDraft, "entityType">) =>
-      apiRequest<Written<SavedView>>("/api/views", { method: "POST", body: { entityType: type.slug, ...draft } }),
+    mutationFn: (draft: Omit<SavedViewDraft, "entityType">) => apiRequest<Written<SavedView>>("/api/views", { method: "POST", body: { entityType: type.slug, ...draft } }),
     toastLabel: () => null,
     cache: (queryClient, view) => putRow(queryClient, typeKey(type), view),
     refetch: [typeKey(type)],

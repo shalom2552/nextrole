@@ -24,6 +24,6 @@ type NotificationToggleKey = Kind["setting"]["key"];
 
 export const notificationToggleKeys = notificationKinds.map((kind) => kind.setting.key) as [NotificationToggleKey, ...NotificationToggleKey[]];
 
-export const notificationToggles = Object.fromEntries(
-  notificationKinds.map(({ setting: { key, ...toggle } }) => [key, { kind: "boolean", ...toggle }]),
-) as { [K in NotificationToggleKey]: BooleanSetting };
+export const notificationToggles = Object.fromEntries(notificationKinds.map(({ setting: { key, ...toggle } }) => [key, { kind: "boolean", ...toggle }])) as {
+  [K in NotificationToggleKey]: BooleanSetting;
+};

@@ -1,9 +1,6 @@
 import type { InputHTMLAttributes } from "react";
 
-type NativeInputProps = Pick<
-  InputHTMLAttributes<HTMLInputElement>,
-  "type" | "inputMode" | "autoComplete" | "autoCapitalize" | "autoCorrect" | "spellCheck" | "enterKeyHint"
->;
+type NativeInputProps = Pick<InputHTMLAttributes<HTMLInputElement>, "type" | "inputMode" | "autoComplete" | "autoCapitalize" | "autoCorrect" | "spellCheck" | "enterKeyHint">;
 
 const typed = { autoComplete: "off", enterKeyHint: "done" } as const;
 const verbatim = { ...typed, autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;

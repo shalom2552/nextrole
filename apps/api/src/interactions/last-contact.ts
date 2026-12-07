@@ -34,7 +34,9 @@ export function latestInteractions(interactions: () => EntityTables, key: string
       rows.map((row): [string, ThreadOutlook] => [
         row.target as string,
         {
-          last: row.past ? { id: row.id as string, occurredAt: (row.occurredAt as Date).toISOString(), kind: row.kind as ThreadInteraction["kind"], direction: row.direction as ThreadInteraction["direction"] } : null,
+          last: row.past
+            ? { id: row.id as string, occurredAt: (row.occurredAt as Date).toISOString(), kind: row.kind as ThreadInteraction["kind"], direction: row.direction as ThreadInteraction["direction"] }
+            : null,
           planned: row.planned,
           nextPlanned: row.nextPlanned ? (row.nextPlanned as Date).toISOString() : null,
         },

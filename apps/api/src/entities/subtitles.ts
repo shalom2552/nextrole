@@ -23,7 +23,10 @@ export function createSubtitles({ lists }: ListsContext): Subtitles {
   return {
     async of(db, type, records) {
       const found = records.map((record) => [record.id, recordIdentity(type, record).subtitle] as const);
-      const names = await namesFor(db, found.map(([, subtitle]) => subtitle));
+      const names = await namesFor(
+        db,
+        found.map(([, subtitle]) => subtitle),
+      );
       return new Map(found.map(([id, subtitle]) => [id, subtitle && subtitleText(subtitle, names)]));
     },
 

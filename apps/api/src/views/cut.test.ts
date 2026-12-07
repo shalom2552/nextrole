@@ -67,8 +67,7 @@ async function saveView(entityType: string, state: Partial<ListState>, name = "M
   return response.json().data.id;
 }
 
-const cutPath = (id: string, query: Record<string, string> = {}) =>
-  `/api/views/${id}/cut?${new URLSearchParams({ show: "5", today, timeZone: "UTC", ...query })}`;
+const cutPath = (id: string, query: Record<string, string> = {}) => `/api/views/${id}/cut?${new URLSearchParams({ show: "5", today, timeZone: "UTC", ...query })}`;
 
 async function cutOf(id: string, query: Record<string, string> = {}): Promise<ViewCut> {
   const response = await inject("GET", cutPath(id, query));

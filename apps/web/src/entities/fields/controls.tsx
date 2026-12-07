@@ -180,7 +180,16 @@ export function SalaryControl({ id, name, field, value, invalid, placeholder, de
         onPick={(next) => {
           if (next !== null && next !== period) pickPeriod(next);
         }}
-        trigger={(open) => <PickerTrigger role="combobox" aria-label={periodLabel} aria-expanded={open} text={salaryPeriods.values.find((entry) => entry.value === period)?.label} placeholder={periodLabel} className="w-auto shrink-0" />}
+        trigger={(open) => (
+          <PickerTrigger
+            role="combobox"
+            aria-label={periodLabel}
+            aria-expanded={open}
+            text={salaryPeriods.values.find((entry) => entry.value === period)?.label}
+            placeholder={periodLabel}
+            className="w-auto shrink-0"
+          />
+        )}
       />
     </div>
   );
@@ -236,21 +245,18 @@ export function usePicks(onPick: ((text: string) => void) | undefined) {
   const keyed = useRef(false);
   const pick = useRef(onPick);
   pick.current = onPick;
-  const ref = useCallback(
-    (input: HTMLInputElement | null) => {
-      box.current = input;
-      if (!input) return;
-      const changed = () => {
-        if (pick.current && !keyed.current && filled(input)) pick.current(input.value);
-      };
-      input.addEventListener("change", changed);
-      return () => {
-        box.current = null;
-        input.removeEventListener("change", changed);
-      };
-    },
-    [],
-  );
+  const ref = useCallback((input: HTMLInputElement | null) => {
+    box.current = input;
+    if (!input) return;
+    const changed = () => {
+      if (pick.current && !keyed.current && filled(input)) pick.current(input.value);
+    };
+    input.addEventListener("change", changed);
+    return () => {
+      box.current = null;
+      input.removeEventListener("change", changed);
+    };
+  }, []);
   return {
     box,
     ref,
@@ -294,7 +300,12 @@ export function DateControl({ id, name, field, value, invalid, placeholder, desc
   return (
     <DateBox clearable={!required} worded={words !== null}>
       {text !== null && (
-        <span data-slot="date-words" data-date-words="" aria-hidden className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", read === null && "text-faint", focused && "invisible")}>
+        <span
+          data-slot="date-words"
+          data-date-words=""
+          aria-hidden
+          className={cn("pointer-events-none absolute inset-y-0 left-0 flex min-w-0 items-center truncate", read === null && "text-faint", focused && "invisible")}
+        >
           {text}
         </span>
       )}
@@ -316,9 +327,7 @@ export function DateControl({ id, name, field, value, invalid, placeholder, desc
           onChange={(event) => onChange(fromText(event.target.value))}
         />
       )}
-      {shown !== "" && !required && (
-        <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} className="absolute" onClick={clear} />
-      )}
+      {shown !== "" && !required && <IconButton label={copy.records.fields.clear(field.label)} tooltip={copy.common.clear} icon={XIcon} className="absolute" onClick={clear} />}
     </DateBox>
   );
 }
@@ -466,29 +475,11 @@ export function FollowUpControl({ id, name, field, value, invalid, placeholder, 
 }
 
 export function FixedOptionControl({ id, field, value, invalid, describedBy, onChange }: FieldControlProps<"fixedOption">) {
-  return (
-    <SegmentedControl
-      id={id}
-      label={field.label}
-      options={fixedValuesOf(field)}
-      value={asText(value)}
-      invalid={invalid}
-      describedBy={describedBy}
-      onChange={onChange}
-    />
-  );
+  return <SegmentedControl id={id} label={field.label} options={fixedValuesOf(field)} value={asText(value)} invalid={invalid} describedBy={describedBy} onChange={onChange} />;
 }
 
 export function CheckboxControl({ id, value, invalid, describedBy, onChange }: FieldControlProps<"checkbox">) {
-  return (
-    <Checkbox
-      id={id}
-      checked={value === true}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy}
-      onCheckedChange={(checked) => onChange(checked === true)}
-    />
-  );
+  return <Checkbox id={id} checked={value === true} aria-invalid={invalid || undefined} aria-describedby={describedBy} onCheckedChange={(checked) => onChange(checked === true)} />;
 }
 
 interface ContactInputProps extends FieldControlProps<"url" | "email" | "phone"> {
@@ -528,28 +519,49 @@ function ContactInput({ id, name, field, value, saved, invalid, placeholder, des
       data-slot="contact-input"
       className="flex min-w-0 items-center gap-inline max-md:gap-0 max-md:rounded-input max-md:border max-md:border-input max-md:transition-colors max-md:focus-within:border-ring max-md:focus-within:ring-3 max-md:focus-within:ring-ring/50 max-md:has-[[aria-invalid=true]]:border-destructive max-md:has-[[aria-invalid=true]]:ring-3 max-md:has-[[aria-invalid=true]]:ring-destructive/20 max-md:bg-field-fill"
     >
-      <LineInput
-        {...inputProps}
-        className={cn(
-          "min-w-0 flex-1 max-md:border-0 max-md:bg-transparent max-md:ring-0 max-md:focus-visible:ring-0 max-md:aria-invalid:ring-0",
-          short && linkText,
-        )}
-      />
+      <LineInput {...inputProps} className={cn("min-w-0 flex-1 max-md:border-0 max-md:bg-transparent max-md:ring-0 max-md:focus-visible:ring-0 max-md:aria-invalid:ring-0", short && linkText)} />
       {link?.href && <IconButton href={link.href} label={linkName(field.label, link.text)} tooltip={linkTooltip} icon={Icon} newTab={field.kind === "url"} data-field-action="" />}
     </div>
   );
 }
 
 export function UrlControl(props: FieldControlProps<"url">) {
-  return <ContactInput {...props} native={nativeInput.url} hint={copy.records.fields.urlPlaceholder} icon={ExternalLinkIcon} linkName={(label) => copy.records.fields.openLink(label)} linkTooltip={copy.records.fields.openLinkTooltip} />;
+  return (
+    <ContactInput
+      {...props}
+      native={nativeInput.url}
+      hint={copy.records.fields.urlPlaceholder}
+      icon={ExternalLinkIcon}
+      linkName={(label) => copy.records.fields.openLink(label)}
+      linkTooltip={copy.records.fields.openLinkTooltip}
+    />
+  );
 }
 
 export function EmailControl(props: FieldControlProps<"email">) {
-  return <ContactInput {...props} native={nativeInput.email} hint={copy.records.fields.emailPlaceholder} icon={MailIcon} linkName={(_, address) => copy.records.fields.emailLink(address)} linkTooltip={copy.records.fields.emailLinkTooltip} />;
+  return (
+    <ContactInput
+      {...props}
+      native={nativeInput.email}
+      hint={copy.records.fields.emailPlaceholder}
+      icon={MailIcon}
+      linkName={(_, address) => copy.records.fields.emailLink(address)}
+      linkTooltip={copy.records.fields.emailLinkTooltip}
+    />
+  );
 }
 
 export function PhoneControl(props: FieldControlProps<"phone">) {
-  return <ContactInput {...props} native={nativeInput.phone} hint={copy.records.fields.phonePlaceholder} icon={PhoneIcon} linkName={(_, number) => copy.records.fields.callLink(number)} linkTooltip={copy.records.fields.callLinkTooltip} />;
+  return (
+    <ContactInput
+      {...props}
+      native={nativeInput.phone}
+      hint={copy.records.fields.phonePlaceholder}
+      icon={PhoneIcon}
+      linkName={(_, number) => copy.records.fields.callLink(number)}
+      linkTooltip={copy.records.fields.callLinkTooltip}
+    />
+  );
 }
 
 export function SingleOptionControl(props: FieldControlProps<"singleOption">) {
@@ -578,15 +590,6 @@ function OptionControl({ id, field, value, placeholder, describedBy, required, o
 export function MultiOptionControl({ id, field, value, placeholder, describedBy, onChange }: FieldControlProps<"multiOption">) {
   const definition = useListDefinition(field.list);
   return (
-    <OptionPicker
-      definition={definition}
-      id={id}
-      label={field.label}
-      placeholder={placeholder}
-      describedBy={describedBy}
-      multiple
-      value={Array.isArray(value) ? value : []}
-      onChange={onChange}
-    />
+    <OptionPicker definition={definition} id={id} label={field.label} placeholder={placeholder} describedBy={describedBy} multiple value={Array.isArray(value) ? value : []} onChange={onChange} />
   );
 }

@@ -12,10 +12,7 @@ export type StarterOption = { name: string; color: ColorName; extras?: Readonly<
 
 type StarterStage = StarterOption & { extras: { category: StageCategory } };
 
-type StarterOptions = { palette: readonly StarterColor[]; stages: readonly StarterStage[] } & OptionListParts<
-  readonly StarterOption[],
-  Exclude<OptionListSlug, "palette" | "stages">
->;
+type StarterOptions = { palette: readonly StarterColor[]; stages: readonly StarterStage[] } & OptionListParts<readonly StarterOption[], Exclude<OptionListSlug, "palette" | "stages">>;
 
 export const starterOptions: StarterOptions = {
   palette: [

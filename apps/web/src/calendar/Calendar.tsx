@@ -1,4 +1,19 @@
-import { type BlockTimes, blockType, copy, type DatedItem, type EntitySlug, formatClockRangeParts, formatDay, formatHour, formatLongDay, formatWeekdayOf, isBlockItem, minutesInDay, weekdayOf, zonedWall } from "@nextrole/shared";
+import {
+  type BlockTimes,
+  blockType,
+  copy,
+  type DatedItem,
+  type EntitySlug,
+  formatClockRangeParts,
+  formatDay,
+  formatHour,
+  formatLongDay,
+  formatWeekdayOf,
+  isBlockItem,
+  minutesInDay,
+  weekdayOf,
+  zonedWall,
+} from "@nextrole/shared";
 import { type ComponentProps, Fragment, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -70,7 +85,10 @@ export function Calendar({ days, items, timeZone, today, hours, snap, selected, 
   const allDayRow = useId();
   const [held, setHeld] = useState<string | null>(null);
   const parts = useMemo<ItemParts>(() => ({ timeZone, labelOf, onOpen, onDelete, hexOf }), [timeZone, labelOf, onOpen, onDelete, hexOf]);
-  const drafted = useMemo(() => (draft ? placeTimed([{ type: blockType.slug, id: "", title: "", field: "", day: "", at: draft.start, end: draft.end, color: null }], days, timeZone, shortest) : null), [draft, days, timeZone]);
+  const drafted = useMemo(
+    () => (draft ? placeTimed([{ type: blockType.slug, id: "", title: "", field: "", day: "", at: draft.start, end: draft.end, color: null }], days, timeZone, shortest) : null),
+    [draft, days, timeZone],
+  );
   const first = days[0] ?? today;
   const style = { "--calendar-days": days.length, "--calendar-hours-shown": Math.max(1, (hours.to - hours.from) / 60), "--calendar-shortest": shortest } as CSSProperties;
   const allDayBox = useRef<HTMLDivElement>(null);
@@ -115,11 +133,36 @@ export function Calendar({ days, items, timeZone, today, hours, snap, selected, 
             )}
           </div>
           {days.map((day) => (
-            <AllDayCell key={day} name={copy.calendar.allDayOf(dayName(day, today))} items={allDay.shown.get(day) ?? []} hidden={allDay.folded.get(day) ?? 0} busy={busy} selected={selected} held={held} parts={parts} />
+            <AllDayCell
+              key={day}
+              name={copy.calendar.allDayOf(dayName(day, today))}
+              items={allDay.shown.get(day) ?? []}
+              hidden={allDay.folded.get(day) ?? 0}
+              busy={busy}
+              selected={selected}
+              held={held}
+              parts={parts}
+            />
           ))}
         </div>
       </div>
-      <WeekGrid days={days} today={today} from={hours.from} to={hours.to} snap={snap} busy={busy} timed={timed} drafted={drafted} selected={selected} held={held} parts={parts} onDraft={onDraft} onPlace={onPlace} onLift={onLift} onHeld={setHeld} />
+      <WeekGrid
+        days={days}
+        today={today}
+        from={hours.from}
+        to={hours.to}
+        snap={snap}
+        busy={busy}
+        timed={timed}
+        drafted={drafted}
+        selected={selected}
+        held={held}
+        parts={parts}
+        onDraft={onDraft}
+        onPlace={onPlace}
+        onLift={onLift}
+        onHeld={setHeld}
+      />
     </section>
   );
 }
@@ -127,12 +170,19 @@ export function Calendar({ days, items, timeZone, today, hours, snap, selected, 
 function DayHead({ day, today }: { day: string; today: boolean }) {
   const weekday = weekdayOf(day);
   return (
-    <div aria-hidden data-slide="" data-today={today ? "" : undefined} className="flex h-calendar-day-head min-w-0 items-center justify-center gap-calendar-day-head-gap border-l md:justify-start md:px-calendar-day-head-x">
+    <div
+      aria-hidden
+      data-slide=""
+      data-today={today ? "" : undefined}
+      className="flex h-calendar-day-head min-w-0 items-center justify-center gap-calendar-day-head-gap border-l md:justify-start md:px-calendar-day-head-x"
+    >
       <span className="text-calendar-weekday text-muted-foreground uppercase">
         <span className="md:hidden">{formatWeekdayOf(weekday, "narrow")}</span>
         <span className="max-md:hidden">{formatWeekdayOf(weekday, "short")}</span>
       </span>
-      <span className={cn("grid size-calendar-today shrink-0 place-items-center rounded-full text-calendar-date", today && "bg-primary text-primary-foreground")}>{formatDay(day, { day: "numeric" })}</span>
+      <span className={cn("grid size-calendar-today shrink-0 place-items-center rounded-full text-calendar-date", today && "bg-primary text-primary-foreground")}>
+        {formatDay(day, { day: "numeric" })}
+      </span>
     </div>
   );
 }
@@ -152,7 +202,14 @@ function AllDayCell({ name, items, hidden, busy, selected, held, parts }: AllDay
     <fieldset aria-label={name} data-slide="" className="flex min-w-0 flex-col gap-calendar-chips border-l px-calendar-cell py-calendar-cell">
       {busy && <Skeleton aria-hidden className="h-chip w-full shrink-0 rounded-item" />}
       {items.map((item) => (
-        <ItemButton key={`${item.type}:${item.id}:${item.field}`} item={item} selected={marked(item.id, selected, held)} parts={parts} data-slot="calendar-chip" className="flex h-chip w-full shrink-0 items-center gap-calendar-chip px-calendar-item-x text-calendar-chip">
+        <ItemButton
+          key={`${item.type}:${item.id}:${item.field}`}
+          item={item}
+          selected={marked(item.id, selected, held)}
+          parts={parts}
+          data-slot="calendar-chip"
+          className="flex h-chip w-full shrink-0 items-center gap-calendar-chip px-calendar-item-x text-calendar-chip"
+        >
           <ChipText item={item} />
         </ItemButton>
       ))}
@@ -260,7 +317,18 @@ const WeekGrid = memo(function WeekGrid({ days, today, from, to, snap, busy, tim
         </div>
         {days.map((day) => {
           const placed = timed.get(day) ?? noPieces;
-          return <DayColumn key={day} day={day} today={day === today} placed={placed} draft={drafted?.get(day) ?? noPieces} selected={inColumn(placed, selected)} held={inColumn(placed, held)} parts={parts} />;
+          return (
+            <DayColumn
+              key={day}
+              day={day}
+              today={day === today}
+              placed={placed}
+              draft={drafted?.get(day) ?? noPieces}
+              selected={inColumn(placed, selected)}
+              held={inColumn(placed, held)}
+              parts={parts}
+            />
+          );
         })}
         {busy && (
           <div aria-hidden data-slot="calendar-loading" className="pointer-events-none absolute inset-0 col-[2/-1]">
@@ -272,8 +340,20 @@ const WeekGrid = memo(function WeekGrid({ days, today, from, to, snap, busy, tim
           </div>
         )}
         {days.includes(today) && <NowLine column={days.indexOf(today) + 2} timeZone={parts.timeZone} />}
-        <div aria-hidden className="pointer-events-none absolute inset-0 z-20 col-[2/-1] contain-strict data-dragging:pointer-events-auto data-[dragging=move]:cursor-grabbing data-[dragging=new]:cursor-ns-resize data-[dragging=resize]:cursor-ns-resize">
-          <div ref={ghost} hidden data-slot="calendar-ghost" data-tint="" className={cn(itemLook, "absolute top-0 left-0 flex flex-col px-calendar-item-x py-calendar-item-y text-calendar-title data-[kind=block]:shadow-lg data-[kind=new]:border-dashed data-[kind=new]:border-ring")}>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-20 col-[2/-1] contain-strict data-dragging:pointer-events-auto data-[dragging=move]:cursor-grabbing data-[dragging=new]:cursor-ns-resize data-[dragging=resize]:cursor-ns-resize"
+        >
+          <div
+            ref={ghost}
+            hidden
+            data-slot="calendar-ghost"
+            data-tint=""
+            className={cn(
+              itemLook,
+              "absolute top-0 left-0 flex flex-col px-calendar-item-x py-calendar-item-y text-calendar-title data-[kind=block]:shadow-lg data-[kind=new]:border-dashed data-[kind=new]:border-ring",
+            )}
+          >
             <span data-slot="calendar-ghost-title" className="w-full truncate max-md:text-clip" />
             <span data-slot="calendar-item-time" className={timeLook} />
           </div>
@@ -330,7 +410,13 @@ const DayColumn = memo(function DayColumn({ day, today, placed, draft, selected,
               )}
             </ItemButton>
             {ends && chosen && (
-              <span aria-hidden data-slot="calendar-handle" data-item-id={item.id} style={{ ...spanStyle(place), top: percent(place.span.bottom), height: undefined }} className="absolute z-10 pointer-fine:hidden" />
+              <span
+                aria-hidden
+                data-slot="calendar-handle"
+                data-item-id={item.id}
+                style={{ ...spanStyle(place), top: percent(place.span.bottom), height: undefined }}
+                className="absolute z-10 pointer-fine:hidden"
+              />
             )}
           </Fragment>
         );

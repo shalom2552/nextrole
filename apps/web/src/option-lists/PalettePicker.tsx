@@ -93,7 +93,15 @@ function PaletteSwatches({ value, onChange, none }: PaletteSwatchesProps) {
       }
     >
       {(colors) => (
-        <ToggleGroup.Root ref={root} type="single" value={value} onValueChange={(next) => onChange(next || value)} aria-label={copy.optionLists.colors.pickerLabel} style={columns(colors.length + (none === undefined ? 0 : 1))} className={grid}>
+        <ToggleGroup.Root
+          ref={root}
+          type="single"
+          value={value}
+          onValueChange={(next) => onChange(next || value)}
+          aria-label={copy.optionLists.colors.pickerLabel}
+          style={columns(colors.length + (none === undefined ? 0 : 1))}
+          className={grid}
+        >
           {none !== undefined && (
             <ToggleGroup.Item value={noColor} aria-label={none} title={none} className={swatch}>
               <NoColorMark className="size-swatch-dot" />

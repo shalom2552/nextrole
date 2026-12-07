@@ -57,19 +57,13 @@ export function useListData(builtIn: EntityType, showArchived = false): LoadingQ
   const liveRecords = live.data;
   const archivedRecords = showArchived ? archived.data : undefined;
   const archivedFailed = showArchived && archivedRecords === undefined && archived.error !== null;
-  const records = useMemo(
-    () => (archivedFailed ? undefined : liveRecords && archivedRecords ? [...liveRecords, ...archivedRecords] : liveRecords),
-    [archivedFailed, liveRecords, archivedRecords],
-  );
+  const records = useMemo(() => (archivedFailed ? undefined : liveRecords && archivedRecords ? [...liveRecords, ...archivedRecords] : liveRecords), [archivedFailed, liveRecords, archivedRecords]);
   const { options, lists } = useTypeOptions(type);
   const context = useMemo(() => ({ options, linked: linkedRecordsOf(records ?? noRecords) }), [options, records]);
   const fields = useMemo(() => listFieldsOf(type), [type]);
   const loaded = allLoaded<unknown>([live, ...(archivedFailed ? [archived] : []), definitions, ...lists]);
   const ready = loaded.data !== undefined;
-  const data = useMemo(
-    () => (ready && records ? { type, fields, records, context } : undefined),
-    [ready, type, fields, records, context],
-  );
+  const data = useMemo(() => (ready && records ? { type, fields, records, context } : undefined), [ready, type, fields, records, context]);
   const shape = useMemo(() => (definitions.data !== undefined ? { type, fields } : undefined), [definitions.data, type, fields]);
   return { ...loaded, data, shape };
 }

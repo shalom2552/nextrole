@@ -45,10 +45,7 @@ interface DatabaseOptions {
   statementTimeoutMillis?: number;
 }
 
-export function createDatabase(
-  config: DatabaseConfig,
-  { statementTimeoutMillis: statementTimeout = statementTimeoutMillis }: DatabaseOptions = {},
-): Database {
+export function createDatabase(config: DatabaseConfig, { statementTimeoutMillis: statementTimeout = statementTimeoutMillis }: DatabaseOptions = {}): Database {
   const pool = new pg.Pool({
     ...config,
     connectionTimeoutMillis: connectTimeoutMillis,

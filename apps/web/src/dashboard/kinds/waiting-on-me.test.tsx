@@ -1,4 +1,17 @@
-import { applicationType, contactType, copy, dayMs, emptyEntityValues, type EntityRecord, followUpsPath, interactionType, localInstant, organizationType, type Widget, defaultDashboard } from "@nextrole/shared";
+import {
+  applicationType,
+  contactType,
+  copy,
+  dayMs,
+  emptyEntityValues,
+  type EntityRecord,
+  followUpsPath,
+  interactionType,
+  localInstant,
+  organizationType,
+  type Widget,
+  defaultDashboard,
+} from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -79,7 +92,10 @@ function renderWidgets(records: Record<string, EntityRecord[]>, widgets: Widget[
 }
 
 const region = () => screen.findByRole("region", { name: words.title });
-const rowTitles = (box: HTMLElement) => within(box).queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title").map((title) => title.textContent);
+const rowTitles = (box: HTMLElement) =>
+  within(box)
+    .queryAllByText((_, element) => element?.getAttribute("data-slot") === "linked-row-title")
+    .map((title) => title.textContent);
 
 test("Waiting on Me is a known kind from its file alone, placed once", () => {
   expect(widgetKinds).toContain(waitingOnMe);
@@ -91,11 +107,7 @@ test("it lists the threads where they wrote last, oldest reply first, each with 
   renderWidgets(
     {
       contacts: [maya, daniel, noa],
-      interactions: [
-        message(20, daysAgo(1), { contacts: [maya.id] }),
-        message(21, daysAgo(4), { contacts: [daniel.id] }),
-        message(22, daysAgo(2), { contacts: [noa.id] }, "outgoing"),
-      ],
+      interactions: [message(20, daysAgo(1), { contacts: [maya.id] }), message(21, daysAgo(4), { contacts: [daniel.id] }), message(22, daysAgo(2), { contacts: [noa.id] }, "outgoing")],
     },
     [widget(1)],
   );
@@ -111,10 +123,7 @@ test("it lists the threads where they wrote last, oldest reply first, each with 
 });
 
 test("a Contact and their Application waiting on one message are one row that opens the Application", async () => {
-  renderWidgets(
-    { contacts: [maya], applications: [backend], interactions: [message(20, daysAgo(3), { contacts: [maya.id], applications: [backend.id] })] },
-    [widget(1)],
-  );
+  renderWidgets({ contacts: [maya], applications: [backend], interactions: [message(20, daysAgo(3), { contacts: [maya.id], applications: [backend.id] })] }, [widget(1)]);
   const box = await region();
 
   await waitFor(() => expect(within(box).getAllByRole("listitem")).toHaveLength(1));

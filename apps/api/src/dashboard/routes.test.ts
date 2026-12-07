@@ -47,7 +47,14 @@ const widget = (kind: string, options: Record<string, unknown> = {}): Widget => 
 
 const withWidgets = (...widgets: Widget[]): Dashboard => ({ ...defaultDashboard, widgets: [...defaultDashboard.widgets, ...widgets] });
 
-const threeColumns: Dashboard = { ...defaultDashboard, sides: "both", columns: 3, heights: "stacks", band: { show: "numbers", look: "page", buttons: 3 }, widgets: [{ ...second, stack: 2 }, first, ...rest] };
+const threeColumns: Dashboard = {
+  ...defaultDashboard,
+  sides: "both",
+  columns: 3,
+  heights: "stacks",
+  band: { show: "numbers", look: "page", buttons: 3 },
+  widgets: [{ ...second, stack: 2 }, first, ...rest],
+};
 
 test("with no saved layout the Dashboard reads as the default", async () => {
   const response = await inject("GET", "/api/dashboard");
@@ -271,7 +278,11 @@ test("names cost one statement per source, only on an options change while a Wid
   const plain = await counts();
   const one = await counts(widget("savedView", { view: await saveView("Counted 70") }));
   const both = await counts(widget("savedView", { view: await saveView("Counted 71") }), widget("stickyNote", { note: await saveNote("Counted 72") }));
-  const many = await counts(...(await Promise.all([0, 1, 2, 3, 4].map(async (n) => [widget("savedView", { view: await saveView(`Counted 73 ${n}`) }), widget("stickyNote", { note: await saveNote(`Counted 74 ${n}`) })]))).flat());
+  const many = await counts(
+    ...(
+      await Promise.all([0, 1, 2, 3, 4].map(async (n) => [widget("savedView", { view: await saveView(`Counted 73 ${n}`) }), widget("stickyNote", { note: await saveNote(`Counted 74 ${n}`) })]))
+    ).flat(),
+  );
 
   expect(one).toBe(plain + 1);
   expect(both).toBe(plain + 2);

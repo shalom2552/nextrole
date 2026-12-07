@@ -155,9 +155,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const ids = accepted(parseBulkIds(request.body));
       return journal.record(
         async (tx, removed: EntityRecord[]) =>
-          removed.length === 1 && removed[0]
-            ? changeLabel.deleted(store.type.labels, await store.oneLine(tx, removed[0]))
-            : changeLabel.deletedCount(removed.length, store.type.labels),
+          removed.length === 1 && removed[0] ? changeLabel.deleted(store.type.labels, await store.oneLine(tx, removed[0])) : changeLabel.deletedCount(removed.length, store.type.labels),
         async (tx) => {
           const records = await store.getMany(tx, ids);
           const removed = new Set(await store.remove(tx, ids));

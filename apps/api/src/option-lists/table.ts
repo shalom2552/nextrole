@@ -33,11 +33,7 @@ export function optionListTable(definition: OptionListDefinition, palette: { id:
         .notNull()
         .references(() => palette.id),
     },
-    (table) => [
-      optionNameIndex(name, table.name),
-      ...foreignKeyIndexes(name, [table.color]),
-      ...selectChecks(name, definition, table),
-    ],
+    (table) => [optionNameIndex(name, table.name), ...foreignKeyIndexes(name, [table.color]), ...selectChecks(name, definition, table)],
   );
 }
 
@@ -45,7 +41,13 @@ function selectChecks(tableName: string, definition: OptionListDefinition, colum
   return Object.entries(definition.extras).flatMap(([key, extra]) => {
     const column = columns[key];
     if (extra.kind !== "select" || !column) return [];
-    return [oneOf(tableName, column, extra.options.map((option) => option.value))];
+    return [
+      oneOf(
+        tableName,
+        column,
+        extra.options.map((option) => option.value),
+      ),
+    ];
   });
 }
 

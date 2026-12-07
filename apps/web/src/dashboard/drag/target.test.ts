@@ -69,7 +69,17 @@ describe("key places", () => {
   test("in a 2-column Masonry main up and down give the drawn neighbor, left and right the place in the next column nearest the card's height", () => {
     const sides = [widget("l1", { home: "left" }), widget("l2", { home: "left" }), widget("r1", { home: "right" }), widget("r2", { home: "right" })];
     const layout = drawnLayout(dashboardOf([...["a", "b", "c", "d", "e"].map((id) => widget(id)), ...sides], { sides: "both", columns: 2, heights: "masonry" }), 4);
-    const all = { l1: box(0, 0, 150), l2: box(0, 160, 300), a: box(120, 0, 100), b: box(240, 0, 250), c: box(120, 110, 200), d: box(120, 210, 350), e: box(240, 260, 430), r1: box(360, 0, 150), r2: box(360, 160, 300) };
+    const all = {
+      l1: box(0, 0, 150),
+      l2: box(0, 160, 300),
+      a: box(120, 0, 100),
+      b: box(240, 0, 250),
+      c: box(120, 110, 200),
+      d: box(120, 210, 350),
+      e: box(240, 260, 430),
+      r1: box(360, 0, 150),
+      r2: box(360, 160, 300),
+    };
     expect(firstKeys(layout, all, "a")).toEqual(["-", "main:0:null", "left:0:l1", "main:0:c"]);
     expect(firstKeys(layout, all, "b")).toEqual(["-", "main:0:d", "main:0:a", "right:0:r1"]);
     expect(firstKeys(layout, all, "c")).toEqual(["main:0:a", "main:0:e", "left:0:l2", "main:0:b"]);
@@ -162,7 +172,11 @@ describe("key places", () => {
 
   test("in a 2-column Stacks main each arrow gives the drawn neighbor, and one Right reaches the Right Column", () => {
     const layout = drawnLayout(
-      dashboardOf([widget("l1", { home: "left" }), widget("a"), widget("b", { stack: 1 }), widget("c"), widget("d", { stack: 1 }), widget("r1", { home: "right" })], { sides: "both", columns: 2, heights: "stacks" }),
+      dashboardOf([widget("l1", { home: "left" }), widget("a"), widget("b", { stack: 1 }), widget("c"), widget("d", { stack: 1 }), widget("r1", { home: "right" })], {
+        sides: "both",
+        columns: 2,
+        heights: "stacks",
+      }),
       4,
     );
     const all = { l1: box(0, 0, 150), a: box(120, 0, 100), c: box(120, 110, 300), b: box(240, 0, 200), d: box(240, 210, 300), r1: box(360, 0, 150) };

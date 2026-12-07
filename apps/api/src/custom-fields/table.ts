@@ -23,7 +23,11 @@ export const customFieldDefinitions = pgTable(
   (table) => [
     uniqueIndex(fieldLabelUnique).on(table.entityType, sql`lower(${table.label})`),
     ...foreignKeyIndexes("custom_field_definitions", [table.userListId]),
-    oneOf("custom_field_definitions", table.entityType, entityTypes.map((type) => type.slug)),
+    oneOf(
+      "custom_field_definitions",
+      table.entityType,
+      entityTypes.map((type) => type.slug),
+    ),
     oneOf("custom_field_definitions", table.kind, customFieldKinds),
   ],
 );
@@ -37,6 +41,10 @@ export const installedStarterFields = pgTable(
   },
   (table) => [
     uniqueIndex("installed_starter_fields_key").on(table.entityType, table.key),
-    oneOf("installed_starter_fields", table.entityType, entityTypes.map((type) => type.slug)),
+    oneOf(
+      "installed_starter_fields",
+      table.entityType,
+      entityTypes.map((type) => type.slug),
+    ),
   ],
 );

@@ -73,9 +73,7 @@ test("an Application is named by its Organization, and a create with no Stage st
 
 test("the first open Stage is by position, not the seeded one", async () => {
   const acme = await organization("Acme");
-  const reordered = stages.map((option) =>
-    option.name === "Wishlist" ? { ...option, position: 9 } : option.name === "Rejected" ? { ...option, position: 0, extras: { category: "open" } } : option,
-  );
+  const reordered = stages.map((option) => (option.name === "Wishlist" ? { ...option, position: 9 } : option.name === "Rejected" ? { ...option, position: 0, extras: { category: "open" } } : option));
   const saved = await request("PUT", "/api/option-lists/stages", {
     options: reordered.toSorted((a, b) => a.position - b.position),
     deleted: [],
@@ -109,8 +107,7 @@ test("an Application needs an Organization that exists, and its Stage cannot be 
 
 test("the database refuses an Application with no Organization or Stage", async () => {
   const acme = await organization("Acme");
-  const insert = (values: string) =>
-    withoutJournal(testApp.database.db, (tx) => tx.execute(sql.raw(`INSERT INTO applications (organization_id, stage_id) VALUES (${values})`)));
+  const insert = (values: string) => withoutJournal(testApp.database.db, (tx) => tx.execute(sql.raw(`INSERT INTO applications (organization_id, stage_id) VALUES (${values})`)));
 
   await expect(insert(`NULL, '${stage("Applied")}'`)).rejects.toMatchObject({ cause: { column: "organization_id" } });
   await expect(insert(`'${acme}', NULL`)).rejects.toMatchObject({ cause: { column: "stage_id" } });
@@ -164,8 +161,7 @@ test("the list is ordered by Organization name, ignoring case", async () => {
 test("search finds an Application by its role and by its Organization's name", async () => {
   const acme = await organization("Acme");
   const record = await create({ organization: acme, role: await role("Platform engineer") });
-  const search = async (term: string) =>
-    (await request("GET", `/api/search?q=${encodeURIComponent(term)}&types=applications`)).json().map((hit: { record: EntityRecord }) => hit.record.id);
+  const search = async (term: string) => (await request("GET", `/api/search?q=${encodeURIComponent(term)}&types=applications`)).json().map((hit: { record: EntityRecord }) => hit.record.id);
 
   expect(await search("platform")).toEqual([record.id]);
   expect(await search("acm")).toEqual([record.id]);
@@ -198,8 +194,7 @@ test("an Organization delete also drops its Applications' mentions and strips re
   const dana = (await request("POST", "/api/entities/contacts", { name: "Dana" })).json().data.id as string;
   const mention = { type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { type: "contacts", id: dana, label: "Dana" } }] }] };
   const record = await create({ organization: acme, notes: mention });
-  const field = (await request("POST", "/api/custom-fields", { entityType: "contacts", label: "Applied via", kind: "relation", target: "applications", several: false }))
-    .json().data.id as string;
+  const field = (await request("POST", "/api/custom-fields", { entityType: "contacts", label: "Applied via", kind: "relation", target: "applications", several: false })).json().data.id as string;
   await request("PATCH", `/api/entities/contacts/${dana}`, { [field]: record.id });
   const mentioning = async () => (await request("GET", `/api/mentions?to=${dana}`)).json().map((found: { id: string }) => found.id);
   const appliedVia = async () => {
@@ -221,8 +216,7 @@ test("an Organization delete also drops its Applications' mentions and strips re
 
 test("an Organization's references leave out its own Applications that a custom relation also points at it from", async () => {
   const [acme, beta] = [await organization("Acme"), await organization("Beta")];
-  const field = (await request("POST", "/api/custom-fields", { entityType: "applications", label: "Partner", kind: "relation", target: "organizations", several: false }))
-    .json().data.id as string;
+  const field = (await request("POST", "/api/custom-fields", { entityType: "applications", label: "Partner", kind: "relation", target: "organizations", several: false })).json().data.id as string;
   await create({ organization: acme, [field]: acme });
   await create({ organization: beta, [field]: acme });
 
@@ -293,4 +287,3 @@ test("an Application write racing a delete of its Organization is refused, not a
   expect(response.statusCode, response.body).toBe(409);
   expect((await get(record.id)).statusCode).toBe(404);
 });
-

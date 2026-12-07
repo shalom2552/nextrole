@@ -95,9 +95,7 @@ test("undo of an edit restores the before state", async () => {
   const acme = await seedAcme();
   const before = await snapshot();
 
-  const written = await journal.record("Renamed Acme", (tx) =>
-    tx.update(orgs).set({ name: "Acme Corp" }).where(eq(orgs.id, acme.id)),
-  );
+  const written = await journal.record("Renamed Acme", (tx) => tx.update(orgs).set({ name: "Acme Corp" }).where(eq(orgs.id, acme.id)));
   expect(written.change?.label).toBe("Renamed Acme");
   expect((await snapshot()).orgs[0]?.name).toBe("Acme Corp");
 
@@ -210,13 +208,22 @@ test("a write leaves an expired change an undo holds for the next write, instead
   await backdate(changeId(old), 25);
 
   const written = await db.transaction(async (tx) => {
-    await tx.select().from(changes).where(eq(changes.id, changeId(old))).for("update");
+    await tx
+      .select()
+      .from(changes)
+      .where(eq(changes.id, changeId(old)))
+      .for("update");
     return journal.record("Created Initech", (write) => write.insert(orgs).values({ name: "Initech" }));
   });
 
   expect(written.change).not.toBeNull();
   await journal.record("Created Globex", (tx) => tx.insert(orgs).values({ name: "Globex" }));
-  expect(await db.select().from(changes).where(eq(changes.id, changeId(old)))).toEqual([]);
+  expect(
+    await db
+      .select()
+      .from(changes)
+      .where(eq(changes.id, changeId(old))),
+  ).toEqual([]);
 });
 
 test("a change past 24 hours cannot be undone, even before it is dropped", async () => {
@@ -249,9 +256,7 @@ test("two undo-latest calls at once undo two different changes", async () => {
 
   const results = await Promise.all([journal.undoLatest(), journal.undoLatest()]);
 
-  expect(results.map((result) => (result.ok ? result.change.id : result.reason)).toSorted()).toEqual(
-    [changeId(first), changeId(second)].toSorted(),
-  );
+  expect(results.map((result) => (result.ok ? result.change.id : result.reason)).toSorted()).toEqual([changeId(first), changeId(second)].toSorted());
   expect((await snapshot()).orgs).toEqual([]);
 });
 

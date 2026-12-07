@@ -6,19 +6,7 @@ import { parseListTitle } from "../option-lists/user-lists.js";
 import { cleanText, type FieldsResult, failFields, isRecord, tooLong } from "../parse.js";
 import { type EntitySlug, linkableTypeOf } from "../registry.js";
 
-export const customFieldKinds = [
-  "text",
-  "longText",
-  "number",
-  "date",
-  "checkbox",
-  "url",
-  "email",
-  "phone",
-  "list",
-  "relation",
-  "salary",
-] as const;
+export const customFieldKinds = ["text", "longText", "number", "date", "checkbox", "url", "email", "phone", "list", "relation", "salary"] as const;
 
 export type CustomFieldKind = (typeof customFieldKinds)[number];
 
@@ -65,8 +53,7 @@ export const customFieldSwitches = Object.keys(switchErrors) as CustomFieldSwitc
 
 export const switchesOff = Object.fromEntries(customFieldSwitches.map((key) => [key, false])) as CustomFieldSwitches;
 
-export const switchesOf = (source: CustomFieldSwitches): CustomFieldSwitches =>
-  Object.fromEntries(customFieldSwitches.map((key) => [key, source[key]])) as CustomFieldSwitches;
+export const switchesOf = (source: CustomFieldSwitches): CustomFieldSwitches => Object.fromEntries(customFieldSwitches.map((key) => [key, source[key]])) as CustomFieldSwitches;
 
 export interface CustomFieldBase extends CustomFieldSwitches {
   id: string;
@@ -77,8 +64,7 @@ export interface CustomFieldBase extends CustomFieldSwitches {
 
 export type CustomFieldDefinition<List extends ListChoice = OptionListRef> = CustomFieldBase & CustomFieldSettings<List>;
 
-export type CustomFieldDraft<List extends ListChoice = OptionListRef> = Pick<CustomFieldBase, "label" | CustomFieldSwitch> &
-  CustomFieldSettings<List>;
+export type CustomFieldDraft<List extends ListChoice = OptionListRef> = Pick<CustomFieldBase, "label" | CustomFieldSwitch> & CustomFieldSettings<List>;
 
 export const maxCustomFieldLabelLength = 80;
 
@@ -141,15 +127,9 @@ function readSwitches(input: Record<string, unknown>, current: CustomFieldSwitch
   return read.every(([, value]) => value !== undefined) ? (Object.fromEntries(read) as CustomFieldSwitches) : undefined;
 }
 
-const readBound = (value: unknown) =>
-  value === null ? null : typeof value === "number" && Number.isFinite(value) ? value : undefined;
+const readBound = (value: unknown) => (value === null ? null : typeof value === "number" && Number.isFinite(value) ? value : undefined);
 
-function parseSettings(
-  kind: CustomFieldKind,
-  input: Record<string, unknown>,
-  current: CustomFieldSettings | undefined,
-  errors: Errors,
-): CustomFieldSettings<ListChoice> | null {
+function parseSettings(kind: CustomFieldKind, input: Record<string, unknown>, current: CustomFieldSettings | undefined, errors: Errors): CustomFieldSettings<ListChoice> | null {
   const same = current?.kind === kind ? current : undefined;
   switch (kind) {
     case "number": {
@@ -184,15 +164,7 @@ function parseSettings(
     }
     case "relation": {
       const base = same?.kind === "relation" ? same : undefined;
-      const target = setting(
-        input,
-        "target",
-        base?.target,
-        undefined,
-        (v) => (linkableTypeOf(v) ? (v as EntitySlug) : undefined),
-        copy.server.pickRecordTypeError,
-        errors,
-      );
+      const target = setting(input, "target", base?.target, undefined, (v) => (linkableTypeOf(v) ? (v as EntitySlug) : undefined), copy.server.pickRecordTypeError, errors);
       const several = setting(input, "several", base?.several, false, readBoolean, copy.fields.errors.severalOnOff, errors);
       return target === undefined || several === undefined ? null : { kind, target, several };
     }
@@ -201,13 +173,7 @@ function parseSettings(
   }
 }
 
-function parseLabel(
-  type: EntityType,
-  definitions: readonly CustomFieldDefinition[],
-  ownId: string | undefined,
-  input: unknown,
-  errors: Errors,
-): string | undefined {
+function parseLabel(type: EntityType, definitions: readonly CustomFieldDefinition[], ownId: string | undefined, input: unknown, errors: Errors): string | undefined {
   const label = typeof input === "string" ? cleanText(input) : "";
   if (!label) {
     errors.label = copy.fields.errors.nameRequired;
@@ -218,10 +184,7 @@ function parseLabel(
     return undefined;
   }
   const lower = label.toLowerCase();
-  const taken = [
-    ...type.fields.map((field) => field.label),
-    ...definitions.filter((field) => field.entityType === type.slug && field.id !== ownId).map((field) => field.label),
-  ];
+  const taken = [...type.fields.map((field) => field.label), ...definitions.filter((field) => field.entityType === type.slug && field.id !== ownId).map((field) => field.label)];
   if (taken.some((other) => other.toLowerCase() === lower)) {
     errors.label = copy.fields.errors.nameTaken;
     return undefined;
@@ -240,11 +203,7 @@ function checkKeys(input: Record<string, unknown>, kind: CustomFieldKind, errors
   }
 }
 
-export function parseCustomFieldCreate(
-  type: EntityType,
-  definitions: readonly CustomFieldDefinition[],
-  input: unknown,
-): FieldsResult<CustomFieldDraft<ListChoice>> {
+export function parseCustomFieldCreate(type: EntityType, definitions: readonly CustomFieldDefinition[], input: unknown): FieldsResult<CustomFieldDraft<ListChoice>> {
   if (!isRecord(input)) return { ok: false, message: copy.fields.errors.mustBeObject, errors: {} };
   const errors: Errors = {};
   const label = parseLabel(type, definitions, undefined, input.label, errors);
@@ -267,9 +226,7 @@ export function parseCustomFieldPatch(
 ): FieldsResult<CustomFieldDefinition<ListChoice>> {
   if (!isRecord(input)) return { ok: false, message: copy.fields.errors.mustBeObject, errors: {} };
   const errors: Errors = {};
-  const label = Object.hasOwn(input, "label")
-    ? parseLabel(type, definitions, current.id, input.label, errors)
-    : current.label;
+  const label = Object.hasOwn(input, "label") ? parseLabel(type, definitions, current.id, input.label, errors) : current.label;
   const switches = readSwitches(input, current, errors);
   const kind = Object.hasOwn(input, "kind") ? input.kind : current.kind;
   if (!isCustomFieldKind(kind)) {
@@ -309,8 +266,7 @@ export function customFieldOf(definition: CustomFieldDefinition): FieldDefinitio
   }
 }
 
-const byPosition = (a: CustomFieldDefinition, b: CustomFieldDefinition) =>
-  a.position - b.position || a.id.localeCompare(b.id);
+const byPosition = (a: CustomFieldDefinition, b: CustomFieldDefinition) => a.position - b.position || a.id.localeCompare(b.id);
 
 export function resolveEntityType(type: EntityType, definitions: readonly CustomFieldDefinition[]): ResolvedEntityType {
   const custom = definitions

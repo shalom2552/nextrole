@@ -97,7 +97,6 @@ async function post(notifications: readonly Pick<Notification, "key" | "cause">[
   return written;
 }
 
-
 test("a Follow-Up shows once it comes due, with its note, and the answer says when to look again", async () => {
   const lena = await contact("Lena Hartmann", followUp(iso(23, 15), "Ask about the offer"));
   expect(await list()).toEqual({ notifications: [], total: 0, unread: 0, next: iso(23, 15) });
@@ -342,7 +341,11 @@ test("the loader's open Reminders are exactly the dated ones isDoneReminder call
     ["open", "done"].flatMap((state) => [true, false].map((dated) => ({ title: `${repeat} ${state} ${dated}`, repeat, state, dated }))),
   );
   await withoutJournal(testApp.database.db, (tx) =>
-    tx.insert(notes).values(rows.map(({ title, repeat, state, dated }) => ({ title, state, reminderAt: dated ? new Date(iso(22)) : null, reminderTimed: dated ? false : null, reminderRepeat: dated ? repeat : null }))),
+    tx
+      .insert(notes)
+      .values(
+        rows.map(({ title, repeat, state, dated }) => ({ title, state, reminderAt: dated ? new Date(iso(22)) : null, reminderTimed: dated ? false : null, reminderRepeat: dated ? repeat : null })),
+      ),
   );
   const shown = (await listed()).map((found) => (found.facts as { title: string }).title).toSorted();
   const expected = rows.filter(({ dated, repeat, state }) => dated && !isDoneReminder({ reminder: { at: iso(22), timed: false, repeat }, state })).map(({ title }) => title);
@@ -431,7 +434,10 @@ test("a planned Interaction stops asking once dismissed, edited after its time, 
   const keys = async () => (await listed()).map((notification) => notification.key).toSorted();
   expect(await keys()).toEqual([dismissed, edited, moved, deleted, kept].map(({ id }) => `planned:${id}`).toSorted());
 
-  await post((await listed()).filter((notification) => notification.key === `planned:${dismissed.id}`), { dismissed: true });
+  await post(
+    (await listed()).filter((notification) => notification.key === `planned:${dismissed.id}`),
+    { dismissed: true },
+  );
   expect((await request("PATCH", `/api/entities/interactions/${edited.id}`, { contacts: [await contact("Mia Schröder")] })).statusCode).toBe(200);
   expect((await request("PATCH", `/api/entities/interactions/${moved.id}`, { occurredAt: iso(23, 8) })).statusCode).toBe(200);
   expect((await request("DELETE", `/api/entities/interactions/${deleted.id}`)).statusCode).toBe(200);
@@ -621,5 +627,10 @@ test("marked names only what a call changed, so Undo of Mark All Read makes the 
 
   const undone = await post(all.marked, { read: false });
   expect(undone.marked).toEqual(all.marked);
-  expect(undone.data.notifications.filter(({ read }) => !read).map(({ key }) => key).toSorted()).toEqual(unreadKeys.toSorted());
+  expect(
+    undone.data.notifications
+      .filter(({ read }) => !read)
+      .map(({ key }) => key)
+      .toSorted(),
+  ).toEqual(unreadKeys.toSorted());
 });

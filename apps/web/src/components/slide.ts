@@ -206,7 +206,9 @@ export function useSlide<At extends SlideAt>(surface: RefObject<HTMLElement | nu
           (up) => {
             if (!ours(up)) return;
             gesture.abort();
-            const swiped = taken ? null : swipeStep({ startX: down.clientX, width: window.innerWidth, dx: up.clientX - down.clientX, dy: up.clientY - down.clientY, ms: up.timeStamp - down.timeStamp });
+            const swiped = taken
+              ? null
+              : swipeStep({ startX: down.clientX, width: window.innerWidth, dx: up.clientX - down.clientX, dy: up.clientY - down.clientY, ms: up.timeStamp - down.timeStamp });
             const step = swiped !== null && latest.current.can(swiped) ? swiped : null;
             if (step === null) {
               if (parts) swallowTap();

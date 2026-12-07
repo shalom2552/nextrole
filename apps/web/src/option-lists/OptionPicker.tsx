@@ -80,13 +80,16 @@ export function OptionPicker(props: OptionPickerProps) {
             <ColorOption key={option.id} name={option.name} hex={hexOf(option.color)} className={index < chosen.length - 1 ? "shrink-0" : undefined} />
           ))}
         </span>
-        <span className="sr-only">{listOf(chosen.map((option) => option.name), "and")}</span>
+        <span className="sr-only">
+          {listOf(
+            chosen.map((option) => option.name),
+            "and",
+          )}
+        </span>
       </>
     ) : undefined;
 
-  const menu = (inSheet: boolean) => (
-    <PickerMenu {...props} options={options} list={list} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />
-  );
+  const menu = (inSheet: boolean) => <PickerMenu {...props} options={options} list={list} touch={touch} close={() => setOpen(false)} onEdit={inSheet ? undefined : openEditor} />;
 
   function openEditor() {
     setOpen(false);
@@ -196,21 +199,13 @@ function PickerMenu(props: PickerMenuProps) {
 
   return (
     <PickerCommand filter={matchesName} defaultValue={props.multiple ? undefined : (props.value ?? undefined)}>
-      <PickerSearch
-        value={search}
-        onValueChange={setSearch}
-        name={inputName(definition.slug, "search")}
-        label={text.searchLabel(label)}
-        placeholder={pickOnly ? text.search : text.searchOrCreate}
-      />
+      <PickerSearch value={search} onValueChange={setSearch} name={inputName(definition.slug, "search")} label={text.searchLabel(label)} placeholder={pickOnly ? text.search : text.searchOrCreate} />
       {failure && <PickerError error={failure} title={text.loadError(definition.labels)} />}
       <PickerList label={label} touch={touch}>
         {known && <PickerEmpty />}
         {!known && !failure && <PickerLoading label={text.loading} />}
         {failure && <PickerRetry touch={touch} onRetry={() => void list.refetch()} />}
-        {!props.multiple && !props.required && search === "" && (
-          <PickerNoneItem touch={touch} checked={props.value === null} onSelect={() => choose(null)} />
-        )}
+        {!props.multiple && !props.required && search === "" && <PickerNoneItem touch={touch} checked={props.value === null} onSelect={() => choose(null)} />}
         {groups
           ? groups
               .filter((group) => group.options.length > 0)

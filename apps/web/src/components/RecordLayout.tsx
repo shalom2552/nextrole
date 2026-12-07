@@ -27,7 +27,7 @@ function useNameCut() {
     if (!slot) return;
     const check = () => {
       const box = slot.querySelector<HTMLElement>(clampedName);
-      slot.toggleAttribute("data-cut", box !== null && !box.matches("[data-slot=line-input]:focus") &&box.scrollHeight > box.clientHeight + 1);
+      slot.toggleAttribute("data-cut", box !== null && !box.matches("[data-slot=line-input]:focus") && box.scrollHeight > box.clientHeight + 1);
     };
     const later = () => requestAnimationFrame(check);
     const observer = new ResizeObserver(check);
@@ -108,11 +108,7 @@ interface RecordFactProps {
 
 export function RecordFact({ label, htmlFor, typed = false, children }: RecordFactProps) {
   return (
-    <div
-      data-slot="record-fact"
-      data-typed={typed || undefined}
-      className="flex min-w-0 max-w-full items-start *:last:min-w-0 *:last:flex-1"
-    >
+    <div data-slot="record-fact" data-typed={typed || undefined} className="flex min-w-0 max-w-full items-start *:last:min-w-0 *:last:flex-1">
       <label htmlFor={htmlFor} className="sr-only">
         {label}
       </label>

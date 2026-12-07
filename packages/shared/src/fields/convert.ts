@@ -118,9 +118,7 @@ function toList(value: unknown, from: CustomFieldSettings, to: { several: boolea
   const matched: string[] = [];
   const lost: string[] = [];
   for (const item of items) {
-    const option =
-      context.to.find((candidate) => candidate.id === item.id) ??
-      context.to.find((candidate) => candidate.name.toLowerCase() === item.name.toLowerCase());
+    const option = context.to.find((candidate) => candidate.id === item.id) ?? context.to.find((candidate) => candidate.name.toLowerCase() === item.name.toLowerCase());
     if (!option) lost.push(item.name);
     else if (matched.includes(option.id)) continue;
     else if (!to.several && matched.length > 0) lost.push(item.name);
@@ -130,12 +128,7 @@ function toList(value: unknown, from: CustomFieldSettings, to: { several: boolea
   return { value: kept, lost: lost.length > 0 ? lost.join(", ") : null };
 }
 
-function convertRelation(
-  value: unknown,
-  from: CustomFieldSettings & { kind: "relation" },
-  to: CustomFieldSettings & { kind: "relation" },
-  options: readonly ConvertOption[],
-): Conversion {
+function convertRelation(value: unknown, from: CustomFieldSettings & { kind: "relation" }, to: CustomFieldSettings & { kind: "relation" }, options: readonly ConvertOption[]): Conversion {
   const ids = (Array.isArray(value) ? value : [value]) as string[];
   const lost = (dropped: readonly string[]) => (dropped.length > 0 ? relationTitles(dropped, options).join(", ") || null : null);
   if (from.target !== to.target) return { value: null, lost: lost(ids) };
@@ -164,12 +157,7 @@ export function convertValue(value: unknown, from: CustomFieldSettings, to: Cust
   return { value: isEmptyValue(next) ? null : next, lost: dropsTime ? whole().slice(11) : null };
 }
 
-export function seedOptionNames(
-  values: readonly unknown[],
-  from: CustomFieldSettings,
-  several: boolean,
-  context: Omit<ConvertContext, "to">,
-): string[] {
+export function seedOptionNames(values: readonly unknown[], from: CustomFieldSettings, several: boolean, context: Omit<ConvertContext, "to">): string[] {
   const names = new Map<string, string>();
   for (const value of values) {
     if (isEmptyValue(value)) continue;

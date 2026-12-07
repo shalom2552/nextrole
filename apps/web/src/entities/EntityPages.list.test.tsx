@@ -43,14 +43,21 @@ test("Organizations opens from Records with every Organization and its main fiel
 
   const rows = await loadedRows();
   await within(rows[1] as HTMLElement).findAllByText("Employer");
-  expect(within(rows[0] as HTMLElement).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
-    nameLabel,
-    copy.terms.kind.title.one,
-    copy.terms.location.title.one,
-    "Website",
-  ]);
-  expect(within(rows[1] as HTMLElement).getAllByRole("cell").map(shownText)).toEqual(["Acme", "Employer", "Tel Aviv", "acme.com"]);
-  expect(within(rows[1] as HTMLElement).getByRole("link", { name: "acme.com" }).getAttribute("href")).toBe("https://acme.com");
+  expect(
+    within(rows[0] as HTMLElement)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent),
+  ).toEqual([nameLabel, copy.terms.kind.title.one, copy.terms.location.title.one, "Website"]);
+  expect(
+    within(rows[1] as HTMLElement)
+      .getAllByRole("cell")
+      .map(shownText),
+  ).toEqual(["Acme", "Employer", "Tel Aviv", "acme.com"]);
+  expect(
+    within(rows[1] as HTMLElement)
+      .getByRole("link", { name: "acme.com" })
+      .getAttribute("href"),
+  ).toBe("https://acme.com");
   expect(within(rows[2] as HTMLElement).getByText("Bootcamp")).toBeDefined();
   const urls = vi.mocked(globalThis.fetch).mock.calls.map(([url]) => String(url));
   expect(urls).toContain("/api/custom-fields?entityType=organizations");
@@ -78,7 +85,11 @@ test.each([
     const create = await screen.findByRole("link", { name: newOrganizationLabel });
 
     expect(within(bar).queryAllByRole("link")).toEqual([]);
-    expect(within(bar).queryAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(buttons);
+    expect(
+      within(bar)
+        .queryAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(buttons);
     expect(bar.contains(create)).toBe(false);
   } finally {
     window.innerWidth = before;
@@ -206,7 +217,10 @@ describe("Organizations list settings", () => {
   const count = (n: number) => countOf(n, type.labels.sentence);
   const param = (key: string) => JSON.parse(new URLSearchParams(window.location.search).get(key) ?? "null");
   const chips = () => within(screen.getByRole("list", { name: copy.lists.filter.filters }));
-  const chipTexts = () => chips().getAllByRole("button", { name: /:/ }).map((chip) => chip.textContent);
+  const chipTexts = () =>
+    chips()
+      .getAllByRole("button", { name: /:/ })
+      .map((chip) => chip.textContent);
   const openDisplay = () => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
 
   async function openFilterField(label: string) {
@@ -275,7 +289,11 @@ describe("Organizations list settings", () => {
 
     expect(screen.getByText(count(1))).toBeDefined();
     expect(screen.getByRole("button", { name: copy.lists.filter.active(copy.lists.filter.title, 2) })).toBeDefined();
-    expect(chips().getAllByRole("button", { name: /^(Score|Funding):/ }).map((chip) => chip.textContent)).toEqual([`Score: ${copy.lists.filter.over("5")}`, "Funding: Series A"]);
+    expect(
+      chips()
+        .getAllByRole("button", { name: /^(Score|Funding):/ })
+        .map((chip) => chip.textContent),
+    ).toEqual([`Score: ${copy.lists.filter.over("5")}`, "Funding: Series A"]);
     expect(param("filters")).toEqual([
       { field: score.id, type: "number", op: "gt", value: 5 },
       { field: stage.id, type: "options", ids: [seriesA.id] },

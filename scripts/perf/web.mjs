@@ -25,7 +25,12 @@ function instrument() {
   } catch {}
   try {
     new PerformanceObserver((list) =>
-      perf.events.push(...list.getEntries().filter((e) => e.interactionId).map((e) => ({ name: e.name, start: e.startTime, duration: e.duration, interaction: e.interactionId }))),
+      perf.events.push(
+        ...list
+          .getEntries()
+          .filter((e) => e.interactionId)
+          .map((e) => ({ name: e.name, start: e.startTime, duration: e.duration, interaction: e.interactionId })),
+      ),
     ).observe({ type: "event", durationThreshold: 16, buffered: true });
   } catch {}
   try {
@@ -35,7 +40,11 @@ function instrument() {
           start: e.startTime,
           duration: e.duration,
           blocking: e.blockingDuration,
-          scripts: e.scripts.map((s) => ({ duration: s.duration, invoker: s.invoker, source: `${s.sourceFunctionName || "?"} ${(s.sourceURL || "").replace(location.origin, "")}:${s.sourceCharPosition}` })),
+          scripts: e.scripts.map((s) => ({
+            duration: s.duration,
+            invoker: s.invoker,
+            source: `${s.sourceFunctionName || "?"} ${(s.sourceURL || "").replace(location.origin, "")}:${s.sourceCharPosition}`,
+          })),
         })),
       ),
     ).observe({ type: "long-animation-frame", buffered: true });
@@ -160,7 +169,12 @@ function instrument() {
       loafCount: loafs.length,
       loafBlockingMs: loafs.reduce((total, l) => total + l.blocking, 0),
       loafWorstMs: worst?.duration ?? 0,
-      worstScript: worst?.scripts.toSorted((a, b) => b.duration - a.duration).slice(0, 2).map((s) => `${Math.round(s.duration)} ms ${s.invoker} ${s.source}`).join("; ") ?? null,
+      worstScript:
+        worst?.scripts
+          .toSorted((a, b) => b.duration - a.duration)
+          .slice(0, 2)
+          .map((s) => `${Math.round(s.duration)} ms ${s.invoker} ${s.source}`)
+          .join("; ") ?? null,
       longTaskMs: perf.longtasks.filter(inWindow).reduce((total, t) => total + t.duration, 0),
       apiCalls: perf.fetches.filter((f) => f.start >= probe.from && f.url.includes("/api/")).length,
     };
@@ -265,7 +279,10 @@ async function watchNetwork(context, page) {
       fromCache: net.requests.filter((r) => r.from === "disk").length,
       notModified: net.requests.filter((r) => r.status === 304).length,
       api: api.map((r) => `${r.method} ${new URL(r.url).pathname}${new URL(r.url).search}`),
-      largest: wire.toSorted((a, b) => b.bytes - a.bytes).slice(0, 5).map((r) => `${Math.round(r.bytes / 1024)} KiB ${new URL(r.url).pathname}`),
+      largest: wire
+        .toSorted((a, b) => b.bytes - a.bytes)
+        .slice(0, 5)
+        .map((r) => `${Math.round(r.bytes / 1024)} KiB ${new URL(r.url).pathname}`),
     };
   };
   return net;
@@ -302,7 +319,23 @@ async function loadScreen(session, path) {
 function summarize(all) {
   const samples = all.filter((s) => !s.failed);
   const failed = all.filter((s) => s.failed);
-  const keys = ["readyMs", "longTaskMs", "blockingMs", "requests", "overWire", "bytes", "statements", "notModified", "fromServiceWorker", "fromCache", "domNodes", "ms", "settledMs", "inpMs", "apiCalls"];
+  const keys = [
+    "readyMs",
+    "longTaskMs",
+    "blockingMs",
+    "requests",
+    "overWire",
+    "bytes",
+    "statements",
+    "notModified",
+    "fromServiceWorker",
+    "fromCache",
+    "domNodes",
+    "ms",
+    "settledMs",
+    "inpMs",
+    "apiCalls",
+  ];
   const result = { n: samples.length };
   if (failed.length) Object.assign(result, { failed: failed.length, failedAfterMs: Math.max(...failed.map((s) => s.failedAfterMs)), failure: failed[0].failed });
   for (const key of keys) if (samples.some((s) => typeof s[key] === "number")) result[key] = round(median(samples.map((s) => s[key])));
@@ -361,7 +394,17 @@ async function screens() {
   const field = (await getJson("/api/custom-fields"))[0];
   const stickyNote = (await getJson("/api/dashboard")).widgets.find((widget) => widget.kind === "stickyNote")?.options.note;
   const settingsSections = [...readFileSync("/app/apps/web/src/settings/layout.ts", "utf8").matchAll(/id: "([a-z-]+)"/g)].map((m) => `/settings/${m[1]}`);
-  const fieldsSections = ["/fields/organizations", "/fields/contacts", "/fields/applications", "/fields/interactions", "/fields/notes", "/fields/stages", "/fields/lists", "/fields/colors", "/fields/built-in"];
+  const fieldsSections = [
+    "/fields/organizations",
+    "/fields/contacts",
+    "/fields/applications",
+    "/fields/interactions",
+    "/fields/notes",
+    "/fields/stages",
+    "/fields/lists",
+    "/fields/colors",
+    "/fields/built-in",
+  ];
   return [
     { path: "/", label: "/ (startup, Dashboard)" },
     { path: "/calendar" },
@@ -391,7 +434,17 @@ async function screens() {
   ];
 }
 
-const results = { measure: "web", size, profile: desktop ? "desktop 1440x900, no throttling" : throttling ? "phone 412x915, CPU 6x, Slow 4G" : "phone 412x915, no throttling", base: BASE, runs: RUNS, screens: [], flows: [], probes: [], errors: [] };
+const results = {
+  measure: "web",
+  size,
+  profile: desktop ? "desktop 1440x900, no throttling" : throttling ? "phone 412x915, CPU 6x, Slow 4G" : "phone 412x915, no throttling",
+  base: BASE,
+  runs: RUNS,
+  screens: [],
+  flows: [],
+  probes: [],
+  errors: [],
+};
 const load = () => readFileSync("/proc/loadavg", "utf8").trim();
 results.loadAtStart = load();
 const mode = (await (await fetch(`${BASE}/`)).text()).includes("/@vite/client") ? "dev" : "prod";
@@ -528,7 +581,9 @@ async function flow(session, name, { setup, act, done, watch, runs = RUNS, settl
   const firstDone = samples.find((s) => !s.failed);
   const entry = { flow: name, ...summarize(samples), first: firstDone ? round(firstDone.ms) : null, load: load() };
   results.flows.push(entry);
-  console.log(`${name.padEnd(52)} ${String(entry.ms ?? (entry.failed ? "fail" : "-")).padStart(6)} ms (first ${String(entry.first).padStart(5)})  settled ${String(entry.settledMs).padStart(6)} ms  INP ${String(entry.inpMs).padStart(4)} ms  api ${entry.apiCalls}`);
+  console.log(
+    `${name.padEnd(52)} ${String(entry.ms ?? (entry.failed ? "fail" : "-")).padStart(6)} ms (first ${String(entry.first).padStart(5)})  settled ${String(entry.settledMs).padStart(6)} ms  INP ${String(entry.inpMs).padStart(4)} ms  api ${entry.apiCalls}`,
+  );
   writeFileSync(out, JSON.stringify(results, null, 2));
 }
 
@@ -823,7 +878,27 @@ if (flowsWanted) {
   await session.close();
 }
 
-const probeKeys = ["scrolledPx", "frameMedian", "frameP95", "frameWorst", "over16", "over50", "frames", "keyMedian", "keyP95", "keyWorst", "keys", "inpMs", "answerMs", "loafCount", "loafBlockingMs", "loafWorstMs", "longTaskMs", "apiCalls", "windowMs"];
+const probeKeys = [
+  "scrolledPx",
+  "frameMedian",
+  "frameP95",
+  "frameWorst",
+  "over16",
+  "over50",
+  "frames",
+  "keyMedian",
+  "keyP95",
+  "keyWorst",
+  "keys",
+  "inpMs",
+  "answerMs",
+  "loafCount",
+  "loafBlockingMs",
+  "loafWorstMs",
+  "longTaskMs",
+  "apiCalls",
+  "windowMs",
+];
 
 function summarizeProbe(all) {
   const samples = all.filter((s) => !s.failed);
@@ -910,17 +985,20 @@ if (probesWanted) {
         }),
     );
   const scroll = async (selector, distance, wholePage = false) => {
-    const target = await page.evaluate(([selector, wholePage]) => {
-      const root = document.querySelector(selector);
-      if (!root) throw new Error(`nothing matches ${selector}`);
-      const room = (el) => el.scrollHeight - el.clientHeight - el.scrollTop;
-      const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && room(el) > 10;
-      const el = (!wholePage && [root, ...root.querySelectorAll("*")].filter(scrolls).sort((a, b) => room(b) - room(a))[0]) || document.scrollingElement;
-      window.__perfScroller = el;
-      const box = (el === document.scrollingElement ? root : el).getBoundingClientRect();
-      const [left, right, top, bottom] = [Math.max(box.left, 0), Math.min(box.right, innerWidth), Math.max(box.top, 0), Math.min(box.bottom, innerHeight)];
-      return { x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), top: Math.round(top), bottom: Math.round(bottom), room: room(el), from: el.scrollTop };
-    }, [selector, wholePage]);
+    const target = await page.evaluate(
+      ([selector, wholePage]) => {
+        const root = document.querySelector(selector);
+        if (!root) throw new Error(`nothing matches ${selector}`);
+        const room = (el) => el.scrollHeight - el.clientHeight - el.scrollTop;
+        const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY) && room(el) > 10;
+        const el = (!wholePage && [root, ...root.querySelectorAll("*")].filter(scrolls).sort((a, b) => room(b) - room(a))[0]) || document.scrollingElement;
+        window.__perfScroller = el;
+        const box = (el === document.scrollingElement ? root : el).getBoundingClientRect();
+        const [left, right, top, bottom] = [Math.max(box.left, 0), Math.min(box.right, innerWidth), Math.max(box.top, 0), Math.min(box.bottom, innerHeight)];
+        return { x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), top: Math.round(top), bottom: Math.round(bottom), room: room(el), from: el.scrollTop };
+      },
+      [selector, wholePage],
+    );
     const wanted = Math.min(distance, target.room);
     if (desktop) {
       await net.cdp.send("Input.synthesizeScrollGesture", { x: target.x, y: target.y, yDistance: -wanted, speed: 1500, gestureSourceType: "mouse" });

@@ -1,16 +1,4 @@
-import {
-  changeLabel,
-  copy,
-  type EntityType,
-  entityTypeOf,
-  isSameSetting,
-  isUuid,
-  parseViewDraft,
-  parseViewPatch,
-  type SavedView,
-  type SavedViewPatch,
-  viewGone,
-} from "@nextrole/shared";
+import { changeLabel, copy, type EntityType, entityTypeOf, isSameSetting, isUuid, parseViewDraft, parseViewPatch, type SavedView, type SavedViewPatch, viewGone } from "@nextrole/shared";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { Refusal, refusingViolations, accepted } from "../errors.js";

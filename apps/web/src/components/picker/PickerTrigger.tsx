@@ -16,14 +16,7 @@ export const fieldButton =
 
 export function PickerTrigger({ text, placeholder, loading = false, leading, display, className, ...props }: PickerTriggerProps) {
   return (
-    <button
-      type="button"
-      title={text || undefined}
-      aria-busy={loading || undefined}
-      className={cn(fieldButton, "justify-between px-picker-x", className)}
-      {...props}
-      data-slot="option-picker-trigger"
-    >
+    <button type="button" title={text || undefined} aria-busy={loading || undefined} className={cn(fieldButton, "justify-between px-picker-x", className)} {...props} data-slot="option-picker-trigger">
       {loading ? (
         <Skeleton className="h-line flex-1" />
       ) : (

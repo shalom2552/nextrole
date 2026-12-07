@@ -69,10 +69,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const moves = useCardMoves(builtIn, data?.records);
   const records = moves.records;
   const today = useToday();
-  const result = useMemo(
-    () => (data && records && deferredState ? applyListState(records, deferredState, data.fields, data.context, today) : undefined),
-    [data, records, deferredState, today],
-  );
+  const result = useMemo(() => (data && records && deferredState ? applyListState(records, deferredState, data.fields, data.context, today) : undefined), [data, records, deferredState, today]);
   const archivedShown = useMemo(() => result?.records.filter(isArchived).length ?? 0, [result]);
   const colorOf = useOptionColors();
   const groups = useMemo(() => result && tableGroups(result.groups, colorOf), [result, colorOf]);
@@ -87,16 +84,16 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const hiddenColumn = useMemo(() => groupHidesColumn(fields ?? noFields, state.group), [fields, state.group]);
   const boardField = kanban && deferredState ? fields?.find((field) => field.key === deferredState.group) : undefined;
   const board = useMemo(
-    () =>
-      groups && data && boardField && deferredState ? boardColumns(groups, { type: data.type, field: boardField, state: deferredState, context: data.context, today }) : undefined,
+    () => (groups && data && boardField && deferredState ? boardColumns(groups, { type: data.type, field: boardField, state: deferredState, context: data.context, today }) : undefined),
     [groups, data, boardField, deferredState, today],
   );
   const { type, fields: columnFields } = data ?? (waiting ? {} : (query.shape ?? {}));
-  const shownKeys = columnFields ? visibleFields(state.columns, columnFields).map((field) => field.key).join("\n") : "";
-  const columns = useMemo(
-    () => (type && columnFields ? entityColumns(type, columnFields, shownKeys.split("\n"), today) : []),
-    [type, columnFields, shownKeys, today],
-  );
+  const shownKeys = columnFields
+    ? visibleFields(state.columns, columnFields)
+        .map((field) => field.key)
+        .join("\n")
+    : "";
+  const columns = useMemo(() => (type && columnFields ? entityColumns(type, columnFields, shownKeys.split("\n"), today) : []), [type, columnFields, shownKeys, today]);
   const labels = builtIn.labels;
   const boardList = boardField?.field?.kind === "singleOption" ? boardField.field.list : undefined;
   const boardDefinition = useMemo(() => (boardList ? definitionOf(boardList) : undefined), [boardList, definitionOf]);
@@ -118,20 +115,14 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
   const phone = useBelow("md");
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
-  const name = useMemo(
-    () => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""),
-    [type, identify],
-  );
+  const name = useMemo(() => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""), [type, identify]);
   const selection = useRowSelection(waiting ? undefined : shown, `${list.current ?? ""}|${state.viewType}`, name);
   const picked = useMemo(() => {
     const byId = new Map(data?.records.map((record) => [record.id, record]));
     return selection.ids.flatMap((id) => byId.get(id) ?? []);
   }, [data, selection.ids]);
   const shownCount = shown?.length ?? 0;
-  const bar = useMemo(
-    () => data && <BulkBar type={data.type} records={picked} total={shownCount} selection={selection} actions={bulkActionsOf(data.type)} />,
-    [data, picked, shownCount, selection],
-  );
+  const bar = useMemo(() => data && <BulkBar type={data.type} records={picked} total={shownCount} selection={selection} actions={bulkActionsOf(data.type)} />, [data, picked, shownCount, selection]);
 
   function sortBy(column: string) {
     change(({ sort: { field, direction } }) => ({ sort: { field: column, direction: field === column && direction === "asc" ? "desc" : "asc" } }));

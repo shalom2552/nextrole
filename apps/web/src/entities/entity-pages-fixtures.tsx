@@ -1,4 +1,16 @@
-import { applicationType, copy, type EntityRecord, type EntityReferences, type EntityType, emptyEntityValues, entityTypeOf, type Option, optionLists, organizationType, type CustomFieldDefinition } from "@nextrole/shared";
+import {
+  applicationType,
+  copy,
+  type EntityRecord,
+  type EntityReferences,
+  type EntityType,
+  emptyEntityValues,
+  entityTypeOf,
+  type Option,
+  optionLists,
+  organizationType,
+  type CustomFieldDefinition,
+} from "@nextrole/shared";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, vi } from "vitest";
@@ -28,8 +40,7 @@ export const bootcamp = testRecord(2, { name: "Bootcamp", kind: course.id, locat
 
 export let api: ReturnType<typeof fakeEntitiesApi>;
 
-const organizationLists = () =>
-  fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "organization-kinds": structuredClone(kinds), locations: structuredClone(places) });
+const organizationLists = () => fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), "organization-kinds": structuredClone(kinds), locations: structuredClone(places) });
 
 export function serve(options: Parameters<typeof fakeEntitiesApi>[0], customFields: CustomFieldDefinition[] = []) {
   api = fakeEntitiesApi(options);
@@ -230,8 +241,7 @@ export function changeStored(values: Record<string, unknown>) {
   record.values = { ...record.values, ...values };
 }
 
-export const neverAnswerSaves = () =>
-  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
+export const neverAnswerSaves = () => vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (init?.method === "PATCH" ? new Promise(() => {}) : api.fetch(url, init)));
 
 export const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -254,7 +264,10 @@ export const elsewhere = testRecord(4, { ...emptyEntityValues(applicationType), 
 export const applicationLists = (more: Record<string, Option[]> = {}) =>
   fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette), stages: structuredClone(stages), roles: structuredClone(roles), ...more });
 
-export function setupApplications(applications: EntityRecord[] = [backend], { organizations = plainOrganizations, more = {}, ...options }: { organizations?: EntityRecord[]; more?: Record<string, Option[]> } & Partial<Parameters<typeof fakeEntitiesApi>[0]> = {}) {
+export function setupApplications(
+  applications: EntityRecord[] = [backend],
+  { organizations = plainOrganizations, more = {}, ...options }: { organizations?: EntityRecord[]; more?: Record<string, Option[]> } & Partial<Parameters<typeof fakeEntitiesApi>[0]> = {},
+) {
   const lists = applicationLists(more);
   const { records, ...rest } = options;
   return serve(

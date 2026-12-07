@@ -140,10 +140,7 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
     },
     [slide, say, tell],
   );
-  const start = useCallback(
-    (down: PointerEvent, cell: HTMLElement) => run(down, (lift) => cardHeld(cell, lift, (aim, to) => latest.current.place?.(aim, to))),
-    [run],
-  );
+  const start = useCallback((down: PointerEvent, cell: HTMLElement) => run(down, (lift) => cardHeld(cell, lift, (aim, to) => latest.current.place?.(aim, to))), [run]);
   const putBack = useCallback(() => {
     const press = active.current;
     if (!press?.lifted()) return false;
@@ -321,12 +318,7 @@ export function DragRoot({ drag, movable, children, ...props }: ComponentProps<"
     if (cell && event.currentTarget.contains(cell)) drag.start(event.nativeEvent, cell);
   };
   return (
-    <div
-      ref={movable ? drag.hold : undefined}
-      data-movable={movable ? "" : undefined}
-      onPointerDown={movable ? lift : undefined}
-      {...props}
-    >
+    <div ref={movable ? drag.hold : undefined} data-movable={movable ? "" : undefined} onPointerDown={movable ? lift : undefined} {...props}>
       {children}
       {drag.preview}
       <p ref={drag.region} aria-live="polite" className="sr-only" />

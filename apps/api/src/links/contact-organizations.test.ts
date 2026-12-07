@@ -1,13 +1,4 @@
-import {
-  contactOrganizationsLink,
-  copy,
-  type EntityRecord,
-  type LinkRowOf,
-  type LinkSideOf,
-  type LinkWithSidesOf,
-  linkRowOnSide,
-  type Option,
-} from "@nextrole/shared";
+import { contactOrganizationsLink, copy, type EntityRecord, type LinkRowOf, type LinkSideOf, type LinkWithSidesOf, linkRowOnSide, type Option } from "@nextrole/shared";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { contacts, organizations } from "../db/schema.js";

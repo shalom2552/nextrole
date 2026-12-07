@@ -18,10 +18,9 @@ function interactionWords(kind: InteractionKind, way: string, names: readonly st
   return `${kindName} ${way} ${list(shown, "and")}`;
 }
 
-const interactionName = (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) =>
-  interactionWords(kind, kind === "message" ? toward(direction) : "with", names);
+const interactionName = (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => interactionWords(kind, kind === "message" ? toward(direction) : "with", names);
 
-const followUpCount =(n: number) => (n === 1 ? capitalized(terms.followUp.sentence.one) : count(n, terms.followUp.sentence));
+const followUpCount = (n: number) => (n === 1 ? capitalized(terms.followUp.sentence.one) : count(n, terms.followUp.sentence));
 
 export const records = {
   fields: {

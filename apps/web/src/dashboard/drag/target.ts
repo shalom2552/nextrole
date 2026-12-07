@@ -68,7 +68,9 @@ function closestTo<T extends Element>(elements: Iterable<T>, x: number, y: numbe
 const none: Box = { left: 0, top: 0, right: 0, bottom: 0 };
 
 export function slideOf(element: Element): { x: number; y: number } {
-  const [x = 0, y = 0] = getComputedStyle(element).translate.split(" ").map((part) => Number.parseFloat(part) || 0);
+  const [x = 0, y = 0] = getComputedStyle(element)
+    .translate.split(" ")
+    .map((part) => Number.parseFloat(part) || 0);
   return { x, y };
 }
 
@@ -102,7 +104,13 @@ const fills = (layout: DrawnLayout): boolean => !layout.phone && layout.main.hei
 
 function spotsIn(zone: DrawnZone, ids: readonly string[], rowsOf: RowsOf, fill: boolean): Map<string, GridSpot> {
   const widths = new Map(zone.cards.map((card) => [card.widget.id, card.widget.width]));
-  return new Map(placeGrid(ids.map((id) => ({ id, width: widths.get(id) ?? 1, rows: rowsOf(id) })), zone.columns, fill).map((spot) => [spot.card.id, spot]));
+  return new Map(
+    placeGrid(
+      ids.map((id) => ({ id, width: widths.get(id) ?? 1, rows: rowsOf(id) })),
+      zone.columns,
+      fill,
+    ).map((spot) => [spot.card.id, spot]),
+  );
 }
 
 const idsOf = (zone: DrawnZone): string[] => zone.cards.map((card) => card.widget.id);
@@ -165,7 +173,11 @@ export function keyPlaces(layout: DrawnLayout, boxOf: (id: string) => Box, rowsO
   } else if (vertical) {
     const column = idsOf(zone);
     const index = column.indexOf(id);
-    if (key === "up") return column.slice(0, index).reverse().map((card) => placeIn(zone, card, "next"));
+    if (key === "up")
+      return column
+        .slice(0, index)
+        .reverse()
+        .map((card) => placeIn(zone, card, "next"));
     return column.slice(index + 1).map((card) => placeIn(zone, after(zone, card), "previous"));
   }
   const step = key === "left" ? -1 : 1;

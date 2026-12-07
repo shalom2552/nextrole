@@ -13,6 +13,10 @@ export function useDuplicateEntityAction(type: EntityType, record: EntityRecord,
     label: copy.records.delete.duplicate(type.labels),
     icon: CopyIcon,
     disabled: duplicate.isPending,
-    onClick: () => void duplicate.mutateAsync(record.id).then(({ data }) => navigate({ to: recordPath(type, data.id) }), () => {}),
+    onClick: () =>
+      void duplicate.mutateAsync(record.id).then(
+        ({ data }) => navigate({ to: recordPath(type, data.id) }),
+        () => {},
+      ),
   };
 }

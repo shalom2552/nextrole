@@ -30,7 +30,14 @@ const setupNav = {
 
 function renderPages(path: string) {
   const entityPages = [
-    { path: "/things", page: () => <Page title="Things" layout="collection">list</Page> },
+    {
+      path: "/things",
+      page: () => (
+        <Page title="Things" layout="collection">
+          list
+        </Page>
+      ),
+    },
     {
       path: "/setup",
       page: () => (

@@ -28,8 +28,7 @@ function read(key: string): Kept<unknown> | null {
 function remove(key: string) {
   try {
     localStorage.removeItem(prefix + key);
-  } catch {
-  }
+  } catch {}
 }
 
 export function takeDraftCopy<T>(key: string): DraftCopy<T> | null {
@@ -42,8 +41,7 @@ export function keepDraftCopy<T>(key: string, copy: DraftCopy<T>) {
   const kept: Kept<T> = { ...copy, page: thisPage, keptAt: Date.now() };
   try {
     localStorage.setItem(prefix + key, JSON.stringify(kept));
-  } catch {
-  }
+  } catch {}
 }
 
 export function releaseDraftCopy(key: string) {

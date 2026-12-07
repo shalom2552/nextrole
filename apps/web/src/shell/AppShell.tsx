@@ -152,7 +152,8 @@ export function AppShell({ nav }: AppShellProps) {
   );
 }
 
-const collapsedShowsToggle = "group-data-[collapsible=icon]:group-hover/toggle:opacity-0 group-data-[collapsible=icon]:group-has-focus-visible/toggle:opacity-0 group-data-[collapsible=icon]:pointer-coarse:opacity-0";
+const collapsedShowsToggle =
+  "group-data-[collapsible=icon]:group-hover/toggle:opacity-0 group-data-[collapsible=icon]:group-has-focus-visible/toggle:opacity-0 group-data-[collapsible=icon]:pointer-coarse:opacity-0";
 
 function SidebarToggle() {
   const { state } = useSidebar();
@@ -175,11 +176,7 @@ function SidebarToggle() {
 function Brand({ toggle }: { toggle: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-nav-gap px-brand-x text-page-title text-foreground">
-      <span
-        aria-hidden
-        data-sidebar-fade
-        className={cn("flex size-brand shrink-0 items-center justify-center rounded-item bg-primary text-primary-foreground", toggle && collapsedShowsToggle)}
-      >
+      <span aria-hidden data-sidebar-fade className={cn("flex size-brand shrink-0 items-center justify-center rounded-item bg-primary text-primary-foreground", toggle && collapsedShowsToggle)}>
         <BriefcaseBusinessIcon className="size-brand-icon" />
       </span>
       <span data-sidebar-fade className="truncate group-data-[collapsible=icon]:text-clip group-data-[collapsible=icon]:opacity-0">
@@ -193,10 +190,7 @@ function NavGroup({ section, allItems }: { section: NavSection; allItems: readon
   const labelId = useId();
   return (
     <SidebarGroup role="group" aria-labelledby={labelId} className="px-sidebar-x pt-nav-group-top pb-nav-group-bottom">
-      <SidebarGroupLabel
-        id={labelId}
-        className="h-nav-label overflow-hidden whitespace-nowrap px-nav-item-x text-field-label text-faint group-data-[collapsible=icon]:-mt-nav-label"
-      >
+      <SidebarGroupLabel id={labelId} className="h-nav-label overflow-hidden whitespace-nowrap px-nav-item-x text-field-label text-faint group-data-[collapsible=icon]:-mt-nav-label">
         {section.label}
       </SidebarGroupLabel>
       <SidebarGroupContent>

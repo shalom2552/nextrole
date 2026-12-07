@@ -50,7 +50,9 @@ test("picking a day moves that entry to it, keeping its time of day, and Stage h
 
   pick("2026-11-03");
 
-  await waitFor(() => expect(historyWrites()).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}/stage-history/${sent.id}`, body: { enteredAt: "2026-11-03T15:30:00.000Z" } }]));
+  await waitFor(() =>
+    expect(historyWrites()).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}/stage-history/${sent.id}`, body: { enteredAt: "2026-11-03T15:30:00.000Z" } }]),
+  );
   await within(historyRegion()).findByText(readDate("2026-11-03T15:30:00.000Z", dayOf(new Date())));
   expect(box().value).toBe("2026-11-03");
   expect(toasts()).toEqual([]);
@@ -105,7 +107,9 @@ test("a day that is the day of the entry ahead of it puts the entry just after t
 
   pick("2026-11-01");
 
-  await waitFor(() => expect(historyWrites()).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}/stage-history/${sent.id}`, body: { enteredAt: "2026-11-01T18:00:00.001Z" } }]));
+  await waitFor(() =>
+    expect(historyWrites()).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}/stage-history/${sent.id}`, body: { enteredAt: "2026-11-01T18:00:00.001Z" } }]),
+  );
   await waitFor(() => expect(box().value).toBe("2026-11-01"));
 });
 
@@ -117,7 +121,9 @@ test("away from UTC the box shows the local day, and a pick keeps the local time
 
   pick("2026-11-04");
 
-  await waitFor(() => expect(historyWrites()).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}/stage-history/${late.id}`, body: { enteredAt: "2026-11-03T20:00:00.000Z" } }]));
+  await waitFor(() =>
+    expect(historyWrites()).toEqual([{ method: "PATCH", url: `/api/entities/applications/${backend.id}/stage-history/${late.id}`, body: { enteredAt: "2026-11-03T20:00:00.000Z" } }]),
+  );
 });
 
 test("when Stage history can't load, Applied shows the day with the load error and Retry, and Retry brings the box", async () => {

@@ -88,7 +88,13 @@ test("a Block whose name matches is never listed", async () => {
   const list = await open();
 
   search("acme");
-  await waitFor(() => expect(within(list).getAllByRole("option").map((row) => row.querySelector("[title]")?.getAttribute("title"))).toEqual(["Acme"]));
+  await waitFor(() =>
+    expect(
+      within(list)
+        .getAllByRole("option")
+        .map((row) => row.querySelector("[title]")?.getAttribute("title")),
+    ).toEqual(["Acme"]),
+  );
 });
 
 test("typing asks the server and shows only its matches", async () => {
@@ -205,7 +211,13 @@ test("once the text changes, records found for the old text stay unhighlighted a
   renderPicker();
   const list = await open();
   search("acm");
-  await waitFor(() => expect(within(list).getAllByRole("option").map((row) => row.textContent?.startsWith("Acme"))).toEqual([true, false]));
+  await waitFor(() =>
+    expect(
+      within(list)
+        .getAllByRole("option")
+        .map((row) => row.textContent?.startsWith("Acme")),
+    ).toEqual([true, false]),
+  );
   const input = screen.getByPlaceholderText(copy.common.components.relationPicker.searchOrCreate);
 
   search("acmex");

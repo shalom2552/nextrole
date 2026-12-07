@@ -111,8 +111,15 @@ test("only date, Follow-Up and Reminder fields take a date role", () => {
 test("every date role sits on a stored field, and a type with an end has exactly one start", () => {
   for (const type of entityTypes) {
     const roles = type.fields.flatMap((field) => (field.role ? [{ role: field.role, stored: isStoredField(field) }] : []));
-    expect(roles.filter((role) => !role.stored), type.slug).toEqual([]);
-    if (roles.some(({ role }) => role === "end")) expect(roles.filter(({ role }) => role === "start"), type.slug).toHaveLength(1);
+    expect(
+      roles.filter((role) => !role.stored),
+      type.slug,
+    ).toEqual([]);
+    if (roles.some(({ role }) => role === "end"))
+      expect(
+        roles.filter(({ role }) => role === "start"),
+        type.slug,
+      ).toHaveLength(1);
   }
 });
 

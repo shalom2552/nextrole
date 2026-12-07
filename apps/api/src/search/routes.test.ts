@@ -116,14 +116,7 @@ test("ranks exact title, then title prefix, then a word in the title, then title
   await create("contacts", { name: "rust" });
   await create("organizations", { name: "Rusty Belt" });
 
-  expect(titles(await search("?q=rust"))).toEqual([
-    "contacts:rust",
-    "contacts:Rustacean",
-    "organizations:Rusty Belt",
-    "contacts:Vintage Rust",
-    "organizations:Trust Co",
-    "organizations:Mozilla",
-  ]);
+  expect(titles(await search("?q=rust"))).toEqual(["contacts:rust", "contacts:Rustacean", "organizations:Rusty Belt", "contacts:Vintage Rust", "organizations:Trust Co", "organizations:Mozilla"]);
 });
 
 test("a term with regex characters like c++ or (a matches only itself, ranked as the shared examples say", async () => {
@@ -207,8 +200,7 @@ test("a limit that is not a positive whole number is refused", async () => {
 });
 
 test("a searchable custom field matches and ranks with the other fields; a number field does not match", async () => {
-  const addField = async (entityType: string, label: string, kind: string) =>
-    (await request("POST", "/api/custom-fields", { entityType, label, kind })).json().data.id;
+  const addField = async (entityType: string, label: string, kind: string) => (await request("POST", "/api/custom-fields", { entityType, label, kind })).json().data.id;
   const motto = await addField("organizations", "Motto", "text");
   const nickname = await addField("contacts", "Nickname", "text");
   const size = await addField("organizations", "Headcount", "number");

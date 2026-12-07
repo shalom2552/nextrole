@@ -35,9 +35,7 @@ function cut<Row extends WaitingRow>(rows: readonly Row[]): WaitingCut<Row> {
 }
 
 const dueRows = ({ subjects }: WaitingList): DueRow[] =>
-  sharedThreads(subjects, "followUpDue").flatMap(({ record, records, name, followUp }) =>
-    followUp ? [{ record, records, name, at: whenText(followUp), detail: followUp.note, followUp }] : [],
-  );
+  sharedThreads(subjects, "followUpDue").flatMap(({ record, records, name, followUp }) => (followUp ? [{ record, records, name, at: whenText(followUp), detail: followUp.note, followUp }] : []));
 
 const threadRows = ({ subjects, messages }: WaitingList, state: Exclude<NoticeState, "followUpDue">): WaitingRow[] =>
   sharedThreads(subjects, state).map(({ thread, cause, record, records, name }) => ({ record, records, name, at: cause.at, detail: messages[thread] ?? null, followUp: null }));

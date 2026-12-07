@@ -157,9 +157,7 @@ test("a log that has taken its Contact waits out that Contact's delete without a
     async () => {
       racing.delete = request("DELETE", `/api/entities/contacts/${lena}`);
       for (let tries = 0; ; tries++) {
-        const result = await testApp.database.db.execute(
-          sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-        );
+        const result = await testApp.database.db.execute(sql`SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`);
         if ((result.rows[0] as { waiting: number }).waiting > 1) break;
         if (tries > 200) throw new Error("the delete never waited on the log");
         await new Promise((resolve) => setTimeout(resolve, 10));

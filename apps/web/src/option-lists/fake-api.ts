@@ -109,7 +109,11 @@ export function fakeOptionListsApi(
         id: testId(nextId++),
         name,
         position: current.length,
-        color: nextColor((lists.palette ?? []).map((color) => color.id), current.map((one) => one.color)) ?? "",
+        color:
+          nextColor(
+            (lists.palette ?? []).map((color) => color.id),
+            current.map((one) => one.color),
+          ) ?? "",
         extras: {},
       };
       lists[slug] = [...current, option];

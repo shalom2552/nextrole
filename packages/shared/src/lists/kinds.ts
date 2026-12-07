@@ -77,8 +77,7 @@ const optionOf = (context: ListContext, list: OptionListRef, id: unknown) => con
 
 const noValueOf = (field: FieldDefinition) => field.noValue ?? lists.state.noValue(field.label);
 
-const optionsOf = (field: FieldOfKind<"singleOption" | "multiOption">, context: ListContext) =>
-  context.options(field.list).toSorted((a, b) => a.position - b.position);
+const optionsOf = (field: FieldOfKind<"singleOption" | "multiOption">, context: ListContext) => context.options(field.list).toSorted((a, b) => a.position - b.position);
 
 const byOption = (field: FieldOfKind<"singleOption" | "multiOption">): ListGrouping => ({
   dropValue: field.kind === "singleOption" ? (key) => key : null,
@@ -115,8 +114,7 @@ export function linkedRecordsOf(records: readonly EntityRecord[]): ListContext["
     const known = byField.get(field);
     if (known) return known;
     const named = new Map<string, FilterChoice>();
-    for (const record of records)
-      for (const id of linkedIds(record, field)) if (!named.has(id)) named.set(id, { id, name: record.related?.[id]?.oneLine ?? "" });
+    for (const record of records) for (const id of linkedIds(record, field)) if (!named.has(id)) named.set(id, { id, name: record.related?.[id]?.oneLine ?? "" });
     const linked = [...named.values()].toSorted(byName);
     byField.set(field, linked);
     return linked;
@@ -166,9 +164,7 @@ export const monthLabel = (month: string) => {
 
 export const byMonth = (noneLabel: string, read: (record: EntityRecord) => unknown): ListGrouping => ({
   groups: (context, records, sorted) =>
-    [...new Set(records.flatMap((record) => monthOf(read(record), context) ?? []))]
-      .toSorted((a, b) => (a < b === (sorted === "asc") ? -1 : 1))
-      .map((key) => ({ key, label: monthLabel(key) })),
+    [...new Set(records.flatMap((record) => monthOf(read(record), context) ?? []))].toSorted((a, b) => (a < b === (sorted === "asc") ? -1 : 1)).map((key) => ({ key, label: monthLabel(key) })),
   keysOf: (record, context) => {
     const month = monthOf(read(record), context);
     return month ? [month] : [];

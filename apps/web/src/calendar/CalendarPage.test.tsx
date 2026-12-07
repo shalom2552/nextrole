@@ -228,7 +228,9 @@ test("a Block chooses itself in the address, stays on its week and opens its pan
 });
 
 test("a busy day keeps every item, with overlapping ones side by side", async () => {
-  const busy = Array.from({ length: 12 }, (_, index) => testRecord(200 + index, { name: `Busy ${index}`, color: null, ...blockValues({ start: at("2026-12-10", 9, index * 10), end: at("2026-12-10", 11) }) }));
+  const busy = Array.from({ length: 12 }, (_, index) =>
+    testRecord(200 + index, { name: `Busy ${index}`, color: null, ...blockValues({ start: at("2026-12-10", 9, index * 10), end: at("2026-12-10", 11) }) }),
+  );
   setup({ blocks: busy });
   await openCalendar();
 

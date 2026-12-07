@@ -55,7 +55,12 @@ test("a Contact with nothing logged for Quiet After plus 30 days has no state an
   const noa = contact(4, "Noa Peretz");
   const long = interaction(12, { occurredAt: daysAgo(40), direction: "incoming", contacts: [noa.id] });
   serve({
-    records: { contacts: [structuredClone(aaron), structuredClone(lena), structuredClone(amit), noa], organizations: [], applications: [], interactions: [structuredClone(sent), structuredClone(replied), long] },
+    records: {
+      contacts: [structuredClone(aaron), structuredClone(lena), structuredClone(amit), noa],
+      organizations: [],
+      applications: [],
+      interactions: [structuredClone(sent), structuredClone(replied), long],
+    },
     fallback: fakeViewsApi([], lists.fetch).fetch,
     lists: lists.lists,
   });
@@ -116,7 +121,11 @@ test("a Follow-Up that comes due while the list is open turns the row to Follow-
     vi.setSystemTime(new Date(2026, 10, 23, 10, 0));
     const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
     const soon = { at: new Date(2026, 10, 23, 10, 5).toISOString(), timed: true, note: null };
-    serve({ records: { contacts: [testRecord(1, { ...emptyEntityValues(contactType), name: "Aaron Abel", followUp: soon })], interactions: [] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+    serve({
+      records: { contacts: [testRecord(1, { ...emptyEntityValues(contactType), name: "Aaron Abel", followUp: soon })], interactions: [] },
+      fallback: fakeViewsApi([], lists.fetch).fetch,
+      lists: lists.lists,
+    });
     await openAddress("/contacts");
     await loadedRows();
     await waitFor(() => expect(waitingCell("Aaron Abel")).toBe(states.waitingOnThem));
@@ -146,7 +155,11 @@ test("a due Follow-Up on an open list says it is a day overdue once midnight pas
     vi.setSystemTime(new Date(2026, 10, 23, 23, 59, 30));
     const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
     const due = { at: new Date(2026, 10, 23).toISOString(), timed: false, note: null };
-    serve({ records: { contacts: [testRecord(1, { ...emptyEntityValues(contactType), name: "Aaron Abel", followUp: due })], interactions: [] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+    serve({
+      records: { contacts: [testRecord(1, { ...emptyEntityValues(contactType), name: "Aaron Abel", followUp: due })], interactions: [] },
+      fallback: fakeViewsApi([], lists.fetch).fetch,
+      lists: lists.lists,
+    });
     await openAddress("/contacts");
     await loadedRows();
     await waitFor(() => expect(waitingCell("Aaron Abel")).toBe(states.followUpDue));

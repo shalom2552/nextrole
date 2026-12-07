@@ -69,8 +69,7 @@ function within<T extends number | string>(value: T, from: T | null, to: T | nul
   return low <= value && value <= high;
 }
 
-export const dayOf = (date: Date, timeZone?: string) =>
-  timeZone === undefined ? dayText(date.getFullYear(), date.getMonth(), date.getDate()) : zonedDay(date, timeZone);
+export const dayOf = (date: Date, timeZone?: string) => (timeZone === undefined ? dayText(date.getFullYear(), date.getMonth(), date.getDate()) : zonedDay(date, timeZone));
 
 export function localInstant(day: string, hours = 0, minutes = 0, seconds = 0, ms = 0): Date {
   const [year, month, date] = dayParts(day);
@@ -160,12 +159,7 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
     read: (input, field) => {
       const { ids, not, empty } = input;
       const flags = (["not", "empty"] as const).filter((flag) => Object.hasOwn(input, flag));
-      const valid =
-        Array.isArray(ids) &&
-        (ids.length > 0 || empty === true) &&
-        ids.every(isUuid) &&
-        new Set(ids).size === ids.length &&
-        flags.every((flag) => input[flag] === true);
+      const valid = Array.isArray(ids) && (ids.length > 0 || empty === true) && ids.every(isUuid) && new Set(ids).size === ids.length && flags.every((flag) => input[flag] === true);
       return holdsOnly(input, ["field", "type", "ids", ...flags]) && valid ? { field, type: "options", ids, ...(not === true && { not }), ...(empty === true && { empty }) } : null;
     },
     matcher: (filter) => {
@@ -186,8 +180,7 @@ const filterKinds: { [T in FilterType]: FilterKind<T> } = {
     matcher: (filter) => (value) => typeof value === "string" && filter.values.includes(value),
   },
   checkbox: {
-    read: (input, field) =>
-      holdsOnly(input, ["field", "type", "checked"]) && typeof input.checked === "boolean" ? { field, type: "checkbox", checked: input.checked } : null,
+    read: (input, field) => (holdsOnly(input, ["field", "type", "checked"]) && typeof input.checked === "boolean" ? { field, type: "checkbox", checked: input.checked } : null),
     matcher: (filter) => (value) => (value === true) === filter.checked,
   },
 };

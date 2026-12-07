@@ -114,12 +114,7 @@ export function Comparison<Op extends string>({ ops, range, upper, draft, errors
     <>
       {draft.op === range
         ? rangeGrid(id, (which, boxId, end) => box(which, boxId, `${name}-${which === "first" ? "from" : "to"}`, end, end))
-        : box(
-            "first",
-            `${id}-value`,
-            `${name}-value`,
-            ops.find((op) => op.value === draft.op)?.label,
-          )}
+        : box("first", `${id}-value`, `${name}-value`, ops.find((op) => op.value === draft.op)?.label)}
       {hintLine}
     </>
   );

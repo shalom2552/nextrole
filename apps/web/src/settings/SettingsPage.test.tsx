@@ -139,7 +139,11 @@ test("each section holds its settings in groups, a titled group a region named b
     }
   }
 
-  expect(shown.sort()).toEqual(Object.keys(settingDefinitions).filter((key) => !Object.hasOwn(optionListColorSettings, key)).sort());
+  expect(shown.sort()).toEqual(
+    Object.keys(settingDefinitions)
+      .filter((key) => !Object.hasOwn(optionListColorSettings, key))
+      .sort(),
+  );
 });
 
 test("a saved setting shows itself, with no toast; Ctrl+Z undoes it and Ctrl+Shift+Z redoes it", async () => {
@@ -192,8 +196,7 @@ test.each([
   render(<App />);
   if (width < 768) fireEvent.click(await screen.findByRole("button", { name: copy.app.nav.more }));
   fireEvent.click(await screen.findByRole("link", { name: copy.app.nav.settings }));
-  const sectionLink = async (title: string) =>
-    within(await screen.findByRole("navigation", { name: copy.app.settings.sectionsLabel, hidden: true })).getByRole("link", { name: title, hidden: true });
+  const sectionLink = async (title: string) => within(await screen.findByRole("navigation", { name: copy.app.settings.sectionsLabel, hidden: true })).getByRole("link", { name: title, hidden: true });
   await waitFor(async () => expect((await sectionLink(settingsSections.general.title)).getAttribute("aria-current")).toBe("page"));
 
   const switches = settingsLayout.map((section) => section.title).toReversed();
@@ -322,7 +325,14 @@ test("Notifications comes after General and Calendar and holds a switch per Noti
   expect(within(region).getByRole("heading", { name: copy.app.settings.notifications.timing })).toBeDefined();
 
   const sections = within(screen.getByRole("navigation", { name: copy.app.settings.sectionsLabel })).getAllByRole("link");
-  expect(sections.map((link) => link.textContent)).toEqual([copy.app.settings.profile.title, copy.app.settings.general, copy.app.settings.calendar.title, copy.app.settings.notifications.title, copy.app.settings.data.title, copy.app.settings.help]);
+  expect(sections.map((link) => link.textContent)).toEqual([
+    copy.app.settings.profile.title,
+    copy.app.settings.general,
+    copy.app.settings.calendar.title,
+    copy.app.settings.notifications.title,
+    copy.app.settings.data.title,
+    copy.app.settings.help,
+  ]);
   const switches = await within(region).findAllByRole("switch");
   expect(switches.map((control) => control.getAttribute("aria-checked"))).toEqual(notificationKinds.map(() => "true"));
   expect(within(region).getByRole("switch", { name: copy.app.settings.notifications.reminderDue.label })).toBeDefined();
@@ -492,8 +502,7 @@ function watchSlides() {
   return slides;
 }
 
-const sectionTab = async (title: string) =>
-  within(await screen.findByRole("navigation", { name: copy.app.settings.sectionsLabel })).getByRole("link", { name: title });
+const sectionTab = async (title: string) => within(await screen.findByRole("navigation", { name: copy.app.settings.sectionsLabel })).getByRole("link", { name: title });
 
 async function leaveKept() {
   fireEvent.click(await screen.findByRole("button", { name: copy.common.components.discardChanges.cancelButton }));

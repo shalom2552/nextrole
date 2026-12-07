@@ -14,8 +14,7 @@ const amit = contact(2, "Amit Levi");
 const acme = testRecord(3, { ...emptyEntityValues(organizationType), name: "Acme" });
 const linkedin: Option = { id: testId(60), name: "LinkedIn", position: 0, color: testPalette[0]?.id as string, extras: {} };
 
-const interaction = (n: number, values: EntityRecord["values"]) =>
-  testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction: "outgoing", ...values });
+const interaction = (n: number, values: EntityRecord["values"]) => testRecord(n, { ...emptyEntityValues(interactionType), kind: "message", direction: "outgoing", ...values });
 const call = interaction(10, { occurredAt: "2026-11-09T14:40:00.000Z", kind: "call", contacts: [lena.id] });
 const reply = interaction(11, { occurredAt: "2026-11-12T09:15:00.000Z", direction: "incoming", contacts: [amit.id], medium: linkedin.id });
 const meeting = interaction(12, { occurredAt: "2026-11-01T16:00:00.000Z", kind: "meeting", organizations: [acme.id] });
@@ -331,9 +330,7 @@ test("the Interactions list is newest first", async () => {
   setupInteractions([call, reply, meeting]);
   await openAddress("/interactions");
   await loadedRows();
-  await waitFor(() =>
-    expect(titles()).toEqual([made("message", "incoming", ["Amit Levi"]), made("call", "outgoing", ["Lena Hartmann"]), made("meeting", "outgoing", ["Acme"])]),
-  );
+  await waitFor(() => expect(titles()).toEqual([made("message", "incoming", ["Amit Levi"]), made("call", "outgoing", ["Lena Hartmann"]), made("meeting", "outgoing", ["Acme"])]));
 });
 
 test("the Interactions list filters by Type and groups by Direction", async () => {

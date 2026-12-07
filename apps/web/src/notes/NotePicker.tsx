@@ -6,7 +6,20 @@ import { canAdd, pickerValues, usePickerHighlight } from "../components/picker/p
 import { cn } from "@/lib/utils";
 import { loadFailure } from "../api/query-client";
 import { inputName } from "../components/native-input";
-import { PickerChoiceItem, PickerCommand, PickerCreateItem, PickerEmpty, PickerError, PickerItemLines, PickerList, PickerLoading, PickerRetry, pickerGroup, pickerNote, pickerTwoLines } from "../components/picker/PickerMenu";
+import {
+  PickerChoiceItem,
+  PickerCommand,
+  PickerCreateItem,
+  PickerEmpty,
+  PickerError,
+  PickerItemLines,
+  PickerList,
+  PickerLoading,
+  PickerRetry,
+  pickerGroup,
+  pickerNote,
+  pickerTwoLines,
+} from "../components/picker/PickerMenu";
 import { PickerSearch } from "../components/picker/PickerSearch";
 import { recordQuery, useCreateEntity } from "../entities/api";
 import { useMinuteClock } from "../hooks/use-minute-clock";
@@ -38,12 +51,18 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
   const groups = useMemo(() => groupChoices(notes), [notes]);
   const ordered = groups.flatMap((group) => group.notes);
   const typed = search.trim();
-  const canCreate = found.current && canAdd(
-    typed,
-    notes.map((note) => note.title),
-  );
+  const canCreate =
+    found.current &&
+    canAdd(
+      typed,
+      notes.map((note) => note.title),
+    );
   const failure = loadFailure(found);
-  const { highlighted, held: previewed, setActive } = usePickerHighlight({ ids: ordered.map((note) => note.id), waiting: !found.current, current: value ?? undefined, canCreate, failure: failure !== null });
+  const {
+    highlighted,
+    held: previewed,
+    setActive,
+  } = usePickerHighlight({ ids: ordered.map((note) => note.id), waiting: !found.current, current: value ?? undefined, canCreate, failure: failure !== null });
   const highlightedNote = notes.find((note) => note.id === previewed);
   const shown = highlightedNote ?? (previewed === pickerValues.create ? { title: typed } : undefined);
   const more = found.data !== undefined && found.data.total > notes.length;
@@ -79,7 +98,15 @@ export function NotePicker({ value, touch, onPick }: NotePickerProps) {
               {groups.map((group) => (
                 <CommandGroup key={group.key} heading={copy.records.notes.segments[group.key]} className={pickerGroup}>
                   {group.notes.map((note) => (
-                    <NoteRow key={note.id} note={note} hex={tintOf(note.color)} checked={value ? note.id === value : undefined} old={!found.current} touch={touch} onSelect={() => void pick(note.id)} />
+                    <NoteRow
+                      key={note.id}
+                      note={note}
+                      hex={tintOf(note.color)}
+                      checked={value ? note.id === value : undefined}
+                      old={!found.current}
+                      touch={touch}
+                      onSelect={() => void pick(note.id)}
+                    />
                   ))}
                 </CommandGroup>
               ))}
@@ -130,17 +157,12 @@ function NoteRow({ note, hex, checked, old, touch, onSelect }: NoteRowProps) {
       lead={hex ? <ColorDot hex={hex} className="size-option-dot" /> : null}
       onSelect={onSelect}
     >
-      <PickerItemLines
-        stacked
-        name={note.title}
-        detail={line ? <WhenText line={line} /> : notePreviewOf(note.body) || <span className="text-faint">{words.noText}</span>}
-      />
+      <PickerItemLines stacked name={note.title} detail={line ? <WhenText line={line} /> : notePreviewOf(note.body) || <span className="text-faint">{words.noText}</span>} />
     </PickerChoiceItem>
   );
 }
 
-const whenOf = (note: Partial<NoteChoice>, today: string, now: Date) =>
-  note.reminder ? whenLine(valuesOf(note), today, now) : null;
+const whenOf = (note: Partial<NoteChoice>, today: string, now: Date) => (note.reminder ? whenLine(valuesOf(note), today, now) : null);
 
 function NotePreview({ note, hex }: { note: (Pick<NoteChoice, "title"> & Partial<NoteChoice>) | undefined; hex: string | undefined }) {
   const today = useToday();

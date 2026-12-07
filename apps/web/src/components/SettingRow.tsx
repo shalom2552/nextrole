@@ -9,7 +9,13 @@ export type SettingRowLayout = "inline" | "wrap" | "under-on-phone" | "fill" | "
 
 const layouts: Record<SettingRowLayout, { row: string; label: string; phoneLabel: string; control: string; hint: string }> = {
   inline: { row: "", label: "min-w-setting-label max-md:contents", phoneLabel: "max-md:grow max-md:min-w-setting-label", control: "", hint: "max-md:order-last" },
-  wrap: { row: "flex-wrap", label: "basis-setting-label max-md:contents", phoneLabel: "max-md:grow max-md:basis-auto max-md:min-w-setting-label", control: "max-w-full shrink-0 grow", hint: "max-md:order-last max-md:mb-label" },
+  wrap: {
+    row: "flex-wrap",
+    label: "basis-setting-label max-md:contents",
+    phoneLabel: "max-md:grow max-md:basis-auto max-md:min-w-setting-label",
+    control: "max-w-full shrink-0 grow",
+    hint: "max-md:order-last max-md:mb-label",
+  },
   "under-on-phone": {
     row: "flex-wrap md:gap-y-label",
     label: "basis-setting-text max-md:contents",

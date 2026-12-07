@@ -117,7 +117,10 @@ test("a Follow-Up is answered as the api stores it, and one with a note but no d
 test("Follow-Ups set on a Contact and an Application at once are one change, and a bad set is refused as the api refuses it", async () => {
   const api = world();
   const followUp = { at: "2026-11-26T14:30:00.000Z", timed: true, note: "Ask" };
-  const records = [{ type: "applications", id: halcyon.id }, { type: "contacts", id: lena.id }];
+  const records = [
+    { type: "applications", id: halcyon.id },
+    { type: "contacts", id: lena.id },
+  ];
 
   const set = await send(api, "PATCH", followUpsPath, { records, followUp });
   const again = await send(api, "PATCH", followUpsPath, { records, followUp });
@@ -151,22 +154,14 @@ test("Waiting is worked out by the shared rule, and a log clears the Follow-Ups 
     lists: { stages: [{ id: wishlist, name: "Wishlist", position: 0, color: "gray", extras: { category: "open" } }] },
   });
   const waiting = async (slug: string, id: string) => (await send(api, "GET", `/api/entities/${slug}/${id}`)).body.values.waiting;
-  expect([await waiting("contacts", lena.id), await waiting("contacts", amit.id), await waiting("applications", halcyon.id)]).toEqual([
-    "followUpDue",
-    "waitingOnMe",
-    "notStarted",
-  ]);
+  expect([await waiting("contacts", lena.id), await waiting("contacts", amit.id), await waiting("applications", halcyon.id)]).toEqual(["followUpDue", "waitingOnMe", "notStarted"]);
 
   const planned = await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id], occurredAt: daysAgo(-2) });
   expect(planned.body.clearedFollowUps).toEqual([]);
 
   const logged = await send(api, "POST", "/api/entities/interactions", { contacts: [lena.id, amit.id], applications: [halcyon.id] });
   expect(logged.body.clearedFollowUps).toEqual([{ type: "contacts", id: lena.id, followUp: due }]);
-  expect([await waiting("contacts", lena.id), await waiting("contacts", amit.id), await waiting("applications", halcyon.id)]).toEqual([
-    "waitingOnThem",
-    "waitingOnThem",
-    "waitingOnThem",
-  ]);
+  expect([await waiting("contacts", lena.id), await waiting("contacts", amit.id), await waiting("applications", halcyon.id)]).toEqual(["waitingOnThem", "waitingOnThem", "waitingOnThem"]);
 });
 
 test("Waiting in the fake reads its Quiet After setting, holds a thread with a planned Interaction at Waiting on Them, and a clear moves Updated", async () => {
@@ -207,7 +202,10 @@ test("the fake's Note Reminders follow the shared rules: a stored Done on a repe
     }),
     fallback: async () => Response.json({}, { status: 404 }),
   });
-  const titles = async () => ((await send(api, "GET", "/api/notifications?timeZone=UTC")).body.notifications as { kind: string; facts: { title: string } }[]).flatMap((found) => (found.kind === "reminderDue" ? [found.facts.title] : []));
+  const titles = async () =>
+    ((await send(api, "GET", "/api/notifications?timeZone=UTC")).body.notifications as { kind: string; facts: { title: string } }[]).flatMap((found) =>
+      found.kind === "reminderDue" ? [found.facts.title] : [],
+    );
   expect(await titles()).toEqual(["Weekly review"]);
 
   const repeated = await send(api, "PATCH", `/api/entities/notes/${testId(21)}`, { reminder: on("daily") });

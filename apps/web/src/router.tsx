@@ -40,10 +40,7 @@ export function createAppRouter({ entityNav = defaultEntityNav, entityPages = de
     notFoundComponent: home && (() => <NotFoundPage home={home} />),
   });
   const navItems: NavItem[] = [...workspacePages, ...libraryPages, ...footerPages];
-  const pages: PageRoute[] = [
-    ...navItems.flatMap((item) => item.pages ?? [{ path: item.path, page: item.page ?? (() => <PlaceholderPage title={item.label} />) }]),
-    ...entityPages,
-  ];
+  const pages: PageRoute[] = [...navItems.flatMap((item) => item.pages ?? [{ path: item.path, page: item.page ?? (() => <PlaceholderPage title={item.label} />) }]), ...entityPages];
   const pageRoutes = pages.map((page) => createRoute({ getParentRoute: () => rootRoute, path: page.path, component: page.page }));
   const redirects = navItems.flatMap((item) =>
     item.pages

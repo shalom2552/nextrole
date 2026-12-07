@@ -157,7 +157,11 @@ test("archived records are left out", async () => {
   const rent = await create("notes", { title: "Rent", reminder: when(at(12, "00:00"), false, { repeat: "daily" }) });
   await create("notes", { title: "Gym", reminder: when(at(12, "00:00"), false) });
 
-  for (const [slug, id] of [["applications", acme.id], ["notes", rent.id]]) expect((await inject("POST", `/api/entities/${slug}/${id}/archive`)).statusCode).toBe(200);
+  for (const [slug, id] of [
+    ["applications", acme.id],
+    ["notes", rent.id],
+  ])
+    expect((await inject("POST", `/api/entities/${slug}/${id}/archive`)).statusCode).toBe(200);
 
   expect(await lines()).toEqual(["2026-12-12 --:-- notes.reminder Gym"]);
 });
@@ -245,7 +249,13 @@ test("takes the same statements for two dated records of each type as for fiftee
 });
 
 test("over 7 days a day answers its first 3 items and counts the rest; a week answers all", async () => {
-  for (const [title, time] of [["Rent", "00:00"], ["Late call", "18:00"], ["Standup", "09:00"], ["Lunch", "12:00"], ["Bills", "07:00"]] as const)
+  for (const [title, time] of [
+    ["Rent", "00:00"],
+    ["Late call", "18:00"],
+    ["Standup", "09:00"],
+    ["Lunch", "12:00"],
+    ["Bills", "07:00"],
+  ] as const)
     await create("notes", { title, reminder: when(at(9, time), time !== "00:00") });
   await create("notes", { title: "Gym", reminder: when(at(10, "07:00"), true) });
   const eight: DatedRange = { from: "2026-12-07", to: "2026-12-14", timeZone: "UTC" };
@@ -298,9 +308,7 @@ function shiftRoutes(asked: string[][]) {
 }
 
 test("an item cut from a month range is never named", async () => {
-  await withoutJournal(testApp.database.db, (tx) =>
-    tx.insert(shifts.table).values(["One", "Two", "Three", "Four", "Five"].map((name) => ({ name, closes: "2026-12-09" })) as never),
-  );
+  await withoutJournal(testApp.database.db, (tx) => tx.insert(shifts.table).values(["One", "Two", "Three", "Four", "Five"].map((name) => ({ name, closes: "2026-12-09" })) as never));
   const asked: string[][] = [];
   const app = shiftRoutes(asked);
 

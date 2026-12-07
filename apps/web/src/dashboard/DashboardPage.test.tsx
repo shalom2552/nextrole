@@ -56,9 +56,7 @@ test("it shows a loading block, then the saved Widgets", async () => {
 
 test("a failed load says so with Retry, which reads again", async () => {
   let failing = true;
-  const reads = serve(holding([widget(1, "quiet")]), (url) =>
-    url === dashboardPath && failing ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : undefined,
-  );
+  const reads = serve(holding([widget(1, "quiet")]), (url) => (url === dashboardPath && failing ? Response.json({ message: copy.common.unexpectedError }, { status: 500 }) : undefined));
   await openDashboard();
 
   const alert = await screen.findByRole("alert");
@@ -112,7 +110,14 @@ test("a both-sides layout draws left, main and right zones, and a narrow board d
   const { unmount } = render(<App />);
   await screen.findByRole("region", { name: kinds.followUpsDue.title });
   const zones = [...document.querySelectorAll<HTMLElement>("[data-slot=dashboard-zone]")];
-  expect(zones.map((zone) => [zone.dataset.zone, within(zone).getAllByRole("heading").map((heading) => heading.textContent)])).toEqual([
+  expect(
+    zones.map((zone) => [
+      zone.dataset.zone,
+      within(zone)
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent),
+    ]),
+  ).toEqual([
     ["left", [kinds.reminders.title]],
     ["main", [kinds.waitingOnMe.title, kinds.followUpsDue.title]],
     ["right", [quiet.title]],
@@ -151,7 +156,10 @@ type Answer = (url: string, init?: RequestInit) => Response | undefined;
 async function editing(dashboard: Dashboard = three, answer?: Answer, mainWidth = 1200) {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(mainWidth);
   const api = fakeEntitiesApi({ records: {}, fallback: answerEmpty, dashboard });
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => answer?.(url, init) ?? api.fetch(url, init)));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => answer?.(url, init) ?? api.fetch(url, init)),
+  );
   await openDashboard();
   fireEvent.click(await screen.findByRole("button", { name: edit.editDashboard }));
   await screen.findByRole("button", { name: edit.done });
@@ -163,7 +171,11 @@ test("Edit Dashboard turns Edit mode on with focus on the panel's Add Widget, ea
 
   expect(document.activeElement).toBe(button(edit.addWidget));
   expect(screen.queryByRole("button", { name: edit.editDashboard })).toBeNull();
-  expect(within(cellNamed(quiet.title)).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual([edit.named.move(quiet.title), edit.named.width(quiet.title), edit.named.remove(quiet.title)]);
+  expect(
+    within(cellNamed(quiet.title))
+      .getAllByRole("button")
+      .map((one) => one.getAttribute("aria-label") ?? one.textContent),
+  ).toEqual([edit.named.move(quiet.title), edit.named.width(quiet.title), edit.named.remove(quiet.title)]);
   expect(removeOf(quiet.title).closest("[data-slot=card-header]")).not.toBeNull();
   expect(cells().every((cell) => cell.querySelector("[data-slot=widget-body]")?.hasAttribute("inert"))).toBe(true);
 
@@ -438,7 +450,7 @@ test("a card dragged above the board aims at the nearest place and lands there, 
   expect(api.dashboard.writes).toEqual([]);
 });
 
-const gripOf = (title: string) =>within(cellNamed(title)).getByRole("button", { name: edit.named.move(title) });
+const gripOf = (title: string) => within(cellNamed(title)).getByRole("button", { name: edit.named.move(title) });
 const spoken = () => document.querySelector("[data-slot=dashboard-board] > [aria-live]")?.textContent;
 
 test("Space lifts a card by its grip, an arrow moves it with focus kept on the grip, Space drops it, and Save sends the moved order in one PUT", async () => {
@@ -564,7 +576,10 @@ test("a width change on one card leaves the body of an untouched card alone", as
 
 const tiles = (group: string) => screen.getByRole("radiogroup", { name: group });
 const tile = (group: string, name: string) => within(tiles(group)).getByRole("radio", { name });
-const picked = (group: string) => within(tiles(group)).getAllByRole("radio").find((one) => one.getAttribute("aria-checked") === "true")?.textContent;
+const picked = (group: string) =>
+  within(tiles(group))
+    .getAllByRole("radio")
+    .find((one) => one.getAttribute("aria-checked") === "true")?.textContent;
 const { layout, band } = edit;
 
 test("picking Side Columns, Main Columns and Widget Heights changes the board at once, and Save sends them in one PUT", async () => {

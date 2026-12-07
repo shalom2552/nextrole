@@ -120,10 +120,7 @@ interface SideTable extends LinkSide {
   options?: ReturnType<typeof builtInOptions>;
 }
 
-export function createEntityStore(
-  registration: EntityRegistration,
-  { lists, references, relations, dependents, sweeps, now, settings, afterWrite }: StoreContext,
-): EntityStore {
+export function createEntityStore(registration: EntityRegistration, { lists, references, relations, dependents, sweeps, now, settings, afterWrite }: StoreContext): EntityStore {
   const { type, table, optionLinks } = registration;
   const columnFields = type.fields.filter(hasColumn);
   const linkFields = type.fields.filter((field): field is FieldOfKind<"multiOption"> => field.kind === "multiOption");
@@ -356,10 +353,7 @@ export function createEntityStore(
   }
 
   function columnValues(values: EntityValues): Row {
-    return Object.assign(
-      {},
-      ...columnFields.filter((field) => Object.hasOwn(values, field.key)).map((field) => kindPart(field).write(field, values[field.key])),
-    );
+    return Object.assign({}, ...columnFields.filter((field) => Object.hasOwn(values, field.key)).map((field) => kindPart(field).write(field, values[field.key])));
   }
 
   async function writeLinks(tx: JournalTx, ids: readonly string[], values: EntityValues): Promise<Set<string>> {
@@ -421,9 +415,7 @@ export function createEntityStore(
     const written = new Set(await updateChangedMany(tx, table, sorted, { ...columnValues(values), ...(custom && { custom: merged(custom.set, custom.cleared) }) }));
     const unwritten = sorted.filter((id) => !written.has(id));
     const unchanged = new Set(
-      (
-        await inBatches(unwritten, 1, (batch) => tx.select({ id: table.id }).from(table).where(inArray(table.id, batch)).orderBy(asc(table.id)).for("no key update"))
-      ).map((row) => row.id as string),
+      (await inBatches(unwritten, 1, (batch) => tx.select({ id: table.id }).from(table).where(inArray(table.id, batch)).orderBy(asc(table.id)).for("no key update"))).map((row) => row.id as string),
     );
     const held = sorted.filter((id) => written.has(id) || unchanged.has(id));
     if (held.length === 0) return [];
@@ -473,7 +465,11 @@ export function createEntityStore(
     },
 
     async listWhere(db, where) {
-      const rows = (await db.select().from(table).where(where).orderBy(...listOrder())) as Row[];
+      const rows = (await db
+        .select()
+        .from(table)
+        .where(where)
+        .orderBy(...listOrder())) as Row[];
       return toRecords(db, rows);
     },
 
@@ -524,9 +520,14 @@ export function createEntityStore(
       if ([pointing, ...dependentPointing].some((fields) => fields.length > 0)) {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('relation_strip'))`);
       }
-      const held = (await tx.select({ id: table.id }).from(table).where(inArray(table.id, [...ids])).orderBy(asc(table.id)).for("update")).map(
-        (row) => row.id as string,
-      );
+      const held = (
+        await tx
+          .select({ id: table.id })
+          .from(table)
+          .where(inArray(table.id, [...ids]))
+          .orderBy(asc(table.id))
+          .for("update")
+      ).map((row) => row.id as string);
       if (held.length === 0) return [];
       const going: string[][] = [];
       for (const { registration: dependent, column } of dependents) {
@@ -551,7 +552,12 @@ export function createEntityStore(
       await tx.delete(table).where(inArray(table.id, held));
       const swept: string[][] = [];
       for (const { table: records, linkedNowhere, ids: candidates } of linked) {
-        const rows = await inBatches(candidates, 1, (batch) => tx.delete(records).where(and(inArray(records.id, batch), linkedNowhere)).returning({ id: records.id }));
+        const rows = await inBatches(candidates, 1, (batch) =>
+          tx
+            .delete(records)
+            .where(and(inArray(records.id, batch), linkedNowhere))
+            .returning({ id: records.id }),
+        );
         swept.push(rows.map((row) => row.id as string));
       }
       await tx.delete(mentions).where(inIdOrder(mentions, inArray(mentions.fromId, [...held, ...going.flat(), ...swept.flat()]), "update"));
@@ -580,7 +586,10 @@ export function createEntityStore(
     async references(db, ids) {
       const deleted: EntityReferences["deleted"] = [];
       for (const { registration: dependent, column } of dependents) {
-        const [row] = await db.select({ count: count() }).from(dependent.table).where(inArray(column, [...ids]));
+        const [row] = await db
+          .select({ count: count() })
+          .from(dependent.table)
+          .where(inArray(column, [...ids]));
         if (row && row.count > 0) deleted.push({ type: dependent.type.slug as EntitySlug, count: row.count });
       }
       const going = dependents.map((dependent) => dependent.column);

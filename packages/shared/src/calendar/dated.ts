@@ -130,12 +130,7 @@ export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 function datedOrder(a: UnnamedDatedItem, b: UnnamedDatedItem): number {
   return (
-    byText(a.day, b.day) ||
-    Number(a.at !== null) - Number(b.at !== null) ||
-    Date.parse(a.at ?? "") - Date.parse(b.at ?? "") ||
-    byText(a.type, b.type) ||
-    byText(a.field, b.field) ||
-    byText(a.id, b.id)
+    byText(a.day, b.day) || Number(a.at !== null) - Number(b.at !== null) || Date.parse(a.at ?? "") - Date.parse(b.at ?? "") || byText(a.type, b.type) || byText(a.field, b.field) || byText(a.id, b.id)
   );
 }
 

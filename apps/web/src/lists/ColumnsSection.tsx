@@ -61,13 +61,7 @@ export function CheckSection({ title, rows, onToggle, action, touch, ruled = fal
         const id = `${heading}-${row.key}`;
         return (
           <label key={row.key} htmlFor={id} className={cn(pickerRow(touch), "shrink-0 cursor-pointer has-disabled:cursor-default")}>
-            <Checkbox
-              id={id}
-              checked={row.checked}
-              disabled={row.fixed}
-              aria-describedby={row.note === undefined ? undefined : `${id}-note`}
-              onCheckedChange={() => onToggle(row.key)}
-            />
+            <Checkbox id={id} checked={row.checked} disabled={row.fixed} aria-describedby={row.note === undefined ? undefined : `${id}-note`} onCheckedChange={() => onToggle(row.key)} />
             {row.color !== undefined && <ColorDot hex={row.color} />}
             <span className="min-w-0 truncate">{row.label}</span>
             {row.note !== undefined && (
@@ -97,14 +91,7 @@ export function CheckSection({ title, rows, onToggle, action, touch, ruled = fal
             {title}
           </span>
           {action && (
-            <Button
-              variant="ghost"
-              size="sm"
-              data-edge="end"
-              aria-label={action.text === undefined ? undefined : action.label}
-              className="text-primary-ink! max-md:text-field-label"
-              onClick={act}
-            >
+            <Button variant="ghost" size="sm" data-edge="end" aria-label={action.text === undefined ? undefined : action.label} className="text-primary-ink! max-md:text-field-label" onClick={act}>
               <action.icon data-icon="inline-start" />
               {action.text ?? action.label}
             </Button>

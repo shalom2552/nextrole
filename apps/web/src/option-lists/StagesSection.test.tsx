@@ -74,7 +74,11 @@ test("the Stages address lists every Stage under one Category header, with no se
   render(<App />);
   const section = await stagesShown();
 
-  expect(within(section).getAllByRole("textbox", { name: copy.optionLists.name }).map((box) => (box as HTMLTextAreaElement).value)).toEqual(["Wishlist", "Offer", "Rejected"]);
+  expect(
+    within(section)
+      .getAllByRole("textbox", { name: copy.optionLists.name })
+      .map((box) => (box as HTMLTextAreaElement).value),
+  ).toEqual(["Wishlist", "Offer", "Rejected"]);
   expect(within(section).getAllByText(copy.optionLists.stages.categoryLabel, { exact: true })).toHaveLength(1);
   expect(within(section).getAllByRole("heading", { name: copy.optionLists.stages.title })).toHaveLength(1);
   const { sentence } = copy.optionLists.fixed.stageCategories;
@@ -130,18 +134,37 @@ test("each Stage shows how many Applications sit in it, on a phone too, and no r
 
   expect(within(section).getAllByText(copy.terms.application.title.many, { exact: true })).toHaveLength(1);
   const rows = [...section.querySelectorAll<HTMLElement>("[data-slot=option-row]")];
-  await waitFor(() => expect(rows.map((row) => row.querySelector("[data-slot=option-count]")?.textContent)).toEqual([count(1, copy.terms.application.sentence), count(2, copy.terms.application.sentence), count(0, copy.terms.application.sentence)]));
+  await waitFor(() =>
+    expect(rows.map((row) => row.querySelector("[data-slot=option-count]")?.textContent)).toEqual([
+      count(1, copy.terms.application.sentence),
+      count(2, copy.terms.application.sentence),
+      count(0, copy.terms.application.sentence),
+    ]),
+  );
   expect(rows[0]?.querySelector("[data-slot=option-count]")?.parentElement?.className).not.toContain("max-sm:hidden");
-  expect(within(rows[0] as HTMLElement).queryAllByText("Wishlist").filter((element) => element.tagName !== "TEXTAREA")).toEqual([]);
+  expect(
+    within(rows[0] as HTMLElement)
+      .queryAllByText("Wishlist")
+      .filter((element) => element.tagName !== "TEXTAREA"),
+  ).toEqual([]);
 });
 
 test("the counts come from the Stage counts, each Application in its current Stage, and the Applications list is never read", async () => {
-  const fetch = fakeEntitiesApi({ records: { applications: [...structuredClone(applications), testRecord(4, { ...emptyEntityValues(applicationType), stage: testId(62) })] }, fallback: api.fetch }).fetch;
+  const fetch = fakeEntitiesApi({
+    records: { applications: [...structuredClone(applications), testRecord(4, { ...emptyEntityValues(applicationType), stage: testId(62) })] },
+    fallback: api.fetch,
+  }).fetch;
   vi.stubGlobal("fetch", fetch);
   const section = await openStages();
 
   const rows = [...section.querySelectorAll<HTMLElement>("[data-slot=option-row]")];
-  await waitFor(() => expect(rows.map((row) => row.querySelector("[data-slot=option-count]")?.textContent)).toEqual([count(1, copy.terms.application.sentence), count(2, copy.terms.application.sentence), count(1, copy.terms.application.sentence)]));
+  await waitFor(() =>
+    expect(rows.map((row) => row.querySelector("[data-slot=option-count]")?.textContent)).toEqual([
+      count(1, copy.terms.application.sentence),
+      count(2, copy.terms.application.sentence),
+      count(1, copy.terms.application.sentence),
+    ]),
+  );
   const reads = fetch.mock.calls.map(([url]) => url);
   expect(reads).toContain(stageCountsPath);
   expect(reads).not.toContain("/api/entities/applications");
@@ -149,9 +172,7 @@ test("the counts come from the Stage counts, each Application in its current Sta
 
 test("when the counts fail to load, the card says so under its rows, with Retry", async () => {
   const entities = fakeEntitiesApi({ records: { applications: structuredClone(applications) }, fallback: api.fetch }).fetch;
-  vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
-    input === stageCountsPath ? Promise.resolve(Response.json({ error: "Nope" }, { status: 400 })) : entities(input, init),
-  );
+  vi.stubGlobal("fetch", (input: string, init?: RequestInit) => (input === stageCountsPath ? Promise.resolve(Response.json({ error: "Nope" }, { status: 400 })) : entities(input, init)));
   const section = await openStages();
 
   const alert = await within(section).findByRole("alert");
