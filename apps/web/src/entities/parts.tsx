@@ -22,6 +22,7 @@ import { StageHistorySection } from "../applications/StageHistorySection";
 import { BlockRedirect, BlocksRedirect } from "../calendar/BlockRedirect";
 import { stageHistoryQuery } from "../applications/stage-history-api";
 import { timelineQuery } from "../interactions/api";
+import { FollowUpRow, type NewRowProps } from "../interactions/FollowUpRow";
 import { InteractionsSection, interactionLinkKey } from "../interactions/InteractionsSection";
 import { linksQuery } from "../links/api";
 import { LinksSection } from "../links/LinksSection";
@@ -52,6 +53,7 @@ export interface WebEntityPart {
   ownPages?: OwnPages;
   newShortcut?: string;
   newFrom?: PrefillFrom;
+  newRow?: (props: NewRowProps) => ReactElement | null;
   list?: () => ReactElement;
   action?: Related;
   caption?: Related;
@@ -105,6 +107,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.interactions.icon,
     shortcut: "i",
     newShortcut: "l",
+    newRow: FollowUpRow,
     newFrom: (at) => {
       const key = interactionLinkKey(at.type);
       return key === undefined ? undefined : { [key]: at.id };
@@ -140,7 +143,7 @@ export function entityPageRoutes<Slug extends string>(types: readonly EntityType
     }
     return [
       { path: listPath(type), page: () => parts[type.slug].list?.() ?? <EntityListPage type={type} /> },
-      { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} caption={parts[type.slug].caption !== undefined} /> },
+      { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} caption={parts[type.slug].caption !== undefined} newRow={parts[type.slug].newRow} /> },
       { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} {...parts[type.slug]} /> },
     ];
   });

@@ -51,7 +51,17 @@ const archiveActions = [
   { path: "restore", archived: false },
 ] as const;
 
-type AfterCreate = (tx: JournalTx, record: EntityRecord) => Promise<object>;
+export interface AfterCreate<Sent = unknown> {
+  takes: string;
+  parse(sent: unknown): Sent;
+  run(tx: JournalTx, record: EntityRecord, sent: Sent): Promise<object>;
+}
+
+function takenOut(body: unknown, after: AfterCreate | undefined): { input: unknown; given?: unknown } {
+  if (!after || !isRecord(body)) return { input: body };
+  const { [after.takes]: given, ...input } = body;
+  return { input, given };
+}
 
 export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Journal, afterCreate: Readonly<Record<string, AfterCreate>> = {}) {
   const bySlug = new Map(stores.map((store) => [store.type.slug, store]));
@@ -113,13 +123,14 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     return changeLabel[archived ? "archivedCount" : "restoredCount"](written.length, store.type.labels);
   }
 
-  async function create(store: EntityStore, values: EntityValues, how: "added" | "duplicated" = "added") {
+  async function create(store: EntityStore, values: EntityValues, how: "added" | "duplicated" = "added", given?: unknown) {
     const after = afterCreate[store.type.slug];
+    const sent = after?.parse(given);
     const { data, change } = await journal.record(
       (tx, { record }: { record: EntityRecord; extra: object | undefined }) => label(how, store, record, tx),
       async (tx) => {
         const record = await store.create(tx, values);
-        return { record, extra: await after?.(tx, record) };
+        return { record, extra: await after?.run(tx, record, sent) };
       },
     );
     return { data: data.record, change, ...data.extra };
@@ -134,7 +145,8 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
       const store = find(request.params.slug);
       const type = await store.resolve(db);
       if (namesGoneField(type, request.body)) throw new FieldGone();
-      return create(store, withImplied(type, accepted(parseEntityValues(type, request.body, "create"))));
+      const { input, given } = takenOut(request.body, afterCreate[store.type.slug]);
+      return create(store, withImplied(type, accepted(parseEntityValues(type, input, "create"))), "added", given);
     });
 
     app.patch<{ Params: TypeParams }>("/api/entities/:slug", async (request) => {

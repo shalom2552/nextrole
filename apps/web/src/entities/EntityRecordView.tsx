@@ -44,6 +44,7 @@ interface EntityRecordViewProps {
   draftDirty?: boolean;
   controls?: ComputedControls;
   banner?: ReactNode;
+  detailsEnd?: ReactNode;
   children?: ReactNode;
 }
 
@@ -154,6 +155,7 @@ export function EntityRecordView({
   draftDirty,
   controls = {},
   banner,
+  detailsEnd,
   children,
 }: EntityRecordViewProps) {
   const ownPrefix = useId();
@@ -227,6 +229,7 @@ export function EntityRecordView({
           </RecordProperty>
         );
       })}
+      {detailsEnd || []}
     </RecordProperties>
   );
 

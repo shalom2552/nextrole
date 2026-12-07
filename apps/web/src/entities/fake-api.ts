@@ -60,6 +60,9 @@ import {
   parseStageHistoryEntry,
   type StageHistoryEntry,
   type ClearedFollowUp,
+  type FollowUp,
+  loggedFollowUpTarget,
+  parseLoggedFollowUp,
   clearsFollowUp,
   dayTimeAt,
   followUpField,
@@ -206,11 +209,18 @@ const readers: Record<string, (world: RecordsAndLists, slug: string, record: Ent
 
 const followUpThreads = interactionType.fields.filter((field) => field.kind === "relation" && field.several && entityTypeOf(field.target)?.fields.some((target) => target.key === followUpField.key));
 
-function clearFollowUps(world: RecordsAndLists, interaction: EntityRecord): ClearedFollowUp[] {
+function clearFollowUps(world: RecordsAndLists, interaction: EntityRecord, followUp: FollowUp | null): ClearedFollowUp[] {
   const now = new Date();
+  const target = followUp ? loggedFollowUpTarget(interaction.values) : null;
+  if (target) {
+    const updatedAt = now.toISOString();
+    world.records[target.type] = (world.records[target.type] ?? []).map((record) =>
+      target.ids.includes(record.id) ? { ...record, updatedAt, values: { ...record.values, [followUpField.key]: followUp } } : record,
+    );
+  }
   return followUpThreads.flatMap((field) => {
     const slug = field.kind === "relation" ? field.target : "";
-    const ids = interaction.values[field.key] as string[];
+    const ids = (interaction.values[field.key] as string[]).filter((id) => target?.type !== slug || !target.ids.includes(id));
     const cleared = (world.records[slug] ?? []).filter(
       (record) =>
         ids.includes(record.id) &&
@@ -383,14 +393,18 @@ export function fakeEntitiesApi({
     if (!id) {
       if (method === "GET") return listRoute(api, slug, false);
       if (method === "PATCH") return bulkSet(api, type, body, () => nextId++, nextChangeId);
-      const sent = refusedOrSent(type, body, "create");
+      const logs = type === interactionType;
+      const { [followUpField.key]: given, ...rest } = logs ? (body ?? {}) : {};
+      const followUp = parseLoggedFollowUp(given);
+      if (!followUp.ok) return Response.json({ message: followUp.message, errors: followUp.errors }, { status: 400 });
+      const sent = refusedOrSent(type, logs ? rest : body, "create");
       if (sent instanceof Response) return sent;
       const values = settled(api, type, { ...emptyEntityValues(type), ...sent }, new Date());
       const refused = unlinked(type, values) ?? backwards(type, values);
       if (refused) return refused;
       const record = testRecord(nextId++, values);
       records[slug] = [...list, record];
-      const logged = type === interactionType && { clearedFollowUps: clearFollowUps(api, record) };
+      const logged = type === interactionType && { clearedFollowUps: clearFollowUps(api, record, followUp.value) };
       return Response.json({ data: withRelated(record, api, type), change: change("added", record), ...logged });
     }
     const record = list.find((candidate) => candidate.id === id);

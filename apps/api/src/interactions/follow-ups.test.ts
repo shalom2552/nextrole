@@ -201,3 +201,72 @@ test("a log takes the same statements for one record with a Follow-Up as for sev
 
   expect(await countStatements(() => request("POST", "/api/entities/interactions", several))).toBe(one);
 });
+
+test("a Follow-Up sent with a log goes on every linked Application, replacing theirs, and never on the Contacts with them", async () => {
+  const [lena, amit] = [await contact("Lena Hartmann", due), await contact("Amit Levi")];
+  const [backend, frontend] = [await application(due), await application()];
+
+  const logged = await log({ contacts: [lena, amit], applications: [backend, frontend], followUp: later });
+
+  expect(logged.clearedFollowUps).toEqual([{ type: "contacts", id: lena, followUp: due }]);
+  expect(await followUpOf("applications", backend)).toEqual(later);
+  expect(await followUpOf("applications", frontend)).toEqual(later);
+  expect(await followUpOf("contacts", lena)).toBeNull();
+  expect(await followUpOf("contacts", amit)).toBeNull();
+});
+
+test("with no Application linked the Follow-Up goes on the Contacts, and with only an Organization on nothing", async () => {
+  const [lena, amit] = [await contact("Lena Hartmann"), await contact("Amit Levi")];
+  const acme = await create("organizations", { name: "Globex" });
+
+  await log({ contacts: [lena, amit], followUp: later });
+  const alone = await log({ organizations: [acme.id], followUp: later });
+
+  expect(await followUpOf("contacts", lena)).toEqual(later);
+  expect(await followUpOf("contacts", amit)).toEqual(later);
+  expect(alone.clearedFollowUps).toEqual([]);
+});
+
+test("a planned Interaction still sets the Follow-Up sent with it, and a null one sets nothing", async () => {
+  const backend = await application(due);
+  await log({ applications: [backend], occurredAt: iso(25), followUp: later });
+  expect(await followUpOf("applications", backend)).toEqual(later);
+
+  const other = await application(due);
+  await log({ applications: [other], occurredAt: iso(25), followUp: null });
+  expect(await followUpOf("applications", other)).toEqual(due);
+});
+
+test("one undo of a log with a Follow-Up removes the log and its Follow-Up and brings back the old ones", async () => {
+  const lena = await contact("Lena Hartmann", later);
+  const backend = await application(due);
+
+  const logged = await log({ contacts: [lena], applications: [backend], followUp: later });
+  expect((await request("POST", `/api/changes/${logged.change.id}/undo`, {})).statusCode).toBe(200);
+
+  expect(await followUpOf("applications", backend)).toEqual(due);
+  expect(await followUpOf("contacts", lena)).toEqual(later);
+  expect((await request("GET", `/api/entities/interactions/${logged.data.id}`)).statusCode).toBe(404);
+});
+
+test("a log with a Follow-Up of the wrong shape is refused at the Follow-Up and saves nothing", async () => {
+  const backend = await application();
+
+  const response = await request("POST", "/api/entities/interactions", { applications: [backend], followUp: { at: "soon", timed: false, note: null } });
+
+  expect(response.statusCode).toBe(400);
+  expect(Object.keys(response.json().errors)).toEqual(["followUp"]);
+  expect((await request("GET", "/api/entities/interactions")).json()).toEqual([]);
+});
+
+test("a log with a Follow-Up takes the same statements for one record as for several", async () => {
+  const single = { contacts: [await contact("Lena Hartmann", due)], applications: [await application(later)], followUp: due };
+  const one = await countStatements(() => request("POST", "/api/entities/interactions", single));
+  const several = {
+    contacts: [await contact("Amit Levi", due), await contact("Noa Peretz", later), await contact("Dana Cohen", due)],
+    applications: [await application(later), await application(due)],
+    followUp: due,
+  };
+
+  expect(await countStatements(() => request("POST", "/api/entities/interactions", several))).toBe(one);
+});

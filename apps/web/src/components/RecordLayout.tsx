@@ -194,15 +194,20 @@ interface RecordPropertyProps {
   label: ReactNode;
   htmlFor?: string;
   wide?: boolean;
+  stacked?: boolean;
   children: ReactNode;
 }
 
-export function RecordProperty({ label, htmlFor, wide = false, children }: RecordPropertyProps) {
+export function RecordProperty({ label, htmlFor, wide = false, stacked = false, children }: RecordPropertyProps) {
   return (
     <div
       data-slot="record-property"
       data-fill-row=""
-      className={cn("grid min-w-0 break-inside-avoid grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] items-baseline gap-property-gap", wide && "[column-span:all]")}
+      className={cn(
+        "grid min-w-0 break-inside-avoid grid-cols-[var(--spacing-property-label)_minmax(0,1fr)] items-baseline gap-property-gap",
+        (wide || stacked) && "[column-span:all]",
+        stacked && "grid-cols-1 gap-y-0",
+      )}
     >
       <label htmlFor={htmlFor} className="flex min-w-0 py-property-label-y text-field-label text-faint">
         <span className="min-w-0 wrap-break-word">{label}</span>

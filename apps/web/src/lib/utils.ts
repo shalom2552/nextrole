@@ -107,6 +107,7 @@ export const spacingTokens = [
   "segment",
   "segment-choice",
   "segment-x",
+  "segment-fill-x",
   "panel-x",
   "panel-y",
   "panel",

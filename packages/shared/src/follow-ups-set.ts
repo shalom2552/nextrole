@@ -53,3 +53,22 @@ export function parseFollowUpsSet(body: unknown): FieldsResult<FollowUpsSet> | P
   if (!followUp.ok) return failFields({ [followUpField.key]: followUp.message });
   return { ok: true, value: { records: records.value, followUp: followUp.value as FollowUp | null } };
 }
+
+const loggedFollowUpOwners = ["applications", "contacts"] as const;
+
+export type LoggedFollowUpOwner = (typeof loggedFollowUpOwners)[number];
+
+export function loggedFollowUpTarget(values: Record<string, unknown>): { type: LoggedFollowUpOwner; ids: string[] } | null {
+  for (const type of loggedFollowUpOwners) {
+    const linked = values[type];
+    const ids = Array.isArray(linked) ? linked.filter((id): id is string => typeof id === "string") : [];
+    if (ids.length > 0) return { type, ids };
+  }
+  return null;
+}
+
+export function parseLoggedFollowUp(sent: unknown): FieldsResult<FollowUp | null> {
+  if (sent === undefined) return { ok: true, value: null };
+  const followUp = parseFieldValue(followUpField, sent);
+  return followUp.ok ? { ok: true, value: followUp.value as FollowUp | null } : failFields({ [followUpField.key]: followUp.message });
+}

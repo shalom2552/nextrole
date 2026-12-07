@@ -46,7 +46,14 @@ import { canHover } from "@/lib/can-hover";
 import { searchParam } from "@/lib/search-param";
 import { useBelow } from "../hooks/use-below";
 
-export function EntityNewPage({ type: builtIn, icon, caption = false }: { type: EntityType; icon: LucideIcon; caption?: boolean }) {
+interface NewPageProps {
+  type: EntityType;
+  icon: LucideIcon;
+  caption?: boolean;
+  newRow?: (props: { values: EntityValues; onExtra: (extra: EntityValues) => void }) => ReactNode;
+}
+
+export function EntityNewPage({ type: builtIn, icon, caption = false, newRow }: NewPageProps) {
   const { type, fields } = useResolvedType(builtIn);
   const failure = loadFailure(fields);
   if (failure) {
@@ -57,12 +64,13 @@ export function EntityNewPage({ type: builtIn, icon, caption = false }: { type: 
     );
   }
   if (!fields.data) return <EntityRecordSkeleton type={type} icon={icon} caption={caption} />;
-  return <NewRecordForm type={type} icon={icon} caption={caption} />;
+  return <NewRecordForm type={type} icon={icon} caption={caption} newRow={newRow} />;
 }
 
-function NewRecordForm({ type, icon, caption }: { type: ResolvedEntityType; icon: LucideIcon; caption: boolean }) {
+function NewRecordForm({ type, icon, caption, newRow: NewRow }: Omit<NewPageProps, "type" | "caption"> & { type: ResolvedEntityType; caption: boolean }) {
   const start = useDraftStart(type);
   const draft = useEntityDraft(type, start.values);
+  const [extra, setExtra] = useState<EntityValues>({});
   const create = useCreateEntity(type);
   const navigate = useNavigate();
   const router = useRouter();
@@ -93,7 +101,7 @@ function NewRecordForm({ type, icon, caption }: { type: ResolvedEntityType; icon
   async function save() {
     const parsed = parseEntityValues(type, draft.shown, "create");
     if (!parsed.ok) return refuse(parsed.errors);
-    const payload = Object.fromEntries(type.fields.filter(isStoredField).map((field) => [field.key, draft.shown[field.key]]));
+    const payload = { ...Object.fromEntries(type.fields.filter(isStoredField).map((field) => [field.key, draft.shown[field.key]])), ...extra };
     let id: string;
     try {
       id = (await create.mutateAsync(payload)).data.id;
@@ -130,6 +138,7 @@ function NewRecordForm({ type, icon, caption }: { type: ResolvedEntityType; icon
       notesCaption={caption && <p aria-hidden className="h-(--text-caption--line-height)" />}
       headerAction={phone ? undefined : buttons}
       onSave={editField}
+      detailsEnd={NewRow && <NewRow values={draft.shown} onExtra={setExtra} />}
     >
       {phone && createPortal(<FormBar>{buttons}</FormBar>, document.body)}
     </EntityRecordView>

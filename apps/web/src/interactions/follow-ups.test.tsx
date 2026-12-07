@@ -294,3 +294,79 @@ test("on a phone the direction line and the log buttons show their words, and th
     window.innerWidth = desktopWidth;
   }
 });
+
+const row = copy.records.interactions.followUpRow;
+const followUpRow = () => screen.queryByRole("radiogroup", { name: row.label });
+const dayOnly = (days: number) => ({ at: `${dayText(new Date(Date.now() + days * dayMs).toISOString())}T00:00:00.000Z`, timed: false, note: null });
+
+async function openForm(query: string) {
+  await openAddress(`/interactions/new?${query}`);
+  await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.interaction) });
+}
+
+test("the log form's Follow Up row starts on None, which sends no Follow-Up and keeps clearing as before", async () => {
+  setup({ contact: due });
+  await openForm(`contacts=${lena.id}`);
+  const group = await screen.findByRole("radiogroup", { name: row.label });
+
+  expect(within(group).getByRole("radio", { name: copy.common.none }).getAttribute("aria-checked")).toBe("true");
+  expect(
+    within(group)
+      .getAllByRole("radio")
+      .map((radio) => radio.textContent),
+  ).toEqual([copy.common.none, row.tomorrow, row.days3, row.week, row.pick]);
+  fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
+
+  await toastSays(words.cleared(1));
+  expect(api.writes.find(({ method, url }) => method === "POST" && url === "/api/entities/interactions")?.body).not.toHaveProperty("followUp");
+});
+
+test("with an Application linked the chosen Follow-Up goes on it, the hint names it, and its Contact is cleared as before", async () => {
+  setup({ contact: due });
+  await openForm(`contacts=${lena.id}&applications=${application.id}`);
+  const group = await screen.findByRole("radiogroup", { name: row.label });
+  const hint = document.getElementById(group.getAttribute("aria-describedby") ?? "");
+  await waitFor(() => expect(hint?.textContent).toContain("Acme"));
+  expect(hint?.textContent).not.toContain("Lena");
+
+  fireEvent.click(within(group).getByRole("radio", { name: row.tomorrow }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
+
+  await toastSays(words.cleared(1));
+  expect(stored("applications")).toEqual(dayOnly(1));
+  expect(stored("contacts")).toBeNull();
+});
+
+test("with only a Contact linked the Follow-Up goes on the Contact", async () => {
+  setup();
+  await openForm(`contacts=${lena.id}`);
+  const group = await screen.findByRole("radiogroup", { name: row.label });
+  await waitFor(() => expect(document.getElementById(group.getAttribute("aria-describedby") ?? "")?.textContent).toBe(row.goesOn(["Lena Hartmann"])));
+
+  fireEvent.click(within(group).getByRole("radio", { name: row.week }));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
+
+  await waitFor(() => expect(stored("contacts")).toEqual(dayOnly(7)));
+});
+
+test("with only an Organization linked there is no Follow Up row", async () => {
+  setup();
+  await openForm(`organizations=${acme.id}`);
+  await within(screen.getByRole("group", { name: copy.terms.organization.title.many })).findByRole("link", { name: "Acme" });
+
+  expect(followUpRow()).toBeNull();
+});
+
+test("Pick opens the Follow-Up's own day box, and the day typed there is the one saved", async () => {
+  setup();
+  await openForm(`contacts=${lena.id}`);
+  const group = await screen.findByRole("radiogroup", { name: row.label });
+
+  fireEvent.click(within(group).getByRole("radio", { name: row.pick }));
+  const day = (await screen.findByLabelText(row.label, { selector: "input" })) as HTMLInputElement;
+  fireEvent.change(day, { target: { value: dayText(later.at) } });
+  fireEvent.blur(day);
+  fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
+
+  await waitFor(() => expect(stored("contacts")).toEqual(dayOnly(3)));
+});

@@ -120,6 +120,14 @@ export const records = {
     you: "You",
     directionLine: (from: string, to: string) => `${from} to ${to}`,
     swapDirection: "Swap Direction",
+    followUpRow: {
+      label: "Follow Up",
+      tomorrow: "Tomorrow",
+      days3: "3 Days",
+      week: "1 Week",
+      pick: "Pick",
+      goesOn: (names: readonly string[]) => `Sets a ${terms.followUp.sentence.one} on ${list(names.map(quote), "and")}.`,
+    },
   },
 
   notes: {
