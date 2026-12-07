@@ -4,6 +4,7 @@ import { createPortal, flushSync } from "react-dom";
 import { newId } from "@/lib/new-id";
 import { dragStart } from "../../components/drag-start";
 import { scrollerOf, shownSpan } from "../../components/page-scroller";
+import { type Press, type PressEnd, pressOn } from "../../components/press";
 import { tokenWidth } from "../../hooks/use-main-reaches";
 import { type BoardDrawn, type Latest, type Place, type Say, type Tell, whereText } from "./board-move";
 import { besideBoard, drawnBoxes, drawnRows, hitAt, placeAt } from "./target";
@@ -44,13 +45,6 @@ export interface BoardDrag {
   preview: ReactNode;
 }
 
-type End = "drop" | "back" | "gone";
-
-interface Press {
-  lifted: boolean;
-  end: (how: End) => void;
-}
-
 interface Preview {
   overlay: HTMLElement;
   node: ReactNode;
@@ -87,11 +81,6 @@ interface Lift {
   say: Say;
   tell: Tell;
   paint: (preview: Preview | null) => void;
-}
-
-interface Board extends Lift {
-  press: Press;
-  done: () => void;
 }
 
 type Take = (lift: Lift) => Held | null;
@@ -137,18 +126,20 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
     (down: PointerEvent, take: Take) => {
       const root = board.current;
       if (!root || active.current || !down.isPrimary || down.button !== 0) return;
-      const press: Press = { lifted: false, end: () => undefined };
-      active.current = press;
-      pressOn(down, root, take, {
-        press,
-        drawn: () => latest.current.drawn,
-        show: setDrop,
-        slide,
-        say,
-        tell,
-        paint,
-        done: () => {
+      const lift: Lift = { drawn: () => latest.current.drawn, show: setDrop, slide, say, tell, paint };
+      let session: Session | null = null;
+      active.current = pressOn(down, root, {
+        lift: () => {
+          const held = take(lift);
+          session = held && follow(root, held, { x: down.clientX, y: down.clientY }, lift);
+          return session !== null;
+        },
+        move: (x, y) => session?.move(x, y),
+        end: (how) => {
           active.current = null;
+          const ended = session;
+          session = null;
+          if (ended) settle(root, ended, how, lift);
         },
       });
     },
@@ -160,7 +151,7 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
   );
   const putBack = useCallback(() => {
     const press = active.current;
-    if (!press?.lifted) return false;
+    if (!press?.lifted()) return false;
     press.end("back");
     return true;
   }, []);
@@ -185,80 +176,19 @@ export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): Board
   return { drop, start, hold, keys, region, carry, preview: preview && createPortal(preview.node, preview.overlay) };
 }
 
-function pressOn(down: PointerEvent, root: HTMLElement, take: Take, board: Board) {
-  const touch = down.pointerType === "touch";
-  const off = new AbortController();
-  const on = { signal: off.signal };
-  let session: Session | null = null;
-  let timer = 0;
-  const end = (how: End) => {
-    window.clearTimeout(timer);
-    off.abort();
-    board.done();
-    const ended = session;
-    session = null;
-    if (!ended) return;
-    const { held } = ended;
-    if (how === "gone") {
-      ended.stop();
-      board.show(null);
-      return;
-    }
-    const landed = how === "drop" && ended.landed?.to ? ended.landed : null;
-    board.say(landed ? words.dropped(held.title, whereText(landed.layout, held.id, drawnRows(root))) : words.putBack(held.title));
-    board.slide(root, { id: held.id, box: held.overlay.getBoundingClientRect() });
+function settle(root: HTMLElement, ended: Session, how: PressEnd, { show, slide, say }: Lift) {
+  const { held } = ended;
+  if (how === "gone") {
     ended.stop();
-    board.show(null);
-    held.landed(landed?.to ?? null, landed?.place ?? null);
-  };
-  const begin = () => {
-    const held = take(board);
-    session = held && follow(root, held, { x: down.clientX, y: down.clientY }, board);
-    if (!session) return end("back");
-    board.press.lifted = true;
-    root.setPointerCapture(down.pointerId);
-    root.addEventListener("lostpointercapture", (event) => event.target === root && end("back"), on);
-    document.getSelection()?.removeAllRanges();
-  };
-  const ours = (event: PointerEvent) => event.pointerId === down.pointerId;
-  window.addEventListener(
-    "pointermove",
-    (event) => {
-      if (!ours(event)) return;
-      if (!session) {
-        const far = Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY);
-        if (touch && far > dragStart.tolerance) end("back");
-        if (touch || far <= dragStart.distance) return;
-        begin();
-      }
-      session?.move(event.clientX, event.clientY);
-    },
-    on,
-  );
-  window.addEventListener("pointerup", (event) => ours(event) && end("drop"), on);
-  window.addEventListener("pointercancel", (event) => ours(event) && end("back"), on);
-  window.addEventListener("blur", () => end("back"), on);
-  window.addEventListener("dragstart", (event) => event.preventDefault(), on);
-  document.addEventListener("selectionchange", () => session && document.getSelection()?.removeAllRanges(), on);
-  if (touch) {
-    window.addEventListener("contextmenu", (event) => event.preventDefault(), on);
-    timer = window.setTimeout(begin, dragStart.delay);
-    const pressed = down.target;
-    const lift = new AbortController();
-    const touchOn = { signal: lift.signal, passive: false };
-    const hold = (event: Event) => board.press.lifted && event.preventDefault();
-    pressed?.addEventListener("touchmove", hold, touchOn);
-    pressed?.addEventListener(
-      "touchend",
-      (event) => {
-        lift.abort();
-        hold(event);
-      },
-      touchOn,
-    );
-    pressed?.addEventListener("touchcancel", () => lift.abort(), touchOn);
+    show(null);
+    return;
   }
-  board.press.end = end;
+  const landed = how === "drop" && ended.landed?.to ? ended.landed : null;
+  say(landed ? words.dropped(held.title, whereText(landed.layout, held.id, drawnRows(root))) : words.putBack(held.title));
+  slide(root, { id: held.id, box: held.overlay.getBoundingClientRect() });
+  ended.stop();
+  show(null);
+  held.landed(landed?.to ?? null, landed?.place ?? null);
 }
 
 function edgeDepth(scroller: Element, y: number, edge: number) {
