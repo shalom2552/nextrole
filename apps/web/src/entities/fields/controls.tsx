@@ -230,7 +230,7 @@ export function DateTimeInput({ ref, id, name, value, max, invalid, describedBy,
 
 const filled = (box: HTMLInputElement) => box.value !== "" && (box.type !== "date" || Number(box.value.slice(0, 4)) >= 1000);
 
-function usePicks(onPick: ((text: string) => void) | undefined) {
+export function usePicks(onPick: ((text: string) => void) | undefined) {
   const box = useRef<HTMLInputElement>(null);
   const keyed = useRef(false);
   const pick = useRef(onPick);

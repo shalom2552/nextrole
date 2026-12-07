@@ -166,6 +166,7 @@ export function ResponsiveDialog({
   const turn = useHeldSheetHeight(sheet);
   const onCloseAutoFocus = (event: Event) => {
     event.preventDefault();
+    if (open) return;
     focus.restore(backToField);
     afterClose?.();
   };

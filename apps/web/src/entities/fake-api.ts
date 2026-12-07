@@ -107,6 +107,7 @@ import {
   datedItemsOf,
   datedPath,
   resolveEntityType,
+  endBeforeStartErrors,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
@@ -258,6 +259,12 @@ function settled(world: RecordsAndLists, type: EntityType, values: EntityValues,
   return result;
 }
 
+function backwards(type: EntityType, values: EntityValues): Response | null {
+  const errors = endBeforeStartErrors(type, values);
+  const [message] = Object.values(errors);
+  return message ? Response.json({ message, errors }, { status: 400 }) : null;
+}
+
 function unlinked(type: EntityType, values: EntityValues, sent?: EntityValues): Response | null {
   const rule = type.atLeastOne;
   if (!rule || !leavesNoneOf(type, values)) return null;
@@ -380,7 +387,7 @@ export function fakeEntitiesApi({
       const sent = refusedOrSent(type, body, "create");
       if (sent instanceof Response) return sent;
       const values = settled(api, type, { ...emptyEntityValues(type), ...sent }, new Date());
-      const refused = unlinked(type, values);
+      const refused = unlinked(type, values) ?? backwards(type, values);
       if (refused) return refused;
       const record = testRecord(nextId++, values);
       records[slug] = [...list, record];
@@ -401,7 +408,7 @@ export function fakeEntitiesApi({
       const sent = refusedOrSent(type, body, "update");
       if (sent instanceof Response) return sent;
       const updated = { ...record, updatedAt: new Date().toISOString(), values: settled(api, type, { ...record.values, ...sent }) };
-      const refused = unlinked(type, updated.values, sent);
+      const refused = unlinked(type, updated.values, sent) ?? backwards(type, updated.values);
       if (refused) return refused;
       noteStage(api, type, record, body, () => nextId++);
       records[slug] = list.map((candidate) => (candidate.id === id ? updated : candidate));

@@ -1,10 +1,16 @@
 import {
+  type BlockTimes,
+  blockTimes,
   blockType,
+  blockValues,
   copy,
   type DatedItem,
   datedGroupOf,
   datedGroups,
   daysAfter,
+  endBeforeStartErrors,
+  type EntityRecord,
+  type EntityValues,
   entityTypeOf,
   entityTypes,
   formatClock,
@@ -15,38 +21,63 @@ import {
   shownTypes,
   weekDays,
   weekOf,
+  zonedWall,
 } from "@nextrole/shared";
-import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { useCallback, useMemo, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { browserTimeZone } from "../api/client";
-import { loadFailure } from "../api/query-client";
+import { focusLost } from "@/lib/focus-lost";
+import { browserTimeZone, errorMessage } from "../api/client";
+import { isGone, loadFailure } from "../api/query-client";
 import { useFitHeight } from "../components/fit-height";
 import { IconButton } from "../components/IconButton";
 import { Loaded, LoadError, LoadingBlock } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { ActionRow } from "../components/page-parts";
 import { useAllCustomFields } from "../custom-fields/api";
+import { recordQuery } from "../entities/api";
 import { recordPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
+import { newId } from "../lib/new-id";
 import { useSettings } from "../settings/api";
-import { useDated } from "./api";
+import { showMessageToast } from "../undo/undo";
+import { useBlockWrites, useDated } from "./api";
+import { BlockPanel, type PanelBlock } from "./BlockPanel";
 import { Calendar } from "./Calendar";
+import { clickSpan, spanTimes } from "./layout";
 import { calendarPath } from "./paths";
 import { ShowMenu } from "./ShowMenu";
 import { useHiddenGroups } from "./shown-groups";
 
+interface BlockDraft extends BlockTimes {
+  key: string;
+  color: string | null;
+}
+
+declare module "@tanstack/history" {
+  interface HistoryState {
+    blockPanel?: boolean;
+    blockDraft?: BlockDraft;
+  }
+}
+
+type Search = Record<string, unknown>;
+
 const noItems: readonly DatedItem[] = [];
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const withoutBlock = ({ block: _, ...rest }: Search): Search => rest;
+const words = copy.records.blocks;
 
 export function CalendarPage() {
   const settings = useSettings();
+  if (settings.data) return <CalendarWeek settings={settings.data} />;
   return (
     <Page title={copy.app.nav.calendar} layout="fill">
       <Loaded query={settings} title={copy.app.settings.loadError} loading={<LoadingBlock size="card" className="m-edge" />}>
-        {(data) => <CalendarWeek settings={data} />}
+        {() => null}
       </Loaded>
     </Page>
   );
@@ -67,10 +98,41 @@ function whenOf(item: DatedItem, timeZone: string): string {
   return copy.calendar.timeRange(formatClock(item.at, timeZone), formatClock(item.end, timeZone));
 }
 
+const isBlock = (item: DatedItem) => item.type === blockType.slug;
+
+function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined): PanelBlock | null {
+  const times = record ? blockTimes(record.values) : item?.at && item.end ? { start: item.at, end: item.end } : null;
+  if (record && times) return { id: record.id, key: record.id, name: String(record.values.name ?? ""), times, color: typeof record.values.color === "string" ? record.values.color : null };
+  if (item && times) return { id: item.id, key: item.id, name: item.title, times, color: item.color };
+  return null;
+}
+
+const baseOf = (block: PanelBlock): EntityValues => ({ name: block.name, color: block.color, ...blockValues(block.times) });
+
+function focusBlock(id: string | null | undefined) {
+  if (!id || !focusLost()) return;
+  document.querySelector<HTMLElement>(`[data-slot=calendar-item][data-item-id="${id}"]`)?.focus({ preventScroll: true });
+}
+
+function reveal(selector: string) {
+  const item = document.querySelector<HTMLElement>(selector);
+  const scroller = item?.closest<HTMLElement>("[data-slot=calendar-scroller]");
+  if (!item || !scroller) return;
+  const sheet = document.querySelector<HTMLElement>("[data-slot=drawer-content]");
+  const area = scroller.getBoundingClientRect();
+  const bottom = sheet ? Math.min(area.bottom, window.innerHeight - sheet.offsetHeight) : area.bottom;
+  const box = item.getBoundingClientRect();
+  const by = box.top < area.top ? box.top - area.top : box.bottom > bottom ? Math.min(box.top - area.top, box.bottom - bottom) : 0;
+  if (by !== 0) scroller.scrollBy({ top: by, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
 function CalendarWeek({ settings }: { settings: Settings }) {
   const today = useToday();
   const phone = useBelow("md");
-  const search: Record<string, unknown> = useSearch({ strict: false });
+  const router = useRouter();
+  const navigate = useNavigate();
+  const search = useLocation({ select: (location): Search => location.search });
+  const draft = useLocation({ select: (location) => location.state.blockDraft ?? null });
   const day = isCalendarDay(search.day) ? search.day : today;
   const selected = typeof search.block === "string" ? search.block : null;
   const { from, to } = weekOf(day, settings.weekStart);
@@ -83,26 +145,156 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const answered = dated.data?.items;
   const items = useMemo(() => (answered ? answered.filter((item) => !hidden.has(datedGroupOf(item, kinds.groups)?.key ?? "")) : noItems), [answered, hidden, kinds.groups]);
   const hours = useMemo(() => ({ from: minutesOf(settings.calendarFrom), to: minutesOf(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
-  const navigate = useNavigate();
+  const snap = Number(settings.calendarSnap);
+  const writes = useBlockWrites();
+  const record = useQuery({ ...recordQuery(blockType, selected ?? ""), enabled: selected !== null });
+  const item = answered?.find((each) => isBlock(each) && each.id === selected);
+  const [named, setNamed] = useState({ key: "", name: "", error: null as string | null });
+  const draftName = draft && named.key === draft.key ? named : { key: draft?.key ?? "", name: "", error: null };
+  const typedName = draftName.name;
+  const block = useMemo<PanelBlock | null>(
+    () => (selected ? blockOf(record.data, item) : draft && { id: null, key: draft.key, name: typedName, times: { start: draft.start, end: draft.end }, color: draft.color }),
+    [selected, record.data, item, draft, typedName],
+  );
+  const latest = useRef({ draft, name: draftName.name });
+  latest.current = { draft, name: draftName.name };
+  const creating = useRef(new Set<string>());
+
+  const here = useCallback(() => router.state.location as { search: Search; state: { blockPanel?: boolean; blockDraft?: BlockDraft } }, [router]);
+  const show = useCallback(
+    (next: (current: Search) => Search, blockDraft?: BlockDraft) => {
+      const { search: current, state } = here();
+      const open = typeof current.block === "string" || state.blockDraft !== undefined;
+      void navigate({ to: calendarPath, search: next, state: { blockPanel: open ? state.blockPanel === true : true, blockDraft }, replace: open, resetScroll: false });
+    },
+    [here, navigate],
+  );
+  const close = useCallback(() => {
+    if (here().state.blockPanel) router.history.back();
+    else void navigate({ to: calendarPath, search: withoutBlock, state: {}, replace: true, resetScroll: false });
+  }, [here, navigate, router]);
+  const keepDraft = (patch: Partial<BlockDraft>, nextDay?: string) => {
+    const { state } = here();
+    if (!state.blockDraft) return;
+    void navigate({ to: calendarPath, search: (current: Search) => (nextDay ? { ...current, day: nextDay } : current), state: { blockPanel: state.blockPanel, blockDraft: { ...state.blockDraft, ...patch } }, replace: true, resetScroll: false });
+  };
+  const follow = (times: BlockTimes) => {
+    const moved = zonedWall(times.start, timeZone).day;
+    return days.includes(moved) ? undefined : moved;
+  };
+
   const goTo = (next: string | null) => void navigate({ to: calendarPath, search: next === null ? {} : { day: next }, resetScroll: false });
   const onOpen = useCallback(
-    (item: DatedItem) => {
-      if (item.type === blockType.slug) {
-        void navigate({ to: calendarPath, search: (current: Record<string, unknown>) => ({ ...current, block: item.id }), resetScroll: false });
-        return;
-      }
-      const type = entityTypeOf(item.type);
-      if (type) void navigate({ to: recordPath(type, item.id) });
+    (opened: DatedItem) => {
+      if (isBlock(opened)) return show((current) => ({ ...current, block: opened.id }));
+      const type = entityTypeOf(opened.type);
+      if (type) void navigate({ to: recordPath(type, opened.id) });
     },
-    [navigate],
+    [navigate, show],
   );
-  const labelOf = useCallback((item: DatedItem) => copy.calendar.itemName(item.title, kinds.nounOf(item), whenOf(item, timeZone)), [kinds, timeZone]);
+  const onDraft = useCallback((times: BlockTimes) => show(withoutBlock, { key: newId(), ...times, color: null }), [show]);
+  const onDelete = useCallback(
+    (deleted: DatedItem) => {
+      if (!isBlock(deleted)) return false;
+      if (deleted.id === here().search.block) close();
+      writes.remove(deleted.id, deleted.title);
+      return true;
+    },
+    [close, here, writes],
+  );
+  const newBlock = () => {
+    const start = days.includes(today) ? today : (days[0] ?? today);
+    const now = zonedWall(new Date().toISOString(), timeZone).minutes;
+    onDraft(spanTimes(clickSpan(start, start === today ? Math.ceil((now + 1) / 60) * 60 : hours.from, snap), timeZone));
+  };
+
+  function commitDraft(key: string) {
+    const { draft: current, name } = latest.current;
+    const typed = name.trim();
+    if (!current || current.key !== key || typed === "" || creating.current.has(key)) return;
+    creating.current.add(key);
+    writes.create({ name: typed, color: current.color, ...blockValues(current) }).then(
+      (created) => {
+        const { state } = here();
+        if (state.blockDraft?.key !== key) return;
+        void navigate({ to: calendarPath, search: (search: Search) => ({ ...search, block: created.id }), state: { blockPanel: state.blockPanel }, replace: true, resetScroll: false });
+      },
+      (error: unknown) => {
+        creating.current.delete(key);
+        setNamed((was) => (was.key === key ? { ...was, error: errorMessage(error, copy.records.page.createError(copy.terms.block)) } : was));
+      },
+    );
+  }
+
+  function dropDraft(key: string) {
+    latest.current = { draft: null, name: "" };
+    if (here().state.blockDraft?.key === key) close();
+  }
+
+  async function saveTimes(times: BlockTimes): Promise<string | null> {
+    if (!block) return null;
+    if (block.id === null) {
+      const refused = Object.values(endBeforeStartErrors(blockType, blockValues(times)))[0];
+      if (refused) return refused;
+      keepDraft(times, follow(times));
+      return null;
+    }
+    await writes.save(block.id, blockValues(times), baseOf(block));
+    const moved = follow(times);
+    if (moved) void navigate({ to: calendarPath, search: (current: Search) => ({ ...current, day: moved }), state: true, replace: true, resetScroll: false });
+    return null;
+  }
+
+  async function saveName(name: unknown): Promise<string | null> {
+    if (!block?.id) return null;
+    if (typeof name !== "string" || name.trim() === "") return copy.fields.value.required(words.name);
+    await writes.save(block.id, { name }, baseOf(block));
+    return null;
+  }
+
+  async function saveColor(color: unknown): Promise<string | null> {
+    if (!block) return null;
+    const picked = typeof color === "string" ? color : null;
+    if (block.id === null) keepDraft({ color: picked });
+    else await writes.save(block.id, { color: picked }, baseOf(block));
+    return null;
+  }
+
+  function deleteOpen() {
+    if (!block?.id) return;
+    const { id, name } = block;
+    close();
+    writes.remove(id, name);
+  }
+
+  const gone = selected !== null && isGone(record.error);
+  const seen = useRef<string | null>(null);
+  const shownId = block?.id;
+  useEffect(() => {
+    if (shownId) seen.current = shownId;
+  }, [shownId]);
+  useEffect(() => {
+    if (!gone) return;
+    if (seen.current !== selected) showMessageToast(copy.calendar.blockGone);
+    close();
+  }, [gone, selected, close]);
+
+  const revealed = selected ?? draft?.key ?? null;
+  const placed = block !== null && (selected === null || item !== undefined);
+  useEffect(() => {
+    if (revealed === null || !placed) return;
+    const frame = requestAnimationFrame(() => reveal(selected ? `[data-slot=calendar-item][data-item-id="${selected}"]` : "[data-slot=calendar-draft]"));
+    return () => cancelAnimationFrame(frame);
+  }, [revealed, placed, selected]);
+
+  const labelOf = useCallback((labelled: DatedItem) => copy.calendar.itemName(labelled.title, kinds.nounOf(labelled), whenOf(labelled, timeZone)), [kinds, timeZone]);
   const frame = useRef<HTMLDivElement>(null);
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
   const thisYear = today.slice(0, 4);
+  const draftTimes = useMemo(() => draft && { start: draft.start, end: draft.end }, [draft]);
 
   return (
-    <>
+    <Page title={copy.app.nav.calendar} layout="fill" actions={[{ label: copy.records.page.new(copy.terms.block), icon: PlusIcon, primary: true, onClick: newBlock }]}>
       <div className="border-b px-edge py-list-toolbar-y">
         <ActionRow>
           <Button variant="outline" onClick={() => goTo(null)}>
@@ -122,8 +314,37 @@ function CalendarWeek({ settings }: { settings: Settings }) {
         </div>
       )}
       <div ref={frame} style={fit} className="flex min-h-0 flex-1 flex-col">
-        <Calendar days={days} items={items} timeZone={timeZone} today={today} hours={hours} selected={selected} busy={dated.data === undefined && failure === null} labelOf={labelOf} onOpen={onOpen} />
+        <Calendar
+          days={days}
+          items={items}
+          timeZone={timeZone}
+          today={today}
+          hours={hours}
+          snap={snap}
+          selected={selected}
+          draft={draftTimes}
+          busy={dated.data === undefined && failure === null}
+          labelOf={labelOf}
+          onOpen={onOpen}
+          onDraft={onDraft}
+          onDelete={onDelete}
+        />
       </div>
-    </>
+      <BlockPanel
+        block={block}
+        timeZone={timeZone}
+        draftName={draftName.name}
+        draftError={draftName.error}
+        onDraftName={(name) => draft && setNamed({ key: draft.key, name, error: null })}
+        onCommitDraft={commitDraft}
+        onDropDraft={dropDraft}
+        onName={saveName}
+        onTimes={saveTimes}
+        onColor={saveColor}
+        onDelete={deleteOpen}
+        onClose={close}
+        afterClose={focusBlock}
+      />
+    </Page>
   );
 }

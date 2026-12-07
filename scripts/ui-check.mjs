@@ -64,6 +64,9 @@ async function targets(browser) {
   for (const show of ["notes", "reminders"]) list.push({ path: `/notes?show=${show}`, label: `/notes (${show})` });
   list.push({ path: "/pipeline" });
   list.push({ path: "/calendar" }, { path: "/calendar", label: "/calendar (Show menu)", menu: "Show" });
+  const now = Date.now();
+  const block = (await getJson("/api/entities/blocks")).filter((record) => record.values.color).sort((a, b) => Math.abs(Date.parse(a.values.start.at) - now) - Math.abs(Date.parse(b.values.start.at) - now))[0];
+  if (block) list.push({ path: `/calendar?day=${block.values.start.at.slice(0, 10)}&block=${block.id}`, label: "/calendar?block=:id (Block panel)" });
   for (const [path, menu] of [["/pipeline", "Display"], ["/applications", "Display"], ["/applications?type=kanban", "Display"], ["/contacts", "Display"], ["/organizations", "Display"], ["/applications", "Filter"]]) {
     list.push({ path, label: `${path} (${menu} menu)`, menu });
   }

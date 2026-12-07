@@ -1,0 +1,266 @@
+import { blockType, blockValues, copy, type EntityRecord, optionLists, settingDefaults, wallInstant } from "@nextrole/shared";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { browserTimeZone } from "../api/client";
+import { api, openAddress, resetPage, serve, toastOf } from "../entities/entity-pages-fixtures";
+import { testRecord } from "../entities/fake-api";
+import { fakeOptionListsApi, testPalette } from "../option-lists/fake-api";
+import { fakeViewsApi } from "../views/fake-api";
+
+const zone = browserTimeZone();
+const at = (day: string, hour: number, minute = 0) => wallInstant(day, hour * 60 + minute, zone);
+const teal = testPalette[2];
+const red = testPalette[1];
+const outreach = testRecord(80, { name: "Outreach", color: teal?.id ?? null, ...blockValues({ start: at("2026-12-07", 9), end: at("2026-12-07", 10) }) });
+const words = copy.records.blocks;
+const newBlock = copy.records.page.new(copy.terms.block);
+const deleteBlock = copy.records.delete.action(copy.terms.block);
+
+function setup(blocks: EntityRecord[] = [outreach]) {
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
+  Object.assign(lists.settings, settingDefaults);
+  serve({ records: { blocks: structuredClone(blocks) }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 9, 12, 20));
+  localStorage.clear();
+  setup();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  localStorage.clear();
+  resetPage();
+});
+
+const address = () => `${window.location.pathname}${window.location.search}`;
+const blockButton = (title: string) => screen.getByRole("button", { name: new RegExp(`^${title}, ${copy.terms.block.title.one}, `), hidden: true });
+const blockWrites = () => api.writes.filter((write) => write.url.startsWith(`/api/entities/${blockType.slug}`));
+const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+
+async function openBlock(path = `/calendar?block=${outreach.id}`) {
+  await openAddress(path);
+  return screen.findByRole("dialog", { name: "Outreach" });
+}
+
+function edit(label: string, value: string) {
+  const box = field(label);
+  act(() => box.focus());
+  fireEvent.change(box, { target: { value } });
+  fireEvent.keyDown(box, { key: "Enter" });
+}
+
+test("a Block's address opens its panel with its name, day, start, end and color", async () => {
+  const panel = await openBlock();
+
+  expect((within(panel).getByRole("textbox", { name: words.name }) as HTMLTextAreaElement).value).toBe("Outreach");
+  expect(field(copy.common.date).value).toBe("2026-12-07");
+  expect(field(words.start).value).toBe("09:00");
+  expect(field(words.end).value).toBe("10:00");
+  expect(within(panel).getByRole("combobox", { name: words.color }).textContent).toContain(teal?.name);
+});
+
+test("the old Block address leads to the Calendar with the panel open", async () => {
+  await openAddress(`/blocks/${outreach.id}`);
+
+  expect(await screen.findByRole("dialog", { name: "Outreach" })).toBeDefined();
+  expect(address()).toBe(`/calendar?day=2026-12-07&block=${outreach.id}`);
+});
+
+test("a rename saves in place and the grid shows it at once", async () => {
+  await openBlock();
+  const name = screen.getByRole("textbox", { name: words.name });
+
+  act(() => name.focus());
+  fireEvent.change(name, { target: { value: "Outreach Calls" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+
+  await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: `/api/entities/blocks/${outreach.id}`, body: { name: "Outreach Calls" } }]));
+  expect(await screen.findByRole("dialog", { name: "Outreach Calls" })).toBeDefined();
+  expect(blockButton("Outreach Calls")).toBeDefined();
+});
+
+test("a cleared name is refused at the field and nothing is sent", async () => {
+  await openBlock();
+
+  const name = screen.getByRole("textbox", { name: words.name });
+  act(() => name.focus());
+  fireEvent.change(name, { target: { value: " " } });
+  fireEvent.keyDown(name, { key: "Enter" });
+
+  expect(await screen.findByText(copy.fields.value.required(words.name))).toBeDefined();
+  expect(blockWrites()).toEqual([]);
+});
+
+test("a new date moves start and end together in one save, keeping the length", async () => {
+  await openBlock();
+
+  edit(copy.common.date, "2026-12-08");
+
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([{ method: "PATCH", url: `/api/entities/blocks/${outreach.id}`, body: blockValues({ start: at("2026-12-08", 9), end: at("2026-12-08", 10) }) }]),
+  );
+  const tuesday = screen.getByRole("group", { name: "Tuesday, December 8", hidden: true });
+  await waitFor(() => expect(within(tuesday).getByRole("button", { name: /^Outreach, /, hidden: true })).toBeDefined());
+});
+
+test("a new start keeps the length, so the end moves with it", async () => {
+  await openBlock();
+
+  edit(words.start, "13:30");
+
+  expect(field(words.end).value).toBe("14:30");
+  await waitFor(() => expect(blockWrites().map((write) => write.body)).toEqual([blockValues({ start: at("2026-12-07", 13, 30), end: at("2026-12-07", 14, 30) })]));
+});
+
+test("an end before the start shows the server's error at End", async () => {
+  await openBlock();
+
+  edit(words.end, "08:00");
+
+  const error = await screen.findByText(copy.server.records.endAfterStartError(words.end, words.start));
+  const end = field(words.end);
+  expect(end.getAttribute("aria-invalid")).toBe("true");
+  expect(end.getAttribute("aria-describedby")).toBe(error.id);
+  expect(blockButton("Outreach").getAttribute("aria-label")).toMatch(/9:00|09:00/);
+});
+
+test("a color pick saves at once", async () => {
+  const panel = await openBlock();
+
+  fireEvent.click(within(panel).getByRole("combobox", { name: words.color }));
+  fireEvent.click(within(await screen.findByRole("radiogroup")).getByRole("radio", { name: red?.name }));
+
+  await waitFor(() => expect(blockWrites().map((write) => write.body)).toEqual([{ color: red?.id }]));
+});
+
+test("Delete in the panel deletes at once and closes it, and Undo brings the Block back", async () => {
+  await openBlock();
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.startsWith("/api/changes/") && url.endsWith("/undo")) {
+      api.records.blocks = [outreach];
+      return Response.json({ undone: { id: "change-1", label: copy.changes.deleted(copy.terms.block, "Outreach") } });
+    }
+    return rest(url, init);
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: deleteBlock }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(address()).toBe("/calendar");
+  expect(blockWrites()).toEqual([{ method: "DELETE", url: `/api/entities/blocks/${outreach.id}`, body: undefined }]);
+  const toast = toastOf(await screen.findByText(copy.changes.deleted(copy.terms.block, "Outreach")));
+  expect(screen.queryByRole("button", { name: /^Outreach, / })).toBeNull();
+
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  expect(await screen.findByRole("button", { name: /^Outreach, / })).toBeDefined();
+});
+
+test("Delete on a focused Block deletes it with Undo and moves focus to the next item", async () => {
+  setup([outreach, testRecord(81, { name: "Review", color: null, ...blockValues({ start: at("2026-12-08", 9), end: at("2026-12-08", 10) }) })]);
+  await openAddress("/calendar");
+  const button = await screen.findByRole("button", { name: /^Outreach, / });
+
+  act(() => button.focus());
+  fireEvent.keyDown(button, { key: "Delete" });
+
+  await waitFor(() => expect(screen.queryByRole("button", { name: /^Outreach, / })).toBeNull());
+  expect(document.activeElement).toBe(blockButton("Review"));
+  expect(blockWrites()).toEqual([{ method: "DELETE", url: `/api/entities/blocks/${outreach.id}`, body: undefined }]);
+  expect(await screen.findByText(copy.changes.deleted(copy.terms.block, "Outreach"))).toBeDefined();
+});
+
+test("New Block drafts at the next whole hour today with Name focused, and Escape drops it with nothing saved", async () => {
+  await openAddress("/calendar");
+  fireEvent.click(await screen.findByRole("button", { name: newBlock }));
+
+  const panel = await screen.findByRole("dialog", { name: newBlock });
+  const name = within(panel).getByRole("textbox", { name: words.name });
+  await waitFor(() => expect(document.activeElement).toBe(name));
+  expect(field(copy.common.date).value).toBe("2026-12-09");
+  expect(field(words.start).value).toBe("13:00");
+  expect(field(words.end).value).toBe("14:00");
+  expect(document.querySelector("[data-slot=calendar-draft]")).not.toBeNull();
+
+  fireEvent.keyDown(name, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(document.querySelector("[data-slot=calendar-draft]")).toBeNull();
+  expect(blockWrites()).toEqual([]);
+  expect(address()).toBe("/calendar");
+});
+
+test("a draft is saved once when its name is committed, then the panel is the new Block's", async () => {
+  await openAddress("/calendar");
+  fireEvent.click(await screen.findByRole("button", { name: newBlock }));
+  const name = within(await screen.findByRole("dialog", { name: newBlock })).getByRole("textbox", { name: words.name });
+
+  fireEvent.change(name, { target: { value: "Deep Work" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+  fireEvent.blur(name);
+
+  expect(await screen.findByRole("dialog", { name: "Deep Work" })).toBeDefined();
+  const posts = blockWrites();
+  expect(posts).toEqual([{ method: "POST", url: "/api/entities/blocks", body: { name: "Deep Work", color: null, ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 14) }) } }]);
+  const created = api.records.blocks?.find((record) => record.values.name === "Deep Work");
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${created?.id}`));
+  expect(document.querySelector("[data-slot=calendar-draft]")).toBeNull();
+  expect(blockButton("Deep Work")).toBeDefined();
+});
+
+test("a draft's color and times are kept until the name saves them all in one go", async () => {
+  await openAddress("/calendar");
+  fireEvent.click(await screen.findByRole("button", { name: newBlock }));
+  const panel = await screen.findByRole("dialog", { name: newBlock });
+
+  edit(words.end, "15:30");
+  fireEvent.click(within(panel).getByRole("combobox", { name: words.color }));
+  fireEvent.click(within(await screen.findByRole("radiogroup")).getByRole("radio", { name: red?.name }));
+  await waitFor(() => expect(within(panel).getByRole("combobox", { name: words.color }).textContent).toContain(red?.name));
+  expect(blockWrites()).toEqual([]);
+
+  const name = within(panel).getByRole("textbox", { name: words.name });
+  fireEvent.change(name, { target: { value: "Reading" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+
+  await waitFor(() => expect(blockWrites().map((write) => write.body)).toEqual([{ name: "Reading", color: red?.id, ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 15, 30) }) }]));
+});
+
+test("a click on an empty slot drafts an hour there, and Close drops a draft with no name", async () => {
+  await openAddress("/calendar");
+  await screen.findByRole("button", { name: /^Outreach, / });
+  const grid = document.querySelector<HTMLElement>("[data-slot=calendar-grid]") as HTMLElement;
+  vi.spyOn(grid, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 700, 2400));
+
+  fireEvent.click(screen.getByRole("group", { name: "Thursday, December 10" }), { clientY: 1010 });
+
+  await screen.findByRole("dialog", { name: newBlock });
+  expect(field(copy.common.date).value).toBe("2026-12-10");
+  expect(field(words.start).value).toBe("10:00");
+  expect(field(words.end).value).toBe("11:00");
+
+  fireEvent.click(screen.getByRole("button", { name: copy.common.close }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(blockWrites()).toEqual([]);
+});
+
+test("a Block gone by an undo elsewhere closes its panel", async () => {
+  await openBlock();
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/changes/undo-latest") {
+      api.records.blocks = [];
+      return Response.json({ undone: { id: "change-0", label: copy.changes.added(copy.terms.block, "Outreach") } });
+    }
+    return rest(url, init);
+  });
+
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(address()).toBe("/calendar");
+  expect(screen.queryByText(copy.calendar.blockGone)).toBeNull();
+});

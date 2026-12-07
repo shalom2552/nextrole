@@ -167,12 +167,17 @@ test("a Follow-Up opens its record, and Back returns to the same week", async ()
   await waitFor(() => expect(address()).toBe("/calendar?day=2026-12-08"));
 });
 
-test("a Block chooses itself in the address and stays on its week", async () => {
+test("a Block chooses itself in the address, stays on its week and opens its panel, and Back closes it", async () => {
   await openCalendar();
 
   fireEvent.click(await screen.findByRole("button", { name: blockName("Outreach") }));
   await waitFor(() => expect(address()).toBe(`/calendar?block=${outreach.id}`));
-  expect(screen.getByRole("button", { name: blockName("Outreach") }).dataset.selected).toBe("");
+  expect(await screen.findByRole("dialog", { name: "Outreach" })).toBeDefined();
+  expect(screen.getByRole("button", { name: blockName("Outreach"), hidden: true }).dataset.selected).toBe("");
+
+  act(() => window.history.back());
+  await waitFor(() => expect(address()).toBe("/calendar"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
 test("a busy day keeps every item, with overlapping ones side by side", async () => {
