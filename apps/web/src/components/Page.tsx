@@ -107,7 +107,7 @@ function RecordColumns({ panel, children }: { panel?: ReactNode; children: React
         panel && "@record-panel-beside/main:min-h-0",
       )}
     >
-      <div {...recordMainScrollerProps} className={cn("min-w-0", beside)}>
+      <div {...recordMainScrollerProps} className={cn("relative min-w-0", beside)}>
         <div className="@container/record-main mx-auto flex w-full min-w-0 max-w-record-main flex-col gap-sections px-edge pt-record-phone-y pb-record-phone-bottom md:pt-record-y md:pb-record-bottom">
           {children}
         </div>
@@ -117,7 +117,7 @@ function RecordColumns({ panel, children }: { panel?: ReactNode; children: React
           {...recordPanelScrollerProps}
           data-slot="record-panel"
           className={cn(
-            "flex min-w-0 flex-col gap-cards border-t bg-panel-tint px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l @record-panel-beside/main:px-record-panel-x",
+            "relative flex min-w-0 flex-col gap-cards border-t bg-panel-tint px-edge pt-record-panel-y pb-record-phone-bottom md:pb-record-panel-bottom @record-panel-beside/main:border-t-0 @record-panel-beside/main:border-l @record-panel-beside/main:px-record-panel-x",
             beside,
             "@record-panel-beside/main:*:shrink-0",
           )}
@@ -149,7 +149,7 @@ function DashboardFrame({ onContentWidth, children }: { onContentWidth: (width: 
   }, [frame, scroller, content, onContentWidth]);
   return (
     <WithSidePanel frame={setFrame}>
-      <div ref={setScroller} {...dashboardScrollerProps} {...scrollsPage} className="flex min-w-0 flex-1 flex-col overflow-x-clip outline-none [overflow-anchor:none] md:overflow-y-auto">
+      <div ref={setScroller} {...dashboardScrollerProps} {...scrollsPage} className="relative flex min-w-0 flex-1 flex-col overflow-x-clip outline-none [overflow-anchor:none] md:overflow-y-auto">
         <div ref={setContent} className={cn(collection, "flex-1")}>
           {children}
         </div>
@@ -202,7 +202,7 @@ function ConfigPanel({ children }: { children: ReactNode }) {
   return (
     <div
       {...configScrollerProps}
-      className="flex min-w-0 flex-1 flex-col px-edge pt-record-phone-y pb-record-phone-bottom md:m-panel-margin md:min-h-0 md:overflow-y-auto md:rounded-panel md:border md:bg-card md:px-panel-x md:py-panel-y @max-rail-beside/config:md:mt-0 @rail-beside/config:ml-0"
+      className="relative flex min-w-0 flex-1 flex-col px-edge pt-record-phone-y pb-record-phone-bottom md:m-panel-margin md:min-h-0 md:overflow-y-auto md:rounded-panel md:border md:bg-card md:px-panel-x md:py-panel-y @max-rail-beside/config:md:mt-0 @rail-beside/config:ml-0"
     >
       <div className="flex w-full max-w-panel flex-col gap-sections md:mx-auto">{children}</div>
     </div>
