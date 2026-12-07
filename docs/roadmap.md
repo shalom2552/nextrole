@@ -156,3 +156,4 @@ Touch gestures on the phone, a first run that guides an empty workspace, and a p
 - [ ] #89 Static demo on GitHub Pages
 - [ ] #104 Language setting, Hebrew and right-to-left layout
 - [ ] #102 Lists answered by the server, for very many records (optional)
+- [ ] #113 Clean up before release: remove what only development needed
