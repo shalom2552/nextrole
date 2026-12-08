@@ -38,6 +38,10 @@
   touch-action: pan-y pinch-zoom;
 }
 
+[data-grip] {
+  touch-action: none;
+}
+
 [data-slot="notification-row"] {
   touch-action: pan-y;
   &:has(:focus-visible) {

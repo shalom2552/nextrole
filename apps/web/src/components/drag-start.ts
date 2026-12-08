@@ -1,6 +1,11 @@
-import { MouseSensor, type SensorProps, TouchSensor, type TouchSensorOptions, useSensor } from "@dnd-kit/core";
+import { MouseSensor, PointerSensor, type SensorProps, TouchSensor, type TouchSensorOptions, useSensor } from "@dnd-kit/core";
+import type { PointerEvent as ReactPointerEvent } from "react";
 
 export const dragStart = { distance: 5, delay: 250, tolerance: 8 };
+
+export const grip = { "data-grip": "" } as const;
+
+export const onGrip = (target: EventTarget | null) => target instanceof Element && target.closest("[data-grip]") !== null;
 
 const mouseDrag = { activationConstraint: { distance: dragStart.distance } };
 
@@ -31,6 +36,12 @@ class HoldTouchSensor extends TouchSensor {
   }
 }
 
+class GripTouchSensor extends PointerSensor {
+  static override activators = [
+    { eventName: "onPointerDown" as const, handler: ({ nativeEvent }: ReactPointerEvent) => nativeEvent.isPrimary && nativeEvent.pointerType === "touch" && onGrip(nativeEvent.target) },
+  ];
+}
+
 export function usePressSensors() {
-  return [useSensor(MouseSensor, mouseDrag), useSensor(HoldTouchSensor, touchDrag)] as const;
+  return [useSensor(MouseSensor, mouseDrag), useSensor(HoldTouchSensor, touchDrag), useSensor(GripTouchSensor, mouseDrag)] as const;
 }

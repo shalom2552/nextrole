@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { GripVerticalIcon } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { grip } from "../components/drag-start";
 import { InCard } from "../components/EmptyState";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
 import { TitledCard } from "../components/TitledCard";
@@ -89,7 +90,7 @@ export function WidgetFrame({ shown, editControls }: WidgetFrameProps) {
 
 function MoveGrip({ title }: { title: string }) {
   return (
-    <Button variant="ghost" size="icon-sm" aria-label={copy.dashboard.edit.named.move(title)} data-edit-control="move" className="size-icon shrink-0 rounded-chip">
+    <Button variant="ghost" size="icon-sm" aria-label={copy.dashboard.edit.named.move(title)} data-edit-control="move" {...grip} className="size-icon shrink-0 rounded-chip">
       <GripVerticalIcon aria-hidden data-slot="card-icon" className="size-icon text-faint" />
     </Button>
   );

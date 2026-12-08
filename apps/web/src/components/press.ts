@@ -1,4 +1,4 @@
-import { dragStart } from "./drag-start";
+import { dragStart, onGrip } from "./drag-start";
 
 export type PressEnd = "drop" | "back" | "gone";
 
@@ -27,6 +27,7 @@ export function edgeScroll(shown: { top: number; bottom: number }, y: number, st
 
 export function pressOn(down: PointerEvent, root: HTMLElement, handlers: PressHandlers, { instant = false }: { instant?: boolean } = {}): Press {
   const touch = down.pointerType === "touch";
+  const holds = touch && !onGrip(down.target);
   const off = new AbortController();
   const on = { signal: off.signal };
   let lifted = false;
@@ -51,8 +52,8 @@ export function pressOn(down: PointerEvent, root: HTMLElement, handlers: PressHa
       if (!ours(event)) return;
       if (!lifted) {
         const far = Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY);
-        if (touch && far > dragStart.tolerance) end("back");
-        if (touch || far <= dragStart.distance) return;
+        if (holds && far > dragStart.tolerance) end("back");
+        if (holds || far <= dragStart.distance) return;
         begin();
       }
       if (lifted) handlers.move(event.clientX, event.clientY);
@@ -81,7 +82,7 @@ export function pressOn(down: PointerEvent, root: HTMLElement, handlers: PressHa
     );
     pressed?.addEventListener("touchcancel", () => touches.abort(), touchOn);
     if (instant) begin();
-    else timer = window.setTimeout(begin, dragStart.delay);
+    else if (holds) timer = window.setTimeout(begin, dragStart.delay);
   }
   return { end, lifted: () => lifted };
 }

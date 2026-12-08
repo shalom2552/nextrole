@@ -234,3 +234,27 @@ test("a touch press asked to lift at once lifts on the press, follows the finger
   vi.advanceTimersByTime(dragStart.delay);
   expect([pressed.lifts, pressed.ends]).toEqual([1, ["drop"]]);
 });
+
+test("a touch on a grip lifts on its first move past the drag distance, with no hold", () => {
+  handle.setAttribute("data-grip", "");
+  const pressed = pressDown("touch");
+
+  moveTo(100, 100 + dragStart.distance + 1);
+  expect([pressed.lifts, pressed.press.lifted(), pressed.ends]).toEqual([1, true, []]);
+  expect(root.setPointerCapture).toHaveBeenCalledWith(1);
+  moveTo(100, 160);
+  expect(pressed.moves).toEqual([
+    [100, 100 + dragStart.distance + 1],
+    [100, 160],
+  ]);
+});
+
+test("a tap on a grip never lifts, even after the hold time", () => {
+  handle.setAttribute("data-grip", "");
+  const pressed = pressDown("touch");
+
+  vi.advanceTimersByTime(dragStart.delay * 2);
+  expect(pressed.lifts).toBe(0);
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 100, clientY: 100 });
+  expect([pressed.lifts, pressed.ends]).toEqual([0, ["drop"]]);
+});

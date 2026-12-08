@@ -8,7 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { cardRow } from "./CardRow";
 import { IconButton } from "./IconButton";
-import { usePressSensors } from "./drag-start";
+import { grip, usePressSensors } from "./drag-start";
 
 export const ruledRow = cn(cardRow, "col-span-full grid grid-cols-subgrid items-center px-option-row-x py-option-row-y");
 
@@ -71,9 +71,13 @@ export function useSortableRow(id: string, label: string, disabled = false) {
         icon={GripVerticalIcon}
         className="cursor-grab row-idle:opacity-idle"
         disabled={disabled}
+        {...grip}
         {...attributes}
         {...listeners}
-        onPointerDown={(event) => event.stopPropagation()}
+        onPointerDown={(event) => {
+          listeners?.onPointerDown?.(event);
+          event.stopPropagation();
+        }}
         onContextMenu={(event) => event.stopPropagation()}
       />
     </TooltipProvider>
