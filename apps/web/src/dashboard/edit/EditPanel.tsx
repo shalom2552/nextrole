@@ -46,8 +46,8 @@ function PanelAside({ exit, ...props }: PanelProps & { exit: Exit<Dashboard> }) 
       <h2 id={titleId} className="shrink-0 px-dialog-x pt-dialog-y text-dialog-title">
         {words.options}
       </h2>
-      <DialogViewBody footer={<PanelFoot {...props} />}>
-        <PanelBody {...props} layout entry={props.entryId} />
+      <DialogViewBody footer={<PanelFoot {...props} entry={props.entryId} />}>
+        <PanelBody {...props} layout />
       </DialogViewBody>
     </aside>
   );
@@ -64,29 +64,28 @@ function OptionsSheet({ exit, ...props }: PanelProps & { exit: Exit<Dashboard> }
         </Button>
       </BottomBar>
       <ResponsiveDialog open={open && exit.shown} onOpenChange={setOpen} title={words.options}>
-        <DialogViewBody footer={<PanelFoot {...props} />}>
-          <PanelBody
-            {...props}
-            layout={props.fit > 1}
-            onAdd={() => {
-              setOpen(false);
-              props.onAdd();
-            }}
-          />
+        <DialogViewBody
+          footer={
+            <PanelFoot
+              {...props}
+              onAdd={() => {
+                setOpen(false);
+                props.onAdd();
+              }}
+            />
+          }
+        >
+          <PanelBody {...props} layout={props.fit > 1} />
         </DialogViewBody>
       </ResponsiveDialog>
     </>
   );
 }
 
-function PanelBody({ dashboard, fit, layout, entry, onLayout, onAdd }: PanelProps & { layout: boolean; entry?: string }) {
+function PanelBody({ dashboard, fit, layout, onLayout }: PanelProps & { layout: boolean }) {
   const { band } = dashboard;
   return (
     <div className="flex flex-col gap-card">
-      <Button id={entry} variant="outline" className="w-full" onClick={onAdd}>
-        <PlusIcon aria-hidden />
-        {words.addWidget}
-      </Button>
       {layout && (
         <Group title={words.layout.title}>
           <PictureChoice label={words.layout.sides.label} drawing="sides" options={choices(sideChoices, words.layout.sides)} value={dashboard.sides} onChange={(sides) => onLayout({ sides })} />
@@ -148,9 +147,13 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function PanelFoot({ dirty, atDefault, onReset, onDiscard, onSave }: PanelProps) {
+function PanelFoot({ dirty, atDefault, entry, onAdd, onReset, onDiscard, onSave }: PanelProps & { entry?: string }) {
   return (
     <div className="flex w-full flex-col gap-buttons">
+      <Button id={entry} variant="outline" className="w-full" onClick={onAdd}>
+        <PlusIcon aria-hidden />
+        {words.addWidget}
+      </Button>
       <ActionRow className="*:flex-1">
         <Button variant="outline" disabled={atDefault} onClick={onReset}>
           {words.reset}
