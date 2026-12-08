@@ -12,6 +12,7 @@ import { RichTextEditor } from "./RichTextEditor";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function notes(...lines: string[]): RichTextDoc {
@@ -176,6 +177,20 @@ test("typing @ and a name lists matching records and Enter inserts a mention", a
   expect(mention).toMatchObject({ type: "mention", attrs: { id: testId(1), type: "organizations", label: "Acme" } });
   expect(onChange.mock.lastCall?.[0].content[0].content[2]).toEqual({ type: "text", text: " " });
   expect(screen.queryByRole("option")).toBeNull();
+});
+
+test("arrow keys keep the highlighted mention row in view", async () => {
+  renderMentionable();
+  const seen: string[] = [];
+  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+    seen.push(this.textContent ?? "");
+  });
+
+  const textbox = await typeInNotes("Met @a");
+  await screen.findByRole("option", { name: /Ada/ });
+  seen.length = 0;
+  fireEvent.keyDown(textbox, { key: "ArrowDown" });
+  await waitFor(() => expect(seen.at(-1)).toBe(`Ada${contactType.labels.title.one}`));
 });
 
 test("once the name typed changes, Enter picks none of the records found for the old name", async () => {

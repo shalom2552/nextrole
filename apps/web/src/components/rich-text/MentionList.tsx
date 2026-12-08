@@ -1,8 +1,8 @@
 import { type EntityType, linkableTypeOf, linkableTypes, copy, type RecordHit } from "@nextrole/shared";
 import type { MentionNodeAttrs } from "@tiptap/extension-mention";
-import type { SuggestionOptions, SuggestionPositionData, SuggestionProps } from "@tiptap/suggestion";
+import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 import { ReactRenderer } from "@tiptap/react";
-import { type Ref, useImperativeHandle } from "react";
+import { type Ref, useImperativeHandle, useRef } from "react";
 import { Command, CommandList } from "@/components/ui/command";
 import { useBelow } from "../../hooks/use-below";
 import { useRecordIdentity } from "../../entities/use-record-identity";
@@ -25,6 +25,7 @@ interface MentionListProps {
 }
 
 const typeOf = (hit: RecordHit) => linkableTypeOf(hit.type) as EntityType;
+const mentionGap = 4;
 
 function MentionList({ query, exclude, command, ref }: MentionListProps) {
   const touch = useBelow("md");
@@ -33,6 +34,7 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
   const hits = identify ? (found.data ?? []).filter((hit) => hit.record.id !== exclude) : [];
   const values = found.current ? hits.map(hitValue) : [];
   const { highlighted, setActive } = usePickerHighlight({ ids: values, current: undefined, canCreate: false, failure: false });
+  const box = useRef<HTMLDivElement>(null);
 
   function pick(hit: RecordHit) {
     if (!identify) return;
@@ -47,7 +49,10 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
       const hit = hits.find((one) => hitValue(one) === highlighted);
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         const step = event.key === "ArrowDown" ? 1 : -1;
-        if (values.length > 0) setActive(values[(index + step + values.length) % values.length] as string);
+        const next = values[(index + step + values.length) % values.length];
+        if (next === undefined) return true;
+        setActive(next);
+        [...(box.current?.querySelectorAll("[cmdk-item]") ?? [])].find((item) => item.getAttribute("data-value") === next)?.scrollIntoView({ block: "nearest" });
         return true;
       }
       if (event.key === "Enter" || event.key === "Tab") {
@@ -62,12 +67,13 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
   if (hits.length === 0 && !failure) return null;
   return (
     <Command
+      ref={box}
       shouldFilter={false}
       value={highlighted}
       onValueChange={setActive}
       label={copy.terms.mention.title.one}
       onMouseDown={(event) => event.preventDefault()}
-      className="h-auto w-relation-picker rounded-menu! p-menu-pad text-body shadow-md"
+      className="h-auto max-h-(--mention-room) w-relation-picker rounded-menu! p-menu-pad text-body shadow-md"
     >
       {failure && <PickerError error={failure} title={copy.common.components.relationPicker.searchError} />}
       <CommandList className="max-h-picker-list scroll-py-0">
@@ -79,10 +85,43 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
   );
 }
 
-function place(element: HTMLElement, { x, y, strategy }: SuggestionPositionData) {
-  const gutter = pageGutter();
-  const left = Math.max(gutter, Math.min(x, window.innerWidth - element.offsetWidth - gutter));
-  Object.assign(element.style, { position: strategy, left: `${left}px`, top: `${y}px`, visibility: "" });
+interface Area {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+interface MentionPlacing {
+  caret: { top: number; bottom: number; left: number };
+  view: Area;
+  natural: number;
+  width: number;
+  gutter: number;
+  gap: number;
+}
+
+export function placeMention({ caret, view, natural, width, gutter, gap }: MentionPlacing) {
+  const below = view.top + view.height - gutter - (caret.bottom + gap);
+  const above = caret.top - gap - (view.top + gutter);
+  const down = natural <= below || below >= above;
+  const room = Math.max(0, down ? below : above);
+  const top = down ? caret.bottom + gap : caret.top - gap - Math.min(natural, room);
+  const left = Math.max(view.left + gutter, Math.min(caret.left, view.left + view.width - width - gutter));
+  return { top, left, room };
+}
+
+function visibleArea(): Area {
+  const view = window.visualViewport;
+  return view ? { left: view.offsetLeft, top: view.offsetTop, width: view.width, height: view.height } : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+}
+
+function place(element: HTMLElement, caret: DOMRect | null | undefined) {
+  if (!caret) return;
+  element.style.removeProperty("--mention-room");
+  const { top, left, room } = placeMention({ caret, view: visibleArea(), natural: element.offsetHeight, width: element.offsetWidth, gutter: pageGutter(), gap: mentionGap });
+  element.style.setProperty("--mention-room", `${room}px`);
+  Object.assign(element.style, { left: `${left}px`, top: `${top}px`, visibility: "" });
 }
 
 export function mentionSuggestion(exclude: () => string | undefined): Omit<SuggestionOptions<RecordHit, MentionNodeAttrs>, "editor"> {
@@ -92,21 +131,29 @@ export function mentionSuggestion(exclude: () => string | undefined): Omit<Sugge
     render: () => {
       let renderer: ReactRenderer<MentionListHandle, MentionListProps> | undefined;
       let unmount: (() => void) | undefined;
+      let caret: (() => DOMRect | null) | null | undefined;
+      const view = new AbortController();
       const listProps = (props: SuggestionProps<RecordHit, MentionNodeAttrs>) => ({ query: props.query, exclude: exclude(), command: props.command });
       return {
         onStart(props) {
           renderer = new ReactRenderer(MentionList, { props: listProps(props), editor: props.editor, className: "z-50" });
           const element = renderer.element;
           Object.assign(element.style, { position: "fixed", left: "0", top: "0", visibility: "hidden" });
-          unmount = props.mount(element, { onPosition: (data) => place(element, data) });
+          caret = props.clientRect;
+          const update = () => place(element, caret?.());
+          unmount = props.mount(element, { onPosition: update });
+          window.visualViewport?.addEventListener("resize", update, { signal: view.signal });
+          window.visualViewport?.addEventListener("scroll", update, { signal: view.signal });
         },
         onUpdate(props) {
+          caret = props.clientRect;
           renderer?.updateProps(listProps(props));
         },
         onKeyDown({ event }) {
           return renderer?.ref?.onKeyDown(event) ?? false;
         },
         onExit() {
+          view.abort();
           unmount?.();
           renderer?.destroy();
         },
