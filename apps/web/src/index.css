@@ -34,6 +34,10 @@
   }
 }
 
+[data-pager] :is(input, textarea, select):not(:focus) {
+  touch-action: pan-y pinch-zoom;
+}
+
 [data-slot="notification-row"] {
   touch-action: pan-y;
   &:has(:focus-visible) {

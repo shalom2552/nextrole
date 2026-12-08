@@ -59,7 +59,13 @@ function Host({ at, goStep, toFar = () => {}, toHere = () => {}, can, onPager, o
           <span data-testid="inside">{at}</span>
           <input aria-label="Text" />
           <div role="radiogroup" aria-label="Choices" aria-orientation="horizontal" />
-          <div data-testid="strip" style={{ overflowX: "auto", overflowY: "hidden" }} />
+          <div
+            data-testid="strip"
+            style={{ overflowX: "auto", overflowY: "hidden" }}
+            ref={(strip) => {
+              if (strip) Object.defineProperties(strip, { scrollWidth: { value: 500, configurable: true }, clientWidth: { value: 300, configurable: true } });
+            }}
+          />
           <div data-testid="row" style={{ touchAction: "pan-y" }} />
         </div>
       </div>
@@ -418,6 +424,7 @@ test("a drag that starts on something that moves or scrolls sideways itself neve
   const goStep = vi.fn();
   const shown = render(<Host at={1} goStep={goStep} />);
 
+  shown.getByRole("textbox").focus();
   for (const start of [shown.getByRole("textbox"), shown.getByRole("radiogroup"), shown.getByTestId("strip"), shown.getByTestId("row")]) {
     pointer("pointerDown", start, 300);
     pointer("pointerMove", window, 200, 10);

@@ -38,6 +38,15 @@ export interface OptionReadout {
   cell: (optionId: string) => ReactNode;
 }
 
+function scrollsWhenWide(box: HTMLDivElement | null) {
+  const grid = box?.firstElementChild;
+  if (!box || !grid) return;
+  const observer = new ResizeObserver(() => box.toggleAttribute("data-wide", (grid as HTMLElement).offsetWidth > box.clientWidth));
+  observer.observe(box);
+  observer.observe(grid);
+  return () => observer.disconnect();
+}
+
 export function OptionListRows({ draft, readout }: { draft: OptionListDraft; readout?: OptionReadout }) {
   const { definition, list, rows } = draft;
   const extras = Object.entries(definition.extras);
@@ -75,7 +84,7 @@ export function OptionListRows({ draft, readout }: { draft: OptionListDraft; rea
           {rows.length === 0 ? (
             <EmptyState icon={ListIcon} title={copy.optionLists.options.emptyTitle(definition.labels)} description={copy.optionLists.options.emptyDescription(definition.labels)} />
           ) : (
-            <div className="relative -my-focus-ring overflow-x-auto py-focus-ring">
+            <div ref={scrollsWhenWide} className="relative -my-focus-ring overflow-x-clip py-focus-ring data-wide:overflow-x-auto">
               <div className="grid min-w-min grid-cols-(--option-grid) overflow-x-clip gap-x-option-columns" style={{ "--option-grid": tracks.join(" ") } as CSSProperties}>
                 {(extras.length > 0 || readout) && (
                   <div className={cn(row, "text-field-label text-faint")}>
