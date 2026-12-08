@@ -134,7 +134,7 @@ export function useGridDrag(parts: GridDragParts, options: GridDragOptions) {
     };
 
     const onDown = (down: PointerEvent) => {
-      if (active || !down.isPrimary || down.button !== 0 || !(down.target instanceof Element)) return;
+      if (active || !down.isPrimary || down.button !== 0 || !(down.target instanceof Element) || grid.closest("[data-paging]")) return;
       settle.current?.();
       deselectOnTap(down);
       const aim = aimAt(down.target, down, latest.current.timed);

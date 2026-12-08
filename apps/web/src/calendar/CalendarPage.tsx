@@ -48,7 +48,7 @@ import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
 import { useSettings } from "../settings/api";
 import { showErrorToast, showMessageToast } from "../undo/undo";
-import { itemValues, useBlockWrites, useCachedDated, useDated } from "./api";
+import { itemValues, useBlockWrites, useBesideDated, useDated } from "./api";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
 import { Calendar, itemAfter, shownOnly, type WeekItems } from "./Calendar";
 import { clickSpan, nextHourSpan, spanTimes } from "./layout";
@@ -144,7 +144,7 @@ function reveal(selector: string) {
 
 function useBesideWeek({ start, drawn }: { start: string; drawn: boolean }, timeZone: string, shownOf: (all: readonly DatedItem[] | undefined) => readonly DatedItem[]): WeekItems | null {
   const range = useMemo(() => ({ from: start, to: daysAfter(start, weekDays - 1), timeZone }), [start, timeZone]);
-  const answered = useCachedDated(range).data?.items;
+  const answered = useBesideDated(range, drawn).data?.items;
   const days = useMemo(() => daysOf(start), [start]);
   const items = useMemo(() => shownOf(answered), [shownOf, answered]);
   const busy = answered === undefined;
@@ -216,8 +216,8 @@ function CalendarWeek({ settings }: { settings: Settings }) {
     return days.includes(moved) ? undefined : moved;
   };
 
-  const goTo = (next: string | null) => void navigate({ to: calendarPath, search: next === null ? {} : { day: next }, resetScroll: false });
-  const goStep = (by: Step) => void navigate({ to: calendarPath, search: (current: Search) => ({ day: daysAfter(dayOf(current, today), by * weekDays) }), resetScroll: false });
+  const goTo = (next: string | null) => navigate({ to: calendarPath, search: next === null ? {} : { day: next }, resetScroll: false });
+  const goStep = (by: Step) => navigate({ to: calendarPath, search: (current: Search) => ({ day: daysAfter(dayOf(current, today), by * weekDays) }), resetScroll: false });
   const frame = useRef<HTMLDivElement>(null);
   const pager = usePager(frame, from, goStep);
   const besideOf = (step: Step) => {

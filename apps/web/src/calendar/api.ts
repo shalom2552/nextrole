@@ -37,7 +37,7 @@ export interface DatedWeek extends DatedAnswer {
 const datedOptions = (range: DatedRange) =>
   queryOptions({ queryKey: datedKey(range), queryFn: async (): Promise<DatedWeek> => ({ ...(await apiRequest<DatedAnswer>(datedQuery(range))), range }), staleTime: weekFresh });
 
-export const useCachedDated = (range: DatedRange) => useQuery({ ...datedOptions(range), enabled: false });
+export const useBesideDated = (range: DatedRange, drawn: boolean) => useQuery({ ...datedOptions(range), enabled: (query) => drawn && query.state.data === undefined });
 
 export function useDated(range: DatedRange, ahead: readonly DatedRange[] = []) {
   const queryClient = useQueryClient();

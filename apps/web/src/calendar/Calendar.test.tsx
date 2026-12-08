@@ -152,3 +152,35 @@ test("a click or a drag on a week beside starts no draft, and Delete moves focus
   expect(document.activeElement).toBe(shown.getByRole("button", { name: "Monday" }));
   Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
 });
+
+test("while the week slides a click or a drag starts no draft and moves no Block; once it lands they work again", () => {
+  const onDraft = vi.fn();
+  const onLift = vi.fn(() => nothing);
+  const shown = render(
+    <div data-paging="">
+      <Calendar {...props({ onDraft, onLift })} />
+    </div>,
+    { wrapper: WithQueries },
+  );
+  const column = shown.container.querySelector('fieldset[data-day="2026-12-08"]') as HTMLElement;
+  const drag = (target: Element, pointerId: number) => {
+    fireEvent.pointerDown(target, { pointerId, pointerType: "mouse", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { pointerId, clientX: 10, clientY: 80 });
+    fireEvent.pointerUp(window, { pointerId, clientX: 10, clientY: 80 });
+  };
+  HTMLElement.prototype.setPointerCapture = () => {};
+
+  fireEvent.click(column);
+  drag(column, 1);
+  drag(shown.getByRole("button", { name: "Monday" }), 2);
+  expect(onDraft).not.toHaveBeenCalled();
+  expect(onLift).not.toHaveBeenCalled();
+
+  shown.container.firstElementChild?.removeAttribute("data-paging");
+  fireEvent.click(column);
+  drag(column, 3);
+  drag(shown.getByRole("button", { name: "Monday" }), 4);
+  expect(onDraft).toHaveBeenCalledTimes(2);
+  expect(onLift).toHaveBeenCalledTimes(2);
+  Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
+});

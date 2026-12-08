@@ -1,5 +1,5 @@
 import { act, createEvent, fireEvent, render } from "@testing-library/react";
-import { useRef } from "react";
+import { Suspense, useLayoutEffect, useRef } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { type Pager, usePager } from "./pager";
 import type { Step } from "./swipe";
@@ -7,18 +7,46 @@ import type { Step } from "./swipe";
 interface HostProps {
   at: number;
   onPager?: (pager: Pager<number>) => void;
-  goStep: (step: Step) => void;
-  toFar?: () => void;
+  onSettled?: (settled: number | null) => void;
+  goStep: (step: Step) => unknown;
+  toFar?: () => unknown;
   toHere?: () => void;
   can?: (step: Step) => boolean;
+  slow?: Slow;
+  heavy?: (pager: Pager<number>) => boolean;
+}
+
+interface Slow {
+  done: boolean;
+  wait: Promise<void>;
+  open: () => void;
+}
+
+function slowGate(): Slow {
+  const gate = { done: false, wait: Promise.resolve(), open: () => {} };
+  gate.wait = new Promise<void>((resolve) => {
+    gate.open = () => {
+      gate.done = true;
+      resolve();
+    };
+  });
+  return gate;
+}
+
+function Heavy({ slow, drawn }: { slow: Slow; drawn: boolean }) {
+  if (drawn && !slow.done) throw slow.wait;
+  return null;
 }
 
 const width = 400;
 
-function Host({ at, goStep, toFar = () => {}, toHere = () => {}, can, onPager }: HostProps) {
+function Host({ at, goStep, toFar = () => {}, toHere = () => {}, can, onPager, onSettled, slow, heavy = () => false }: HostProps) {
   const surface = useRef<HTMLDivElement>(null);
   const pager = usePager(surface, at, goStep, { can });
   onPager?.(pager);
+  useLayoutEffect(() => {
+    onSettled?.(pager.settled);
+  });
   return (
     <>
       <div ref={surface} data-testid="surface">
@@ -37,6 +65,12 @@ function Host({ at, goStep, toFar = () => {}, toHere = () => {}, can, onPager }:
       </div>
       <p data-testid="beside">{pager.beside ? `${pager.beside.step} ${pager.beside.at}` : ""}</p>
       <p data-testid="heading">{pager.heading ?? ""}</p>
+      <p data-testid="aim">{pager.aim ?? ""}</p>
+      {slow && (
+        <Suspense fallback={null}>
+          <Heavy slow={slow} drawn={heavy(pager)} />
+        </Suspense>
+      )}
       <button type="button" onClick={() => pager.step(1)}>
         Next
       </button>
@@ -569,4 +603,91 @@ test("the settled page trails the shown one, so neighbors can be drawn after it"
   shown.rerender(<Host at={2} goStep={vi.fn()} onPager={(pager) => seen.push(pager.settled)} />);
   expect(seen[0]).toBe(1);
   expect(seen.at(-1)).toBe(2);
+});
+
+test("three Next taps inside one slide go three pages, one per tap", () => {
+  const runs = withMotion();
+  const goStep = vi.fn();
+  const shown = render(<Host at={1} goStep={goStep} />);
+  const next = shown.getByRole("button", { name: "Next" });
+
+  fireEvent.click(next);
+  fireEvent.click(next);
+  fireEvent.click(next);
+  for (const at of [2, 3, 4]) {
+    finish(runs.at(-1));
+    shown.rerender(<Host at={at} goStep={goStep} />);
+  }
+  expect(goStep.mock.calls).toEqual([[1], [1], [1]]);
+  expect(runs).toHaveLength(3);
+});
+
+test("a change that is dropped after it was sent brings the page back to rest, and the next tap goes", async () => {
+  const runs = withMotion();
+  const goStep = vi.fn(() => Promise.resolve());
+  const shown = render(<Host at={1} goStep={goStep} />);
+  const next = shown.getByRole("button", { name: "Next" });
+
+  fireEvent.click(next);
+  finish(runs.at(-1));
+  await act(async () => {});
+  expect(runs.at(-1)?.frames.at(-1)?.translate).toBe("0px");
+  finish(runs.at(-1));
+  expect(shown.getByTestId("surface").hasAttribute("data-paging")).toBe(false);
+
+  fireEvent.click(next);
+  expect(end(runs.at(-1))).toBe("-400px");
+  finish(runs.at(-1));
+  expect(goStep.mock.calls).toEqual([[1], [1]]);
+});
+
+test("the surface is marked paging from the start of a slide until the new page shows or the page springs back", () => {
+  const runs = withMotion();
+  const goStep = vi.fn();
+  const shown = render(<Host at={1} goStep={goStep} />);
+  const surface = shown.getByTestId("surface");
+
+  fireEvent.click(shown.getByRole("button", { name: "Next" }));
+  expect(surface.hasAttribute("data-paging")).toBe(true);
+  finish(runs.at(-1));
+  expect(surface.hasAttribute("data-paging")).toBe(true);
+  shown.rerender(<Host at={2} goStep={goStep} />);
+  expect(surface.hasAttribute("data-paging")).toBe(false);
+
+  swipe(surface, [
+    [300, 2000],
+    [200, 3000],
+    [190, 3100],
+  ]);
+  expect(surface.hasAttribute("data-paging")).toBe(true);
+  finish(runs.at(-1));
+  expect(surface.hasAttribute("data-paging")).toBe(false);
+});
+
+test("a far page tapped is aimed at at once, and slid to only once it is drawn", async () => {
+  const runs = withMotion();
+  const slow = slowGate();
+  const toFar = vi.fn();
+  const shown = render(<Host at={0} goStep={vi.fn()} toFar={toFar} slow={slow} heavy={(pager) => pager.beside !== null} />);
+
+  fireEvent.click(shown.getByRole("button", { name: "Far" }));
+  expect(shown.getByTestId("aim").textContent).toBe("3");
+  expect(runs).toHaveLength(0);
+
+  await act(async () => slow.open());
+  expect(end(runs.at(-1))).toBe("-400px");
+  finish(runs.at(-1));
+  expect(toFar).toHaveBeenCalledTimes(1);
+});
+
+test("a touch down draws the neighbors at once when their deferred drawing has not landed yet", () => {
+  const settled: (number | null)[] = [];
+  const slow = slowGate();
+  const heavy = (pager: Pager<number>) => pager.settled === 2;
+  const shown = render(<Host at={1} goStep={vi.fn()} slow={slow} heavy={heavy} onSettled={(value) => settled.push(value)} />);
+  shown.rerender(<Host at={2} goStep={vi.fn()} slow={slow} heavy={heavy} onSettled={(value) => settled.push(value)} />);
+  expect(settled.at(-1)).toBe(1);
+
+  pointer("pointerDown", shown.getByTestId("surface"), 300);
+  expect(settled.at(-1)).toBe(2);
 });

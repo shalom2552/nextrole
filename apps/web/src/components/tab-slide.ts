@@ -19,9 +19,11 @@ export function useTabSlide(surface: RefObject<HTMLElement | null>, items: reado
   const sent = useRef(false);
   const go = (index: number) => {
     const item = items[index];
-    if (!item || sent.current) return;
+    if (!item || sent.current) return Promise.resolve();
     sent.current = true;
-    void navigate({ to: item.to, replace: true });
+    return navigate({ to: item.to, replace: true }).finally(() => {
+      sent.current = false;
+    });
   };
   const pager = usePager(surface, at, (step) => go(at + step), { can: (step) => swipes && at >= 0 && items[at + step] !== undefined });
   useLeaveKept(() => {
@@ -36,7 +38,7 @@ export function useTabSlide(surface: RefObject<HTMLElement | null>, items: reado
   const heading = pager.heading;
   return {
     pick: (index) => pager.to(index, () => go(index)),
-    shown: heading === null ? at : pager.beside?.step === heading ? pager.beside.at : at + heading,
+    shown: pager.aim ?? (heading === null ? at : at + heading),
     previous: slot(-1),
     next: slot(1),
   };

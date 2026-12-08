@@ -131,6 +131,33 @@ test("the weeks beside show the items read ahead, hidden and inert, with no read
   expect(datedReads()).toHaveLength(3);
 });
 
+test("a week beside whose read a write cut off reads itself again once the write is saved", async () => {
+  const later = testRecord(84, { name: "Later Week", color: null, ...blockValues({ start: at("2026-12-22", 10), end: at("2026-12-22", 11) }) });
+  setup({ blocks: [outreach, prep, nextWeek, later] });
+  const held = hold();
+  const rest = globalThis.fetch;
+  let asked = false;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.startsWith("/api/dated?") && url.includes("from=2026-12-21") && !asked) {
+      asked = true;
+      await held.promise;
+    }
+    return rest(url, init);
+  });
+  await openCalendar();
+  await screen.findByRole("button", { name: blockName("Outreach") });
+
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextWeek }));
+  const side = await screen.findByRole("button", { name: blockName("Side Project") });
+  await waitFor(() => expect(asked).toBe(true));
+  side.focus();
+  fireEvent.keyDown(side, { key: "Delete" });
+  await waitFor(() => expect(api.writes.length).toBeGreaterThan(0));
+  await act(async () => held.release());
+
+  expect(await screen.findByRole("button", { name: blockName("Later Week"), hidden: true })).toBeDefined();
+});
+
 test("on a phone the page title is the week's dates, the year only when not this year, and the tab still says Calendar", async () => {
   const width = window.innerWidth;
   window.innerWidth = 360;

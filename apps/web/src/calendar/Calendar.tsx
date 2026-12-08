@@ -112,6 +112,7 @@ function Pane({ step, fill = false, children }: { step: Slot; fill?: boolean; ch
     <div
       inert={beside}
       aria-hidden={beside || undefined}
+      data-beside={beside ? "" : undefined}
       data-step={step}
       style={fill ? { translate: `${step * 100}%` } : undefined}
       className={cn(
@@ -243,7 +244,7 @@ function DayHead({ day, today }: { day: string; today: boolean }) {
     <div
       aria-hidden
       data-today={today ? "" : undefined}
-      className="flex h-calendar-day-head min-w-0 items-center justify-center gap-calendar-day-head-gap border-l md:justify-start md:px-calendar-day-head-x"
+      className="flex h-calendar-day-head min-w-0 items-center justify-center gap-calendar-day-head-gap border-l max-md:flex-col md:justify-start md:px-calendar-day-head-x"
     >
       <span className="text-calendar-weekday text-muted-foreground uppercase">
         <span className="md:hidden">{formatWeekdayOf(weekday, "narrow")}</span>
@@ -360,7 +361,7 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, snap, ti
 
   function onSlot(event: MouseEvent<HTMLDivElement>) {
     const target = event.target instanceof Element ? event.target : null;
-    const day = target?.closest("button, [inert]") ? undefined : target?.closest<HTMLElement>("fieldset[data-day]")?.dataset.day;
+    const day = target?.closest("button, [inert], [data-paging]") ? undefined : target?.closest<HTMLElement>("fieldset[data-day]")?.dataset.day;
     const body = grid.current;
     if (!day || !body) return;
     const rect = body.getBoundingClientRect();

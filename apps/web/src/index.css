@@ -620,6 +620,7 @@
     --spacing-calendar-gutter: 2.25rem;
     --spacing-calendar-hour-x: 0.25rem;
     --spacing-calendar-today: 1.5rem;
+    --spacing-calendar-day-head-gap: 0.125rem;
     --text-calendar-date: var(--text-step-3);
   }
   @media (pointer: coarse) {

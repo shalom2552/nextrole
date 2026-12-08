@@ -106,7 +106,10 @@ async function targets(browser) {
   if (field) list.push({ path: `/fields/${field.entityType}/${field.id}`, label: `/fields/${field.entityType}/:id (field sheet)` });
   list.push({ path: "/fields/lists", label: "/fields/lists (New List dialog)", open: "New List" });
   list.push({ path: "/applications", label: "/applications (Notifications inbox)", open: /^Notifications/, hover: "[data-slot=notification-row]" });
-  return list.filter((t) => !pathFilters.length || pathFilters.some((f) => (t.label ?? t.path).includes(f) || t.path.includes(f)));
+  return list.filter((t) => {
+    const path = t.path.split("?")[0];
+    return !pathFilters.length || pathFilters.some((f) => path === f || path.startsWith(`${f}/`));
+  });
 }
 
 function measure(viewport) {
@@ -126,7 +129,7 @@ function measure(viewport) {
   const visible = (e) => {
     const r = e.getBoundingClientRect();
     const s = getComputedStyle(e);
-    return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && Number(s.opacity) > 0.05 && !e.closest("[hidden], [inert], .sr-only, [data-slot=sidebar], [data-slot=tab-bar]");
+    return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && Number(s.opacity) > 0.05 && !e.closest("[hidden], [data-beside], .sr-only, [data-slot=sidebar], [data-slot=tab-bar]");
   };
   const controls = [...document.querySelectorAll(CONTROL)].filter((e) => visible(e) && !e.parentElement.closest(CONTROL));
   const ROLE = { BUTTON: "button", A: "link", INPUT: "textbox", TEXTAREA: "textbox", SEARCH: "search" };

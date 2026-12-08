@@ -13,9 +13,10 @@ export interface Beside<At extends PagerAt> {
 export interface Pager<At extends PagerAt> {
   beside: Beside<At> | null;
   heading: Step | null;
+  aim: At | null;
   settled: At | null;
   step: (step: Step) => void;
-  to: (at: At, go: () => void) => void;
+  to: (at: At, go: () => unknown) => void;
   stay: () => void;
 }
 
@@ -40,6 +41,10 @@ const partsOf = (surface: HTMLElement) => [...surface.querySelectorAll<HTMLEleme
 const widthOf = (parts: readonly HTMLElement[]) => Math.max(parts[0]?.offsetWidth ?? 0, 1);
 const shiftOf = (part: HTMLElement | undefined) => (part ? Number.parseFloat(getComputedStyle(part).translate) || 0 : 0);
 const stepOf = (from: PagerAt, to: PagerAt): Step => (to > from ? 1 : -1);
+
+function paging(element: HTMLElement | null, on: boolean) {
+  element?.toggleAttribute("data-paging", on);
+}
 
 function hold(parts: readonly HTMLElement[], x: number | null) {
   for (const part of parts) part.style.translate = x === null ? "" : `${x}px`;
@@ -68,20 +73,27 @@ function speedOf(samples: readonly Sample[], now: number) {
   return first && last.time > first.time ? (last.x - first.x) / (last.time - first.time) : 0;
 }
 
-export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | null>, at: At, goStep: (step: Step) => void, { can = always }: PagerOptions = {}): Pager<At> {
+export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | null>, at: At, goStep: (step: Step) => unknown, { can = always }: PagerOptions = {}): Pager<At> {
   const latest = useRef({ at, goStep, can });
   useLayoutEffect(() => {
     latest.current = { at, goStep, can };
   });
-  const settled = useDeferredValue<At | null>(at, null);
+  const deferred = useDeferredValue<At | null>(at, null);
+  const [woken, setWoken] = useState<At | null>(null);
+  const settled = woken === at ? at : deferred;
+  const drawn = useRef(settled);
+  useLayoutEffect(() => {
+    drawn.current = settled;
+  });
   const [beside, setBeside] = useState<(Beside<At> & From<At>) | null>(null);
   const [heading, setHeading] = useState<({ step: Step } & From<At>) | null>(null);
-  const besideGo = useRef<{ step: Step; go: () => void } | null>(null);
+  const [aim, setAim] = useState<({ at: At } & From<At>) | null>(null);
+  const besideGo = useRef<{ step: Step; go: () => unknown } | null>(null);
   const asked = useRef(false);
   const running = useRef<Animation[]>([]);
   const toward = useRef<Step | null>(null);
-  const sent = useRef<Step | null>(null);
-  const queued = useRef<(() => void) | null>(null);
+  const sent = useRef<{ step: Step } | null>(null);
+  const queued = useRef<(() => void)[]>([]);
   const rebase = useRef<((by: number) => void) | null>(null);
   const shown = useRef(at);
 
@@ -94,16 +106,10 @@ export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | nu
     const forget = () => {
       besideGo.current = null;
       asked.current = false;
+      paging(surface.current, false);
       setBeside(null);
       setHeading(null);
-    };
-    const goFor = (step: Step) => {
-      const kept = besideGo.current;
-      const go = kept?.step === step ? kept.go : () => latest.current.goStep(step);
-      return () => {
-        sent.current = step;
-        go();
-      };
+      setAim(null);
     };
     const slide = (element: HTMLElement, from: number, step: Step | null, speed = 0) => {
       const parts = partsOf(element);
@@ -111,7 +117,9 @@ export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | nu
       stop();
       hold(parts, null);
       toward.current = step;
+      paging(element, true);
       setHeading(step === null ? null : { from: latest.current.at, step });
+      if (step === null) setAim(null);
       const options: KeyframeAnimationOptions = { ...slideTiming(Math.abs(to - from), speed), fill: "forwards" };
       running.current = parts.map((part) => part.animate([{ translate: `${from}px` }, { translate: `${to}px` }], options));
       const [first] = running.current;
@@ -123,31 +131,59 @@ export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | nu
         forget();
       };
     };
-    return { stop, forget, goFor, slide };
-  }, []);
+    const rest = () => {
+      sent.current = null;
+      queued.current = [];
+      const element = surface.current;
+      if (!element || running.current.length === 0) return forget();
+      if (!canMove(element)) {
+        stop();
+        hold(partsOf(element), null);
+        return forget();
+      }
+      slide(element, shiftOf(partsOf(element)[0]), null);
+    };
+    const goFor = (step: Step) => {
+      const kept = besideGo.current;
+      const go = kept?.step === step ? kept.go : () => latest.current.goStep(step);
+      return () => {
+        const ticket = { step };
+        sent.current = ticket;
+        const done = go();
+        if (!(done instanceof Promise)) return;
+        const check = () => {
+          if (sent.current === ticket) rest();
+        };
+        done.then(check, check);
+      };
+    };
+    return { stop, forget, goFor, slide, rest };
+  }, [surface]);
 
   useLayoutEffect(() => {
     if (shown.current === at) return;
     shown.current = at;
-    const by = sent.current ?? 0;
+    const by = sent.current?.step ?? 0;
     sent.current = null;
     motion.stop();
     besideGo.current = null;
     asked.current = false;
     const element = surface.current;
+    paging(element, false);
     if (element) {
       const parts = partsOf(element);
       hold(parts, null);
       rebase.current?.(by * widthOf(parts));
     }
     const next = queued.current;
-    queued.current = null;
-    next?.();
+    queued.current = [];
+    for (const run of next) run();
   }, [at, surface, motion]);
 
   useEffect(() => {
     setBeside((was) => (was && was.from !== at ? null : was));
     setHeading((was) => (was && was.from !== at ? null : was));
+    setAim((was) => (was && was.from !== at ? null : was));
   }, [at]);
 
   useLayoutEffect(() => {
@@ -159,7 +195,8 @@ export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | nu
 
   useEffect(
     () => () => {
-      queued.current = null;
+      queued.current = [];
+      sent.current = null;
       motion.stop();
     },
     [motion],
@@ -176,6 +213,7 @@ export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | nu
         if (down.pointerType !== "touch" || !down.isPrimary) return;
         const allowed = latest.current.can;
         if (byEdge(down.clientX, window.innerWidth) || !(allowed(1) || allowed(-1))) return;
+        if (drawn.current !== latest.current.at) setWoken(latest.current.at);
         const follows = canMove(element);
         const gesture = new AbortController();
         const on = { signal: gesture.signal };
@@ -234,7 +272,7 @@ export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | nu
               const caught = toward.current;
               motion.stop();
               hold(parts, base);
-              queued.current = null;
+              queued.current = [];
               rebase.current = moveBy;
               if (caught !== null) motion.goFor(caught)();
             }
@@ -290,51 +328,43 @@ export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | nu
       return element && canMove(element) ? element : null;
     };
     const shiftNow = (element: HTMLElement) => shiftOf(partsOf(element)[0]);
-    const to = (target: At, go: () => void) => {
+    const to = (target: At, go: () => unknown) => {
       if (sent.current !== null) {
-        queued.current = () => to(target, go);
+        queued.current.push(() => to(target, go));
         return;
       }
       const element = here();
-      if (!element) return go();
+      if (!element) return void go();
       if (target === latest.current.at) {
         if (toward.current !== null) motion.slide(element, shiftNow(element), null);
-        return go();
+        setAim(null);
+        return void go();
       }
       const step = stepOf(latest.current.at, target);
       besideGo.current = { step, go };
       asked.current = true;
       const from = latest.current.at;
+      setAim({ from, at: target });
       startTransition(() => setBeside({ from, step, at: target }));
     };
     const step = (by: Step) => {
       if (sent.current !== null || toward.current === by) {
-        queued.current = () => step(by);
+        queued.current.push(() => step(by));
         return;
       }
       if (!latest.current.can(by)) return;
       const element = here();
-      if (!element) return latest.current.goStep(by);
+      if (!element) return void latest.current.goStep(by);
       motion.slide(element, shiftNow(element), toward.current === -by ? null : by);
     };
     return {
       beside: beside && beside.from === at && beside.at !== at ? { step: beside.step, at: beside.at } : null,
       heading: heading?.from === at ? heading.step : null,
+      aim: aim?.from === at ? aim.at : null,
       settled,
       step,
       to,
-      stay: () => {
-        sent.current = null;
-        queued.current = null;
-        const element = surface.current;
-        if (!element || running.current.length === 0) return motion.forget();
-        if (!canMove(element)) {
-          motion.stop();
-          hold(partsOf(element), null);
-          return motion.forget();
-        }
-        motion.slide(element, shiftNow(element), null);
-      },
+      stay: motion.rest,
     };
-  }, [at, beside, heading, settled, surface, motion]);
+  }, [at, beside, heading, aim, settled, surface, motion]);
 }
