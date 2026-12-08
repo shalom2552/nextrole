@@ -132,6 +132,7 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
   const more = searching && found.current && found.hasNextPage;
   const waiting = searching && !found.current;
   const groups = useMemo(() => shownGroups(commands, typed, only, !waiting), [commands, typed, only, waiting]);
+  const recordsShown = searching && (hits.length > 0 || !found.current || failure !== null || groups.length === 0);
   const rest = groups.flatMap(({ rows }) => rows.map((command) => command.id));
   const { highlighted, setActive } = usePickerHighlight({
     ids: hits.map(hitValue),
@@ -157,7 +158,7 @@ function CommandRows({ touch, onChoose }: { touch: boolean; onChoose: (run: Comm
       {failure && <PickerError error={failure} title={copy.common.components.relationPicker.searchError} />}
       <PickerList label={words.title} touch={touch}>
         {!waiting && <PickerEmpty />}
-        {searching && (
+        {recordsShown && (
           <CommandGroup heading={words.groups.records} className={pickerGroup}>
             {waiting && !failure && <PickerLoading label={copy.common.components.relationPicker.searching} />}
             {hits.length === 0 && found.current && <p className={pickerNote}>{copy.common.noMatches}</p>}

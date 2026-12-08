@@ -242,7 +242,7 @@ test("Go to Contacts opens Contacts, by click or by arrows and Enter", async () 
   const search = within(dialog).getByRole("combobox", { name: words.title });
   fireEvent.change(search, { target: { value: "go to org" } });
   await waitFor(() => expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row))).toEqual([copy.common.goTo(copy.terms.organization.title.many)]));
-  await within(dialog).findByText(copy.common.noMatches);
+  await settled(dialog, "go to org");
   press("Enter", {}, search);
   await pageTitle(copy.terms.organization.title.many);
 });
@@ -427,6 +427,9 @@ test("New Application shows without the typed text", async () => {
   expect(within(dialog).getAllByRole("group").at(-1)).toBe(within(dialog).getByRole("group", { name: words.groups.new }));
 });
 
+const settled = (dialog: HTMLElement, typed: string) =>
+  waitFor(() => expect(groupRows(dialog, words.groups.new).map((row) => labelOf(row))).toContain(copy.common.newNamed(copy.terms.organization.title.one, typed)));
+
 const highlighted = (dialog: HTMLElement) =>
   labelOf(
     within(dialog)
@@ -445,7 +448,7 @@ test("typed text finds the plain New rows by name, above the rows with the typed
   await waitFor(() => expect(highlighted(dialog)).toBe(copy.records.page.new(copy.terms.contact)));
 
   fireEvent.change(search, { target: { value: "new contact" } });
-  await within(dialog).findByText(copy.common.noMatches);
+  await settled(dialog, "new contact");
   expect(groupRows(dialog, words.groups.new).map((row) => labelOf(row))).toEqual([
     copy.records.page.new(copy.terms.contact),
     copy.common.newNamed(copy.terms.organization.title.one, "new contact"),
@@ -455,11 +458,22 @@ test("typed text finds the plain New rows by name, above the rows with the typed
   expect(highlighted(dialog)).toBe(copy.records.page.new(copy.terms.contact));
 });
 
+test("a search that finds no record but matches a command draws no Records group, so the row Enter runs is the first row shown", async () => {
+  await openContacts();
+
+  const { dialog } = await typeInMenu("undo");
+  await settled(dialog, "undo");
+
+  expect(within(dialog).queryByRole("group", { name: records })).toBeNull();
+  expect(within(dialog).queryByText(copy.common.noMatches)).toBeNull();
+  expect(labelOf(within(dialog).getAllByRole("option")[0] as HTMLElement)).toBe(highlighted(dialog));
+});
+
 test("a command that matches takes the highlight, so Enter never starts a draft while one does", async () => {
   await openContacts();
 
   const { dialog, search } = await typeInMenu("undo");
-  await within(dialog).findByText(copy.common.noMatches);
+  await settled(dialog, "undo");
   expect(highlighted(dialog)).toBe(copy.common.undo);
 
   fireEvent.change(search, { target: { value: "go con" } });
@@ -469,8 +483,8 @@ test("a command that matches takes the highlight, so Enter never starts a draft 
   await waitFor(() => expect(highlighted(dialog)).toBe(copy.common.goTo(copy.common.sectionOf(copy.app.nav.settings, copy.app.settings.notifications.title))));
 
   fireEvent.change(search, { target: { value: "qqq" } });
-  await within(dialog).findByText(copy.common.noMatches);
-  expect(within(dialog).getAllByRole("group")).toEqual([records, words.groups.new].map((name) => within(dialog).getByRole("group", { name })));
+  await settled(dialog, "qqq");
+  expect(within(dialog).getAllByRole("group")).toEqual([within(dialog).getByRole("group", { name: words.groups.new })]);
   expect(highlighted(dialog)).toBe(copy.common.newNamed(copy.terms.organization.title.one, "qqq"));
 });
 
@@ -621,10 +635,10 @@ test("a word that is not a prefix, or a prefix without its colon, searches as us
 
   const { dialog, search } = await typeInMenu("go set");
   await waitFor(() => expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row))).toContain(copy.common.goTo(settingsTitle)));
-  await within(dialog).findByText(copy.common.noMatches);
+  await settled(dialog, "go set");
 
   fireEvent.change(search, { target: { value: "mara: x" } });
-  await within(dialog).findByText(copy.common.noMatches);
+  await settled(dialog, "mara: x");
 
   const asked = searches().map((url) => new URLSearchParams(url.slice("/api/search?".length)).get("q"));
   expect(asked).toEqual(["go set", "mara: x"]);
@@ -655,7 +669,7 @@ test("keyboard or shortcuts finds the row that opens Keyboard Shortcuts in Help,
   const { dialog, search } = await typeInMenu("shortcuts");
   await waitFor(() => expect(groupRows(dialog, words.groups.goTo).map((row) => labelOf(row))).toEqual([keyboardShortcuts]));
   fireEvent.change(search, { target: { value: "keyboard" } });
-  await within(dialog).findByText(copy.common.noMatches);
+  await settled(dialog, "keyboard");
   const row = groupRows(dialog, words.groups.goTo)[0] as HTMLElement;
   expect(labelOf(row)).toBe(keyboardShortcuts);
   expect(keyOf(row)).toBe("?");
