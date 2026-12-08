@@ -387,6 +387,18 @@ test("a press on a header's Width or Remove lifts nothing", async () => {
   }
 });
 
+test("a press on a card's body lifts the card, as its header does", async () => {
+  stubPointer();
+  await editing();
+  const cell = cellNamed(quiet.title);
+
+  fireEvent.pointerDown(cell.querySelector("[data-slot=widget-body]") as HTMLElement, { pointerId: 1, isPrimary: true, button: 0, pointerType: "mouse", clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
+  expect([cell.hasAttribute("data-drop-slot"), lifted()]).toEqual([true, 2]);
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 30, clientY: 40 });
+});
+
 test("leaving Edit mode mid-drag puts a card back and drops a carried Widget without opening Add Widget", async () => {
   stubPointer();
   await editing();

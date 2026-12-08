@@ -711,9 +711,10 @@
   inherits: false;
   initial-value: 1;
 }
-[data-slot="dashboard-board"][data-movable] [data-slot="dashboard-widget"] > [data-slot="card"] > [data-slot="card-header"] {
+[data-slot="dashboard-board"][data-movable] [data-slot="dashboard-widget"] > [data-slot="card"] {
   cursor: grab;
   user-select: none;
+  -webkit-touch-callout: none;
 }
 [data-slot="saved-view"] {
   --spacing-edge: var(--spacing-card);

@@ -84,7 +84,7 @@ interface Lift {
 
 type Take = (lift: Lift) => Held | null;
 
-const handle = "[data-slot=dashboard-widget] > [data-slot=card] > [data-slot=card-header]";
+const handle = "[data-slot=dashboard-widget] > [data-slot=card]";
 
 const headerActions = "[data-slot=widget-header-actions]";
 
