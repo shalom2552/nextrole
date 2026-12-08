@@ -150,7 +150,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 function PanelFoot({ dirty, atDefault, entry, onAdd, onReset, onDiscard, onSave }: PanelProps & { entry?: string }) {
   return (
     <div className="flex w-full flex-col gap-buttons">
-      <Button id={entry} variant="outline" className="w-full" onClick={onAdd}>
+      <Button id={entry} className="w-full" onClick={onAdd}>
         <PlusIcon aria-hidden />
         {words.addWidget}
       </Button>
