@@ -67,7 +67,9 @@ export function Actions({ actions, className }: { actions: readonly BarAction[];
 
   return (
     <ActionRow className={cn("shrink-0", className)}>
-      {shown.map((action) => (isControl(action) ? <Fragment key={action.key}>{action.control}</Fragment> : <ActionButton key={action.label} action={action} labeled={action.primary === true} />))}
+      {shown.map((action) =>
+        isControl(action) ? <Fragment key={action.key}>{action.control}</Fragment> : <ActionButton key={action.label} action={action} labeled={action.primary === true && !narrow} />,
+      )}
       {inMenu.length > 0 && <MoreMenu actions={inMenu} />}
     </ActionRow>
   );
