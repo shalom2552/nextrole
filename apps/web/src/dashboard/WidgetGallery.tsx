@@ -107,7 +107,7 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, carry, kinds
         afterClose={afterClose}
       >
         <DialogViewBody>
-          <div data-vaul-no-drag className="grid gap-buttons md:grid-cols-2">
+          <div className="grid gap-buttons md:grid-cols-2">
             {kinds.map((kind) => (
               <KindTile key={kind.slug} kind={kind} taken={!kind.several && placed.has(kind.slug)} full={full} onAdd={add} onLeave={leave} onLift={lift} />
             ))}
