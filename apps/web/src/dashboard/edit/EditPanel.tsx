@@ -4,6 +4,7 @@ import { type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { BottomBar } from "../../components/BottomBar";
+import { IconButton } from "../../components/IconButton";
 import { ActionRow, SectionDescription, useSidePanelSlot } from "../../components/page-parts";
 import { DialogViewBody, ResponsiveDialog } from "../../components/ResponsiveDialog";
 import { type Exit, useExit } from "../../hooks/use-exit";
@@ -46,8 +47,14 @@ function PanelAside({ exit, ...props }: PanelProps & { exit: Exit<Dashboard> }) 
       <h2 id={titleId} className="shrink-0 px-dialog-x pt-dialog-y text-dialog-title">
         {words.options}
       </h2>
-      <DialogViewBody footer={<PanelFoot {...props} entry={props.entryId} />}>
-        <PanelBody {...props} layout />
+      <DialogViewBody footer={<PanelFoot {...props} />}>
+        <div className="flex flex-col gap-card">
+          <Button id={props.entryId} variant="outline" className="w-full" onClick={props.onAdd}>
+            <PlusIcon aria-hidden />
+            {words.addWidget}
+          </Button>
+          <PanelBody {...props} layout />
+        </div>
       </DialogViewBody>
     </aside>
   );
@@ -57,24 +64,15 @@ function OptionsSheet({ exit, ...props }: PanelProps & { exit: Exit<Dashboard> }
   const [open, setOpen] = useState(false);
   return (
     <>
-      <BottomBar exit={exit} className="rounded-lg bg-transparent p-0">
-        <Button id={props.entryId} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-          <SlidersHorizontalIcon aria-hidden />
-          {words.options}
+      <BottomBar exit={exit} className="gap-buttons">
+        <Button id={props.entryId} onClick={props.onAdd}>
+          <PlusIcon aria-hidden />
+          {words.addWidget}
         </Button>
+        <IconButton label={words.options} icon={SlidersHorizontalIcon} size="icon" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} />
       </BottomBar>
       <ResponsiveDialog open={open && exit.shown} onOpenChange={setOpen} title={words.options}>
-        <DialogViewBody
-          footer={
-            <PanelFoot
-              {...props}
-              onAdd={() => {
-                setOpen(false);
-                props.onAdd();
-              }}
-            />
-          }
-        >
+        <DialogViewBody footer={<PanelFoot {...props} />}>
           <PanelBody {...props} layout={props.fit > 1} />
         </DialogViewBody>
       </ResponsiveDialog>
@@ -147,13 +145,9 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function PanelFoot({ dirty, atDefault, entry, onAdd, onReset, onDiscard, onSave }: PanelProps & { entry?: string }) {
+function PanelFoot({ dirty, atDefault, onReset, onDiscard, onSave }: PanelProps) {
   return (
     <div className="flex w-full flex-col gap-buttons">
-      <Button id={entry} className="w-full" onClick={onAdd}>
-        <PlusIcon aria-hidden />
-        {words.addWidget}
-      </Button>
       <ActionRow className="*:flex-1">
         <Button variant="outline" disabled={atDefault} onClick={onReset}>
           {words.reset}

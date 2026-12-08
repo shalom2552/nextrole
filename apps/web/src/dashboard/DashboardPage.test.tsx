@@ -646,14 +646,14 @@ test("tiles move and pick by arrow keys, and Top band shows Look and Buttons onl
   expect(document.activeElement).toBe(button(edit.editDashboard));
 });
 
-test("on a narrow page the options bar opens a sheet with Add Widget and Top band, and no Layout on a one-column board", async () => {
+test("on a narrow page the bar holds Add Widget and opens a sheet with Top band, and no Layout on a one-column board", async () => {
   await editing(three, undefined, 0);
 
-  expect(document.activeElement).toBe(button(edit.options));
+  expect(document.activeElement).toBe(button(edit.addWidget));
   fireEvent.click(button(edit.options));
   const sheet = await screen.findByRole("dialog", { name: edit.options });
 
-  expect(within(sheet).getByRole("button", { name: edit.addWidget })).toBeDefined();
+  expect(within(sheet).queryByRole("button", { name: edit.addWidget })).toBeNull();
   expect(within(sheet).getByRole("radiogroup", { name: band.show.label })).toBeDefined();
   expect(within(sheet).queryByRole("radiogroup", { name: layout.sides.label })).toBeNull();
   expect(within(sheet).getByRole("button", { name: edit.save })).toBeDefined();
