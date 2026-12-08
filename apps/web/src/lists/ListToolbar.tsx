@@ -24,6 +24,7 @@ export interface ListToolbarProps extends ListControls, Pick<ToolbarShellProps, 
 
 export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, hidden = 0, board, menu, archived = 0, searching, ...controls }: ListToolbarProps) {
   const phone = useBelow("md");
+  const narrow = useBelow("sm");
   const button = { ...controls, touch: phone, disabled: loading };
   const menus = (
     <>
@@ -41,7 +42,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
       {hidden > 0 && <span className="sr-only">{copy.lists.board.afterCount(hidden)}</span>}
     </span>
   );
-  const hiddenText = hidden > 0 && (
+  const hiddenText = hidden > 0 && !narrow && (
     <span aria-hidden data-slot="hidden-count" className="shrink-0 whitespace-nowrap text-count text-faint">
       {copy.lists.board.hidden(hidden)}
     </span>

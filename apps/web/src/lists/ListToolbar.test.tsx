@@ -339,8 +339,8 @@ test.each([
   ["a desktop list, under New after the count and before the view type", desktopWidth, false, 1],
   ["a desktop fixed view, in the search row before Reset and Save", desktopWidth, true, 0],
   ["a tablet fixed view, in the search row before Reset and Save", 800, true, 0],
-  ["a phone list, in the Reset and Save row after the chips", 400, false, 3],
-  ["a phone fixed view, in the Reset and Save row after the chips", 400, true, 2],
+  ["a wide phone list, in the Reset and Save row after the chips", 700, false, 3],
+  ["a wide phone fixed view, in the Reset and Save row after the chips", 700, true, 2],
 ])("on %s the toolbar says how many columns are hidden, and the live region says it too", async (_case, width, fixed, row) => {
   renderToolbar({ width, fixed, hidden: 2, views: fixed ? { tabs: null, actions: null } : { tabs: views.tabs, actions: null } });
   await screen.findByRole("button", { name: displayTitle });
@@ -350,6 +350,18 @@ test.each([
   expect(rowsOf([shown])).toEqual([row]);
   expect(liveRegion()).toBe(`${count(12, copy.terms.organization.sentence)}, ${copy.lists.board.hidden(2)}`);
   if (width === desktopWidth && !fixed) expect(parts.count().compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test.each([
+  ["list", false],
+  ["fixed view", true],
+])("on a narrow phone a %s leaves the hidden count to the Display button and the live region, and adds no row", async (_case, fixed) => {
+  renderToolbar({ width: 400, fixed, hidden: 2, views: { tabs: null, actions: null } });
+  await screen.findByRole("button", { name: displayTitle });
+
+  expect(hiddenCount()).toBeNull();
+  expect(liveRegion()).toBe(`${count(12, copy.terms.organization.sentence)}, ${copy.lists.board.hidden(2)}`);
+  expect(shownRows()).toHaveLength(1);
 });
 
 test.each([
