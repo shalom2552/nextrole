@@ -58,7 +58,7 @@ function OptionsSheet({ exit, ...props }: PanelProps & { exit: Exit<Dashboard> }
   return (
     <>
       <BottomBar exit={exit}>
-        <Button id={props.entryId} variant="ghost" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+        <Button id={props.entryId} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
           <SlidersHorizontalIcon aria-hidden />
           {words.options}
         </Button>
