@@ -1,9 +1,10 @@
 import { copy } from "@nextrole/shared";
 import { Link, useLocation } from "@tanstack/react-router";
 import { EllipsisIcon, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Separator } from "@/components/ui/separator";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
+import { watchKeyboard } from "./keyboard";
 import { currentItem, isCurrent, type Nav, type NavItem, navLink, phoneNav } from "./nav";
 
 const tabClasses =
@@ -15,6 +16,7 @@ export function PhoneNav({ nav }: { nav: Nav }) {
   const { tabs, more } = phoneNav(nav);
   const currentInSheet = currentItem(more.flat(), pathname);
   const close = () => setMoreOpen(false);
+  useEffect(() => watchKeyboard(window, document.documentElement), []);
 
   return (
     <>

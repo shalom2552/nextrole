@@ -1852,8 +1852,9 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   stroke-width: var(--stroke-icon);
 }
 
-@media (pointer: coarse) {
-  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="date"], [type="datetime-local"], [type="time"]), textarea, [contenteditable="true"]):focus) [data-tab-bar] {
+:root[data-keyboard] {
+  --spacing-tab-bar-clear: 0px;
+  & [data-tab-bar] {
     display: none;
   }
 }
