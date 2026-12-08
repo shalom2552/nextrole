@@ -57,7 +57,7 @@ function OptionsSheet({ exit, ...props }: PanelProps & { exit: Exit<Dashboard> }
   const [open, setOpen] = useState(false);
   return (
     <>
-      <BottomBar exit={exit}>
+      <BottomBar exit={exit} className="rounded-lg bg-transparent p-0">
         <Button id={props.entryId} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
           <SlidersHorizontalIcon aria-hidden />
           {words.options}
