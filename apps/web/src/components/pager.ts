@@ -26,6 +26,7 @@ interface From<At extends PagerAt> {
 
 interface PagerOptions {
   can?: (step: Step) => boolean;
+  ready?: boolean;
 }
 
 interface Sample {
@@ -73,14 +74,14 @@ function speedOf(samples: readonly Sample[], now: number) {
   return first && last.time > first.time ? (last.x - first.x) / (last.time - first.time) : 0;
 }
 
-export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | null>, at: At, goStep: (step: Step) => unknown, { can = always }: PagerOptions = {}): Pager<At> {
+export function usePager<At extends PagerAt>(surface: RefObject<HTMLElement | null>, at: At, goStep: (step: Step) => unknown, { can = always, ready = true }: PagerOptions = {}): Pager<At> {
   const latest = useRef({ at, goStep, can });
   useLayoutEffect(() => {
     latest.current = { at, goStep, can };
   });
   const deferred = useDeferredValue<At | null>(at, null);
   const [woken, setWoken] = useState<At | null>(null);
-  const settled = woken === at ? at : deferred;
+  const settled = woken === at ? at : ready ? deferred : null;
   const drawn = useRef(settled);
   useLayoutEffect(() => {
     drawn.current = settled;

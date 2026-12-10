@@ -1,7 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { ArrowLeftIcon, ChevronRightIcon, CloudOffIcon, LoaderCircleIcon } from "lucide-react";
-import { createContext, memo, type MouseEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, type MouseEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useState } from "react";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
@@ -9,13 +9,10 @@ import { Actions, type BarAction } from "./Actions";
 import { backOr, useLeftAt } from "./history-trail";
 import { SectionDescription, SidePanelContext } from "./page-parts";
 import { IconButton } from "./IconButton";
-import { useBelow } from "../hooks/use-below";
 import { PageNav, type PageNavProps, plainClick } from "./PageNav";
-import { SegmentedNav } from "./SegmentedNav";
-import { configScrollerProps, dashboardScrollerProps, recordMainScrollerProps, recordPanelScrollerProps, scrollerOf, useInnerScrollsPage } from "./page-scroller";
+import { configScrollerProps, dashboardScrollerProps, recordMainScrollerProps, recordPanelScrollerProps, useInnerScrollsPage } from "./page-scroller";
 import { sectionAnchor } from "./section-anchor";
-import type { Step } from "./swipe";
-import { useTabSlide } from "./tab-slide";
+import { TabPages } from "./TabPages";
 import { useSavingToLeave } from "./UnsavedChangesGuard";
 
 export type SectionsNav = Omit<PageNavProps, "className">;
@@ -94,7 +91,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
           <div className="flex min-w-0 flex-1 flex-col">{children}</div>
         </WithSidePanel>
       ) : (
-        <div className={cn(collection, "md:min-h-0 md:flex-1")}>{children}</div>
+        <div className={cn(collection, "flex-1 md:min-h-0")}>{children}</div>
       )}
     </>
   );
@@ -172,68 +169,29 @@ function WithSidePanel({ slot, frame, children }: { slot?: string; frame?: (elem
 
 const configPane = "flex w-full flex-col gap-sections max-md:px-edge";
 
-function placeBeside(panel: HTMLElement | null) {
-  if (!panel) return;
-  const top = `${scrollerOf(panel).scrollTop}px`;
-  for (const pane of panel.querySelectorAll<HTMLElement>("[data-beside]")) pane.style.top = top;
-}
-
-const BesidePage = memo(function BesidePage({ step, content }: { step: Step; content: () => ReactNode }) {
-  return (
-    <div
-      ref={(pane) => {
-        if (pane) pane.style.top = `${scrollerOf(pane).scrollTop}px`;
-      }}
-      inert
-      aria-hidden
-      data-beside=""
-      className={cn(configPane, "absolute inset-x-0 -bottom-record-phone-bottom overflow-clip", step === 1 ? "translate-x-full" : "-translate-x-full")}
-    >
-      {content()}
-    </div>
-  );
-});
-
 function ConfigPage({ nav, children }: { nav: SectionsNav; children: ReactNode }) {
-  const phone = useBelow("md");
-  const panel = useRef<HTMLDivElement>(null);
-  const tabs = useTabSlide(panel, nav.items, phone);
-  const previous = tabs.previous === undefined ? undefined : nav.items[tabs.previous]?.content;
-  const next = tabs.next === undefined ? undefined : nav.items[tabs.next]?.content;
   return (
     <WithSidePanel slot="config-page">
       <div className="@container/config flex min-w-0 flex-1 flex-col">
         <div className="flex flex-1 flex-col md:min-h-0 @rail-beside/config:flex-row">
-          {phone ? (
-            <div data-fill-row="" className="sticky top-bar-clear z-10 bg-background px-edge pt-record-phone-y">
-              <SegmentedNav
-                label={nav.label}
-                items={nav.items}
-                at={tabs.shown}
-                pick={(index) => {
-                  placeBeside(panel.current);
-                  tabs.pick(index);
-                }}
-              />
-            </div>
-          ) : (
-            <PageNav {...nav} className="shrink-0 px-edge @rail-beside/config:w-rail @rail-beside/config:overflow-y-auto @rail-beside/config:px-rail-x @rail-beside/config:py-rail-y" />
-          )}
-          <div
-            ref={panel}
+          <TabPages
+            label={nav.label}
+            items={nav.items}
+            beside={cn(configPane, "-bottom-record-phone-bottom")}
+            strip={(segmented, phone) =>
+              phone ? (
+                <div data-fill-row="" className="sticky top-bar-clear z-10 bg-background px-edge pt-record-phone-y">
+                  {segmented}
+                </div>
+              ) : (
+                <PageNav {...nav} className="shrink-0 px-edge @rail-beside/config:w-rail @rail-beside/config:overflow-y-auto @rail-beside/config:px-rail-x @rail-beside/config:py-rail-y" />
+              )
+            }
             {...configScrollerProps}
-            onPointerDown={phone ? () => placeBeside(panel.current) : undefined}
-            className={cn(
-              "relative flex min-w-0 flex-1 flex-col pt-record-phone-y pb-record-phone-bottom md:m-panel-margin md:min-h-0 md:overflow-y-auto md:rounded-panel md:border md:bg-card md:px-panel-x md:py-panel-y @max-rail-beside/config:md:mt-0 @rail-beside/config:ml-0",
-              phone && "touch-pan-y touch-pinch-zoom overflow-x-clip",
-            )}
+            className="flex min-w-0 flex-1 flex-col pt-record-phone-y pb-record-phone-bottom md:m-panel-margin md:min-h-0 md:overflow-y-auto md:rounded-panel md:border md:bg-card md:px-panel-x md:py-panel-y @max-rail-beside/config:md:mt-0 @rail-beside/config:ml-0"
           >
-            <div data-pager={phone ? "" : undefined} className="flex flex-1 flex-col">
-              <div className={cn(configPane, "md:mx-auto md:max-w-panel")}>{children}</div>
-              {previous && <BesidePage key={tabs.previous} step={-1} content={previous} />}
-              {next && <BesidePage key={tabs.next} step={1} content={next} />}
-            </div>
-          </div>
+            <div className={cn(configPane, "md:mx-auto md:max-w-panel")}>{children}</div>
+          </TabPages>
         </div>
       </div>
     </WithSidePanel>
