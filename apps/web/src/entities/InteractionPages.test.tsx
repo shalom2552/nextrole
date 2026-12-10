@@ -98,6 +98,33 @@ test("Save with no Contact, Application or Organization shows why at Contacts an
   await waitFor(() => expect(screen.queryByText(linkRequired)).toBeNull());
 });
 
+test("Organizations shows only while no Application or Contact is picked, on New and on the record, and a hidden stored Organization stays", async () => {
+  const organizations = () => within(details()).queryByRole("group", { name: copy.terms.organization.title.many });
+  await openNew();
+  expect(organizations()).not.toBeNull();
+
+  fireEvent.click(within(contactsGroup()).getByRole("button", { name: addTo(copy.terms.contact) }));
+  fireEvent.click(await screen.findByRole("option", { name: /Lena Hartmann/ }));
+  await waitFor(() => expect(organizations()).toBeNull());
+  fireEvent.click(within(contactsGroup()).getByRole("button", { name: copy.records.relation.remove("Lena Hartmann") }));
+  await waitFor(() => expect(organizations()).not.toBeNull());
+
+  cleanup();
+  setupApplications([backend], { records: { contacts: [structuredClone(lena)], interactions: [] } });
+  await openNew(`?applications=${backend.id}`);
+  await within(details()).findByRole("group", { name: copy.terms.application.title.many });
+  expect(organizations()).toBeNull();
+
+  cleanup();
+  setupInteractions([interaction(16, { occurredAt: "2026-11-10T10:00:00.000Z", contacts: [lena.id, amit.id], organizations: [acme.id] })]);
+  await openAddress(`/interactions/${testId(16)}`);
+  await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Lena Hartmann", "Amit Levi"]) });
+  expect(organizations()).toBeNull();
+  fireEvent.click(await within(contactsGroup()).findByRole("button", { name: copy.records.relation.remove("Amit Levi") }));
+  await waitFor(() => expect(api.records.interactions?.[0]?.values).toMatchObject({ contacts: [lena.id], organizations: [acme.id] }));
+  expect(organizations()).toBeNull();
+});
+
 test("each link field's Add is named for what it adds", async () => {
   await openNew();
   for (const noun of [copy.terms.contact, copy.terms.application, copy.terms.organization]) {
@@ -223,14 +250,13 @@ test("a Meeting keeps the Direction switch in its place, disabled with nothing c
 });
 
 test("the only link left has no remove button, and one of two has", async () => {
-  setupInteractions([interaction(14, { occurredAt: "2026-11-10T10:00:00.000Z", contacts: [lena.id], organizations: [acme.id] })]);
+  setupInteractions([interaction(14, { occurredAt: "2026-11-10T10:00:00.000Z", contacts: [amit.id, lena.id] })]);
   await openAddress(`/interactions/${testId(14)}`);
-  await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Lena Hartmann"]) });
-  const organizations = within(details()).getByRole("group", { name: copy.terms.organization.title.many });
+  await screen.findByRole("heading", { level: 1, name: made("message", "outgoing", ["Amit Levi", "Lena Hartmann"]) });
 
-  fireEvent.click(await within(organizations).findByRole("button", { name: copy.records.relation.remove("Acme") }));
+  fireEvent.click(await within(contactsGroup()).findByRole("button", { name: copy.records.relation.remove("Amit Levi") }));
 
-  await waitFor(() => expect(api.records.interactions?.[0]?.values.organizations).toEqual([]));
+  await waitFor(() => expect(api.records.interactions?.[0]?.values.contacts).toEqual([lena.id]));
   await waitFor(() => expect(within(contactsGroup()).queryByRole("button", { name: copy.records.relation.remove("Lena Hartmann") })).toBeNull());
   expect(within(contactsGroup()).getByRole("link", { name: "Lena Hartmann" })).toBeDefined();
 });

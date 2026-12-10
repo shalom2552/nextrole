@@ -3,6 +3,8 @@ import { terms } from "../copy/terms.js";
 import { type DerivedFrom, defineEntityType, type FieldOfKind } from "../entity-types.js";
 import { fixedValueOf, hasDirection, type InteractionDirection, type InteractionKind, interactionKinds } from "../fixed-lists.js";
 
+const hasLinks = (value: unknown): boolean => Array.isArray(value) && value.length > 0;
+
 function namesAt(record: DerivedFrom, key: string, name: (found: { title: string; oneLine: string }) => string, leaveOut: string | undefined): string[] {
   const value = record.values[key];
   const ids = Array.isArray(value) ? value.filter((id): id is string => typeof id === "string" && id !== leaveOut) : [];
@@ -63,7 +65,13 @@ export const interactionType = defineEntityType({
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["contacts", "applications", "organizations", "notes"],
-  recordPage: { facts: ["occurredAt"], switches: ["kind", "direction"], appliesWhen: { direction: (values) => hasDirection(values.kind) }, notes: "notes" },
+  recordPage: {
+    facts: ["occurredAt"],
+    switches: ["kind", "direction"],
+    appliesWhen: { direction: (values) => hasDirection(values.kind) },
+    shownWhen: { organizations: (values) => !hasLinks(values.applications) && !hasLinks(values.contacts) },
+    notes: "notes",
+  },
   capabilities: { taggable: true, linkable: false, inNav: true, savedViews: true },
   list: { sort: { field: "occurredAt", direction: "desc" }, cardFields: ["medium"] },
   atLeastOne: { keys: ["contacts", "applications", "organizations"], message: records.interactions.linkRequired },

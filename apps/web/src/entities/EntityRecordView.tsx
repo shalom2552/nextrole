@@ -162,7 +162,12 @@ export function EntityRecordView({
 }: EntityRecordViewProps) {
   const ownPrefix = useId();
   const idPrefix = givenPrefix ?? ownPrefix;
-  const { name, facts, switches, notes, tint, fieldCards, card: all } = recordPageFields(type);
+  const placed = recordPageFields(type);
+  const shows = (field: FieldDefinition) => type.recordPage.shownWhen?.[field.key]?.(values) ?? true;
+  const { name, notes, tint, fieldCards } = placed;
+  const facts = placed.facts.filter(shows);
+  const switches = placed.switches.filter(shows);
+  const all = placed.card.filter(shows);
   const appliesRule = (field: FieldDefinition) => type.recordPage.appliesWhen?.[field.key];
   const beside = usePanelBeside();
   const draft = draftDirty !== undefined;
