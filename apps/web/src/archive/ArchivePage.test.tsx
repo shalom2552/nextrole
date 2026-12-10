@@ -1,6 +1,6 @@
-import { applicationType, copy } from "@nextrole/shared";
+import { applicationType, copy, shownTypes } from "@nextrole/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { acme, api, backend, bootcamp, elsewhere, openAddress, organization, resetPage, setupApplications } from "../entities/entity-pages-fixtures";
 
 afterEach(resetPage);
@@ -38,4 +38,53 @@ test("a tab requests its list only when it is open", async () => {
 
   await screen.findByText(words.none(copy.terms.contact));
   expect(requested()).toContain("/api/entities/contacts?archived=true");
+});
+
+const touch = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientY: 300 };
+
+function swipe(on: Element, from: number, to: number) {
+  fireEvent.pointerDown(on, { ...touch, clientX: from });
+  fireEvent.pointerMove(window, { ...touch, clientX: (from + to) / 2 });
+  fireEvent.pointerUp(window, { ...touch, clientX: to });
+}
+
+const at = shownTypes.findIndex((each) => each.slug === "organizations");
+const tabPath = (offset: number) => `/archive/${shownTypes[at + offset]?.slug}`;
+const nextEmpty = () => screen.findByText(words.none((shownTypes[at + 1] ?? applicationType).labels));
+const acmeRow = () => screen.getByRole("link", { name: /Acme/ }).closest("li") as HTMLElement;
+
+test("on a phone a swipe that starts on a row opens the next or previous tab", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  setupApplications([backend], { organizations: [{ ...organization(1, "Acme"), archivedAt }, bootcamp] });
+  await openAddress("/archive/organizations");
+  await screen.findByRole("button", { name: words.restoreRow("Acme") });
+
+  swipe(acmeRow(), 300, 150);
+  await waitFor(() => expect(window.location.pathname).toBe(tabPath(1)));
+  swipe(await nextEmpty(), 150, 300);
+  await waitFor(() => expect(window.location.pathname).toBe(tabPath(0)));
+});
+
+test("on a phone a swipe to another tab clears the selection and closes the bulk bar", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  setupApplications([backend], { organizations: [{ ...organization(1, "Acme"), archivedAt }, bootcamp] });
+  await openAddress("/archive/organizations");
+  fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectRow("Acme") }));
+  expect(await screen.findByRole("toolbar")).toBeDefined();
+
+  swipe(acmeRow(), 300, 150);
+  await waitFor(() => expect(window.location.pathname).toBe(tabPath(1)));
+  swipe(await nextEmpty(), 150, 300);
+  await waitFor(() => expect(window.location.pathname).toBe(tabPath(0)));
+  expect((await screen.findByRole("checkbox", { name: copy.common.components.selectRow("Acme") })).getAttribute("aria-checked")).toBe("false");
+  await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+});
+
+test("on a desktop a touch swipe does not change the tab", async () => {
+  vi.stubGlobal("innerWidth", 1280);
+  setupApplications([backend], { organizations: [{ ...organization(1, "Acme"), archivedAt }, bootcamp] });
+  await openAddress("/archive/organizations");
+  await screen.findByRole("button", { name: words.restoreRow("Acme") });
+  swipe(acmeRow(), 900, 500);
+  expect(window.location.pathname).toBe("/archive/organizations");
 });

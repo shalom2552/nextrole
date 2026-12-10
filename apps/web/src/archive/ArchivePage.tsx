@@ -13,7 +13,7 @@ import { Page } from "../components/Page";
 import type { PageNavItem } from "../components/PageNav";
 import { ActionRow } from "../components/page-parts";
 import { RowsCard } from "../components/RowsCard";
-import { SegmentedNav } from "../components/SegmentedNav";
+import { TabPages } from "../components/TabPages";
 import { type ArchiveTarget, useArchiveCounts, useArchivedList, useArchiveEntity } from "../entities/api";
 import { useResolvedType } from "../custom-fields/api";
 import { OptionSources } from "../entities/fields/cells";
@@ -39,27 +39,37 @@ export const archivedPath = (type: EntityType) => `${archivePagePath}/${type.slu
 
 export function ArchivePage({ type }: { type: EntityType }) {
   const counts = useArchiveCounts().data;
-  const tabs = useMemo<PageNavItem[]>(() => shownTypes.map((each) => ({ label: each.labels.title.many, to: archivedPath(each), count: counts?.[each.slug] })), [counts]);
+  const tabs = useMemo<PageNavItem[]>(
+    () => shownTypes.map((each) => ({ label: each.labels.title.many, to: archivedPath(each), count: counts?.[each.slug], content: () => <ArchivedPreview type={each} /> })),
+    [counts],
+  );
   return (
     <Page title={words.title} layout="collection">
-      <div className="flex flex-col md:flex-1">
+      <div className="flex flex-1 flex-col">
         <ArchivedTab type={type} tabs={tabs} />
       </div>
     </Page>
   );
 }
 
-function TabStrip({ tabs, selection, disabled, empty }: { tabs: readonly PageNavItem[]; selection: RowSelection<EntityRecord>; disabled: boolean; empty: boolean }) {
-  const phone = useBelow("md");
+interface TabStripProps {
+  segmented: ReactNode;
+  phone: boolean;
+  selection: RowSelection<EntityRecord>;
+  disabled: boolean;
+  empty: boolean;
+}
+
+function TabStrip({ segmented, phone, selection, disabled, empty }: TabStripProps) {
   return (
-    <div className="flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y">
+    <div className={cn("flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y", phone && "sticky top-bar-clear z-10 bg-background")}>
       <ActionRow data-fill-row="">
         {!phone && (
           <div className={cn("flex shrink-0 items-center ps-card", empty && "invisible")}>
             <SelectAllBox selection={selection} disabled={disabled || empty} />
           </div>
         )}
-        <SegmentedNav label={words.sectionsLabel} items={tabs} />
+        {segmented}
       </ActionRow>
     </div>
   );
@@ -113,45 +123,73 @@ const rowShape = () => "archive";
 
 const newestArchivedFirst = (a: EntityRecord, b: EntityRecord) => (b.archivedAt ?? "").localeCompare(a.archivedAt ?? "");
 
-function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavItem[] }) {
+function useArchived(type: EntityType) {
   const list = useArchivedList(type);
   const data = useRowsData(type, list);
   const records = useMemo(() => list.data?.toSorted(newestArchivedFirst), [list.data]);
-  const phone = useBelow("md");
-  const today = useToday();
-  const restore = useArchiveRow(type, records);
   const ids = useMemo(() => records?.map((record) => record.id), [records]);
   const { identify } = data;
   const name = useMemo(() => (record: EntityRecord) => identify?.(type, record).oneLine ?? "", [identify, type]);
   const selection = useRowSelection(identify ? ids : undefined, type.slug, name);
+  return { data, records, selection };
+}
+
+type Archived = ReturnType<typeof useArchived>;
+type Restore = ReturnType<typeof useArchiveRow>;
+
+function ArchivedRows({ type, archived: { data, records, selection }, restore }: { type: EntityType; archived: Archived; restore: Restore }) {
+  const phone = useBelow("md");
+  const today = useToday();
+  return (
+    <RowsBody
+      type={type}
+      data={data}
+      records={records}
+      none={{ title: words.none(type.labels), description: words.noneBody(type.labels) }}
+      renderRow={(record, place, identify) => (
+        <ArchivedRow
+          key={record.id}
+          type={type}
+          record={record}
+          identify={identify}
+          phone={phone}
+          today={today}
+          place={place}
+          busy={restore.busyId === record.id}
+          onRestore={restore.run}
+          picking={selection.picking}
+          selected={selection.has(record.id)}
+        />
+      )}
+    />
+  );
+}
+
+const stillRows: Restore = { run: () => undefined, busyId: undefined };
+
+function ArchivedPreview({ type }: { type: EntityType }) {
+  return <ArchivedRows type={type} archived={useArchived(type)} restore={stillRows} />;
+}
+
+function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavItem[] }) {
+  const archived = useArchived(type);
+  const { data, records, selection } = archived;
+  const restore = useArchiveRow(type, records);
   const picked = useMemo(() => {
     const byId = new Map(records?.map((record) => [record.id, record]));
     return selection.ids.flatMap((id) => byId.get(id) ?? []);
   }, [records, selection.ids]);
   return (
     <>
-      <TabStrip tabs={tabs} selection={selection} disabled={!identify} empty={!records?.length} />
-      <RowsBody
-        type={type}
-        data={data}
-        records={records}
-        none={{ title: words.none(type.labels), description: words.noneBody(type.labels) }}
-        renderRow={(record, place, identify) => (
-          <ArchivedRow
-            key={record.id}
-            type={type}
-            record={record}
-            identify={identify}
-            phone={phone}
-            today={today}
-            place={place}
-            busy={restore.busyId === record.id}
-            onRestore={restore.run}
-            picking={selection.picking}
-            selected={selection.has(record.id)}
-          />
-        )}
-      />
+      <TabPages
+        label={words.sectionsLabel}
+        items={tabs}
+        beside="bottom-0 flex flex-col"
+        className="flex flex-1 flex-col"
+        strip={(segmented, phone) => <TabStrip segmented={segmented} phone={phone} selection={selection} disabled={!data.identify} empty={!records?.length} />}
+      >
+        <ArchivedRows type={type} archived={archived} restore={restore} />
+      </TabPages>
       <BulkBar type={data.type} records={picked} total={records?.length ?? 0} selection={selection} actions={archiveActions} />
     </>
   );
