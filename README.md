@@ -24,6 +24,9 @@ cp .env.example .env
 
 Builds the app and prints its address.
 
+> [!NOTE]
+> When an update changes the database tables, `./start` changes nothing and prints the steps to move your data over: export in Settings first.
+
 ### Dev
 
 ```sh

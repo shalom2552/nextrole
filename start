@@ -12,6 +12,7 @@ fi
 
 docker volume create nextrole_db_data >/dev/null
 docker volume create nextrole_tailscale_state >/dev/null
+[ "${1:-}" = dev ] || scripts/baseline-check.sh
 built=$(docker compose build 2>&1) || { printf '%s\n' "$built" >&2; exit 1; }
 docker compose run --rm web-build
 if [ "${1:-}" = dev ]; then
