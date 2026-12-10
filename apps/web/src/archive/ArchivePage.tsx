@@ -37,10 +37,12 @@ const words = copy.records.archive;
 export const archivePagePath = "/archive";
 export const archivedPath = (type: EntityType) => `${archivePagePath}/${type.slug}`;
 
+const previews = new Map(shownTypes.map((each) => [each.slug, () => <ArchivedPreview type={each} />]));
+
 export function ArchivePage({ type }: { type: EntityType }) {
   const counts = useArchiveCounts().data;
   const tabs = useMemo<PageNavItem[]>(
-    () => shownTypes.map((each) => ({ label: each.labels.title.many, to: archivedPath(each), count: counts?.[each.slug], content: () => <ArchivedPreview type={each} /> })),
+    () => shownTypes.map((each) => ({ label: each.labels.title.many, to: archivedPath(each), count: counts?.[each.slug], content: previews.get(each.slug) })),
     [counts],
   );
   return (
@@ -185,6 +187,7 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
         label={words.sectionsLabel}
         items={tabs}
         beside="bottom-0 flex flex-col"
+        ready={records !== undefined && data.identify !== undefined}
         className="flex flex-1 flex-col"
         strip={(segmented, phone) => <TabStrip segmented={segmented} phone={phone} selection={selection} disabled={!data.identify} empty={!records?.length} />}
       >

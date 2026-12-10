@@ -1,7 +1,7 @@
 import { applicationType, copy, shownTypes } from "@nextrole/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { acme, api, backend, bootcamp, elsewhere, openAddress, organization, resetPage, setupApplications } from "../entities/entity-pages-fixtures";
+import { acme, api, backend, bootcamp, elsewhere, hold, openAddress, organization, resetPage, setupApplications } from "../entities/entity-pages-fixtures";
 
 afterEach(resetPage);
 
@@ -22,7 +22,8 @@ test("Restore on a type tab takes the record out and offers Undo", async () => {
 
 const requested = () => api.fetch.mock.calls.map(([url]) => String(url));
 
-test("a tab requests its list only when it is open", async () => {
+test("on a desktop a tab requests its list only when it is open", async () => {
+  vi.stubGlobal("innerWidth", 1280);
   setupApplications([backend, elsewhere], { organizations: [{ ...organization(1, "Acme"), archivedAt }, bootcamp] });
   await openAddress("/archive/organizations");
   await screen.findByRole("button", { name: words.restoreRow("Acme") });
@@ -38,6 +39,32 @@ test("a tab requests its list only when it is open", async () => {
 
   await screen.findByText(words.none(copy.terms.contact));
   expect(requested()).toContain("/api/entities/contacts?archived=true");
+});
+
+test("on a phone the neighbor tabs' lists wait until the open tab's list has drawn", async () => {
+  vi.stubGlobal("innerWidth", 400);
+  setupApplications([backend, elsewhere], { organizations: [{ ...organization(1, "Acme"), archivedAt }, bootcamp] });
+  const open = "/api/entities/organizations?archived=true";
+  const neighbors = [`/api/entities/${applicationType.slug}?archived=true`, "/api/entities/contacts?archived=true"];
+  const fetchRest = globalThis.fetch;
+  const held = hold();
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    asked.push(String(url));
+    if (url === open) await held.promise;
+    return fetchRest(url, init);
+  });
+  await openAddress("/archive/organizations");
+
+  await waitFor(() => expect(asked).toContain(open));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(asked).not.toEqual(expect.arrayContaining([neighbors[0]]));
+  expect(asked).not.toEqual(expect.arrayContaining([neighbors[1]]));
+
+  held.release();
+  await screen.findByRole("button", { name: words.restoreRow("Acme") });
+  await waitFor(() => expect(asked).toEqual(expect.arrayContaining(neighbors)));
+  expect(asked).not.toContain("/api/entities/interactions?archived=true");
 });
 
 const touch = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, clientY: 300 };

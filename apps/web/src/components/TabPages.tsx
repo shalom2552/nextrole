@@ -34,12 +34,13 @@ interface TabPagesProps extends Omit<ComponentProps<"div">, "ref"> {
   items: readonly PageNavItem[];
   strip: (segmented: ReactNode, phone: boolean) => ReactNode;
   beside: string;
+  ready?: boolean;
 }
 
-export function TabPages({ label, items, strip, beside, className, children, ...panelProps }: TabPagesProps) {
+export function TabPages({ label, items, strip, beside, ready, className, children, ...panelProps }: TabPagesProps) {
   const phone = useBelow("md");
   const panel = useRef<HTMLDivElement>(null);
-  const tabs = useTabSlide(panel, items, phone);
+  const tabs = useTabSlide(panel, items, phone, ready);
   const previous = tabs.previous === undefined ? undefined : items[tabs.previous]?.content;
   const next = tabs.next === undefined ? undefined : items[tabs.next]?.content;
   const segmented = phone ? (

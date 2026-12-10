@@ -12,7 +12,7 @@ export interface TabPages {
   next: number | undefined;
 }
 
-export function useTabSlide(surface: RefObject<HTMLElement | null>, items: readonly PageNavItem[], swipes: boolean): TabPages {
+export function useTabSlide(surface: RefObject<HTMLElement | null>, items: readonly PageNavItem[], swipes: boolean, ready = true): TabPages {
   const pathname = useMatch({ strict: false, select: (match) => match.pathname });
   const navigate = useNavigate();
   const at = items.findIndex((item) => isCurrentItem(pathname, item));
@@ -25,7 +25,7 @@ export function useTabSlide(surface: RefObject<HTMLElement | null>, items: reado
       sent.current = false;
     });
   };
-  const pager = usePager(surface, at, (step) => go(at + step), { can: (step) => swipes && at >= 0 && items[at + step] !== undefined });
+  const pager = usePager(surface, at, (step) => go(at + step), { can: (step) => swipes && at >= 0 && items[at + step] !== undefined, ready });
   useLeaveKept(() => {
     if (!sent.current) return;
     sent.current = false;
