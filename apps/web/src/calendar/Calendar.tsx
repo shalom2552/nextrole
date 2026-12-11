@@ -187,6 +187,7 @@ export function Calendar({
   );
   const first = days[0] ?? today;
   const oneDay = days.length === 1;
+  const shape: CellShape = !oneDay ? "column" : chips ? "line" : "row";
   const style = { "--calendar-days": days.length, "--calendar-hours-shown": Math.max(1, (hours.to - hours.from) / 60), "--calendar-shortest": shortest } as CSSProperties;
   const allDayBox = useRef<HTMLDivElement>(null);
   const allDayHeight = useRef(0);
@@ -228,7 +229,14 @@ export function Calendar({
           </div>
         )}
         <div ref={allDayBox} id={allDayRow} className="grid grid-cols-(--calendar-columns)">
-          <div className="relative z-10 flex items-start justify-center bg-background py-calendar-cell">
+          <div className={cn("relative z-10 flex bg-background", shape === "row" ? "items-center justify-end pe-calendar-hour-x" : "items-start justify-center py-calendar-cell")}>
+            {shape === "row" && (
+              <span className="text-body">
+                <span data-slot="calendar-all-day" className="text-calendar-hour whitespace-nowrap text-muted-foreground">
+                  {copy.calendar.allDayLabel}
+                </span>
+              </span>
+            )}
             {busy && (
               <span role="status" className="sr-only">
                 {copy.common.loadingLabel}
@@ -256,10 +264,10 @@ export function Calendar({
                         held={week.step === 0 ? held : null}
                         parts={parts}
                         lead={week.busy ? null : week.lead?.(day)}
-                        oneDay={oneDay}
+                        shape={shape}
                       />
                     );
-                    return oneDay ? (
+                    return shape === "line" ? (
                       <div key={day} className="flex min-w-0 items-start border-l">
                         <DayHead day={day} today={today} onDay={onDay} oneDay />
                         {cell}
@@ -298,7 +306,7 @@ export function Calendar({
 
 const dayHeadLook = "flex min-w-0 items-center gap-calendar-day-head-gap";
 const weekHeadLook = "h-calendar-day-head justify-center border-l max-md:flex-col md:justify-start md:px-calendar-day-head-x";
-const oneDayHeadLook = "h-calendar-day-line shrink-0 px-calendar-day-head-x max-md:h-auto max-md:self-stretch";
+const oneDayHeadLook = "h-calendar-day-line shrink-0 px-calendar-day-head-x";
 
 function DayHead({ day, today, onDay, oneDay = false }: { day: string; today: string; onDay: DayPress | undefined; oneDay?: boolean }) {
   const weekday = weekdayOf(day);
@@ -306,9 +314,9 @@ function DayHead({ day, today, onDay, oneDay = false }: { day: string; today: st
   const look = cn(dayHeadLook, oneDay ? oneDayHeadLook : weekHeadLook);
   const face = (
     <>
-      <span aria-hidden className={cn("text-calendar-weekday text-muted-foreground uppercase", oneDay && "max-md:text-body max-md:text-foreground max-md:normal-case")}>
-        <span className={cn(oneDay ? "max-md:hidden" : "md:hidden")}>{formatWeekdayOf(weekday, oneDay ? "short" : "narrow")}</span>
-        <span className={cn(oneDay ? "md:hidden" : "max-md:hidden")}>{formatWeekdayOf(weekday, oneDay ? "long" : "short")}</span>
+      <span aria-hidden className="text-calendar-weekday text-muted-foreground uppercase">
+        <span className={cn(!oneDay && "md:hidden")}>{formatWeekdayOf(weekday, oneDay ? "short" : "narrow")}</span>
+        {!oneDay && <span className="max-md:hidden">{formatWeekdayOf(weekday, "short")}</span>}
       </span>
       <span aria-hidden className={cn("grid size-calendar-today shrink-0 place-items-center rounded-full text-calendar-date", isToday && "bg-primary text-primary-foreground")}>
         {formatDay(day, { day: "numeric" })}
@@ -345,20 +353,22 @@ interface AllDayCellProps {
   held: string | null;
   parts: ItemParts;
   lead: ReactNode;
-  oneDay: boolean;
+  shape: CellShape;
 }
 
-function AllDayCell({ name, items, hidden, busy, selected, held, parts, lead, oneDay }: AllDayCellProps) {
+type CellShape = "column" | "line" | "row";
+
+const cellLooks: Record<CellShape, string> = {
+  column: "flex-col gap-calendar-chips border-l px-calendar-cell py-calendar-cell",
+  line: "max-h-calendar-day-row flex-1 flex-wrap items-center gap-calendar-chips gap-x-calendar-chip overflow-y-auto px-calendar-cell py-calendar-cell",
+  row: "min-h-button-hit flex-1 items-center border-l",
+};
+
+function AllDayCell({ name, items, hidden, busy, selected, held, parts, lead, shape }: AllDayCellProps) {
+  const oneDay = shape !== "column";
   return (
-    <fieldset
-      aria-label={name}
-      data-slot="calendar-day-cell"
-      className={cn(
-        "flex min-w-0 gap-calendar-chips px-calendar-cell py-calendar-cell",
-        oneDay ? "max-h-calendar-day-row flex-1 flex-wrap items-center gap-x-calendar-chip overflow-y-auto max-md:justify-end max-md:py-0" : "flex-col border-l",
-      )}
-    >
-      {busy && <Skeleton aria-hidden className={cn("h-chip shrink-0 rounded-item", oneDay ? "w-calendar-row-chip" : "w-full")} />}
+    <fieldset aria-label={name} data-slot="calendar-day-cell" className={cn("flex min-w-0", cellLooks[shape])}>
+      {busy && <Skeleton aria-hidden className={cn("h-chip shrink-0 rounded-item", oneDay ? "w-calendar-row-chip" : "w-full", shape === "row" && "ms-calendar-text-x")} />}
       {lead}
       {items.map((item) => (
         <AllDayChip key={`${item.type}:${pieceKey(item)}:${item.field}`} item={item} selected={marked(item, selected, held)} parts={parts} oneDay={oneDay} />

@@ -177,6 +177,7 @@ export const spacingTokens = [
   "calendar-item-x",
   "calendar-item-y",
   "calendar-item-gap",
+  "calendar-text-x",
   "calendar-hour-min",
   "calendar-hour-x",
   "calendar-hour-y",

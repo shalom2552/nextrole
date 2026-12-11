@@ -51,6 +51,7 @@ export const common = {
   phone: "Phone",
   date: "Date",
   separator: " · ",
+  listSeparator: ", ",
   days: dayForms,
   when: { today: "Today", yesterday: "Yesterday", tomorrow: "Tomorrow" },
   near: { today: "today", yesterday: "yesterday", tomorrow: "tomorrow" },

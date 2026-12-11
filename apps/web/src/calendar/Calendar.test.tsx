@@ -1,4 +1,4 @@
-import { type DatedItem, daysAfter } from "@nextrole/shared";
+import { copy, type DatedItem, daysAfter } from "@nextrole/shared";
 import { fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { WithQueries } from "../test-queries";
@@ -106,6 +106,14 @@ test("in Day view the day's name and its all-day items share one row", () => {
   const row = head.querySelector("[data-slot=calendar-day-cell]")?.parentElement;
   expect(row?.querySelector("[data-slot=calendar-day-head]")).not.toBeNull();
   expect(head.querySelectorAll("[data-slot=calendar-day-head]")).toHaveLength(1);
+  expect(head.querySelector("[data-slot=calendar-all-day]")).toBeNull();
+});
+
+test("in Day view with the all-day items counted, the row has no day name and the time gutter reads All Day", () => {
+  const shown = render(<Calendar {...props({ days: days.slice(0, 1), chips: false })} />, { wrapper: WithQueries });
+  const head = shown.container.querySelector<HTMLElement>("[data-slot=calendar-head]") as HTMLElement;
+  expect(head.querySelector("[data-slot=calendar-day-head]")).toBeNull();
+  expect(head.querySelector("[data-slot=calendar-all-day]")?.textContent).toBe(copy.calendar.allDayLabel);
 });
 
 test("the grid opens with Day Starts at the top and keeps where it was scrolled when the week changes", () => {

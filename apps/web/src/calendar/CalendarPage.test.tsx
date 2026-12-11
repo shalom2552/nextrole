@@ -363,7 +363,6 @@ test("on a phone Day view shows one count button for all the day's all-day items
     const count = await within(friday).findByRole("button", { name: copy.calendar.toDo(6) });
     expect(within(friday).getAllByRole("button")).toEqual([count]);
     expect(document.getElementById(count.getAttribute("aria-describedby") ?? "")?.textContent).toBe(`${copy.calendar.openTasks(1, 0)}, ${copy.calendar.allDayItems(5)}`);
-    expect(screen.getByText("Friday")).toBeDefined();
     expect(screen.queryByRole("button", { name: new RegExp(`, ${copy.terms.followUp.title.one}, `) })).toBeNull();
     expect(screen.queryByText(copy.calendar.moreShort(2))).toBeNull();
 
@@ -373,17 +372,31 @@ test("on a phone Day view shows one count button for all the day's all-day items
   });
 });
 
-test("on a phone Day view the head is one row: the full weekday, the date, and a button with what is left to do and how much is overdue; an empty day offers Add Task, which opens the day's sheet", async () => {
+test("on a phone Day view the head is one pressable row: All Day in the time gutter, what is left to do and how much is overdue, and no weekday or date, which the page title carries; it opens the day's sheet", async () => {
   setup({ tasks: someTasks() });
   await onPhone(async () => {
     await openAddress("/calendar?day=2026-12-09");
-    const count = await within(await waitFor(today)).findByRole("button", { name: new RegExp(`^${copy.calendar.toDo(4)}.+${copy.calendar.overdueCount(2)}$`) });
-    expect(count.textContent).toBe(`${copy.calendar.toDo(4)}${copy.common.separator}${copy.calendar.overdueCount(2)}`);
-    expect(count.querySelector(".text-overdue")?.textContent).toBe(`${copy.common.separator}${copy.calendar.overdueCount(2)}`);
+    const count = await within(await waitFor(today)).findByRole("button", { name: `${copy.calendar.toDo(4)}${copy.common.listSeparator}${copy.calendar.overdueCount(2)}` });
+    expect(count.querySelector(".text-overdue")?.textContent).toBe(copy.calendar.overdueCount(2));
+    const head = document.querySelector<HTMLElement>("[data-slot=calendar-head]") as HTMLElement;
+    expect(head.querySelector("[data-slot=calendar-day-head]")).toBeNull();
+    expect(head.textContent).not.toMatch(/Wednesday|Wed|\b9\b/);
+    expect(head.querySelector("[data-slot=calendar-all-day]")?.textContent).toBe(copy.calendar.allDayLabel);
 
+    fireEvent.click(count);
+    expect(await screen.findByRole("dialog", { name: todayName })).toBeDefined();
+  });
+});
+
+test("on a phone Day view an empty day's row reads Add Task and opens the day's sheet", async () => {
+  setup({ tasks: someTasks() });
+  await onPhone(async () => {
     await openAddress("/calendar?day=2026-12-12");
     const saturday = await waitFor(() => allDayGroup("Saturday, December 12"));
-    fireEvent.click(await within(saturday).findByRole("button", { name: copy.records.tasks.add }));
+    const add = await within(saturday).findByRole("button", { name: copy.records.tasks.add });
+    expect(add.dataset.tone).toBe("empty");
+    expect(within(saturday).getAllByRole("button")).toEqual([add]);
+    fireEvent.click(add);
     expect(await screen.findByRole("dialog", { name: "Saturday, December 12" })).toBeDefined();
   });
 });
