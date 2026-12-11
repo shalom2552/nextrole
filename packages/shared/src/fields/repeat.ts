@@ -65,6 +65,13 @@ export function reminderOn(reminder: Reminder, day: string, timeZone: string): R
   return { ...reminder, at: reminder.timed ? instantOf(reminder, day, clock, timeZone) : dayOnlyAt(day), anchor: anchor !== null && dayParts(day)[2] !== anchor ? anchor : null };
 }
 
+export function occurrenceFrom(reminder: Reminder, day: string, timeZone: string): string | null {
+  const first = reminderDay(reminder, timeZone);
+  if (first >= day) return first;
+  const next = nextReminder(reminder, daysAfter(day, -1), timeZone);
+  return next && reminderDay(next, timeZone);
+}
+
 export function nextReminder(reminder: Reminder, today: string, timeZone: string): Reminder | null {
   if (reminder.repeat === "never") return reminder;
   const day = reminderDay(reminder, timeZone);

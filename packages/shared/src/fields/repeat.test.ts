@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { zonedInstant, localDateTime } from "../zone.js";
 import { reminderOf } from "./reminder.js";
-import { datesBetween, nextReminder } from "./repeat.js";
+import { datesBetween, nextReminder, occurrenceFrom } from "./repeat.js";
 
 type When = { at: string; timed: boolean };
 type Rule = { repeat: "daily" | "weekly" | "monthly"; anchor: number | null; days: readonly number[] };
@@ -259,5 +259,19 @@ describe("a repeat with an end day", () => {
     expect(nextReminder({ ...daily, at: "2026-12-09T09:00:00.000Z" }, "2026-12-08", utc)).toBeNull();
     const weekly = reminderOf(dayOnly("2026-12-07T00:00:00.000Z"), "weekly", [monday], null, "2026-12-13");
     expect(nextReminder(weekly, "2026-12-07", utc)).toBeNull();
+  });
+});
+
+describe("the first day of a repeat on or after a day", () => {
+  const weekdays = reminderOf(timed("2026-11-30T09:00:00.000Z"), "weekly", [1, 2, 3, 4, 5]);
+
+  test("is that day when the repeat falls on it, else its next day", () => {
+    expect(occurrenceFrom(weekdays, "2026-12-10", utc)).toBe("2026-12-10");
+    expect(occurrenceFrom(weekdays, "2026-12-12", utc)).toBe("2026-12-14");
+  });
+
+  test("is the first day when the repeat starts later, and none once it has ended", () => {
+    expect(occurrenceFrom(weekdays, "2026-11-01", utc)).toBe("2026-11-30");
+    expect(occurrenceFrom({ ...weekdays, until: "2026-12-04" }, "2026-12-05", utc)).toBeNull();
   });
 });

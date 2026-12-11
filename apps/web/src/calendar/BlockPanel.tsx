@@ -1,4 +1,4 @@
-import { type BlockTimes, blockType, clockMinutes, copy, type FieldDefinition, minutesInDay, wallClock, wallInstant } from "@nextrole/shared";
+import { type BlockTimes, blockType, clockMinutes, copy, type FieldDefinition, minutesInDay, type Reminder, wallClock, wallInstant } from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { RecordProperty } from "../components/RecordLayout";
 import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
 import { EntityInlineField } from "../entities/EntityInlineField";
 import { DateControl, usePicks } from "../entities/fields/controls";
+import { RepeatFields } from "../entities/fields/RepeatFields";
 import { type Span, spanOf, spanTimes } from "./layout";
 
 export interface PanelBlock {
@@ -21,6 +22,7 @@ export interface PanelBlock {
   name: string;
   times: BlockTimes;
   color: string | null;
+  rule?: Reminder | null;
 }
 
 interface BlockPanelProps {
@@ -34,6 +36,7 @@ interface BlockPanelProps {
   onName: (name: unknown) => Promise<string | null>;
   onTimes: (times: BlockTimes) => Promise<string | null>;
   onColor: (color: unknown) => Promise<string | null>;
+  onRule: (rule: Reminder) => Promise<string | null>;
   onDelete: () => void;
   onClose: () => void;
   afterClose: (id: string | null) => void;
@@ -91,7 +94,7 @@ export function BlockPanel({ block, onClose, afterClose, onDelete, ...props }: B
 
 type FieldsProps = Omit<BlockPanelProps, "block" | "onClose" | "afterClose" | "onDelete"> & { block: PanelBlock; nameId: string };
 
-function PanelFields({ block, nameId, timeZone, draftName, draftError, onDraftName, onCommitDraft, onDropDraft, onName, onTimes, onColor }: FieldsProps) {
+function PanelFields({ block, nameId, timeZone, draftName, draftError, onDraftName, onCommitDraft, onDropDraft, onName, onTimes, onColor, onRule }: FieldsProps) {
   const colorId = useId();
   return (
     <div data-slot="record-properties" className="flex flex-col">
@@ -103,10 +106,24 @@ function PanelFields({ block, nameId, timeZone, draftName, draftError, onDraftNa
         )}
       </RecordProperty>
       <WhenFields times={block.times} timeZone={timeZone} onSave={onTimes} />
+      {block.rule && <RepeatField rule={block.rule} onSave={onRule} />}
       <RecordProperty label={words.color} htmlFor={colorId}>
         <EntityInlineField type={blockType} id={colorId} field={colorField} value={block.color} placeholder={colorField.placeholder} onSave={(_, color) => onColor(color)} />
       </RecordProperty>
     </div>
+  );
+}
+
+const sameRule = (a: Reminder, b: Reminder) => JSON.stringify(a) === JSON.stringify(b);
+
+function RepeatField({ rule, onSave }: { rule: Reminder; onSave: (rule: Reminder) => Promise<string | null> }) {
+  const id = useId();
+  return (
+    <RecordProperty label={words.repeat} htmlFor={id}>
+      <InlineField<Reminder> id={`${id}-ends`} value={rule} equals={sameRule} onSave={onSave}>
+        {(control) => <RepeatFields id={id} name={inputName(blockType.slug, "repeat")} reminder={control.value} picksSave onChange={control.onChange} onCommit={(next) => control.commit(next)} />}
+      </InlineField>
+    </RecordProperty>
   );
 }
 

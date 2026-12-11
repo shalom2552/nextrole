@@ -157,7 +157,7 @@ test("a color pick saves at once", async () => {
   const panel = await openBlock();
 
   fireEvent.click(within(panel).getByRole("combobox", { name: words.color }));
-  fireEvent.click(within(await screen.findByRole("radiogroup")).getByRole("radio", { name: red?.name }));
+  fireEvent.click(await screen.findByRole("radio", { name: red?.name }));
 
   await waitFor(() => expect(blockWrites().map((write) => write.body)).toEqual([{ color: red?.id }]));
 });
@@ -254,7 +254,7 @@ test("a draft's color and times are kept until the name saves them all in one go
 
   edit(words.end, "15:30");
   fireEvent.click(within(panel).getByRole("combobox", { name: words.color }));
-  fireEvent.click(within(await screen.findByRole("radiogroup")).getByRole("radio", { name: red?.name }));
+  fireEvent.click(await screen.findByRole("radio", { name: red?.name }));
   await waitFor(() => expect(within(panel).getByRole("combobox", { name: words.color }).textContent).toContain(red?.name));
   expect(blockWrites()).toEqual([]);
 
@@ -292,7 +292,7 @@ test("edits made to a draft while it is being saved are sent once it is", async 
 
   edit(words.start, "15:00");
   fireEvent.click(within(panel).getByRole("combobox", { name: words.color }));
-  fireEvent.click(within(await screen.findByRole("radiogroup")).getByRole("radio", { name: red?.name }));
+  fireEvent.click(await screen.findByRole("radio", { name: red?.name }));
   await waitFor(() => expect(field(words.end).value).toBe("16:00"));
   act(() => post.release());
 

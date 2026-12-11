@@ -20,8 +20,11 @@ import {
   formatDayRange,
   isBlockItem,
   isCalendarDay,
+  occurrenceFrom,
   type OccurrenceScope,
+  type Reminder,
   readReminder,
+  reminderOf,
   reminderDay,
   reminderOn,
   resolveEntityType,
@@ -140,17 +143,25 @@ function occurrenceTimes(record: EntityRecord, on: string, timeZone: string): Bl
   return { start, end: new Date(Date.parse(start) + Date.parse(times.end) - Date.parse(times.start)).toISOString() };
 }
 
+function ruleAt(record: EntityRecord | undefined, at: string): Reminder | null {
+  const rule = record ? readReminder(record.values[startKey]) : null;
+  return rule && { ...rule, at };
+}
+
+const sameRepeat = (a: Reminder, b: Reminder) => a.repeat === b.repeat && a.anchor === b.anchor && a.days.join() === b.days.join();
+
 function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined, on: string | null, timeZone: string): PanelBlock | null {
   const drawn = item?.at && item.end ? { start: item.at, end: item.end } : null;
   if (on !== null) {
     const times = drawn ?? (record ? occurrenceTimes(record, on, timeZone) : null);
     const id = record?.id ?? item?.series ?? item?.id;
     if (!times || !id) return null;
-    if (item) return { id, key: pieceKey(item), name: item.title, times, color: item.color };
-    return record ? { id, key: `${id}:${on}`, name: String(record.values.name ?? ""), times, color: colorOf(record) } : null;
+    const rule = ruleAt(record, times.start);
+    if (item) return { id, key: pieceKey(item), name: item.title, times, color: item.color, rule };
+    return record ? { id, key: `${id}:${on}`, name: String(record.values.name ?? ""), times, color: colorOf(record), rule } : null;
   }
   const times = record ? blockTimes(record.values) : drawn;
-  if (record && times) return { id: record.id, key: record.id, name: String(record.values.name ?? ""), times, color: colorOf(record) };
+  if (record && times) return { id: record.id, key: record.id, name: String(record.values.name ?? ""), times, color: colorOf(record), rule: ruleAt(record, times.start) };
   if (item && times) return { id: item.id, key: item.id, name: item.title, times, color: item.color };
   return null;
 }
@@ -505,6 +516,28 @@ function CalendarDays({ settings }: { settings: Settings }) {
     return null;
   }
 
+  async function saveRule(next: Reminder): Promise<string | null> {
+    if (!block?.id) return null;
+    if (!piece?.occurrence) {
+      await writes.save(block.id, blockValues(block.times, next), baseOf(block));
+      return null;
+    }
+    const series = readReminder(record.data?.values[startKey]);
+    if (!series) return null;
+    const until = next.until ?? null;
+    if (sameRepeat(series, next)) {
+      await writes.series(block.id, { [startKey]: reminderOf(series, series.repeat, series.days, series.anchor, until) });
+      return null;
+    }
+    const day = occurrenceFrom(series, [piece.occurrence, today].sort().at(-1) ?? today, timeZone);
+    if (!day) return null;
+    const { series: _, ...rest } = piece;
+    const at = day === piece.occurrence ? block.times.start : reminderOn(series, day, timeZone).at;
+    const written = await writes.occurrence({ ...rest, id: block.id, occurrence: day }, "after", { [startKey]: reminderOf({ at, timed: true }, next.repeat, next.days, next.anchor, until) });
+    followOccurrence(piece, written, day === piece.occurrence ? undefined : day);
+    return null;
+  }
+
   const focusAfterClose = useRef<HTMLElement | null>(null);
   function deleteOpen() {
     if (!block?.id) return;
@@ -667,6 +700,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
         onName={saveName}
         onTimes={saveTimes}
         onColor={saveColor}
+        onRule={saveRule}
         onDelete={deleteOpen}
         onClose={close}
         afterClose={afterPanel}

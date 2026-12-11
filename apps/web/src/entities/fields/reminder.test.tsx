@@ -249,3 +249,26 @@ test("a monthly Reminder kept on the 31st keeps that day when the same day is ty
   await act(async () => {});
   expect(onSave).not.toHaveBeenCalled();
 });
+
+const ends = () => screen.getByLabelText(words.ends) as HTMLInputElement;
+
+test("a repeat can end on a day no earlier than its date, saved when focus leaves the card, and Clear takes the end away", async () => {
+  const weekly = { ...once(dec3), repeat: "weekly", days: [4] };
+  const onSave = renderReminder(weekly);
+  expect(ends().value).toBe("");
+  expect(ends().min).toBe("2026-12-03");
+
+  act(() => ends().focus());
+  fireEvent.change(ends(), { target: { value: "2026-12-31" } });
+  leave();
+  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, { ...weekly, until: "2026-12-31" }));
+
+  fireEvent.click(screen.getByRole("button", { name: copy.records.fields.clear(words.ends) }));
+  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, weekly));
+  expect(onSave).toHaveBeenCalledTimes(2);
+});
+
+test("a Reminder that never repeats has no end to set", () => {
+  renderReminder(once(dec3));
+  expect(screen.queryByLabelText(words.ends)).toBeNull();
+});

@@ -32,7 +32,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 
 ## React
 
-- The Calendar draws the weeks either side inert, and a repeating Block keeps its id in each: find the shown week's items with `shownOnly`, not `querySelector`.
+- The Calendar draws the weeks either side inert: find the shown week's items with `shownOnly`, not `querySelector`. An item's `data-item-id` is `pieceKey`, `id:day` for a day of a repeating Block.
 - On a phone a swiped tab's nav `content` also mounts inert beside its neighbor tab (`TabPages`): it must not read another tab's route params, navigate, focus or save on mount.
 - `crypto.randomUUID` is missing over plain http (no secure context), so adding a Widget failed silently in dev: use `newId` (`lib/new-id.ts`).
 - React bubbles events from a portaled menu to its React parents: row handlers skip targets outside the row (`outsideRowOnly`).

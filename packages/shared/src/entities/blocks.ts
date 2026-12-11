@@ -35,6 +35,7 @@ function editLabel(written: Values, name: string, before: Values): string | unde
   const was = blockTimes(before);
   const now = blockTimes({ ...before, ...written });
   if (!was || !now) return undefined;
+  if (Date.parse(was.start) === Date.parse(now.start) && Date.parse(was.end) === Date.parse(now.end)) return changes.changed(words.repeat, name);
   return length(was) === length(now) ? changes.moved(terms.block, name) : changes.changed(words.time, name);
 }
 

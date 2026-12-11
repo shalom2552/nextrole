@@ -197,3 +197,77 @@ test("Cancel on a panel change keeps the day as it was", async () => {
   await waitFor(() => expect(name.value).toBe("Outreach"));
   expect(blockWrites()).toEqual([]);
 });
+
+const repeatGroup = () => screen.getByRole("radiogroup", { name: copy.records.notes.repeat });
+const endsBox = () => screen.getByLabelText(copy.records.notes.ends) as HTMLInputElement;
+
+test("Weekly on a one-off Block saves its repeat in one change, and the panel then shows that day of it", async () => {
+  const single = testRecord(93, { ...emptyEntityValues(blockType), name: "Prep", color: null, ...blockValues({ start: at("2026-12-10", 13), end: at("2026-12-10", 14) }) });
+  setup([single]);
+  await openAddress(`/calendar?block=${single.id}`);
+  await screen.findByRole("dialog", { name: "Prep" });
+
+  fireEvent.click(within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.weekly }));
+
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([
+      {
+        method: "PATCH",
+        url: `/api/entities/blocks/${single.id}`,
+        body: blockValues({ start: at("2026-12-10", 13), end: at("2026-12-10", 14) }, reminderOf({ at: at("2026-12-10", 13), timed: true }, "weekly")),
+      },
+    ]),
+  );
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${single.id}&on=2026-12-10`));
+  expect(screen.queryByRole("dialog", { name: scope.changeTitle("Prep") })).toBeNull();
+});
+
+test("Never from one day of a repeating Block stops it from that day on, with no question", async () => {
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
+  await screen.findByRole("dialog", { name: "Outreach" });
+
+  fireEvent.click(within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.never }));
+
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([
+      { method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "after", values: { start: reminderOf({ at: at("2026-12-10", 9), timed: true }, "never") }, timeZone: zone } },
+    ]),
+  );
+  expect(screen.queryByRole("dialog", { name: scope.changeTitle("Outreach") })).toBeNull();
+  await waitFor(() => expect(address()).toMatch(/^\/calendar\?block=[^&]+$/));
+  expect(address()).not.toContain(outreach.id);
+});
+
+test("Ends from one day of a repeating Block sets the series' end day, and Clear takes it away", async () => {
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
+  await screen.findByRole("dialog", { name: "Outreach" });
+  expect(endsBox().min).toBe("2026-12-10");
+
+  fireEvent.change(endsBox(), { target: { value: "2026-12-31" } });
+  fireEvent.keyDown(endsBox(), { key: "Enter" });
+
+  await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: `/api/entities/blocks/${outreach.id}`, body: { start: { ...weekdays, until: "2026-12-31" } } }]));
+  fireEvent.click(await screen.findByRole("button", { name: copy.records.fields.clear(copy.records.notes.ends) }));
+  await waitFor(() => expect(blockWrites().at(-1)).toEqual({ method: "PATCH", url: `/api/entities/blocks/${outreach.id}`, body: { start: weekdays } }));
+});
+
+test("Never on the first day of a repeating Block makes it a one-off, and the address drops the day", async () => {
+  const prep = testRecord(94, {
+    ...emptyEntityValues(blockType),
+    name: "Prep",
+    color: null,
+    ...blockValues({ start: at("2026-12-10", 13), end: at("2026-12-10", 14) }, reminderOf({ at: at("2026-12-10", 13), timed: true }, "weekly")),
+  });
+  setup([prep]);
+  await openAddress(`/calendar?block=${prep.id}&on=2026-12-10`);
+  await screen.findByRole("dialog", { name: "Prep" });
+
+  fireEvent.click(within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.never }));
+
+  await waitFor(() => expect(blockWrites()).toHaveLength(1));
+  expect(blockWrites()[0]?.url).toBe(`/api/entities/blocks/${prep.id}/days/2026-12-10`);
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${prep.id}`));
+  await act(() => new Promise((done) => setTimeout(done, 50)));
+  expect(address()).toBe(`/calendar?block=${prep.id}`);
+  expect(screen.queryByLabelText(copy.records.notes.ends)).toBeNull();
+});
