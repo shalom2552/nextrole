@@ -23,7 +23,7 @@ const words = copy.dashboard.kinds.reminders;
 
 const rowKey = (reminder: OpenReminder) => reminder.id;
 
-const markable = ({ id, title, ...reminder }: OpenReminder): MarkableNote => ({ id, title, reminder });
+const markable = ({ id, title, at, timed, repeat, days, anchor }: OpenReminder): MarkableNote => ({ id, title, reminder: { at, timed, repeat, days, anchor } });
 
 function usePushReminder() {
   const { mutateAsync } = useUpdateEntity(noteType);

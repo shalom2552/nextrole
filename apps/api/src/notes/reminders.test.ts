@@ -53,11 +53,11 @@ test("the answer is every open Reminder, the due ones oldest first, then the one
 
   expect(await shown()).toEqual({
     reminders: [
-      { id: rent.id, title: "Pay rent", at: iso(20, 0), timed: false, repeat: "never", days: [], anchor: null },
-      { id: weekly.id, title: "Weekly review", at: iso(22, 0), timed: false, repeat: "weekly", days: [1, 3], anchor: null },
-      { id: cv.id, title: "Update CV", at: iso(23, 9), timed: true, repeat: "never", days: [], anchor: null },
-      { id: domain.id, title: "Domain", at: iso(24, 0), timed: false, repeat: "never", days: [], anchor: null },
-      { id: mock.id, title: "Mock interview", at: iso(25, 15), timed: true, repeat: "never", days: [], anchor: null },
+      { type: "notes", id: rent.id, title: "Pay rent", at: iso(20, 0), timed: false, repeat: "never", days: [], anchor: null },
+      { type: "notes", id: weekly.id, title: "Weekly review", at: iso(22, 0), timed: false, repeat: "weekly", days: [1, 3], anchor: null },
+      { type: "notes", id: cv.id, title: "Update CV", at: iso(23, 9), timed: true, repeat: "never", days: [], anchor: null },
+      { type: "notes", id: domain.id, title: "Domain", at: iso(24, 0), timed: false, repeat: "never", days: [], anchor: null },
+      { type: "notes", id: mock.id, title: "Mock interview", at: iso(25, 15), timed: true, repeat: "never", days: [], anchor: null },
     ],
     total: 5,
   });
@@ -79,7 +79,7 @@ test("Done drops a Reminder, a new date moves it to its place, and undo brings e
 test("a monthly Reminder answers with the day of the month it keeps, so a Done from anywhere keeps it", async () => {
   const rent = await note("Pay rent", { at: iso(20, 0), timed: false, repeat: "monthly" });
   expect((await inject("PATCH", `/api/entities/notes/${rent.id}`, { reminder: { at: iso(28, 0), timed: false, repeat: "monthly", anchor: 31 }, state: "open" })).statusCode).toBe(200);
-  expect((await shown()).reminders).toEqual([{ id: rent.id, title: "Pay rent", at: iso(28, 0), timed: false, repeat: "monthly", days: [], anchor: 31 }]);
+  expect((await shown()).reminders).toEqual([{ type: "notes", id: rent.id, title: "Pay rent", at: iso(28, 0), timed: false, repeat: "monthly", days: [], anchor: 31 }]);
 });
 
 test("the rows are cut to the largest Show choice across due and ahead ones, and the total counts every open Reminder", async () => {

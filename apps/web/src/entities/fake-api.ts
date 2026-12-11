@@ -503,11 +503,17 @@ function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFac
       next,
     },
     planned: interactions.map((record) => ({ id: record.id, name: titleIn(world, interactionType, record), occurredAt: String(record.values.occurredAt), updatedAt: record.updatedAt })),
-    reminders: (world.records[noteType.slug] ?? []).flatMap((record) => {
-      const reminder = readReminder(record.values.reminder);
-      if (!reminder || isDoneReminder(record.values)) return [];
-      return [{ id: record.id, title: titleIn(world, noteType, record), ...reminder }];
-    }),
+    reminders: entityTypes.flatMap((type) =>
+      type.fields.flatMap((field) =>
+        field.kind === "reminder" && field.rings !== undefined
+          ? (world.records[type.slug] ?? []).flatMap((record) => {
+              const reminder = readReminder(record.values[field.key]);
+              if (!reminder || isArchived(record) || type.done?.is(record.values) || (field.rings === "timed" && !reminder.timed)) return [];
+              return [{ type: type.slug, id: record.id, title: titleIn(world, type, record), ...reminder }];
+            })
+          : [],
+      ),
+    ),
   };
 }
 
@@ -624,7 +630,9 @@ function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Resp
 }
 
 function remindersRoute(world: RecordsAndLists): Response {
-  const open = notificationFactsIn(world, new Date()).reminders.toSorted(reminderOrder);
+  const open = notificationFactsIn(world, new Date())
+    .reminders.filter((reminder) => reminder.type === noteType.slug)
+    .toSorted(reminderOrder);
   return Response.json({ reminders: open.slice(0, showMax), total: open.length } satisfies RemindersCut);
 }
 

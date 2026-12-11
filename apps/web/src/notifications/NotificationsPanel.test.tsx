@@ -12,6 +12,7 @@ import {
   type Notification,
   type NotificationList,
   optionLists,
+  taskType,
 } from "@nextrole/shared";
 import { focusManager, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
@@ -228,7 +229,7 @@ test("a Note's reminder shows when due with the Note's title and how overdue it 
   const panel = await openInboxOnContacts(1);
 
   const row = rowOf(panel, "Update CV");
-  expect(within(row).getByText(words.reminderDue.kind)).toBeDefined();
+  expect(within(row).getByText(copy.terms.reminder.title.one)).toBeDefined();
   expect(within(row).getByText(words.followUpDue.overdue(2))).toBeDefined();
   expect(within(panel).queryByText("Send the portfolio")).toBeNull();
   expect(within(panel).queryByText("Plan the week")).toBeNull();
@@ -281,6 +282,34 @@ test("a failed Done on a Note's row shows one error, and the row and the focus o
   await waitFor(() => expect(errors()).toHaveLength(1));
   expect(within(panel).getByText("Update CV")).toBeDefined();
   expect(document.activeElement).toBe(within(rowOf(panel, "Update CV")).getByRole("button", { name: done.label("Update CV") }));
+});
+
+test("an open Task with a time rings as a Task and opens it, a day-only one does not, and Done ticks the Task and the row leaves", async () => {
+  const task = (n: number, title: string, day: object) => testRecord(n, { ...emptyEntityValues(taskType), title, state: "open", day });
+  const portfolio = task(30, "Send the portfolio", { at: new Date(Date.now() - hourMs).toISOString(), timed: true, repeat: "never", days: [], anchor: null });
+  serveRecords({ tasks: [portfolio, task(31, "Read the brief", { at: dayOnlyAt(dayOf(new Date(Date.now() - dayMs))), timed: false, repeat: "never", days: [], anchor: null })] });
+  const panel = await openInboxOnContacts(1);
+
+  const row = rowOf(panel, "Send the portfolio");
+  expect(within(row).getByText(copy.terms.task.title.one)).toBeDefined();
+  expect(within(panel).queryByText("Read the brief")).toBeNull();
+  fireEvent.click(within(row).getByRole("button", { name: copy.records.tasks.tick.label("Send the portfolio") }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${portfolio.id}`, body: { state: "done" } }));
+  await waitFor(() => expect(within(panel).queryByText("Send the portfolio")).toBeNull());
+  expect(await screen.findByText(copy.records.tasks.markDone("Send the portfolio"))).toBeDefined();
+});
+
+test("a ringing Task's row opens the Task", async () => {
+  const portfolio = testRecord(30, {
+    ...emptyEntityValues(taskType),
+    title: "Send the portfolio",
+    state: "open",
+    day: { at: new Date(Date.now() - hourMs).toISOString(), timed: true, repeat: "never", days: [], anchor: null },
+  });
+  serveRecords({ tasks: [portfolio] });
+  const panel = await openInboxOnContacts(1);
+  fireEvent.click(within(panel).getByRole("link", { name: named("Send the portfolio") }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Send the portfolio" })).toBeDefined();
 });
 
 const controlName = (control: Element) => (control.tagName === "A" ? "A" : (control.getAttribute("aria-label") ?? control.textContent));

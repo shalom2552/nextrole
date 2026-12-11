@@ -1,7 +1,7 @@
 import { copy, dayMs, type EntityRecord, isDoneReminder, type Notification, type NotificationList, type NotificationMarked } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
-import { changes, contacts, interactions, notes, notificationStates, organizations, settings } from "../db/schema.js";
+import { changes, contacts, interactions, notes, notificationStates, organizations, settings, tasks } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
@@ -27,6 +27,7 @@ beforeEach(async () => {
     await tx.delete(organizations);
     await tx.delete(contacts);
     await tx.delete(notes);
+    await tx.delete(tasks);
     await tx.delete(settings);
     await tx.delete(notificationStates);
     await tx.insert(settings).values({ notifyDigest: false });
@@ -255,6 +256,8 @@ test("reading and marking take the same statements for one record of each kind a
     await call(await contact(`Later call ${n}`), iso(24));
     await note(`Due note ${n}`, { at: iso(22), timed: false });
     await note(`Later note ${n}`, { at: iso(28), timed: true });
+    await task(`Due task ${n}`, { at: iso(22, 9), timed: true });
+    await task(`Later task ${n}`, { at: iso(28, 9), timed: true });
   };
   expect((await request("PATCH", "/api/settings", { notifyDigest: true })).statusCode).toBe(200);
   const count = async () => {
@@ -325,6 +328,39 @@ test("the loader's open Reminders are exactly the dated ones isDoneReminder call
   expect(shown).toEqual(expected.toSorted());
   expect(shown).toContain("weekly done true");
   expect(shown).not.toContain("never done true");
+});
+
+const task = (title: string, day: { at: string; timed: boolean } | null = null) => create("tasks", { title, day });
+
+test("an open Task with a time rings at that time, opening the Task; a day-only, done or archived one never rings", async () => {
+  const portfolio = await task("Send the portfolio", { at: iso(23, 9), timed: true });
+  await task("Call back Nora", { at: iso(23, 15), timed: true });
+  await task("Read the brief", { at: iso(22), timed: false });
+  await task("No day");
+  const done = await task("Book the room", { at: iso(22, 9), timed: true });
+  expect((await request("PATCH", `/api/entities/tasks/${done.id}`, { state: "done" })).statusCode).toBe(200);
+  const archived = await task("Old errand", { at: iso(22, 9), timed: true });
+  expect((await request("POST", `/api/entities/tasks/${archived.id}/archive`, {})).statusCode).toBe(200);
+
+  expect(await list()).toEqual({
+    notifications: [
+      {
+        key: `reminderDue:${portfolio.id}`,
+        kind: "reminderDue",
+        cause: iso(23, 9),
+        at: iso(23, 9),
+        record: { type: "tasks", id: portfolio.id },
+        facts: { title: "Send the portfolio", timed: true, repeat: "never", days: [], anchor: null },
+        read: false,
+      },
+    ],
+    total: 1,
+    unread: 1,
+    next: iso(23, 15),
+  });
+
+  expect((await request("PATCH", `/api/entities/tasks/${portfolio.id}`, { state: "done" })).statusCode).toBe(200);
+  expect(await listed()).toEqual([]);
 });
 
 test("Note Reminders turned off in Settings derive nothing, and the digest counts the due ones", async () => {

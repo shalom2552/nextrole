@@ -1,4 +1,4 @@
-import { copy, type Notification, type NotificationList, type NotificationRef, notificationOpens, notificationWords, sameNotification } from "@nextrole/shared";
+import { copy, type Notification, type NotificationList, type NotificationRef, notificationOpens, notificationWords, sameNotification, taskType } from "@nextrole/shared";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { BellIcon, CheckCheckIcon, ListXIcon, type LucideIcon, SettingsIcon } from "lucide-react";
 import { useDeferredValue, useMemo, useRef, useState } from "react";
@@ -18,6 +18,7 @@ import { SubViewHeader } from "../lists/SubViews";
 import { settingsSections } from "../settings/layout";
 import { settingsSectionPath } from "../settings/SettingsPage";
 import { useMarkDone } from "../notes/use-mark-done";
+import { tickError, useTick } from "../tasks/use-tick";
 import { refocusIfLost, showErrorToast, showMessageToast, showUndoToast } from "../undo/undo";
 import { useNotificationState, useUnreadNotifications } from "./api";
 import { NotificationRow } from "./NotificationRow";
@@ -75,6 +76,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const today = useToday();
   const state = useNotificationState();
   const markDone = useMarkDone();
+  const tick = useTick();
   const unreadQuery = useUnreadNotifications();
   const list = query.data;
   const shownQuery = tabs[tab].unreadOnly ? unreadQuery : query;
@@ -129,9 +131,12 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
     if (notification.kind !== "reminderDue" || !notification.record) return;
     focusNextOnLeave(notification, "done");
     const { title, ...reminder } = notification.facts;
-    markDone({ id: notification.record.id, title, reminder: { ...reminder, at: notification.cause } }).catch((error: unknown) => {
+    const { type, id } = notification.record;
+    const task = { id, title, done: false };
+    const write = type === taskType.slug ? tick(task) : markDone({ id, title, reminder: { ...reminder, at: notification.cause } });
+    write.catch((error: unknown) => {
       cancelLeave();
-      showErrorToast(error, copy.records.notes.markDone.error);
+      showErrorToast(error, type === taskType.slug ? tickError(task) : copy.records.notes.markDone.error);
     });
   };
 

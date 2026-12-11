@@ -54,7 +54,8 @@ export function deriveNotifications(facts: NotificationFacts, context: DeriveCon
     const found = kind.derive(facts, context, shown);
     for (const draft of found.drafts) {
       derived.push({ ...draft, kind: kind.slug } as DerivedNotification);
-      if (!stateFor(draft, byKey)?.dismissed) shown.push({ tally: kind.tally?.(draft) ?? kind.slug });
+      const tally = kind.tally ? kind.tally(draft) : kind.slug;
+      if (tally !== null && !stateFor(draft, byKey)?.dismissed) shown.push({ tally });
     }
     if (found.next !== null && Date.parse(found.next) > context.now.getTime() && (next === null || found.next < next)) next = found.next;
   }
