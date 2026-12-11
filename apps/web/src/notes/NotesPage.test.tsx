@@ -173,7 +173,8 @@ test("each segment has its own empty state, and New Note from Reminders starts o
   fireEvent.click(fromEmpty);
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.note) });
   expect(new URLSearchParams(window.location.search).get("reminder")).toBe(dayOf(new Date()));
-  expect(stateWords()).toBe(copy.app.notifications.followUpDue.dueToday);
+  expect(reminderSwitch().getAttribute("aria-checked")).toBe("true");
+  expect(stateWords()).toBeNull();
 });
 
 test("New Note sits in the page's toolbar beside search, as on the other list pages, and not in the top bar", async () => {

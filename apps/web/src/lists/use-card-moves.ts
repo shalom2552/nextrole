@@ -29,8 +29,10 @@ export function useCardMoves(type: EntityType, records: readonly EntityRecord[] 
       const { id } = record;
       const at = ++moves.current;
       setPending((before) => new Map(before).set(id, { field, value, move: at }));
+      const values = { [field]: value };
+      const undoable = type.editLabel?.(values, name, record.values) !== undefined;
       const send = () =>
-        update({ id, values: { [field]: value } }).then(
+        update({ id, values, undoable }).then(
           () => true,
           (error: unknown) => {
             showErrorToast(error, copy.lists.kanban.moveError(name));
@@ -51,7 +53,7 @@ export function useCardMoves(type: EntityType, records: readonly EntityRecord[] 
         });
       });
     },
-    [update, holds],
+    [update, holds, type],
   );
 
   const shown = useMemo(() => {

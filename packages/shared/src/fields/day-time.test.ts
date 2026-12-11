@@ -38,7 +38,7 @@ describe.each(["America/Los_Angeles", "Pacific/Auckland"])("a day-only date read
   });
 
   test("is due from that day's midnight where it is read, and not a minute before", () => {
-    const reminder = { id: "r", title: "Send thank-you notes", ...saved, repeat: "never" as const, days: [], anchor: null };
+    const reminder = { type: "notes" as const, id: "r", title: "Send thank-you notes", ...saved, repeat: "never" as const, days: [], anchor: null };
     const derive = (at: string) =>
       deriveNotifications({ waiting: { subjects: [], messages: {}, next: null }, planned: [], reminders: [reminder] }, { now: new Date(at), zone, settings: { ...defaults, notifyDigest: false } });
     const midnight = Date.parse(zonedInstant("2026-12-08", "00:00", zone));

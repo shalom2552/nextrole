@@ -17,7 +17,7 @@ import { useToday } from "../hooks/use-today";
 import { SubViewHeader } from "../lists/SubViews";
 import { settingsSections } from "../settings/layout";
 import { settingsSectionPath } from "../settings/SettingsPage";
-import { useMarkDone } from "../notes/use-mark-done";
+import { useDueDones } from "../entities/parts";
 import { refocusIfLost, showErrorToast, showMessageToast, showUndoToast } from "../undo/undo";
 import { useNotificationState, useUnreadNotifications } from "./api";
 import { NotificationRow } from "./NotificationRow";
@@ -74,7 +74,7 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
   const filled = useDeferredValue(true, false);
   const today = useToday();
   const state = useNotificationState();
-  const markDone = useMarkDone();
+  const dueDones = useDueDones();
   const unreadQuery = useUnreadNotifications();
   const list = query.data;
   const shownQuery = tabs[tab].unreadOnly ? unreadQuery : query;
@@ -127,11 +127,14 @@ export function NotificationsPanel({ query, touch, close }: NotificationsPanelPr
 
   const done = (notification: Notification) => {
     if (notification.kind !== "reminderDue" || !notification.record) return;
-    focusNextOnLeave(notification, "done");
     const { title, ...reminder } = notification.facts;
-    markDone({ id: notification.record.id, title, reminder: { ...reminder, at: notification.cause } }).catch((error: unknown) => {
+    const { type, id } = notification.record;
+    const dueDone = dueDones.get(type);
+    if (!dueDone) return;
+    focusNextOnLeave(notification, "done");
+    dueDone.run({ id, title, reminder: { ...reminder, at: notification.cause } }).catch((error: unknown) => {
       cancelLeave();
-      showErrorToast(error, copy.records.notes.markDone.error);
+      showErrorToast(error, dueDone.error);
     });
   };
 

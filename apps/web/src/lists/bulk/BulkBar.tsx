@@ -69,15 +69,15 @@ interface BulkBarProps {
   type: ResolvedEntityType;
   records: readonly EntityRecord[];
   total: number;
-  selection: Pick<Selection, "all" | "setAll" | "clear">;
+  selection: Pick<Selection, "all" | "active" | "setAll" | "clear">;
   actions: readonly BulkAction[];
 }
 
 export function BulkBar({ type, records, total, selection, actions: every }: BulkBarProps) {
-  const exit = useExit(records.length > 0 ? records : null);
+  const exit = useExit(records.length > 0 || selection.active ? records : null);
   const shown = exit.shown;
   const held = exit.value ?? records;
-  const actions = every.filter((action) => action.offered?.(held) ?? true);
+  const actions = held.length === 0 ? [] : every.filter((action) => action.offered?.(held) ?? true);
   const count = held.length;
   const amount = count === bulkLimit && total > count ? copy.lists.bulk.of(count, total) : String(count);
   const selected = copy.lists.bulk.selected(amount);

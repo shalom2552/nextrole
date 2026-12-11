@@ -1,6 +1,7 @@
 import { copy, count as countOf } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
+import { holdToPick } from "../lists/bulk/row-selection";
 import { testId } from "../option-lists/fake-api";
 import {
   acme,
@@ -196,6 +197,34 @@ test("when the type's custom fields fail to load, its pages say so instead of sh
 });
 
 describe("bulk actions", () => {
+  test("on a phone no Organization rests with a box; a hold on one picks it and opens the bar, and Display offers Select Organizations", async () => {
+    const width = window.innerWidth;
+    onTestFinished(() => {
+      window.innerWidth = width;
+    });
+    window.innerWidth = 400;
+    await openList();
+    const acmeLink = await screen.findByRole("link", { name: "Acme" });
+    expect(screen.queryByRole("checkbox", { name: copy.common.components.selectRow("Acme") })).toBeNull();
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.pointerDown(acmeLink, { pointerType: "touch", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+      act(() => vi.advanceTimersByTime(holdToPick));
+      fireEvent.pointerUp(acmeLink, { pointerType: "touch", isPrimary: true, button: 0 });
+      fireEvent.click(acmeLink);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await screen.findByRole("toolbar", { name: copy.lists.bulk.selected("1") })).toBeDefined();
+    expect(window.location.pathname).toBe("/organizations");
+    fireEvent.click(screen.getByRole("button", { name: copy.lists.bulk.clearSelection }));
+    await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
+    expect(await screen.findByRole("button", { name: copy.lists.bulk.select(organizationsTitle) })).toBeDefined();
+  });
+
   async function pick(...names: string[]) {
     await openList();
     for (const name of names) fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectRow(name) }));

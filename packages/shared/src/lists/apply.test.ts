@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { applicationType } from "../entities/applications.js";
 import { contactType } from "../entities/contacts.js";
 import { organizationType } from "../entities/organizations.js";
+import { taskType } from "../entities/tasks.js";
 import { defineEntityType } from "../entity-types.js";
 import { type CustomFieldDefinition, resolveEntityType } from "../fields/custom-fields.js";
 import type { EntityRecord } from "../fields/entity-values.js";
@@ -352,4 +353,21 @@ test("an Applications view stored with Waiting on Me or Waiting on Them in Needs
     columns: ["organization", "stage", "waiting"],
     hiddenColumns: ["quiet"],
   });
+});
+
+test("a sort by a Task's Due is the To Do order: open by day, no day next, done last, oldest made first on a tie, whatever the direction", () => {
+  const tasks = listFieldsOf(resolveEntityType(taskType, []));
+  const at = (day: string) => ({ at: `${day}T00:00:00.000Z`, timed: false, repeat: "never", days: [], anchor: null });
+  const task = (title: string, values: Record<string, unknown>, createdAt = "2024-01-01T00:00:00.000Z"): EntityRecord => ({ ...record(title), createdAt, values: { title, state: "open", ...values } });
+  const records = [
+    task("Done early", { day: at("2024-01-02"), state: "done" }),
+    task("Later", { day: at("2024-02-09") }),
+    task("No day", {}),
+    task("Early", { day: at("2024-01-20") }),
+    task("Same day, made second", { day: at("2024-01-20") }, "2024-01-03T00:00:00.000Z"),
+  ];
+  const order = (direction: SortDirection) =>
+    applyListState(records, { ...defaultListState(resolveEntityType(taskType, [])), sort: { field: "day", direction } }, tasks, context, today).records.map((found) => found.values.title);
+  expect(order("asc")).toEqual(["Early", "Same day, made second", "Later", "No day", "Done early"]);
+  expect(order("desc")).toEqual(["Later", "Early", "Same day, made second", "No day", "Done early"]);
 });

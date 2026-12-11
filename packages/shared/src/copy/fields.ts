@@ -33,6 +33,7 @@ export const fields = {
     salary: "Salary",
     followUp: "Date and Note",
     reminder: "Date, Time, and Repeat",
+    reminderOnce: "Date and Time",
     richText: "Rich Text",
   },
   settings,
@@ -108,6 +109,7 @@ export const fields = {
   reminder: {
     shape: (label: string) => `${label} must be a date, with an optional time and repeat.`,
     needsDate: (label: string) => `${label} needs a date for its repeat.`,
+    noRepeat: (label: string) => `${label} can’t repeat.`,
     repeatLabel: (label: string) => `${label} Repeat`,
     daysLabel: (label: string) => `${label} Days`,
     anchorLabel: (label: string) => `${label} Day of the Month`,

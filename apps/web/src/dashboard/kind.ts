@@ -95,6 +95,7 @@ export interface WidgetKind<Values extends WidgetOptionValues = WidgetOptionValu
   words: WidgetWords;
   width: Width;
   several: boolean;
+  rank: number;
   options: { readonly [Key in keyof Values]: WidgetOption<Values[Key]> };
   useTint?(options: Values): string | undefined;
   useIcon?(options: Values): LucideIcon | undefined;

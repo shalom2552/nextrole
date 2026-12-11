@@ -31,6 +31,8 @@ function stopBefore(node: HTMLElement | null): HTMLElement | null {
 
 const chipLook = "flex h-control-sm max-w-full shrink-0 items-center rounded-chip bg-option-tint text-foreground max-md:max-w-[calc(100%-var(--spacing-scroll-fade))]";
 
+const chipRemove = "rounded-s-none! rounded-e-chip! text-faint pointer-coarse:w-button-hit";
+
 export function FilterChips({ archived = 0, ...controls }: ListControls & { archived?: number }) {
   const { fields, state, onChange, context } = controls;
   const [editing, setEditing] = useState<{ field: string; at: number } | null>(null);
@@ -120,14 +122,7 @@ export function FilterChips({ archived = 0, ...controls }: ListControls & { arch
                 />
               )}
             </PickerSurface>
-            <IconButton
-              label={copy.lists.filter.removeChip(chip.field.label)}
-              tooltip={copy.lists.filter.remove}
-              icon={XIcon}
-              tone="default"
-              className="rounded-s-none! rounded-e-chip! text-faint"
-              onClick={() => remove(chip, at)}
-            />
+            <IconButton label={copy.lists.filter.removeChip(chip.field.label)} tooltip={copy.lists.filter.remove} icon={XIcon} tone="default" className={chipRemove} onClick={() => remove(chip, at)} />
           </li>
         );
       })}
@@ -139,7 +134,7 @@ export function FilterChips({ archived = 0, ...controls }: ListControls & { arch
               {copy.lists.display.showingArchived(archived)}
             </span>
           </span>
-          <IconButton label={copy.lists.display.hideArchived} icon={XIcon} tone="default" className="rounded-s-none! rounded-e-chip! text-faint" onClick={hideArchived} />
+          <IconButton label={copy.lists.display.hideArchived} icon={XIcon} tone="default" className={chipRemove} onClick={hideArchived} />
         </li>
       )}
     </ul>

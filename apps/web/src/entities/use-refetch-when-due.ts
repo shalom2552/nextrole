@@ -25,11 +25,18 @@ export function useRefetchAt(next: number | null, refetch: () => unknown) {
   }, [next]);
 }
 
-type TimedReadOptions<Data> = Pick<UseQueryOptions<Data, Error, Data, QueryKey>, "enabled" | "placeholderData" | "select">;
+type TimedReadOptions<Data> = Pick<UseQueryOptions<Data, Error, Data, QueryKey>, "enabled" | "placeholderData" | "select"> & { kept?: (answer: Data, before: Data | undefined) => Data };
 
-export function useQueryRefetchedAtNext<Data extends { next: string | null }>(queryKey: QueryKey, path: string, options: TimedReadOptions<Data> = {}) {
+export function useQueryRefetchedAtNext<Data extends { next: string | null }>(queryKey: QueryKey, path: string, { kept, ...options }: TimedReadOptions<Data> = {}) {
   const queryClient = useQueryClient();
-  const query = useQuery({ ...options, queryKey, queryFn: () => apiRequest<Data>(path) });
+  const query = useQuery({
+    ...options,
+    queryKey,
+    queryFn: async () => {
+      const answer = await apiRequest<Data>(path);
+      return kept ? kept(answer, queryClient.getQueryData<Data>(queryKey)) : answer;
+    },
+  });
   const next = query.data?.next;
   useRefetchAt(typeof next === "string" ? Date.parse(next) : null, () => queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false }));
   return query;

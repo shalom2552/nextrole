@@ -13,14 +13,20 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - The Routine is the repeating Blocks; its change routes are Blocks' own, against decisions D32.
 - Rejected: Routine versions with a draft, Apply and history, because they need more tables and rewrite stored copies.
 
-## D96 A Task is its own record type with an optional day; a repeating Task moves to its next date on Done
+## D96 A Task is its own record type with an optional day and, on it, an optional time; a repeating Task moves to its next date on Done
 - Why: recurring Tasks reuse the Reminder repeat. (user)
-- Done moves a repeating Task to its next date, as it does a Reminder (decisions D88).
+- Done moves a repeating Task to its next date, as it does a Reminder (decisions D88). Repeat is #34; until then the Due field is `once`.
 - A past open Task stays on its day, shown first as Overdue; nothing rolls forward.
-- Tasks never enter the Notifications inbox: a Reminder rings, a Task does not.
+- Tasks open on All; To Do (Status is Open) is a starter view, installed once, that the user may change or delete. (user)
+- On the Calendar an open past Task counts once, on today, while the range holds today; otherwise on its own day, red. Ticked, it goes back to its day as done.
+- A day shows its Tasks as one count chip in the all-day strip, timed or not, never per Task nor in the hour grid (field setting `allDay`): Task chips made the day too tall. (user)
+- On phones each day has one count chip for every all-day item, opening the day sheet: name chips were too small to read or press. (user)
+- From 1440 wide a Tasks panel lists the week's Tasks by day, Overdue first, No Date last; narrower, day columns lose readable chips. It and the Block panel share one side, one at a time.
+- A Task with a time rings through the Reminder path (`rings: "timed"`) and counts in the digest as a Reminder; with no time it never rings.
+- A Task's Application and Contact are fixed fields, not starter fields: the Tasks section on those pages reads them, so the user cannot delete them away. (user)
 - Rejected: a per-date tick table, because Done already moves a repeating Task.
 - Rejected: Tasks for a week or inside a Block, because the Calendar's all-day strip covers them.
-- Rejected: a relation field taking any type and #28's link table, because mentions and single-type starter fields cover links; decisions D12 stands.
+- Rejected: a relation field taking any type and #28's link table, because mentions and the fixed Application and Contact fields cover links; decisions D12 stands.
 
 ## D97 A Goal is a weekly number per countable activity, stored in Settings and counted on read
 - Why: each Goal can be switched off and its number changed. (user)
@@ -36,7 +42,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Rejected: the design's Planner, because it brought a page, a hidden type and a Notification for what Widgets already show.
 
 ## D100 The dated read (`GET /api/dated`) answers every dated value in the range, past Interactions and done one-time Reminders included; only archived records are left out
-- Rejected: leaving out past or done items, because the Calendar also shows what happened; a done mark on dated items comes with Tasks (#33).
+- Rejected: leaving out past or done items, because the Calendar also shows what happened; done items carry a done mark instead (`DatedItem.done`).
 
 ## D101 The Week grid is always 24 hours; Day Starts and Day Ends set the fit, the opening scroll and the dimmed hours outside them
 - Why: data never disappears; a Block outside the hours stays reachable by scrolling.

@@ -5,6 +5,8 @@ import { organizationType } from "../entities/organizations.js";
 import { type CustomFieldDefinition, type CustomFieldSettings, resolveEntityType } from "../fields/custom-fields.js";
 import { type WaitingState, waitingStates } from "../fixed-lists.js";
 import { applicationType } from "../entities/applications.js";
+import { interactionType } from "../entities/interactions.js";
+import { taskType } from "../entities/tasks.js";
 import { applyListState, resolveListState } from "./apply.js";
 import { boardFields, boardGroup, canBeBoard, listFieldsOf, openingSort, relevanceKey } from "./fields.js";
 import { defaultListState } from "./state.js";
@@ -107,15 +109,24 @@ test("a board can group by single selects and checkboxes only", () => {
   expect(boardFields(fields).map((field) => field.key)).toEqual(["kind", "location", "pick", "remote"]);
 });
 
+test("a fixed list is a board field only where its type names it as the board, and a drop writes the column's value", () => {
+  const tasks = boardFields(listFieldsOf(resolveEntityType(taskType, [])));
+  expect(tasks.map((field) => field.key)).toEqual(["state"]);
+  expect(tasks[0]?.grouping?.dropValue?.("done")).toBe("done");
+  expect(boardFields(listFieldsOf(resolveEntityType(interactionType, []))).map((field) => field.key)).toEqual(["medium"]);
+  expect(boardFields(listFieldsOf(tracked)).some((field) => field.key === "waiting")).toBe(false);
+});
+
 test("a list can be a board only with a field to make its columns", () => {
   const contacts = listFieldsOf(resolveEntityType(contactType, []));
   expect(canBeBoard(contacts)).toBe(true);
   expect(canBeBoard(contacts.filter((field) => !field.grouping))).toBe(false);
 });
 
-test("Applications open their board on Stage; other types mark no board default", () => {
+test("Applications open their board on Stage and Tasks on Status; other types mark no board default", () => {
   const marked = (fields: ReturnType<typeof listFieldsOf>) => fields.filter((field) => field.boardDefault).map((field) => field.key);
   expect(marked(listFieldsOf(resolveEntityType(applicationType, [])))).toEqual(["stage"]);
+  expect(marked(listFieldsOf(resolveEntityType(taskType, [])))).toEqual(["state"]);
   expect(marked(listFieldsOf(resolveEntityType(organizationType, [])))).toEqual([]);
 });
 

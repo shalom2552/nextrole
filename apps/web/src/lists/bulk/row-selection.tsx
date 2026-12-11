@@ -1,21 +1,27 @@
 import { bulkLimit, copy } from "@nextrole/shared";
-import { type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type HTMLAttributes, type MouseEvent, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useBelow } from "../../hooks/use-below";
+import { dragStart } from "../../components/drag-start";
+import { useBelow, useMatches } from "../../hooks/use-below";
 
 export interface Selection {
   ids: readonly string[];
   has: (id: string) => boolean;
   toggle: (id: string) => void;
   all: boolean | "some";
+  active: boolean;
+  touch: boolean;
+  start: () => void;
   setAll: (on: boolean) => void;
   clear: () => void;
 }
 
+type PressHandlers = Pick<HTMLAttributes<HTMLElement>, "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onContextMenu" | "onClickCapture">;
+
 export interface RowPicking<Row> {
   toggle: (id: string) => void;
   name: (row: Row) => string;
-  tap: (id: string) => ((event: MouseEvent<HTMLElement>) => void) | undefined;
+  press: (id: string) => PressHandlers;
 }
 
 export interface RowSelection<Row> extends Selection {
@@ -25,12 +31,22 @@ export interface RowSelection<Row> extends Selection {
 const none: ReadonlySet<string> = new Set();
 const noRows: readonly string[] = [];
 
+export const holdToPick = 500;
+
+function useTouchRows(): boolean {
+  const phone = useBelow("md");
+  const hover = useMatches("(any-hover: hover)");
+  return phone || !hover;
+}
+
 export function useRowSelection<Row>(shown: readonly string[] | undefined, view: string | null, name: (row: Row) => string): RowSelection<Row> {
   const [picked, setPicked] = useState(none);
+  const [started, setStarted] = useState(false);
   const [pickedIn, setPickedIn] = useState(view);
   if (pickedIn !== view) {
     setPickedIn(view);
     setPicked(none);
+    setStarted(false);
   }
   const order = shown ?? noRows;
   const ids = useMemo(() => order.filter((id) => picked.has(id)), [order, picked]);
@@ -46,34 +62,73 @@ export function useRowSelection<Row>(shown: readonly string[] | undefined, view:
     });
   }, []);
   const setAll = useCallback((on: boolean) => setPicked(on ? new Set(order.slice(0, bulkLimit)) : none), [order]);
-  const clear = useCallback(() => setPicked(none), []);
+  const clear = useCallback(() => {
+    setPicked(none);
+    setStarted(false);
+  }, []);
+  const start = useCallback(() => setStarted(true), []);
   const has = useMemo(() => {
     const shownPicked = new Set(ids);
     return (id: string) => shownPicked.has(id);
   }, [ids]);
   const all = ids.length === 0 ? false : ids.length >= Math.min(order.length, bulkLimit) || "some";
+  const active = started || ids.length > 0;
 
-  const phone = useBelow("md");
-  const latestAll = useRef(all);
+  const touch = useTouchRows();
+  const latestActive = useRef(active);
   useLayoutEffect(() => {
-    latestAll.current = all;
+    latestActive.current = active;
   });
-  const picking = useMemo<RowPicking<Row>>(
-    () => ({
+  const held = useRef<{ id: string; x: number; y: number; timer: number } | null>(null);
+  const swallow = useRef(false);
+  const picking = useMemo<RowPicking<Row>>(() => {
+    const stop = () => {
+      if (held.current) window.clearTimeout(held.current.timer);
+      held.current = null;
+    };
+    const pick = () => {
+      const id = held.current?.id;
+      stop();
+      if (id === undefined) return;
+      swallow.current = true;
+      toggle(id);
+    };
+    return {
       toggle,
       name,
-      tap: (id) =>
-        phone
-          ? (event) => {
-              if (latestAll.current === false || (event.target as Element).closest("button")) return;
-              event.preventDefault();
-              toggle(id);
-            }
-          : undefined,
-    }),
-    [name, phone, toggle],
-  );
-  return useMemo(() => ({ ids, has, toggle, all, setAll, clear, picking }), [ids, has, toggle, all, setAll, clear, picking]);
+      press: (id) => ({
+        onPointerDown: (event: PointerEvent<HTMLElement>) => {
+          stop();
+          swallow.current = false;
+          if (event.pointerType !== "touch" || !event.isPrimary || (event.target as Element).closest("button")) return;
+          held.current = { id, x: event.clientX, y: event.clientY, timer: window.setTimeout(pick, holdToPick) };
+        },
+        onPointerMove: (event: PointerEvent<HTMLElement>) => {
+          const at = held.current;
+          if (at && Math.hypot(event.clientX - at.x, event.clientY - at.y) > dragStart.tolerance) stop();
+        },
+        onPointerUp: stop,
+        onPointerCancel: stop,
+        onContextMenu: (event: MouseEvent<HTMLElement>) => {
+          if (!held.current && !swallow.current) return;
+          event.preventDefault();
+          pick();
+        },
+        onClickCapture: (event: MouseEvent<HTMLElement>) => {
+          if (swallow.current) {
+            swallow.current = false;
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
+          if (!touch || !latestActive.current || (event.target as Element).closest("button")) return;
+          event.preventDefault();
+          toggle(id);
+        },
+      }),
+    };
+  }, [name, touch, toggle]);
+  return useMemo(() => ({ ids, has, toggle, all, active, touch, start, setAll, clear, picking }), [ids, has, toggle, all, active, touch, start, setAll, clear, picking]);
 }
 
 type SelectBoxKind = "all" | "row" | "bar";

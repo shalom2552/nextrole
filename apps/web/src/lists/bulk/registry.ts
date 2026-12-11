@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import { archiveAction, restoreAction } from "./ArchiveAction";
 import { deleteAction } from "./DeleteAction";
+import { markDoneAction, markOpenAction } from "../../tasks/TickAction";
 import { moveToStage, setField } from "./SetOptionAction";
 
 export interface BulkLaunch {
@@ -35,6 +36,7 @@ const bulkActions: EntityParts<readonly BulkAction[]> = {
   interactions: [],
   notes: [],
   blocks: [],
+  tasks: [markDoneAction, markOpenAction],
 };
 
 const commonBulkActions: readonly BulkAction[] = [setField, archiveAction, restoreAction, deleteAction];

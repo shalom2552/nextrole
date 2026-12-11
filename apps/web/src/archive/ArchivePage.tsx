@@ -1,6 +1,6 @@
 import { copy, type EntityRecord, type EntityType, type RecordIdentity, readDate, shownTypes } from "@nextrole/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ArchiveIcon, ArchiveRestoreIcon } from "lucide-react";
+import { ArchiveIcon, ArchiveRestoreIcon, SquareCheckIcon } from "lucide-react";
 import { type ComponentProps, memo, type ReactNode, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -47,14 +47,13 @@ export function ArchivePage({ type }: { type: EntityType }) {
   );
   return (
     <Page title={words.title} layout="collection">
-      <div className="flex flex-1 flex-col">
-        <ArchivedTab type={type} tabs={tabs} />
-      </div>
+      <ArchivedTab type={type} tabs={tabs} />
     </Page>
   );
 }
 
 interface TabStripProps {
+  type: EntityType;
   segmented: ReactNode;
   phone: boolean;
   selection: RowSelection<EntityRecord>;
@@ -62,16 +61,21 @@ interface TabStripProps {
   empty: boolean;
 }
 
-function TabStrip({ segmented, phone, selection, disabled, empty }: TabStripProps) {
+function TabStrip({ type, segmented, phone, selection, disabled, empty }: TabStripProps) {
   return (
     <div className={cn("flex flex-col gap-list-toolbar-rows px-edge py-list-toolbar-y", phone && "sticky top-bar-clear z-10 bg-background")}>
-      <ActionRow data-fill-row="">
-        {!phone && (
+      <ActionRow data-fill-row="" data-select-scope="">
+        {!selection.touch && (
           <div className={cn("flex shrink-0 items-center ps-card", empty && "invisible")}>
             <SelectAllBox selection={selection} disabled={disabled || empty} />
           </div>
         )}
         {segmented}
+        {selection.touch && !empty && (
+          <div className="flex shrink-0">
+            <IconButton label={copy.lists.bulk.select(type.labels.title.many)} icon={SquareCheckIcon} variant="outline" size="icon" disabled={disabled} onClick={selection.start} />
+          </div>
+        )}
       </ActionRow>
     </div>
   );
@@ -161,6 +165,7 @@ function ArchivedRows({ type, archived: { data, records, selection }, restore }:
           onRestore={restore.run}
           picking={selection.picking}
           selected={selection.has(record.id)}
+          boxed={!selection.touch || selection.active}
         />
       )}
     />
@@ -182,19 +187,19 @@ function ArchivedTab({ type, tabs }: { type: EntityType; tabs: readonly PageNavI
     return selection.ids.flatMap((id) => byId.get(id) ?? []);
   }, [records, selection.ids]);
   return (
-    <>
+    <div data-quiet-boxes="" data-picking={selection.active || undefined} className="flex flex-1 flex-col">
       <TabPages
         label={words.sectionsLabel}
         items={tabs}
         beside="bottom-0 flex flex-col"
         ready={records !== undefined && data.identify !== undefined}
         className="flex flex-1 flex-col"
-        strip={(segmented, phone) => <TabStrip segmented={segmented} phone={phone} selection={selection} disabled={!data.identify} empty={!records?.length} />}
+        strip={(segmented, phone) => <TabStrip type={type} segmented={segmented} phone={phone} selection={selection} disabled={!data.identify} empty={!records?.length} />}
       >
         <ArchivedRows type={type} archived={archived} restore={restore} />
       </TabPages>
       <BulkBar type={data.type} records={picked} total={records?.length ?? 0} selection={selection} actions={archiveActions} />
-    </>
+    </div>
   );
 }
 
@@ -257,9 +262,10 @@ interface ArchivedRowProps {
   onRestore: (target: ArchiveTarget) => void;
   picking: RowPicking<EntityRecord>;
   selected: boolean;
+  boxed: boolean;
 }
 
-const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, today, place, busy, onRestore, picking, selected }: ArchivedRowProps) {
+const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, today, place, busy, onRestore, picking, selected, boxed }: ArchivedRowProps) {
   const { title, subtitle, oneLine } = identify(type, record);
   return (
     <LinkedRecordRow
@@ -269,10 +275,10 @@ const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, t
       subtitle={subtitle ? <SubtitleCell subtitle={subtitle} values={record.values} today={today} /> : undefined}
       note={record.archivedAt ? copy.records.archived.on(readDate(record.archivedAt, today, { near: copy.common.near })) : undefined}
       actions={<RestoreButton label={words.restoreRow(oneLine)} phone={phone} busy={busy} onClick={() => onRestore({ id: record.id, name: oneLine })} />}
-      select={<RowBox picking={picking} row={record} id={record.id} checked={selected} />}
+      lead={boxed && <RowBox picking={picking} row={record} id={record.id} checked={selected} />}
       inCard
       ref={place.measure}
-      item={{ ...placed(record.id, place, selected), onClickCapture: picking.tap(record.id) }}
+      item={{ ...placed(record.id, place, selected), ...picking.press(record.id) }}
     />
   );
 }, samePlace);

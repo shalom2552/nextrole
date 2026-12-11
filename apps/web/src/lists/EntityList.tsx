@@ -2,6 +2,7 @@ import {
   applyListState,
   cardSetup,
   copy,
+  doneOf,
   groupHidesColumn,
   shownCardFields,
   visibleFields,
@@ -14,7 +15,7 @@ import {
   isArchived,
 } from "@nextrole/shared";
 import { EyeOffIcon } from "lucide-react";
-import { useCallback, useDeferredValue, useMemo, useRef } from "react";
+import { type ReactNode, useCallback, useDeferredValue, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { loadFailure } from "../api/query-client";
 import { DataTable } from "../components/DataTable";
@@ -42,6 +43,7 @@ import { boardColumns, showAllColumns, toggleHidden } from "./board-columns";
 import { editListAction } from "../option-lists/edit-list-action";
 import { EntityKanban } from "./EntityKanban";
 import { useCardMoves } from "./use-card-moves";
+import { AddedRows, useKeptPlaces } from "./kept-places";
 import { entityColumns, optionSourceOf, rowDays, tableGroups } from "./entity-columns";
 
 const noFields: readonly ListField[] = [];
@@ -52,7 +54,7 @@ const noContext: ListContext = { options: () => [], linked: () => [] };
 
 const rowId = (record: EntityRecord) => record.id;
 
-export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewKey?: string }) {
+export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: EntityType; viewKey?: string; rowLead?: ((record: EntityRecord) => ReactNode) | undefined; addRow?: ReactNode }) {
   const savedViews = useSavedViews(builtIn);
   const url = useListUrl(builtIn, savedViews.data, viewKey);
   const { data: loaded, ...query } = useListData(builtIn, url.read.live.showArchived);
@@ -73,6 +75,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
   const archivedShown = useMemo(() => result?.records.filter(isArchived).length ?? 0, [result]);
   const colorOf = useOptionColors();
   const groups = useMemo(() => result && tableGroups(result.groups, colorOf), [result, colorOf]);
+  const kept = useKeptPlaces(groups, rowId, `${list.current ?? ""}\n${JSON.stringify(deferredState)}`);
   const definitionOf = useListDefinitionOf();
   const listContext = data?.context;
   const listOptions = listContext?.options;
@@ -109,12 +112,14 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     () => (board && cards && boardTitle !== undefined ? { title: boardTitle, columns: board.columns, order: board.order, hidden: board.hidden, picked: board.picked, cards } : undefined),
     [board, cards, boardTitle],
   );
-  const groupsQuery = { ...query, data: waiting ? undefined : groups };
+  const groupsQuery = { ...query, data: waiting ? undefined : kept.groups };
   const columnsQuery = { ...query, data: waiting ? undefined : board?.columns };
   const viewTabs = useViewTabs(views, searchBox, loadFailure(kanban ? columnsQuery : groupsQuery) !== null);
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
+  const doneRule = builtIn.done;
+  const done = useMemo(() => doneOf(doneRule), [doneRule]);
   const phone = useBelow("md");
-  const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
+  const shown = useMemo(() => kept.groups && [...new Set(kept.groups.flatMap((group) => group.rows.map(rowId)))], [kept.groups]);
   const name = useMemo(() => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""), [type, identify]);
   const selection = useRowSelection(waiting ? undefined : shown, `${list.current ?? ""}|${state.viewType}`, name);
   const picked = useMemo(() => {
@@ -122,7 +127,9 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     return selection.ids.flatMap((id) => byId.get(id) ?? []);
   }, [data, selection.ids]);
   const shownCount = shown?.length ?? 0;
-  const bar = useMemo(() => data && <BulkBar type={data.type} records={picked} total={shownCount} selection={selection} actions={bulkActionsOf(data.type)} />, [data, picked, shownCount, selection]);
+  const actions = useMemo(() => (type ? bulkActionsOf(type) : []), [type]);
+  const selectable = actions.length > 0 ? selection : undefined;
+  const bar = useMemo(() => data && <BulkBar type={data.type} records={picked} total={shownCount} selection={selection} actions={actions} />, [data, picked, shownCount, selection, actions]);
 
   function sortBy(column: string) {
     change(({ sort: { field, direction } }) => ({ sort: { field: column, direction: field === column && direction === "asc" ? "desc" : "asc" } }));
@@ -168,6 +175,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
       archived={archivedShown}
       searching={list}
       create={result?.total === 0 && !hiding ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
+      onSelect={selectable?.touch ? selectable.start : undefined}
     />
   );
   const empty = <ListEmpty type={builtIn} hiding={hiding} onClear={clearFilters} />;
@@ -184,6 +192,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
     <OptionSources value={optionSource ?? null}>
       <div className="flex flex-col md:min-h-0 md:flex-1">
         <div className="border-b px-edge">{toolbar}</div>
+        {!kanban && <AddedRows onAdded={kept.onAdded}>{addRow}</AddedRows>}
         {kanban ? (
           <EntityKanban
             type={data?.type}
@@ -197,12 +206,14 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
             allHidden={allHidden}
             cards={shownCards}
             own={cards?.own ?? noKeys}
+            lead={rowLead}
+            done={done}
             list={boardDefinition}
             onToggleHidden={toggleColumn}
           />
         ) : (
           <DataTable
-            selection={type && selection}
+            selection={selectable}
             groups={groupsQuery}
             columns={columns}
             rowId={rowId}
@@ -214,6 +225,8 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
             days={days}
             empty={empty}
             bar={bar}
+            lead={rowLead}
+            done={done}
           />
         )}
       </div>

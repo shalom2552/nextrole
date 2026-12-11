@@ -1,4 +1,4 @@
-import { blockValues, copy, type DatedAnswer, datedQuery, type EntityRecord, remindersPath } from "@nextrole/shared";
+import { blockValues, copy, type DatedAnswer, datedQuery, type EntityRecord, remindersQuery } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { blocks, notes, notificationStates, settings } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -76,7 +76,7 @@ test("a Block never shows as a Reminder: the inbox, its unread count, the digest
   const seen = async () => ({
     inbox: await read("/api/notifications?timeZone=UTC"),
     unread: await read("/api/notifications?timeZone=UTC&unread=true"),
-    reminders: await read(remindersPath),
+    reminders: await read(remindersQuery("UTC")),
     waiting: await read("/api/waiting"),
   });
   const without = [await seen()];

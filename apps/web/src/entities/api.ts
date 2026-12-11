@@ -20,6 +20,7 @@ import { type QueryClient, useQueries, useQuery, useQueryClient } from "@tanstac
 import { useCallback } from "react";
 import { byTitle, dropRow, putRow } from "../api/cache";
 import { apiRequest } from "../api/client";
+import { putCopies } from "../api/record-copies";
 import { sectionRead, useReadSinceMount } from "../api/query-client";
 import { dropDraftCopies } from "../components/draft-copy";
 import { focusMainColumnIfLost } from "../components/page-scroller";
@@ -101,6 +102,7 @@ export function cacheRecord(queryClient: QueryClient, type: EntityType, record: 
     return { ...record, values, related: { ...cached.related, ...record.related } };
   };
   queryClient.setQueryData<EntityRecord>(recordKey(type, record.id), onto);
+  putCopies(queryClient, type, record, onto);
   const archived = isArchived(record);
   const row = cachedRow(queryClient, type, record.id);
   dropRow(queryClient, listKey(type, !archived), record.id);

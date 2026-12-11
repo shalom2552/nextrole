@@ -6,7 +6,7 @@ import {
   type NotificationList,
   type Option,
   type RecordHit,
-  remindersPath,
+  remindersQuery,
   type StageCounts,
   type WaitingRows,
 } from "@nextrole/shared";
@@ -194,7 +194,7 @@ test("Notifications leave out an archived planned Interaction and an archived No
   await answer("POST", `/api/entities/notes/${cv.id}/archive`);
 
   expect(await listed()).toEqual([]);
-  expect((await answer<{ total: number }>("GET", remindersPath)).total).toBe(0);
+  expect((await answer<{ total: number }>("GET", remindersQuery("UTC"))).total).toBe(0);
 });
 
 test("search finds archived records after every live one", async () => {
@@ -217,5 +217,5 @@ test("counts answer the archived records per type", async () => {
   await answer("POST", `/api/entities/applications/${accepted.id}/archive`);
   await answer("POST", "/api/entities/organizations/archive", { ids: [accepted.values.organization] });
 
-  expect(await answer<ArchiveCounts>("GET", archiveCountsPath)).toEqual({ organizations: 1, contacts: 0, applications: 1, interactions: 0, notes: 0, blocks: 0 });
+  expect(await answer<ArchiveCounts>("GET", archiveCountsPath)).toEqual({ organizations: 1, contacts: 0, applications: 1, interactions: 0, notes: 0, blocks: 0, tasks: 0 });
 });

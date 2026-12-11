@@ -6,7 +6,7 @@ Traps in the api, the database and shared code, and why code there that looks ne
 
 ## Database
 
-- Drizzle runs the baseline by its `when` alone: a regenerated baseline crashes `api` on an old database, silently. Reset the dev database.
+- Drizzle runs the baseline by its `when` alone: a regenerated baseline crashes `api` on an old database, silently. Reset the dev database. For `app`, `scripts/baseline-check.sh` stops plain `./start` first.
 - pg's `query_timeout` leaves the statement running with its locks: use Postgres's `statement_timeout`.
 - Postgres may evaluate AND and OR in any order, so a shape check beside an array operator is a CASE (`isArray`).
 - SQL on custom values reads each row's `jsonb_typeof`, not the field: an undo can leave either shape.

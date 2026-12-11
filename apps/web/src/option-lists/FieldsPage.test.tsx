@@ -51,7 +51,7 @@ test("Fields & Lists opens from the sidebar on the first record type, with Field
     within(types)
       .getAllByRole("link")
       .map((link) => link.textContent),
-  ).toEqual([copy.terms.application, copy.terms.organization, copy.terms.contact, copy.terms.interaction, copy.terms.note].map((noun) => noun.title.many));
+  ).toEqual([copy.terms.application, copy.terms.organization, copy.terms.contact, copy.terms.interaction, copy.terms.note, copy.terms.task].map((noun) => noun.title.many));
   expect(within(types).getByRole("link", { name: copy.terms.application.title.many }).getAttribute("aria-current")).toBe("page");
   expect(await screen.findByRole("button", { name: copy.terms.organization.title.one })).toBeDefined();
   expect(screen.getByText(copy.optionLists.fields.description)).toBeDefined();

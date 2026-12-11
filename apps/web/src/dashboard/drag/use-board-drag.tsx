@@ -88,6 +88,19 @@ const handle = "[data-slot=dashboard-widget] > [data-slot=card]";
 
 const headerActions = "[data-slot=widget-header-actions]";
 
+const stillParts = "[data-tick], [data-slot=add-task]";
+
+function touchedPart(cell: HTMLElement, x: number, y: number): boolean {
+  return [...cell.querySelectorAll(stillParts)].some((part) => {
+    const box = part.getBoundingClientRect();
+    const hit = getComputedStyle(part, "::after");
+    const width = Math.max(box.width, Number.parseFloat(hit.width) || 0);
+    const height = Math.max(box.height, Number.parseFloat(hit.height) || 0);
+    const [middleX, middleY] = [box.left + box.width / 2, box.top + box.height / 2];
+    return Math.abs(x - middleX) <= width / 2 && Math.abs(y - middleY) <= height / 2;
+  });
+}
+
 const words = copy.dashboard.edit.moving;
 
 export function useBoardDrag(drawn: BoardDrawn, place: Place | undefined): BoardDrag {
@@ -315,7 +328,7 @@ export function DragRoot({ drag, movable, children, ...props }: ComponentProps<"
   const lift = (event: PressEvent<HTMLDivElement>) => {
     const header = event.target instanceof Element && !event.target.closest(headerActions) ? event.target.closest(handle) : null;
     const cell = header?.closest<HTMLElement>("[data-widget-id]");
-    if (cell && event.currentTarget.contains(cell)) drag.start(event.nativeEvent, cell);
+    if (cell && event.currentTarget.contains(cell) && !touchedPart(cell, event.clientX, event.clientY)) drag.start(event.nativeEvent, cell);
   };
   return (
     <div ref={movable ? drag.hold : undefined} data-movable={movable ? "" : undefined} onPointerDown={movable ? lift : undefined} {...props}>

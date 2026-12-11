@@ -377,7 +377,11 @@ test("a fixed view waits for its saved row, then shows its board with no tabs an
   expect(screen.queryByRole("radiogroup", { name: copy.lists.viewType.label })).toBeNull();
 });
 
-test("on a fixed view, Reset hands focus to the search box", async () => {
+test("on a fixed view a change that could not be kept offers Reset, which hands focus to the search box", async () => {
+  const served = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+    init?.method === "PATCH" && url.startsWith("/api/views/") ? Response.json({ message: "Refused." }, { status: 409 }) : served(url, init),
+  );
   openAt(`/board?sort=${encodeURIComponent(JSON.stringify({ field: "role", direction: "asc" }))}`);
 
   const reset = await screen.findByRole("button", { name: copy.lists.views.resetChanges });

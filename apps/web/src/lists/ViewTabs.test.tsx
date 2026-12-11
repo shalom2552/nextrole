@@ -1,4 +1,4 @@
-import { copy, type SavedView } from "@nextrole/shared";
+import { applicationType, copy, defaultListState, type SavedView } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -47,7 +47,9 @@ function handle(overrides: Partial<ViewsHandle> = {}): ViewsHandle {
     current: null,
     dirty: false,
     fixed: false,
-    intoAll: false,
+    storable: false,
+    loose: false,
+    saving: defaultListState(applicationType),
     switchTo: vi.fn(),
     save: vi.fn(async () => undefined),
     saveAsNew: vi.fn(async () => made),
@@ -58,16 +60,23 @@ function handle(overrides: Partial<ViewsHandle> = {}): ViewsHandle {
   };
 }
 
-function Stateful({ initial, current: start = null, dirty = false }: { initial: readonly SavedView[]; current?: string | null; dirty?: boolean }) {
+const WithToasts = ({ children }: { children: ReactNode }) => (
+  <WithQueries>
+    <UndoProvider>{children}</UndoProvider>
+  </WithQueries>
+);
+
+function Stateful({ initial, current: start = null, loose = false }: { initial: readonly SavedView[]; current?: string | null; loose?: boolean }) {
   const [views, setViews] = useState(initial);
   const [current, setCurrent] = useState<string | null>(start);
-  const [changed, setChanged] = useState(dirty);
+  const [changed, setChanged] = useState(loose);
   return (
     <ViewTabs
       views={handle({
         views: loaded(views),
         current,
         dirty: changed,
+        loose: changed,
         switchTo: setCurrent,
         saveAsNew: async () => {
           setViews((now) => [...now, made]);
@@ -182,37 +191,66 @@ const description = (element: HTMLElement) =>
     .map((id) => document.getElementById(id)?.textContent)
     .join(" ");
 
-test("Save shows only while the list differs from its view: Save as view on All, Save on a view, each with Reset", () => {
-  const { rerender } = render(<ViewTabs views={handle()} />, { wrapper: WithQueries });
-  expect(screen.queryByRole("button", { name: new RegExp(copy.common.save, "i") })).toBeNull();
-  expect(screen.queryByRole("button", { name: new RegExp(copy.lists.views.reset, "i") })).toBeNull();
+const unsavedButtons = () =>
+  screen.queryAllByRole("button").filter((button) => button.textContent === copy.lists.views.save || button.textContent === copy.lists.views.reset || button.textContent === copy.lists.views.saveAs);
+
+test("a change to a saved view is kept at once, with no Save, Reset or unsaved mark", async () => {
+  const given = handle({ dirty: true, storable: true, current: "v2" });
+  const { container } = render(<ViewTabs views={given} />, { wrapper: WithQueries });
+  await waitFor(() => expect(given.save).toHaveBeenCalledOnce());
+  expect(unsavedButtons()).toEqual([]);
+  expect(container.querySelector("[data-slot=unsaved-cue]")).toBeNull();
+  expect(description(tab("Berlin"))).toBe(copy.lists.views.opensOptions);
+});
+
+test("each new change is kept after the one before has saved, and the same change is not sent twice until the view has settled", async () => {
+  let finish = () => {};
+  const save = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+  const sort = (direction: "asc" | "desc") => ({ ...defaultListState(applicationType), sort: { field: "role", direction } });
+  const given = handle({ dirty: true, storable: true, current: "v2", save, saving: sort("asc") });
+  const { rerender } = render(<ViewTabs views={given} />, { wrapper: WithQueries });
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+
+  rerender(<ViewTabs views={{ ...given, saving: sort("desc") }} />);
+  await act(async () => {});
+  expect(save).toHaveBeenCalledOnce();
+  await act(async () => finish());
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  await act(async () => finish());
+  rerender(<ViewTabs views={{ ...given, saving: sort("desc") }} />);
+  await act(async () => {});
+  expect(save).toHaveBeenCalledTimes(2);
+
+  rerender(<ViewTabs views={{ ...given, dirty: false, storable: false }} />);
+  rerender(<ViewTabs views={{ ...given, saving: sort("desc") }} />);
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
+});
+
+test("on All, a setting All keeps is kept into All at once; a filter, which All never keeps, offers Reset and Save as View, never Save", async () => {
+  const given = handle({ dirty: true, storable: true });
+  const { rerender } = render(<ViewTabs views={given} />, { wrapper: WithQueries });
+  await waitFor(() => expect(given.save).toHaveBeenCalledOnce());
+  expect(unsavedButtons()).toEqual([]);
   expect(tab(all).hasAttribute("aria-describedby")).toBe(false);
 
-  rerender(<ViewTabs views={handle({ dirty: true })} />);
-  expect(screen.getByRole("button", { name: copy.lists.views.saveAs })).toBeDefined();
-  expect(screen.getByRole("button", { name: copy.lists.views.resetChanges }).textContent).toBe(copy.lists.views.reset);
+  rerender(<ViewTabs views={handle({ dirty: true, loose: true })} />);
+  expect(unsavedButtons().map((button) => button.textContent)).toEqual([copy.lists.views.reset, copy.lists.views.saveAs]);
+  expect(screen.getByRole("button", { name: copy.lists.views.resetChanges })).toBeDefined();
   expect(description(tab(all))).toBe(copy.lists.views.unsaved);
-
-  rerender(<ViewTabs views={handle({ dirty: true, current: "v2" })} />);
-  expect(screen.getByRole("button", { name: copy.lists.views.saveChanges }).textContent).toBe(copy.lists.views.save);
-  expect(screen.queryByRole("button", { name: copy.lists.views.saveAs })).toBeNull();
 });
 
-test("the current saved view's tab says it is unsaved with a mark of its own, and that pressing it opens view options", () => {
-  const { container, rerender } = render(<ViewTabs views={handle({ current: "v2" })} />, { wrapper: WithQueries });
-  expect(description(tab("Berlin"))).toBe(copy.lists.views.opensOptions);
-  expect(container.querySelector("[data-slot=unsaved-cue]")).toBeNull();
+const failingOnce = (then: () => Promise<void> = async () => undefined) => vi.fn<() => Promise<void>>().mockRejectedValueOnce(new Error("offline")).mockImplementation(then);
 
-  rerender(<ViewTabs views={handle({ current: "v2", dirty: true })} />);
+test("a change that could not be kept marks the tab unsaved and offers Save to try again, with Reset; the view's menu has neither", async () => {
+  window.innerWidth = 400;
+  const given = handle({ dirty: true, storable: true, current: "v2", save: failingOnce() });
+  render(<ViewTabs views={given} />, { wrapper: WithToasts });
+  const save = await screen.findByRole("button", { name: copy.lists.views.saveChanges });
+  expect(save.textContent).toBe(copy.lists.views.save);
+  expect(screen.getByRole("button", { name: copy.lists.views.resetChanges })).toBeDefined();
   expect(description(tab("Berlin"))).toBe(`${copy.lists.views.unsaved} ${copy.lists.views.opensOptions}`);
   expect(tab("Berlin").querySelector("[data-slot=unsaved-cue]")).not.toBeNull();
-});
-
-test("on a phone Reset sits beside Save on a saved view too, and the view's menu has neither", async () => {
-  window.innerWidth = 400;
-  render(<ViewTabs views={handle({ dirty: true, current: "v2" })} />, { wrapper: WithQueries });
-  expect(screen.getByRole("button", { name: copy.lists.views.saveChanges })).toBeDefined();
-  expect(screen.getByRole("button", { name: copy.lists.views.resetChanges })).toBeDefined();
+  expect(given.save).toHaveBeenCalledOnce();
 
   fireEvent.click(tab("Berlin"));
   const sheet = await screen.findByRole("dialog", { name: copy.lists.views.options });
@@ -234,11 +272,11 @@ test("+ waits for the views, as a new view needs a free name among them", () => 
   expect(screen.queryByRole("button", { name: copy.lists.views.new })).toBeNull();
 });
 
-test("while a save is out, Save says so and keeps focus; pressing it again sends nothing", async () => {
+test("while a retried save is out, Save says so and keeps focus; pressing it again sends nothing; once kept, focus goes to the view's tab", async () => {
   let finish = () => {};
-  const given = handle({ dirty: true, current: "v2", save: vi.fn(() => new Promise<void>((resolve) => (finish = resolve))) });
-  render(<ViewTabs views={given} />, { wrapper: WithQueries });
-  const save = screen.getByRole("button", { name: copy.lists.views.saveChanges }) as HTMLButtonElement;
+  const given = handle({ dirty: true, storable: true, current: "v2", save: failingOnce(() => new Promise<void>((resolve) => (finish = resolve))) });
+  const { rerender } = render(<ViewTabs views={given} />, { wrapper: WithToasts });
+  const save = (await screen.findByRole("button", { name: copy.lists.views.saveChanges })) as HTMLButtonElement;
   save.focus();
   fireEvent.click(save);
 
@@ -247,58 +285,26 @@ test("while a save is out, Save says so and keeps focus; pressing it again sends
   expect(document.activeElement).toBe(save);
   expect(save.querySelector(".animate-spin")).not.toBeNull();
   fireEvent.click(save);
-  expect(given.save).toHaveBeenCalledOnce();
+  expect(given.save).toHaveBeenCalledTimes(2);
 
   await act(async () => finish());
-  expect(save.hasAttribute("aria-disabled")).toBe(false);
-});
-
-test("on All, a change always offers Save as view, and Save into All only when All can take it", () => {
-  const { rerender } = render(<ViewTabs views={handle({ dirty: true })} />, { wrapper: WithQueries });
-  expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
-  expect(screen.getByRole("button", { name: copy.lists.views.saveAs })).toBeDefined();
-
-  rerender(<ViewTabs views={handle({ dirty: true, intoAll: true })} />);
-  const buttons = screen.getAllByRole("button").filter((button) => button.textContent === copy.lists.views.saveAs || button.textContent === copy.lists.views.save);
-  expect(buttons.map((button) => button.textContent)).toEqual([copy.lists.views.saveAs, copy.lists.views.save]);
-});
-
-test("Save on All saves into All, then focus goes to the All tab", async () => {
-  const given = handle({ dirty: true, intoAll: true });
-  render(<ViewTabs views={given} />, { wrapper: WithQueries });
-  const save = screen.getByRole("button", { name: copy.lists.views.saveChanges });
-  save.focus();
-  fireEvent.click(save);
-  expect(given.save).toHaveBeenCalledOnce();
-  expect(given.saveAsNew).not.toHaveBeenCalled();
-  await waitFor(() => expect(document.activeElement).toBe(tab(all)));
-});
-
-test("Save saves into the current view, then focus goes to its tab", async () => {
-  const given = handle({ dirty: true, current: "v2" });
-  const { rerender } = render(<ViewTabs views={given} />, { wrapper: WithQueries });
-  const save = screen.getByRole("button", { name: copy.lists.views.saveChanges });
-  save.focus();
-  fireEvent.click(save);
-  expect(given.save).toHaveBeenCalledOnce();
-  expect(given.saveAsNew).not.toHaveBeenCalled();
   await waitFor(() => expect(document.activeElement).toBe(tab("Berlin")));
-  rerender(<ViewTabs views={{ ...given, dirty: false }} />);
+  rerender(<ViewTabs views={{ ...given, dirty: false, storable: false }} />);
   expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
 });
 
 test("Reset drops the changes and puts focus on the current tab", () => {
-  const given = handle({ dirty: true, current: "v1" });
+  const given = handle({ dirty: true, loose: true });
   render(<ViewTabs views={given} />, { wrapper: WithQueries });
   const reset = screen.getByRole("button", { name: copy.lists.views.resetChanges });
   reset.focus();
   fireEvent.click(reset);
   expect(given.reset).toHaveBeenCalledOnce();
-  expect(document.activeElement).toBe(tab("Remote roles"));
+  expect(document.activeElement).toBe(tab(all));
 });
 
 test("Save as view on All makes a view and opens its name for editing, selected, without a dialog of its own", async () => {
-  render(<Stateful initial={[remote, berlin]} dirty />, { wrapper: WithQueries });
+  render(<Stateful initial={[remote, berlin]} loose />, { wrapper: WithQueries });
   fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveAs }));
 
   const menu = await screen.findByRole("dialog", { name: copy.lists.views.options });
@@ -310,10 +316,10 @@ test("Save as view on All makes a view and opens its name for editing, selected,
   expect([name.selectionStart, name.selectionEnd]).toEqual([0, madeName.length]);
 });
 
-test("Save as new view from a view's menu opens the new view's menu in its place", async () => {
-  render(<Stateful initial={[remote, berlin]} current="v1" dirty />, { wrapper: WithQueries });
+test("Duplicate View in a view's menu opens the new view's menu in its place", async () => {
+  render(<Stateful initial={[remote, berlin]} current="v1" />, { wrapper: WithQueries });
   fireEvent.click(tab("Remote roles"));
-  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("menuitem", { name: copy.lists.views.saveAsNew }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("menuitem", { name: copy.lists.views.duplicate }));
 
   await waitFor(() => expect(within(screen.getByRole("dialog", { name: copy.lists.views.options })).getByRole("textbox", { name: copy.lists.views.name })).toHaveProperty("value", madeName));
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
@@ -321,7 +327,7 @@ test("Save as new view from a view's menu opens the new view's menu in its place
 
 test("on a phone, Save as view opens the new view's menu as a sheet that leaves the keyboard down", async () => {
   window.innerWidth = 400;
-  render(<Stateful initial={[remote]} dirty />, { wrapper: WithQueries });
+  render(<Stateful initial={[remote]} loose />, { wrapper: WithQueries });
   fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveAs }));
 
   const sheet = await screen.findByRole("dialog", { name: copy.lists.views.options });
@@ -332,7 +338,7 @@ test("on a phone, Save as view opens the new view's menu as a sheet that leaves 
 
 test("on a phone, naming the new view and pressing Enter leaves focus on its tab, not on the page", async () => {
   window.innerWidth = 400;
-  render(<Stateful initial={[remote]} dirty />, { wrapper: WithQueries });
+  render(<Stateful initial={[remote]} loose />, { wrapper: WithQueries });
   fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveAs }));
   const name = within(await screen.findByRole("dialog", { name: copy.lists.views.options })).getByRole("textbox", { name: copy.lists.views.name });
   act(() => name.focus());
@@ -343,14 +349,8 @@ test("on a phone, naming the new view and pressing Enter leaves focus on its tab
   await waitFor(() => expect(document.activeElement).toBe(document.querySelector("[data-view-tab=v3]")));
 });
 
-const WithToasts = ({ children }: { children: ReactNode }) => (
-  <WithQueries>
-    <UndoProvider>{children}</UndoProvider>
-  </WithQueries>
-);
-
-test("a failed save says that the save failed, then why, and leaves Save to try again", async () => {
-  const given = handle({ dirty: true, saveAsNew: vi.fn(() => Promise.reject(new Error("offline"))) });
+test("a save that failed says that it failed, then why, and leaves a button to try again", async () => {
+  const given = handle({ dirty: true, loose: true, saveAsNew: vi.fn(() => Promise.reject(new Error("offline"))) });
   const { rerender } = render(<ViewTabs views={given} />, { wrapper: WithToasts });
   const save = screen.getByRole("button", { name: copy.lists.views.saveAs });
   fireEvent.click(save);
@@ -359,9 +359,9 @@ test("a failed save says that the save failed, then why, and leaves Save to try 
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(save.hasAttribute("aria-disabled")).toBe(false);
 
-  rerender(<ViewTabs views={handle({ dirty: true, current: "v2", save: vi.fn(() => Promise.reject(new ApiError("The server isn't answering.", 0))) })} />);
-  fireEvent.click(screen.getByRole("button", { name: copy.lists.views.saveChanges }));
+  rerender(<ViewTabs views={handle({ dirty: true, storable: true, current: "v2", save: vi.fn(() => Promise.reject(new ApiError("The server isn't answering.", 0))) })} />);
   expect(await screen.findByText(`${copy.lists.views.saveNamedError("Berlin")} The server isn't answering.`)).toBeTruthy();
+  expect(screen.getByRole("button", { name: copy.lists.views.saveChanges })).toBeDefined();
 });
 
 test("deleting the current view from its menu leaves focus on All", async () => {
@@ -381,7 +381,7 @@ test("with no saved views the row is All alone", () => {
 });
 
 test("while views load the row shows All and a placeholder, and offers no Save as view; no tab is current while the list waits for one", () => {
-  const { container } = render(<ViewTabs views={handle({ views: loaded(undefined), dirty: true, current: "v1" })} />, { wrapper: WithQueries });
+  const { container } = render(<ViewTabs views={handle({ views: loaded(undefined), dirty: true, loose: true, current: "v1" })} />, { wrapper: WithQueries });
   expect(screen.getAllByRole("tab")).toHaveLength(1);
   expect(tab(all).getAttribute("aria-selected")).toBe("false");
   expect(container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
@@ -460,21 +460,20 @@ test("a built-in view is not among the tabs", () => {
   expect(within(screen.getByRole("tablist")).getAllByRole("tab")).toEqual([tab(all), tab("Remote roles"), tab("Berlin")]);
 });
 
-test("a fixed view shows no tabs and no New view, and only Reset and Save while it differs from its view", async () => {
+test("a fixed view shows no tabs and no New view, keeps a change at once, and offers Reset and Save only after a keep failed", async () => {
   const given = handle({ views: loaded([pipeline]), current: "v4", fixed: true });
-  const { rerender } = render(<ViewTabs views={given} />, { wrapper: WithQueries });
+  const { rerender } = render(<ViewTabs views={given} />, { wrapper: WithToasts });
   expect(screen.queryByRole("tablist")).toBeNull();
   expect(screen.queryByRole("button", { name: copy.lists.views.new })).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 
-  const dirty = { ...given, dirty: true };
-  rerender(<ViewTabs views={dirty} />);
+  const save = failingOnce();
+  rerender(<ViewTabs views={{ ...given, dirty: true, storable: true, save }} />);
   expect(screen.queryByRole("tablist")).toBeNull();
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  fireEvent.click(await screen.findByRole("button", { name: copy.lists.views.saveChanges }));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
   fireEvent.click(screen.getByRole("button", { name: copy.lists.views.resetChanges }));
   expect(given.reset).toHaveBeenCalledOnce();
-  const save = screen.getByRole("button", { name: copy.lists.views.saveChanges });
-  expect(save.textContent).toBe(copy.lists.views.save);
-  fireEvent.click(save);
-  await waitFor(() => expect(given.save).toHaveBeenCalledOnce());
   expect(given.saveAsNew).not.toHaveBeenCalled();
 });

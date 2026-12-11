@@ -182,6 +182,22 @@ export const records = {
     more: (title: string) => `${common.moreActions} for ${title}`,
   },
 
+  tasks: {
+    title: "Title",
+    day: "Due",
+    state: "Status",
+    add: `Add ${terms.task.title.one}`,
+    markDone: (title: string) => `${terms.task.title.one} ${quote(title)} marked done`,
+    markOpen: (title: string) => `${terms.task.title.one} ${quote(title)} marked open`,
+    markedDone: (n: number) => `${count(n, terms.task.title)} marked done`,
+    markedOpen: (n: number) => `${count(n, terms.task.title)} marked open`,
+    reopen: "Mark as Open",
+    tick: {
+      doneError: `Couldn’t mark the ${terms.task.sentence.one} as done.`,
+      openError: `Couldn’t mark the ${terms.task.sentence.one} as open.`,
+    },
+  },
+
   blocks: {
     name: common.name,
     start: "Start",

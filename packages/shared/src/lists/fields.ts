@@ -18,6 +18,8 @@ export interface ListField {
   required: boolean;
   text: ((record: EntityRecord, context: ListContext) => string) | null;
   sortKey: ((record: EntityRecord, context: ListContext) => SortKey | null) | null;
+  tiesByCreated?: true;
+  sinks?: (record: EntityRecord) => boolean;
   filter: FilterType | null;
   filterValue: (record: EntityRecord, context: ListContext) => unknown;
   filterHint?: string;
@@ -26,6 +28,7 @@ export interface ListField {
   column: boolean;
   opensOn?: SortDirection;
   boardDefault?: true;
+  columnOff?: true;
   oneWay?: true;
 }
 
@@ -84,6 +87,7 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
     const kind = listKindOf(field);
     const { text, sortKey, filterValue, options } = kind;
     const sortable = sortKey !== null && (kind.sortable?.(field) ?? true);
+    const done = field.kind === "reminder" ? field.done : undefined;
     return {
       key: field.key,
       label: field.label,
@@ -92,6 +96,8 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
       required: isRequiredField(type, field),
       text: text && type.searchable.includes(field.key) ? (record, context) => text(record.values[field.key], field, record, context) : null,
       sortKey: sortable ? (record, context) => sortKey(record.values[field.key], field, record, context) : null,
+      ...(kind.tiesByCreated && { tiesByCreated: true }),
+      ...(done && { sinks: (record: EntityRecord) => done.is(record.values) }),
       filter: kind.filter,
       filterValue: filterValue ? (record, context) => filterValue(record.values[field.key], field, record, context) : (record) => record.values[field.key],
       ...(kind.filterHint !== undefined && { filterHint: kind.filterHint }),
@@ -108,7 +114,8 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
   return [...fields, updated, ...(tracked ? [relevance(waiting?.key, stage)] : [])].map((field) => ({
     ...field,
     ...(field.key === opens?.field && { opensOn: opens.direction }),
-    ...(field.key === board && { boardDefault: true as const }),
+    ...(field.key === board && { boardDefault: true as const, ...(field.grouping && !field.grouping.dropValue && { grouping: { ...field.grouping, dropValue: (key: string | null) => key } }) }),
+    ...(type.list?.columnsOff?.includes(field.key) && { columnOff: true as const }),
   }));
 }
 

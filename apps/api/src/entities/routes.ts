@@ -5,6 +5,8 @@ import {
   type EntityRecord,
   type EntityValues,
   entityTitle,
+  fixedListOf,
+  fixedValueOf,
   isEmptyValue,
   isRecord,
   isUuid,
@@ -100,6 +102,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
 
   async function valueName(db: JournalReader, field: ResolvedField, value: unknown): Promise<string | null | undefined> {
     if (isEmptyValue(value)) return null;
+    if (field.kind === "fixedOption") return fixedValueOf(fixedListOf(field.fixedList), value)?.label;
     if (field.kind !== "singleOption" || typeof value !== "string") return undefined;
     return (await optionNames(db, apiOptionListParts, field.list, [value])).get(value);
   }
@@ -111,9 +114,13 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     const [only] = written;
     if (written.length === 1 && only) {
       const name = await store.oneLine(tx, only);
+      const said = type.editLabel?.(values, name, only.values);
+      if (said) return said;
       if (!field) return changeLabel.edited(type.labels, name);
       return typeof to === "string" ? changeLabel.nowIs(fieldName(field), name, to) : changeLabel.changed(fieldName(field), name);
     }
+    const said = type.bulkLabel?.(values, written.length);
+    if (said) return said;
     return field && to !== undefined ? changeLabel.changedCount(fieldName(field), written.length, type.labels, to) : changeLabel.editedCount(written.length, type.labels);
   }
 

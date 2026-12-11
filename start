@@ -12,14 +12,20 @@ fi
 
 docker volume create nextrole_db_data >/dev/null
 docker volume create nextrole_tailscale_state >/dev/null
+[ "${1:-}" = dev ] || scripts/baseline-check.sh
 built=$(docker compose build 2>&1) || { printf '%s\n' "$built" >&2; exit 1; }
-docker compose run --rm web-build
 if [ "${1:-}" = dev ]; then
   running=$(docker compose --profile dev ps -q --status running web-dev)
-  docker compose --profile dev up -d
+  docker compose --profile dev up -d api api-dev web-dev
   if [ -n "$running" ]; then docker compose --profile dev restart web-dev; fi
   docker compose --profile dev restart api
+  if [ -z "$(docker compose ps -q --status running tailscale)" ]; then
+    echo
+    link "Dev server" "http://127.0.0.1:5173"
+    exit 0
+  fi
 else
+  docker compose run --rm web-build
   docker compose --profile dev stop web-dev api-dev api 2>/dev/null
   docker compose up -d
   docker compose restart app

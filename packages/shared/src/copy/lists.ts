@@ -1,4 +1,5 @@
 import { common } from "./common.js";
+import { records } from "./records.js";
 import { article, count, list, plural, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
@@ -46,7 +47,7 @@ export const lists = {
     groupedBy: (label: string) => `Group by ${label}`,
     sortChanged: (label: string, descending: boolean) => `sorted by ${label}${descending ? " descending" : ""}`,
     groupChanged: (label: string) => `grouped by ${label}`,
-    kanbanChanged: `kanban ${view.sentence.one}`,
+    kanbanChanged: `board ${view.sentence.one}`,
     noGrouping: "No Grouping",
     showArchived: "Show Archived",
     showArchivedChanged: "archived shown",
@@ -116,14 +117,16 @@ export const lists = {
   views: {
     all: "All",
     allOf: (types: string) => `All ${types}`,
+    todo: "To Do",
     tabs: view.title.many,
     new: `New ${view.title.one}`,
     options: `${view.title.one} Options`,
     opensOptions: `Opens ${view.sentence.one} options`,
     unsaved: "Unsaved changes",
+    filtersChanged: (name: string) => `${view.title.one} ${quote(name)} changed`,
     name: common.name,
     defaultName: (n: number) => `${view.title.one} ${n}`,
-    saveAsNew: `Save as New ${view.title.one}`,
+    duplicate: `Duplicate ${view.title.one}`,
     delete: `Delete ${view.title.one}`,
     saveAs: `Save as ${view.title.one}`,
     save: common.save,
@@ -144,7 +147,7 @@ export const lists = {
   viewType: {
     label: `${view.title.one} Type`,
     table: `Table ${view.title.one}`,
-    kanban: `Kanban ${view.title.one}`,
+    kanban: `Board ${view.title.one}`,
   },
 
   board: {
@@ -186,12 +189,15 @@ export const lists = {
     selected: (amount: number | string) => `${amount} selected`,
     of: (n: number, total: number) => `${n} of ${total}`,
     selectAll: "Select All",
+    select: (things: string) => `Select ${things}`,
     clearSelection: "Clear Selection",
     moveToStage: `Move to ${terms.stage.title.one}`,
     setField: `Set ${field.title.one}`,
     delete: common.delete,
     archive: common.archive,
     restore: common.restore,
+    markDone: "Mark as Done",
+    markOpen: records.tasks.reopen,
     archiveError: (n: number, thing: Noun) => `Couldn’t archive ${count(n, thing.sentence)}.`,
     restoreError: (n: number, thing: Noun) => `Couldn’t restore ${count(n, thing.sentence)}.`,
     deleteTitleOne: (name: string) => `Delete ${quote(name)}?`,

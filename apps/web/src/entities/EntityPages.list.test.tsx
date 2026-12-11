@@ -134,11 +134,13 @@ const typedTitles = entityTypes.filter((type) => !titleFieldOf(type)?.computed &
 describe.each(typedTitles.map((type) => [type.labels.title.many, type] as const))("%s list", (_plural, type: EntityType) => {
   const titleHeader = titleLabel(type);
   const opensOnTitle = type.list?.sort === undefined;
-  const records = titledRecords(type, [
+  const made = titledRecords(type, [
     [41, "Beta Labs", {}],
     [42, "Alpha Works", {}],
     [43, "Gamma Labs", {}],
   ]);
+  const madeAt = { [testId(41)]: "2026-11-11T09:02:00.000Z", [testId(42)]: "2026-11-11T09:01:00.000Z", [testId(43)]: "2026-11-11T09:03:00.000Z" };
+  const records = { ...made, [type.slug]: (made[type.slug] ?? []).map((record) => ({ ...record, createdAt: madeAt[record.id] ?? record.createdAt })) };
 
   beforeEach(() => {
     const lists = fakeOptionListsApi(optionLists, {

@@ -1,7 +1,7 @@
-import { type EntityRecord, entityTitle, type NoteChoices, noteType, type RemindersCut, remindersPath, type SourceNames } from "@nextrole/shared";
+import { type EntityRecord, entityTitle, type NoteChoices, noteType, type RemindersCut, remindersPath, remindersQuery, type SourceNames } from "@nextrole/shared";
 import { keepPreviousData, type UseQueryResult, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { apiRequest } from "../api/client";
+import { apiRequest, browserTimeZone } from "../api/client";
 import { entitiesKey } from "../api/keys";
 import { leavingWrite, settleRow, useLeftOut } from "../api/leaving-rows";
 import { recordQuery } from "../entities/api";
@@ -36,7 +36,7 @@ function withoutLeaving(data: RemindersCut, keys: ReadonlySet<string>): Reminder
 }
 
 export function useReminders() {
-  return useQuery({ queryKey: remindersKey, queryFn: () => apiRequest<RemindersCut>(remindersPath), select: useLeftOut(withoutLeaving) });
+  return useQuery({ queryKey: remindersKey, queryFn: () => apiRequest<RemindersCut>(remindersQuery(browserTimeZone())), select: useLeftOut(withoutLeaving) });
 }
 
 export function useLeavingReminder(): (id: string, leaves: boolean, write: () => Promise<unknown>) => Promise<void> {

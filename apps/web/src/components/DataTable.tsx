@@ -42,6 +42,7 @@ export interface DataTableColumn<Row> {
   minWidth: number;
   primary?: boolean;
   fact?: boolean;
+  stacked?: false;
   sortable?: boolean;
   numeric?: boolean;
   none?: string;
@@ -80,6 +81,8 @@ export interface DataTableProps<Row> {
   bar?: ReactNode;
   stacked?: boolean;
   windowed?: boolean;
+  lead?: ((row: Row) => ReactNode) | undefined;
+  done?: ((row: Row) => boolean) | undefined;
 }
 
 const oneLine = "h-line leading-(--spacing-line)";
@@ -216,6 +219,8 @@ export function DataTable<Row extends RowData>({
   bar,
   stacked: narrow = false,
   windowed = true,
+  lead,
+  done,
 }: DataTableProps<Row>) {
   const stacked = useBelow("md") || narrow;
   const primary = columns.find((column) => column.primary) ?? columns[0];
@@ -238,6 +243,8 @@ export function DataTable<Row extends RowData>({
         ref={frame}
         data-slot="table-frame"
         data-more={more || undefined}
+        data-quiet-boxes={selection !== undefined || undefined}
+        data-picking={selection?.active || undefined}
         onScrollCapture={scrolled}
         className="relative md:flex md:min-h-0 md:flex-1 md:flex-col *:data-[slot=table-container]:scroll-pt-table-head"
       >
@@ -246,14 +253,39 @@ export function DataTable<Row extends RowData>({
           title={errorTitle}
           loading={
             stacked || columns.length === 0 ? (
-              <StackedLoading boxed={selection !== undefined} />
+              <StackedLoading boxed={selection !== undefined && !selection.touch && lead === undefined} led={lead !== undefined} />
             ) : (
-              <TableRows groups={[]} primary={primary} columns={columns} rowId={rowId} rowLink={rowLink} groupedBy={null} sort={sort} onSort={onSort} selection={selection} measure={measure} loading />
+              <TableRows
+                groups={[]}
+                primary={primary}
+                columns={columns}
+                rowId={rowId}
+                rowLink={rowLink}
+                groupedBy={null}
+                sort={sort}
+                onSort={onSort}
+                selection={selection}
+                lead={lead}
+                measure={measure}
+                loading
+              />
             )
           }
         >
           {() => {
-            const rowsProps = { groups: drawn, primary, columns, rowId, rowLink, groupedBy: drawn.some((group) => group.label !== null) ? groupedBy : null, selection, bar, windowed };
+            const rowsProps = {
+              groups: drawn,
+              primary,
+              columns,
+              rowId,
+              rowLink,
+              groupedBy: drawn.some((group) => group.label !== null) ? groupedBy : null,
+              selection,
+              bar,
+              windowed,
+              lead,
+              done,
+            };
             const none = drawn.length === 0;
             if (stacked) return none ? empty : <StackedRows {...rowsProps} days={days} />;
             return (
@@ -317,6 +349,8 @@ interface RowsProps<Row> {
   selection: RowSelection<Row> | undefined;
   bar?: ReactNode;
   windowed?: boolean;
+  lead?: ((row: Row) => ReactNode) | undefined;
+  done?: ((row: Row) => boolean) | undefined;
 }
 
 const cellPadding = "px-cell-x first:pl-edge last:pr-edge";
@@ -334,26 +368,35 @@ const loadingRows = ["first", "second", "third"];
 
 const titleOf = (content: ReactNode) => (typeof content === "string" ? content : undefined);
 
-const boxedCellPadding = "[&:has([role=checkbox])]:pr-cell-x [&:has([role=checkbox])]:last:pr-edge";
-
 const boxedLine = "flex items-center gap-select-gap";
 
-function BoxedLine({ box, children }: { box: ReactNode; children: ReactNode }) {
-  if (!box) return children;
+export const doneTitle = "text-faint line-through";
+
+const leadSlot = "flex w-row-lead shrink-0 items-center justify-center";
+
+const gutterBox = "absolute inset-y-0 start-0 flex w-edge items-center justify-center";
+
+function LeadLine({ lead, children }: { lead: ReactNode; children: ReactNode }) {
+  if (!lead) return children;
   return (
-    <div className={boxedLine}>
-      {box}
+    <div className="flex min-w-0 flex-1 items-center gap-lead-title">
+      {lead}
       {children}
     </div>
   );
 }
 
-function useBoxShare(table: RefObject<HTMLTableElement | null>, on: boolean) {
+function shareOf(part: HTMLElement | null | undefined) {
+  const line = part?.parentElement;
+  if (!part || !line) return 0;
+  return part.offsetWidth + Number.parseFloat(getComputedStyle(line).columnGap) || 0;
+}
+
+function useLeadShare(table: RefObject<HTMLTableElement | null>, on: boolean) {
   const [share, setShare] = useState(0);
   useLayoutEffect(() => {
-    const box = on ? table.current?.querySelector<HTMLElement>("thead [data-select]") : null;
-    const line = box?.parentElement;
-    setShare(box && line ? box.offsetWidth + Number.parseFloat(getComputedStyle(line).columnGap) || 0 : 0);
+    const head = on ? table.current?.querySelector("thead") : null;
+    setShare(head ? shareOf(head.querySelector<HTMLElement>("[data-row-lead]")) : 0);
   }, [table, on]);
   return share;
 }
@@ -364,7 +407,23 @@ function nameIfCut({ currentTarget: box }: PointerEvent<HTMLElement>) {
   else box.removeAttribute("title");
 }
 
-function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, rowLink, sort, onSort, groupedBy, selection, bar, windowed = true, measure, loading = false }: TableRowsProps<Row>) {
+function TableRows<Row extends RowData>({
+  groups,
+  primary,
+  columns: all,
+  rowId,
+  rowLink,
+  sort,
+  onSort,
+  groupedBy,
+  selection,
+  bar,
+  windowed = true,
+  lead,
+  done,
+  measure,
+  loading = false,
+}: TableRowsProps<Row>) {
   const columns = useMemo(() => all.filter((column) => column.id !== groupedBy || column === primary), [all, groupedBy, primary]);
   const definitions = useMemo<ColumnDef<typeof features, Row>[]>(
     () =>
@@ -373,14 +432,18 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
         header: column.header,
         cell: ({ row }) =>
           column === primary ? (
-            <RowLink to={rowLink(row.original)} title={titleOf(column.cell(row.original))} className="block min-w-0 truncate text-row-title leading-(--spacing-line)">
+            <RowLink
+              to={rowLink(row.original)}
+              title={titleOf(column.cell(row.original))}
+              className={cn("block min-w-0 truncate text-row-title leading-(--spacing-line)", done?.(row.original) && doneTitle)}
+            >
               {column.cell(row.original)}
             </RowLink>
           ) : (
             column.cell(row.original)
           ),
       })),
-    [columns, primary, rowLink],
+    [columns, primary, rowLink, done],
   );
   const blank = useMemo(() => new Set(columns.filter((column) => column.none === "").map((column) => column.id)), [columns]);
   const numeric = useMemo(() => new Set(columns.filter((column) => column.numeric).map((column) => column.id)), [columns]);
@@ -391,13 +454,15 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
   const openRow = useOpenRow(rowLink);
   const picking = selection?.picking;
   const tableRef = useRef<HTMLTableElement>(null);
-  const boxShare = useBoxShare(tableRef, selection !== undefined);
-  const widthOf = (column: DataTableColumn<Row>) => column.minWidth + (column === primary ? boxShare : 0);
+  const leadShare = useLeadShare(tableRef, lead !== undefined);
+  const widthOf = (column: DataTableColumn<Row>) => column.minWidth + (column === primary ? leadShare : 0);
   const widths = columns.reduce((sum, column) => sum + widthOf(column), 0);
   const fits = useMeasuredBox(tableRef, widths, measure);
   const id = useId();
   const isTitle = (columnId: string) => columnId === primary?.id;
+  const boxes = selection !== undefined && (!selection.touch || selection.active);
   const boxed = (columnId: string) => selection !== undefined && isTitle(columnId);
+  const led = (columnId: string) => lead !== undefined && isTitle(columnId);
   const { items, firsts, options, onFocus } = useTableWindow<Row, HTMLElement>(groups, rowId, "table", windowed);
   const head = useRef<HTMLTableSectionElement>(null);
   const [headHeight, setHeadHeight] = useState(0);
@@ -440,26 +505,19 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                   aria-sort={sorted?.word}
                   aria-labelledby={boxed(header.column.id) ? `${id}-title` : undefined}
                   data-pinned={title || undefined}
-                  className={cn(
-                    "h-table-head text-field-label text-faint shadow-rule-under",
-                    !sortable && "truncate",
-                    column?.numeric && "text-end",
-                    cellPadding,
-                    title && pinned,
-                    boxed(header.column.id) && boxedCellPadding,
-                  )}
+                  className={cn("h-table-head text-field-label text-faint shadow-rule-under", !sortable && "truncate", column?.numeric && "text-end", cellPadding, title && pinned)}
                 >
-                  <BoxedLine
-                    box={
-                      boxed(header.column.id) &&
-                      selection && (
-                        <>
+                  {boxed(header.column.id) && (
+                    <>
+                      {boxes && (
+                        <span data-select-gutter className={gutterBox}>
                           <SelectAllBox selection={selection} disabled={loading || data.length === 0} />
-                          {bar}
-                        </>
-                      )
-                    }
-                  >
+                        </span>
+                      )}
+                      {bar}
+                    </>
+                  )}
+                  <LeadLine lead={led(header.column.id) && <span aria-hidden data-row-lead className={leadSlot} />}>
                     {sortable ? (
                       <button
                         type="button"
@@ -467,7 +525,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                         onClick={() => onSort(column.id)}
                         className={cn(
                           "-mx-choice-x flex min-w-0 cursor-pointer items-center gap-sort-gap rounded-item px-choice-x text-start transition-colors hover:text-foreground",
-                          boxed(header.column.id) ? "flex-1" : "w-[calc(100%+2*var(--spacing-choice-x))]",
+                          boxed(header.column.id) || led(header.column.id) ? "flex-1" : "w-[calc(100%+2*var(--spacing-choice-x))]",
                           column.numeric && "flex-row-reverse",
                         )}
                       >
@@ -483,7 +541,7 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                     ) : (
                       <table.FlexRender header={header} />
                     )}
-                  </BoxedLine>
+                  </LeadLine>
                 </TableHead>
               );
             })}
@@ -495,10 +553,11 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
           {loadingRows.map((row) => (
             <TableRow key={row} aria-hidden className="h-table-row hover:bg-transparent">
               {columns.map((column) => (
-                <TableCell key={column.id} data-pinned={isTitle(column.id) || undefined} className={cn("py-0", cellPadding, isTitle(column.id) && pinned, boxed(column.id) && boxedCellPadding)}>
-                  <div className={cn(oneLine, "flex items-center", boxed(column.id) && boxedLine)}>
-                    {boxed(column.id) && <Checkbox disabled />}
-                    <Skeleton className="h-loading-line w-loading-value max-w-full" />
+                <TableCell key={column.id} data-pinned={isTitle(column.id) || undefined} className={cn("py-0", cellPadding, isTitle(column.id) && pinned)}>
+                  <div className={cn(oneLine, "flex items-center", led(column.id) && boxedLine)}>
+                    <LeadLine lead={led(column.id) && <span aria-hidden data-row-lead className={leadSlot} />}>
+                      <Skeleton className="h-loading-line w-loading-value max-w-full" />
+                    </LeadLine>
                   </div>
                 </TableCell>
               ))}
@@ -544,6 +603,8 @@ function TableRows<Row extends RowData>({ groups, primary, columns: all, rowId, 
                       numeric={numeric}
                       picking={picking}
                       openRow={openRow}
+                      lead={lead}
+                      boxed={boxes}
                     />
                   )
                 );
@@ -569,13 +630,15 @@ interface BodyRowProps<Row extends RowData> {
   numeric: ReadonlySet<string>;
   picking: RowPicking<Row> | undefined;
   openRow: (row: Row) => RowOpeners;
+  lead: ((row: Row) => ReactNode) | undefined;
+  boxed: boolean;
 }
 
 function sameRow(before: BodyRowProps<RowData>, after: BodyRowProps<RowData>) {
   return (Object.keys(after) as (keyof BodyRowProps<RowData>)[]).every((key) => key === "row" || before[key] === after[key]);
 }
 
-const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure, original, selected, titleId, blank, numeric, picking, openRow }: BodyRowProps<Row>) {
+const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure, original, selected, titleId, blank, numeric, picking, openRow, lead, boxed }: BodyRowProps<Row>) {
   return (
     <TableRow
       ref={measure}
@@ -586,19 +649,30 @@ const BodyRow = memo(function BodyRow<Row extends RowData>({ row, index, measure
       data-state={selected ? "selected" : undefined}
       className="h-table-row cursor-pointer"
       {...openRow(original)}
+      {...picking?.press(row.id)}
     >
       {row.getAllCells().map((cell) => {
         const title = cell.column.id === titleId;
-        const box = title && picking && <RowBox picking={picking} row={original} id={row.id} checked={selected} />;
+        const led = title && lead && (
+          <span data-row-lead className={leadSlot}>
+            {lead(original)}
+          </span>
+        );
         return (
-          <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned, box && boxedCellPadding)}>
+          <TableCell key={cell.id} data-pinned={title || undefined} className={cn("py-0 text-body", cellPadding, title && pinned)}>
+            {title && picking && boxed && (
+              <span data-select-gutter className={gutterBox}>
+                <RowBox picking={picking} row={original} id={row.id} checked={selected} />
+              </span>
+            )}
             <div
               data-blank={blank.has(cell.column.id) || undefined}
-              className={cn(title ? oneLine : oneLineClipped, box && boxedLine, numeric.has(cell.column.id) && "text-end")}
+              className={cn(title ? oneLine : oneLineClipped, led && boxedLine, numeric.has(cell.column.id) && "text-end")}
               onPointerEnter={title ? undefined : nameIfCut}
             >
-              {box}
-              <FlexRender cell={cell} />
+              <LeadLine lead={led}>
+                <FlexRender cell={cell} />
+              </LeadLine>
             </div>
           </TableCell>
         );
@@ -625,9 +699,27 @@ interface StackedRowProps<Row> {
   rowLink: (row: Row) => string;
   openRow: (row: Row) => RowOpeners;
   picking: RowPicking<Row> | undefined;
+  lead: ((row: Row) => ReactNode) | undefined;
+  done: boolean;
+  boxed: boolean;
 }
 
-const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of, measure, selected, parts: { primary, subtitle, fact, fact2, day }, rowLink, openRow, picking }: StackedRowProps<Row>) {
+const StackedRow = memo(function StackedRow<Row>({
+  row,
+  id,
+  index,
+  position,
+  of,
+  measure,
+  selected,
+  parts: { primary, subtitle, fact, fact2, day },
+  rowLink,
+  openRow,
+  picking,
+  lead,
+  done,
+  boxed,
+}: StackedRowProps<Row>) {
   const second = fact2?.cell(row, true);
   const dayText = day?.text(row) ?? null;
   return (
@@ -639,17 +731,30 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
       aria-setsize={of}
       data-slot="stacked-row"
       data-state={selected ? "selected" : undefined}
-      className={cn(stackedRow, "cursor-pointer transition-colors hover:bg-row-hover active:bg-muted data-[state=selected]:bg-primary-tint")}
+      className={cn(stackedRow, "cursor-pointer transition-colors hover:bg-row-hover active:not-has-[button:active]:bg-muted data-[state=selected]:bg-primary-tint")}
       {...openRow(row)}
-      onClickCapture={picking?.tap(id)}
+      {...picking?.press(id)}
     >
-      {picking && (
+      {((picking && boxed) || lead) && (
         <div className="flex h-stacked-line shrink-0 items-center">
-          <RowBox picking={picking} row={row} id={id} checked={selected} />
+          {picking &&
+            boxed &&
+            (lead ? (
+              <span className={leadSlot}>
+                <RowBox picking={picking} row={row} id={id} checked={selected} />
+              </span>
+            ) : (
+              <RowBox picking={picking} row={row} id={id} checked={selected} />
+            ))}
+          {lead && !(picking && boxed) && (
+            <span data-row-lead className={leadSlot}>
+              {lead(row)}
+            </span>
+          )}
         </div>
       )}
       <div data-slot="stacked-name" className="flex min-w-0 shrink-0 grow basis-stacked-name flex-col">
-        <RowLink to={rowLink(row)} className={cn("text-row-title", stackedLine)}>
+        <RowLink to={rowLink(row)} className={cn("text-row-title", stackedLine, done && doneTitle)}>
           {primary?.cell(row)}
         </RowLink>
         {subtitle && (
@@ -686,14 +791,15 @@ const StackedRow = memo(function StackedRow<Row>({ row, id, index, position, of,
   );
 }) as <Row>(props: StackedRowProps<Row>) => ReactNode;
 
-function StackedLoading({ boxed }: { boxed: boolean }) {
+function StackedLoading({ boxed, led }: { boxed: boolean; led: boolean }) {
   return (
     <ul role="status" aria-label={copy.common.loadingLabel} data-slot="stacked-loading">
       {loadingRows.map((row) => (
         <li key={row} aria-hidden className={stackedRow}>
-          {boxed && (
+          {(boxed || led) && (
             <div className="flex h-stacked-line shrink-0 items-center">
-              <Checkbox disabled />
+              {boxed && <Checkbox disabled />}
+              {led && <span data-row-lead className={leadSlot} />}
             </div>
           )}
           <SkeletonLines stacked className="flex-auto" />
@@ -703,9 +809,9 @@ function StackedLoading({ boxed }: { boxed: boolean }) {
   );
 }
 
-function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, groupedBy, days, selection, bar, windowed = true }: RowsProps<Row>) {
+function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, rowLink, groupedBy, days, selection, bar, windowed = true, lead, done }: RowsProps<Row>) {
   const parts = useMemo(() => {
-    const others = columns.filter((column) => column !== primary);
+    const others = columns.filter((column) => column !== primary && column.stacked !== false);
     const flagged = others.filter((column) => column.fact);
     const [subtitle, fact, fact2] = (flagged.length ? [others.find((column) => !column.fact), ...flagged] : others.slice(0, stackedSecondary)).map((column) =>
       column?.id === groupedBy ? undefined : column,
@@ -715,10 +821,11 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
   }, [columns, primary, groupedBy, days]);
   const openRow = useOpenRow(rowLink);
   const picking = selection?.picking;
+  const boxed = selection !== undefined && (selection.active || (lead === undefined && !selection.touch));
   const id = useId();
   const { items, firsts, options, onFocus } = useTableWindow<Row, Window>(groups, rowId, [parts.subtitle, parts.fact, parts.fact2, parts.day].map((part) => (part ? 1 : 0)).join(""), windowed);
   const top = useRef<HTMLDivElement>(null);
-  const offset = useListTop(top, window, [groups, primary, columns, rowId, rowLink, groupedBy, days, selection, bar, windowed]);
+  const offset = useListTop(top, window, [groups, primary, columns, rowId, rowLink, groupedBy, days, selection, bar, windowed, lead, done]);
   const virtualizer = useWindowVirtualizer({ ...options, scrollMargin: offset });
   const shown = windowOf(virtualizer, items, firsts);
   const spacer = (height: number) => <div aria-hidden style={{ height }} />;
@@ -761,6 +868,9 @@ function StackedRows<Row extends RowData>({ groups, primary, columns, rowId, row
                       rowLink={rowLink}
                       openRow={openRow}
                       picking={picking}
+                      lead={lead}
+                      done={done?.(item.row) ?? false}
+                      boxed={boxed}
                     />
                   );
                 })}

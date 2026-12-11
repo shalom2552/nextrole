@@ -68,6 +68,7 @@ export interface KanbanProps<Row> {
   rowLink: (row: Row) => string;
   rowName: (row: Row) => string;
   card: (row: Row) => ReactNode;
+  lead?: ((row: Row) => ReactNode) | undefined;
   onMove: (row: Row, to: string | null) => void;
   onMoveColumn?: (key: string | null, over: string | null) => void;
   errorTitle: string;
@@ -242,7 +243,7 @@ interface HeadDragged {
   color: string | undefined;
 }
 
-function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMoveColumn, cardShape = "", cut }: BoardProps<Row>) {
+function Board<Row>({ columns: all, rowId, rowLink, rowName, card, lead, onMove, onMoveColumn, cardShape = "", cut }: BoardProps<Row>) {
   const board = useRef<HTMLDivElement>(null);
   const spacer = useRef<HTMLDivElement>(null);
   const { more, measure } = useScrollEdges(board);
@@ -350,6 +351,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
             rowLink={rowLink}
             rowName={rowName}
             card={card}
+            lead={lead}
             kept={kept}
             keep={keep}
             focusedRef={focusedRef}
@@ -361,7 +363,11 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, onMove, onMov
       </div>
       {cut?.footer(more === "" ? null : <ColumnTurns board={board} more={more} words={cut.turns} />)}
       <DragOverlay dropAnimation={null}>
-        {dragged && <div className={cn(cardFrame, "border-rule-strong")}>{card(dragged.row)}</div>}
+        {dragged && (
+          <CardLead lead={lead && <div inert>{lead(dragged.row)}</div>}>
+            <div className={cn(cardFrame, "border-rule-strong", lead && "ps-kanban-card-lead")}>{card(dragged.row)}</div>
+          </CardLead>
+        )}
         {headDragged && (
           <div className="flex h-kanban-head w-kanban-column items-center gap-group-gap rounded-card border border-rule-strong bg-panel-tint px-kanban-head-x shadow-kanban-card">
             <GroupName id={headOverlayId} label={headDragged.label} count={headDragged.count} color={headDragged.color} />
@@ -423,7 +429,7 @@ const firstGuess = () => 80;
 
 const cardSize = (index: number) => (index === 0 ? "first" : "card");
 
-interface ColumnProps<Row> extends Pick<BoardProps<Row>, "rowId" | "rowLink" | "rowName" | "card" | "cut"> {
+interface ColumnProps<Row> extends Pick<BoardProps<Row>, "rowId" | "rowLink" | "rowName" | "card" | "lead" | "cut"> {
   column: KanbanColumn<Row>;
   index: number;
   canMove: boolean;
@@ -433,7 +439,7 @@ interface ColumnProps<Row> extends Pick<BoardProps<Row>, "rowId" | "rowLink" | "
   sizes: Map<string, number>;
 }
 
-function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, kept, keep, focusedRef, sizes, cut }: ColumnProps<Row>) {
+function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, lead, kept, keep, focusedRef, sizes, cut }: ColumnProps<Row>) {
   const { rows } = column;
   const count = countOf(column);
   const id = columnId(column.key);
@@ -445,7 +451,11 @@ function Column<Row>({ column, index, canMove, rowId, rowLink, rowName, card, ke
     data: { kind: "column", key: column.key, column: id, columnLabel: column.label, count, color: column.color, index },
   });
   const nameId = useId();
-  const cardOf = (row: Row) => <KanbanCard row={row} id={rowId(row)} column={id} columnLabel={column.label} rowLink={rowLink} rowName={rowName} card={card} keep={keep} focusedRef={focusedRef} />;
+  const cardOf = (row: Row) => (
+    <CardLead lead={lead?.(row)}>
+      <KanbanCard row={row} id={rowId(row)} column={id} columnLabel={column.label} rowLink={rowLink} rowName={rowName} card={card} led={lead !== undefined} keep={keep} focusedRef={focusedRef} />
+    </CardLead>
+  );
   const cards = { rows, rowId, nameId, count, cardOf };
   const Head = cut ? "h3" : "h2";
   const headOver = active !== null && isHead(active);
@@ -558,8 +568,21 @@ function AllCards<Row>({ rows, rowId, nameId, count, cardOf, more, open }: Cards
   );
 }
 
+function CardLead({ lead, children }: { lead: ReactNode; children: ReactNode }) {
+  if (!lead) return children;
+  return (
+    <div className="relative">
+      <span data-slot="kanban-card-lead" className="pointer-events-none absolute inset-0 z-10 border border-transparent px-kanban-card-x py-kanban-card-y">
+        <span className="pointer-events-auto flex h-(--text-row-title--line-height) w-row-lead items-center justify-center">{lead}</span>
+      </span>
+      {children}
+    </div>
+  );
+}
+
 interface CardProps<Row> extends Pick<BoardProps<Row>, "rowLink" | "rowName" | "card"> {
   row: Row;
+  led: boolean;
   id: string;
   column: UniqueIdentifier;
   columnLabel: string;
@@ -567,7 +590,7 @@ interface CardProps<Row> extends Pick<BoardProps<Row>, "rowLink" | "rowName" | "
   focusedRef: RefObject<string | null>;
 }
 
-const KanbanCard = memo(function KanbanCard<Row>({ row, id, column, columnLabel, rowLink, rowName, card, keep, focusedRef }: CardProps<Row>) {
+const KanbanCard = memo(function KanbanCard<Row>({ row, id, column, columnLabel, rowLink, rowName, card, led, keep, focusedRef }: CardProps<Row>) {
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id, data: { row, name: rowName(row), column, columnLabel } });
   const own = useRef<HTMLAnchorElement | null>(null);
   const ref = useCallback(
@@ -588,7 +611,7 @@ const KanbanCard = memo(function KanbanCard<Row>({ row, id, column, columnLabel,
       data-slot="kanban-card"
       aria-describedby={attributes["aria-describedby"]}
       onFocus={() => keep(id)}
-      className={cn(cardFrame, "hover:border-rule-strong [-webkit-touch-callout:none]", isDragging && "opacity-idle")}
+      className={cn(cardFrame, "hover:border-rule-strong [-webkit-touch-callout:none]", led && "ps-kanban-card-lead", isDragging && "opacity-idle")}
       {...listeners}
     >
       {card(row)}

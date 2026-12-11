@@ -35,7 +35,7 @@ import { optionOf } from "../option-lists/table.js";
 import { queryOf, timeZoneOf } from "../query.js";
 import type { ViewStore } from "./store.js";
 
-interface CutQuery {
+export interface CutQuery {
   show?: string;
   today?: string;
   timeZone?: string;
@@ -54,7 +54,7 @@ interface ViewCutParts {
   now: () => Date;
 }
 
-function askedOf({ show, today, timeZone }: CutQuery): CutAsked {
+export function askedOf({ show, today, timeZone }: CutQuery): CutAsked {
   const shown = showChoices.find((choice) => String(choice) === show);
   if (shown === undefined) throw new Refusal(400, copy.server.views.showError);
   if (!isCalendarDay(today)) throw new Refusal(400, copy.server.views.todayError);

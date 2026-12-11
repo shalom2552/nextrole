@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
-import { datedQuery, daysAfter } from "../../packages/shared/src/index.ts";
+import { datedQuery, daysAfter, remindersQuery, todayQuery, undatedPath } from "../../packages/shared/src/index.ts";
 import { config, measuredName, reset, sizeArg, withClient } from "./db.mjs";
 import { waitForApi } from "./wait.mjs";
 
@@ -140,7 +140,7 @@ const picks = await withClient(measuredName(size), async (client) => {
 const expected = { s: 300, l: 3000, xl: 50000 }[size];
 if (Math.abs(picks.applications - expected) > expected * 0.1) throw new Error(`perf_${size} has ${picks.applications} applications; is the instance started on ${size}?`);
 
-const types = ["organizations", "contacts", "applications", "interactions", "notes", "blocks"];
+const types = ["organizations", "contacts", "applications", "interactions", "notes", "blocks", "tasks"];
 async function listOf(type) {
   const result = await request("GET", `/api/entities/${type}`);
   if (result.status === 200) return result.json;
@@ -168,11 +168,21 @@ await measure("GET /api/entities/:slug/:id", "note with most mentions", get(`/ap
 await measure("GET /api/notes/choices", "picker, no search", get("/api/notes/choices?limit=20"));
 await measure("GET /api/notes/choices", "picker, 'offer'", get("/api/notes/choices?search=offer&limit=20"));
 await measure("GET /api/notes/choices", "picker, no match (reads every body)", get("/api/notes/choices?search=zzqx&limit=20"));
-await measure("GET /api/reminders", "", get("/api/reminders"));
+await measure("GET /api/reminders", "", get(remindersQuery("UTC")));
 const today = new Date().toISOString().slice(0, 10);
 const datedAround = (before, after) => get(datedQuery({ from: daysAfter(today, -before), to: daysAfter(today, after), timeZone: "UTC" }));
 await measure("GET /api/dated", "week", datedAround(3, 3));
 await measure("GET /api/dated", "month (42 days)", datedAround(20, 21));
+await measure("GET /api/today", "Show 5", get(todayQuery({ show: 5, today, timeZone: "UTC" })));
+await measure("GET /api/today", "Show 20", get(todayQuery({ show: 20, today, timeZone: "UTC" })));
+await measure("GET /api/tasks/undated", "", get(undatedPath));
+const mostTasks = (field) => {
+  const counts = new Map();
+  for (const task of lists.tasks) if (task.values?.[field]) counts.set(task.values[field], (counts.get(task.values[field]) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? lists[`${field}s`][0].id;
+};
+await measure("GET /api/entities/applications/:id/tasks", "most Tasks", get(`/api/entities/applications/${mostTasks("application")}/tasks`));
+await measure("GET /api/entities/contacts/:id/tasks", "most Tasks", get(`/api/entities/contacts/${mostTasks("contact")}/tasks`));
 await measure("GET /api/entities/:slug/:id/references", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/references`));
 await measure("GET /api/entities/organizations/:id/applications", "organization with most applications", get(`/api/entities/organizations/${picks.bigOrg}/applications`));
 await measure("GET /api/entities/:slug/:id/references", "contact", get(`/api/entities/contacts/${picks.busyContact}/references`));

@@ -24,13 +24,16 @@ cp .env.example .env
 
 Builds the app and prints its address.
 
+> [!NOTE]
+> When an update changes the database tables, `./start` changes nothing and prints the steps to move your data over: export in Settings first.
+
 ### Dev
 
 ```sh
 ./start dev
 ```
 
-Starts the app too, plus hot reload at http://127.0.0.1:5173.
+Hot reload at http://127.0.0.1:5173 on the development data. It leaves your own app as it is.
 
 ### Stop
 

@@ -8,18 +8,14 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 
 - Phone first. (user)
 - When sources disagree: the user, this page and `decisions` win; then the design (`docs/design/README.md`); then Linear, Attio and Notion; then WCAG 2.2 AA. (user)
-- Match the design's look; improve on it only where clearly better, and say so. (user)
-- A settled choice stays until the user approves changing it, even where the design differs. (user)
+- Match the design's look; improve on it only where clearly better, and say so; a settled choice stays until the user approves changing it, even where the design differs. (user)
 
-## Feedback
+## Feedback and editing
 
 - Undo in a toast where a change destroys something or makes the row leave the screen; Ctrl+Z undoes any change. (user)
 - Act at once and offer Undo. Confirm only before a loss Undo cannot restore or the user cannot see coming. (user)
 - Errors show at the field; the client checks only what the server cannot. (user)
 - Toasts sit at the bottom center of the window, not of the main panel. (user)
-
-## Editing
-
 - Press the thing to edit it: a value saves in place, with no Save button. (user) The one exception is Dashboard Edit mode, with Save Changes and Discard Changes (decisions-dashboard D92).
 - New opens the record's full page as a draft, never a create dialog; Tasks also have a one-line add row. (user, 2026-12-06)
 
@@ -50,8 +46,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - A few fixed choices are a segmented control; more go in a menu. (user)
 - On a phone a big button or switch alone in its row fills it, not one side. (user) Side-by-side buttons share it equally; a flex row opts in with `data-fill-row`.
 - One record layout for every type; Details lists every field, empty ones too. (user)
-- Settings and Fields & Lists share one look: section header, then cards of ruled rows. (user)
-- Their card holds still and only its content scrolls; on a phone the page scrolls. Lost once in a rework. (user)
+- Settings and Fields & Lists share one look: section header, then cards of ruled rows; the card holds still and only its content scrolls, on a phone the page. Lost once in a rework. (user)
 
 ## Pieces
 
@@ -66,6 +61,8 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - A list screen's search row and New: `ToolbarShell`. A heading that folds: `FoldButton`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
 - Calendar views: `calendar/Calendar.tsx` takes `days` and `items`; the page and later Day, Month and list Calendar views all use it (decisions-calendar D98).
+- A Task's tick: `TaskTick`, round so it never reads as the square select box, in a row's `lead` slot. A one-line add on a list: `AddTaskRow` on `useAddLine`.
+- Rows hold their places after a tick or edit until the list loads again, so nothing jumps under the finger: `useKeptPlaces` on lists, `useSteadyOrder` in sheets and panels.
 - A pointer press that may become a drag: `components/press.ts` (Dashboard drag, Calendar grid drag).
 - Dashboard Widgets: a kind file in `dashboard/kinds/` made with `defineWidgetKind`, framed by `WidgetFrame`. Its body uses the shared pieces, never its own: `Loaded` with `WidgetLoading` (loading, error), `WidgetList` and `WidgetRecordRow` (rows, with `WidgetEmpty` when none), `RowActionButton` (row icons).
 

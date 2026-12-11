@@ -1,6 +1,8 @@
 import { lists } from "../copy/lists.js";
 import { terms } from "../copy/terms.js";
 import { applicationType } from "../entities/applications.js";
+import { taskType } from "../entities/tasks.js";
+import type { ReminderState } from "../fixed-lists.js";
 import { type EntitySlug, entityTypeOf, entityTypes } from "../registry.js";
 import { defaultListState, type ListState } from "./state.js";
 
@@ -12,7 +14,19 @@ export interface BuiltInView {
   saved: readonly (keyof ListState)[];
 }
 
+export interface StarterView {
+  entityType: EntitySlug;
+  name: string;
+  state: ListState;
+}
+
 export const allViewKey = "all";
+
+const open: ReminderState = "open";
+
+export const starterViews: readonly StarterView[] = [
+  { entityType: "tasks", name: lists.views.todo, state: { ...defaultListState(taskType), filters: [{ field: "state", type: "fixed", values: [open] }] } },
+];
 
 export const builtInViews: readonly BuiltInView[] = [
   {

@@ -274,6 +274,7 @@ test("the all-day row shows the first rows items A to Z per day and counts the r
     ],
     days,
     3,
+    "UTC",
   );
   expect([...shown.keys()]).toEqual(days);
   expect([...folded.keys()]).toEqual(days);
@@ -283,6 +284,38 @@ test("the all-day row shows the first rows items A to Z per day and counts the r
   expect(shown.get("2026-12-09")?.map((item) => item.title)).toEqual(["One", "Three", "Two"]);
   expect(days.slice(1).map((day) => folded.get(day))).toEqual(days.slice(1).map(() => 0));
   expect(shown.get("2026-12-13")).toEqual([]);
+});
+
+const task = (title: string, day: string, at: string | null, more: Partial<DatedItem> = {}): DatedItem => ({
+  type: "tasks",
+  id: `t-${title}`,
+  title,
+  field: "day",
+  day,
+  at,
+  end: null,
+  color: null,
+  allDay: true,
+  ...more,
+});
+
+test("a Task sits in the all-day row with or without a time, never in the hour grid; today shows overdue ones first, then the To Do order, done ones last", () => {
+  const days = daysFrom("2026-12-07");
+  const items = [
+    task("Done", "2026-12-09", null, { done: true }),
+    task("Evening", "2026-12-09", "2026-12-09T18:00:00.000Z"),
+    allDay("Deadline", "2026-12-09"),
+    task("Untimed", "2026-12-09", null),
+    task("Old timed", "2026-12-09", "2026-12-08T09:00:00.000Z", { overdue: "2026-12-08" }),
+    task("Morning", "2026-12-09", "2026-12-09T08:00:00.000Z"),
+    task("Oldest", "2026-12-09", null, { overdue: "2026-12-01" }),
+    chip("Call", "2026-12-09T10:00:00.000Z"),
+  ];
+  const { shown, folded } = packAllDay(items, days, Number.POSITIVE_INFINITY, "UTC");
+
+  expect(shown.get("2026-12-09")?.map((item) => item.title)).toEqual(["Oldest", "Old timed", "Deadline", "Untimed", "Morning", "Evening", "Done"]);
+  expect(folded.get("2026-12-09")).toBe(0);
+  expect(shape(placeTimed(items, days, "UTC", shortest).get("2026-12-09"))).toEqual([["Call", 600, 630, 0, 1, false]]);
 });
 
 test("minutes snap to the nearest step of 5, 10, 15 or 30", () => {

@@ -615,6 +615,38 @@ async function main() {
   });
   ownNoteIds.push(prep.id);
 
+  const today = daysFromNow(0);
+  const todayAt = (minutes: number) => Date.parse(wallInstant(today, minutes, zone));
+  const todayTimed = (at: number) => ({ at: new Date(Math.min(Math.max(at, todayAt(0)), todayAt(23 * 60 + 59))).toISOString(), timed: true });
+  const taskDay = (days: number) => ({ at: dayStart(days), timed: false });
+  const ownTasks: Json[] = [
+    { title: "Sort the bookmarks folder" },
+    { title: "Read the Cobalt engineering blog", application: applicationNamed("Cobalt Robotics", "Embedded Development") },
+    { title: "Update the LinkedIn headline", day: taskDay(0) },
+    { title: "Prepare questions for the Brightwave call", day: todayTimed(Date.now() + 2 * 60 * 60_000), application: applicationIds[0] },
+    { title: "Reply to the recruiter", day: todayTimed(Date.now() - 60 * 60_000), contact: contactNamed("Maya Collins") },
+    { title: "Renew the portfolio certificate", day: taskDay(-3) },
+    {
+      title: "Send the take-home to Northpeak",
+      day: { at: wallInstant(daysFromNow(-1), 15 * 60, zone), timed: true },
+      application: applicationNamed("Northpeak Software", "Platform Engineering"),
+    },
+    { title: "Plan next week's outreach", day: taskDay(7) },
+    { title: "Thank Daniel for the referral", day: taskDay(-1), state: "done", contact: contactNamed("Daniel Ross") },
+    { title: "Print the interview notes", day: taskDay(0), state: "done" },
+    {
+      title: "Ask Nora about the platform team before the onsite, and bring the notes on the payments migration",
+      day: taskDay(2),
+      application: applicationIds[0],
+      contact: contactNamed("Nora Kent"),
+      notes: note(paragraph(text("Check with "), c(2), text(" what "), o(0), text(" asks in round two."))),
+    },
+    { title: "Old: order business cards", day: taskDay(-20) },
+  ];
+  const ownTaskIds: string[] = [];
+  for (const values of ownTasks) ownTaskIds.push((await written<Record_>("POST", "/api/entities/tasks", values)).id);
+  const ownTaskNamed = (title: string) => ownTaskIds[ownTasks.findIndex((values) => values.title === title)] as string;
+
   const needsMe = { field: waitingField.key, type: "fixed", values: waitingStates.values.map(({ value }) => value) };
   const [year, month] = dayParts(daysFromNow(0));
   const monthStart = monthDay(year, month - 1, 1);
@@ -676,6 +708,7 @@ async function main() {
     ["organizations", orgIds[organizations.findIndex(([name]) => name === "Evergreen Careers Club")] as string],
     ["interactions", oldestInteraction.id],
     ["notes", ownNoteNamed("Cover letter draft for Paperplane")],
+    ["tasks", ownTaskNamed("Old: order business cards")],
   ];
   for (const [type, id] of archived) await call("POST", `/api/entities/${type}/${id}/archive`);
 
@@ -717,7 +750,7 @@ async function main() {
 
   const customFields = await call<unknown[]>("GET", "/api/custom-fields");
   console.log(
-    `Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNoteIds.length} notes of your own, ${interactionCount} interactions, ${ownBlocks.length} blocks, ${customFields.length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`,
+    `Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNoteIds.length} notes of your own, ${interactionCount} interactions, ${ownBlocks.length} blocks, ${ownTaskIds.length} tasks, ${customFields.length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`,
   );
 }
 

@@ -4,12 +4,13 @@ import { contactType } from "./entities/contacts.js";
 import { interactionType } from "./entities/interactions.js";
 import { noteType } from "./entities/notes.js";
 import { organizationType } from "./entities/organizations.js";
-import type { EntitySlugOf, EntityType } from "./entity-types.js";
+import { taskType } from "./entities/tasks.js";
+import type { DoneRule, EntitySlugOf, EntityType, FieldDefinition } from "./entity-types.js";
 
-export const entityTypes = [organizationType, contactType, applicationType, interactionType, noteType, blockType] as const satisfies readonly EntityType[];
+export const entityTypes = [organizationType, contactType, applicationType, interactionType, noteType, blockType, taskType] as const satisfies readonly EntityType[];
 
 export const recordTypes = [applicationType, organizationType, contactType, interactionType] as const satisfies readonly EntityType[];
-export const libraryTypes = [noteType] as const satisfies readonly EntityType[];
+export const libraryTypes = [noteType, taskType] as const satisfies readonly EntityType[];
 export const shownTypes = [...recordTypes, ...libraryTypes] as const;
 
 export type EntitySlug = EntitySlugOf<typeof entityTypes>;
@@ -26,6 +27,8 @@ export const recordKey = ({ type, id }: RecordRef<string>) => `${type}:${id}`;
 export function entityTypeOf(slug: unknown): (typeof entityTypes)[number] | undefined {
   return entityTypes.find((type) => type.slug === slug);
 }
+
+export const doneRuleOf = (field: FieldDefinition): DoneRule | undefined => (field.kind === "reminder" ? field.done : undefined);
 
 export const linkableTypes: readonly EntityType[] = entityTypes.filter((type) => type.capabilities.linkable);
 

@@ -1,4 +1,4 @@
-import { type EntityType, type SavedView, copy, viewState } from "@nextrole/shared";
+import { type EntityType, type ListState, type SavedView, copy, viewState } from "@nextrole/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import { useCreateView, useDeleteView, useUpdateView } from "../views/api";
@@ -9,7 +9,9 @@ export interface ViewsHandle {
   current: string | null;
   fixed: boolean;
   dirty: boolean;
-  intoAll: boolean;
+  storable: boolean;
+  loose: boolean;
+  saving: ListState;
   switchTo: (id: string | null) => void;
   save: () => Promise<void>;
   saveAsNew: () => Promise<SavedView>;
@@ -31,14 +33,16 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
   const { mutateAsync: create } = useCreateView(type);
   const { mutateAsync: update } = useUpdateView(type);
   const { mutateAsync: deleteView } = useDeleteView(type);
-  const { current, fixed, dirty, intoAll, saving, show, reset, settleAfter, forget } = list;
+  const { current, fixed, dirty, storable, loose, saving, show, reset, settleAfter, forget } = list;
   const view = list.viewQuery.data;
   const loaded = views.data;
 
   const save = useCallback(async () => {
     if (!view) throw new Error("No view to save into.");
     const settle = settleAfter();
-    const { data: saved } = await update({ id: view.id, patch: { state: viewState({ ...view, state: saving }) } });
+    const state = viewState({ ...view, state: saving });
+    const filtered = JSON.stringify(state.filters) !== JSON.stringify(viewState(view).filters);
+    const { data: saved } = await update({ id: view.id, patch: { state }, ...(filtered && { said: copy.lists.views.filtersChanged(view.key === null ? view.name : copy.lists.views.all) }) });
     await settle(saved);
   }, [view, saving, update, settleAfter]);
 
@@ -76,7 +80,7 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
   );
 
   return useMemo(
-    () => ({ views, current, fixed, dirty, intoAll, switchTo: show, save, saveAsNew, reset, rename, remove }),
-    [views, current, fixed, dirty, intoAll, show, save, saveAsNew, reset, rename, remove],
+    () => ({ views, current, fixed, dirty, storable, loose, saving, switchTo: show, save, saveAsNew, reset, rename, remove }),
+    [views, current, fixed, dirty, storable, loose, saving, show, save, saveAsNew, reset, rename, remove],
   );
 }

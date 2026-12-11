@@ -1,4 +1,4 @@
-import { type EntityRecord, type RemindersCut, remindersPath, showMax } from "@nextrole/shared";
+import { type EntityRecord, type RemindersCut, remindersQuery, showMax } from "@nextrole/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { notes } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
@@ -31,8 +31,8 @@ async function note(title: string, reminder: { at: string; timed: boolean; repea
   return response.json().data;
 }
 
-async function shown(): Promise<RemindersCut> {
-  const response = await inject("GET", remindersPath);
+async function shown(timeZone = "UTC"): Promise<RemindersCut> {
+  const response = await inject("GET", remindersQuery(timeZone));
   expect(response.statusCode, response.body).toBe(200);
   return response.json();
 }
@@ -53,11 +53,11 @@ test("the answer is every open Reminder, the due ones oldest first, then the one
 
   expect(await shown()).toEqual({
     reminders: [
-      { id: rent.id, title: "Pay rent", at: iso(20, 0), timed: false, repeat: "never", days: [], anchor: null },
-      { id: weekly.id, title: "Weekly review", at: iso(22, 0), timed: false, repeat: "weekly", days: [1, 3], anchor: null },
-      { id: cv.id, title: "Update CV", at: iso(23, 9), timed: true, repeat: "never", days: [], anchor: null },
-      { id: domain.id, title: "Domain", at: iso(24, 0), timed: false, repeat: "never", days: [], anchor: null },
-      { id: mock.id, title: "Mock interview", at: iso(25, 15), timed: true, repeat: "never", days: [], anchor: null },
+      { type: "notes", id: rent.id, title: "Pay rent", at: iso(20, 0), timed: false, repeat: "never", days: [], anchor: null },
+      { type: "notes", id: weekly.id, title: "Weekly review", at: iso(22, 0), timed: false, repeat: "weekly", days: [1, 3], anchor: null },
+      { type: "notes", id: cv.id, title: "Update CV", at: iso(23, 9), timed: true, repeat: "never", days: [], anchor: null },
+      { type: "notes", id: domain.id, title: "Domain", at: iso(24, 0), timed: false, repeat: "never", days: [], anchor: null },
+      { type: "notes", id: mock.id, title: "Mock interview", at: iso(25, 15), timed: true, repeat: "never", days: [], anchor: null },
     ],
     total: 5,
   });
@@ -79,7 +79,7 @@ test("Done drops a Reminder, a new date moves it to its place, and undo brings e
 test("a monthly Reminder answers with the day of the month it keeps, so a Done from anywhere keeps it", async () => {
   const rent = await note("Pay rent", { at: iso(20, 0), timed: false, repeat: "monthly" });
   expect((await inject("PATCH", `/api/entities/notes/${rent.id}`, { reminder: { at: iso(28, 0), timed: false, repeat: "monthly", anchor: 31 }, state: "open" })).statusCode).toBe(200);
-  expect((await shown()).reminders).toEqual([{ id: rent.id, title: "Pay rent", at: iso(28, 0), timed: false, repeat: "monthly", days: [], anchor: 31 }]);
+  expect((await shown()).reminders).toEqual([{ type: "notes", id: rent.id, title: "Pay rent", at: iso(28, 0), timed: false, repeat: "monthly", days: [], anchor: 31 }]);
 });
 
 test("the rows are cut to the largest Show choice across due and ahead ones, and the total counts every open Reminder", async () => {
@@ -92,11 +92,20 @@ test("the rows are cut to the largest Show choice across due and ahead ones, and
 });
 
 test("the answer takes the same statements for a few Notes as for many", async () => {
-  const count = () => countStatements(() => inject("GET", remindersPath));
+  const count = () => countStatements(() => inject("GET", remindersQuery("UTC")));
   await note("One due", { at: iso(22), timed: false });
   await note("One ahead", { at: iso(28), timed: false });
   const few = await count();
   await insert(Array.from({ length: 60 }, (_, n) => ({ title: `Note ${n}`, at: new Date(Date.UTC(2026, 10, n % 2 === 0 ? 10 : 28, n % 24)) })));
 
   expect(await count()).toBe(few);
+});
+
+test("Reminders on one day sort by the asked zone's day, then the one made first", async () => {
+  const late = await note("Late call", { at: "2026-11-24T22:30:00.000Z", timed: true });
+  const plain = await note("Plain", { at: "2026-11-25T00:00:00.000Z", timed: false });
+  const twin = await note("Twin", { at: "2026-11-25T00:00:00.000Z", timed: false });
+  expect((await shown("Asia/Jerusalem")).reminders.map((one) => one.id)).toEqual([plain.id, twin.id, late.id]);
+  expect((await shown("UTC")).reminders.map((one) => one.id)).toEqual([late.id, plain.id, twin.id]);
+  expect((await inject("GET", "/api/reminders")).statusCode).toBe(400);
 });

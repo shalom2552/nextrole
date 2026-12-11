@@ -1,6 +1,7 @@
 import type { FollowUp } from "../fields/follow-up.js";
 import type { Reminder } from "../fields/reminder.js";
 import type { WaitingState } from "../fixed-lists.js";
+import type { EntitySlug } from "../registry.js";
 import { type WaitingCause, type WaitingFacts, waitingCause, waitingNext, waitingState, waitingThread } from "../waiting.js";
 
 export type WaitingSubjectType = "contacts" | "applications";
@@ -45,6 +46,7 @@ export interface WaitingList {
 }
 
 export interface OpenReminder extends Reminder {
+  type: EntitySlug;
   id: string;
   title: string;
 }

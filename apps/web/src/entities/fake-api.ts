@@ -85,6 +85,7 @@ import {
   remindersPath,
   showMax,
   stageOf,
+  taskType,
   happensAt,
   waitingRows,
   settingDefaults,
@@ -106,10 +107,23 @@ import {
   nameRank,
   isArchived,
   cutPerDay,
+  datedDueOrder,
   datedFieldsOf,
   datedItemsOf,
   datedPath,
+  dayOf,
+  overdueItemsOf,
+  overdueMax,
+  type EntitySlug,
+  type OverdueRest,
   resolveEntityType,
+  type TodayCut,
+  todayCut,
+  todayPath,
+  todayTypes,
+  type UndatedCut,
+  undatedMax,
+  undatedPath,
   endBeforeStartErrors,
   searchTypes,
 } from "@nextrole/shared";
@@ -344,9 +358,11 @@ export function fakeEntitiesApi({
     if (url === profilePath) return Response.json(emptyProfile);
     if (url === waitingPath) return Response.json(waitingRows(notificationFactsIn(api, new Date()).waiting));
     if (url === recentInteractionsPath) return recentInteractionsRoute(api);
-    if (url === remindersPath) return remindersRoute(api);
+    if (url.startsWith(`${remindersPath}?`)) return remindersRoute(api, new URLSearchParams(url.slice(remindersPath.length + 1)));
     if (url.startsWith(`${datedPath}?`)) return datedRoute(api, new URLSearchParams(url.slice(datedPath.length + 1)));
+    if (url.startsWith(`${todayPath}?`)) return todayRoute(api, new URLSearchParams(url.slice(todayPath.length + 1)));
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
+    if (url === undatedPath) return undatedRoute(api);
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === archiveCountsPath) return archiveCountsRoute(api);
     const archivedList = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/?]+)\?archived=(true|false)$/);
@@ -364,6 +380,8 @@ export function fakeEntitiesApi({
     if (history) return stageHistoryRoute(api, history[1] as string, history[2], init, () => nextId++, nextChangeId);
     const timeline = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/interactions$/);
     if (timeline && timelineLinks.some((field) => linksTo(field, timeline[1] as string))) return timelineRoute(api, timeline[1] as string, timeline[2] as string);
+    const linkedTasks = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/(applications|contacts)\/([^/]+)\/tasks$/);
+    if (linkedTasks) return linkedTasksRoute(api, linkedTasks[1] as string, linkedTasks[2] as string);
     const owned = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/([^/]+)$/);
     const dependents = owned && dependentsOf(owned[1] as string).find(({ dependent }) => dependent.slug === owned[3]);
     if (owned && dependents) return dependentsRoute(api, owned[1] as string, owned[2] as string, dependents);
@@ -503,11 +521,17 @@ function notificationFactsIn(world: RecordsAndLists, now: Date): NotificationFac
       next,
     },
     planned: interactions.map((record) => ({ id: record.id, name: titleIn(world, interactionType, record), occurredAt: String(record.values.occurredAt), updatedAt: record.updatedAt })),
-    reminders: (world.records[noteType.slug] ?? []).flatMap((record) => {
-      const reminder = readReminder(record.values.reminder);
-      if (!reminder || isDoneReminder(record.values)) return [];
-      return [{ id: record.id, title: titleIn(world, noteType, record), ...reminder }];
-    }),
+    reminders: entityTypes.flatMap((type) =>
+      type.fields.flatMap((field) =>
+        field.kind === "reminder" && field.rings !== undefined
+          ? (world.records[type.slug] ?? []).flatMap((record) => {
+              const reminder = readReminder(record.values[field.key]);
+              if (!reminder || isArchived(record) || type.done?.is(record.values) || (field.rings === "timed" && !reminder.timed)) return [];
+              return [{ type: type.slug, id: record.id, title: titleIn(world, type, record), ...reminder }];
+            })
+          : [],
+      ),
+    ),
   };
 }
 
@@ -594,6 +618,22 @@ function dependentsRoute(world: RecordsAndLists, slug: string, id: string, { dep
   return Response.json(found.map((record) => withRelated(record, world, dependent)));
 }
 
+function linkedTasksRoute(world: RecordsAndLists, slug: string, id: string): Response {
+  const type = entityTypeOf(slug) as EntityType;
+  if (!(world.records[slug] ?? []).some((record) => record.id === id)) return Response.json({ message: copy.server.records.noRecordError(type.labels) }, { status: 404 });
+  const field = taskType.fields.find((candidate) => candidate.kind === "relation" && candidate.target === slug);
+  const found = (world.records[taskType.slug] ?? []).filter((record) => record.archivedAt === null && field !== undefined && record.values[field.key] === id);
+  return Response.json(found.map((record) => withRelated(record, world, taskType)));
+}
+
+function undatedRoute(world: RecordsAndLists): Response {
+  const open = (world.records[taskType.slug] ?? [])
+    .filter((record) => record.archivedAt === null && record.values.day === null && record.values.state === "open")
+    .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  const items = open.slice(-undatedMax).map((record) => ({ type: taskType.slug, id: record.id, title: String(record.values.title ?? "") }));
+  return Response.json({ items, total: open.length } satisfies UndatedCut);
+}
+
 function stageCountsRoute(world: RecordsAndLists): Response {
   const now = new Date();
   const applications = (world.records[applicationType.slug] ?? []).map((record) => ({ record, input: waitingInputIn(world, "applications", record, now) }));
@@ -623,8 +663,12 @@ function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Resp
   return Response.json({ notes, total: found.length } satisfies NoteChoices);
 }
 
-function remindersRoute(world: RecordsAndLists): Response {
-  const open = notificationFactsIn(world, new Date()).reminders.toSorted(reminderOrder);
+function remindersRoute(world: RecordsAndLists, params: URLSearchParams): Response {
+  const made = new Map((world.records[noteType.slug] ?? []).map((record) => [record.id, record.createdAt]));
+  const order = reminderOrder(params.get("timeZone") ?? undefined);
+  const open = notificationFactsIn(world, new Date())
+    .reminders.filter((reminder) => reminder.type === noteType.slug)
+    .toSorted((a, b) => order({ ...a, made: made.get(a.id) }, { ...b, made: made.get(b.id) }));
   return Response.json({ reminders: open.slice(0, showMax), total: open.length } satisfies RemindersCut);
 }
 
@@ -839,13 +883,39 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
 
 function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
   const range = { from: params.get("from") ?? "", to: params.get("to") ?? "", timeZone: params.get("timeZone") ?? "UTC" };
-  const items = entityTypes.flatMap((type) => {
-    const fields = datedFieldsOf(resolveEntityType(type, []));
-    return (world.records[type.slug] ?? [])
-      .filter((record) => !isArchived(record))
-      .flatMap((record) => datedItemsOf(fields, record, range).map((item) => ({ ...item, title: oneLineIn(world, type, record) })));
+  const today = dayOf(new Date(), range.timeZone);
+  const named = (pick: typeof datedItemsOf) =>
+    entityTypes.flatMap((type) => {
+      const fields = datedFieldsOf(resolveEntityType(type, []));
+      return (world.records[type.slug] ?? [])
+        .filter((record) => !isArchived(record))
+        .flatMap((record) => pick(fields, record, range, today).map((item) => ({ ...item, title: oneLineIn(world, type, record), made: record.createdAt })));
+    });
+  const overdue = named((fields, record, span, day) => overdueItemsOf(fields, record, span, day ?? today)).sort(datedDueOrder(range.timeZone));
+  const { items, more } = cutPerDay([...named(datedItemsOf), ...overdue.slice(0, overdueMax)], range);
+  const rests = new Map<string, OverdueRest>();
+  for (const { type, field } of overdue.slice(overdueMax)) rests.set(`${type}:${field}`, { type, field, day: today, more: (rests.get(`${type}:${field}`)?.more ?? 0) + 1 });
+  return Response.json({ items, more, overdueMore: [...rests.values()] });
+}
+
+function todayRoute(world: RecordsAndLists, params: URLSearchParams): Response {
+  const today = params.get("today") ?? "";
+  const span = { from: today, to: today, timeZone: params.get("timeZone") ?? "UTC" };
+  const found = entityTypes
+    .filter((type) => todayTypes.includes(type.slug as EntitySlug))
+    .flatMap((type) => {
+      const fields = datedFieldsOf(resolveEntityType(type, []));
+      return (world.records[type.slug] ?? [])
+        .filter((record) => !isArchived(record))
+        .flatMap((record) => [...datedItemsOf(fields, record, span, today), ...overdueItemsOf(fields, record, span, today)].map((item) => ({ ...item, made: record.createdAt })));
+    });
+  const { items, total } = todayCut(found, 0, Number(params.get("show")), span.timeZone);
+  const titled = items.flatMap((item) => {
+    const type = entityTypes.find((candidate) => candidate.slug === item.type);
+    const record = world.records[item.type]?.find((candidate) => candidate.id === item.id);
+    return type && record ? [{ ...item, title: oneLineIn(world, type, record) }] : [];
   });
-  return Response.json(cutPerDay(items, range));
+  return Response.json({ items: titled, total } satisfies TodayCut);
 }
 
 function search(world: RecordsAndLists, params: URLSearchParams): Response {

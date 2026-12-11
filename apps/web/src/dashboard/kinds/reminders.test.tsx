@@ -51,7 +51,7 @@ function renderWidgets(records: EntityRecord[], widgets: Widget[], answer?: Answ
   api = fakeEntitiesApi({ records: { notes: records }, fallback: answerEmpty, dashboard: { ...defaultDashboard, widgets } });
   const fetch = vi.fn(
     async (url: string, init?: RequestInit) =>
-      (url === remindersPath ? answer?.(url) : init?.method === "PATCH" && url.startsWith("/api/entities/notes/") ? write?.(url, init) : undefined) ?? api.fetch(url, init),
+      (url.startsWith(`${remindersPath}?`) ? answer?.(url) : init?.method === "PATCH" && url.startsWith("/api/entities/notes/") ? write?.(url, init) : undefined) ?? api.fetch(url, init),
   );
   vi.stubGlobal("fetch", fetch);
   const component = () => (
@@ -71,7 +71,7 @@ function renderWidgets(records: EntityRecord[], widgets: Widget[], answer?: Answ
       </UndoProvider>
     </QueryClientProvider>,
   );
-  return () => fetch.mock.calls.filter(([url]) => url === remindersPath).length;
+  return () => fetch.mock.calls.filter(([url]) => url.startsWith(`${remindersPath}?`)).length;
 }
 
 const region = () => screen.findByRole("region", { name: words.title });

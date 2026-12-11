@@ -31,7 +31,9 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Routine**: the user's repeating Blocks (decisions-calendar D95). _Avoid_: Schedule, Template.
 **Block**: time the user placed on the Calendar, with a name ("Outreach 09:00-10:00"); may repeat. _Avoid_: Time block, Slot, Event.
 **Goal**: a weekly number for one activity the app counts itself ("10 Applications a week") (decisions-calendar D97). _Avoid_: Target, Quota.
-**Task**: a to-do the user ticks, with an optional day; may repeat (decisions-calendar D96). _Avoid_: Todo.
+**Task**: a to-do the user ticks, with an optional day and time; with a time it rings as a Reminder does (decisions-calendar D96). _Avoid_: Todo.
+**To Do order**: the one order of Tasks and Reminders everywhere: by day, then time, then oldest made first (`toDoOrder`); in lists done ones last. _Avoid_: Due order.
+**Today Widget**: the Dashboard Widget titled Today: today's Blocks and open Tasks in time order, overdue Tasks first. The Top Band's landmark is Summary, so the two never share a name. _Avoid_: Today's Plan, Agenda.
 **Dashboard**: the home page at `/`: a Top Band over Widgets in Main and side columns, arranged in Edit mode. _Avoid_: Home, Overview.
 **Widget**: one Dashboard tile. _Avoid_: Card, Panel.
 **Edit mode**: the Dashboard while Edit Dashboard is on: cards move on a draft (decisions-dashboard D92); its panel or phone sheet is Dashboard Options. _Avoid_: Layout menu.
@@ -57,5 +59,5 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Search or Create**: the menu opened by Ctrl+K or a page bar, sidebar or phone button: finds records, runs New, Go to and Actions rows. Code: `commands/`, `CommandMenu`. `palette` there means Colors. _Avoid_: Command palette.
 **UI label**: a UI word that differs from the code name (`kind` is "Type", `several` is "Allow Multiple"). Code names never show as text.
 **Mention**: an @ reference to a record in rich text. _Avoid_: Tag, Link.
-**Saved view**: a named list state per entity type; "All" is the unsaved default. _Avoid_: Filter set, Preset.
-**View type**: how a list draws its records: table or kanban. _Avoid_: Layout, Mode.
+**Saved view**: a named list state per entity type, kept as soon as the user changes it. "All" is one too, but only its look is kept; its filters stay unsaved. _Avoid_: Filter set, Preset.
+**View type**: how a list draws its records: table or board (`kanban` in code). _Avoid_: Layout, Mode.

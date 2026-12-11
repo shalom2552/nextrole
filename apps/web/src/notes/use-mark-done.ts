@@ -1,6 +1,6 @@
 import { copy, type EntityRecord, entityTitle, isDoneReminder, nextReminder, noteType, type Reminder, readReminder, type ReminderState } from "@nextrole/shared";
 import { PinIcon, PinOffIcon } from "lucide-react";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useRowWrite } from "../components/RowActions";
 import { browserTimeZone } from "../api/client";
 import { useUpdateEntity } from "../entities/api";
@@ -39,6 +39,11 @@ export function useMarkDone(): (note: MarkableNote) => Promise<void> {
     },
     [mutateAsync, today],
   );
+}
+
+export function useNoteDueDone() {
+  const markDone = useMarkDone();
+  return useMemo(() => ({ run: markDone, error: words.markDone.error }), [markDone]);
 }
 
 export function useMarkNotDone(): (note: Pick<MarkableNote, "id" | "title">) => Promise<void> {

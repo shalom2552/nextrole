@@ -1,7 +1,8 @@
 import { formatLocal } from "../copy/format.js";
 import type { DeclaredFieldKind, FieldDefinition, FieldOfKind } from "../entity-types.js";
 import type { EntityRecord } from "../fields/entity-values.js";
-import { dayTimeAt } from "../fields/day-time.js";
+import { dayTimeAt, readDayTime } from "../fields/day-time.js";
+import { dueKey } from "../fields/due.js";
 import { parseSalary, salaryText, yearlySalary } from "../fields/salary.js";
 import { idsOf, isEmptyValue } from "../fields/values.js";
 import { fixedListOf, fixedValueOf, fixedValuesOf } from "../fixed-lists.js";
@@ -52,6 +53,7 @@ interface ListKind<K extends DeclaredFieldKind> {
   text: Reader<K, string> | null;
   sortKey: Reader<K, SortKey | null> | null;
   sortable?: (field: FieldOfKind<K>) => boolean;
+  tiesByCreated?: true;
   filter: FilterType | null;
   filterValue?: Reader<K, unknown>;
   filterHint?: string;
@@ -199,7 +201,11 @@ const textKind: ListKind<"text" | "longText" | "url" | "email" | "phone"> = {
 
 const atKind: ListKind<"followUp" | "reminder"> = {
   text: null,
-  sortKey: (value) => instantKey(dayTimeAt(value)),
+  sortKey: (value, _field, _record, context) => {
+    const when = readDayTime(value);
+    return when && dueKey(when, context.timeZone);
+  },
+  tiesByCreated: true,
   filter: "date",
   filterValue: dayTimeAt,
   grouping: (field) => byMonth(noValueOf(field), (record) => dayTimeAt(record.values[field.key])),

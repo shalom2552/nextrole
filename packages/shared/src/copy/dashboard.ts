@@ -6,7 +6,7 @@ import { lists } from "./lists.js";
 import { records } from "./records.js";
 import { type Noun, terms } from "./terms.js";
 
-const { dashboard: place, widget, followUp, interaction, quiet, application, contact, view, note, reminder } = terms;
+const { dashboard: place, widget, followUp, interaction, quiet, application, contact, view, note, reminder, block, task } = terms;
 
 const followUpsDue = `${followUp.title.many} Due`;
 
@@ -19,6 +19,8 @@ const quietApplications = `${quiet.title} ${application.title.many}`;
 const stickyNote = "Sticky Note";
 
 const show = "Show";
+
+const rows = { one: "Row", many: "Rows" };
 
 const countWords: Readonly<Record<number, string>> = { 1: "one", 2: "two", 3: "three" };
 
@@ -109,6 +111,17 @@ export const dashboard = {
       loadError: common.loadError(interaction.title.many),
       ...opens,
     },
+    today: {
+      title: common.when.today,
+      description: `${capitalized(common.near.today)}’s ${block.sentence.many} and ${task.sentence.many} in time order, overdue ${task.sentence.many} first.`,
+      shown: (n: number) => count(n, rows),
+      empty: {
+        title: `No ${block.title.many} or ${task.title.many} ${common.when.today}`,
+        description: `${capitalized(task.sentence.many)} due ${common.near.today} and ${block.sentence.many} on ${common.near.today}’s ${app.nav.calendar} show here.`,
+      },
+      loadError: common.loadError(`${block.title.many} and ${task.title.many}`),
+      ...opens,
+    },
     stickyNote: {
       title: stickyNote,
       description: `One of your ${note.sentence.many}, to read and edit here.`,
@@ -133,7 +146,7 @@ export const dashboard = {
       title: `Saved ${view.title.one}`,
       description: `The first rows of a saved ${view.sentence.one}, filtered and sorted as on its list.`,
       options: { view: view.title.one, show },
-      shown: (n: number) => count(n, { one: "Row", many: "Rows" }),
+      shown: (n: number) => count(n, rows),
       shownCards: (n: number) => count(n, { one: "Card", many: "Cards" }),
       choose: `Choose a ${view.title.one}`,
       chooseAnother: `Choose Another ${view.title.one}`,
@@ -173,7 +186,7 @@ export const dashboard = {
   more: (shown: number, total: number) => `Showing ${shown} of ${total}.`,
 
   band: {
-    label: "Today",
+    label: "Summary",
     greeting: (part: string, name: string | undefined) => (name ? `Good ${part}, ${name}` : `Good ${part}`),
     due: (n: string) => `${n} due`,
     noCount: "–",

@@ -39,6 +39,8 @@ const draftOf = (kind: WidgetKind, options: Readonly<Record<string, unknown>> = 
 export function WidgetGallery({ open, onOpenChange, widgets, onAdd, carry, kinds = widgetKinds }: WidgetGalleryProps) {
   const full = widgets.length >= dashboardWidgetLimit;
   const placed = new Set(widgets.map((widget) => widget.kind));
+  const taken = (kind: WidgetKind) => !kind.several && placed.has(kind.slug);
+  const shown = [...kinds].sort((a, b) => Number(taken(a)) - Number(taken(b)) || a.rank - b.rank || a.slug.localeCompare(b.slug));
   const picked = useRef<Picked | null>(null);
   const leaving = useRef<string | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -108,8 +110,8 @@ export function WidgetGallery({ open, onOpenChange, widgets, onAdd, carry, kinds
       >
         <DialogViewBody>
           <div className="grid gap-buttons md:grid-cols-2">
-            {kinds.map((kind) => (
-              <KindTile key={kind.slug} kind={kind} taken={!kind.several && placed.has(kind.slug)} full={full} onAdd={add} onLeave={leave} onLift={lift} />
+            {shown.map((kind) => (
+              <KindTile key={kind.slug} kind={kind} taken={taken(kind)} full={full} onAdd={add} onLeave={leave} onLift={lift} />
             ))}
           </div>
         </DialogViewBody>
