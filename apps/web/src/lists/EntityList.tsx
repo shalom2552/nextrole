@@ -113,6 +113,8 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const columnsQuery = { ...query, data: waiting ? undefined : board?.columns };
   const viewTabs = useViewTabs(views, searchBox, loadFailure(kanban ? columnsQuery : groupsQuery) !== null);
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
+  const doneRule = builtIn.done;
+  const done = useMemo(() => doneRule && ((record: EntityRecord) => doneRule.is(record.values)), [doneRule]);
   const phone = useBelow("md");
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
   const name = useMemo(() => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""), [type, identify]);
@@ -216,6 +218,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
             empty={empty}
             bar={bar}
             lead={rowLead}
+            done={done}
           />
         )}
       </div>

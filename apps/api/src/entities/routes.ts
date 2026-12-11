@@ -5,6 +5,8 @@ import {
   type EntityRecord,
   type EntityValues,
   entityTitle,
+  fixedListOf,
+  fixedValueOf,
   isEmptyValue,
   isRecord,
   isUuid,
@@ -100,6 +102,7 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
 
   async function valueName(db: JournalReader, field: ResolvedField, value: unknown): Promise<string | null | undefined> {
     if (isEmptyValue(value)) return null;
+    if (field.kind === "fixedOption") return fixedValueOf(fixedListOf(field.fixedList), value)?.label;
     if (field.kind !== "singleOption" || typeof value !== "string") return undefined;
     return (await optionNames(db, apiOptionListParts, field.list, [value])).get(value);
   }

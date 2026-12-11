@@ -1,6 +1,7 @@
 import { bulkLimit, copy } from "@nextrole/shared";
-import { type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type HTMLAttributes, type MouseEvent, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { dragStart } from "../../components/drag-start";
 import { useBelow } from "../../hooks/use-below";
 
 export interface Selection {
@@ -100,4 +101,60 @@ export function SelectAllBox({ selection, disabled }: { selection: Selection; di
 
 export function RowBox<Row>({ picking, row, id, checked }: { picking: RowPicking<Row>; row: Row; id: string; checked: boolean }) {
   return <SelectBox kind="row" label={copy.common.components.selectRow(picking.name(row))} checked={checked} onToggle={() => picking.toggle(id)} />;
+}
+
+export const holdToPick = 500;
+
+type HoldHandlers = Pick<HTMLAttributes<HTMLElement>, "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onContextMenu">;
+
+export interface RowHold {
+  on: (id: string) => HoldHandlers;
+  swallowed: (event: MouseEvent<HTMLElement>) => boolean;
+}
+
+export function useRowHold(toggle: ((id: string) => void) | undefined): RowHold | undefined {
+  const press = useRef<{ id: string; x: number; y: number; timer: number } | null>(null);
+  const swallow = useRef(false);
+  return useMemo(() => {
+    if (!toggle) return undefined;
+    const stop = () => {
+      if (press.current) window.clearTimeout(press.current.timer);
+      press.current = null;
+    };
+    const pick = () => {
+      const id = press.current?.id;
+      stop();
+      if (id === undefined) return;
+      swallow.current = true;
+      toggle(id);
+    };
+    return {
+      on: (id) => ({
+        onPointerDown: (event: PointerEvent<HTMLElement>) => {
+          stop();
+          swallow.current = false;
+          if (event.pointerType !== "touch" || !event.isPrimary || (event.target as Element).closest("button")) return;
+          press.current = { id, x: event.clientX, y: event.clientY, timer: window.setTimeout(pick, holdToPick) };
+        },
+        onPointerMove: (event: PointerEvent<HTMLElement>) => {
+          const at = press.current;
+          if (at && Math.hypot(event.clientX - at.x, event.clientY - at.y) > dragStart.tolerance) stop();
+        },
+        onPointerUp: stop,
+        onPointerCancel: stop,
+        onContextMenu: (event: MouseEvent<HTMLElement>) => {
+          if (!press.current && !swallow.current) return;
+          event.preventDefault();
+          pick();
+        },
+      }),
+      swallowed: (event) => {
+        if (!swallow.current) return false;
+        swallow.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+        return true;
+      },
+    };
+  }, [toggle]);
 }

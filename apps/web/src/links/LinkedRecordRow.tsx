@@ -24,6 +24,7 @@ interface LinkedRecordRowProps {
   twoLines?: boolean;
   icon?: LucideIcon;
   archived?: boolean;
+  done?: boolean;
   ref?: Ref<HTMLLIElement>;
   item?: Omit<ComponentProps<"li">, "className" | "children" | "ref">;
 }
@@ -44,6 +45,7 @@ export function LinkedRecordRow({
   twoLines = false,
   icon,
   archived = false,
+  done = false,
   ref,
   item,
 }: LinkedRecordRowProps) {
@@ -75,7 +77,7 @@ export function LinkedRecordRow({
           <MarkedName
             archived={archived}
             name={
-              <span data-slot="linked-row-title" className={cn("truncate text-row-title", !title && "text-faint")} title={title || undefined}>
+              <span data-slot="linked-row-title" className={cn("truncate text-row-title", (!title || done) && "text-faint", done && "line-through")} title={title || undefined}>
                 {title || emptyTitle}
               </span>
             }

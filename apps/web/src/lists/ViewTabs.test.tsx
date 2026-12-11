@@ -44,7 +44,6 @@ const loaded = (data: readonly SavedView[] | undefined, error: Error | null = nu
 function handle(overrides: Partial<ViewsHandle> = {}): ViewsHandle {
   return {
     views: loaded([remote, berlin]),
-    homeName: copy.lists.views.all,
     current: null,
     dirty: false,
     fixed: false,
@@ -110,11 +109,6 @@ test("the tabs read as tabs, All first, and the current view's is the one select
 
   rerender(<ViewTabs views={handle({ current: "gone" })} />);
   expect(tab(all).getAttribute("aria-selected")).toBe("true");
-});
-
-test("the first tab carries the name of the type's home view", () => {
-  render(<ViewTabs views={handle({ homeName: copy.lists.views.todo })} />, { wrapper: WithQueries });
-  expect(within(screen.getByRole("tablist", { name: copy.lists.views.tabs })).getAllByRole("tab")[0]).toBe(tab(copy.lists.views.todo));
 });
 
 test("only the current saved view's tab says it opens a menu", () => {

@@ -1,12 +1,12 @@
 import { bulkLimit, copy, type Option, organizationKindsList } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { UsersIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { OptionCell, type OptionSource, OptionSources } from "../entities/fields/cells";
-import { useRowSelection } from "../lists/bulk/row-selection";
+import { holdToPick, useRowSelection } from "../lists/bulk/row-selection";
 import { EmptyState } from "./EmptyState";
 import { type DataTableColumn, DataTable, type DataTableProps, type TableGroup } from "./DataTable";
 import { installTrail } from "./history-trail";
@@ -594,6 +594,77 @@ test("on a phone a row has its box, and once something is picked a tap on a row 
   fireEvent.click(screen.getByRole("link", { name: "Grace" }));
   expect(box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked")).toBe("true");
   expect(router.state.location.pathname).toBe("/");
+});
+
+const frameOf = (router: { container: HTMLElement }) => router.container.querySelector("[data-slot=table-frame]");
+
+test("with a row lead the boxes rest out of sight until something is picked; with none they always show", async () => {
+  const router = renderTable({ lead: () => <button type="button">Star</button> }, { selectable: true });
+  await screen.findByRole("link", { name: "Grace" });
+  expect(frameOf(router)?.hasAttribute("data-quiet-boxes")).toBe(true);
+  expect(frameOf(router)?.hasAttribute("data-picking")).toBe(false);
+
+  fireEvent.click(box(copy.common.components.selectRow("Grace")));
+  expect(frameOf(router)?.hasAttribute("data-picking")).toBe(true);
+  cleanup();
+
+  const plain = renderTable({}, { selectable: true });
+  await screen.findByRole("link", { name: "Grace" });
+  expect(frameOf(plain)?.hasAttribute("data-quiet-boxes")).toBe(false);
+});
+
+const touch = { pointerType: "touch", isPrimary: true, button: 0 };
+
+test.each([
+  ["a stacked row", 400],
+  ["the table", undefined],
+])("with a row lead a touch hold on %s picks it, and the tap that ends the hold neither opens nor unpicks it", async (_, width) => {
+  if (width) window.innerWidth = width;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const router = renderTable({ lead: () => <button type="button">Star</button> }, { selectable: true });
+    const grace = await vi.waitFor(() => screen.getByRole("link", { name: "Grace" }));
+
+    fireEvent.pointerDown(grace, { ...touch, clientX: 10, clientY: 10 });
+    act(() => vi.advanceTimersByTime(holdToPick));
+    fireEvent.pointerUp(grace, touch);
+    fireEvent.click(grace);
+
+    expect(box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked")).toBe("true");
+    expect(router.state.location.pathname).toBe("/");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a touch hold picks nothing when it moves, when it is let go early, with a mouse, or on a list with no row lead", async () => {
+  window.innerWidth = 400;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    renderTable({ lead: () => <button type="button">Star</button> }, { selectable: true });
+    const grace = await vi.waitFor(() => screen.getByRole("link", { name: "Grace" }));
+    const picked = () => box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked");
+
+    fireEvent.pointerDown(grace, { ...touch, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(grace, { ...touch, clientX: 10, clientY: 40 });
+    act(() => vi.advanceTimersByTime(holdToPick));
+    fireEvent.pointerDown(grace, { ...touch, clientX: 10, clientY: 10 });
+    act(() => vi.advanceTimersByTime(holdToPick / 2));
+    fireEvent.pointerUp(grace, touch);
+    act(() => vi.advanceTimersByTime(holdToPick));
+    fireEvent.pointerDown(grace, { pointerType: "mouse", isPrimary: true, button: 0 });
+    act(() => vi.advanceTimersByTime(holdToPick));
+    expect(picked()).toBe("false");
+    cleanup();
+
+    renderTable({}, { selectable: true });
+    const plain = await vi.waitFor(() => screen.getByRole("link", { name: "Grace" }));
+    fireEvent.pointerDown(plain, { ...touch, clientX: 10, clientY: 10 });
+    act(() => vi.advanceTimersByTime(holdToPick));
+    expect(picked()).toBe("false");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("on a phone a row opens on a tap while nothing is picked", async () => {

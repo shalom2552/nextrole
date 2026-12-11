@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { taskType } from "../entities/tasks.js";
 import { resolveEntityType } from "./custom-fields.js";
 import { emptyEntityValues, type EntityRecord } from "./entity-values.js";
-import { homeViewOf } from "../lists/built-in-views.js";
+import { starterViews } from "../lists/built-in-views.js";
 import { applyListState } from "../lists/apply.js";
 import { listFieldsOf } from "../lists/fields.js";
 import { dueGroup, dueKey } from "./due.js";
@@ -57,7 +57,7 @@ describe("the To do order", () => {
 
   test("the To Do view lists overdue, today with no time, today by time, later, then no day", () => {
     const type = resolveEntityType(taskType, []);
-    const view = homeViewOf("tasks");
+    const view = starterViews.find((one) => one.entityType === "tasks");
     if (!view) throw new Error("No To Do view.");
     const task = (title: string, day: { at: string; timed: boolean } | null, state = "open"): EntityRecord => ({
       id: title,
@@ -83,7 +83,7 @@ describe("the To do order", () => {
 
   test("on the same day, and among no day, the one made first comes first", () => {
     const type = resolveEntityType(taskType, []);
-    const view = homeViewOf("tasks");
+    const view = starterViews.find((one) => one.entityType === "tasks");
     if (!view) throw new Error("No To Do view.");
     const task = (title: string, createdAt: string, day: string | null): EntityRecord => ({
       id: `id-${title}`,

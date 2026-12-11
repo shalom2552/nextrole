@@ -3,7 +3,7 @@ import { resolveEntityType } from "../fields/custom-fields.js";
 import { contactType } from "../entities/contacts.js";
 import { entityTypeOf } from "../registry.js";
 import { lists } from "../copy/lists.js";
-import { allViewKey, builtInViews, homeTabName, homeViewOf, isHomeView, viewTitle } from "./built-in-views.js";
+import { allViewKey, builtInViews, starterViews, viewTitle } from "./built-in-views.js";
 import { boardFields, listFieldsOf } from "./fields.js";
 import { parseListState } from "./state.js";
 
@@ -35,21 +35,18 @@ test("an All view is titled by its type, and any other view by its name", () => 
   expect(viewTitle({ entityType: "applications", key: "pipeline", name: "Pipeline" })).toBe("Pipeline");
 });
 
-test("Tasks open on To Do, open Tasks by day, in place of an All view; other types open on All", () => {
-  expect(homeViewOf("tasks")).toMatchObject({
-    key: "todo",
-    name: lists.views.todo,
-    state: { filters: [{ field: "state", type: "fixed", values: ["open"] }], sort: { field: "day", direction: "asc" } },
-  });
-  expect(builtInViews.some((view) => view.entityType === "tasks" && view.key === allViewKey)).toBe(false);
-  expect(homeTabName("tasks")).toBe(lists.views.todo);
-  expect(homeTabName("contacts")).toBe(lists.views.all);
-  expect(viewTitle({ entityType: "tasks", key: "todo", name: lists.views.todo })).toBe(lists.views.todo);
-});
-
-test("a home view is the All view or a type's own, never the Pipeline or a saved one", () => {
-  expect(isHomeView({ entityType: "tasks", key: "todo" })).toBe(true);
-  expect(isHomeView({ entityType: "contacts", key: allViewKey })).toBe(true);
-  expect(isHomeView({ entityType: "applications", key: "pipeline" })).toBe(false);
-  expect(isHomeView({ entityType: "contacts", key: null })).toBe(false);
+test("Tasks open on All like every list; To Do, open Tasks by day, is a starter view that parses for Tasks", () => {
+  expect(builtInViews.find((view) => view.entityType === "tasks")).toMatchObject({ key: allViewKey, state: { filters: [] } });
+  expect(starterViews).toEqual([
+    expect.objectContaining({
+      entityType: "tasks",
+      name: lists.views.todo,
+      state: expect.objectContaining({ filters: [{ field: "state", type: "fixed", values: ["open"] }], sort: { field: "day", direction: "asc" } }),
+    }),
+  ]);
+  for (const view of starterViews) {
+    const type = entityTypeOf(view.entityType);
+    if (!type) throw new Error(`No record type ${view.entityType}.`);
+    expect(parseListState(view.state, type)).toEqual({ ok: true, value: view.state });
+  }
 });

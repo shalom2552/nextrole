@@ -1,13 +1,16 @@
-import { contactType, copy, emptyEntityValues, fieldTextLimits, optionLists } from "@nextrole/shared";
+import { contactType, copy, emptyEntityValues, fieldTextLimits, optionLists, starterViews } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
-import { fakeViewsApi } from "../views/fake-api";
+import { fakeViewsApi, testView } from "../views/fake-api";
+import { testCustomField } from "../custom-fields/fake-api";
 import { api, backend, elsewhere, loadedRows, openAddress, resetPage, serve, setupApplications, titles, toastOf } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
 
 const words = copy.records.tasks;
 const day = (date: string) => ({ at: `${date}T00:00:00.000Z`, timed: false, repeat: "never", days: [], anchor: null });
+const todoState = starterViews.find((view) => view.entityType === "tasks")?.state;
+const todo = testView(1, { entityType: "tasks", name: copy.lists.views.todo, ...(todoState && { state: todoState }) });
 
 beforeEach(() => {
   const lists = fakeOptionListsApi(optionLists, {});
@@ -19,22 +22,25 @@ beforeEach(() => {
         testRecord(3, { title: "Thank Dana", day: day("2026-12-02"), state: "done", notes: null }),
       ],
     },
-    fallback: fakeViewsApi([], lists.fetch).fetch,
+    fallback: fakeViewsApi([todo], lists.fetch).fetch,
     lists: lists.lists,
   });
 });
 
 afterEach(resetPage);
 
-test("Tasks opens on To Do: open Tasks only, earliest day first", async () => {
+test("Tasks opens on All, open and done Tasks earliest day first, a done one ticked with its title faint and struck; To Do is the second tab", async () => {
   await openAddress("/tasks");
   await screen.findByRole("heading", { level: 1, name: copy.terms.task.title.many });
   await loadedRows();
 
   const tabs = within(screen.getByRole("tablist", { name: copy.lists.views.tabs })).getAllByRole("tab");
-  expect(tabs[0]).toBe(screen.getByRole("tab", { name: copy.lists.views.todo }));
+  expect(tabs).toEqual([screen.getByRole("tab", { name: copy.lists.views.all }), screen.getByRole("tab", { name: copy.lists.views.todo })]);
   expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
-  await waitFor(() => expect(titles()).toEqual(["Book the mock interview", "Send the portfolio"]));
+  await waitFor(() => expect(titles()).toEqual(["Book the mock interview", "Thank Dana", "Send the portfolio"]));
+  expect(tickOf("Thank Dana").getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("link", { name: "Thank Dana" }).className).toMatch(/line-through.*text-faint|text-faint.*line-through/);
+  expect(screen.getByRole("link", { name: "Send the portfolio" }).className).not.toContain("line-through");
 });
 
 test("a New Task's Due card takes a day and time but offers no Repeat, and Save sends them with the title in one write", async () => {
@@ -59,13 +65,12 @@ const undoCalls = () => api.fetch.mock.calls.map(([url]) => String(url)).filter(
 
 const tickOf = (title: string) => screen.getByRole("checkbox", { name: words.tick.label(title) });
 
-test("a row's round tick marks its Task done in one write without opening it; the row leaves To Do with an Undo toast", async () => {
+test("in All a row's round tick marks its Task done in one write without opening it; the row stays, shown done, and Undo is on the toast", async () => {
   await openAddress("/tasks");
   await loadedRows();
   const tick = await waitFor(() => tickOf("Send the portfolio"));
   expect(tick.getAttribute("aria-checked")).toBe("false");
   expect(tick.tabIndex).toBe(0);
-  expect(tick.closest("[role=row]")?.querySelector("[data-select]")).not.toBeNull();
 
   fireEvent.click(tick);
 
@@ -73,10 +78,51 @@ test("a row's round tick marks its Task done in one write without opening it; th
   await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }]));
   expect(window.location.pathname).toBe("/tasks");
   const toast = toastOf(await screen.findByText(words.markDone("Send the portfolio")));
-  await waitFor(() => expect(titles()).toEqual(["Book the mock interview"]));
+  await waitFor(() => expect(screen.getByRole("link", { name: "Send the portfolio" }).className).toContain("line-through"));
+  expect(titles()).toEqual(["Book the mock interview", "Thank Dana", "Send the portfolio"]);
+  expect(tickOf("Send the portfolio").getAttribute("aria-checked")).toBe("true");
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(undoCalls()).toHaveLength(1));
   expect(patches()).toHaveLength(1);
+});
+
+test("in To Do a ticked row leaves with an Undo toast", async () => {
+  await openAddress("/tasks");
+  await loadedRows();
+  fireEvent.click(screen.getByRole("tab", { name: copy.lists.views.todo }));
+  await waitFor(() => expect(titles()).toEqual(["Book the mock interview", "Send the portfolio"]));
+
+  fireEvent.click(tickOf("Send the portfolio"));
+
+  const toast = toastOf(await screen.findByText(words.markDone("Send the portfolio")));
+  await waitFor(() => expect(titles()).toEqual(["Book the mock interview"]));
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(undoCalls()).toHaveLength(1));
+});
+
+const pick = (title: string) => fireEvent.click(screen.getByRole("checkbox", { name: copy.common.components.selectRow(title) }));
+
+test("the bulk bar marks picked Tasks done in one write and offers Mark as Open once a done one is picked", async () => {
+  await openAddress("/tasks");
+  await loadedRows();
+  pick("Book the mock interview");
+  pick("Send the portfolio");
+  const bar = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(2) });
+  expect(within(bar).queryByRole("button", { name: copy.lists.bulk.markOpen })).toBeNull();
+
+  fireEvent.click(within(bar).getByRole("button", { name: copy.lists.bulk.markDone }));
+
+  const patches = () => api.writes.filter((write) => write.method === "PATCH");
+  await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: "/api/entities/tasks", body: { ids: [testId(2), testId(1)], values: { state: "done" } } }]));
+  await waitFor(() => expect(screen.queryByRole("toolbar", { name: copy.lists.bulk.selected(2) })).toBeNull());
+  expect(titles()).toEqual(["Book the mock interview", "Thank Dana", "Send the portfolio"]);
+
+  pick("Thank Dana");
+  const again = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(1) });
+  expect(within(again).queryByRole("button", { name: copy.lists.bulk.markDone })).toBeNull();
+  fireEvent.click(within(again).getByRole("button", { name: copy.lists.bulk.markOpen }));
+  await waitFor(() => expect(patches()).toHaveLength(2));
+  expect(patches()[1]?.body).toEqual({ ids: [testId(3)], values: { state: "open" } });
 });
 
 test("a done Task's page offers Mark as Not Done, which reopens it with an Undo toast; its Due card shows the day faint, not Done", async () => {
@@ -115,7 +161,7 @@ function typeAndEnter(text: string) {
   fireEvent.keyDown(addBox(), { key: "Enter" });
 }
 
-test("the Add Task row makes a Task from its title on Enter, one write each, clears and keeps focus for the next; the new Task shows in To Do", async () => {
+test("the Add Task row makes a Task from its title on Enter, one write each, clears and keeps focus for the next; the new Task shows last", async () => {
   await openAddress("/tasks");
   await loadedRows();
   expect(document.activeElement).not.toBe(addBox());
@@ -127,7 +173,7 @@ test("the Add Task row makes a Task from its title on Enter, one write each, cle
 
   await waitFor(() => expect(creates().map((write) => write.body)).toEqual([{ title: "Call Acme" }, { title: "Email Dana" }]));
   expect(document.activeElement).toBe(addBox());
-  await waitFor(() => expect(titles()).toEqual(["Book the mock interview", "Send the portfolio", "Call Acme", "Email Dana"]));
+  await waitFor(() => expect(titles()).toEqual(["Book the mock interview", "Thank Dana", "Send the portfolio", "Call Acme", "Email Dana"]));
 });
 
 test("the Add Task row sends nothing for an empty line, Escape clears it, and a refused title stays with the reason at the field", async () => {
@@ -168,6 +214,8 @@ test("an Application's page lists its Tasks with ticks, open ones first in To Do
       .getByRole("checkbox", { name: words.tick.label("Thank Dana") })
       .getAttribute("aria-checked"),
   ).toBe("true");
+  expect(within(section).getByText("Thank Dana").className).toContain("line-through");
+  expect(within(section).getByText("Send the take-home").className).not.toContain("line-through");
 
   fireEvent.click(within(section).getByRole("checkbox", { name: words.tick.label("Send the take-home") }));
 
@@ -180,4 +228,19 @@ test("a Contact with no Tasks says so in its Tasks section", async () => {
   await openAddress(`/contacts/${testId(21)}`);
   const section = await screen.findByRole("region", { name: copy.terms.task.title.many });
   await within(section).findByText(copy.common.components.record.empty(copy.terms.task));
+});
+
+test("an Application's Tasks section has the Add Task row, which makes a Task linked to that Application", async () => {
+  const fields = setupApplications([backend], { records: { tasks: [] } });
+  const linkField = testCustomField(1, { entityType: "tasks", label: "Application", kind: "relation", target: "applications", several: false });
+  fields.definitions.push(linkField);
+  await openAddress(`/applications/${backend.id}`);
+  const section = await screen.findByRole("region", { name: copy.terms.task.title.many });
+  const box = (await within(section).findByRole("textbox", { name: words.add })) as HTMLTextAreaElement;
+
+  fireEvent.change(box, { target: { value: "Send the take-home" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+
+  await waitFor(() => expect(creates().map((write) => write.body)).toEqual([{ title: "Send the take-home", [linkField.id]: backend.id }]));
+  await within(section).findByRole("checkbox", { name: words.tick.label("Send the take-home") });
 });

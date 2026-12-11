@@ -28,13 +28,13 @@ function saveFailed(error: unknown, name: string | null) {
 }
 
 export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement | null>, listFailed = false): ViewTabsParts {
-  const { views, homeName, current, fixed, dirty, intoAll, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
+  const { views, current, fixed, dirty, intoAll, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
   const loaded = views.data;
   const saved = useMemo(() => loaded?.filter((view) => view.key === null), [loaded]);
   const failure = loadFailure(views);
   const saidBelow = listFailed && isTransient(failure);
   const selected = fixed || saved === undefined || saved.some((view) => view.id === current) ? current : null;
-  const tabs: readonly { id: string | null; name: string }[] = [{ id: null, name: homeName }, ...(saved ?? [])];
+  const tabs: readonly { id: string | null; name: string }[] = [{ id: null, name: copy.lists.views.all }, ...(saved ?? [])];
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [toName, setToName] = useState<string | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
@@ -78,7 +78,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
       await onSave();
       return true;
     } catch (error) {
-      saveFailed(error, selected === null ? homeName : (loaded?.find((view) => view.id === selected)?.name ?? null));
+      saveFailed(error, selected === null ? copy.lists.views.all : (loaded?.find((view) => view.id === selected)?.name ?? null));
       return false;
     }
   }

@@ -1,8 +1,11 @@
-import { copy, type CustomFieldDefinition, type EntityRecord, type SavedView, starterFields } from "@nextrole/shared";
+import { changeLabel, copy, type CustomFieldDefinition, type EntityRecord, type SavedView, starterFields, taskType } from "@nextrole/shared";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { applications, contacts, mentions, organizations, tasks } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
 import { countStatements, createTestApp, type TestApp } from "../test-app.js";
+import { installBuiltInViews } from "../views/built-in.js";
+import { savedViews } from "../views/table.js";
 
 let testApp: TestApp;
 
@@ -66,6 +69,18 @@ test("a tick and an untick are one change each, named for the Task, and undo tak
   expect(unticked.json().change.label).toBe(copy.records.tasks.markNotDone("Thank Dana"));
 });
 
+test("marking 3 Tasks done at once is one change, saying what Status is now, and one undo takes all 3 back", async () => {
+  const picked = [await create("tasks", { title: "One" }), await create("tasks", { title: "Two" }), await create("tasks", { title: "Three" })];
+
+  const marked = await request("PATCH", "/api/entities/tasks", { ids: picked.map((task) => task.id), values: { state: "done" } });
+  expect(marked.statusCode).toBe(200);
+  expect(marked.json().change.label).toBe(changeLabel.changedCount({ text: copy.records.tasks.state, user: false }, 3, taskType.labels, copy.optionLists.fixed.reminderStates.done));
+  expect((await Promise.all(picked.map((task) => get(task.id)))).map((task) => task.values.state)).toEqual(["done", "done", "done"]);
+
+  expect((await request("POST", `/api/changes/${marked.json().change.id}/undo`, {})).statusCode).toBe(200);
+  expect((await Promise.all(picked.map((task) => get(task.id)))).map((task) => task.values.state)).toEqual(["open", "open", "open"]);
+});
+
 test("a Task links to one Application and one Contact through its starter fields, and its notes take mentions", async () => {
   const fields = (await request("GET", "/api/custom-fields?entityType=tasks")).json<CustomFieldDefinition[]>();
   expect(fields.map(({ label, kind }) => ({ label, kind }))).toEqual(starterFields.tasks.map(({ label, kind }) => ({ label, kind })));
@@ -96,10 +111,21 @@ test("archived Tasks leave the list and come back on restore; Search finds a Tas
   expect((await request("GET", "/api/entities/tasks")).json<EntityRecord[]>().map((record) => record.id)).toEqual([task.id]);
 });
 
-test("Tasks have the To Do view built in, and no All view", async () => {
+test("Tasks open on All, and To Do is a saved view installed once: deleted, a restart does not bring it back", async () => {
+  await withoutJournal(testApp.database.db, (tx) => tx.delete(savedViews).where(eq(savedViews.entityType, "tasks")));
+  await installBuiltInViews(testApp.database.db);
+  await installBuiltInViews(testApp.database.db);
   const views = (await request("GET", "/api/views?entityType=tasks")).json<SavedView[]>();
-  expect(views.map(({ key, name }) => ({ key, name }))).toEqual([{ key: "todo", name: copy.lists.views.todo }]);
-  expect(views[0]?.state.filters).toEqual([{ field: "state", type: "fixed", values: ["open"] }]);
+  expect(views.map(({ key, name }) => ({ key, name }))).toEqual([
+    { key: "all", name: copy.lists.views.all },
+    { key: null, name: copy.lists.views.todo },
+  ]);
+  const todo = views[1];
+  expect(todo?.state.filters).toEqual([{ field: "state", type: "fixed", values: ["open"] }]);
+
+  expect((await request("DELETE", `/api/views/${todo?.id}`)).statusCode).toBe(200);
+  await installBuiltInViews(testApp.database.db);
+  expect((await request("GET", "/api/views?entityType=tasks")).json<SavedView[]>().map(({ key }) => key)).toEqual(["all"]);
 });
 
 const tasksOf = (slug: string, id: string) => request("GET", `/api/entities/${slug}/${id}/tasks`);

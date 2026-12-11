@@ -1,5 +1,6 @@
-import { copy, taskType } from "@nextrole/shared";
+import { copy, type EntityValues, taskType } from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { errorMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
 import { LineInput } from "../components/LineInput";
@@ -9,30 +10,30 @@ import { useCreateEntity } from "../entities/api";
 
 const label = copy.records.tasks.add;
 
-export function AddTaskRow() {
+export function AddTaskRow({ values, inCard = false }: { values?: EntityValues; inCard?: boolean }) {
   const { mutateAsync } = useCreateEntity(taskType);
   const { error, errorId, input } = useAddLine((typed) =>
-    mutateAsync({ [taskType.titleField]: typed.trim() }).then(
+    mutateAsync({ ...values, [taskType.titleField]: typed.trim() }).then(
       () => null,
       (failure: unknown) => errorMessage(failure),
     ),
   );
 
   return (
-    <div data-slot="add-task" className="border-b px-edge py-stacked-y">
-      <div className="flex items-center gap-lead-title ps-button-hit">
+    <div data-slot="add-task" className={cn("border-b last:border-b-0", inCard ? "px-card py-linked-row-y" : "px-edge py-stacked-y")}>
+      <div className={cn("grid grid-cols-[auto_minmax(0,1fr)] items-center", inCard ? "gap-x-linked-row" : "gap-x-lead-title ps-button-hit pointer-coarse:ps-0")}>
         <span aria-hidden className="flex w-row-lead shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-icon">
           <PlusIcon />
         </span>
-        <div data-slot="inline-field" className="min-w-0 flex-1">
+        <div data-slot="inline-field" className="min-w-0">
           <LineInput {...nativeInput.text} {...input} name={inputName(taskType.slug, "add")} aria-label={label} placeholder={label} className="-ms-input-text" />
         </div>
+        {error && (
+          <ErrorText id={errorId} className="col-start-2">
+            {error}
+          </ErrorText>
+        )}
       </div>
-      {error && (
-        <ErrorText id={errorId} className="ps-add-title">
-          {error}
-        </ErrorText>
-      )}
     </div>
   );
 }

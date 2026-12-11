@@ -193,6 +193,8 @@ export const lists = {
     delete: common.delete,
     archive: common.archive,
     restore: common.restore,
+    markDone: "Mark as Done",
+    markOpen: "Mark as Open",
     archiveError: (n: number, thing: Noun) => `Couldn’t archive ${count(n, thing.sentence)}.`,
     restoreError: (n: number, thing: Noun) => `Couldn’t restore ${count(n, thing.sentence)}.`,
     deleteTitleOne: (name: string) => `Delete ${quote(name)}?`,

@@ -273,7 +273,6 @@
   --spacing-row-lead: var(--spacing-control-icon);
   --spacing-box-lead: calc(var(--spacing-button-hit) - var(--spacing-row-lead));
   --spacing-lead-title: 0.75rem;
-  --spacing-add-title: calc(var(--spacing-button-hit) + var(--spacing-row-lead) + var(--spacing-lead-title));
   --spacing-input-text: calc(var(--spacing-input-x) + var(--spacing-hairline));
   --spacing-sort-arrow: 0.75rem;
   --spacing-sort-gap: 0.25rem;
@@ -879,6 +878,20 @@
 :is([data-select], [data-tick])::after {
   @media (pointer: coarse) {
     inset: min(0px, 50% - var(--spacing-button-hit) / 2);
+  }
+}
+@media (pointer: fine) {
+  [data-quiet-boxes]:not([data-picking]) :is(tr, [data-slot="stacked-row"]):not(:hover) :is([data-select="row"], [data-select="all"]):not(:focus-visible) {
+    opacity: 0;
+  }
+}
+@media (pointer: coarse) {
+  [data-quiet-boxes]:not([data-picking]) :is([data-select="row"], [data-select="all"]) {
+    display: none;
+  }
+  [data-quiet-boxes] :is(tr, [data-slot="stacked-row"]) {
+    -webkit-touch-callout: none;
+    user-select: none;
   }
 }
 [data-slot="calendar-chip-lead"] [data-tick]::after {
