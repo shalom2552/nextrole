@@ -127,7 +127,9 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
     return selection.ids.flatMap((id) => byId.get(id) ?? []);
   }, [data, selection.ids]);
   const shownCount = shown?.length ?? 0;
-  const bar = useMemo(() => data && <BulkBar type={data.type} records={picked} total={shownCount} selection={selection} actions={bulkActionsOf(data.type)} />, [data, picked, shownCount, selection]);
+  const actions = useMemo(() => (type ? bulkActionsOf(type) : []), [type]);
+  const selectable = actions.length > 0 ? selection : undefined;
+  const bar = useMemo(() => data && <BulkBar type={data.type} records={picked} total={shownCount} selection={selection} actions={actions} />, [data, picked, shownCount, selection, actions]);
 
   function sortBy(column: string) {
     change(({ sort: { field, direction } }) => ({ sort: { field: column, direction: field === column && direction === "asc" ? "desc" : "asc" } }));
@@ -173,7 +175,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
       archived={archivedShown}
       searching={list}
       create={result?.total === 0 && !hiding ? undefined : { label: newLabel(builtIn), to: newPath(builtIn) }}
-      onSelect={rowLead && type ? selection.start : undefined}
+      onSelect={selectable?.touch ? selectable.start : undefined}
     />
   );
   const empty = <ListEmpty type={builtIn} hiding={hiding} onClear={clearFilters} />;
@@ -211,7 +213,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
           />
         ) : (
           <DataTable
-            selection={type && selection}
+            selection={selectable}
             groups={groupsQuery}
             columns={columns}
             rowId={rowId}

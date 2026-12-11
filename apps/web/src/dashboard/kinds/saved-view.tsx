@@ -287,7 +287,7 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
     <Loaded query={loaded} title={words.loadError} loading={loading}>
       {() => (
         <div ref={keep} className="flex min-w-0 flex-col">
-          <AddedRows onAdded={kept.onAdded}>{part?.addRow?.(false)}</AddedRows>
+          <AddedRows onAdded={kept.onAdded}>{part?.addRow?.()}</AddedRows>
           {cut.total === 0 && !narrowed ? (
             <WidgetEmpty title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(plural)} adds={type} />
           ) : cut.matched === 0 ? (

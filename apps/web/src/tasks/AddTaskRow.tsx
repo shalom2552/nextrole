@@ -11,7 +11,7 @@ import { useAddedHere } from "../lists/kept-places";
 
 const label = copy.records.tasks.add;
 
-export function AddTaskRow({ values, inCard = false, boxed = false }: { values?: EntityValues; inCard?: boolean; boxed?: boolean }) {
+export function AddTaskRow({ values, inCard = false }: { values?: EntityValues; inCard?: boolean }) {
   const { mutateAsync } = useCreateEntity(taskType);
   const added = useAddedHere();
   const { error, errorId, input } = useAddLine((typed) =>
@@ -26,7 +26,7 @@ export function AddTaskRow({ values, inCard = false, boxed = false }: { values?:
 
   return (
     <div data-slot="add-task" className={cn("border-b last:border-b-0", inCard ? "px-card py-linked-row-y" : "px-edge py-stacked-y")}>
-      <div className={cn("grid grid-cols-[auto_minmax(0,1fr)] items-center", inCard ? "gap-x-linked-row" : cn("gap-x-lead-title", boxed && "ps-button-hit pointer-coarse:ps-0"))}>
+      <div className={cn("grid grid-cols-[auto_minmax(0,1fr)] items-center", inCard ? "gap-x-linked-row" : "gap-x-lead-title")}>
         <span aria-hidden className={cn("flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-icon", inCard ? "w-avatar" : "w-row-lead")}>
           <PlusIcon />
         </span>

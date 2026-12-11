@@ -35,7 +35,7 @@ export function ListToolbar({ matched, labels, loading, searchRef, views, create
         fixed={fixed}
         switchable={phone && !fixed && canBeBoard(controls.fields)}
         board={board}
-        select={phone && onSelect && controls.state.viewType !== "kanban" ? { label: copy.lists.bulk.select(labels.title.many), onSelect } : undefined}
+        select={onSelect && controls.state.viewType !== "kanban" ? { label: copy.lists.bulk.select(labels.title.many), onSelect } : undefined}
       />
     </>
   );

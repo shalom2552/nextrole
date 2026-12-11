@@ -92,19 +92,25 @@ test("on a phone a swipe that starts on a row opens the next or previous tab", a
   await waitFor(() => expect(window.location.pathname).toBe(tabPath(0)));
 });
 
-test("on a phone a swipe to another tab clears the selection and closes the bulk bar", async () => {
+test("on a phone no row rests with a box; Select starts picking, a tap picks a row, and a swipe to another tab clears the selection and closes the bulk bar", async () => {
   vi.stubGlobal("innerWidth", 400);
   setupApplications([backend], { organizations: [{ ...organization(1, "Acme"), archivedAt }, bootcamp] });
   await openAddress("/archive/organizations");
-  fireEvent.click(await screen.findByRole("checkbox", { name: copy.common.components.selectRow("Acme") }));
+  await screen.findByRole("button", { name: words.restoreRow("Acme") });
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.bulk.select(copy.terms.organization.title.many) }));
+  fireEvent.click(screen.getByRole("link", { name: /Acme/ }));
+  expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Acme") }).getAttribute("aria-checked")).toBe("true");
+  expect(window.location.pathname).toBe("/archive/organizations");
   expect(await screen.findByRole("toolbar")).toBeDefined();
 
   swipe(acmeRow(), 300, 150);
   await waitFor(() => expect(window.location.pathname).toBe(tabPath(1)));
   swipe(await nextEmpty(), 150, 300);
   await waitFor(() => expect(window.location.pathname).toBe(tabPath(0)));
-  expect((await screen.findByRole("checkbox", { name: copy.common.components.selectRow("Acme") })).getAttribute("aria-checked")).toBe("false");
+  await screen.findByRole("button", { name: words.restoreRow("Acme") });
   await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
+  expect(screen.queryByRole("checkbox", { name: copy.common.components.selectRow("Acme") })).toBeNull();
 });
 
 test("on a desktop a touch swipe does not change the tab", async () => {
