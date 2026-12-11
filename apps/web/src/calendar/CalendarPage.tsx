@@ -16,6 +16,7 @@ import {
   entityTypeOf,
   entityTypes,
   formatClock,
+  formatDay,
   formatDayRange,
   isBlockItem,
   isCalendarDay,
@@ -58,6 +59,7 @@ import { calendarPath } from "./paths";
 import { ShowMenu } from "./ShowMenu";
 import { useHiddenGroups } from "./shown-groups";
 import { TasksPanel } from "./TasksPanel";
+import { type CalendarView, isCalendarView, ViewSwitch } from "./ViewSwitch";
 import { storedValue, storeValue } from "../lib/stored";
 import type { Step } from "../components/swipe";
 import { usePager } from "../components/pager";
@@ -84,14 +86,16 @@ const noTasks: ReadonlyMap<string, DayTasks> = new Map();
 const noOthers: ReadonlyMap<string, DayOthers> = new Map();
 const panelKey = "calendarTasksPanel";
 const panelRoom = "(width >= 90rem)";
-const daysOf = (from: string) => Array.from({ length: weekDays }, (_, index) => daysAfter(from, index));
+const daysOf = (from: string, length: number) => Array.from({ length }, (_, index) => daysAfter(from, index));
 const withoutBlock = ({ block: _, ...rest }: Search): Search => rest;
+const viewOnly = (search: Search): Search => (isCalendarView(search.view) ? { view: search.view } : {});
 const dayOf = (search: Search, today: string) => (isCalendarDay(search.day) ? search.day : today);
+const lengthOf = (view: CalendarView) => (view === "day" ? 1 : weekDays);
 const words = copy.records.blocks;
 
 export function CalendarPage() {
   const settings = useSettings();
-  if (settings.data) return <CalendarWeek settings={settings.data} />;
+  if (settings.data) return <CalendarDays settings={settings.data} />;
   return (
     <Page title={copy.app.nav.calendar} layout="fill">
       <Loaded query={settings} title={copy.app.settings.loadError} loading={<LoadingBlock size="card" className="m-edge" />}>
@@ -161,19 +165,26 @@ interface Shown {
   leadOf: (tasks: ReadonlyMap<string, DayTasks>, others: ReadonlyMap<string, DayOthers>) => WeekItems["lead"];
 }
 
-function useBesideWeek({ start, drawn }: { start: string; drawn: boolean }, timeZone: string, { itemsOf, tasksOf, othersOf, leadOf }: Shown): WeekItems | null {
-  const range = useMemo(() => ({ from: start, to: daysAfter(start, weekDays - 1), timeZone }), [start, timeZone]);
+interface BesideRange {
+  start: string;
+  length: number;
+  drawn: boolean;
+}
+
+function useBesideRange({ start, length, drawn }: BesideRange, settings: Settings, timeZone: string, { itemsOf, tasksOf, othersOf, leadOf }: Shown): WeekItems | null {
+  const { from, to } = weekOf(start, settings.weekStart);
+  const range = useMemo(() => ({ from, to, timeZone }), [from, to, timeZone]);
   const read = useBesideDated(range, drawn).data;
   const answered = read?.items;
   const more = read?.more ?? noMore;
-  const days = useMemo(() => daysOf(start), [start]);
+  const days = useMemo(() => daysOf(start, length), [start, length]);
   const items = useMemo(() => itemsOf(answered), [itemsOf, answered]);
   const lead = useMemo(() => leadOf(tasksOf(read), othersOf(items, more)), [leadOf, tasksOf, othersOf, read, items, more]);
   const busy = answered === undefined;
   return useMemo(() => (drawn ? { days, items, more, busy, lead } : null), [drawn, days, items, more, busy, lead]);
 }
 
-function CalendarWeek({ settings }: { settings: Settings }) {
+function CalendarDays({ settings }: { settings: Settings }) {
   const today = useToday();
   const phone = useBelow("md");
   const router = useRouter();
@@ -181,11 +192,15 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const search = useLocation({ select: (location): Search => location.search });
   const draft = useLocation({ select: (location) => location.state.blockDraft ?? null });
   const day = dayOf(search, today);
+  const view = isCalendarView(search.view) ? search.view : phone ? "day" : settings.calendarView;
   const selected = typeof search.block === "string" ? search.block : null;
   const { from, to } = weekOf(day, settings.weekStart);
-  const days = useMemo(() => daysOf(from), [from]);
+  const length = lengthOf(view);
+  const start = length === 1 ? day : from;
+  const days = useMemo(() => daysOf(start, length), [start, length]);
+  const counted = phone && length > 1;
   const timeZone = browserTimeZone();
-  const ahead = useMemo(() => [-days.length, days.length].map((by) => ({ from: daysAfter(from, by), to: daysAfter(to, by), timeZone })), [from, to, days.length, timeZone]);
+  const ahead = useMemo(() => [-weekDays, weekDays].map((by) => ({ from: daysAfter(from, by), to: daysAfter(to, by), timeZone })), [from, to, timeZone]);
   const dated = useDated({ from, to, timeZone }, ahead);
   useDatedTicksForgotten();
   const failure = loadFailure(dated);
@@ -202,7 +217,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
       itemsOf: (all) => (all ? withoutTasks(all.filter((each) => !hidden.has(groupOf(each)))) : noItems),
       tasksOf: (answer) => (tasksShown ? dayTasksOf(answer, timeZone) : noTasks),
       othersOf: (items, more) => {
-        if (!phone) return noOthers;
+        if (!counted) return noOthers;
         const days = new Map<string, DatedItem[]>();
         for (const item of items) if (inStrip(item)) days.set(item.day, [...(days.get(item.day) ?? []), item]);
         for (const day of Object.keys(more)) if (!days.has(day)) days.set(day, []);
@@ -218,7 +233,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
         );
       },
       leadOf: (tasks, others) =>
-        tasksShown || phone
+        tasksShown || counted
           ? (on: string): ReactNode => {
               const one = tasks.get(on);
               const rest = others.get(on);
@@ -226,17 +241,17 @@ function CalendarWeek({ settings }: { settings: Settings }) {
             }
           : undefined,
     };
-  }, [hidden, kinds.groups, tasksShown, phone, press, timeZone]);
+  }, [hidden, kinds.groups, tasksShown, counted, press, timeZone]);
   const items = useMemo(() => shown.itemsOf(answered), [shown, answered]);
   const more = dated.data?.more ?? noMore;
   const tasks = useMemo(() => shown.tasksOf(dated.data), [shown, dated.data]);
   const others = useMemo(() => shown.othersOf(items, more), [shown, items, more]);
   const lead = useMemo(() => shown.leadOf(tasks, others), [shown, tasks, others]);
   const onDay = useMemo<DayPress | undefined>(() => {
-    if (tasksShown) return { label: phone ? (name) => name : copy.calendar.tasksOn, press };
-    return phone ? { label: (name) => name, press, opens: (on) => others.has(on) } : undefined;
-  }, [tasksShown, phone, press, others]);
-  const pastInWeek = (on: string) => days.includes(today) && on < today;
+    if (tasksShown) return { label: counted ? (name) => name : copy.calendar.tasksOn, press };
+    return counted ? { label: (name) => name, press, opens: (on) => others.has(on) } : undefined;
+  }, [tasksShown, counted, press, others]);
+  const pastInWeek = (on: string) => from <= today && today <= to && on < today;
   const wide = useMatches(panelRoom);
   const [panelOn, setPanelOn] = useState(() => storedValue(panelKey) === "open");
   const panelShown = wide && panelOn;
@@ -285,18 +300,19 @@ function CalendarWeek({ settings }: { settings: Settings }) {
     return days.includes(moved) ? undefined : moved;
   };
 
-  const goTo = (next: string | null) => navigate({ to: calendarPath, search: next === null ? {} : { day: next }, resetScroll: false });
-  const goStep = (by: Step) => navigate({ to: calendarPath, search: (current: Search) => ({ day: daysAfter(dayOf(current, today), by * weekDays) }), resetScroll: false });
+  const goToday = () => navigate({ to: calendarPath, search: viewOnly, resetScroll: false });
+  const goStep = (by: Step) => navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: daysAfter(dayOf(current, today), by * length) }), resetScroll: false });
+  const pickView = (picked: CalendarView) => navigate({ to: calendarPath, search: (current: Search) => ({ ...withoutBlock(current), view: picked }), resetScroll: false });
   const frame = useRef<HTMLDivElement>(null);
-  const pager = usePager(frame, from, goStep);
-  const besideOf = (step: Step) => {
-    const start = pager.beside?.step === step ? pager.beside.at : daysAfter(from, step * weekDays);
+  const pager = usePager(frame, start, goStep);
+  const besideOf = (step: Step): BesideRange => {
+    const at = pager.beside?.step === step ? pager.beside.at : daysAfter(start, step * length);
     const { settled } = pager;
-    const drawn = settled === from || pager.beside?.at === start || (settled !== null && [-weekDays, 0, weekDays].some((by) => daysAfter(settled, by) === start));
-    return { start, drawn };
+    const drawn = settled === start || pager.beside?.at === at || (settled !== null && [-length, 0, length].some((by) => daysAfter(settled, by) === at));
+    return { start: at, length, drawn };
   };
-  const previous = useBesideWeek(besideOf(-1), timeZone, shown);
-  const next = useBesideWeek(besideOf(1), timeZone, shown);
+  const previous = useBesideRange(besideOf(-1), settings, timeZone, shown);
+  const next = useBesideRange(besideOf(1), settings, timeZone, shown);
   const onOpen = useCallback(
     (opened: DatedItem) => {
       if (isBlockItem(opened)) return show((current) => ({ ...current, block: opened.id }));
@@ -443,19 +459,21 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const labelOf = useCallback((labelled: DatedItem) => copy.calendar.itemName(labelled.title, kinds.nounOf(labelled), whenOf(labelled, timeZone)), [kinds, timeZone]);
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
   const thisYear = today.slice(0, 4);
-  const range = formatDayRange(from, to, !phone || from.slice(0, 4) !== thisYear || to.slice(0, 4) !== thisYear);
+  const last = days.at(-1) ?? start;
+  const year = !phone || start.slice(0, 4) !== thisYear || last.slice(0, 4) !== thisYear;
+  const range = length === 1 ? formatDay(start, { weekday: "short", month: "short", day: "numeric", ...(year && { year: "numeric" }) }) : formatDayRange(start, last, year);
   const draftTimes = useMemo(() => draft && { start: draft.start, end: draft.end }, [draft]);
 
   return (
     <Page title={phone ? range : copy.app.nav.calendar} documentTitle={[copy.app.nav.calendar]} layout="fill">
       <div className="border-b px-edge py-list-toolbar-y md:flex md:h-dialog-head md:items-center md:py-0">
         <ActionRow className="w-full">
-          <Button variant="outline" onClick={() => pager.to(weekOf(today, settings.weekStart).from, () => goTo(null))}>
+          <Button variant="outline" onClick={() => pager.to(length === 1 ? today : weekOf(today, settings.weekStart).from, goToday)}>
             {copy.common.when.today}
           </Button>
           <div data-joined="" className="flex max-md:me-auto">
-            <IconButton label={copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => pager.step(-1)} />
-            <IconButton label={copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => pager.step(1)} />
+            <IconButton label={length === 1 ? copy.calendar.previousDay : copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => pager.step(-1)} />
+            <IconButton label={length === 1 ? copy.calendar.nextDay : copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => pager.step(1)} />
           </div>
           {phone ? (
             <p aria-live="polite" className="sr-only">
@@ -466,8 +484,9 @@ function CalendarWeek({ settings }: { settings: Settings }) {
               {range}
             </h2>
           )}
+          {!phone && <ViewSwitch view={view} onChange={pickView} />}
           {wide && <IconButton label={copy.calendar.tasksPanel} icon={PanelRightIcon} variant="outline" size="icon" aria-pressed={tasksBeside} onClick={togglePanel} />}
-          <ShowMenu groups={kinds.groups} hidden={hidden} onToggle={toggle} onShowAll={showAll} />
+          <ShowMenu groups={kinds.groups} hidden={hidden} onToggle={toggle} onShowAll={showAll} view={phone ? { view, onChange: pickView } : undefined} />
           <NewButton create={{ label: copy.records.page.new(copy.terms.block), onClick: newBlock }} phone={phone} />
         </ActionRow>
       </div>
@@ -499,15 +518,15 @@ function CalendarWeek({ settings }: { settings: Settings }) {
             onDelete={onDelete}
             lead={lead}
             onDay={onDay}
-            chips={!phone}
+            chips={!counted}
           />
         </div>
-        {tasksBeside && <TasksPanel days={days} answer={dated.data} today={today} timeZone={timeZone} />}
+        {tasksBeside && <TasksPanel days={days} past={pastInWeek} answer={dated.data} today={today} timeZone={timeZone} />}
       </div>
       {openDay && (
         <DayTasksSurface
           opened={openDay}
-          title={phone ? dayName(openDay.day, today) : copy.calendar.tasksOn(dayName(openDay.day, today))}
+          title={counted ? dayName(openDay.day, today) : copy.calendar.tasksOn(dayName(openDay.day, today))}
           tasks={tasks.get(openDay.day)}
           adds={tasksShown && !pastInWeek(openDay.day)}
           listsTasks={tasksShown}

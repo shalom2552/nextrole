@@ -60,7 +60,7 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - Today's local day: `useToday`; the clock by the minute: `useMinuteClock`. Deleting records: `useDeleteConfirm`, `lossText`. Date boxes: `DateBox`. One-line text boxes: `LineInput`. A date that is read: `readDate`. Loading: `LoadingBlock`, `SkeletonLines`. Empty: `ListEmpty`, `RecordSectionEmpty`.
 - A list screen's search row and New: `ToolbarShell`. A heading that folds: `FoldButton`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
-- Calendar views: `calendar/Calendar.tsx` takes `days` and `items`; the page and later Day, Month and list Calendar views all use it (decisions-calendar D98).
+- Calendar views: `calendar/Calendar.tsx` takes `days` and `items`; the page's Week and Day and later Month and list Calendar views all use it (decisions-calendar D98).
 - A Task's tick: `TaskTick`, round so it never reads as the square select box, in a row's `lead` slot. A one-line add on a list: `AddTaskRow` on `useAddLine`.
 - Rows hold their places after a tick or edit until the list loads again, so nothing jumps under the finger: `useKeptPlaces` on lists, `useSteadyOrder` in sheets and panels.
 - A pointer press that may become a drag: `components/press.ts` (Dashboard drag, Calendar grid drag).

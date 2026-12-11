@@ -409,6 +409,8 @@ async function screens() {
   return [
     { path: "/", label: "/ (startup, Dashboard)" },
     { path: "/calendar" },
+    { path: "/calendar?view=day" },
+    { path: "/calendar?view=week" },
     { path: "/pipeline" },
     { path: "/organizations" },
     { path: `/organizations/${bigOrg}`, label: "/organizations/:id (most applications)" },

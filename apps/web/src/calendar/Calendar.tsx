@@ -199,7 +199,7 @@ export function Calendar({
   return (
     <section
       data-slot="calendar"
-      aria-label={copy.calendar.weekOf(formatDay(first, { month: "short", day: "numeric" }))}
+      aria-label={days.length === 1 ? dayName(first, today) : copy.calendar.weekOf(formatDay(first, { month: "short", day: "numeric" }))}
       aria-busy={busy}
       style={style}
       className="flex min-h-0 min-w-0 flex-1 flex-col"

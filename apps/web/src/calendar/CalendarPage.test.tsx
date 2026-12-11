@@ -5,6 +5,7 @@ import {
   copy,
   emptyEntityValues,
   type EntityRecord,
+  formatDay,
   formatDayRange,
   noteType,
   optionLists,
@@ -174,18 +175,25 @@ test("a week beside whose read a write cut off reads itself again once the write
   expect(await screen.findByRole("button", { name: blockName("Later Week"), hidden: true })).toBeDefined();
 });
 
-test("on a phone the page title is the week's dates, the year only when not this year, and the tab still says Calendar", async () => {
+test("on a phone the page title is the dates shown, the year only when not this year, and the tab still says Calendar", async () => {
   const width = window.innerWidth;
   window.innerWidth = 360;
   try {
-    await openAddress("/calendar");
+    await openAddress("/calendar?view=week");
     await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
     await screen.findByRole("heading", { level: 1, name: formatDayRange("2026-12-07", "2026-12-13", false) });
     expect(document.title).toBe(copy.app.tabTitle([copy.app.nav.calendar]));
     expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
 
-    await openAddress("/calendar?day=2026-12-30");
+    await openAddress("/calendar?view=week&day=2026-12-30");
     await screen.findByRole("heading", { level: 1, name: formatDayRange("2026-12-28", "2027-01-03", true) });
+    cleanup();
+
+    await openAddress("/calendar?day=2026-12-30");
+    await screen.findByRole("heading", { level: 1, name: formatDay("2026-12-30", { weekday: "short", month: "short", day: "numeric" }) });
+    cleanup();
+    await openAddress("/calendar?day=2027-01-02");
+    await screen.findByRole("heading", { level: 1, name: formatDay("2027-01-02", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) });
   } finally {
     window.innerWidth = width;
   }
@@ -196,6 +204,157 @@ test("a day in the address opens its week", async () => {
 
   expect(await screen.findByRole("button", { name: blockName("Side Project") })).toBeDefined();
   expect(screen.getByRole("region", { name: copy.calendar.weekOf("Dec 14") })).toBeDefined();
+});
+
+const dayTitle = (day: string) => formatDay(day, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+const viewSwitch = () => screen.getByRole("radiogroup", { name: copy.calendar.view });
+
+test("Day view draws the one day from the week's read, with no read of its own", async () => {
+  await openCalendar("/calendar?view=day&day=2026-12-09");
+
+  const region = await screen.findByRole("region", { name: todayName });
+  expect(await within(region).findByRole("button", { name: blockName("Interview Prep") })).toBeDefined();
+  expect(region.querySelectorAll("[data-step='0'] fieldset[data-day]")).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: blockName("Outreach") })).toBeNull();
+  expect(screen.queryByRole("button", { name: followUpName })).toBeNull();
+  expect(screen.getByRole("heading", { level: 2, name: dayTitle("2026-12-09") })).toBeDefined();
+  await waitFor(() => expect(datedReads()).toHaveLength(3));
+  expect(datedReads()).toEqual([
+    { from: "2026-12-07", to: "2026-12-13", timeZone: zone },
+    { from: "2026-11-30", to: "2026-12-06", timeZone: zone },
+    { from: "2026-12-14", to: "2026-12-20", timeZone: zone },
+  ]);
+});
+
+test("Next Day and Previous Day step one day, across the week's edge, reading only the weeks not read yet", async () => {
+  await openCalendar("/calendar?view=day&day=2026-12-13");
+  await screen.findByRole("region", { name: "Sunday, December 13" });
+  await waitFor(() => expect(datedReads()).toHaveLength(3));
+
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextDay }));
+  await waitFor(() => expect(address()).toBe("/calendar?view=day&day=2026-12-14"));
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextDay }));
+  await waitFor(() => expect(address()).toBe("/calendar?view=day&day=2026-12-15"));
+  expect(await screen.findByRole("button", { name: blockName("Side Project") })).toBeDefined();
+
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.previousDay }));
+  await waitFor(() => expect(address()).toBe("/calendar?view=day&day=2026-12-14"));
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.previousDay }));
+  await waitFor(() => expect(address()).toBe("/calendar?view=day&day=2026-12-13"));
+  expect(screen.getByRole("heading", { level: 2, name: dayTitle("2026-12-13") })).toBeDefined();
+
+  fireEvent.click(screen.getByRole("button", { name: copy.common.when.today }));
+  await waitFor(() => expect(address()).toBe("/calendar?view=day"));
+  expect(await screen.findByRole("region", { name: todayName })).toBeDefined();
+  expect(datedReads().map((range) => range.from)).toEqual(["2026-12-07", "2026-11-30", "2026-12-14", "2026-12-21"]);
+});
+
+test("the Day and Week switch sits in the bar, keeps the day, and the view stays in the address", async () => {
+  await openCalendar("/calendar?day=2026-12-10");
+  await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
+  expect(within(viewSwitch()).getByRole("radio", { name: copy.calendar.weekView }).getAttribute("aria-checked")).toBe("true");
+
+  fireEvent.click(within(viewSwitch()).getByRole("radio", { name: copy.calendar.dayView }));
+  await waitFor(() => expect(address()).toBe("/calendar?day=2026-12-10&view=day"));
+  expect(await screen.findByRole("region", { name: "Thursday, December 10" })).toBeDefined();
+
+  fireEvent.click(within(viewSwitch()).getByRole("radio", { name: copy.calendar.weekView }));
+  await waitFor(() => expect(address()).toBe("/calendar?day=2026-12-10&view=week"));
+  expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
+  await screen.findByRole("checkbox", { name: copy.terms.block.title.many });
+  expect(screen.getAllByRole("radiogroup", { hidden: true })).toHaveLength(1);
+});
+
+test("Default View opens the Calendar from a tablet up, the address wins over it, and a phone opens on Day", async () => {
+  settings.calendarView = "day";
+  await openCalendar();
+  expect(await screen.findByRole("region", { name: todayName })).toBeDefined();
+  cleanup();
+  await openCalendar("/calendar?view=week");
+  expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") })).toBeDefined();
+  cleanup();
+
+  settings.calendarView = "week";
+  await openCalendar();
+  expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") })).toBeDefined();
+  cleanup();
+
+  await onPhone(async () => {
+    await openAddress("/calendar");
+    expect(await screen.findByRole("region", { name: todayName })).toBeDefined();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    cleanup();
+    await openAddress("/calendar?view=week");
+    expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") })).toBeDefined();
+  });
+});
+
+test("on a phone the view is chosen in Show", async () => {
+  await onPhone(async () => {
+    await openAddress("/calendar?day=2026-12-10");
+    await screen.findByRole("region", { name: "Thursday, December 10" });
+
+    fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
+    const sheet = await screen.findByRole("dialog");
+    expect(
+      within(within(sheet).getByRole("radiogroup", { name: copy.calendar.view }))
+        .getByRole("radio", { name: copy.calendar.dayView })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    fireEvent.click(within(sheet).getByRole("radio", { name: copy.calendar.weekView }));
+
+    await waitFor(() => expect(address()).toBe("/calendar?day=2026-12-10&view=week"));
+    expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") })).toBeDefined();
+  });
+});
+
+test("in Day view a Block from the night before shows its part after midnight", async () => {
+  const night = testRecord(83, { name: "Night Shift", color: null, ...blockValues({ start: at("2026-12-08", 22), end: at("2026-12-09", 1, 30) }) });
+  setup({ blocks: [night] });
+  await openCalendar("/calendar?view=day&day=2026-12-09");
+
+  const piece = await within(dayGroup(todayName)).findByRole("button", { name: blockName("Night Shift") });
+  expect(piece.dataset.continues).toBe("");
+});
+
+test("in Day view a drag moves the Block", async () => {
+  await openCalendar("/calendar?view=day&day=2026-12-09");
+  const block = await screen.findByRole("button", { name: blockName("Interview Prep") });
+  const grid = document.querySelector<HTMLElement>("[data-slot=calendar-grid]") as HTMLElement;
+  vi.spyOn(grid, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 700, 2400));
+
+  fireEvent.pointerDown(block, { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, clientX: 10, clientY: 1310 });
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: 10, clientY: 1510 });
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: 1510 });
+
+  await waitFor(() =>
+    expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([
+      { method: "PATCH", url: `/api/entities/blocks/${prep.id}`, body: blockValues({ start: at("2026-12-09", 15), end: at("2026-12-09", 16) }) },
+    ]),
+  );
+});
+
+test("on a phone Day view names each all-day item in a chip, with the Tasks still one count chip", async () => {
+  setup({ tasks: someTasks(), contacts: fiveFollowUps() });
+  await onPhone(async () => {
+    await openAddress("/calendar?day=2026-12-11");
+    await screen.findByRole("region", { name: "Friday, December 11" });
+
+    const friday = allDayGroup("Friday, December 11");
+    await waitFor(() => expect(within(friday).getAllByRole("button", { name: new RegExp(`, ${copy.terms.followUp.title.one}, `) })).toHaveLength(3));
+    expect(within(friday).getByText(copy.calendar.moreShort(2))).toBeDefined();
+    expect(within(friday).queryByRole("button", { name: copy.calendar.allDayItems(5) })).toBeNull();
+  });
+});
+
+test("in Day view today's chip counts the Tasks from before, and its header opens them", async () => {
+  setup({ tasks: someTasks() });
+  await openCalendar("/calendar?view=day");
+
+  expect(await within(today()).findByRole("button", { name: copy.calendar.openTasks(4, 2) })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.tasksOn(todayName) }));
+  expect(rowTitles(await dayTasks(todayName))).toEqual(["Renew", "Late reply", "Tidy", "Call back"]);
 });
 
 test("hiding a group in Show takes its items off without a new read, and stays hidden on this device", async () => {
@@ -457,7 +616,7 @@ const fiveFollowUps = () =>
 test("on a phone each day shows one chip counting its open Tasks and other all-day items, with no name chips and nothing folded", async () => {
   setup({ tasks: someTasks(), contacts: fiveFollowUps() });
   await onPhone(async () => {
-    await openAddress("/calendar");
+    await openAddress("/calendar?view=week");
     await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
 
     const chip = await within(today()).findByRole("button", { name: copy.calendar.openTasks(4, 2) });
@@ -476,7 +635,7 @@ test("on a phone each day shows one chip counting its open Tasks and other all-d
 test("on a phone the chip opens the day's sheet: Tasks first with Add Task, then each other kind with full names, each opening its record; Back comes to the chip", async () => {
   setup({ tasks: [taskRecord(410, "Send the deck", taskDay("2026-12-11"))], contacts: fiveFollowUps() });
   await onPhone(async () => {
-    await openAddress("/calendar");
+    await openAddress("/calendar?view=week");
     await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
 
     const friday = allDayGroup("Friday, December 11");
@@ -491,7 +650,7 @@ test("on a phone the chip opens the day's sheet: Tasks first with Add Task, then
     fireEvent.click(within(groups[1] as HTMLElement).getByRole("link", { name: /^Charlie/ }));
     await waitFor(() => expect(address()).toBe(`/contacts/${testId(302)}`));
     act(() => window.history.back());
-    await waitFor(() => expect(address()).toBe("/calendar"));
+    await waitFor(() => expect(address()).toBe("/calendar?view=week"));
     await waitFor(() => expect(document.activeElement?.getAttribute("data-day")).toBe("2026-12-11"));
   });
 });
@@ -500,7 +659,7 @@ test("on a phone with Tasks hidden the chip counts the other items and its sheet
   setup({ tasks: someTasks() });
   localStorage.setItem("calendarHidden", JSON.stringify(["day"]));
   await onPhone(async () => {
-    await openAddress("/calendar");
+    await openAddress("/calendar?view=week");
     await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
 
     const chip = await within(allDayGroup("Tuesday, December 8")).findByRole("button", { name: copy.calendar.allDayItems(1) });
@@ -516,7 +675,7 @@ test("on a phone with Tasks hidden a day's header opens its sheet when the day h
   setup({ tasks: someTasks() });
   localStorage.setItem("calendarHidden", JSON.stringify(["day"]));
   await onPhone(async () => {
-    await openAddress("/calendar");
+    await openAddress("/calendar?view=week");
     await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
     await within(allDayGroup("Tuesday, December 8")).findByRole("button", { name: copy.calendar.allDayItems(1) });
 
@@ -532,7 +691,7 @@ test("on a phone a day's count leaves out what is done, of every kind, and looks
     testRecord(n, { ...emptyEntityValues(noteType), title, reminder: { at: `${day}T00:00:00.000Z`, timed: false, repeat: "never", days: [], anchor: null }, state });
   setup({ notes: [reminder(430, "Sent it", "2026-12-10", "done"), reminder(431, "Pay rent", "2026-12-11", "open")], tasks: [taskRecord(432, "Filed", taskDay("2026-12-11"), "done")] });
   await onPhone(async () => {
-    await openAddress("/calendar");
+    await openAddress("/calendar?view=week");
     await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
 
     const thursday = await within(allDayGroup("Thursday, December 10")).findByRole("button", { name: copy.calendar.allDayDone(1) });
@@ -666,6 +825,25 @@ test("a tick in the panel moves the day's chip at once; Add Task in a day fills 
     expect(none?.body).toEqual({ title: "Someday too" });
     expect(await within(within(panel()).getByRole("region", { name: "Thursday, December 10" })).findByRole("link", { name: /^Plan the week/ })).toBeDefined();
     await waitFor(() => expect(rowTitles(within(panel()).getByRole("region", { name: copy.calendar.noDate }))).toEqual(["Someday", "Someday too"]));
+  });
+});
+
+test("in Day view the Tasks panel lists the shown day, Overdue only on today, and a past day of this week with no Add Task", async () => {
+  setup({ tasks: someTasks() });
+  localStorage.setItem("calendarTasksPanel", "open");
+  await onWide(async () => {
+    const groups = () => within(panel()).getAllByRole("region").length;
+    await openCalendar("/calendar?view=day");
+    await within(panel()).findByRole("region", { name: todayName });
+    expect(rowTitles(within(panel()).getByRole("region", { name: copy.calendar.overdue }))).toEqual(["Renew", "Late reply"]);
+    expect(groups()).toBe(3);
+    cleanup();
+
+    await openCalendar("/calendar?view=day&day=2026-12-07");
+    await within(panel()).findByRole("region", { name: "Monday, December 7" });
+    expect(within(panel()).queryByRole("region", { name: copy.calendar.overdue })).toBeNull();
+    expect(groups()).toBe(2);
+    expect(within(within(panel()).getByRole("region", { name: "Monday, December 7" })).queryByRole("textbox")).toBeNull();
   });
 });
 

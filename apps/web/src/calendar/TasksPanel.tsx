@@ -11,6 +11,7 @@ import { DayTaskRows, dayTasksOf, dayValues, RowsGroup, TaskRows } from "./DayTa
 
 interface TasksPanelProps {
   days: readonly string[];
+  past: (day: string) => boolean;
   answer: DatedAnswer | undefined;
   today: string;
   timeZone: string;
@@ -31,7 +32,7 @@ function DayLine({ day, today }: { day: string; today: string }) {
   );
 }
 
-export function TasksPanel({ days, answer, today, timeZone }: TasksPanelProps) {
+export function TasksPanel({ days, past, answer, today, timeZone }: TasksPanelProps) {
   const tasks = useMemo(() => dayTasksOf(answer, timeZone), [answer, timeZone]);
   const undated = useUndated(true);
   useUndatedTicksForgotten();
@@ -52,12 +53,12 @@ export function TasksPanel({ days, answer, today, timeZone }: TasksPanelProps) {
         {answer !== undefined &&
           days.map((day) => {
             const listed = tasks.get(day)?.tasks.filter((task) => !carriedOver(task)) ?? noTasks;
-            const past = days.includes(today) && day < today;
-            if (past && listed.length === 0) return null;
+            const before = past(day);
+            if (before && listed.length === 0) return null;
             return (
               <RowsGroup key={day} label={<DayLine day={day} today={today} />} name={dayName(day, today)} sticky>
                 <DayTaskRows tasks={listed} today={today} timeZone={timeZone} />
-                {!past && <AddTaskRow values={dayValues(day)} inCard />}
+                {!before && <AddTaskRow values={dayValues(day)} inCard />}
               </RowsGroup>
             );
           })}

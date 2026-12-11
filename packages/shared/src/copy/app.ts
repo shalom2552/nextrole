@@ -1,3 +1,4 @@
+import { calendar as calendarCopy } from "./calendar.js";
 import { common } from "./common.js";
 import { article, capitalized, count, formatDays, formatOverdue, list, plural, quote } from "./format.js";
 import { lists } from "./lists.js";
@@ -227,7 +228,7 @@ export const app = {
     },
     calendar: {
       title: calendarTitle,
-      calendarView: { label: "Default View", description: "Phones always open on Day.", day: "Day", week: "Week" },
+      calendarView: { label: "Default View", description: `Phones always open on ${calendarCopy.dayView}.`, day: calendarCopy.dayView, week: calendarCopy.weekView },
       weekStart: { label: "Week Starts On", sunday: "Sunday", monday: "Monday" },
       calendarFrom: { label: dayStarts, description: `The ${calendarTitle} opens at this time and dims the hours before it.` },
       calendarTo: { label: dayEnds, description: `The ${calendarTitle} dims the hours after this time.` },
