@@ -79,7 +79,7 @@ export const server = {
 
   occurrences: {
     dayError: "Name the day as a date (YYYY-MM-DD).",
-    scopeError: "Name the scope as day or after.",
+    scopeError: "Name the scope as day, after or all.",
     notOccurrenceError: "That day isn’t part of the series.",
     repeatError: "The repeat can change only from this day on.",
     pastError: "A past day can change only on its own.",

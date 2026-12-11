@@ -15,6 +15,7 @@ export const changes = {
   moved: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} moved`,
   onDay: (thing: Noun, name: string, day: string, how: "changed" | "deleted") => `${capitalized(thing.sentence.one)} ${quote(name)} on ${day} ${hows[how]}`,
   fromDay: (thing: Noun, name: string, day: string, how: "changed" | "deleted") => `${capitalized(thing.sentence.one)} ${quote(name)} ${hows[how]} from ${day} on`,
+  allDays: (thing: Noun, name: string, how: "changed" | "deleted") => `${capitalized(thing.sentence.one)} ${quote(name)} ${hows[how]} on all days`,
   duplicated: (thing: Noun, name: string) => `${capitalized(thing.sentence.one)} ${quote(name)} duplicated`,
   deletedCount: (n: number, things: Noun) => `${count(n, things.sentence)} deleted`,
   archivedCount: (n: number, things: Noun) => `${count(n, things.sentence)} archived`,

@@ -1,4 +1,4 @@
-import { blockTimes, blockType, copy, type EntityRecord, occurrenceFrom, readReminder, reminderDay, seriesShapeOf, zonedWall } from "@nextrole/shared";
+import { blockTimes, blockType, copy, type EntityRecord, opensOn, readReminder, seriesShapeOf, zonedWall } from "@nextrole/shared";
 import { Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useToday } from "../hooks/use-today";
@@ -24,7 +24,7 @@ function openedOf(record: EntityRecord, today: string, timeZone: string): Record
   if (typeof series === "string" && typeof seriesDay === "string") return { ...(day && { day }), block: series, on: seriesDay };
   const rule = readReminder(record.values[startField.key]);
   if (!rule || rule.repeat === "never") return { ...(day && { day }), block: record.id };
-  const on = occurrenceFrom(rule, today, timeZone) ?? reminderDay(rule, timeZone);
+  const on = opensOn(rule, today, timeZone);
   return { day: on, block: record.id, on };
 }
 

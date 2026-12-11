@@ -1,11 +1,11 @@
 import { copy } from "../copy/index.js";
-import { daysAfter } from "../days.js";
+import { dayNumber, daysAfter } from "../days.js";
 import { type EntityType, type FieldDefinition, isStoredField, type SeriesFields } from "../entity-types.js";
 import type { EntityValues } from "../fields/entity-values.js";
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
-import { isOccurrence, reminderDay, reminderOn } from "../fields/repeat.js";
+import { isOccurrence, movedRule, occurrenceFrom, onItsDays, reminderDay, reminderOn, sameRepeat, sameRule } from "../fields/repeat.js";
 
-export const occurrenceScopes = ["day", "after"] as const;
+export const occurrenceScopes = ["day", "after", "all"] as const;
 
 export type OccurrenceScope = (typeof occurrenceScopes)[number];
 
@@ -36,7 +36,11 @@ export interface Occurrence {
   timeZone: string;
 }
 
-export type OccurrenceWrite = { kind: "part"; values: EntityValues } | { kind: "cut"; series: EntityValues; from: string; next: EntityValues | null } | { kind: "delete" };
+export type OccurrenceWrite =
+  | { kind: "part"; values: EntityValues }
+  | { kind: "cut"; series: EntityValues; from: string; next: EntityValues | null }
+  | { kind: "series"; series: EntityValues; part: (values: Values) => EntityValues | null }
+  | { kind: "delete" };
 
 export interface OccurrenceRefusal {
   status: 400 | 409;
@@ -59,8 +63,6 @@ const words = copy.server.occurrences;
 
 const refused = (status: OccurrenceRefusal["status"], message: string): OccurrenceRefusal => ({ status, message });
 
-const ruleOf = (reminder: Reminder) => JSON.stringify([reminder.repeat, reminder.days, reminder.anchor, reminder.until ?? null, reminder.every ?? 1]);
-
 function storedOf(type: EntityType, values: Values): EntityValues {
   const computed = new Set(type.fields.filter((field) => !isStoredField(field)).map((field) => field.key));
   return Object.fromEntries(Object.entries(values).filter(([key]) => !computed.has(key)));
@@ -71,13 +73,14 @@ function withoutSeries({ keys }: SeriesShape, values: EntityValues): EntityValue
   return rest;
 }
 
-function timesOf({ start, end }: SeriesShape, base: Values, moved: Reminder, edits: EntityValues): EntityValues {
+function timesOf({ start, end }: SeriesShape, base: Values, moved: Reminder, edits: EntityValues, from: Reminder = moved): EntityValues {
   if (!end) return { [start.key]: moved };
+  const sent = edits[end.key];
+  if (sent !== undefined && typeof sent !== "string") return { [start.key]: moved, [end.key]: sent };
   const was = readReminder(base[start.key]);
   const ended = base[end.key];
-  const length = was && typeof ended === "string" ? Date.parse(ended) - Date.parse(was.at) : 0;
-  const sent = edits[end.key];
-  return { [start.key]: moved, [end.key]: sent !== undefined ? sent : new Date(Date.parse(moved.at) + length).toISOString() };
+  const length = sent !== undefined ? Date.parse(sent) - Date.parse(from.at) : was && typeof ended === "string" ? Date.parse(ended) - Date.parse(was.at) : 0;
+  return { [start.key]: moved, [end.key]: new Date(Date.parse(moved.at) + length).toISOString() };
 }
 
 function occurrenceValues(shape: SeriesShape, values: Values, rule: Reminder, day: string, timeZone: string): EntityValues {
@@ -86,6 +89,35 @@ function occurrenceValues(shape: SeriesShape, values: Values, rule: Reminder, da
 
 const once = (reminder: Reminder) => reminderOf(reminder, "never");
 
+export function occurrenceOn(type: EntityType, values: Values, day: string, timeZone: string): EntityValues | null {
+  const shape = seriesShapeOf(type);
+  const rule = readReminder(values[shape.start.key]);
+  return rule && occurrenceValues(shape, values, rule, day, timeZone);
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+function allDays(shape: SeriesShape, series: Values, rule: Reminder, day: string, timeZone: string, edits: EntityValues, sent: Reminder | null, occurrence: EntityValues): OccurrenceWrite {
+  const { keys, start, end } = shape;
+  const shown = occurrence[start.key] as Reminder;
+  const moved = sent ?? shown;
+  const first = reminderDay(rule, timeZone);
+  const by = dayNumber(reminderDay(moved, timeZone)) - dayNumber(day);
+  const startAt = { at: reminderOn(moved, daysAfter(first, by), timeZone).at, timed: moved.timed };
+  const next = sent === null ? rule : sameRule(sent, rule) ? movedRule(rule, first, startAt, timeZone) : onItsDays(reminderOf(startAt, sent.repeat, sent), timeZone);
+  const times = sent === null && (!end || edits[end.key] === undefined) ? {} : timesOf(shape, occurrence, next, edits, moved);
+  const carried = Object.keys(edits).filter((key) => key !== start.key && key !== end?.key);
+  return {
+    kind: "series",
+    series: { ...edits, ...times },
+    part: (values) => {
+      const partDay = values[keys.day];
+      if (typeof partDay !== "string" || !isOccurrence(next, partDay, timeZone)) return null;
+      return Object.fromEntries(carried.filter((key) => same(values[key], series[key])).map((key) => [key, edits[key]]));
+    },
+  };
+}
+
 export function occurrenceWrite(type: EntityType, { series, part, day, today, timeZone }: Occurrence, scope: OccurrenceScope, given: EntityValues | null): OccurrenceWrite | OccurrenceRefusal {
   const shape = seriesShapeOf(type);
   const { keys, start } = shape;
@@ -93,22 +125,39 @@ export function occurrenceWrite(type: EntityType, { series, part, day, today, ti
   if (!rule || !isOccurrence(rule, day, timeZone)) return refused(400, words.notOccurrenceError);
   const edits = given && withoutSeries(shape, given);
   const sent = edits && Object.hasOwn(edits, start.key) ? readReminder(edits[start.key]) : null;
-  const sameRule = sent === null || ruleOf(sent) === ruleOf(rule);
+  const kept = sent === null || sameRule(sent, rule);
   const occurrence = occurrenceValues(shape, storedOf(type, series.values), rule, day, timeZone);
   if (scope === "day") {
-    if (!sameRule && sent?.repeat !== "never") return refused(400, words.repeatError);
+    if (!kept && sent?.repeat !== "never") return refused(400, words.repeatError);
     const base = part ? storedOf(type, part.values) : occurrence;
     const moved = once(sent ?? (readReminder(base[start.key]) as Reminder));
     return { kind: "part", values: { ...base, ...edits, ...timesOf(shape, base, moved, edits ?? {}), [keys.link]: series.id, [keys.day]: day, [keys.skipped]: edits === null } };
   }
+  if (scope === "all") return edits === null ? { kind: "delete" } : allDays(shape, series.values, rule, day, timeZone, edits, sent, occurrence);
   if (day < today) return refused(409, words.pastError);
   const first = reminderDay(rule, timeZone) === day;
   const ended = { [start.key]: reminderOf(rule, rule.repeat, { ...rule, until: daysAfter(day, -1) }) };
   if (edits === null) return first ? { kind: "delete" } : { kind: "cut", series: ended, from: day, next: null };
-  const moved = sent === null ? (occurrence[start.key] as Reminder) : sameRule ? { ...reminderOn(rule, reminderDay(sent, timeZone), timeZone), at: sent.at, timed: sent.timed } : sent;
-  const times = timesOf(shape, occurrence, moved, edits);
+  const moved = sent === null ? (occurrence[start.key] as Reminder) : kept ? movedRule(rule, day, sent, timeZone) : onItsDays(sent, timeZone);
+  const times = timesOf(shape, occurrence, moved, edits, sent ?? moved);
   if (first) return { kind: "cut", series: { ...edits, ...times }, from: day, next: null };
   return { kind: "cut", series: ended, from: day, next: { ...occurrence, ...edits, ...times, [keys.link]: null, [keys.day]: null, [keys.skipped]: false } };
 }
 
 export const isOccurrenceRefusal = (write: OccurrenceWrite | OccurrenceRefusal): write is OccurrenceRefusal => "status" in write;
+
+export interface RuleChange {
+  day: string;
+  scope: OccurrenceScope;
+  values: EntityValues;
+}
+
+export function ruleChange(type: EntityType, series: Values, occurrence: string, next: Reminder, picked: OccurrenceScope, today: string, timeZone: string): RuleChange | null {
+  const { start } = seriesShapeOf(type);
+  const rule = readReminder(series[start.key]);
+  if (!rule) return null;
+  const all = picked === "all" || sameRepeat(rule, next);
+  const day = all ? occurrence : occurrenceFrom(rule, occurrence < today ? today : occurrence, timeZone);
+  if (day === null) return null;
+  return { day, scope: all ? "all" : "after", values: { [start.key]: reminderOf(reminderOn(rule, day, timeZone), next.repeat, next) } };
+}

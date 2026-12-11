@@ -1,7 +1,7 @@
 import { dayNumber, dayParts, daysAfter, lastDateOf, monthDay, weekDays, weekdayOf } from "../days.js";
 import { localDateTime, zonedInstant } from "../zone.js";
-import { dayOnlyAt, whenText } from "./day-time.js";
-import { isWeekday, type Reminder } from "./reminder.js";
+import { type DayTime, dayOnlyAt, whenText } from "./day-time.js";
+import { isWeekday, type Reminder, reminderOf } from "./reminder.js";
 
 function stepped(day: string, anchor: number, times: number): string {
   const [year, month] = dayParts(day);
@@ -84,6 +84,32 @@ export function nextReminder(reminder: Reminder, today: string, timeZone: string
   const day = reminderDay(reminder, timeZone);
   const found = daysFrom(reminder, day, daysAfter(day > today ? day : today, 1)).next();
   return found.done ? null : reminderOn(reminder, found.value, timeZone);
+}
+
+export const opensOn = (reminder: Reminder, today: string, timeZone: string): string => occurrenceFrom(reminder, today, timeZone) ?? reminderDay(reminder, timeZone);
+
+const repeatOf = (reminder: Reminder) => JSON.stringify([reminder.repeat, reminder.days, reminder.anchor, reminder.every ?? 1]);
+
+export const sameRepeat = (a: Reminder, b: Reminder): boolean => repeatOf(a) === repeatOf(b);
+
+export const sameRule = (a: Reminder, b: Reminder): boolean => sameRepeat(a, b) && (a.until ?? null) === (b.until ?? null);
+
+const weekdayBy = (weekday: number, by: number) => (((weekday + by) % weekDays) + weekDays) % weekDays;
+
+export function movedRule(rule: Reminder, from: string, to: DayTime, timeZone: string): Reminder {
+  const [first] = storedDay(rule, timeZone);
+  const [day] = storedDay(reminderOf(to, "never"), timeZone);
+  const by = dayNumber(day) - dayNumber(from);
+  const anchor = rule.repeat === "monthly" ? anchorOf(rule, first) + by : null;
+  const kept = anchor !== null && anchor >= 1 && anchor <= 31 && anchor !== dayParts(day)[2] ? anchor : null;
+  return reminderOf(to, rule.repeat, { ...rule, days: rule.days.map((weekday) => weekdayBy(weekday, by)), anchor: kept });
+}
+
+export function onItsDays(rule: Reminder, timeZone: string): Reminder {
+  const [day] = storedDay(rule, timeZone);
+  if (rule.repeat !== "weekly" || rule.days.length === 0 || rule.days.includes(weekdayOf(day))) return rule;
+  const found = laterDays(rule, day, day).next();
+  return found.done ? rule : reminderOn(rule, found.value, timeZone);
 }
 
 export function dayOfTimes(reminder: Reminder, times: number, timeZone: string): string {

@@ -8,6 +8,7 @@ import {
   copy,
   type DatedAnswer,
   type DatedItem,
+  datedColor,
   datedGroupOf,
   datedGroups,
   daysAfter,
@@ -21,14 +22,14 @@ import {
   formatDayRange,
   isBlockItem,
   isCalendarDay,
-  occurrenceFrom,
+  occurrenceOn,
   type OccurrenceScope,
+  opensOn,
   type Reminder,
   readReminder,
-  reminderOf,
   reminderDay,
-  reminderOn,
   resolveEntityType,
+  ruleChange,
   seriesShapeOf,
   type Settings,
   shownTypes,
@@ -59,7 +60,7 @@ import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
 import { useSettings } from "../settings/api";
 import { showErrorToast, showMessageToast } from "../undo/undo";
-import { itemValues, placedKind, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
+import { blockFields, itemValues, placedKind, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
 import { Calendar, type DayPress, dayName, itemAfter, shownOnly, type WeekItems } from "./Calendar";
 import { DayChip, type DayOthers, type DayTasks, DayTasksSurface, dayTasksOf, type OpenDay, othersCount, withoutTasks } from "./DayTasks";
@@ -134,22 +135,17 @@ function whenOf(item: DatedItem, timeZone: string): string {
   return item.done ? copy.calendar.done(when) : when;
 }
 
-const colorOf = (record: EntityRecord) => (typeof record.values.color === "string" ? record.values.color : null);
+const colorOf = (record: EntityRecord) => datedColor(blockFields, record);
 
 function occurrenceTimes(record: EntityRecord, on: string, timeZone: string): BlockTimes | null {
-  const times = blockTimes(record.values);
-  const rule = readReminder(record.values[startKey]);
-  if (!times || !rule) return null;
-  const start = reminderOn(rule, on, timeZone).at;
-  return { start, end: new Date(Date.parse(start) + Date.parse(times.end) - Date.parse(times.start)).toISOString() };
+  const values = occurrenceOn(blockType, record.values, on, timeZone);
+  return values && blockTimes(values);
 }
 
 function ruleAt(record: EntityRecord | undefined, at: string): Reminder | null {
   const rule = record ? readReminder(record.values[startKey]) : null;
   return rule && { ...rule, at };
 }
-
-const sameRepeat = (a: Reminder, b: Reminder) => a.repeat === b.repeat && a.anchor === b.anchor && a.days.join() === b.days.join() && (a.every ?? 1) === (b.every ?? 1);
 
 function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined, on: string | null, timeZone: string): PanelBlock | null {
   const drawn = item?.at && item.end ? { start: item.at, end: item.end } : null;
@@ -167,10 +163,12 @@ function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined, 
   return null;
 }
 
-function repeatingDay(record: EntityRecord | undefined, timeZone: string): string | null {
+function repeatingDay(record: EntityRecord | undefined, from: string, timeZone: string): string | null {
   const rule = record ? readReminder(record.values[startKey]) : null;
-  return rule && rule.repeat !== "never" ? reminderDay(rule, timeZone) : null;
+  return rule && rule.repeat !== "never" ? opensOn(rule, from, timeZone) : null;
 }
+
+const scopesOn = (on: string, today: string): readonly OccurrenceScope[] => (on < today ? ["day", "all"] : ["day", "after", "all"]);
 
 const baseOf = (block: PanelBlock): EntityValues => ({ name: block.name, color: block.color, ...blockValues(block.times) });
 
@@ -320,7 +318,9 @@ function CalendarDays({ settings }: { settings: Settings }) {
         : (item ?? { type: blockType.slug, id: block.id, title: block.name, field: startKey, day: on, at: block.times.start, end: block.times.end, color: block.color, occurrence: on }),
     [on, block, item],
   );
-  const firstDay = on === null ? repeatingDay(record.data, timeZone) : null;
+  const firstDay = on === null ? repeatingDay(record.data, today, timeZone) : null;
+  const [picked, setPicked] = useState<OccurrenceScope>("day");
+  const appliesTo = piece?.occurrence !== undefined && scopesOn(piece.occurrence, today).includes(picked) ? picked : "day";
   const latest = useRef({ draft, name: draftName.name });
   latest.current = { draft, name: draftName.name };
   const creating = useRef(new Map<string, DraftValues>());
@@ -336,6 +336,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     [here, navigate],
   );
   const close = useCallback(() => {
+    setPicked("day");
     if (here().state.blockPanel) router.history.back();
     else void navigate({ to: calendarPath, search: withoutBlock, state: {}, replace: true, resetScroll: false });
   }, [here, navigate, router]);
@@ -370,13 +371,22 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const next = useBesideRange(besideOf(1), settings, timeZone, shown);
   const onOpen = useCallback(
     (opened: DatedItem) => {
-      if (isBlockItem(opened)) return show((current) => ({ ...withoutBlock(current), block: opened.series ?? opened.id, ...(opened.occurrence && { on: opened.occurrence }) }));
+      if (isBlockItem(opened)) {
+        setPicked("day");
+        return show((current) => ({ ...withoutBlock(current), block: opened.series ?? opened.id, ...(opened.occurrence && { on: opened.occurrence }) }));
+      }
       const type = entityTypeOf(opened.type);
       if (type) void navigate({ to: recordPath(type, opened.id) });
     },
     [navigate, show],
   );
-  const onDraft = useCallback((times: BlockTimes) => show(withoutBlock, { key: newId(), ...times, color: null }), [show]);
+  const onDraft = useCallback(
+    (times: BlockTimes) => {
+      setPicked("day");
+      show(withoutBlock, { key: newId(), ...times, color: null });
+    },
+    [show],
+  );
   const isOpen = useCallback(
     (shown: DatedItem) => {
       const { search: current } = here();
@@ -385,9 +395,9 @@ function CalendarDays({ settings }: { settings: Settings }) {
     [here],
   );
   const followOccurrence = useCallback(
-    (changed: DatedItem, written: EntityRecord | null, day?: string) => {
+    (changed: DatedItem, written: EntityRecord | null, from: string, day?: string) => {
       if (!written || !isOpen(changed)) return;
-      const opened = repeatingDay(written, timeZone);
+      const opened = repeatingDay(written, from, timeZone);
       void navigate({
         to: calendarPath,
         search: (current: Search) => ({ ...withoutBlock(current), ...(day && { day }), block: written.id, ...(opened && { on: opened }) }),
@@ -401,9 +411,10 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const changeOccurrence = useCallback(
     async (changed: DatedItem, scope: OccurrenceScope, values: EntityValues, kind: ChangeKind, day?: string) => {
       const written = await writes.occurrence(changed, scope, values, kind);
-      if (scope === "after") followOccurrence(changed, written, day);
+      const moved = readReminder(values[startKey]);
+      if (scope !== "day") followOccurrence(changed, written, moved ? reminderDay(moved, timeZone) : (changed.occurrence ?? today), day);
     },
-    [writes, followOccurrence],
+    [writes, followOccurrence, timeZone, today],
   );
   const ruleOf = useCallback(async (of: DatedItem) => readReminder((await queryClient.ensureQueryData(recordQuery(blockType, of.series ?? of.id))).values[startKey]), [queryClient]);
   const onPlace = useCallback(
@@ -415,7 +426,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
       const moved = Date.parse(times.start) !== Date.parse(placed.at ?? "");
       return ask(placed, "change").then((scope) => {
         if (!scope) return false;
-        const send = async () => changeOccurrence(placed, scope, moved ? blockValues(times, scope === "after" ? await ruleOf(placed) : null) : { end: times.end }, placedKind(placed, times));
+        const send = async () => changeOccurrence(placed, scope, moved ? blockValues(times, scope === "day" ? null : await ruleOf(placed)) : { end: times.end }, placedKind(placed, times));
         send().catch((error: unknown) => showErrorToast(error, moved ? words.moveError(placed.title) : words.timeError(placed.title)));
         return true;
       });
@@ -423,8 +434,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
     [writes, ask, changeOccurrence, ruleOf],
   );
   const removeOccurrence = useCallback(
-    (removed: DatedItem, closed?: () => void) =>
-      void ask(removed, "delete", closed).then((scope) => {
+    (removed: DatedItem) =>
+      void ask(removed, "delete").then((scope) => {
         if (!scope) return;
         if (isOpen(removed)) close();
         writes.occurrence(removed, scope, null).catch(() => {});
@@ -478,8 +489,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
 
   async function changeFromPanel(values: (scope: OccurrenceScope) => EntityValues, day?: string): Promise<null> {
     if (!piece) return null;
-    const scope = await ask(piece, "change");
-    if (scope) await changeOccurrence(piece, scope, values(scope), scope === "after" ? "changed" : "edited", day);
+    await changeOccurrence(piece, appliesTo, values(appliesTo), appliesTo === "day" ? "edited" : "changed", day);
     return null;
   }
 
@@ -493,7 +503,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     }
     if (piece) {
       const rule = readReminder(record.data?.values[startKey]);
-      return changeFromPanel((scope) => blockValues(times, scope === "after" ? rule : null), follow(times));
+      return changeFromPanel((scope) => blockValues(times, scope === "day" ? null : rule), follow(times));
     }
     await writes.save(block.id, blockValues(times), baseOf(block));
     const moved = follow(times);
@@ -524,19 +534,11 @@ function CalendarDays({ settings }: { settings: Settings }) {
       await writes.save(block.id, blockValues(block.times, next), baseOf(block));
       return null;
     }
-    const series = readReminder(record.data?.values[startKey]);
-    if (!series) return null;
-    const until = next.until ?? null;
-    if (sameRepeat(series, next)) {
-      await writes.series(block.id, { [startKey]: reminderOf(series, series.repeat, { ...series, until }) });
-      return null;
-    }
-    const day = occurrenceFrom(series, [piece.occurrence, today].sort().at(-1) ?? today, timeZone);
-    if (!day) return null;
+    const change = record.data && ruleChange(blockType, record.data.values, piece.occurrence, next, appliesTo, today, timeZone);
+    if (!change) return null;
     const { series: _, ...rest } = piece;
-    const at = day === piece.occurrence ? block.times.start : reminderOn(series, day, timeZone).at;
-    const written = await writes.occurrence({ ...rest, id: block.id, occurrence: day }, "after", { [startKey]: reminderOf({ at, timed: true }, next.repeat, { ...next, until }) }, "changed");
-    followOccurrence(piece, written, day === piece.occurrence ? undefined : day);
+    const written = await writes.occurrence({ ...rest, id: block.id, occurrence: change.day }, change.scope, change.values, "changed");
+    followOccurrence(piece, written, change.day, change.day === piece.occurrence ? undefined : change.day);
     return null;
   }
 
@@ -546,10 +548,10 @@ function CalendarDays({ settings }: { settings: Settings }) {
     const { id, key } = block;
     const button = blockButton(key);
     const next = (button && itemAfter(button)) ?? null;
-    if (piece) return removeOccurrence(piece, () => focusLost() && next?.isConnected && next.focus({ preventScroll: true }));
     focusAfterClose.current = next;
     close();
-    writes.remove(id, baseOf(block));
+    if (piece) writes.occurrence(piece, appliesTo, null).catch(() => {});
+    else writes.remove(id, baseOf(block));
   }
 
   function afterPanel(id: string | null) {
@@ -703,6 +705,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
         onTimes={saveTimes}
         onColor={saveColor}
         onRule={saveRule}
+        appliesTo={piece?.occurrence === undefined ? null : { scope: appliesTo, choices: scopesOn(piece.occurrence, today), onChange: setPicked }}
         onDelete={deleteOpen}
         onClose={close}
         afterClose={afterPanel}

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { zonedInstant, localDateTime } from "../zone.js";
 import { reminderOf } from "./reminder.js";
-import { datesBetween, dayOfTimes, nextReminder, occurrenceFrom } from "./repeat.js";
+import { datesBetween, dayOfTimes, movedRule, nextReminder, occurrenceFrom, onItsDays, opensOn, sameRepeat, sameRule } from "./repeat.js";
 
 type When = { at: string; timed: boolean };
 type Rule = { repeat: "daily" | "weekly" | "monthly"; anchor: number | null; days: readonly number[] };
@@ -336,5 +336,39 @@ describe("the day a repeat lands on its Nth time", () => {
     const daily = reminderOf(dayOnly("2026-12-07T00:00:00.000Z"), "daily", { until: "2026-12-08" });
     expect(dayOfTimes(daily, 5, utc)).toBe("2026-12-11");
     expect(dayOfTimes(reminderOf(timed("2026-12-08T03:00:00.000Z"), "daily"), 2, "America/Los_Angeles")).toBe("2026-12-08");
+  });
+});
+
+describe("a series moved or changed from one of its days", () => {
+  test("a move to another day shifts the chosen weekdays and the day of the month by as many days", () => {
+    const weekly = reminderOf(timed("2026-11-18T09:00:00.000Z"), "weekly", { days: [1, 3] });
+    expect(movedRule(weekly, "2026-11-25", timed("2026-11-26T10:00:00.000Z"), utc)).toEqual(reminderOf(timed("2026-11-26T10:00:00.000Z"), "weekly", { days: [2, 4] }));
+    expect(movedRule(weekly, "2026-11-23", timed("2026-11-22T10:00:00.000Z"), utc).days).toEqual([0, 2]);
+    const monthly = reminderOf(timed("2026-10-15T09:00:00.000Z"), "monthly");
+    expect(movedRule(monthly, "2026-12-15", timed("2026-12-16T09:00:00.000Z"), utc)).toEqual(reminderOf(timed("2026-12-16T09:00:00.000Z"), "monthly"));
+    const thirtyFirst = reminderOf(timed("2026-10-31T09:00:00.000Z"), "monthly");
+    expect(movedRule(thirtyFirst, "2026-11-30", timed("2026-11-30T11:00:00.000Z"), utc)).toEqual(reminderOf(timed("2026-11-30T11:00:00.000Z"), "monthly", { anchor: 31 }));
+  });
+
+  test("a weekly rule whose own day is not one of its weekdays starts on the next one", () => {
+    const wednesday = reminderOf(timed("2026-11-25T09:00:00.000Z"), "weekly", { days: [1, 5] });
+    expect(onItsDays(wednesday, utc)).toEqual({ ...wednesday, at: "2026-11-27T09:00:00.000Z" });
+    const kept = reminderOf(timed("2026-11-27T09:00:00.000Z"), "weekly", { days: [1, 5] });
+    expect(onItsDays(kept, utc)).toBe(kept);
+  });
+
+  test("a series opens on its next day from today, or its first day once it has ended", () => {
+    const daily = reminderOf(timed("2026-11-02T09:00:00.000Z"), "daily");
+    expect(opensOn(daily, "2026-11-23", utc)).toBe("2026-11-23");
+    expect(opensOn({ ...daily, until: "2026-11-10" }, "2026-11-23", utc)).toBe("2026-11-02");
+  });
+
+  test("two rules are the same repeat whatever their date, and the same rule only with the same end", () => {
+    const weekly = reminderOf(timed("2026-11-18T09:00:00.000Z"), "weekly", { days: [1, 3] });
+    const later = { ...weekly, at: "2026-12-02T10:00:00.000Z" };
+    expect(sameRule(weekly, later)).toBe(true);
+    expect(sameRepeat(weekly, { ...weekly, until: "2026-12-31" })).toBe(true);
+    expect(sameRule(weekly, { ...weekly, until: "2026-12-31" })).toBe(false);
+    expect(sameRepeat(weekly, { ...weekly, every: 2 })).toBe(false);
   });
 });

@@ -62,8 +62,9 @@ export function readReminder(value: unknown): Reminder | null {
 export const isRepeatingReminder = (value: unknown): boolean => (readReminder(value)?.repeat ?? "never") !== "never";
 
 export function rescheduled(last: Reminder | null, when: DayTime, sameDay: boolean): Reminder {
-  if (last === null || (last.until !== undefined && !endsInTime(when, last.until))) return reminderOf(when, "never");
-  return reminderOf(when, last.repeat, { ...last, anchor: sameDay ? last.anchor : null });
+  if (last === null) return reminderOf(when, "never");
+  const until = last.until !== undefined && endsInTime(when, last.until) ? last.until : null;
+  return reminderOf(when, last.repeat, { ...last, anchor: sameDay ? last.anchor : null, until });
 }
 
 export const repeatedAs = (last: Reminder, repeat: Repeat, days: readonly number[] = last.days): Reminder =>

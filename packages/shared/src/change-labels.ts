@@ -51,7 +51,8 @@ export const changeLabel = {
   occurrence,
 };
 
-function occurrence(thing: Noun, name: string, day: string, scope: "day" | "after", how: "changed" | "deleted"): string {
+function occurrence(thing: Noun, name: string, day: string, scope: "day" | "after" | "all", how: "changed" | "deleted"): string {
+  if (scope === "all") return changes.allDays(thing, name, how);
   const shown = formatDay(day, { month: "short", day: "numeric" });
   return scope === "day" ? changes.onDay(thing, name, shown, how) : changes.fromDay(thing, name, shown, how);
 }

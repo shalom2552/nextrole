@@ -604,7 +604,7 @@ async function main() {
   const thirtyFirst = (back: number) => monthDay(thisYear, thisMonth - 1 - back, 31);
   let monthsBack = 0;
   while (lastDateOf(thisYear, thisMonth - 1 - monthsBack) !== 31 || thirtyFirst(monthsBack) > today) monthsBack++;
-  const outreach = await addBlock({ name: "Outreach", ...repeating(daysAfter(monday, -21), "09:00", "10:00", "weekly", [1, 2, 3, 4, 5]), color: blockColors.outreach });
+  const outreach = await addBlock({ name: "Outreach", ...repeating(daysAfter(monday, -21), "09:00", "10:00", "weekly", [1, 2, 3, 4, 5]), color: null });
   await addBlock({ name: "Follow-Ups", ...repeating(daysAfter(monday, -14), "16:00", "17:00", "weekly", [1, 3, 5]), color: blockColors.followUps });
   await addBlock({ name: "Monthly Review", ...repeating(thirtyFirst(monthsBack), "17:00", "18:00", "monthly") });
   await addBlock({ name: "Late Reading", ...repeating(daysAfter(monday, -7), "23:00", "00:30", "daily") });
@@ -613,8 +613,13 @@ async function main() {
   const applying = await addBlock({ name: "Applications", ...repeating(daysAfter(monday, -14), "10:00", "12:00", "daily") });
   await call("PATCH", occurrencePath("blocks", applying.id, today), { scope: "after", values: repeating(today, "13:00", "15:00", "daily"), timeZone: zone });
   const [changedDay, skippedDay] = [1, 2, 3, 4, 5, 6, 7].map((days) => daysAfter(today, days)).filter((day) => ![0, 6].includes(weekdayOf(day)));
-  await call("PATCH", occurrencePath("blocks", outreach.id, changedDay as string), { scope: "day", values: blockValues(blockTimes(changedDay as string, "11:00", "12:00")), timeZone: zone });
+  await call("PATCH", occurrencePath("blocks", outreach.id, changedDay as string), {
+    scope: "day",
+    values: { name: "Recruiter Calls", ...blockValues(blockTimes(changedDay as string, "11:00", "12:00")) },
+    timeZone: zone,
+  });
   await call("DELETE", occurrenceDeletePath("blocks", outreach.id, skippedDay as string, "day", zone));
+  await call("PATCH", occurrencePath("blocks", outreach.id, changedDay as string), { scope: "all", values: { color: blockColors.outreach }, timeZone: zone });
   const blockCount = (await call<Json[]>("GET", "/api/entities/blocks")).length;
 
   const ownNoteNamed = (title: string) => ownNoteIds[ownNotes.findIndex((values) => values.title === title)] as string;

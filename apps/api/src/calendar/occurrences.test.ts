@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { blocks } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { countStatements, createTestApp, type TestApp } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp, whileHeld } from "../test-app.js";
 
 let testApp: TestApp;
 
@@ -46,7 +46,7 @@ const outreach = () => create({ name: "Outreach", ...times("2026-11-16", "09:00"
 
 const change = (id: string, day: string, scope: string, values: object, timeZone = "UTC") => request("PATCH", occurrencePath("blocks", id, day), { scope, values, timeZone });
 
-const remove = (id: string, day: string, scope: "day" | "after") => request("DELETE", occurrenceDeletePath("blocks", id, day, scope, "UTC"));
+const remove = (id: string, day: string, scope: "day" | "after" | "all") => request("DELETE", occurrenceDeletePath("blocks", id, day, scope, "UTC"));
 
 async function written(response: Awaited<ReturnType<typeof request>>) {
   expect(response.statusCode, response.body).toBe(200);
@@ -117,6 +117,13 @@ describe("only this day", () => {
     expect(await week("2026-11-16", "2026-11-20")).toEqual(["2026-11-16", "2026-11-17", "2026-11-19", "2026-11-20"].map((day) => `${day} 09:00 Outreach`));
   });
 
+  test("saving a changed day again with the same values makes no change", async () => {
+    const series = await outreach();
+    await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "11:00", "12:00")));
+    const again = await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "11:00", "12:00")));
+    expect(again.change).toBeNull();
+  });
+
   test("a new repeat is refused: it changes only from this day on", async () => {
     const series = await outreach();
     const daily = await change(series.id, "2026-11-24", "day", times("2026-11-24", "09:00", "10:00", rule("daily")));
@@ -160,6 +167,41 @@ describe("this day and after", () => {
     const stopped = await outreach();
     await written(await change(stopped.id, "2026-11-25", "after", times("2026-11-25", "09:00", "10:00")));
     expect(await week("2026-11-23", "2026-12-04")).toEqual(outreachWeek.slice(0, 3));
+  });
+
+  test("a move to another weekday or day of the month keeps landing there", async () => {
+    const wednesdays = await create({ name: "Outreach", ...times("2026-11-18", "09:00", "10:00", rule("weekly", [3])) });
+    await written(await change(wednesdays.id, "2026-11-25", "after", times("2026-11-26", "09:00", "10:00", rule("weekly", [3]))));
+    expect(await week("2026-11-23", "2026-12-06")).toEqual(["2026-11-26 09:00 Outreach", "2026-12-03 09:00 Outreach"]);
+
+    const monthly = await create({ name: "Review", ...times("2026-11-15", "09:00", "10:00", rule("monthly")) });
+    await written(await change(monthly.id, "2026-12-15", "after", times("2026-12-16", "09:00", "10:00", rule("monthly"))));
+    expect((await week("2026-12-10", "2027-01-20")).filter((line) => line.endsWith("Review"))).toEqual(["2026-12-16 09:00 Review", "2027-01-16 09:00 Review"]);
+  });
+
+  test("a new set of weekdays that leaves out the day starts on the next chosen one", async () => {
+    const series = await outreach();
+    await written(await change(series.id, "2026-11-25", "after", times("2026-11-25", "09:00", "10:00", rule("weekly", [1, 5]))));
+    expect(await week("2026-11-23", "2026-12-06")).toEqual([
+      "2026-11-23 09:00 Outreach",
+      "2026-11-24 09:00 Outreach",
+      "2026-11-27 09:00 Outreach",
+      "2026-11-30 09:00 Outreach",
+      "2026-12-04 09:00 Outreach",
+    ]);
+  });
+
+  test("a second change waiting on the first plans from what the first wrote", async () => {
+    const series = await create({ name: "Outreach", ...times("2026-11-23", "09:00", "10:00", rule("daily")) });
+    const response = await whileHeld(
+      testApp.database.db,
+      (tx) => tx.execute(sql`SELECT id FROM blocks WHERE id = ${series.id} FOR UPDATE`),
+      () => change(series.id, "2026-12-03", "after", { name: "Calls" }),
+      (tx) => tx.execute(sql`UPDATE blocks SET start_until = '2026-11-30' WHERE id = ${series.id}`),
+    );
+    expect(response.statusCode).toBe(400);
+    expect(response.json().message).toBe(words.notOccurrenceError);
+    expect((await request("GET", `/api/entities/blocks/${series.id}`)).json().values.start.until).toBe("2026-11-30");
   });
 
   test("a monthly series on the 31st split on a short month keeps its day of the month", async () => {
@@ -248,6 +290,74 @@ describe("this day and after", () => {
   });
 });
 
+describe("all days", () => {
+  test("a new name or color changes the series, past days too; a day that changed that itself keeps it, the others take it; one Undo restores the exact rows", async () => {
+    const series = await outreach();
+    await written(await change(series.id, "2026-11-24", "day", { name: "Calls" }));
+    await written(await change(series.id, "2026-11-25", "day", times("2026-11-25", "11:00", "12:00")));
+    await written(await remove(series.id, "2026-11-26", "day"));
+    const before = await rows();
+
+    const { data, change: made } = await written(await change(series.id, "2026-11-27", "all", { name: "Reach Out" }));
+    expect(made.label).toBe(changeLabel.occurrence(block, "Outreach", "2026-11-27", "all", "changed"));
+    expect(made.label).toBe("Block “Outreach” changed on all days");
+    expect(data.id).toBe(series.id);
+    expect(await week("2026-11-23")).toEqual(["2026-11-23 09:00 Reach Out", "2026-11-24 09:00 Calls", "2026-11-25 11:00 Reach Out", "2026-11-27 09:00 Reach Out"]);
+    expect(await week("2026-11-16", "2026-11-17")).toEqual(["2026-11-16 09:00 Reach Out", "2026-11-17 09:00 Reach Out"]);
+
+    await undo(made.id);
+    expect(await rows()).toEqual(before);
+  });
+
+  test("a new time moves the series' time of day from its first day, and changed days keep their own times", async () => {
+    const series = await outreach();
+    await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "15:00", "16:00")));
+    const { data } = await written(await change(series.id, "2026-11-25", "all", times("2026-11-25", "10:00", "11:30", rule("weekly", weekdays))));
+    expect(data.values).toMatchObject(times("2026-11-16", "10:00", "11:30", rule("weekly", weekdays)));
+    expect(await week("2026-11-23")).toEqual(outreachWeek.map((line) => line.replace("09:00", "10:00")).with(1, "2026-11-24 15:00 Outreach"));
+  });
+
+  test("a move to another weekday moves the series' weekdays", async () => {
+    const wednesdays = await create({ name: "Outreach", ...times("2026-11-18", "09:00", "10:00", rule("weekly", [3])) });
+    await written(await change(wednesdays.id, "2026-11-25", "all", times("2026-11-26", "09:00", "10:00", rule("weekly", [3]))));
+    expect(await week("2026-11-16", "2026-12-06")).toEqual(["2026-11-19 09:00 Outreach", "2026-11-26 09:00 Outreach", "2026-12-03 09:00 Outreach"]);
+  });
+
+  test("an earlier end drops the changed days after it", async () => {
+    const daily = await create({ name: "Outreach", ...times("2026-11-23", "09:00", "10:00", rule("daily")) });
+    await written(await change(daily.id, "2026-11-28", "day", times("2026-11-28", "11:00", "12:00")));
+    await written(await change(daily.id, "2026-11-24", "all", times("2026-11-24", "09:00", "10:00", rule("daily", [], "2026-11-25"))));
+    expect(await week("2026-11-23", "2026-11-30")).toEqual(["2026-11-23 09:00 Outreach", "2026-11-24 09:00 Outreach", "2026-11-25 09:00 Outreach"]);
+    expect(await rows()).toHaveLength(1);
+  });
+
+  test("a past day may change all days, and a delete deletes the series with its days; one Undo restores the exact rows", async () => {
+    const series = await outreach();
+    await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "11:00", "12:00")));
+    await written(await change(series.id, "2026-11-18", "all", { name: "Calls" }));
+    expect(await week("2026-11-23", "2026-11-23")).toEqual(["2026-11-23 09:00 Calls"]);
+    const before = await rows();
+
+    const { change: deleted } = await written(await remove(series.id, "2026-11-25", "all"));
+    expect(deleted.label).toBe("Block “Calls” deleted on all days");
+    expect(await rows()).toEqual([]);
+    await undo(deleted.id);
+    expect(await rows()).toEqual(before);
+  });
+
+  test("takes as many statements with fifty changed days as with one", async () => {
+    const counted = async (parts: number) => {
+      const series = await create({ name: "Outreach", ...times("2026-11-23", "09:00", "10:00", rule("daily")) });
+      for (let day = 0; day < parts; day++) {
+        const on = new Date(Date.parse(at("2026-11-26", "11:00")) + day * 86_400_000).toISOString();
+        await create({ name: day % 2 === 0 ? "Outreach" : "Calls", start: { at: on, timed: true }, end: on.replace("11:00", "12:00"), series: series.id, seriesDay: on.slice(0, 10) });
+      }
+      return countStatements(() => change(series.id, "2026-11-24", "all", { name: "Reach Out", ...times("2026-11-24", "09:00", "10:00", rule("daily", [], "2026-11-26")) }));
+    };
+    expect(await counted(50)).toBe(await counted(2));
+  });
+});
+
 test("a day that is not one of the series, a one-time Block, an unknown scope, day or time zone are refused", async () => {
   const series = await create({ name: "Outreach", ...times("2026-11-16", "09:00", "10:00", rule("weekly", weekdays, "2026-12-04")) });
   const once = await create({ name: "Calls", ...blockValues({ start: at("2026-11-24", "09:00"), end: at("2026-11-24", "10:00") }) });
@@ -256,7 +366,7 @@ test("a day that is not one of the series, a one-time Block, an unknown scope, d
     [change(series.id, "2026-12-07", "day", { name: "Calls" }), words.notOccurrenceError],
     [change(series.id, "2026-11-15", "day", { name: "Calls" }), words.notOccurrenceError],
     [change(once.id, "2026-11-24", "day", { name: "Calls" }), words.notOccurrenceError],
-    [change(series.id, "2026-11-24", "all", { name: "Calls" }), words.scopeError],
+    [change(series.id, "2026-11-24", "every", { name: "Calls" }), words.scopeError],
     [change(series.id, "2026-11-31", "day", { name: "Calls" }), words.dayError],
     [request("PATCH", occurrencePath("blocks", series.id, "2026-11-24"), { scope: "day", values: { name: "Calls" } }), copy.server.noTimeZoneError],
     [request("DELETE", `${occurrencePath("blocks", series.id, "2026-11-24")}?scope=day`), copy.server.noTimeZoneError],

@@ -79,7 +79,7 @@ export function useDated(range: DatedRange, ahead: readonly DatedRange[] = []) {
 
 const blocksPath = `/api/entities/${blockType.slug}`;
 
-const blockFields = datedFieldsOf(resolveEntityType(blockType, []));
+export const blockFields = datedFieldsOf(resolveEntityType(blockType, []));
 
 export const itemValues = (item: DatedItem): EntityValues => ({ name: item.title, color: item.color, ...(item.at && item.end ? blockValues({ start: item.at, end: item.end }) : {}) });
 
@@ -102,9 +102,9 @@ function putPiece(queryClient: QueryClient, piece: DatedItem, values: EntityValu
   putItems(queryClient, (item) => isBlockItem(item) && pieceKey(item) === key, part && { id: piece.id, values: part });
 }
 
-function dropFrom(queryClient: QueryClient, piece: DatedItem) {
+function dropFrom(queryClient: QueryClient, piece: DatedItem, scope: OccurrenceScope) {
   const series = piece.series ?? piece.id;
-  const from = piece.occurrence ?? "";
+  const from = scope === "all" ? "" : (piece.occurrence ?? "");
   putItems(queryClient, (item) => isBlockItem(item) && item.occurrence !== undefined && item.occurrence >= from && (item.series ?? item.id) === series, null);
 }
 
@@ -289,7 +289,6 @@ export interface BlockWrites {
   pause: () => () => void;
   remove: (id: string, base: EntityValues) => void;
   occurrence: (piece: DatedItem, scope: OccurrenceScope, values: EntityValues | null, kind?: ChangeKind) => Promise<EntityRecord | null>;
-  series: (id: string, values: EntityValues) => Promise<void>;
 }
 
 export function useBlockWrites(): BlockWrites {
@@ -324,12 +323,6 @@ export function useBlockWrites(): BlockWrites {
     said: ({ kind }) => said(kind),
     cache: (client, record, { piece, scope, write }) => (scope === "day" ? cachePiece(client, piece, record, write) : cacheRecord(client, blockType, record)),
     refetch: ({ scope }) => (scope === "day" ? [] : [searchKey]),
-  });
-  const { mutateAsync: patchSeries } = useUndoableMutation({
-    mutationFn: ({ id, values }: { id: string; values: EntityValues }) => apiRequest<Written<EntityRecord>>(`${blocksPath}/${id}`, { method: "PATCH", body: values }),
-    said: said("changed"),
-    cache: (client, record, { values }) => cacheRecord(client, blockType, record, values),
-    refetch: [],
   });
   const { mutateAsync: eraseDay } = useUndoableMutation({
     mutationFn: ({ piece, scope }: PieceWrite) => apiRequest<Written<EntityRecord>>(occurrenceDeletePath(...dayOf(piece), scope, browserTimeZone()), { method: "DELETE" }),
@@ -375,12 +368,12 @@ export function useBlockWrites(): BlockWrites {
         enqueue(queryClient, id, line, entitiesKey, () => erase({ id, name: String(line.shown.name ?? "") })).catch(() => {});
       },
       occurrence: async (piece, scope, values, kind = "edited") => {
-        if (scope === "after") {
+        if (scope !== "day") {
           const release = holdSeries(queryClient);
           try {
             if (values === null) {
               await queryClient.cancelQueries({ queryKey: datedRoot });
-              dropFrom(queryClient, piece);
+              dropFrom(queryClient, piece, scope);
             }
             const { data } = values === null ? await eraseDay({ piece, scope }) : await patchDay({ piece, scope, values, write: 0, kind });
             return data;
@@ -399,14 +392,6 @@ export function useBlockWrites(): BlockWrites {
         });
         return answered;
       },
-      series: async (id, values) => {
-        const release = holdSeries(queryClient);
-        try {
-          await patchSeries({ id, values });
-        } finally {
-          release();
-        }
-      },
     };
-  }, [queryClient, post, patch, erase, patchDay, eraseDay, patchSeries]);
+  }, [queryClient, post, patch, erase, patchDay, eraseDay]);
 }

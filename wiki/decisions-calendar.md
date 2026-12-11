@@ -6,7 +6,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 
 ## D95 A Block is a hidden record type; a repeating Block is one record whose days are worked out on read
 - Why: a record type gives notes with @mentions, undo and export; storing each day needs a timer (decisions-dashboard D82) or a read that writes (decisions D24).
-- A change is "only this day" (a Block naming its `series`) or "this day and after" (the series ends, a new one starts); past days never change.
+- A change is "only this day" (a Block naming its `series`), "this day and after" (the series ends, a new one starts) or "all days" (the series itself, past days too); a past day has no "this day and after". (user)
 - No number, tick, Tasks inside or custom fields, and not in Fields & Lists, mentions or link pickers; Search finds them by name. (user)
 - A Block opens in the Calendar side panel, because the generic record page would edit past days.
 - A repeating Block's notes belong to the series; a changed day stores none, so each mention lists once.

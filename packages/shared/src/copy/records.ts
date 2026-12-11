@@ -218,6 +218,7 @@ export const records = {
     end: "End",
     time: "Time",
     repeat: "Repeat",
+    appliesTo: "Applies To",
     color: terms.color.title.one,
     series: "Series",
     seriesDay: "Series Day",

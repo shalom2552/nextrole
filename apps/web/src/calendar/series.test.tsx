@@ -148,46 +148,86 @@ test("This Day and After moves the repeat from that day with the series' own rul
   expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
 });
 
-test("a move of a past day changes that day alone, with no question", async () => {
+test("All Days on a drop moves every day of the series with its own rule", async () => {
+  const piece = await openDay();
+  drag(piece, 910, 1110);
+  fireEvent.click(within(await question(scope.changeTitle("Outreach"))).getByRole("button", { name: scope.all }));
+
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([
+      { method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: blockValues({ start: at("2026-12-10", 11), end: at("2026-12-10", 12) }, weekdays), timeZone: zone } },
+    ]),
+  );
+  await waitFor(() => expect(pieces().every((each) => each.getAttribute("aria-label")?.includes(copy.calendar.timeRange("11:00 AM", "12:00 PM")))).toBe(true));
+});
+
+test("a drop on a past day asks Only This Day or All Days", async () => {
   const piece = await openDay("2026-12-08");
   drag(piece, 910, 1110);
 
+  const asked = await question(scope.changeTitle("Outreach"));
+  expect(within(asked).queryByRole("button", { name: scope.after })).toBeNull();
+  fireEvent.click(within(asked).getByRole("button", { name: scope.day }));
   await waitFor(() =>
     expect(blockWrites()).toEqual([
       { method: "PATCH", url: dayPath("2026-12-08"), body: { scope: "day", values: blockValues({ start: at("2026-12-08", 11), end: at("2026-12-08", 12) }), timeZone: zone } },
     ]),
   );
-  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("Delete on a past day deletes that day alone with no question, and offers Undo", async () => {
+test("Delete on a past day asks, deletes that day alone on Only This Day, and offers Undo", async () => {
   await openAddress("/calendar");
   await waitFor(() => expect(pieces()).toHaveLength(5));
   const monday = pieceOn("Monday, December 7");
 
   act(() => monday.focus());
   fireEvent.keyDown(monday, { key: "Delete" });
+  fireEvent.click(within(await question(scope.deleteTitle("Outreach"))).getByRole("button", { name: scope.day }));
 
   await waitFor(() => expect(blockWrites()).toEqual([{ method: "DELETE", url: `${dayPath("2026-12-07")}?scope=day&timeZone=${encodeURIComponent(zone)}`, body: undefined }]));
-  expect(screen.queryByRole("dialog")).toBeNull();
   await waitFor(() => expect(pieces()).toHaveLength(4));
   expect(within(toastOf(await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.block }) as string))).getByRole("button", { name: copy.common.undo })).toBeDefined();
 });
 
-test("Delete in the panel of a coming day asks, and This Day and After takes that day and the rest away at once", async () => {
+const appliesTo = () => screen.getByRole("radiogroup", { name: copy.records.blocks.appliesTo });
+
+test("Applies To offers the three answers on a coming day and two on a past one, Only This Day first", async () => {
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
+  await screen.findByRole("dialog", { name: "Outreach" });
+  expect(
+    within(appliesTo())
+      .getAllByRole("radio")
+      .map((radio) => [radio.textContent, radio.getAttribute("aria-checked")]),
+  ).toEqual([
+    [scope.day, "true"],
+    [scope.after, "false"],
+    [scope.all, "false"],
+  ]);
+
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-08`);
+  await screen.findByRole("dialog", { name: "Outreach" });
+  expect(
+    within(appliesTo())
+      .getAllByRole("radio")
+      .map((radio) => radio.textContent),
+  ).toEqual([scope.day, scope.all]);
+});
+
+test("Delete in the panel uses Applies To with no question: This Day and After takes that day and the rest away at once", async () => {
   await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
   await screen.findByRole("dialog", { name: "Outreach" });
   await waitFor(() => expect(pieces()).toHaveLength(5));
 
+  fireEvent.click(within(appliesTo()).getByRole("radio", { name: scope.after }));
   fireEvent.click(screen.getByRole("button", { name: copy.records.delete.action(copy.terms.block) }));
-  fireEvent.click(within(await question(scope.deleteTitle("Outreach"))).getByRole("button", { name: scope.after }));
 
   await waitFor(() => expect(pieces()).toHaveLength(3));
+  expect(screen.queryByRole("dialog", { name: scope.deleteTitle("Outreach") })).toBeNull();
   expect(address()).toBe("/calendar");
   await waitFor(() => expect(blockWrites()).toEqual([{ method: "DELETE", url: `${dayPath("2026-12-10")}?scope=after&timeZone=${encodeURIComponent(zone)}`, body: undefined }]));
 });
 
-test("a rename in the panel of one day asks, and Only This Day renames that day alone", async () => {
+test("a rename in the panel of one day renames that day alone, with no question", async () => {
   await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
   const panel = await screen.findByRole("dialog", { name: "Outreach" });
   const name = within(panel).getByRole("textbox", { name: copy.records.blocks.name });
@@ -195,26 +235,34 @@ test("a rename in the panel of one day asks, and Only This Day renames that day 
   act(() => name.focus());
   fireEvent.change(name, { target: { value: "Calls" } });
   fireEvent.keyDown(name, { key: "Enter" });
-  fireEvent.click(within(await question(scope.changeTitle("Outreach"))).getByRole("button", { name: scope.day }));
 
   await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "day", values: { name: "Calls" }, timeZone: zone } }]));
+  expect(screen.queryByRole("dialog", { name: scope.changeTitle("Outreach") })).toBeNull();
   expect(await screen.findByRole("button", { name: /^Calls, /, hidden: true })).toBeDefined();
   expect(pieceOn("Friday, December 11")).toBeDefined();
   expect(address()).toBe(`/calendar?block=${outreach.id}&on=2026-12-10`);
 });
 
-test("Cancel on a panel change keeps the day as it was", async () => {
+test("All Days in the panel gives every day the new name, and the choice stays for the next edit", async () => {
   await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
-  const panel = await screen.findByRole("dialog", { name: "Outreach" });
-  const name = within(panel).getByRole("textbox", { name: copy.records.blocks.name }) as HTMLTextAreaElement;
+  await screen.findByRole("dialog", { name: "Outreach" });
+  fireEvent.click(within(appliesTo()).getByRole("radio", { name: scope.all }));
+  const panel = screen.getByRole("dialog", { name: "Outreach" });
+  const name = within(panel).getByRole("textbox", { name: copy.records.blocks.name });
 
   act(() => name.focus());
   fireEvent.change(name, { target: { value: "Calls" } });
   fireEvent.keyDown(name, { key: "Enter" });
-  fireEvent.click(within(await question(scope.changeTitle("Outreach"))).getByRole("button", { name: copy.common.cancel }));
 
-  await waitFor(() => expect(name.value).toBe("Outreach"));
-  expect(blockWrites()).toEqual([]);
+  await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { name: "Calls" }, timeZone: zone } }]));
+  await waitFor(() => expect(pieces("Calls")).toHaveLength(5));
+  expect(within(appliesTo()).getByRole("radio", { name: scope.all }).getAttribute("aria-checked")).toBe("true");
+});
+
+test("a series' address with no day opens its next day from today", async () => {
+  await openAddress(`/calendar?block=${outreach.id}`);
+  await screen.findByRole("dialog", { name: "Outreach" });
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${outreach.id}&on=2026-12-09`));
 });
 
 function repeatGroup() {
@@ -267,7 +315,7 @@ test("Never from one day of a repeating Block stops it from that day on, with no
   expect(address()).not.toContain(outreach.id);
 });
 
-test("Ends from one day of a repeating Block sets the series' end day, and Clear takes it away", async () => {
+test("Ends from one day of a repeating Block sets the series' end day on all days, and Clear takes it away", async () => {
   await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
   await screen.findByRole("dialog", { name: "Outreach" });
   expect(endsBox().min).toBe("2026-12-10");
@@ -275,9 +323,12 @@ test("Ends from one day of a repeating Block sets the series' end day, and Clear
   fireEvent.change(endsBox(), { target: { value: "2026-12-31" } });
   fireEvent.keyDown(endsBox(), { key: "Enter" });
 
-  await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: `/api/entities/blocks/${outreach.id}`, body: { start: { ...weekdays, until: "2026-12-31" } } }]));
+  const onTheDay = { ...weekdays, at: at("2026-12-10", 9) };
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { start: { ...onTheDay, until: "2026-12-31" } }, timeZone: zone } }]),
+  );
   fireEvent.click(await screen.findByRole("button", { name: copy.records.fields.clear(copy.records.notes.endDay) }));
-  await waitFor(() => expect(blockWrites().at(-1)).toEqual({ method: "PATCH", url: `/api/entities/blocks/${outreach.id}`, body: { start: weekdays } }));
+  await waitFor(() => expect(blockWrites().at(-1)).toEqual({ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { start: onTheDay }, timeZone: zone } }));
 });
 
 test("Never on the first day of a repeating Block makes it a one-off, and the address drops the day", async () => {

@@ -490,6 +490,15 @@ function occurrenceRoute(world: RecordsAndLists, slug: string, id: string, day: 
     world.records[slug] = [...list.filter((record) => record.id !== data.id), data];
   } else if (planned.kind === "delete") {
     world.records[slug] = list.filter((record) => record.id !== series.id && record.values[link] !== series.id);
+  } else if (planned.kind === "series") {
+    data = put(series, planned.series);
+    const written = data;
+    world.records[slug] = list.flatMap((record) => {
+      if (record.id === series.id) return [written];
+      if (record.values[link] !== series.id) return [record];
+      const values = planned.part(record.values);
+      return values === null ? [] : [Object.keys(values).length > 0 ? put(record, values) : record];
+    });
   } else {
     const ended = put(series, planned.series);
     const next = planned.next && testRecord(newId(), settled(world, type, { ...emptyEntityValues(type), ...planned.next }));

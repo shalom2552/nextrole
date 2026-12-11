@@ -47,25 +47,41 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
       const { table } = registrationOf(registrations, type.slug);
       const [link, day] = [table[keys.link], table[keys.day]] as [PgColumn, PgColumn];
 
-      async function occurrenceAt({ id, day: on }: DayParams) {
+      async function occurrenceAt(tx: JournalTx, { id, day: on }: DayParams) {
         if (!isCalendarDay(on)) throw new Refusal(400, words.dayError);
-        const found = isUuid(id) ? await store.get(db, id) : undefined;
+        const found = isUuid(id) ? await store.get(tx, id) : undefined;
         if (!found) throw new RecordGone(noSuchRecord(type));
-        const seriesId = found.values[keys.link];
-        if (typeof seriesId !== "string") {
-          const [part] = await store.listWhere(db, and(eq(link, found.id), eq(day, on)) as SQL);
-          return { series: found, part: part ?? null };
-        }
-        const series = found.values[keys.day] === on ? await store.get(db, seriesId) : undefined;
-        if (!series) throw new Refusal(400, words.notOccurrenceError);
-        return { series, part: found };
+        const linked = found.values[keys.link];
+        const seriesId = typeof linked === "string" ? linked : found.id;
+        await tx.select({ id: table.id }).from(table).where(eq(table.id, seriesId)).for("update");
+        const series = await store.get(tx, seriesId);
+        if (!series || (typeof linked === "string" && found.values[keys.day] !== on)) throw new Refusal(400, words.notOccurrenceError);
+        const [part] = await store.listWhere(tx, and(eq(link, series.id), eq(day, on)) as SQL);
+        return { series, part: part ?? null };
       }
 
-      async function apply(tx: JournalTx, series: EntityRecord, write: OccurrenceWrite): Promise<EntityRecord> {
-        if (write.kind === "part") return store.putSeriesDay(tx, write.values);
+      async function apply(tx: JournalTx, series: EntityRecord, part: EntityRecord | null, write: OccurrenceWrite): Promise<EntityRecord> {
+        if (write.kind === "part") return part ? store.update(tx, part.id, write.values) : store.create(tx, write.values);
         if (write.kind === "delete") {
           await store.remove(tx, [series.id]);
           return series;
+        }
+        if (write.kind === "series") {
+          const parts = await store.listWhere(tx, eq(link, series.id));
+          const written = await store.update(tx, series.id, write.series);
+          const planned = parts.map((each) => [each.id, write.part(each.values)] as const);
+          await store.remove(
+            tx,
+            planned.filter(([, values]) => values === null).map(([id]) => id),
+          );
+          const groups = new Map<string, { values: EntityValues; ids: string[] }>();
+          for (const [id, values] of planned) {
+            if (!values || Object.keys(values).length === 0) continue;
+            const key = JSON.stringify(values);
+            groups.set(key, { values, ids: [...(groups.get(key)?.ids ?? []), id] });
+          }
+          for (const { values, ids } of groups.values()) await store.updateMany(tx, ids, values);
+          return written;
         }
         const next = write.next && (await store.create(tx, write.next));
         const ended = await store.update(tx, series.id, write.series);
@@ -84,12 +100,18 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
       async function write(params: DayParams, scope: unknown, zone: unknown, edits: EntityValues | null) {
         if (!isOccurrenceScope(scope)) throw new Refusal(400, words.scopeError);
         const timeZone = timeZoneOf(zone);
-        const { series, part } = await occurrenceAt(params);
-        const planned = occurrenceWrite(type, { series, part, day: params.day, today: dayOf(now(), timeZone), timeZone }, scope, edits);
-        if (isOccurrenceRefusal(planned)) throw new Refusal(planned.status, planned.message);
-        const name = await store.oneLine(db, part ?? series);
-        const label = changeLabel.occurrence(type.labels, name, params.day, scope, edits === null ? "deleted" : "changed");
-        return journal.record(label, (tx) => apply(tx, series, planned));
+        const today = dayOf(now(), timeZone);
+        const { data, change } = await journal.record<{ record: EntityRecord; label: string }>(
+          async (_, done) => done.label,
+          async (tx) => {
+            const { series, part } = await occurrenceAt(tx, params);
+            const planned = occurrenceWrite(type, { series, part, day: params.day, today, timeZone }, scope, edits);
+            if (isOccurrenceRefusal(planned)) throw new Refusal(planned.status, planned.message);
+            const name = await store.oneLine(tx, part ?? series);
+            return { record: await apply(tx, series, part, planned), label: changeLabel.occurrence(type.labels, name, params.day, scope, edits === null ? "deleted" : "changed") };
+          },
+        );
+        return { data: data.record, change };
       }
 
       const path = occurrencePath(type.slug, ":id", ":day");

@@ -1,4 +1,4 @@
-import { type BlockTimes, blockType, clockMinutes, copy, type FieldDefinition, minutesInDay, type Reminder, wallClock, wallInstant } from "@nextrole/shared";
+import { type BlockTimes, blockType, clockMinutes, copy, type FieldDefinition, minutesInDay, type OccurrenceScope, type Reminder, sameRule, wallClock, wallInstant } from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { isComposing, LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { RecordProperty } from "../components/RecordLayout";
 import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
+import { SegmentedControl, segmentedFill } from "../components/SegmentedControl";
 import { EntityInlineField } from "../entities/EntityInlineField";
 import { DateControl, usePicks } from "../entities/fields/controls";
 import { RepeatFields } from "../entities/fields/RepeatFields";
@@ -25,8 +26,15 @@ export interface PanelBlock {
   rule?: Reminder | null;
 }
 
+export interface AppliesTo {
+  scope: OccurrenceScope;
+  choices: readonly OccurrenceScope[];
+  onChange: (scope: OccurrenceScope) => void;
+}
+
 interface BlockPanelProps {
   block: PanelBlock | null;
+  appliesTo: AppliesTo | null;
   timeZone: string;
   draftName: string;
   draftError: string | null;
@@ -43,6 +51,7 @@ interface BlockPanelProps {
 }
 
 const words = copy.records.blocks;
+const scopeWords = copy.calendar.repeatScope;
 const fieldOf = (key: string) => blockType.fields.find((field) => field.key === key) as FieldDefinition;
 const nameField = fieldOf("name");
 const colorField = fieldOf("color");
@@ -94,10 +103,23 @@ export function BlockPanel({ block, onClose, afterClose, onDelete, ...props }: B
 
 type FieldsProps = Omit<BlockPanelProps, "block" | "onClose" | "afterClose" | "onDelete"> & { block: PanelBlock; nameId: string };
 
-function PanelFields({ block, nameId, timeZone, draftName, draftError, onDraftName, onCommitDraft, onDropDraft, onName, onTimes, onColor, onRule }: FieldsProps) {
+function PanelFields({ block, nameId, appliesTo, timeZone, draftName, draftError, onDraftName, onCommitDraft, onDropDraft, onName, onTimes, onColor, onRule }: FieldsProps) {
   const colorId = useId();
+  const scopeId = useId();
   return (
     <div data-slot="record-properties" className="flex flex-col">
+      {appliesTo && (
+        <RecordProperty label={words.appliesTo} htmlFor={scopeId}>
+          <SegmentedControl
+            id={scopeId}
+            label={words.appliesTo}
+            className={segmentedFill}
+            options={appliesTo.choices.map((value) => ({ value, label: scopeWords[value] }))}
+            value={appliesTo.scope}
+            onChange={appliesTo.onChange}
+          />
+        </RecordProperty>
+      )}
       <RecordProperty label={words.name} htmlFor={nameId}>
         {block.id === null ? (
           <DraftName key={block.key} id={nameId} value={draftName} error={draftError} onChange={onDraftName} onCommit={() => onCommitDraft(block.key)} onDrop={() => onDropDraft(block.key)} />
@@ -113,8 +135,6 @@ function PanelFields({ block, nameId, timeZone, draftName, draftError, onDraftNa
     </div>
   );
 }
-
-const sameRule = (a: Reminder, b: Reminder) => JSON.stringify(a) === JSON.stringify(b);
 
 function RepeatField({ rule, onSave }: { rule: Reminder; onSave: (rule: Reminder) => Promise<string | null> }) {
   const id = useId();

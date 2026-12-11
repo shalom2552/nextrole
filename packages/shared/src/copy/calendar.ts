@@ -50,5 +50,6 @@ export const calendar = {
     description: (thing: Noun) => `This ${thing.sentence.one} repeats.`,
     day: "Only This Day",
     after: "This Day and After",
+    all: "All Days",
   },
 };

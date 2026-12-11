@@ -165,7 +165,7 @@ export function withParts<Item extends UnnamedDatedItem>(dated: DatedFields, rec
   return items.filter((item) => item.series !== undefined || item.occurrence === undefined || !named.has(occurrenceKey(item.id, item.occurrence)));
 }
 
-const colorOf = ({ color }: DatedFields, record: DatedRecord) => {
+export const datedColor = ({ color }: DatedFields, record: DatedRecord): string | null => {
   const value = color && record.values[color.key];
   return typeof value === "string" ? value : null;
 };
@@ -189,7 +189,7 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
   const part = partOf(dated, record);
   if (part?.skipped) return [];
   const ends = endField && whenOf(endField, record.values[endField.key]);
-  const color = colorOf(dated, record);
+  const color = datedColor(dated, record);
   return dates.flatMap((field) => {
     const when = whenOf(field, record.values[field.key]);
     if (when === null) return [];
@@ -227,7 +227,7 @@ export function overdueItemsOf(dated: DatedFields, record: DatedRecord, range: D
     const day = zonedDay(new Date(at), range.timeZone);
     if (!isOverdue(day, isDone(dated, field, record), today)) return [];
     const ruled = repeatsDue(dated, field, when) && { rule: when };
-    return [{ type: dated.type, id: record.id, field: field.key, day: today, at: when.timed ? at : null, end: null, color: colorOf(dated, record), allDay: true as const, overdue: day, ...ruled }];
+    return [{ type: dated.type, id: record.id, field: field.key, day: today, at: when.timed ? at : null, end: null, color: datedColor(dated, record), allDay: true as const, overdue: day, ...ruled }];
   });
 }
 
