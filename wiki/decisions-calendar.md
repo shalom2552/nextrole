@@ -17,8 +17,11 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Why: recurring Tasks reuse the Reminder repeat. (user)
 - Done moves a repeating Task to its next date, as it does a Reminder (decisions D88). Repeat is #34; until then the Due field is `once`.
 - A past open Task stays on its day, shown first as Overdue; nothing rolls forward.
-- On the Calendar an open past Task is drawn once, first in today's all-day strip with its own day, not on that day; ticked, it goes back to its day as done.
-- Tasks sit in the all-day strip, timed or not, never in the hour grid (field setting `allDay`): a Task is a to-do, not a slot of time.
+- Tasks open on All; To Do (Status is Open) is a starter view, installed once, that the user may change or delete. (user)
+- On the Calendar an open past Task counts once, on today, while the range holds today; otherwise on its own day, red. Ticked, it goes back to its day as done.
+- A day shows its Tasks as one count chip in the all-day strip, timed or not, never per Task nor in the hour grid (field setting `allDay`): Task chips made the day too tall. (user)
+- On phones each day has one count chip for every all-day item, opening the day sheet: name chips were too small to read or press. (user)
+- From 1440 wide a Tasks panel lists the week's Tasks by day, Overdue first, No Date last; narrower, day columns lose readable chips. It and the Block panel share one side, one at a time.
 - A Task with a time rings through the Reminder path (`rings: "timed"`) and counts in the digest as a Reminder; with no time it never rings.
 - A Task's Application and Contact are fixed fields, not starter fields: the Tasks section on those pages reads them, so the user cannot delete them away. (user)
 - Rejected: a per-date tick table, because Done already moves a repeating Task.
