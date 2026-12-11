@@ -14,6 +14,7 @@ import {
   recordTypes,
   type RecordRef,
   followUpField,
+  taskType,
 } from "@nextrole/shared";
 import type { LucideIcon } from "lucide-react";
 import type { ReactElement } from "react";
@@ -35,6 +36,7 @@ import type { EntityNav, NavItem, PageRoute } from "../shell/nav";
 import { RecordTick, rowTick, TaskTick } from "../tasks/TaskTick";
 import type { Tickable } from "../tasks/use-tick";
 import { AddTaskRow } from "../tasks/AddTaskRow";
+import { TasksSection } from "../tasks/TasksSection";
 import { dependentsQuery } from "./api";
 import { EntityDetailPage, type Related, type SectionRead } from "./EntityDetailPage";
 import type { ComputedControls } from "./EntityRecordView";
@@ -88,14 +90,24 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
   contacts: {
     icon: entityLooks.contacts.icon,
     shortcut: "c",
-    cards: (record) => <InteractionsSection of={contactType} record={record} />,
+    cards: (record) => (
+      <>
+        <InteractionsSection of={contactType} record={record} />
+        <TasksSection of={contactType} id={record.id} />
+      </>
+    ),
     related: (record) => (
       <>
         <LinksSection link={contactOrganizationsLink} of={{ contact: record.id }} />
         <LinksSection link={contactApplicationsLink} of={{ contact: record.id }} detail="record" trailing={(row) => <ApplicationStage values={row.other.values} />} />
       </>
     ),
-    reads: (id) => [timelineQuery(contactType, id), linksQuery(contactOrganizationsLink, { contact: id }), linksQuery(contactApplicationsLink, { contact: id })],
+    reads: (id) => [
+      timelineQuery(contactType, id),
+      dependentsQuery(contactType, id, taskType),
+      linksQuery(contactOrganizationsLink, { contact: id }),
+      linksQuery(contactApplicationsLink, { contact: id }),
+    ],
   },
   applications: {
     icon: entityLooks.applications.icon,
@@ -103,12 +115,13 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     cards: (record) => (
       <>
         <InteractionsSection of={applicationType} record={record} />
+        <TasksSection of={applicationType} id={record.id} />
         <StageHistorySection applicationId={record.id} />
       </>
     ),
     related: (record) => <LinksSection link={contactApplicationsLink} of={{ application: record.id }} noun={copy.terms.person} />,
     controls: (record) => ({ [applicationAppliedField.key]: appliedControl(record) }),
-    reads: (id) => [timelineQuery(applicationType, id), stageHistoryQuery(id), linksQuery(contactApplicationsLink, { application: id })],
+    reads: (id) => [timelineQuery(applicationType, id), dependentsQuery(applicationType, id, taskType), stageHistoryQuery(id), linksQuery(contactApplicationsLink, { application: id })],
   },
   interactions: {
     icon: entityLooks.interactions.icon,

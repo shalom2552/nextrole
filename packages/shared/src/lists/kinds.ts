@@ -53,6 +53,7 @@ interface ListKind<K extends DeclaredFieldKind> {
   text: Reader<K, string> | null;
   sortKey: Reader<K, SortKey | null> | null;
   sortable?: (field: FieldOfKind<K>) => boolean;
+  tiesByCreated?: true;
   filter: FilterType | null;
   filterValue?: Reader<K, unknown>;
   filterHint?: string;
@@ -204,6 +205,7 @@ const atKind: ListKind<"followUp" | "reminder"> = {
     const when = readDayTime(value);
     return when && dueKey(when, context.timeZone);
   },
+  tiesByCreated: true,
   filter: "date",
   filterValue: dayTimeAt,
   grouping: (field) => byMonth(noValueOf(field), (record) => dayTimeAt(record.values[field.key])),

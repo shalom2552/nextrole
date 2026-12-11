@@ -18,6 +18,7 @@ export interface ListField {
   required: boolean;
   text: ((record: EntityRecord, context: ListContext) => string) | null;
   sortKey: ((record: EntityRecord, context: ListContext) => SortKey | null) | null;
+  tiesByCreated?: true;
   filter: FilterType | null;
   filterValue: (record: EntityRecord, context: ListContext) => unknown;
   filterHint?: string;
@@ -93,6 +94,7 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
       required: isRequiredField(type, field),
       text: text && type.searchable.includes(field.key) ? (record, context) => text(record.values[field.key], field, record, context) : null,
       sortKey: sortable ? (record, context) => sortKey(record.values[field.key], field, record, context) : null,
+      ...(kind.tiesByCreated && { tiesByCreated: true }),
       filter: kind.filter,
       filterValue: filterValue ? (record, context) => filterValue(record.values[field.key], field, record, context) : (record) => record.values[field.key],
       ...(kind.filterHint !== undefined && { filterHint: kind.filterHint }),

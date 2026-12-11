@@ -1,5 +1,4 @@
 import { copy } from "../../copy/index.js";
-import { noteType } from "../../entities/notes.js";
 import { dueAt } from "../../fields/day-time.js";
 import type { Reminder } from "../../fields/reminder.js";
 import { repeatWords } from "../../notes/repeat-words.js";
@@ -26,7 +25,6 @@ export const reminderDueKind = defineNotificationKind({
     }
     return { drafts, next };
   },
-  tally: ({ record }) => (record?.type === noteType.slug ? "reminderDue" : null),
   words: ({ at, facts, record }: NotificationDraft<ReminderDueFacts>, { today }) => ({
     title: facts.title,
     detail: [dueWords(at, today), repeatWords(facts.repeat, facts.days)].filter(Boolean).join(copy.common.separator),

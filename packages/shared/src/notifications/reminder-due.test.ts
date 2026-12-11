@@ -97,7 +97,8 @@ describe("a Note's reminder", () => {
     const digest = derived.find((found) => found.kind === "digest") as DerivedNotification;
     expect(digest.facts).toEqual({ counts: { reminderDue: 2 } });
     expect(notificationWords(digest, { today: "2026-11-23" })?.detail).toBe(copy.app.notifications.digest.counts.reminderDue(2));
-    expect(copy.app.notifications.digest.counts.reminderDue(2)).toBe("2 reminders");
+    expect(copy.app.notifications.digest.counts.reminderDue(1)).toBe("1 reminder or task");
+    expect(copy.app.notifications.digest.counts.reminderDue(2)).toBe("2 reminders or tasks");
   });
 });
 
@@ -113,10 +114,9 @@ describe("a Task with a time", () => {
     expect(derive([task(cv, "2026-11-23T15:00:00.000Z")])).toEqual({ derived: [], next: "2026-11-23T15:00:00.000Z" });
   });
 
-  test("is left out of the digest, which counts only Note Reminders", () => {
+  test("counts in the digest as a Note's Reminder does", () => {
     const settings = { notifyDigest: true, digestTime: "08:00" };
-    expect(derive([task(cv, "2026-11-23T09:00:00.000Z")], settings).derived.map((found) => found.kind)).toEqual(["reminderDue"]);
     const digest = derive([task(cv, "2026-11-23T09:00:00.000Z"), reminder(rent, "2026-11-20T00:00:00.000Z", false)], settings).derived.find((found) => found.kind === "digest");
-    expect(digest?.facts).toEqual({ counts: { reminderDue: 1 } });
+    expect(digest?.facts).toEqual({ counts: { reminderDue: 2 } });
   });
 });

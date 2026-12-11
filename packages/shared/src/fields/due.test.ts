@@ -80,4 +80,27 @@ describe("the To do order", () => {
     const shown = applyListState(records, view.state, listFieldsOf(type), context, "2026-12-11").records.map((record) => record.id);
     expect(shown).toEqual(["Three days ago", "Last night", "Today", "Today 8 AM", "Today 9 PM", "Next week", "No day"]);
   });
+
+  test("on the same day, and among no day, the one made first comes first", () => {
+    const type = resolveEntityType(taskType, []);
+    const view = homeViewOf("tasks");
+    if (!view) throw new Error("No To Do view.");
+    const task = (title: string, createdAt: string, day: string | null): EntityRecord => ({
+      id: `id-${title}`,
+      createdAt,
+      updatedAt: createdAt,
+      archivedAt: null,
+      values: { ...emptyEntityValues(taskType), title, state: "open", day: day && { at: day, timed: false, repeat: "never", days: [], anchor: null } },
+    });
+    const records = [
+      task("Apples", "2026-12-03T00:00:00.000Z", null),
+      task("Zebra", "2026-12-01T00:00:00.000Z", null),
+      task("Mango", "2026-12-02T00:00:00.000Z", null),
+      task("Bread", "2026-12-05T00:00:00.000Z", "2026-12-11T00:00:00.000Z"),
+      task("Yarn", "2026-12-04T00:00:00.000Z", "2026-12-11T00:00:00.000Z"),
+    ];
+    const context = { options: () => [], linked: () => [], timeZone: "UTC" };
+    const shown = applyListState(records, view.state, listFieldsOf(type), context, "2026-12-11").records.map((record) => record.values.title);
+    expect(shown).toEqual(["Yarn", "Bread", "Zebra", "Mango", "Apples"]);
+  });
 });

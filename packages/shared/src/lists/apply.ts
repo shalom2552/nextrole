@@ -72,6 +72,7 @@ function sortOrder(sort: ListSort, fields: readonly ListField[], context: ListCo
   const title = titleOf(fields)?.sortKey;
   const sign = sort.direction === "asc" ? 1 : -1;
   const keyed = (record: EntityRecord): Keyed => ({ record, key: field?.sortKey?.(record, context) ?? null, title: String(title?.(record, context) ?? "") });
+  const tie = field?.tiesByCreated ? (a: Keyed, b: Keyed) => Date.parse(a.record.createdAt) - Date.parse(b.record.createdAt) : (a: Keyed, b: Keyed) => collator.compare(a.title, b.title);
   const compare = (a: Keyed, b: Keyed) => {
     if (a.key === null || b.key === null) {
       if (a.key !== b.key) return a.key === null ? 1 : -1;
@@ -79,7 +80,7 @@ function sortOrder(sort: ListSort, fields: readonly ListField[], context: ListCo
       const order = compareKeys(a.key, b.key);
       if (order !== 0) return sign * order;
     }
-    return collator.compare(a.title, b.title) || (a.record.id < b.record.id ? -1 : a.record.id > b.record.id ? 1 : 0);
+    return tie(a, b) || (a.record.id < b.record.id ? -1 : a.record.id > b.record.id ? 1 : 0);
   };
   return { keyed, compare };
 }

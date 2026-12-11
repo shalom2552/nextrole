@@ -1,9 +1,9 @@
-import { copy, fieldTextLimits, optionLists } from "@nextrole/shared";
+import { contactType, copy, emptyEntityValues, fieldTextLimits, optionLists } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
-import { api, loadedRows, openAddress, resetPage, serve, titles, toastOf } from "./entity-pages-fixtures";
+import { api, backend, elsewhere, loadedRows, openAddress, resetPage, serve, setupApplications, titles, toastOf } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
 
 const words = copy.records.tasks;
@@ -145,4 +145,39 @@ test("the Add Task row sends nothing for an empty line, Escape clears it, and a 
   await waitFor(() => expect(addBox().getAttribute("aria-invalid")).toBe("true"));
   expect(addBox().value).toBe(long);
   expect(document.getElementById(addBox().getAttribute("aria-describedby") ?? "")?.textContent).toContain(words.title);
+});
+
+test("an Application's page lists its Tasks with ticks, open ones first in To Do order; ticking one is one write", async () => {
+  const linked = (n: number, title: string, when: string | null, state: string, application: string) => testRecord(n, { title, day: when && day(when), state, notes: null, application });
+  setupApplications([backend, elsewhere], {
+    records: {
+      tasks: [
+        linked(11, "Thank Dana", "2026-12-01", "done", backend.id),
+        linked(12, "Ask about the team", null, "open", backend.id),
+        linked(13, "Send the take-home", "2026-12-09", "open", backend.id),
+        linked(14, "Not this one", null, "open", elsewhere.id),
+      ],
+    },
+  });
+  await openAddress(`/applications/${backend.id}`);
+  const section = await screen.findByRole("region", { name: copy.terms.task.title.many });
+  const shown = () => [...section.querySelectorAll("[data-slot=linked-row-title]")].map((title) => title.textContent);
+  await waitFor(() => expect(shown()).toEqual(["Send the take-home", "Ask about the team", "Thank Dana"]));
+  expect(
+    within(section)
+      .getByRole("checkbox", { name: words.tick.label("Thank Dana") })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
+
+  fireEvent.click(within(section).getByRole("checkbox", { name: words.tick.label("Send the take-home") }));
+
+  await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(13)}`, body: { state: "done" } }]));
+  expect(window.location.pathname).toBe(`/applications/${backend.id}`);
+});
+
+test("a Contact with no Tasks says so in its Tasks section", async () => {
+  setupApplications([backend], { records: { contacts: [testRecord(21, { ...emptyEntityValues(contactType), name: "Dana Levi" })], tasks: [] } });
+  await openAddress(`/contacts/${testId(21)}`);
+  const section = await screen.findByRole("region", { name: copy.terms.task.title.many });
+  await within(section).findByText(copy.common.components.record.empty(copy.terms.task));
 });

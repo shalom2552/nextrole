@@ -2,7 +2,7 @@ import { copy, type CustomFieldDefinition, type EntityRecord, type SavedView, st
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { applications, contacts, mentions, organizations, tasks } from "../db/schema.js";
 import { withoutJournal } from "../journal/journal.js";
-import { createTestApp, type TestApp } from "../test-app.js";
+import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
 
@@ -100,4 +100,47 @@ test("Tasks have the To Do view built in, and no All view", async () => {
   const views = (await request("GET", "/api/views?entityType=tasks")).json<SavedView[]>();
   expect(views.map(({ key, name }) => ({ key, name }))).toEqual([{ key: "todo", name: copy.lists.views.todo }]);
   expect(views[0]?.state.filters).toEqual([{ field: "state", type: "fixed", values: ["open"] }]);
+});
+
+const tasksOf = (slug: string, id: string) => request("GET", `/api/entities/${slug}/${id}/tasks`);
+
+const ids = (response: { json: () => unknown }) => (response.json() as EntityRecord[]).map((record) => record.id).toSorted();
+
+test("an Application's and a Contact's Tasks come through every Task field that points at them, archived left out", async () => {
+  const [applicationField, contactField] = (await request("GET", "/api/custom-fields?entityType=tasks")).json<CustomFieldDefinition[]>();
+  if (!applicationField || !contactField) throw new Error("No starter fields.");
+  const extra = (await request("POST", "/api/custom-fields", { entityType: "tasks", label: "Also for", kind: "relation", target: "applications", several: true })).json().data.id as string;
+  const acme = await create("organizations", { name: "Acme" });
+  const [backend, frontend] = [await create("applications", { organization: acme.id }), await create("applications", { organization: acme.id })];
+  const dana = await create("contacts", { name: "Dana Levi" });
+
+  const starter = await create("tasks", { title: "Send the take-home", [applicationField.id]: backend.id });
+  const throughExtra = await create("tasks", { title: "Ask about the team", [extra]: [frontend.id, backend.id] });
+  const forDana = await create("tasks", { title: "Thank Dana", [contactField.id]: dana.id, state: "done" });
+  await create("tasks", { title: "Other one", [applicationField.id]: frontend.id });
+  const archived = await create("tasks", { title: "Old one", [applicationField.id]: backend.id });
+  await request("POST", `/api/entities/tasks/${archived.id}/archive`, {});
+
+  const backendTasks = await tasksOf("applications", backend.id);
+  expect(backendTasks.statusCode).toBe(200);
+  expect(ids(backendTasks)).toEqual([starter.id, throughExtra.id].toSorted());
+  expect(ids(await tasksOf("contacts", dana.id))).toEqual([forDana.id]);
+  expect((await tasksOf("contacts", dana.id)).json()).toEqual([await get(forDana.id)]);
+  expect((await tasksOf("applications", "00000000-0000-4000-8000-000000000000")).statusCode).toBe(404);
+
+  await request("DELETE", `/api/custom-fields/${extra}`);
+});
+
+test("an Application's Tasks take the same statements for 2 as for 20", async () => {
+  const [applicationField] = (await request("GET", "/api/custom-fields?entityType=tasks")).json<CustomFieldDefinition[]>();
+  if (!applicationField) throw new Error("No starter fields.");
+  const acme = await create("organizations", { name: "Acme" });
+  const backend = await create("applications", { organization: acme.id });
+  for (const _ of [1, 2]) await create("tasks", { title: "One", [applicationField.id]: backend.id });
+  const few = await countStatements(() => tasksOf("applications", backend.id));
+
+  for (const _ of Array.from({ length: 18 })) await create("tasks", { title: "More", [applicationField.id]: backend.id });
+  expect((await tasksOf("applications", backend.id)).json()).toHaveLength(20);
+
+  expect(await countStatements(() => tasksOf("applications", backend.id))).toBe(few);
 });

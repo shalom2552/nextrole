@@ -85,6 +85,7 @@ import {
   remindersPath,
   showMax,
   stageOf,
+  taskType,
   happensAt,
   waitingRows,
   settingDefaults,
@@ -369,6 +370,8 @@ export function fakeEntitiesApi({
     if (history) return stageHistoryRoute(api, history[1] as string, history[2], init, () => nextId++, nextChangeId);
     const timeline = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/interactions$/);
     if (timeline && timelineLinks.some((field) => linksTo(field, timeline[1] as string))) return timelineRoute(api, timeline[1] as string, timeline[2] as string);
+    const linkedTasks = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/(applications|contacts)\/([^/]+)\/tasks$/);
+    if (linkedTasks) return linkedTasksRoute(api, linkedTasks[1] as string, linkedTasks[2] as string);
     const owned = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/([^/]+)$/);
     const dependents = owned && dependentsOf(owned[1] as string).find(({ dependent }) => dependent.slug === owned[3]);
     if (owned && dependents) return dependentsRoute(api, owned[1] as string, owned[2] as string, dependents);
@@ -603,6 +606,14 @@ function dependentsRoute(world: RecordsAndLists, slug: string, id: string, { dep
   if (!(world.records[slug] ?? []).some((record) => record.id === id)) return Response.json({ message: copy.server.records.noRecordError(type.labels) }, { status: 404 });
   const found = (world.records[dependent.slug] ?? []).filter((record) => record.values[field.key] === id);
   return Response.json(found.map((record) => withRelated(record, world, dependent)));
+}
+
+function linkedTasksRoute(world: RecordsAndLists, slug: string, id: string): Response {
+  const type = entityTypeOf(slug) as EntityType;
+  if (!(world.records[slug] ?? []).some((record) => record.id === id)) return Response.json({ message: copy.server.records.noRecordError(type.labels) }, { status: 404 });
+  const holds = (value: unknown) => value === id || (Array.isArray(value) && value.includes(id));
+  const found = (world.records[taskType.slug] ?? []).filter((record) => record.archivedAt === null && Object.values(record.values).some(holds));
+  return Response.json(found.map((record) => withRelated(record, world, taskType)));
 }
 
 function stageCountsRoute(world: RecordsAndLists): Response {

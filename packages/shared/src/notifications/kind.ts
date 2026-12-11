@@ -53,7 +53,7 @@ export interface NotificationKind<Slug extends string = string, Key extends stri
   setting: NotificationToggle<Key>;
   summary?: true;
   derive(facts: NotificationFacts, context: DeriveContext, others: readonly Tallied[]): Derived<Facts>;
-  tally?(notification: NotificationDraft<Facts>): string | null;
+  tally?(notification: NotificationDraft<Facts>): string;
   words(notification: NotificationDraft<Facts>, context: WordsContext): NotificationWords;
   dayOnly?(notification: NotificationDraft<Facts>): boolean;
   opens(notification: NotificationDraft<Facts>): { to: string } | null;

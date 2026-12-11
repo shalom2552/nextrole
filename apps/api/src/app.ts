@@ -23,6 +23,7 @@ import { createDashboardStore } from "./dashboard/store.js";
 import { lockOrder } from "./db/lock-order.js";
 import { createReferences } from "./db/references.js";
 import { dependentRoutes } from "./entities/dependent-routes.js";
+import { linkedTaskRoutes } from "./tasks/routes.js";
 import { entityRegistrations } from "./entities/parts.js";
 import { entityRoutes } from "./entities/routes.js";
 import { createRelations } from "./entities/relations.js";
@@ -142,6 +143,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(stageHistoryRoutes(database.db, stageHistory, registrationOf(entities, applicationType.slug), registrationOf(parts.entities, applicationType.slug), journal));
   app.register(timelineRoutes(database.db, parts.entities, entities));
   app.register(dependentRoutes(database.db, parts.entities, entities));
+  app.register(linkedTaskRoutes(database.db, parts.entities, entities));
   app.register(recentInteractionRoutes(database.db, parts.entities, entities, now));
   app.register(noteChoiceRoutes(database.db, parts.entities, relations));
   app.register(archiveRoutes(database.db, parts.entities));
