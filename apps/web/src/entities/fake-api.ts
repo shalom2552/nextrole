@@ -126,6 +126,7 @@ import {
   undatedPath,
   endBeforeStartErrors,
   searchTypes,
+  withParts,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
@@ -887,9 +888,12 @@ function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
   const named = (pick: typeof datedItemsOf) =>
     entityTypes.flatMap((type) => {
       const fields = datedFieldsOf(resolveEntityType(type, []));
-      return (world.records[type.slug] ?? [])
-        .filter((record) => !isArchived(record))
-        .flatMap((record) => pick(fields, record, range, today).map((item) => ({ ...item, title: oneLineIn(world, type, record), made: record.createdAt })));
+      const records = (world.records[type.slug] ?? []).filter((record) => !isArchived(record));
+      return withParts(
+        fields,
+        records,
+        records.flatMap((record) => pick(fields, record, range, today).map((item) => ({ ...item, title: oneLineIn(world, type, record), made: record.createdAt }))),
+      );
     });
   const overdue = named((fields, record, span, day) => overdueItemsOf(fields, record, span, day ?? today)).sort(datedDueOrder(range.timeZone));
   const { items, more } = cutPerDay([...named(datedItemsOf), ...overdue.slice(0, overdueMax)], range);
@@ -905,9 +909,12 @@ function todayRoute(world: RecordsAndLists, params: URLSearchParams): Response {
     .filter((type) => todayTypes.includes(type.slug as EntitySlug))
     .flatMap((type) => {
       const fields = datedFieldsOf(resolveEntityType(type, []));
-      return (world.records[type.slug] ?? [])
-        .filter((record) => !isArchived(record))
-        .flatMap((record) => [...datedItemsOf(fields, record, span, today), ...overdueItemsOf(fields, record, span, today)].map((item) => ({ ...item, made: record.createdAt })));
+      const records = (world.records[type.slug] ?? []).filter((record) => !isArchived(record));
+      return withParts(
+        fields,
+        records,
+        records.flatMap((record) => [...datedItemsOf(fields, record, span, today), ...overdueItemsOf(fields, record, span, today)].map((item) => ({ ...item, made: record.createdAt }))),
+      );
     });
   const { items, total } = todayCut(found, 0, Number(params.get("show")), span.timeZone);
   const titled = items.flatMap((item) => {

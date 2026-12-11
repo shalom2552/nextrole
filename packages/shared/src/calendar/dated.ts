@@ -1,5 +1,5 @@
 import { copy } from "../copy/index.js";
-import { type DoneRule, isStoredField } from "../entity-types.js";
+import { type DoneRule, isStoredField, type SeriesFields } from "../entity-types.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
 import { dayOnlyAt, dueAt } from "../fields/day-time.js";
 import { dueGroup, toDoOrder } from "../fields/due.js";
@@ -37,6 +37,8 @@ export interface DatedItem {
   done?: true;
   overdue?: string;
   made?: string;
+  occurrence?: string;
+  series?: string;
 }
 
 export type UnnamedDatedItem = Omit<DatedItem, "title">;
@@ -64,6 +66,7 @@ export interface DatedFields {
   end: ResolvedField | undefined;
   color: ResolvedField | undefined;
   done: DoneRule | undefined;
+  series: SeriesFields | undefined;
   reads: ResolvedField[];
 }
 
@@ -76,8 +79,11 @@ export function datedFieldsOf(type: ResolvedEntityType): DatedFields {
   const end = type.fields.find((field) => isBuiltIn(field) && field.role === "end");
   const color = type.fields.find((field) => isBuiltIn(field) && field.kind === "singleOption" && field.list === "palette");
   const doneReads = type.fields.filter((field) => field.custom === null && type.done?.reads.includes(field.key));
-  const reads = [...new Set([...dates, end, color, ...doneReads].filter((field) => field !== undefined))];
-  return { type: type.slug as EntitySlug, dates, end, color, done: type.done, reads };
+  const series = type.series;
+  const seriesKeys: string[] = series ? [series.link, series.day, series.skipped] : [];
+  const seriesReads = type.fields.filter((field) => field.custom === null && seriesKeys.includes(field.key));
+  const reads = [...new Set([...dates, end, color, ...doneReads, ...seriesReads].filter((field) => field !== undefined))];
+  return { type: type.slug as EntitySlug, dates, end, color, done: type.done, series, reads };
 }
 
 const isAllDay = (field: ResolvedField) => field.kind === "reminder" && field.allDay === true;
@@ -125,11 +131,36 @@ function whenOf(field: ResolvedField, value: unknown): Reminder | null {
   return reminder && !Number.isNaN(Date.parse(reminder.at)) ? reminder : null;
 }
 
-const datesIn = (when: Reminder, { from, to, timeZone }: DatedRange) => (when.repeat === "never" ? [dueAt(when, timeZone)] : datesBetween(when, from, to, timeZone));
+const datesIn = (when: Reminder, { from, to, timeZone }: DatedRange, lasting: boolean) =>
+  when.repeat === "never" ? [dueAt(when, timeZone)] : datesBetween(when, lasting ? daysAfter(from, -1) : from, to, timeZone);
 
 interface DatedRecord {
   id: string;
   values: Readonly<Record<string, unknown>>;
+}
+
+interface SeriesPart {
+  series: string;
+  day: string;
+  skipped: boolean;
+}
+
+function partOf({ series }: DatedFields, { values }: DatedRecord): SeriesPart | null {
+  if (!series) return null;
+  const [link, day] = [values[series.link], values[series.day]];
+  return typeof link === "string" && typeof day === "string" ? { series: link, day, skipped: values[series.skipped] === true } : null;
+}
+
+const occurrenceKey = (series: string, day: string) => `${series} ${day}`;
+
+export function withParts<Item extends UnnamedDatedItem>(dated: DatedFields, records: readonly DatedRecord[], items: readonly Item[]): Item[] {
+  const named = new Set(
+    records.flatMap((record) => {
+      const part = partOf(dated, record);
+      return part ? [occurrenceKey(part.series, part.day)] : [];
+    }),
+  );
+  return items.filter((item) => item.series !== undefined || item.occurrence === undefined || !named.has(occurrenceKey(item.id, item.occurrence)));
 }
 
 const colorOf = ({ color }: DatedFields, record: DatedRecord) => {
@@ -149,6 +180,8 @@ export const carriedOver = (item: Pick<DatedItem, "day" | "overdue">) => item.ov
 
 export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: DatedRange, today?: string): UnnamedDatedItem[] {
   const { type, dates, end: endField } = dated;
+  const part = partOf(dated, record);
+  if (part?.skipped) return [];
   const ends = endField && whenOf(endField, record.values[endField.key]);
   const color = colorOf(dated, record);
   return dates.flatMap((field) => {
@@ -157,14 +190,16 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
     const length = ends && field.role === "start" ? Date.parse(ends.at) - Date.parse(when.at) : null;
     const allDay = isAllDay(field);
     const done = isDone(dated, field, record);
-    return datesIn(when, range).flatMap((at) => {
+    const repeating = dated.series !== undefined && when.repeat !== "never";
+    return datesIn(when, range, length !== null).flatMap((at) => {
       const day = zonedDay(new Date(at), range.timeZone);
       const end = length === null ? null : new Date(Date.parse(at) + length).toISOString();
       const before = day < range.from;
       if (day > range.to || (before && (end === null || Date.parse(end) <= Date.parse(datedBounds(range).start)))) return [];
       const late = allDay && isOverdue(day, done, today);
       if (late && holdsToday(range, today)) return [];
-      return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done), ...(late && { overdue: day }) }];
+      const named = part ? { occurrence: part.day, series: part.series } : repeating && { occurrence: day };
+      return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done), ...(late && { overdue: day }), ...named }];
     });
   });
 }

@@ -1,7 +1,7 @@
 import { blockValues, copy, type CustomFieldDefinition, type DatedAnswer, type DatedRange, datedQuery, defineEntityType, type EntityRecord, overdueMax } from "@nextrole/shared";
 import Fastify from "fastify";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { applications, blocks, contacts, interactions, notes, organizations, tasks } from "../db/schema.js";
 import { relatedRecords } from "../entities/registration.js";
 import { entityTables } from "../entities/table.js";
@@ -144,6 +144,55 @@ test("a Block crossing into the range from the day before answers on its first d
   const month = await dated({ from: "2026-12-07", to: "2027-01-17", timeZone: "UTC" });
   expect(month.items.map((item) => item.day)).toEqual(["2026-12-07", "2026-12-07", "2026-12-07"]);
   expect(month.more).toEqual({ "2026-12-07": 1 });
+});
+
+describe("a series", () => {
+  const weekdays = { repeat: "weekly", days: [1, 2, 3, 4, 5] };
+  const series = (name: string, start: string, end: string, rule: object = weekdays) => create("blocks", { name, start: when(start, true, rule), end });
+  const part = (name: string, of: EntityRecord, seriesDay: string, start: string, end: string, skipped = false) =>
+    create("blocks", { name, ...blockValues({ start, end }), series: of.id, seriesDay, skipped });
+  const pieces = async (range?: DatedRange) => {
+    const { items } = await dated(range);
+    const names = new Map(items.map((item) => [item.id, item.title]));
+    return items.map((item) => [item.day, item.at?.slice(11, 16), item.title, item.occurrence, item.series && `of ${names.get(item.series) ?? item.series}`].filter(Boolean).join(" "));
+  };
+
+  test("draws each of its days, a changed day in its place, nothing on a skipped day, and hides a day moved to another week", async () => {
+    const outreach = await series("Outreach", "2026-11-02T09:00:00.000Z", "2026-11-02T10:00:00.000Z");
+    await part("Outreach late", outreach, "2026-12-08", at(8, "11:00"), at(8, "12:00"));
+    await part("Outreach", outreach, "2026-12-09", at(9, "09:00"), at(9, "10:00"), true);
+    await part("Outreach moved", outreach, "2026-12-10", at(15, "11:00"), at(15, "12:00"));
+    await part("Outreach early", outreach, "2026-12-14", at(11, "07:00"), at(11, "08:00"));
+
+    expect(await pieces()).toEqual([
+      "2026-12-07 09:00 Outreach 2026-12-07",
+      "2026-12-08 11:00 Outreach late 2026-12-08 of Outreach",
+      "2026-12-11 07:00 Outreach early 2026-12-14 of Outreach",
+      "2026-12-11 09:00 Outreach 2026-12-11",
+    ]);
+    expect(await pieces({ ...week, from: "2026-12-14", to: "2026-12-15" })).toEqual(["2026-12-15 09:00 Outreach 2026-12-15", "2026-12-15 11:00 Outreach moved 2026-12-10 of Outreach"]);
+  });
+
+  test("an ended series stops after its end day, and its last piece over midnight still draws on the next day", async () => {
+    await series("Ended", "2026-11-02T09:00:00.000Z", "2026-11-02T10:00:00.000Z", { ...weekdays, until: "2026-12-04" });
+    await series("Ending", "2026-11-02T09:00:00.000Z", "2026-11-02T10:00:00.000Z", { ...weekdays, until: "2026-12-08" });
+    await series("Night", "2026-11-01T23:00:00.000Z", "2026-11-02T00:30:00.000Z", { repeat: "daily", until: "2026-12-06" });
+
+    expect(await pieces()).toEqual(["2026-12-07 23:00 Night 2026-12-06", "2026-12-07 09:00 Ending 2026-12-07", "2026-12-08 09:00 Ending 2026-12-08"]);
+  });
+
+  test("a week with series and their parts takes as many statements as one with one-time Blocks", async () => {
+    const read = () => inject("GET", datedQuery(week));
+    await create("blocks", { name: "Once", ...blockValues({ start: at(8, "09:00"), end: at(8, "10:00") }) });
+    const plain = await countStatements(read);
+
+    for (let n = 0; n < 5; n++) {
+      const each = await series(`Series ${n}`, "2026-11-02T09:00:00.000Z", "2026-11-02T10:00:00.000Z");
+      for (const day of [8, 9, 10]) await part(`Part ${n}`, each, `2026-12-${String(day).padStart(2, "0")}`, at(day, "11:00"), at(day, "12:00"), day === 9);
+    }
+    expect(await countStatements(read)).toBe(plain);
+    expect((await dated()).items).toHaveLength(1 + 5 * 4);
+  });
 });
 
 test("an item names its record as one line, so two Applications at one Organization read apart", async () => {

@@ -67,6 +67,19 @@ test("answers overdue open Tasks first, then today's Tasks with no time, then Bl
   expect((await today()).total).toBe(6);
 });
 
+test("answers today's occurrence of a series once, or the day changed in its place", async () => {
+  const series = await create("blocks", { name: "Outreach", start: { at: "2026-12-01T09:00:00.000Z", timed: true, repeat: "daily" }, end: "2026-12-01T10:00:00.000Z" });
+  await create("blocks", { name: "Night", start: { at: "2026-12-01T23:00:00.000Z", timed: true, repeat: "daily" }, end: "2026-12-02T00:30:00.000Z" });
+  expect((await today()).items.map((item) => [item.at?.slice(11, 16), item.title, item.occurrence].join(" "))).toEqual([
+    "23:00 Night 2026-12-10",
+    "09:00 Outreach 2026-12-11",
+    "23:00 Night 2026-12-11",
+  ]);
+
+  await create("blocks", { name: "Outreach late", ...blockValues({ start: at(11, "11:00"), end: at(11, "12:00") }), series: series.id, seriesDay: "2026-12-11" });
+  expect(await lines()).toEqual(["23:00 Night 00:30", "11:00 Outreach late 12:00", "23:00 Night 00:30"]);
+});
+
 test("ties on one time go to the Task made first", async () => {
   for (const title of ["Zebra", "Apple", "Mango"]) await task(title, when(at(11, "00:00"), false));
   expect(await lines()).toEqual(["Zebra", "Apple", "Mango"]);
