@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { blockType } from "../entities/blocks.js";
 import { taskType } from "../entities/tasks.js";
-import { type MadeItem, todayCut, todayQuery, todayTypes } from "./today.js";
+import type { UnnamedDatedItem } from "./dated.js";
+import { todayCut, todayQuery, todayTypes } from "./today.js";
+
+type MadeItem = UnnamedDatedItem & { made: string };
 
 const item = (id: string, at: string | null, more: Partial<MadeItem> = {}): MadeItem => ({
   type: "tasks",
@@ -39,10 +42,10 @@ describe("todayCut", () => {
     expect(todayCut(items, 0, 20, "UTC").items.map((one) => one.id)).toEqual(["c", "a", "b"]);
   });
 
-  test("answers the first rows asked for with no made time, and counts the rest the read left out in the total", () => {
+  test("answers the first rows asked for with their made time, and counts the rest the read left out in the total", () => {
     const items = ["a", "b", "c"].map((id, at) => item(id, null, { made: `2026-12-0${at + 1}T00:00:00.000Z` }));
     const cut = todayCut(items, 4, 2, "UTC");
-    expect(cut).toEqual({ items: items.slice(0, 2).map(({ made: _, ...one }) => one), total: 7 });
+    expect(cut).toEqual({ items: items.slice(0, 2), total: 7 });
   });
 
   test("orders by the asked zone's day", () => {

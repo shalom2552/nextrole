@@ -14,6 +14,7 @@ import {
   cutPerDay,
   datedBounds,
   datedDays,
+  carriedOver,
   datedDueOrder,
   datedFieldsOf,
   datedGroupOf,
@@ -253,7 +254,18 @@ describe("a Task's day and the done mark", () => {
     expect(daily.some((item) => item.done)).toBe(false);
   });
 
-  test("an open Task before today is not drawn on its own day; a ticked one stays there", () => {
+  test("an open Task before today is drawn on its own day, red, only when the range does not hold today", () => {
+    const pastWeek = { ...week, from: "2026-11-30", to: "2026-12-06" };
+    expect(datedItemsOf(tasks, task("t", dayOnly("2026-12-02T00:00:00.000Z")), pastWeek, today)).toEqual([
+      { type: "tasks", id: "t", field: "day", day: "2026-12-02", at: null, end: null, color: null, allDay: true, overdue: "2026-12-02" },
+    ]);
+    expect(overdueItemsOf(tasks, task("t", dayOnly("2026-12-02T00:00:00.000Z")), pastWeek, today)).toEqual([]);
+    expect(datedItemsOf(tasks, task("t", dayOnly("2026-12-02T00:00:00.000Z"), "done"), pastWeek, today)[0]).not.toHaveProperty("overdue");
+    expect(carriedOver({ day: "2026-12-02", overdue: "2026-12-02" })).toBe(false);
+    expect(carriedOver({ day: today, overdue: "2026-12-02" })).toBe(true);
+  });
+
+  test("an open Task before today is not drawn on its own day when the range holds today; a ticked one stays there", () => {
     expect(datedItemsOf(tasks, task("t", dayOnly("2026-12-08T00:00:00.000Z")), week, today)).toEqual([]);
     expect(datedItemsOf(tasks, task("t", timed("2026-12-09T08:00:00.000Z")), week, today).map((item) => item.day)).toEqual(["2026-12-09"]);
     expect(datedItemsOf(tasks, task("t", dayOnly("2026-12-08T00:00:00.000Z"), "done"), week, today).map((item) => item.day)).toEqual(["2026-12-08"]);
@@ -304,6 +316,12 @@ describe("a Task's day and the done mark", () => {
     ];
     expect(items.toSorted(datedDueOrder("UTC")).map((one) => one.id)).toEqual(["oldest", "old", "old timed", "plain", "early", "late", "done"]);
     expect(overdueMax).toBe(10);
+  });
+
+  test("the To Do order breaks a tie by the one made first, as the Tasks list and Today do", () => {
+    const item = (id: string, made: string): UnnamedDatedItem => ({ type: "tasks", id, field: "day", day: today, at: null, end: null, color: null, allDay: true, made });
+    const items = [item("a", "2026-12-03T00:00:00.000Z"), item("b", "2026-12-01T00:00:00.000Z"), item("c", "2026-12-02T00:00:00.000Z")];
+    expect(items.toSorted(datedDueOrder("UTC")).map((one) => one.id)).toEqual(["b", "c", "a"]);
   });
 });
 

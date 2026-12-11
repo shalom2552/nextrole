@@ -2,7 +2,7 @@ import { copy } from "../copy/index.js";
 import { type DoneRule, isStoredField } from "../entity-types.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
 import { dayOnlyAt, dueAt } from "../fields/day-time.js";
-import { dueGroup, dueKey } from "../fields/due.js";
+import { dueGroup, toDoOrder } from "../fields/due.js";
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
 import { dayNumber, daysAfter, weekDays } from "../days.js";
 import { datesBetween } from "../fields/repeat.js";
@@ -36,6 +36,7 @@ export interface DatedItem {
   allDay?: true;
   done?: true;
   overdue?: string;
+  made?: string;
 }
 
 export type UnnamedDatedItem = Omit<DatedItem, "title">;
@@ -142,6 +143,10 @@ const marks = (allDay: boolean, done: boolean) => ({ ...(allDay && { allDay: tru
 
 const isOverdue = (day: string, done: boolean, today: string | undefined) => today !== undefined && dueGroup(day, done, today) === "overdue";
 
+export const holdsToday = ({ from, to }: Pick<DatedRange, "from" | "to">, today: string | undefined) => today !== undefined && today >= from && today <= to;
+
+export const carriedOver = (item: Pick<DatedItem, "day" | "overdue">) => item.overdue !== undefined && item.overdue !== item.day;
+
 export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: DatedRange, today?: string): UnnamedDatedItem[] {
   const { type, dates, end: endField } = dated;
   const ends = endField && whenOf(endField, record.values[endField.key]);
@@ -157,14 +162,15 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
       const end = length === null ? null : new Date(Date.parse(at) + length).toISOString();
       const before = day < range.from;
       if (day > range.to || (before && (end === null || Date.parse(end) <= Date.parse(datedBounds(range).start)))) return [];
-      if (allDay && isOverdue(day, done, today)) return [];
-      return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done) }];
+      const late = allDay && isOverdue(day, done, today);
+      if (late && holdsToday(range, today)) return [];
+      return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done), ...(late && { overdue: day }) }];
     });
   });
 }
 
 export function overdueItemsOf(dated: DatedFields, record: DatedRecord, range: DatedRange, today: string): UnnamedDatedItem[] {
-  if (today < range.from || today > range.to) return [];
+  if (!holdsToday(range, today)) return [];
   return dated.dates.filter(isAllDay).flatMap((field) => {
     const when = whenOf(field, record.values[field.key]);
     if (when === null || when.repeat !== "never") return [];
@@ -175,9 +181,12 @@ export function overdueItemsOf(dated: DatedFields, record: DatedRecord, range: D
   });
 }
 
-const dueKeyOf = (item: UnnamedDatedItem, timeZone: string) => dueKey({ at: item.at ?? dayOnlyAt(item.overdue ?? item.day), timed: item.at !== null }, timeZone) ?? 0;
+const toDoOf = (item: UnnamedDatedItem) => ({ at: item.at ?? dayOnlyAt(item.overdue ?? item.day), timed: item.at !== null, made: item.made });
 
-export const datedDueOrder = (timeZone: string) => (a: UnnamedDatedItem, b: UnnamedDatedItem) => Number(a.done === true) - Number(b.done === true) || dueKeyOf(a, timeZone) - dueKeyOf(b, timeZone);
+export function datedDueOrder(timeZone: string) {
+  const toDo = toDoOrder(timeZone);
+  return (a: UnnamedDatedItem, b: UnnamedDatedItem) => Number(a.done === true) - Number(b.done === true) || toDo(toDoOf(a), toDoOf(b));
+}
 
 export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 

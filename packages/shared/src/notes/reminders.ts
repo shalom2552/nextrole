@@ -1,13 +1,18 @@
-import { dueKey } from "../fields/due.js";
+import { type ToDo, toDoOrder } from "../fields/due.js";
 import type { OpenReminder } from "../notifications/facts.js";
 
 export const remindersPath = "/api/reminders";
+
+export const remindersQuery = (timeZone: string) => `${remindersPath}?${new URLSearchParams({ timeZone })}`;
 
 export interface RemindersCut {
   reminders: OpenReminder[];
   total: number;
 }
 
-type Ordered = Pick<OpenReminder, "id" | "title" | "at" | "timed">;
+type Ordered = ToDo & { id: string };
 
-export const reminderOrder = (a: Ordered, b: Ordered) => (dueKey(a) ?? 0) - (dueKey(b) ?? 0) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+export function reminderOrder(timeZone?: string): (a: Ordered, b: Ordered) => number {
+  const toDo = toDoOrder(timeZone);
+  return (a, b) => toDo(a, b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}

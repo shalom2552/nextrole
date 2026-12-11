@@ -1,4 +1,4 @@
-import { copy, type DatedAnswer, type DatedItem, type EntityValues, entityTypeOf, formatClock, readDate, reminderOf, taskType } from "@nextrole/shared";
+import { copy, type DatedAnswer, type DatedItem, type EntityValues, entityTypeOf, formatClock, readDate, reminderOf, taskDayField, taskType } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
@@ -28,7 +28,16 @@ export interface DayOthers {
   more: number;
 }
 
-export const othersCount = ({ groups, more }: DayOthers) => groups.reduce((sum, group) => sum + group.items.length, more);
+export interface OthersCount {
+  open: number;
+  done: number;
+}
+
+export function othersCount({ groups, more }: DayOthers): OthersCount {
+  const items = groups.flatMap((group) => group.items);
+  const done = items.filter((item) => item.done === true).length;
+  return { open: items.length - done + more, done };
+}
 
 export interface OpenDay {
   day: string;
@@ -36,11 +45,9 @@ export interface OpenDay {
   open: boolean;
 }
 
-const dayField = taskType.fields.find((field) => field.kind === "reminder");
+const isTask = (item: Pick<DatedItem, "allDay">) => item.allDay === true;
 
-const isTask = (item: Pick<DatedItem, "type">) => item.type === taskType.slug;
-
-export const dayValues = (day: string): EntityValues | undefined => dayField && { [dayField.key]: reminderOf({ at: placed(day, null), timed: false }, "never") };
+export const dayValues = (day: string): EntityValues => ({ [taskDayField.key]: reminderOf({ at: placed(day, null), timed: false }, "never") });
 
 export function dayTasksOf(answer: DatedAnswer | undefined, timeZone: string): ReadonlyMap<string, DayTasks> {
   const days = new Map<string, DayTasks>();
@@ -52,7 +59,7 @@ export function dayTasksOf(answer: DatedAnswer | undefined, timeZone: string): R
     return made;
   };
   for (const item of answer?.items ?? []) if (isTask(item)) of(item.day).tasks.push(item);
-  for (const rest of answer?.overdueMore ?? []) if (isTask(rest)) of(rest.day).rest += rest.more;
+  for (const rest of answer?.overdueMore ?? []) of(rest.day).rest += rest.more;
   const order = allDayOrder(timeZone);
   for (const { tasks } of days.values()) tasks.sort(order);
   return days;
@@ -66,9 +73,12 @@ function countOf(tasks: DayTasks | undefined) {
   return { open: open.length + rest, overdue: open.filter((task) => task.overdue !== undefined).length + rest, done: (tasks?.tasks.length ?? 0) - open.length };
 }
 
-function tasksLabel({ open, overdue, done }: ReturnType<typeof countOf>) {
-  if (open > 0) return copy.calendar.openTasks(open, overdue);
-  return done > 0 ? copy.calendar.doneTasks(done) : null;
+const noOthers: OthersCount = { open: 0, done: 0 };
+
+function chipLabel(tasks: ReturnType<typeof countOf>, others: OthersCount) {
+  const open = [tasks.open > 0 && copy.calendar.openTasks(tasks.open, tasks.overdue), others.open > 0 && copy.calendar.allDayItems(others.open)];
+  const done = [tasks.done > 0 && copy.calendar.doneTasks(tasks.done), others.done > 0 && copy.calendar.allDayDone(others.done)];
+  return (tasks.open + others.open > 0 ? open : done).filter(Boolean).join(", ");
 }
 
 const TaskIcon = entityLooks.tasks.icon;
@@ -76,17 +86,18 @@ const TaskIcon = entityLooks.tasks.icon;
 interface DayChipProps {
   day: string;
   tasks: DayTasks | undefined;
-  others?: number;
+  others?: OthersCount;
   onOpen: (day: string, opener: HTMLElement) => void;
 }
 
-export function DayChip({ day, tasks, others = 0, onOpen }: DayChipProps) {
+export function DayChip({ day, tasks, others = noOthers, onOpen }: DayChipProps) {
   const counts = countOf(tasks);
-  const shown = counts.open + others;
-  if (shown === 0 && counts.done === 0) return null;
+  const shown = counts.open + others.open;
+  const done = counts.done + others.done;
+  if (shown === 0 && done === 0) return null;
   const tone = counts.overdue > 0 ? "overdue" : shown > 0 ? "open" : "done";
   const Icon = shown > 0 ? TaskIcon : CheckIcon;
-  const number = shown > 0 ? shown : counts.done;
+  const number = shown > 0 ? shown : done;
   const { labels } = taskType;
   return (
     <button
@@ -94,7 +105,7 @@ export function DayChip({ day, tasks, others = 0, onOpen }: DayChipProps) {
       data-slot="calendar-day-chip"
       data-day={day}
       data-tone={tone}
-      aria-label={[tasksLabel(counts), others > 0 && copy.calendar.allDayItems(others)].filter(Boolean).join(", ")}
+      aria-label={chipLabel(counts, others)}
       onClick={(event) => onOpen(day, event.currentTarget)}
       className={cn(
         "relative flex h-chip w-full shrink-0 items-center gap-calendar-chip rounded-item border border-transparent px-calendar-item-x text-calendar-chip tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:justify-center max-md:gap-calendar-chips max-md:px-0 md:w-fit",
@@ -174,7 +185,7 @@ export function DayTasksSurface({ opened, title, tasks, adds, others, today, tim
       {tasks && tasks.rest > 0 && <p className={cn(pickerNote, "px-card")}>{copy.calendar.more(tasks.rest)}</p>}
     </>
   );
-  const grouped = others !== undefined && othersCount(others) > 0;
+  const grouped = others && (others.groups.length > 0 || others.more > 0) ? others : undefined;
   return (
     <PickerSurface open={opened.open} onOpenChange={onOpenChange} anchor={opened.anchor} title={title} slot="day-tasks" className="w-picker-menu-max">
       {(inSheet) => (
@@ -182,7 +193,7 @@ export function DayTasksSurface({ opened, title, tasks, adds, others, today, tim
           {grouped ? (
             <>
               {(adds || (tasks?.tasks.length ?? 0) > 0) && <RowsGroup label={taskType.labels.title.many}>{rows}</RowsGroup>}
-              {others.groups.map((group) => (
+              {grouped.groups.map((group) => (
                 <RowsGroup key={group.key} label={group.label}>
                   <ul className="flex flex-col">
                     {group.items.map((item) => (
@@ -191,7 +202,7 @@ export function DayTasksSurface({ opened, title, tasks, adds, others, today, tim
                   </ul>
                 </RowsGroup>
               ))}
-              {others.more > 0 && <p className={cn(pickerNote, "px-card")}>{copy.calendar.more(others.more)}</p>}
+              {grouped.more > 0 && <p className={cn(pickerNote, "px-card")}>{copy.calendar.more(grouped.more)}</p>}
             </>
           ) : (
             rows

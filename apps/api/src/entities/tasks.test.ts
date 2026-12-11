@@ -175,7 +175,7 @@ test("an Application's Tasks take the same statements for 2 as for 20", async ()
 
 const undated = () => request("GET", undatedPath);
 
-test("Tasks with no day are the open ones, oldest first, archived left out, cut with the rest counted", async () => {
+test("Tasks with no day are the open ones, oldest first, archived left out, cut to the newest with the older rest counted, so a Task just added shows", async () => {
   const first = await create("tasks", { title: "Zebra first" });
   const second = await create("tasks", { title: "Apple second" });
   await create("tasks", { title: "Done one", state: "done" });
@@ -195,10 +195,13 @@ test("Tasks with no day are the open ones, oldest first, archived left out, cut 
 
   const few = await countStatements(undated);
   for (const at of Array.from({ length: undatedMax }, (_, index) => index)) await create("tasks", { title: `More ${at}` });
+  const added = await create("tasks", { title: "Just added" });
   const cut = (await undated()).json() as UndatedCut;
   expect(cut.items).toHaveLength(undatedMax);
-  expect(cut.items[0]?.id).toBe(first.id);
-  expect(cut.total).toBe(undatedMax + 2);
+  expect(cut.items.map((item) => item.title)).toEqual([...Array.from({ length: undatedMax - 1 }, (_, at) => `More ${at + 1}`), "Just added"]);
+  expect(cut.items.at(-1)?.id).toBe(added.id);
+  expect(cut.items.some((item) => item.id === first.id)).toBe(false);
+  expect(cut.total).toBe(undatedMax + 3);
   expect(await countStatements(undated)).toBe(few);
 });
 

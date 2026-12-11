@@ -1,5 +1,6 @@
 import { blockValues, copy, type CustomFieldDefinition, type DatedAnswer, type DatedRange, datedQuery, defineEntityType, type EntityRecord, overdueMax } from "@nextrole/shared";
 import Fastify from "fastify";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { applications, blocks, contacts, interactions, notes, organizations, tasks } from "../db/schema.js";
 import { relatedRecords } from "../entities/registration.js";
@@ -123,7 +124,7 @@ test("a Block answers its start, end and color, and a Note its color", async () 
   await create("notes", { title: "Rent", reminder: when(at(12, "08:00"), true), color: teal });
 
   expect((await dated()).items).toEqual([
-    { type: "blocks", id: outreach.id, title: "Outreach", field: "start", day: "2026-12-08", at: at(8, "09:00"), end: at(8, "10:30"), color: teal },
+    { type: "blocks", id: outreach.id, title: "Outreach", field: "start", day: "2026-12-08", at: at(8, "09:00"), end: at(8, "10:30"), color: teal, made: outreach.createdAt },
     expect.objectContaining({ title: "Calls", day: "2026-12-09", at: at(9, "23:00"), end: at(10, "01:00"), color: null }),
     expect.objectContaining({ type: "notes", title: "Rent", color: teal }),
   ]);
@@ -316,7 +317,13 @@ test("a Task is drawn all day with its time; an open one before today is drawn o
     "2026-12-06 09:30 Send CV strip",
   ]);
   expect(await strip(week)).toEqual(["2026-12-08 --:-- Next strip"]);
-  expect(await strip({ from: "2026-11-30", to: "2026-12-05", timeZone: "UTC" })).toEqual(["2026-12-02 --:-- Filed done strip"]);
+  expect(await strip({ from: "2026-11-30", to: "2026-12-05", timeZone: "UTC" })).toEqual(["2026-12-02 --:-- Filed done strip", "2026-12-05 15:00 Call back 2026-12-05 strip"]);
+});
+
+test("a Task added to a past day of a week not holding today stays on that day, red", async () => {
+  const pastWeek = { from: "2026-11-23", to: "2026-11-29", timeZone: "UTC" };
+  await task("Missed", when("2026-11-25T00:00:00.000Z", false));
+  expect(await strip(pastWeek)).toEqual(["2026-11-25 --:-- Missed 2026-11-25 strip"]);
 });
 
 test("a day-only Task is overdue by its own day in any zone, a timed one by the asked zone's day", async () => {
@@ -337,6 +344,20 @@ test("overdue Tasks on today are cut to the first ones in the To Do order and th
   expect(answer.more).toEqual({});
   expect(answer.overdueMore).toEqual([{ type: "tasks", field: "day", day: today, more: 3 }]);
   expect((await dated(week)).overdueMore).toEqual([]);
+});
+
+test("overdue Tasks on one day are cut to the ones made first, as the Calendar orders them", async () => {
+  const made: EntityRecord[] = [];
+  for (let n = 0; n < overdueMax + 2; n++) made.push(await task(`Same ${n}`, when("2026-11-20T00:00:00.000Z", false)));
+  await withoutJournal(testApp.database.db, async (tx) => {
+    for (const [at, record] of made.entries())
+      await tx
+        .update(tasks)
+        .set({ createdAt: new Date(Date.UTC(2026, 10, 1, 0, made.length - at)) })
+        .where(eq(tasks.id, record.id));
+  });
+  const answer = await dated(thisWeek);
+  expect(new Set(answer.items.filter((item) => item.overdue).map((item) => item.title))).toEqual(new Set(Array.from({ length: overdueMax }, (_, n) => `Same ${overdueMax + 1 - n}`)));
 });
 
 test("a week holding today takes as many statements as before Tasks were drawn on it, however many Tasks are overdue", async () => {

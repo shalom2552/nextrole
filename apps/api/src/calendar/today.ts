@@ -18,10 +18,10 @@ export function todayRoutes(db: Db, { registrations, stores }: TodayParts) {
     app.get<{ Querystring: CutQuery }>(todayPath, { schema: queryOf("show", "today", "timeZone") }, async (request): Promise<TodayCut> => {
       const { show, today, timeZone } = askedOf(request.query);
       const span = { from: today, to: today, timeZone, today };
-      const found = await Promise.all(parts.map((registration) => datedOf(db, registration, resolveEntityType(registration.type, []), span, { overdue: show, made: true })));
+      const found = await Promise.all(parts.map((registration) => datedOf(db, registration, resolveEntityType(registration.type, []), span, show)));
       const rest = found.flatMap((each) => each.rests).reduce((sum, { more }) => sum + more, 0);
       const { items, total } = todayCut(
-        found.flatMap((each) => each.items.flatMap(({ made, ...item }) => (made === undefined ? [] : [{ ...item, made }]))),
+        found.flatMap((each) => each.items),
         rest,
         show,
         timeZone,

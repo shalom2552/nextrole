@@ -1,6 +1,6 @@
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
-import { defineEntityType } from "../entity-types.js";
+import { defineEntityType, type FieldDefinition, type FieldOfKind } from "../entity-types.js";
 import type { ReminderState } from "../fixed-lists.js";
 
 const words = records.tasks;
@@ -36,3 +36,11 @@ export const taskType = defineEntityType({
   done: { reads: ["state"], is: (values) => values.state === done, keepsDay: true },
   editLabel,
 });
+
+const fields: readonly FieldDefinition[] = taskType.fields;
+const dayField = fields.find((field): field is FieldOfKind<"reminder"> => field.kind === "reminder");
+if (!dayField) throw new Error("tasks have no day field");
+
+export const taskDayField = dayField;
+
+export const taskLinkField = (target: string) => fields.find((field) => field.kind === "relation" && field.target === target);

@@ -1,6 +1,6 @@
 import { noteType } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { WidgetRecordRow } from "./WidgetList";
 
@@ -26,7 +26,9 @@ test("a record row's lead comes before its link, outside it, and keeps its own c
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
   render(<RouterProvider router={router} />);
 
-  const lead = await screen.findByRole("button", { name: "Tick" });
+  await screen.findByRole("button", { name: "Tick" });
+  await waitFor(() => expect(router.state.status).toBe("idle"));
+  const lead = screen.getByRole("button", { name: "Tick" });
   const link = screen.getByRole("link");
   expect(link.contains(lead)).toBe(false);
   expect(lead.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

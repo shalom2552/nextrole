@@ -53,13 +53,8 @@ type Bounds = DatedRange & ReturnType<typeof datedBounds>;
 export type Span = DatedRange & { today: string };
 
 interface Found {
-  items: (UnnamedDatedItem & { made?: string })[];
+  items: UnnamedDatedItem[];
   rests: OverdueRest[];
-}
-
-interface DatedAsk {
-  overdue: number;
-  made: boolean;
 }
 
 const halfDay = dayMs / 2;
@@ -103,15 +98,15 @@ function overdueOf({ table, type }: EntityRegistration, field: ResolvedField, { 
   const dayStart = datedBounds({ from: today, to: today, timeZone }).start;
   const before = or(and(eq(timed, true), lt(at, new Date(dayStart))), and(eq(timed, false), lt(at, new Date(Date.parse(`${today}T00:00:00.000Z`) - halfDay))));
   const localDay = sql`CASE WHEN ${timed} THEN (${at} AT TIME ZONE ${timeZone})::date ELSE ((${at} + interval '12 hours') AT TIME ZONE 'UTC')::date END`;
-  return { where: and(live(table), open, eq(column(keys.repeat), "never" satisfies Repeat), before), order: [localDay, timed, at, table.id] };
+  return { where: and(live(table), open, eq(column(keys.repeat), "never" satisfies Repeat), before), order: [localDay, timed, at, table.createdAt, table.id] };
 }
 
-export async function datedOf(db: Db, registration: EntityRegistration, type: ResolvedEntityType, span: Span, ask: DatedAsk = { overdue: overdueMax, made: false }): Promise<Found> {
+export async function datedOf(db: Db, registration: EntityRegistration, type: ResolvedEntityType, span: Span, overdue = overdueMax): Promise<Found> {
   const { table } = registration;
   const dated = datedFieldsOf(type);
   if (dated.dates.length === 0) return { items: [], rests: [] };
   const bounds = { ...span, ...datedBounds(span) };
-  const columns: Record<string, PgColumn | SQL> = { id: table.id, ...(ask.made && { made: table.createdAt }) };
+  const columns: Record<string, PgColumn | SQL> = { id: table.id, made: table.createdAt };
   for (const field of dated.reads) {
     if (field.custom !== null) columns[field.key] = storedValue(field.key);
     else for (const key of columnKeys(field)) columns[key] = table[key] as PgColumn;
@@ -129,7 +124,7 @@ export async function datedOf(db: Db, registration: EntityRegistration, type: Re
       .from(table)
       .where(where)
       .orderBy(...order)
-      .limit(ask.overdue);
+      .limit(overdue);
   });
   const [first, ...more] = overdueRows;
   const rows = (await (first ? unionAll(inRangeRows, first, ...more) : inRangeRows)) as Row[];
@@ -137,8 +132,8 @@ export async function datedOf(db: Db, registration: EntityRegistration, type: Re
   const items = rows.flatMap((row) => {
     const values = Object.fromEntries(dated.reads.map((field) => [field.key, field.custom !== null ? row[field.key] : kindPart(field).read(field, row)]));
     const record = { id: row.id as string, values };
-    const made = row.made instanceof Date ? row.made.toISOString() : null;
-    const marked = (found: UnnamedDatedItem[]) => (made === null ? found : found.map((item) => ({ ...item, made })));
+    const made = (row.made as Date).toISOString();
+    const marked = (found: UnnamedDatedItem[]) => found.map((item) => ({ ...item, made }));
     if (typeof row.overdue !== "string") return marked(datedItemsOf(dated, record, span, span.today));
     const field = row.overdue;
     rests.set(field, (rests.get(field) ?? Number(row.total)) - 1);

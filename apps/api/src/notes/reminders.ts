@@ -23,6 +23,7 @@ import { type EntityRegistration, registrationOf } from "../entities/registratio
 import type { JournalReader } from "../journal/journal.js";
 import { dueOrNext } from "../notifications/facts.js";
 import { live } from "../entities/table.js";
+import { queryOf, timeZoneOf } from "../query.js";
 
 export type LoadReminders = (db: JournalReader, now: Date) => Promise<OpenReminder[]>;
 
@@ -34,11 +35,13 @@ export function reminderColumns(table: EntityRegistration["table"], type: Entity
   const at = column(keys.at);
   const repeat = column(keys.repeat);
   const state = column(stateField.key);
+  const openState = eq(state, "open" satisfies ReminderState);
   return {
     at,
     keys,
     column,
-    open: and(isNotNull(at), or(eq(state, "open" satisfies ReminderState), ne(repeat, "never" satisfies Repeat))) as SQL,
+    openState,
+    open: and(isNotNull(at), or(openState, ne(repeat, "never" satisfies Repeat))) as SQL,
     done: and(isNotNull(at), eq(repeat, "never" satisfies Repeat), eq(state, "done" satisfies ReminderState)) as SQL,
     columns: Object.fromEntries(Object.values(keys).map((key) => [key, column(key)])),
     read: (row: Row): Reminder | null => readReminder(kindPart(field).read(field, row)),
@@ -103,9 +106,14 @@ export function reminderLoader(registrations: readonly EntityRegistration[]): Lo
 export function reminderRoutes(db: Db, registrations: readonly EntityRegistration[]) {
   const { table, open, fields } = ringing(registrationOf(registrations, noteType.slug as EntitySlug), noteField());
   return async (app: FastifyInstance) => {
-    app.get(remindersPath, async (): Promise<RemindersCut> => {
-      const rows = (await db.select(fields).from(table).where(open)) as RingingRow[];
-      return { reminders: rows.map(toOpen).toSorted(reminderOrder).slice(0, showMax), total: rows.length };
+    app.get<{ Querystring: { timeZone?: string } }>(remindersPath, { schema: queryOf("timeZone") }, async (request): Promise<RemindersCut> => {
+      const order = reminderOrder(timeZoneOf(request.query.timeZone));
+      const rows = (await db
+        .select({ ...fields, made: table.createdAt })
+        .from(table)
+        .where(open)) as (RingingRow & { made: Date })[];
+      const ranked = rows.map(({ made, ...row }) => ({ ...toOpen(row), made: made.toISOString() })).toSorted(order);
+      return { reminders: ranked.slice(0, showMax).map(({ made: _, ...reminder }) => reminder), total: rows.length };
     });
   };
 }

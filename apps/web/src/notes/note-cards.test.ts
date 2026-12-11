@@ -115,12 +115,12 @@ test("Notes lists only the undated, pinned first under Pinned, each part newest 
   expect(groupNotes([newer], "notes", today)).toBeNull();
 });
 
-test("Reminders due at the same time sort by title, then id, with the shared sorter the Reminders Widget's route uses", () => {
+test("Reminders due at the same time sort by the one made first, then id, with the shared sorter the Reminders Widget's route uses", () => {
   const same = { at: at(27), timed: false };
-  const weekly = testRecord(7, { ...values(same), title: "Weekly review" });
-  const thanks = testRecord(8, { ...values(same), title: "Send thank-you" });
-  const twin = testRecord(6, { ...values(same), title: "Send thank-you" });
-  expect(segmentNotes([weekly, thanks, twin], "reminders").map((record) => record.id)).toEqual([twin.id, thanks.id, weekly.id]);
-  const open = [weekly, thanks, twin].map((record) => ({ id: record.id, title: String(record.values.title), ...same }));
-  expect(open.toSorted(reminderOrder).map((one) => one.id)).toEqual([twin.id, thanks.id, weekly.id]);
+  const weekly = { ...testRecord(7, { ...values(same), title: "Weekly review" }), createdAt: at(1) };
+  const thanks = { ...testRecord(8, { ...values(same), title: "Send thank-you" }), createdAt: at(3) };
+  const twin = { ...testRecord(6, { ...values(same), title: "Another thank-you" }), createdAt: at(3) };
+  expect(segmentNotes([thanks, twin, weekly], "reminders").map((record) => record.id)).toEqual([weekly.id, twin.id, thanks.id]);
+  const open = [thanks, twin, weekly].map((record) => ({ id: record.id, made: record.createdAt, ...same }));
+  expect(open.toSorted(reminderOrder()).map((one) => one.id)).toEqual([weekly.id, twin.id, thanks.id]);
 });

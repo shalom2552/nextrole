@@ -358,7 +358,7 @@ export function fakeEntitiesApi({
     if (url === profilePath) return Response.json(emptyProfile);
     if (url === waitingPath) return Response.json(waitingRows(notificationFactsIn(api, new Date()).waiting));
     if (url === recentInteractionsPath) return recentInteractionsRoute(api);
-    if (url === remindersPath) return remindersRoute(api);
+    if (url.startsWith(`${remindersPath}?`)) return remindersRoute(api, new URLSearchParams(url.slice(remindersPath.length + 1)));
     if (url.startsWith(`${datedPath}?`)) return datedRoute(api, new URLSearchParams(url.slice(datedPath.length + 1)));
     if (url.startsWith(`${todayPath}?`)) return todayRoute(api, new URLSearchParams(url.slice(todayPath.length + 1)));
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
@@ -630,7 +630,7 @@ function undatedRoute(world: RecordsAndLists): Response {
   const open = (world.records[taskType.slug] ?? [])
     .filter((record) => record.archivedAt === null && record.values.day === null && record.values.state === "open")
     .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
-  const items = open.slice(0, undatedMax).map((record) => ({ type: taskType.slug, id: record.id, title: String(record.values.title ?? "") }));
+  const items = open.slice(-undatedMax).map((record) => ({ type: taskType.slug, id: record.id, title: String(record.values.title ?? "") }));
   return Response.json({ items, total: open.length } satisfies UndatedCut);
 }
 
@@ -663,10 +663,12 @@ function noteChoicesRoute(world: RecordsAndLists, params: URLSearchParams): Resp
   return Response.json({ notes, total: found.length } satisfies NoteChoices);
 }
 
-function remindersRoute(world: RecordsAndLists): Response {
+function remindersRoute(world: RecordsAndLists, params: URLSearchParams): Response {
+  const made = new Map((world.records[noteType.slug] ?? []).map((record) => [record.id, record.createdAt]));
+  const order = reminderOrder(params.get("timeZone") ?? undefined);
   const open = notificationFactsIn(world, new Date())
     .reminders.filter((reminder) => reminder.type === noteType.slug)
-    .toSorted(reminderOrder);
+    .toSorted((a, b) => order({ ...a, made: made.get(a.id) }, { ...b, made: made.get(b.id) }));
   return Response.json({ reminders: open.slice(0, showMax), total: open.length } satisfies RemindersCut);
 }
 
@@ -887,7 +889,7 @@ function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
       const fields = datedFieldsOf(resolveEntityType(type, []));
       return (world.records[type.slug] ?? [])
         .filter((record) => !isArchived(record))
-        .flatMap((record) => pick(fields, record, range, today).map((item) => ({ ...item, title: oneLineIn(world, type, record) })));
+        .flatMap((record) => pick(fields, record, range, today).map((item) => ({ ...item, title: oneLineIn(world, type, record), made: record.createdAt })));
     });
   const overdue = named((fields, record, span, day) => overdueItemsOf(fields, record, span, day ?? today)).sort(datedDueOrder(range.timeZone));
   const { items, more } = cutPerDay([...named(datedItemsOf), ...overdue.slice(0, overdueMax)], range);

@@ -16,7 +16,7 @@ import {
   type Profile,
   type RecentInteractions,
   type RemindersCut,
-  remindersPath,
+  remindersQuery,
   showChoices,
   starterFields,
   type UserOptionList,
@@ -146,7 +146,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(sticky?.home).toBe("left");
   const pinned = (await testApp.app.inject({ url: `/api/entities/notes/${sticky?.options.note}` })).json<{ values: { body: unknown } }>();
   expect(JSON.stringify(pinned.values.body)).toContain('"mention"');
-  const shown = (await testApp.app.inject({ url: remindersPath })).json<RemindersCut>().reminders;
+  const shown = (await testApp.app.inject({ url: remindersQuery("UTC") })).json<RemindersCut>().reminders;
   expect(shown.some((reminder) => Date.parse(reminder.at) <= Date.now())).toBe(true);
   expect(shown.some((reminder) => Date.parse(reminder.at) > Date.now())).toBe(true);
   expect(shown.some((reminder) => reminder.repeat !== "never")).toBe(true);

@@ -21,3 +21,14 @@ export function dueKey(when: DayTime, timeZone?: string): number | null {
   const number = dayNumber(day);
   return number * dayRoom + (when.timed ? dayMs + Date.parse(when.at) - number * dayMs : 0);
 }
+
+export interface ToDo extends DayTime {
+  made?: string | undefined;
+}
+
+const byMade = (a: ToDo, b: ToDo) => (a.made === b.made ? 0 : (a.made ?? "") < (b.made ?? "") ? -1 : 1);
+
+export const toDoOrder =
+  (timeZone?: string) =>
+  (a: ToDo, b: ToDo): number =>
+    (dueKey(a, timeZone) ?? 0) - (dueKey(b, timeZone) ?? 0) || byMade(a, b);

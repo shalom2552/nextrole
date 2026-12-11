@@ -36,6 +36,7 @@ export interface WeekItems {
 export interface DayPress {
   label: (day: string) => string;
   press: (day: string, opener: HTMLElement) => void;
+  opens?: (day: string) => boolean;
 }
 
 export interface CalendarProps extends WeekItems {
@@ -59,7 +60,6 @@ export interface CalendarProps extends WeekItems {
 
 interface ItemParts {
   timeZone: string;
-  today: string;
   labelOf: (item: DatedItem) => string;
   onOpen: (item: DatedItem, opener: HTMLElement) => void;
   onDelete: (item: DatedItem) => boolean;
@@ -176,7 +176,7 @@ export function Calendar({
   const folds = chips && [...folded.folded.values()].some((hidden) => hidden > 0);
   const allDayRow = useId();
   const [held, setHeld] = useState<string | null>(null);
-  const parts = useMemo<ItemParts>(() => ({ timeZone, today, labelOf, onOpen, onDelete, hexOf }), [timeZone, today, labelOf, onOpen, onDelete, hexOf]);
+  const parts = useMemo<ItemParts>(() => ({ timeZone, labelOf, onOpen, onDelete, hexOf }), [timeZone, labelOf, onOpen, onDelete, hexOf]);
   const drafted = useMemo(
     () => (draft ? placeTimed([{ type: blockType.slug, id: "", title: "", field: "", day: "", at: draft.start, end: draft.end, color: null }], days, timeZone, shortest) : null),
     [draft, days, timeZone],
@@ -292,7 +292,7 @@ function DayHead({ day, today, onDay }: { day: string; today: string; onDay: Day
       </span>
     </>
   );
-  if (!onDay) {
+  if (!onDay || onDay.opens?.(day) === false) {
     return (
       <div aria-hidden data-today={isToday ? "" : undefined} className={dayHeadLook}>
         {face}

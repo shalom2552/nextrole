@@ -23,6 +23,6 @@ export const answerEmpty = async (url: string) => {
   if (url === stageCountsPath) return Response.json(noStageCounts);
   if (url === recentInteractionsPath) return Response.json(noRecentInteractions);
   if (url === profilePath) return Response.json(emptyProfile);
-  if (url === remindersPath) return Response.json(noReminders);
+  if (url.startsWith(`${remindersPath}?`)) return Response.json(noReminders);
   return Response.json(url === dashboardPath ? defaultRead : []);
 };

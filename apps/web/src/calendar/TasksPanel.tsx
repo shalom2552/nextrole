@@ -1,4 +1,4 @@
-import { copy, type DatedAnswer, formatDay, taskType } from "@nextrole/shared";
+import { carriedOver, copy, type DatedAnswer, formatDay, taskType } from "@nextrole/shared";
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Loaded, LoadingBlock } from "../components/LoadError";
@@ -34,7 +34,7 @@ export function TasksPanel({ days, answer, today, timeZone }: TasksPanelProps) {
   const undated = useUndated(true);
   useUndatedTicksForgotten();
   const late = days.includes(today) ? tasks.get(today) : undefined;
-  const overdue = late?.tasks.filter((task) => task.overdue !== undefined) ?? [];
+  const overdue = late?.tasks.filter(carriedOver) ?? [];
   const rest = late?.rest ?? 0;
   return (
     <aside aria-label={copy.calendar.tasksPanel} data-slot="calendar-panel" className="flex w-calendar-panel shrink-0 flex-col border-l">
@@ -57,7 +57,7 @@ export function TasksPanel({ days, answer, today, timeZone }: TasksPanelProps) {
               <ul className="flex flex-col">
                 {tasks
                   .get(day)
-                  ?.tasks.filter((task) => task.overdue === undefined)
+                  ?.tasks.filter((task) => !carriedOver(task))
                   .map((task) => (
                     <DayTaskRow key={task.id} task={task} today={today} timeZone={timeZone} />
                   ))}

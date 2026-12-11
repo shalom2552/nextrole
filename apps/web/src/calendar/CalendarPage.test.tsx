@@ -6,6 +6,7 @@ import {
   emptyEntityValues,
   type EntityRecord,
   formatDayRange,
+  noteType,
   optionLists,
   organizationType,
   overdueMax,
@@ -489,6 +490,70 @@ test("on a phone with Tasks hidden the chip counts the other items and its sheet
     expect(within(sheet).queryByRole("textbox")).toBeNull();
     expect(within(sheet).getByRole("link", { name: /Northpeak/ })).toBeDefined();
   });
+});
+
+test("on a phone with Tasks hidden a day's header opens its sheet when the day holds an all-day item, and is plain when it holds none", async () => {
+  setup({ tasks: someTasks() });
+  localStorage.setItem("calendarHidden", JSON.stringify(["day"]));
+  await onPhone(async () => {
+    await openAddress("/calendar");
+    await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
+    await within(allDayGroup("Tuesday, December 8")).findByRole("button", { name: copy.calendar.allDayItems(1) });
+
+    expect(screen.queryByRole("button", { name: "Thursday, December 10" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Tuesday, December 8" }));
+    const sheet = await screen.findByRole("dialog", { name: "Tuesday, December 8" });
+    expect(within(sheet).getByRole("link", { name: /Northpeak/ })).toBeDefined();
+  });
+});
+
+test("on a phone a day's count leaves out what is done, of every kind, and looks done when all it holds is done", async () => {
+  const reminder = (n: number, title: string, day: string, state: string) =>
+    testRecord(n, { ...emptyEntityValues(noteType), title, reminder: { at: `${day}T00:00:00.000Z`, timed: false, repeat: "never", days: [], anchor: null }, state });
+  setup({ notes: [reminder(430, "Sent it", "2026-12-10", "done"), reminder(431, "Pay rent", "2026-12-11", "open")], tasks: [taskRecord(432, "Filed", taskDay("2026-12-11"), "done")] });
+  await onPhone(async () => {
+    await openAddress("/calendar");
+    await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
+
+    const thursday = await within(allDayGroup("Thursday, December 10")).findByRole("button", { name: copy.calendar.allDayDone(1) });
+    expect(thursday.dataset.tone).toBe("done");
+    const friday = within(allDayGroup("Friday, December 11")).getByRole("button", { name: copy.calendar.allDayItems(1) });
+    expect(friday.dataset.tone).toBe("open");
+    expect(friday.textContent).toContain("1");
+  });
+});
+
+test("in a week before today an open Task shows on its own day, red, in the chip, the sheet and the panel, and one added to a day there stays", async () => {
+  setup({ tasks: [taskRecord(440, "Missed", taskDay("2026-12-02"))] });
+  localStorage.setItem("calendarTasksPanel", "open");
+  await onWide(async () => {
+    await openCalendar("/calendar?day=2026-12-02");
+    const wednesday = allDayGroup("Wednesday, December 2");
+    const chip = await within(wednesday).findByRole("button", { name: copy.calendar.openTasks(1, 1) });
+    expect(chip.dataset.tone).toBe("overdue");
+    expect(within(panel()).queryByRole("region", { name: copy.calendar.overdue })).toBeNull();
+    expect(rowTitles(within(panel()).getByRole("region", { name: "Wednesday, December 2" }))).toEqual(["Missed"]);
+
+    fireEvent.click(chip);
+    const surface = await dayTasks("Wednesday, December 2");
+    expect(rowTitles(surface)).toEqual(["Missed"]);
+    const box = within(surface).getByRole("textbox", { name: copy.records.tasks.add });
+    fireEvent.change(box, { target: { value: "Late too" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(rowTitles(within(panel()).getByRole("region", { name: "Wednesday, December 2" })).toSorted()).toEqual(["Late too", "Missed"]));
+    expect(await within(wednesday).findByRole("button", { name: copy.calendar.openTasks(2, 2) })).toBeDefined();
+  });
+});
+
+test("in the week holding today a day before today offers no Add Task, so nothing added there leaves its sheet", async () => {
+  setup({ tasks: someTasks() });
+  await openCalendar();
+  await within(today()).findByRole("button", { name: copy.calendar.openTasks(4, 2) });
+
+  fireEvent.click(within(allDayGroup("Monday, December 7")).getByRole("button", { name: copy.calendar.doneTasks(1) }));
+  const surface = await dayTasks("Monday, December 7");
+  expect(rowTitles(surface)).toEqual(["Filed"]);
+  expect(within(surface).queryByRole("textbox")).toBeNull();
 });
 
 const undatedReads = () => api.fetch.mock.calls.filter(([url]) => url === undatedPath);

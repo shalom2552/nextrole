@@ -20,20 +20,12 @@ export interface TodayCut {
   total: number;
 }
 
-export type MadeItem = UnnamedDatedItem & { made: string };
-
 function todayOrder(timeZone: string) {
   const due = datedDueOrder(timeZone);
-  return (a: MadeItem, b: MadeItem) => Number(a.overdue === undefined) - Number(b.overdue === undefined) || due(a, b) || byText(a.made, b.made) || byText(a.id, b.id);
+  return (a: UnnamedDatedItem, b: UnnamedDatedItem) => Number(a.overdue === undefined) - Number(b.overdue === undefined) || due(a, b) || byText(a.id, b.id);
 }
 
-export function todayCut(items: readonly MadeItem[], rest: number, show: number, timeZone: string): { items: UnnamedDatedItem[]; total: number } {
+export function todayCut(items: readonly UnnamedDatedItem[], rest: number, show: number, timeZone: string): { items: UnnamedDatedItem[]; total: number } {
   const open = items.filter((item) => item.done !== true);
-  return {
-    items: open
-      .toSorted(todayOrder(timeZone))
-      .slice(0, show)
-      .map(({ made: _, ...item }) => item),
-    total: open.length + rest,
-  };
+  return { items: open.toSorted(todayOrder(timeZone)).slice(0, show), total: open.length + rest };
 }

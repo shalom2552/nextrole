@@ -23,6 +23,7 @@ export const calendar = {
   tasksOn: (day: string) => `${terms.task.title.many} on ${day}`,
   openTasks: (open: number, overdue: number) => `${open} ${open === 1 ? terms.task.title.one : terms.task.title.many}${overdue > 0 ? `, ${overdue} overdue` : ""}`,
   allDayItems: (count: number) => `${count} all-day ${count === 1 ? "item" : "items"}`,
+  allDayDone: (done: number) => (done === 1 ? "1 all-day item, done" : `${done} all-day items, all done`),
   tasksPanel: `${terms.task.title.many} Panel`,
   overdue: "Overdue",
   noDate: "No Date",

@@ -37,9 +37,11 @@ export const segmentParam = "show";
 
 export const readSegment = (value: unknown): NoteSegment => (noteSegments.includes(value as NoteSegment) ? (value as NoteSegment) : "all");
 
-type NoteFace = { id: string; title: string; values: EntityValues };
+type NoteFace = { id: string; title: string; values: EntityValues; made: string };
 
-const reminderKey = ({ id, title, values }: NoteFace) => ({ id, title, ...(readDayTime(values.reminder) ?? { at: "", timed: false }) });
+const reminderKey = ({ id, values, made }: NoteFace) => ({ id, made, ...(readDayTime(values.reminder) ?? { at: "", timed: false }) });
+
+const toDo = reminderOrder();
 
 export function splitNotes<T>(items: readonly T[], face: (item: T) => NoteFace): { notes: T[]; reminders: T[] } {
   const notes: T[] = [];
@@ -51,11 +53,11 @@ export function splitNotes<T>(items: readonly T[], face: (item: T) => NoteFace):
     else if (isDoneReminder(values)) done.push(item);
     else open.push(item);
   }
-  open.sort((a, b) => reminderOrder(reminderKey(face(a)), reminderKey(face(b))));
+  open.sort((a, b) => toDo(reminderKey(face(a)), reminderKey(face(b))));
   return { notes, reminders: [...open, ...done] };
 }
 
-const recordFace = (record: EntityRecord): NoteFace => ({ id: record.id, title: String(record.values.title ?? ""), values: record.values });
+const recordFace = (record: EntityRecord): NoteFace => ({ id: record.id, title: String(record.values.title ?? ""), values: record.values, made: record.createdAt });
 
 const newestMade = (a: EntityRecord, b: EntityRecord) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
 

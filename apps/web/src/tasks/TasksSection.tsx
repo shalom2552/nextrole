@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, type FieldOfKind, listFieldsOf, recordOrder, resolveEntityType, taskType } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, type EntityValues, listFieldsOf, recordOrder, resolveEntityType, taskDayField, taskLinkField, taskType } from "@nextrole/shared";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
@@ -10,14 +10,12 @@ import { AddTaskRow } from "./AddTaskRow";
 import { TaskTick } from "./TaskTick";
 import { tickable } from "./use-tick";
 
-const fields: readonly FieldDefinition[] = taskType.fields;
-const dayField = fields.find((field): field is FieldOfKind<"reminder"> => field.kind === "reminder");
 const toDo = recordOrder({ field: "day", direction: "asc" }, listFieldsOf(resolveEntityType(taskType, [])), { options: () => [], linked: () => [] });
 const isDone = (record: EntityRecord) => taskType.done?.is(record.values) ?? false;
 const order = (a: EntityRecord, b: EntityRecord) => Number(isDone(a)) - Number(isDone(b)) || toDo(a, b);
 
 function linkTo(of: EntityType, id: string): EntityValues | undefined {
-  const field = fields.find((candidate) => candidate.kind === "relation" && candidate.target === of.slug);
+  const field = taskLinkField(of.slug);
   return field && { [field.key]: id };
 }
 
@@ -45,7 +43,7 @@ export function TasksSection({ of, id }: { of: EntityType; id: string }) {
                     avatar={false}
                     done={task.done}
                     lead={<TaskTick task={task} />}
-                    trailing={dayField && <ReminderCell field={dayField} value={record.values[dayField.key]} values={record.values} today={today} />}
+                    trailing={<ReminderCell field={taskDayField} value={record.values[taskDayField.key]} values={record.values} today={today} />}
                     inCard
                   />
                 );

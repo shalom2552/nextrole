@@ -22,7 +22,6 @@ import {
   resolveEntityType,
   type Settings,
   shownTypes,
-  taskType,
   weekDays,
   weekOf,
   zonedWall,
@@ -107,7 +106,9 @@ function useDatedKinds() {
     const resolved = entityTypes.map((type) => resolveEntityType(type, definitions ?? []));
     const nouns = new Map(resolved.flatMap((type) => type.fields.map((field) => [`${type.slug}:${field.key}`, field.calendarNoun?.title.one ?? field.label] as const)));
     const groups = datedGroups(resolved);
-    const tasks = groups.find((group) => group.fields.some((field) => field.type === taskType.slug))?.key ?? null;
+    const allDay = (field: { type: string; field: string }) =>
+      resolved.find((type) => type.slug === field.type)?.fields.some((each) => each.key === field.field && each.kind === "reminder" && each.allDay === true) === true;
+    const tasks = groups.find((group) => group.fields.some(allDay))?.key ?? null;
     return { groups, tasks, nounOf: (item: DatedItem) => nouns.get(`${item.type}:${item.field}`) ?? "" };
   }, [definitions]);
 }
@@ -192,7 +193,6 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const [openDay, setOpenDay] = useState<OpenDay | null>(null);
   const tasksShown = kinds.tasks !== null && !hidden.has(kinds.tasks);
   const press = useCallback((pressed: string, anchor: HTMLElement) => setOpenDay({ day: pressed, anchor, open: true }), []);
-  const onDay = useMemo<DayPress | undefined>(() => (tasksShown ? { label: phone ? (name) => name : copy.calendar.tasksOn, press } : undefined), [tasksShown, phone, press]);
   const shown = useMemo<Shown>(() => {
     const groupOf = (each: Pick<DatedItem, "type" | "field">) => datedGroupOf(each, kinds.groups)?.key ?? "";
     const order = allDayOrder(timeZone);
@@ -220,7 +220,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
           ? (on: string): ReactNode => {
               const one = tasks.get(on);
               const rest = others.get(on);
-              return (one || rest) && <DayChip day={on} tasks={one} others={rest ? othersCount(rest) : 0} onOpen={press} />;
+              return (one || rest) && <DayChip day={on} tasks={one} others={rest && othersCount(rest)} onOpen={press} />;
             }
           : undefined,
     };
@@ -230,6 +230,11 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const tasks = useMemo(() => shown.tasksOf(dated.data), [shown, dated.data]);
   const others = useMemo(() => shown.othersOf(items, more), [shown, items, more]);
   const lead = useMemo(() => shown.leadOf(tasks, others), [shown, tasks, others]);
+  const onDay = useMemo<DayPress | undefined>(() => {
+    if (tasksShown) return { label: phone ? (name) => name : copy.calendar.tasksOn, press };
+    return phone ? { label: (name) => name, press, opens: (on) => others.has(on) } : undefined;
+  }, [tasksShown, phone, press, others]);
+  const pastInWeek = (on: string) => days.includes(today) && on < today;
   const wide = !useBelow("xl");
   const [panelOn, setPanelOn] = useState(() => storedValue(panelKey) === "open");
   const panelShown = wide && panelOn;
@@ -498,7 +503,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
           opened={openDay}
           title={phone ? dayName(openDay.day, today) : copy.calendar.tasksOn(dayName(openDay.day, today))}
           tasks={tasks.get(openDay.day)}
-          adds={tasksShown}
+          adds={tasksShown && !pastInWeek(openDay.day)}
           others={others.get(openDay.day)}
           today={today}
           timeZone={timeZone}

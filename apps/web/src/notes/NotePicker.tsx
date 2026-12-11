@@ -126,7 +126,7 @@ type ChoiceGroup = { key: "notes" | "reminders"; notes: NoteChoice[] };
 const valuesOf = (note: Partial<NoteChoice>) => ({ reminder: note.reminder, state: note.state });
 
 function groupChoices(notes: readonly NoteChoice[]): ChoiceGroup[] {
-  const split = splitNotes(notes, (note) => ({ id: note.id, title: note.title, values: valuesOf(note) }));
+  const split = splitNotes(notes, (note) => ({ id: note.id, title: note.title, values: valuesOf(note), made: note.createdAt }));
   const groups: ChoiceGroup[] = [
     { key: "notes", notes: split.notes },
     { key: "reminders", notes: split.reminders },
