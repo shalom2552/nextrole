@@ -246,4 +246,11 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const month = (await testApp.app.inject({ url: datedQuery({ from: day(-20), to: day(21), timeZone: zone }) })).json<DatedAnswer>();
   expect(Object.keys(month.more).length).toBeGreaterThan(0);
   expect(new Set(week.items.filter((item) => item.type === "notes").map((item) => item.day)).size).toBe(7);
+  const strip = week.items.filter((item) => item.at === null || item.allDay);
+  const stripOn = (on: string) => strip.filter((item) => item.day === on);
+  const tasksOn = (on: string) => stripOn(on).filter((item) => item.type === "tasks");
+  const days = [...new Set(strip.map((item) => item.day))];
+  expect(days.some((on) => tasksOn(on).length > 1 && stripOn(on).length > tasksOn(on).length)).toBe(true);
+  expect(days.some((on) => tasksOn(on).length > 0 && tasksOn(on).every((item) => item.done) && stripOn(on).length === tasksOn(on).length)).toBe(true);
+  expect(openTasks.filter((values) => values.day === null && values.application).length).toBeGreaterThan(0);
 });

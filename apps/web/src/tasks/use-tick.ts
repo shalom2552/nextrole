@@ -1,7 +1,7 @@
 import { copy, type EntityRecord, entityTitle, type ReminderState, taskType } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { datedAgain, markDated, markToday, todayAgain } from "../calendar/api";
+import { markTicked, tickedAgain } from "../calendar/api";
 import { useUpdateEntity } from "../entities/api";
 
 const words = copy.records.tasks;
@@ -25,11 +25,10 @@ export function useTick(): (task: Tickable) => Promise<unknown> {
   const queryClient = useQueryClient();
   return useCallback(
     async ({ id, title, done }: Tickable) => {
-      await Promise.all([markDated(queryClient, taskType.slug, id, !done), markToday(queryClient, taskType.slug, id, !done)]);
+      await markTicked(queryClient, taskType.slug, id, !done);
       return mutateAsync({ id, values: { state: (done ? "open" : "done") satisfies ReminderState }, said: { label: done ? words.markNotDone(title) : words.markDone(title) } }).catch(
         (error: unknown) => {
-          void datedAgain(queryClient);
-          void todayAgain(queryClient);
+          void tickedAgain(queryClient);
           throw error;
         },
       );

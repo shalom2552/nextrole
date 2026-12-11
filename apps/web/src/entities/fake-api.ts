@@ -121,6 +121,9 @@ import {
   todayCut,
   todayPath,
   todayTypes,
+  type UndatedCut,
+  undatedMax,
+  undatedPath,
   endBeforeStartErrors,
   searchTypes,
 } from "@nextrole/shared";
@@ -359,6 +362,7 @@ export function fakeEntitiesApi({
     if (url.startsWith(`${datedPath}?`)) return datedRoute(api, new URLSearchParams(url.slice(datedPath.length + 1)));
     if (url.startsWith(`${todayPath}?`)) return todayRoute(api, new URLSearchParams(url.slice(todayPath.length + 1)));
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
+    if (url === undatedPath) return undatedRoute(api);
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === archiveCountsPath) return archiveCountsRoute(api);
     const archivedList = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/?]+)\?archived=(true|false)$/);
@@ -620,6 +624,14 @@ function linkedTasksRoute(world: RecordsAndLists, slug: string, id: string): Res
   const field = taskType.fields.find((candidate) => candidate.kind === "relation" && candidate.target === slug);
   const found = (world.records[taskType.slug] ?? []).filter((record) => record.archivedAt === null && field !== undefined && record.values[field.key] === id);
   return Response.json(found.map((record) => withRelated(record, world, taskType)));
+}
+
+function undatedRoute(world: RecordsAndLists): Response {
+  const open = (world.records[taskType.slug] ?? [])
+    .filter((record) => record.archivedAt === null && record.values.day === null && record.values.state === "open")
+    .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  const items = open.slice(0, undatedMax).map((record) => ({ type: taskType.slug, id: record.id, title: String(record.values.title ?? "") }));
+  return Response.json({ items, total: open.length } satisfies UndatedCut);
 }
 
 function stageCountsRoute(world: RecordsAndLists): Response {

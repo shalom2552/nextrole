@@ -621,6 +621,7 @@ async function main() {
   const taskDay = (days: number) => ({ at: dayStart(days), timed: false });
   const ownTasks: Json[] = [
     { title: "Sort the bookmarks folder" },
+    { title: "Read the Cobalt engineering blog", application: applicationNamed("Cobalt Robotics", "Embedded Development") },
     { title: "Update the LinkedIn headline", day: taskDay(0) },
     { title: "Prepare questions for the Brightwave call", day: todayTimed(Date.now() + 2 * 60 * 60_000), application: applicationIds[0] },
     { title: "Reply to the recruiter", day: todayTimed(Date.now() - 60 * 60_000), contact: contactNamed("Maya Collins") },

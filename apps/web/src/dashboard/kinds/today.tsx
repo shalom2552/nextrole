@@ -1,7 +1,7 @@
 import { copy, type DatedItem, formatClock, formatClockRange, readDate, taskType } from "@nextrole/shared";
 import { CalendarCheckIcon } from "lucide-react";
 import { browserTimeZone } from "../../api/client";
-import { todayRowKey, useTicksForgotten, useTodayCut } from "../../calendar/api";
+import { todayRowKey, useTodayCut, useTodayTicksForgotten } from "../../calendar/api";
 import { calendarPath } from "../../calendar/paths";
 import { Loaded } from "../../components/LoadError";
 import type { WhenTone } from "../../components/when-tone";
@@ -41,7 +41,7 @@ export default defineWidgetKind({
     const today = useToday();
     const timeZone = browserTimeZone();
     const query = useTodayCut({ show, today, timeZone });
-    useTicksForgotten();
+    useTodayTicksForgotten();
     return (
       <Loaded query={query} title={words.loadError} loading={<WidgetLoading show={show} />}>
         {({ items, total }) => (

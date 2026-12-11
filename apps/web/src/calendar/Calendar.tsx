@@ -54,6 +54,7 @@ export interface CalendarProps extends WeekItems {
   onLift: () => () => void;
   onDelete: (item: DatedItem) => boolean;
   onDay?: DayPress | undefined;
+  chips?: boolean;
 }
 
 interface ItemParts {
@@ -141,7 +142,29 @@ function Pane({ step, fill = false, children }: { step: Slot; fill?: boolean; ch
   );
 }
 
-export function Calendar({ days, items, more, busy, previous, next, timeZone, today, hours, snap, selected, draft, labelOf, onOpen, onDraft, onPlace, onLift, onDelete, lead, onDay }: CalendarProps) {
+export function Calendar({
+  days,
+  items,
+  more,
+  busy,
+  previous,
+  next,
+  timeZone,
+  today,
+  hours,
+  snap,
+  selected,
+  draft,
+  labelOf,
+  onOpen,
+  onDraft,
+  onPlace,
+  onLift,
+  onDelete,
+  lead,
+  onDay,
+  chips = true,
+}: CalendarProps) {
   const hexOf = usePaletteHex();
   const [unfolded, setUnfolded] = useState(false);
   const current = useMemo(() => ({ days, items, more, busy, lead }), [days, items, more, busy, lead]);
@@ -150,7 +173,7 @@ export function Calendar({ days, items, more, busy, previous, next, timeZone, to
   const after = usePlaced(1, next, timeZone, unfolded);
   const weeks = useMemo(() => [before, shown, after].filter((week) => week !== null), [before, shown, after]);
   const { timed, folded } = shown;
-  const folds = [...folded.folded.values()].some((hidden) => hidden > 0);
+  const folds = chips && [...folded.folded.values()].some((hidden) => hidden > 0);
   const allDayRow = useId();
   const [held, setHeld] = useState<string | null>(null);
   const parts = useMemo<ItemParts>(() => ({ timeZone, today, labelOf, onOpen, onDelete, hexOf }), [timeZone, today, labelOf, onOpen, onDelete, hexOf]);
@@ -203,7 +226,7 @@ export function Calendar({ days, items, more, busy, previous, next, timeZone, to
                 {copy.common.loadingLabel}
               </span>
             )}
-            {(folds || unfolded) && (
+            {(folds || (chips && unfolded)) && (
               <FoldButton open={unfolded} controls={allDayRow} onClick={() => setUnfolded((open) => !open)} className="ms-0 h-chip px-0">
                 <span className="sr-only">{unfolded ? copy.calendar.showLess : copy.calendar.showAll}</span>
               </FoldButton>
@@ -217,8 +240,8 @@ export function Calendar({ days, items, more, busy, previous, next, timeZone, to
                     <AllDayCell
                       key={day}
                       name={copy.calendar.allDayOf(dayName(day, today))}
-                      items={week.allDay.shown.get(day) ?? noItems}
-                      hidden={(week.allDay.folded.get(day) ?? 0) + (week.more[day] ?? 0)}
+                      items={chips ? (week.allDay.shown.get(day) ?? noItems) : noItems}
+                      hidden={chips ? (week.allDay.folded.get(day) ?? 0) + (week.more[day] ?? 0) : 0}
                       busy={week.busy}
                       selected={week.step === 0 ? selected : null}
                       held={week.step === 0 ? held : null}
