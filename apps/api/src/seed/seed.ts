@@ -15,6 +15,7 @@ import {
   occurrenceDeletePath,
   occurrencePath,
   type SalaryPeriod,
+  settingDefaults,
   type WaitingState,
   waitingField,
   waitingStates,
@@ -618,7 +619,7 @@ async function main() {
     values: { name: "Recruiter Calls", ...blockValues(blockTimes(changedDay as string, "11:00", "12:00")) },
     timeZone: zone,
   });
-  await call("DELETE", occurrenceDeletePath("blocks", outreach.id, skippedDay as string, "day", zone));
+  await call("DELETE", occurrenceDeletePath("blocks", outreach.id, skippedDay as string, "day", zone, settingDefaults.weekStart));
   await call("PATCH", occurrencePath("blocks", outreach.id, changedDay as string), { scope: "all", values: { color: blockColors.outreach }, timeZone: zone });
   const blockCount = (await call<Json[]>("GET", "/api/entities/blocks")).length;
 

@@ -54,7 +54,7 @@ describe("todayCut", () => {
   });
 });
 
-test("today is Blocks and Tasks, asked for with the shown rows, the day and the zone", () => {
+test("today is Blocks and Tasks, asked for with the shown rows, the day, the zone and the week start", () => {
   expect(todayTypes).toEqual([blockType.slug, taskType.slug]);
-  expect(todayQuery({ show: 5, today: "2026-12-11", timeZone: "Asia/Jerusalem" })).toBe("/api/today?show=5&today=2026-12-11&timeZone=Asia%2FJerusalem");
+  expect(todayQuery({ show: 5, today: "2026-12-11", timeZone: "Asia/Jerusalem", weekStart: "sunday" })).toBe("/api/today?show=5&today=2026-12-11&timeZone=Asia%2FJerusalem&weekStart=sunday");
 });

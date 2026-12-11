@@ -28,13 +28,13 @@ describe.each(["America/Los_Angeles", "Pacific/Auckland"])("a day-only date read
     const items = datedItemsOf(
       datedFieldsOf(resolveEntityType(applicationType, [])),
       { id: "a", values: { followUp: { ...saved, note: null } } },
-      { from: "2026-12-07", to: "2026-12-09", timeZone: zone },
+      { from: "2026-12-07", to: "2026-12-09", timeZone: zone, weekStart: "monday" },
     );
     expect(items.map((item) => [item.day, item.at])).toEqual([["2026-12-08", null]]);
   });
 
   test("a daily repeat moves it to the next day, saved the same way in every zone", () => {
-    expect(nextReminder(reminderOf(saved, "daily"), "2026-12-08", zone)?.at).toBe("2026-12-09T00:00:00.000Z");
+    expect(nextReminder(reminderOf(saved, "daily"), "2026-12-08", zone, "monday")?.at).toBe("2026-12-09T00:00:00.000Z");
   });
 
   test("is due from that day's midnight where it is read, and not a minute before", () => {

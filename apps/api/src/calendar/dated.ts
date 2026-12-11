@@ -37,12 +37,13 @@ import type { EntityStore } from "../entities/store.js";
 import { type EntityTable, live } from "../entities/table.js";
 import { Refusal } from "../errors.js";
 import { reminderColumns } from "../notes/reminders.js";
-import { queryOf, timeZoneOf } from "../query.js";
+import { queryOf, timeZoneOf, weekStartIn } from "../query.js";
 
 interface DatedQuery {
   from?: string;
   to?: string;
   timeZone?: string;
+  weekStart?: string;
 }
 
 interface DatedParts {
@@ -62,11 +63,11 @@ interface Found {
 
 const halfDay = dayMs / 2;
 
-function rangeOf({ from, to, timeZone }: DatedQuery): DatedRange {
+function rangeOf({ from, to, timeZone, weekStart }: DatedQuery): DatedRange {
   if (!isCalendarDay(from) || !isCalendarDay(to)) throw new Refusal(400, copy.server.dated.dayError);
   if (to < from) throw new Refusal(400, copy.server.dated.orderError);
   if (datedDays({ from, to }) > datedMaxDays) throw new Refusal(400, copy.server.dated.lengthError(datedMaxDays));
-  return { from, to, timeZone: timeZoneOf(timeZone) };
+  return { from, to, timeZone: timeZoneOf(timeZone), weekStart: weekStartIn(weekStart) };
 }
 
 function columnKeys(field: ResolvedField): string[] {
@@ -175,7 +176,7 @@ export async function withTitles(db: Db, stores: DatedParts["stores"], items: re
 
 export function datedRoutes(db: Db, { registrations, stores, now = () => new Date() }: DatedParts) {
   return async (app: FastifyInstance) => {
-    app.get<{ Querystring: DatedQuery }>(datedPath, { schema: queryOf("from", "to", "timeZone") }, async (request): Promise<DatedAnswer> => {
+    app.get<{ Querystring: DatedQuery }>(datedPath, { schema: queryOf("from", "to", "timeZone", "weekStart") }, async (request): Promise<DatedAnswer> => {
       const range = rangeOf(request.query);
       const span = { ...range, today: dayOf(now(), range.timeZone) };
       const definitions = await readDefinitions(db);

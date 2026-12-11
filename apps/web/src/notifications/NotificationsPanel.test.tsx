@@ -260,7 +260,7 @@ test("a due Note's row has Done beside Dismiss and no read toggle: a one-time on
   expect(within(toast).getByRole("button", { name: copy.app.undo.button })).toBeDefined();
 
   fireEvent.click(within(rowOf(panel, "Weekly review")).getByRole("button", { name: done.label("Weekly review") }));
-  const next = nextReminder({ at: dueAt, timed: true, repeat: "weekly", days: [], anchor: null }, dayOf(new Date()), browserTimeZone());
+  const next = nextReminder({ at: dueAt, timed: true, repeat: "weekly", days: [], anchor: null }, dayOf(new Date()), browserTimeZone(), "monday");
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${review.id}`, body: { reminder: next, state: "open" } }));
   await waitFor(() => expect(within(panel).queryByText("Weekly review")).toBeNull());
 });
@@ -307,7 +307,7 @@ test("Done on a ringing repeating Task moves it to its next date and keeps it op
   const panel = await openInboxOnContacts(1);
 
   fireEvent.click(within(rowOf(panel, "Check the job boards")).getByRole("button", { name: copy.records.notes.markDone.label("Check the job boards") }));
-  const next = nextReminder({ at, timed: true, repeat: "daily", days: [], anchor: null }, dayOf(new Date()), browserTimeZone());
+  const next = nextReminder({ at, timed: true, repeat: "daily", days: [], anchor: null }, dayOf(new Date()), browserTimeZone(), "monday");
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${daily.id}`, body: { day: next, state: "open" } }));
   expect(await screen.findByText(changeToast({ kind: "done", thing: copy.terms.task }) as string)).toBeDefined();
 });

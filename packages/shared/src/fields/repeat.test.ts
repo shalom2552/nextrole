@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { WeekStart } from "../days.js";
 import { zonedInstant, localDateTime } from "../zone.js";
 import { reminderOf } from "./reminder.js";
 import { datesBetween, dayOfTimes, movedRule, nextReminder, occurrenceFrom, onItsDays, opensOn, sameRepeat, sameRule } from "./repeat.js";
@@ -13,7 +14,7 @@ const rule = (repeat: Rule["repeat"], anchor: number | null = null, days: readon
 const moved = (reminder: When, anchor: number | null = null) => ({ reminder, anchor });
 
 function next(when: When, { repeat, anchor, days }: Rule, today: string, timeZone: string) {
-  const found = nextReminder(reminderOf(when, repeat, { days, anchor }), today, timeZone);
+  const found = nextReminder(reminderOf(when, repeat, { days, anchor }), today, timeZone, "monday");
   if (!found) throw new Error("no next date");
   const { at, timed, anchor: kept, repeat: still, days: chosen } = found;
   expect({ still, chosen }).toEqual({ still: repeat, chosen: repeat === "weekly" ? days : [] });
@@ -122,7 +123,7 @@ describe("the next date of a weekly Reminder on chosen days", () => {
 
   test("a one-time Reminder has no next date", () => {
     const once = reminderOf(dayOnly("2026-12-04T00:00:00.000Z"), "never");
-    expect(nextReminder(once, "2026-12-04", utc)).toBe(once);
+    expect(nextReminder(once, "2026-12-04", utc, "monday")).toBe(once);
   });
 
   test("reads the weekday in the zone given, near midnight", () => {
@@ -139,7 +140,7 @@ describe("the dates of a Reminder in a range of days", () => {
   function dates(start: string, { repeat, anchor, days }: Rule | { repeat: "never"; anchor: null; days: readonly number[] }, from: string, to: string, timeZone: string, isTimed = true) {
     const [day, clock] = start.split(" ") as [string, string];
     const when = { at: zonedInstant(day, isTimed ? clock : "00:00", timeZone), timed: isTimed };
-    return datesBetween(reminderOf(when, repeat, { days, anchor }), from, to, timeZone).map((at) => localDateTime(at, timeZone));
+    return datesBetween(reminderOf(when, repeat, { days, anchor }), from, to, timeZone, "monday").map((at) => localDateTime(at, timeZone));
   }
 
   const once = { repeat: "never" as const, anchor: null, days: [] };
@@ -205,12 +206,12 @@ describe("the dates of a Reminder in a range of days", () => {
   test("a day-only one stays at local midnight across a clock change", () => {
     const newYork = "America/New_York";
     const reminder = reminderOf(dayOnly("2026-10-31T04:00:00.000Z"), "daily");
-    expect(datesBetween(reminder, "2026-10-31", "2026-11-02", newYork)).toEqual(["2026-10-31T04:00:00.000Z", "2026-11-01T04:00:00.000Z", "2026-11-02T05:00:00.000Z"]);
+    expect(datesBetween(reminder, "2026-10-31", "2026-11-02", newYork, "monday")).toEqual(["2026-10-31T04:00:00.000Z", "2026-11-01T04:00:00.000Z", "2026-11-02T05:00:00.000Z"]);
   });
 
   test("reads the stored day in the zone given, not UTC", () => {
     const reminder = reminderOf(timed("2026-11-30T03:00:00.000Z"), "weekly");
-    expect(datesBetween(reminder, "2026-11-29", "2026-12-06", "America/Los_Angeles")).toEqual(["2026-11-30T03:00:00.000Z", "2026-12-07T03:00:00.000Z"]);
+    expect(datesBetween(reminder, "2026-11-29", "2026-12-06", "America/Los_Angeles", "monday")).toEqual(["2026-11-30T03:00:00.000Z", "2026-12-07T03:00:00.000Z"]);
   });
 
   test.each(zones)("a series set long ago answers only the dates in the range (%s)", (zone) => {
@@ -228,7 +229,7 @@ describe("a repeat with an end day", () => {
   function ending(start: string, { repeat, anchor, days }: Rule, until: string, from: string, to: string, timeZone: string) {
     const [day, clock] = start.split(" ") as [string, string];
     const reminder = reminderOf({ at: zonedInstant(day, clock, timeZone), timed: true }, repeat, { days, anchor, until });
-    return datesBetween(reminder, from, to, timeZone).map((at) => localDateTime(at, timeZone));
+    return datesBetween(reminder, from, to, timeZone, "monday").map((at) => localDateTime(at, timeZone));
   }
 
   test.each(zones)("daily stops after its end day, which counts (%s)", (zone) => {
@@ -254,11 +255,11 @@ describe("a repeat with an end day", () => {
 
   test("the next date past the end day is none, and the last one before it still comes", () => {
     const daily = reminderOf(timed("2026-12-08T09:00:00.000Z"), "daily", { until: "2026-12-09" });
-    expect(nextReminder(daily, "2026-12-08", utc)).toEqual({ ...daily, at: "2026-12-09T09:00:00.000Z" });
-    expect(nextReminder(daily, "2026-12-09", utc)).toBeNull();
-    expect(nextReminder({ ...daily, at: "2026-12-09T09:00:00.000Z" }, "2026-12-08", utc)).toBeNull();
+    expect(nextReminder(daily, "2026-12-08", utc, "monday")).toEqual({ ...daily, at: "2026-12-09T09:00:00.000Z" });
+    expect(nextReminder(daily, "2026-12-09", utc, "monday")).toBeNull();
+    expect(nextReminder({ ...daily, at: "2026-12-09T09:00:00.000Z" }, "2026-12-08", utc, "monday")).toBeNull();
     const weekly = reminderOf(dayOnly("2026-12-07T00:00:00.000Z"), "weekly", { days: [monday], until: "2026-12-13" });
-    expect(nextReminder(weekly, "2026-12-07", utc)).toBeNull();
+    expect(nextReminder(weekly, "2026-12-07", utc, "monday")).toBeNull();
   });
 });
 
@@ -266,25 +267,26 @@ describe("the first day of a repeat on or after a day", () => {
   const weekdays = reminderOf(timed("2026-11-30T09:00:00.000Z"), "weekly", { days: [1, 2, 3, 4, 5] });
 
   test("is that day when the repeat falls on it, else its next day", () => {
-    expect(occurrenceFrom(weekdays, "2026-12-10", utc)).toBe("2026-12-10");
-    expect(occurrenceFrom(weekdays, "2026-12-12", utc)).toBe("2026-12-14");
+    expect(occurrenceFrom(weekdays, "2026-12-10", utc, "monday")).toBe("2026-12-10");
+    expect(occurrenceFrom(weekdays, "2026-12-12", utc, "monday")).toBe("2026-12-14");
   });
 
   test("is the first day when the repeat starts later, and none once it has ended", () => {
-    expect(occurrenceFrom(weekdays, "2026-11-01", utc)).toBe("2026-11-30");
-    expect(occurrenceFrom({ ...weekdays, until: "2026-12-04" }, "2026-12-05", utc)).toBeNull();
+    expect(occurrenceFrom(weekdays, "2026-11-01", utc, "monday")).toBe("2026-11-30");
+    expect(occurrenceFrom({ ...weekdays, until: "2026-12-04" }, "2026-12-05", utc, "monday")).toBeNull();
   });
 });
 
 describe("a repeat every N days, weeks or months", () => {
   const zones = ["UTC", "America/New_York"];
+  const sunday = 0;
   const monday = 1;
   const wednesday = 3;
 
-  function every(start: string, repeat: Rule["repeat"], n: number, from: string, to: string, timeZone: string, parts: { days?: number[]; until?: string } = {}) {
+  function every(start: string, repeat: Rule["repeat"], n: number, from: string, to: string, timeZone: string, parts: { days?: number[]; until?: string } = {}, weekStart: WeekStart = "monday") {
     const [day, clock] = start.split(" ") as [string, string];
     const reminder = reminderOf({ at: zonedInstant(day, clock, timeZone), timed: true }, repeat, { ...parts, every: n });
-    return datesBetween(reminder, from, to, timeZone).map((at) => localDateTime(at, timeZone).slice(0, 10));
+    return datesBetween(reminder, from, to, timeZone, weekStart).map((at) => localDateTime(at, timeZone).slice(0, 10));
   }
 
   test.each(zones)("every 3 days runs on across the end of the year (%s)", (zone) => {
@@ -293,6 +295,18 @@ describe("a repeat every N days, weeks or months", () => {
 
   test.each(zones)("every 2 weeks on Mon and Wed counts weeks from Monday, across the end of the year (%s)", (zone) => {
     expect(every("2026-12-23 09:00", "weekly", 2, "2026-12-20", "2027-01-24", zone, { days: [monday, wednesday] })).toEqual(["2026-12-23", "2027-01-04", "2027-01-06", "2027-01-18", "2027-01-20"]);
+  });
+
+  test.each(zones)("every 2 weeks on Sun and Mon counts weeks from the week start the settings give (%s)", (zone) => {
+    const days = [sunday, monday];
+    expect(every("2026-12-13 09:00", "weekly", 2, "2026-12-13", "2027-01-11", zone, { days }, "sunday")).toEqual(["2026-12-13", "2026-12-14", "2026-12-27", "2026-12-28", "2027-01-10", "2027-01-11"]);
+    expect(every("2026-12-13 09:00", "weekly", 2, "2026-12-13", "2027-01-11", zone, { days }, "monday")).toEqual(["2026-12-13", "2026-12-21", "2026-12-27", "2027-01-04", "2027-01-10"]);
+  });
+
+  test("the next date of every 2 weeks follows the week start", () => {
+    const weekly = reminderOf(dayOnly("2026-12-13T00:00:00.000Z"), "weekly", { days: [sunday, monday], every: 2 });
+    expect(nextReminder(weekly, "2026-12-13", utc, "sunday")?.at).toBe("2026-12-14T00:00:00.000Z");
+    expect(nextReminder(weekly, "2026-12-13", utc, "monday")?.at).toBe("2026-12-21T00:00:00.000Z");
   });
 
   test.each(zones)("every 2 weeks with no days chosen keeps the stored weekday (%s)", (zone) => {
@@ -315,27 +329,27 @@ describe("a repeat every N days, weeks or months", () => {
 
   test("the next date skips to the next step", () => {
     const weekly = reminderOf(dayOnly("2026-12-07T00:00:00.000Z"), "weekly", { every: 2 });
-    expect(nextReminder(weekly, "2026-12-07", utc)?.at).toBe("2026-12-21T00:00:00.000Z");
+    expect(nextReminder(weekly, "2026-12-07", utc, "monday")?.at).toBe("2026-12-21T00:00:00.000Z");
     const monthly = reminderOf(dayOnly("2027-01-31T00:00:00.000Z"), "monthly", { every: 2 });
-    expect(nextReminder(monthly, "2027-01-31", utc)?.at).toBe("2027-03-31T00:00:00.000Z");
+    expect(nextReminder(monthly, "2027-01-31", utc, "monday")?.at).toBe("2027-03-31T00:00:00.000Z");
     const daily = reminderOf(dayOnly("2026-12-07T00:00:00.000Z"), "daily", { every: 3 });
-    expect(nextReminder(daily, "2026-12-08", utc)?.at).toBe("2026-12-10T00:00:00.000Z");
+    expect(nextReminder(daily, "2026-12-08", utc, "monday")?.at).toBe("2026-12-10T00:00:00.000Z");
   });
 });
 
 describe("the day a repeat lands on its Nth time", () => {
   test("counts the stored date as the first time and steps by every N", () => {
     const daily = reminderOf(dayOnly("2026-12-28T00:00:00.000Z"), "daily", { every: 3 });
-    expect(dayOfTimes(daily, 1, utc)).toBe("2026-12-28");
-    expect(dayOfTimes(daily, 3, utc)).toBe("2027-01-03");
+    expect(dayOfTimes(daily, 1, utc, "monday")).toBe("2026-12-28");
+    expect(dayOfTimes(daily, 3, utc, "monday")).toBe("2027-01-03");
     const weekly = reminderOf(timed("2026-12-23T09:00:00.000Z"), "weekly", { days: [1, 3], every: 2 });
-    expect(dayOfTimes(weekly, 4, utc)).toBe("2027-01-18");
+    expect(dayOfTimes(weekly, 4, utc, "monday")).toBe("2027-01-18");
   });
 
   test("leaves out any end day the repeat had, and reads the day in the zone given", () => {
     const daily = reminderOf(dayOnly("2026-12-07T00:00:00.000Z"), "daily", { until: "2026-12-08" });
-    expect(dayOfTimes(daily, 5, utc)).toBe("2026-12-11");
-    expect(dayOfTimes(reminderOf(timed("2026-12-08T03:00:00.000Z"), "daily"), 2, "America/Los_Angeles")).toBe("2026-12-08");
+    expect(dayOfTimes(daily, 5, utc, "monday")).toBe("2026-12-11");
+    expect(dayOfTimes(reminderOf(timed("2026-12-08T03:00:00.000Z"), "daily"), 2, "America/Los_Angeles", "monday")).toBe("2026-12-08");
   });
 });
 
@@ -352,15 +366,15 @@ describe("a series moved or changed from one of its days", () => {
 
   test("a weekly rule whose own day is not one of its weekdays starts on the next one", () => {
     const wednesday = reminderOf(timed("2026-11-25T09:00:00.000Z"), "weekly", { days: [1, 5] });
-    expect(onItsDays(wednesday, utc)).toEqual({ ...wednesday, at: "2026-11-27T09:00:00.000Z" });
+    expect(onItsDays(wednesday, utc, "monday")).toEqual({ ...wednesday, at: "2026-11-27T09:00:00.000Z" });
     const kept = reminderOf(timed("2026-11-27T09:00:00.000Z"), "weekly", { days: [1, 5] });
-    expect(onItsDays(kept, utc)).toBe(kept);
+    expect(onItsDays(kept, utc, "monday")).toBe(kept);
   });
 
   test("a series opens on its next day from today, or its first day once it has ended", () => {
     const daily = reminderOf(timed("2026-11-02T09:00:00.000Z"), "daily");
-    expect(opensOn(daily, "2026-11-23", utc)).toBe("2026-11-23");
-    expect(opensOn({ ...daily, until: "2026-11-10" }, "2026-11-23", utc)).toBe("2026-11-02");
+    expect(opensOn(daily, "2026-11-23", utc, "monday")).toBe("2026-11-23");
+    expect(opensOn({ ...daily, until: "2026-11-10" }, "2026-11-23", utc, "monday")).toBe("2026-11-02");
   });
 
   test("two rules are the same repeat whatever their date, and the same rule only with the same end", () => {

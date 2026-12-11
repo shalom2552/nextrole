@@ -27,7 +27,7 @@ const shifts = { type: shiftType, ...entityTables(shiftType, apiOptionListParts)
 let testApp: TestApp;
 let deadline: CustomFieldDefinition;
 
-const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
+const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC", weekStart: "monday" };
 const at = (day: number, time = "12:00") => `2026-12-${String(day).padStart(2, "0")}T${time}:00.000Z`;
 
 beforeAll(async () => {
@@ -141,7 +141,7 @@ test("a Block crossing into the range from the day before answers on its first d
   expect(await lines()).toEqual(["2026-12-07 22:00 blocks.start Late"]);
 
   for (const name of ["Late 2", "Late 3", "Late 4"]) await overnight(name);
-  const month = await dated({ from: "2026-12-07", to: "2027-01-17", timeZone: "UTC" });
+  const month = await dated({ from: "2026-12-07", to: "2027-01-17", timeZone: "UTC", weekStart: "monday" });
   expect(month.items.map((item) => item.day)).toEqual(["2026-12-07", "2026-12-07", "2026-12-07"]);
   expect(month.more).toEqual({ "2026-12-07": 1 });
 });
@@ -179,6 +179,14 @@ describe("a series", () => {
     await series("Night", "2026-11-01T23:00:00.000Z", "2026-11-02T00:30:00.000Z", { repeat: "daily", until: "2026-12-06" });
 
     expect(await pieces()).toEqual(["2026-12-07 23:00 Night 2026-12-06", "2026-12-07 09:00 Ending 2026-12-07", "2026-12-08 09:00 Ending 2026-12-08"]);
+  });
+
+  test("every 2 weeks counts weeks from the week start asked for", async () => {
+    await series("Fortnight", "2026-11-29T09:00:00.000Z", "2026-11-29T10:00:00.000Z", { repeat: "weekly", days: [0, 1], every: 2 });
+    const days = async (weekStart: DatedRange["weekStart"]) => (await dated({ ...week, from: "2026-12-13", to: "2026-12-14", weekStart })).items.map((item) => item.day);
+
+    expect(await days("sunday")).toEqual(["2026-12-13", "2026-12-14"]);
+    expect(await days("monday")).toEqual(["2026-12-13"]);
   });
 
   test("a week with series and their parts takes as many statements as one with one-time Blocks", async () => {
@@ -252,7 +260,7 @@ test("a day-only date is its own day in every zone, timed days are the asked zon
 
   await withoutJournal(testApp.database.db, (tx) => tx.delete(interactions));
   await create("notes", { title: "Standup", reminder: when("2027-11-01T13:15:00.000Z", true, { repeat: "daily" }) });
-  const items = (await dated({ from: "2027-11-06", to: "2027-11-08", timeZone: "America/New_York" })).items.filter((item) => item.type === "notes");
+  const items = (await dated({ from: "2027-11-06", to: "2027-11-08", timeZone: "America/New_York", weekStart: "monday" })).items.filter((item) => item.type === "notes");
   expect(items.map((item) => [item.day, item.at])).toEqual([
     ["2027-11-06", "2027-11-06T13:15:00.000Z"],
     ["2027-11-07", "2027-11-07T14:15:00.000Z"],
@@ -268,6 +276,7 @@ test.each<[string, Record<string, string | undefined>, string]>([
   ["43 days", { from: "2026-12-01", to: "2027-01-12" }, copy.server.dated.lengthError(42)],
   ["no time zone", { timeZone: undefined }, copy.server.noTimeZoneError],
   ["an unknown time zone", { timeZone: "Mars/Base" }, copy.server.fields.timeZoneError("Mars/Base")],
+  ["an unknown week start", { weekStart: "friday" }, copy.server.fields.weekStartError("friday")],
 ])("%s is a 400", async (_, query, message) => {
   const params = Object.fromEntries(Object.entries({ ...week, ...query }).filter((entry): entry is [string, string] => entry[1] !== undefined));
   const response = await inject("GET", `/api/dated?${new URLSearchParams(params)}`);
@@ -278,8 +287,8 @@ test.each<[string, Record<string, string | undefined>, string]>([
 test("42 days and one day are both answered", async () => {
   await create("notes", { title: "Rent", reminder: when(at(1, "00:00"), false) });
 
-  expect((await dated({ from: "2026-12-01", to: "2027-01-11", timeZone: "UTC" })).items.map((item) => item.day)).toEqual(["2026-12-01"]);
-  expect((await dated({ from: "2026-12-01", to: "2026-12-01", timeZone: "UTC" })).items).toHaveLength(1);
+  expect((await dated({ from: "2026-12-01", to: "2027-01-11", timeZone: "UTC", weekStart: "monday" })).items.map((item) => item.day)).toEqual(["2026-12-01"]);
+  expect((await dated({ from: "2026-12-01", to: "2026-12-01", timeZone: "UTC", weekStart: "monday" })).items).toHaveLength(1);
 });
 
 test("takes the same statements for two dated records of each type as for fifteen of each", async () => {
@@ -309,7 +318,7 @@ test("over 7 days a day answers its first 3 items and counts the rest; a week an
   ] as const)
     await create("notes", { title, reminder: when(at(9, time), time !== "00:00") });
   await create("notes", { title: "Gym", reminder: when(at(10, "07:00"), true) });
-  const eight: DatedRange = { from: "2026-12-07", to: "2026-12-14", timeZone: "UTC" };
+  const eight: DatedRange = { from: "2026-12-07", to: "2026-12-14", timeZone: "UTC", weekStart: "monday" };
 
   expect(await lines(eight)).toEqual([
     "2026-12-09 --:-- notes.reminder Rent",
@@ -323,7 +332,7 @@ test("over 7 days a day answers its first 3 items and counts the rest; a week an
 });
 
 test("a 42-day range is cut on every day and takes the same statements as a week", async () => {
-  const month: DatedRange = { from: "2026-12-07", to: "2027-01-17", timeZone: "UTC" };
+  const month: DatedRange = { from: "2026-12-07", to: "2027-01-17", timeZone: "UTC", weekStart: "monday" };
   const read = (range: DatedRange) => () => inject("GET", datedQuery(range));
   await create("notes", { title: "Standup 0", reminder: when(at(7, "09:15"), true, { repeat: "daily" }) });
   const few = await countStatements(read(month));
@@ -340,7 +349,7 @@ test("a 42-day range is cut on every day and takes the same statements as a week
 });
 
 const today = "2026-12-06";
-const thisWeek: DatedRange = { from: "2026-11-30", to: today, timeZone: "UTC" };
+const thisWeek: DatedRange = { from: "2026-11-30", to: today, timeZone: "UTC", weekStart: "monday" };
 const task = (title: string, day: object | null, state = "open") => create("tasks", { title, day, state });
 const strip = async (range: DatedRange) =>
   (await dated(range)).items
@@ -370,11 +379,11 @@ test("a Task is drawn all day with its time; an open one before today is drawn o
     "2026-12-06 09:30 Send CV strip",
   ]);
   expect(await strip(week)).toEqual(["2026-12-08 --:-- Next strip"]);
-  expect(await strip({ from: "2026-11-30", to: "2026-12-05", timeZone: "UTC" })).toEqual(["2026-12-02 --:-- Filed done strip", "2026-12-05 15:00 Call back 2026-12-05 strip"]);
+  expect(await strip({ from: "2026-11-30", to: "2026-12-05", timeZone: "UTC", weekStart: "monday" })).toEqual(["2026-12-02 --:-- Filed done strip", "2026-12-05 15:00 Call back 2026-12-05 strip"]);
 });
 
 test("a Task added to a past day of a week not holding today stays on that day, red", async () => {
-  const pastWeek = { from: "2026-11-23", to: "2026-11-29", timeZone: "UTC" };
+  const pastWeek: DatedRange = { from: "2026-11-23", to: "2026-11-29", timeZone: "UTC", weekStart: "monday" };
   await task("Missed", when("2026-11-25T00:00:00.000Z", false));
   expect(await strip(pastWeek)).toEqual(["2026-11-25 --:-- Missed 2026-11-25 strip"]);
 });
@@ -422,7 +431,7 @@ test("a repeating Task from before today is drawn once, on today, with its rule;
   expect((await dated(thisWeek)).items.find((item) => item.title === "Stretch")?.rule).toMatchObject(stretch);
   expect(await strip(week)).toEqual([...[7, 8, 9, 10, 11, 12, 13].map((day) => `2026-12-${String(day).padStart(2, "0")} --:-- Stretch strip ahead`), "2026-12-13 17:00 Review strip ahead"]);
   expect((await dated(week)).items.some((item) => item.rule !== undefined)).toBe(false);
-  expect(await strip({ from: "2026-11-23", to: "2026-11-29", timeZone: "UTC" })).toEqual([]);
+  expect(await strip({ from: "2026-11-23", to: "2026-11-29", timeZone: "UTC", weekStart: "monday" })).toEqual([]);
 });
 
 test("a week holding today takes as many statements as before Tasks were drawn on it, however many Tasks are overdue", async () => {
@@ -466,7 +475,7 @@ test("an item cut from a month range is never named", async () => {
   const app = shiftRoutes(asked);
 
   try {
-    const response = await app.inject({ method: "GET", url: datedQuery({ from: "2026-12-01", to: "2026-12-31", timeZone: "UTC" }) });
+    const response = await app.inject({ method: "GET", url: datedQuery({ from: "2026-12-01", to: "2026-12-31", timeZone: "UTC", weekStart: "monday" }) });
     expect(response.statusCode, response.body).toBe(200);
     const answer: DatedAnswer = response.json();
     expect(answer.more).toEqual({ "2026-12-09": 2 });

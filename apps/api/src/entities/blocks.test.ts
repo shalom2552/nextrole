@@ -91,7 +91,7 @@ test("a Block never shows as a Reminder: the inbox, its unread count, the digest
   for (const [name, start, end] of made) {
     await create("blocks", { name, ...blockValues({ start, end }) });
   }
-  const week = (await read(datedQuery({ from: "2026-11-22", to: "2026-11-23", timeZone: "UTC" }))) as DatedAnswer;
+  const week = (await read(datedQuery({ from: "2026-11-22", to: "2026-11-23", timeZone: "UTC", weekStart: "monday" }))) as DatedAnswer;
   expect(week.items.filter((item) => item.type === "blocks").map((item) => item.title)).toEqual(["Earlier", "Now", "Later"]);
 
   clock = new Date(at(23, "12:00"));

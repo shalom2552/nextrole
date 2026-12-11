@@ -81,9 +81,9 @@ test("the week opens on today's week, reads it in the browser's zone, then the w
   expect(screen.queryByRole("button", { name: blockName("Side Project") })).toBeNull();
   await waitFor(() => expect(datedReads()).toHaveLength(3));
   expect(datedReads()).toEqual([
-    { from: "2026-12-07", to: "2026-12-13", timeZone: zone },
-    { from: "2026-11-30", to: "2026-12-06", timeZone: zone },
-    { from: "2026-12-14", to: "2026-12-20", timeZone: zone },
+    { from: "2026-12-07", to: "2026-12-13", timeZone: zone, weekStart: "monday" },
+    { from: "2026-11-30", to: "2026-12-06", timeZone: zone, weekStart: "monday" },
+    { from: "2026-12-14", to: "2026-12-20", timeZone: zone, weekStart: "monday" },
   ]);
 });
 
@@ -113,7 +113,7 @@ test("a Sunday week start shows Sunday to Saturday", async () => {
 
   expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 6") })).toBeDefined();
   expect(dayGroup("Sunday, December 6")).toBeDefined();
-  await waitFor(() => expect(datedReads()[0]).toEqual({ from: "2026-12-06", to: "2026-12-12", timeZone: zone }));
+  await waitFor(() => expect(datedReads()[0]).toEqual({ from: "2026-12-06", to: "2026-12-12", timeZone: zone, weekStart: "sunday" }));
 });
 
 test("Next Week, Previous Week and Today move the week through the address, and weeks read ahead or visited are not read again", async () => {
@@ -221,9 +221,9 @@ test("Day view draws the one day from the week's read, with no read of its own",
   expect(screen.getByRole("heading", { level: 2, name: dayTitle("2026-12-09") })).toBeDefined();
   await waitFor(() => expect(datedReads()).toHaveLength(3));
   expect(datedReads()).toEqual([
-    { from: "2026-12-07", to: "2026-12-13", timeZone: zone },
-    { from: "2026-11-30", to: "2026-12-06", timeZone: zone },
-    { from: "2026-12-14", to: "2026-12-20", timeZone: zone },
+    { from: "2026-12-07", to: "2026-12-13", timeZone: zone, weekStart: "monday" },
+    { from: "2026-11-30", to: "2026-12-06", timeZone: zone, weekStart: "monday" },
+    { from: "2026-12-14", to: "2026-12-20", timeZone: zone, weekStart: "monday" },
   ]);
 });
 

@@ -239,7 +239,7 @@ test("one day of a series changes and the days after it go as the api does it, a
   const series = testRecord(20, { ...emptyEntityValues(blockType), name: "Outreach", ...blockValues({ start: at("2030-01-07", "09:00"), end: at("2030-01-07", "10:00") }, rule) });
   const api = fakeEntitiesApi({ records: structuredClone({ blocks: [series] }), fallback: async () => Response.json({}, { status: 404 }) });
   const week = async () => {
-    const answer: DatedAnswer = await (await api.fetch(datedQuery({ from: "2030-01-07", to: "2030-01-13", timeZone: "UTC" }))).json();
+    const answer: DatedAnswer = await (await api.fetch(datedQuery({ from: "2030-01-07", to: "2030-01-13", timeZone: "UTC", weekStart: "monday" }))).json();
     return answer.items.map((item) => `${item.day} ${item.at?.slice(11, 16)} ${item.title}`);
   };
 
@@ -249,7 +249,7 @@ test("one day of a series changes and the days after it go as the api does it, a
     timeZone: "UTC",
   });
   expect(moved.body.change.label).toBe("Block “Outreach” on Jan 8 changed");
-  const ended = await send(api, "DELETE", occurrenceDeletePath("blocks", series.id, "2030-01-10", "after", "UTC"));
+  const ended = await send(api, "DELETE", occurrenceDeletePath("blocks", series.id, "2030-01-10", "after", "UTC", "monday"));
   expect(ended.body.data.values.start.until).toBe("2030-01-09");
   expect(await week()).toEqual(["2030-01-07 09:00 Outreach", "2030-01-08 11:00 Outreach", "2030-01-09 09:00 Outreach"]);
 

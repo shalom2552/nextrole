@@ -40,6 +40,7 @@ export const server = {
   fields: {
     nameTakenError: fields.errors.nameTaken,
     timeZoneError: (zone: string) => `Unknown time zone ${quote(zone)}.`,
+    weekStartError: (start: string) => `Unknown week start ${quote(start)}.`,
     lostError: `The ${value.sentence.many} to clear must be the list the preview returned.`,
     pickListError: `The chosen ${list.sentence.one} doesn’t exist. ${reload}`,
     notFoundError: `${field.title.one} not found.`,

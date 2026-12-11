@@ -34,11 +34,12 @@ import { keptTicks, type Ticked } from "../api/record-copies";
 import { focusMainColumnIfLost } from "../components/page-scroller";
 import { cacheRecord, recordKey } from "../entities/api";
 import { showErrorToast, useUndoableMutation } from "../undo/undo";
+import { useWeekStart } from "../settings/api";
 import { pieceKey } from "./layout";
 
 const weekFresh = 60_000;
 
-export const datedKey = (range: DatedRange) => [...datedRoot, range.from, range.to, range.timeZone];
+export const datedKey = (range: DatedRange) => [...datedRoot, range.from, range.to, range.timeZone, range.weekStart];
 
 export interface DatedWeek extends DatedAnswer {
   range: DatedRange;
@@ -293,6 +294,7 @@ export interface BlockWrites {
 
 export function useBlockWrites(): BlockWrites {
   const queryClient = useQueryClient();
+  const weekStart = useWeekStart();
   const { mutateAsync: post } = useUndoableMutation({
     mutationFn: (values: EntityValues) => apiRequest<Written<EntityRecord>>(blocksPath, { method: "POST", body: values }),
     said: said("added"),
@@ -319,13 +321,13 @@ export function useBlockWrites(): BlockWrites {
 
   const { mutateAsync: patchDay } = useUndoableMutation({
     mutationFn: ({ piece, scope, values }: PieceWrite & { values: EntityValues; write: number; kind: ChangeKind }) =>
-      apiRequest<Written<EntityRecord>>(occurrencePath(...dayOf(piece)), { method: "PATCH", body: { scope, values, timeZone: browserTimeZone() } }),
+      apiRequest<Written<EntityRecord>>(occurrencePath(...dayOf(piece)), { method: "PATCH", body: { scope, values, timeZone: browserTimeZone(), weekStart } }),
     said: ({ kind }) => said(kind),
     cache: (client, record, { piece, scope, write }) => (scope === "day" ? cachePiece(client, piece, record, write) : cacheRecord(client, blockType, record)),
     refetch: ({ scope }) => (scope === "day" ? [] : [searchKey]),
   });
   const { mutateAsync: eraseDay } = useUndoableMutation({
-    mutationFn: ({ piece, scope }: PieceWrite) => apiRequest<Written<EntityRecord>>(occurrenceDeletePath(...dayOf(piece), scope, browserTimeZone()), { method: "DELETE" }),
+    mutationFn: ({ piece, scope }: PieceWrite) => apiRequest<Written<EntityRecord>>(occurrenceDeletePath(...dayOf(piece), scope, browserTimeZone(), weekStart), { method: "DELETE" }),
     said: said("deleted"),
     errorToast: ({ piece }) => copy.records.delete.error(piece.title),
     cache: () => {},

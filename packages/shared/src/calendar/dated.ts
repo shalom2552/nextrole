@@ -4,7 +4,7 @@ import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.
 import { dayOnlyAt, dueAt } from "../fields/day-time.js";
 import { dueGroup, toDoOrder } from "../fields/due.js";
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
-import { dayNumber, daysAfter, weekDays } from "../days.js";
+import { dayNumber, daysAfter, type WeekStart, weekDays } from "../days.js";
 import { datesBetween, reminderDay } from "../fields/repeat.js";
 import { isCalendarDay } from "../fields/values.js";
 import type { EntitySlug } from "../registry.js";
@@ -22,6 +22,7 @@ export interface DatedRange {
   from: string;
   to: string;
   timeZone: string;
+  weekStart: WeekStart;
 }
 
 export interface DatedItem {
@@ -114,7 +115,7 @@ export function datedGroups(types: readonly ResolvedEntityType[]): DatedGroup[] 
 export const datedGroupOf = (item: Pick<DatedItem, "type" | "field">, groups: readonly DatedGroup[]) =>
   groups.find((group) => group.fields.some((field) => field.type === item.type && field.field === item.field));
 
-export function datedBounds({ from, to, timeZone }: DatedRange): { start: string; end: string } {
+export function datedBounds({ from, to, timeZone }: Pick<DatedRange, "from" | "to" | "timeZone">): { start: string; end: string } {
   return { start: zonedInstant(from, "00:00", timeZone), end: zonedInstant(daysAfter(to, 1), "00:00", timeZone) };
 }
 
@@ -133,8 +134,8 @@ function whenOf(field: ResolvedField, value: unknown): Reminder | null {
   return reminder && !Number.isNaN(Date.parse(reminder.at)) ? reminder : null;
 }
 
-const datesIn = (when: Reminder, { from, to, timeZone }: DatedRange, lasting: boolean) =>
-  when.repeat === "never" ? [dueAt(when, timeZone)] : datesBetween(when, lasting ? daysAfter(from, -1) : from, to, timeZone);
+const datesIn = (when: Reminder, { from, to, timeZone, weekStart }: DatedRange, lasting: boolean) =>
+  when.repeat === "never" ? [dueAt(when, timeZone)] : datesBetween(when, lasting ? daysAfter(from, -1) : from, to, timeZone, weekStart);
 
 interface DatedRecord {
   id: string;

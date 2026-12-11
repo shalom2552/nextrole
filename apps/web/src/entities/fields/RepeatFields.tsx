@@ -13,7 +13,6 @@ import {
   repeats,
   type Repeat,
   repeatWords,
-  settingDefaults,
   weekDays,
   weekdayOf,
   whenDay,
@@ -26,7 +25,7 @@ import { numberBoxSize } from "../../components/LineInput";
 import { nativeInput } from "../../components/native-input";
 import { NumberBox } from "../../components/NumberBox";
 import { SegmentedControl, SegmentedToggles, segmentedFill } from "../../components/SegmentedControl";
-import { useSettings } from "../../settings/api";
+import { useWeekStart } from "../../settings/api";
 import { DateControl } from "./controls";
 
 const words = copy.records.notes;
@@ -100,7 +99,7 @@ export function RepeatFields({ id, name, reminder, property = false, picksSave =
   const [open, setOpen] = useState(false);
   const [ending, setEnding] = useState<Ending | null>(null);
   const [times, setTimes] = useState<number | null>(null);
-  const weekStart = useSettings().data?.weekStart ?? settingDefaults.weekStart;
+  const weekStart = useWeekStart();
   const day = whenDay(reminder);
   const { repeat } = reminder;
   const every = reminder.every ?? 1;
@@ -117,7 +116,7 @@ export function RepeatFields({ id, name, reminder, property = false, picksSave =
 
   function endAfter(count: number) {
     setTimes(count);
-    void onCommit(withParts({ until: dayOfTimes(reminder, count, browserTimeZone()) }));
+    void onCommit(withParts({ until: dayOfTimes(reminder, count, browserTimeZone(), weekStart) }));
   }
 
   return (

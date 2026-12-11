@@ -232,7 +232,7 @@ test("Done on a one-time Reminder writes Done, says so, and hands focus to the n
 test("Done on a repeating Reminder moves it to its next date and keeps it open", async () => {
   await openNotes("/notes?show=reminders");
   fireEvent.click(within(cardOf("Weekly review")).getByRole("button", { name: words.markDone.label("Weekly review") }));
-  const next = nextReminder(readReminder(weekly.values.reminder) as Reminder, dayOf(new Date()), browserTimeZone());
+  const next = nextReminder(readReminder(weekly.values.reminder) as Reminder, dayOf(new Date()), browserTimeZone(), "monday");
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: next, state: "open" } }));
   const toast = toastOf(await screen.findByText(changeToast({ kind: "done", thing: copy.terms.reminder }) as string));
   await waitFor(() => expect(cardOf("Weekly review").querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("ahead"));
@@ -246,7 +246,7 @@ test("Done on a monthly Reminder sends the day of the month it keeps, so a short
   setup([...seeded, monthly]);
   await openNotes("/notes?show=reminders");
   fireEvent.click(within(cardOf("Pay rent")).getByRole("button", { name: words.markDone.label("Pay rent") }));
-  const next = nextReminder(readReminder(monthly.values.reminder) as Reminder, dayOf(new Date()), browserTimeZone());
+  const next = nextReminder(readReminder(monthly.values.reminder) as Reminder, dayOf(new Date()), browserTimeZone(), "monday");
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/notes/${monthly.id}`, body: { reminder: next, state: "open" } }));
   await screen.findByText(changeToast({ kind: "done", thing: copy.terms.reminder }) as string);
 });

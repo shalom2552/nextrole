@@ -94,6 +94,7 @@ import {
   recordKey,
   type ThreadOutlook,
   type WaitingFacts,
+  type WeekStart,
   type WaitingInput,
   type WaitingSubjectType,
   waitingNotices,
@@ -464,12 +465,14 @@ export function fakeEntitiesApi({
   return api;
 }
 
+const weekStartSent = (value: unknown): WeekStart => (value === "sunday" || value === "monday" ? value : settingDefaults.weekStart);
+
 function occurrenceRoute(world: RecordsAndLists, slug: string, id: string, day: string, sent: unknown, changing: boolean, newId: () => number, changeId: () => string): Response {
   const type = entityTypeOf(slug);
   const list = world.records[slug] ?? [];
   const found = list.find((record) => record.id === id);
   if (!type?.series || !found) return Response.json({ message: copy.server.notFoundError }, { status: 404 });
-  const { scope, timeZone, values } = isRecord(sent) ? sent : {};
+  const { scope, timeZone, weekStart, values } = isRecord(sent) ? sent : {};
   if (!isOccurrenceScope(scope)) return Response.json({ message: copy.server.occurrences.scopeError }, { status: 400 });
   if (typeof timeZone !== "string") return Response.json({ message: copy.server.noTimeZoneError }, { status: 400 });
   const { link, day: dayKey } = type.series;
@@ -479,7 +482,7 @@ function occurrenceRoute(world: RecordsAndLists, slug: string, id: string, day: 
   const part = series === found ? (list.find((record) => record.values[link] === series.id && record.values[dayKey] === day) ?? null) : found;
   const edits = changing ? refusedOrSent(type, values, "update") : null;
   if (edits instanceof Response) return edits;
-  const planned = occurrenceWrite(type, { series, part, day, today: dayOf(new Date(), timeZone), timeZone }, scope, edits);
+  const planned = occurrenceWrite(type, { series, part, day, today: dayOf(new Date(), timeZone), timeZone, weekStart: weekStartSent(weekStart) }, scope, edits);
   if (isOccurrenceRefusal(planned)) return Response.json({ message: planned.message }, { status: planned.status });
   const label = changeLabel.occurrence(type.labels, oneLineIn(world, type, part ?? series), day, scope, changing ? "changed" : "deleted");
   const updatedAt = new Date().toISOString();
@@ -944,7 +947,7 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
 }
 
 function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
-  const range = { from: params.get("from") ?? "", to: params.get("to") ?? "", timeZone: params.get("timeZone") ?? "UTC" };
+  const range = { from: params.get("from") ?? "", to: params.get("to") ?? "", timeZone: params.get("timeZone") ?? "UTC", weekStart: weekStartSent(params.get("weekStart")) };
   const today = dayOf(new Date(), range.timeZone);
   const named = (pick: typeof datedItemsOf) =>
     entityTypes.flatMap((type) => {
@@ -965,7 +968,7 @@ function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
 
 function todayRoute(world: RecordsAndLists, params: URLSearchParams): Response {
   const today = params.get("today") ?? "";
-  const span = { from: today, to: today, timeZone: params.get("timeZone") ?? "UTC" };
+  const span = { from: today, to: today, timeZone: params.get("timeZone") ?? "UTC", weekStart: weekStartSent(params.get("weekStart")) };
   const found = entityTypes
     .filter((type) => todayTypes.includes(type.slug as EntitySlug))
     .flatMap((type) => {

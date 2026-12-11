@@ -7,6 +7,7 @@ import { calendarPath } from "../../calendar/paths";
 import { Loaded } from "../../components/LoadError";
 import { entityLooks } from "../../entities/look";
 import { useToday } from "../../hooks/use-today";
+import { useWeekStart } from "../../settings/api";
 import { TaskTick } from "../../tasks/TaskTick";
 import { defineWidgetKind, type WidgetBodyProps } from "../kind";
 import { OpenButton } from "../OpenButton";
@@ -34,7 +35,8 @@ export default defineWidgetKind({
   Body: function Today({ options: { show } }) {
     const today = useToday();
     const timeZone = browserTimeZone();
-    const query = useTodayCut({ show, today, timeZone });
+    const weekStart = useWeekStart();
+    const query = useTodayCut({ show, today, timeZone, weekStart });
     useTodayTicksForgotten();
     return (
       <Loaded query={query} title={words.loadError} loading={<WidgetLoading show={show} />}>

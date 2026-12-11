@@ -1,3 +1,4 @@
+import type { WeekStart } from "../days.js";
 import { blockType } from "../entities/blocks.js";
 import { taskType } from "../entities/tasks.js";
 import type { EntitySlug } from "../registry.js";
@@ -11,9 +12,10 @@ export interface TodayAsked {
   show: number;
   today: string;
   timeZone: string;
+  weekStart: WeekStart;
 }
 
-export const todayQuery = ({ show, today, timeZone }: TodayAsked) => `${todayPath}?${new URLSearchParams({ show: String(show), today, timeZone })}`;
+export const todayQuery = ({ show, today, timeZone, weekStart }: TodayAsked) => `${todayPath}?${new URLSearchParams({ show: String(show), today, timeZone, weekStart })}`;
 
 export interface TodayCut {
   items: DatedItem[];

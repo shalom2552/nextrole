@@ -1,4 +1,4 @@
-import { notificationSettingKeys, type Settings, type SettingsPatch, type Written } from "@nextrole/shared";
+import { notificationSettingKeys, type Settings, type SettingsPatch, settingDefaults, type WeekStart, type Written } from "@nextrole/shared";
 import { apiRequest } from "../api/client";
 import { entitiesKey, notificationsKey } from "../api/keys";
 import { usePatchedQuery } from "../api/patched-query";
@@ -15,6 +15,8 @@ function refetchAfter(patch: SettingsPatch) {
 export function useSettings() {
   return usePatchedQuery<Settings>(settingsKey, "/api/settings");
 }
+
+export const useWeekStart = (): WeekStart => useSettings().data?.weekStart ?? settingDefaults.weekStart;
 
 export function useUpdateSettings() {
   return useUndoableMutation({

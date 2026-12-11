@@ -46,7 +46,7 @@ const outreach = () => create({ name: "Outreach", ...times("2026-11-16", "09:00"
 
 const change = (id: string, day: string, scope: string, values: object, timeZone = "UTC") => request("PATCH", occurrencePath("blocks", id, day), { scope, values, timeZone });
 
-const remove = (id: string, day: string, scope: "day" | "after" | "all") => request("DELETE", occurrenceDeletePath("blocks", id, day, scope, "UTC"));
+const remove = (id: string, day: string, scope: "day" | "after" | "all") => request("DELETE", occurrenceDeletePath("blocks", id, day, scope, "UTC", "monday"));
 
 async function written(response: Awaited<ReturnType<typeof request>>) {
   expect(response.statusCode, response.body).toBe(200);
@@ -60,7 +60,7 @@ async function undo(changeId: string) {
 }
 
 async function week(from: string, to = daysAfter(from, 6)) {
-  const answer: DatedAnswer = (await request("GET", datedQuery({ from, to, timeZone: "UTC" }))).json();
+  const answer: DatedAnswer = (await request("GET", datedQuery({ from, to, timeZone: "UTC", weekStart: "monday" }))).json();
   return answer.items.map((item) => `${item.day} ${item.at?.slice(11, 16)} ${item.title}`);
 }
 

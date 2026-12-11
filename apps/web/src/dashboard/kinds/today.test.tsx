@@ -235,7 +235,9 @@ test("Show 5 asks for five rows and the count line reads the server's total", as
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"]));
   expect(within(box).getByText(copy.dashboard.more(5, 8))).toBeDefined();
-  expect(api.fetch.mock.calls.find(([url]) => String(url).startsWith(`${todayPath}?`))?.[0]).toBe(`${todayPath}?show=5&today=${day}&timeZone=${encodeURIComponent(browserTimeZone())}`);
+  expect(api.fetch.mock.calls.find(([url]) => String(url).startsWith(`${todayPath}?`))?.[0]).toBe(
+    `${todayPath}?show=5&today=${day}&timeZone=${encodeURIComponent(browserTimeZone())}&weekStart=monday`,
+  );
 });
 
 test("Open leads to the Calendar", async () => {

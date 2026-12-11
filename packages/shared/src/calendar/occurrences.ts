@@ -1,5 +1,5 @@
 import { copy } from "../copy/index.js";
-import { dayNumber, daysAfter } from "../days.js";
+import { dayNumber, daysAfter, type WeekStart } from "../days.js";
 import { type EntityType, type FieldDefinition, isStoredField, type SeriesFields } from "../entity-types.js";
 import type { EntityValues } from "../fields/entity-values.js";
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
@@ -13,12 +13,14 @@ export const isOccurrenceScope = (value: unknown): value is OccurrenceScope => o
 
 export const occurrencePath = (slug: string, id: string, day: string) => `/api/entities/${slug}/${id}/days/${day}`;
 
-export const occurrenceDeletePath = (slug: string, id: string, day: string, scope: OccurrenceScope, timeZone: string) => `${occurrencePath(slug, id, day)}?${new URLSearchParams({ scope, timeZone })}`;
+export const occurrenceDeletePath = (slug: string, id: string, day: string, scope: OccurrenceScope, timeZone: string, weekStart: WeekStart) =>
+  `${occurrencePath(slug, id, day)}?${new URLSearchParams({ scope, timeZone, weekStart })}`;
 
 export interface OccurrenceChange {
   scope: OccurrenceScope;
   values: EntityValues;
   timeZone: string;
+  weekStart: WeekStart;
 }
 
 type Values = Readonly<Record<string, unknown>>;
@@ -34,6 +36,7 @@ export interface Occurrence {
   day: string;
   today: string;
   timeZone: string;
+  weekStart: WeekStart;
 }
 
 export type OccurrenceWrite =
@@ -97,14 +100,23 @@ export function occurrenceOn(type: EntityType, values: Values, day: string, time
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-function allDays(shape: SeriesShape, series: Values, rule: Reminder, day: string, timeZone: string, edits: EntityValues, sent: Reminder | null, occurrence: EntityValues): OccurrenceWrite {
+function allDays(
+  shape: SeriesShape,
+  series: Values,
+  rule: Reminder,
+  day: string,
+  { timeZone, weekStart }: Pick<Occurrence, "timeZone" | "weekStart">,
+  edits: EntityValues,
+  sent: Reminder | null,
+  occurrence: EntityValues,
+): OccurrenceWrite {
   const { keys, start, end } = shape;
   const shown = occurrence[start.key] as Reminder;
   const moved = sent ?? shown;
   const first = reminderDay(rule, timeZone);
   const by = dayNumber(reminderDay(moved, timeZone)) - dayNumber(day);
   const startAt = { at: reminderOn(moved, daysAfter(first, by), timeZone).at, timed: moved.timed };
-  const next = sent === null ? rule : sameRule(sent, rule) ? movedRule(rule, first, startAt, timeZone) : onItsDays(reminderOf(startAt, sent.repeat, sent), timeZone);
+  const next = sent === null ? rule : sameRule(sent, rule) ? movedRule(rule, first, startAt, timeZone) : onItsDays(reminderOf(startAt, sent.repeat, sent), timeZone, weekStart);
   const times = sent === null && (!end || edits[end.key] === undefined) ? {} : timesOf(shape, occurrence, next, edits, moved);
   const carried = Object.keys(edits).filter((key) => key !== start.key && key !== end?.key);
   return {
@@ -112,17 +124,22 @@ function allDays(shape: SeriesShape, series: Values, rule: Reminder, day: string
     series: { ...edits, ...times },
     part: (values) => {
       const partDay = values[keys.day];
-      if (typeof partDay !== "string" || !isOccurrence(next, partDay, timeZone)) return null;
+      if (typeof partDay !== "string" || !isOccurrence(next, partDay, timeZone, weekStart)) return null;
       return Object.fromEntries(carried.filter((key) => same(values[key], series[key])).map((key) => [key, edits[key]]));
     },
   };
 }
 
-export function occurrenceWrite(type: EntityType, { series, part, day, today, timeZone }: Occurrence, scope: OccurrenceScope, given: EntityValues | null): OccurrenceWrite | OccurrenceRefusal {
+export function occurrenceWrite(
+  type: EntityType,
+  { series, part, day, today, timeZone, weekStart }: Occurrence,
+  scope: OccurrenceScope,
+  given: EntityValues | null,
+): OccurrenceWrite | OccurrenceRefusal {
   const shape = seriesShapeOf(type);
   const { keys, start } = shape;
   const rule = readReminder(series.values[start.key]);
-  if (!rule || !isOccurrence(rule, day, timeZone)) return refused(400, words.notOccurrenceError);
+  if (!rule || !isOccurrence(rule, day, timeZone, weekStart)) return refused(400, words.notOccurrenceError);
   const edits = given && withoutSeries(shape, given);
   const sent = edits && Object.hasOwn(edits, start.key) ? readReminder(edits[start.key]) : null;
   const kept = sent === null || sameRule(sent, rule);
@@ -133,12 +150,12 @@ export function occurrenceWrite(type: EntityType, { series, part, day, today, ti
     const moved = once(sent ?? (readReminder(base[start.key]) as Reminder));
     return { kind: "part", values: { ...base, ...edits, ...timesOf(shape, base, moved, edits ?? {}), [keys.link]: series.id, [keys.day]: day, [keys.skipped]: edits === null } };
   }
-  if (scope === "all") return edits === null ? { kind: "delete" } : allDays(shape, series.values, rule, day, timeZone, edits, sent, occurrence);
+  if (scope === "all") return edits === null ? { kind: "delete" } : allDays(shape, series.values, rule, day, { timeZone, weekStart }, edits, sent, occurrence);
   if (day < today) return refused(409, words.pastError);
   const first = reminderDay(rule, timeZone) === day;
   const ended = { [start.key]: reminderOf(rule, rule.repeat, { ...rule, until: daysAfter(day, -1) }) };
   if (edits === null) return first ? { kind: "delete" } : { kind: "cut", series: ended, from: day, next: null };
-  const moved = sent === null ? (occurrence[start.key] as Reminder) : kept ? movedRule(rule, day, sent, timeZone) : onItsDays(sent, timeZone);
+  const moved = sent === null ? (occurrence[start.key] as Reminder) : kept ? movedRule(rule, day, sent, timeZone) : onItsDays(sent, timeZone, weekStart);
   const times = timesOf(shape, occurrence, moved, edits, sent ?? moved);
   if (first) return { kind: "cut", series: { ...edits, ...times }, from: day, next: null };
   return { kind: "cut", series: ended, from: day, next: { ...occurrence, ...edits, ...times, [keys.link]: null, [keys.day]: null, [keys.skipped]: false } };
@@ -152,12 +169,12 @@ export interface RuleChange {
   values: EntityValues;
 }
 
-export function ruleChange(type: EntityType, series: Values, occurrence: string, next: Reminder, picked: OccurrenceScope, today: string, timeZone: string): RuleChange | null {
+export function ruleChange(type: EntityType, series: Values, occurrence: string, next: Reminder, picked: OccurrenceScope, today: string, timeZone: string, weekStart: WeekStart): RuleChange | null {
   const { start } = seriesShapeOf(type);
   const rule = readReminder(series[start.key]);
   if (!rule) return null;
   const all = picked === "all" || sameRepeat(rule, next);
-  const day = all ? occurrence : occurrenceFrom(rule, occurrence < today ? today : occurrence, timeZone);
+  const day = all ? occurrence : occurrenceFrom(rule, occurrence < today ? today : occurrence, timeZone, weekStart);
   if (day === null) return null;
   return { day, scope: all ? "all" : "after", values: { [start.key]: reminderOf(reminderOn(rule, day, timeZone), next.repeat, next) } };
 }

@@ -1,4 +1,4 @@
-import { blockTimes, blockType, copy, type EntityRecord, opensOn, readReminder, seriesShapeOf, zonedWall } from "@nextrole/shared";
+import { blockTimes, blockType, copy, type EntityRecord, opensOn, readReminder, seriesShapeOf, type WeekStart, zonedWall } from "@nextrole/shared";
 import { Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useToday } from "../hooks/use-today";
@@ -7,6 +7,7 @@ import { isGone } from "../api/query-client";
 import { LoadError } from "../components/LoadError";
 import { Page } from "../components/Page";
 import { useEntity } from "../entities/api";
+import { useWeekStart } from "../settings/api";
 import { showMessageToast } from "../undo/undo";
 import { calendarPath } from "./paths";
 
@@ -16,7 +17,7 @@ export function BlocksRedirect() {
 
 const { keys, start: startField } = seriesShapeOf(blockType);
 
-function openedOf(record: EntityRecord, today: string, timeZone: string): Record<string, string> {
+function openedOf(record: EntityRecord, today: string, timeZone: string, weekStart: WeekStart): Record<string, string> {
   const series = record.values[keys.link];
   const seriesDay = record.values[keys.day];
   const start = blockTimes(record.values)?.start;
@@ -24,7 +25,7 @@ function openedOf(record: EntityRecord, today: string, timeZone: string): Record
   if (typeof series === "string" && typeof seriesDay === "string") return { ...(day && { day }), block: series, on: seriesDay };
   const rule = readReminder(record.values[startField.key]);
   if (!rule || rule.repeat === "never") return { ...(day && { day }), block: record.id };
-  const on = opensOn(rule, today, timeZone);
+  const on = opensOn(rule, today, timeZone, weekStart);
   return { day: on, block: record.id, on };
 }
 
@@ -36,14 +37,15 @@ export function BlockRedirect() {
   const loaded = query.data !== undefined;
   const today = useToday();
   const record = query.data;
+  const weekStart = useWeekStart();
   const left = useRef(false);
 
   useEffect(() => {
     if (left.current || (!gone && !record)) return;
     left.current = true;
     if (gone) showMessageToast(copy.calendar.blockGone);
-    void navigate({ to: calendarPath, search: record ? openedOf(record, today, browserTimeZone()) : {}, replace: true });
-  }, [gone, record, today, navigate]);
+    void navigate({ to: calendarPath, search: record ? openedOf(record, today, browserTimeZone(), weekStart) : {}, replace: true });
+  }, [gone, record, today, navigate, weekStart]);
 
   if (loaded || gone || !query.error) return null;
   const title = copy.common.loadError(blockType.labels.title.one);

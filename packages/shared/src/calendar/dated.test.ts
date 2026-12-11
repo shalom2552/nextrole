@@ -31,7 +31,7 @@ import {
   withParts,
 } from "./dated.js";
 
-const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
+const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC", weekStart: "monday" };
 
 const plain = (type: EntityType) => resolveEntityType(type, []);
 
@@ -186,12 +186,12 @@ describe("datedItemsOf", () => {
 
   test("the same instant lands on the day it is in the asked zone", () => {
     const values = { occurredAt: "2026-12-09T20:00:00.000Z" };
-    const range = { from: "2026-12-07", to: "2026-12-13" };
+    const range = { from: "2026-12-07", to: "2026-12-13", weekStart: "monday" } as const;
     const dayIn = (timeZone: string) => datedItemsOf(datedFieldsOf(plain(interactionType)), { id: "i", values }, { ...range, timeZone }).map((item) => item.day);
 
     expect(dayIn("Pacific/Auckland")).toEqual(["2026-12-10"]);
     expect(dayIn("America/Los_Angeles")).toEqual(["2026-12-09"]);
-    expect(datedItemsOf(datedFieldsOf(plain(interactionType)), { id: "i", values }, { from: "2026-12-10", to: "2026-12-10", timeZone: "America/Los_Angeles" })).toEqual([]);
+    expect(datedItemsOf(datedFieldsOf(plain(interactionType)), { id: "i", values }, { from: "2026-12-10", to: "2026-12-10", timeZone: "America/Los_Angeles", weekStart: "monday" })).toEqual([]);
   });
 
   test("a Block answers its start, end and color, and a Note its color, from each type's built-in Colors option", () => {
@@ -219,7 +219,7 @@ describe("datedItemsOf", () => {
 
   test("a day-only Reminder repeats on local midnight across a DST change", () => {
     const reminder = dayOnly("2026-10-30T04:00:00.000Z", { repeat: "daily", days: [], anchor: null });
-    const items = datedItemsOf(datedFieldsOf(plain(noteType)), { id: "n", values: { reminder } }, { from: "2026-10-31", to: "2026-11-02", timeZone: "America/New_York" });
+    const items = datedItemsOf(datedFieldsOf(plain(noteType)), { id: "n", values: { reminder } }, { from: "2026-10-31", to: "2026-11-02", timeZone: "America/New_York", weekStart: "monday" });
     expect(items.map(({ day, at }) => [day, at])).toEqual([
       ["2026-10-31", null],
       ["2026-11-01", null],
@@ -575,7 +575,7 @@ describe("cutPerDay", () => {
   const ids = (answer: { items: UnnamedDatedItem[] }) => answer.items.map((one) => `${one.day} ${one.id}`);
 
   test("over 7 days keeps each day's first items in order and counts the rest", () => {
-    const answer = cutPerDay(busy, { from: "2026-12-07", to: "2026-12-14", timeZone: "UTC" });
+    const answer = cutPerDay(busy, { from: "2026-12-07", to: "2026-12-14", timeZone: "UTC", weekStart: "monday" });
 
     expect(monthPerDay).toBe(3);
     expect(ids(answer)).toEqual(["2026-12-07 First", "2026-12-08 One", "2026-12-08 Two", "2026-12-08 Three", "2026-12-09 Only"]);
@@ -583,7 +583,7 @@ describe("cutPerDay", () => {
   });
 
   test("keeps the same items whatever order they come in", () => {
-    const range: DatedRange = { from: "2026-11-30", to: "2027-01-10", timeZone: "UTC" };
+    const range: DatedRange = { from: "2026-11-30", to: "2027-01-10", timeZone: "UTC", weekStart: "monday" };
 
     expect(cutPerDay(busy.toReversed(), range)).toEqual(cutPerDay(busy, range));
   });
@@ -602,8 +602,10 @@ describe("cutPerDay", () => {
   });
 });
 
-test("the query names the range and the zone", () => {
-  expect(datedQuery({ from: "2026-12-07", to: "2026-12-13", timeZone: "Asia/Jerusalem" })).toBe("/api/dated?from=2026-12-07&to=2026-12-13&timeZone=Asia%2FJerusalem");
+test("the query names the range, the zone and the week start", () => {
+  expect(datedQuery({ from: "2026-12-07", to: "2026-12-13", timeZone: "Asia/Jerusalem", weekStart: "sunday" })).toBe(
+    "/api/dated?from=2026-12-07&to=2026-12-13&timeZone=Asia%2FJerusalem&weekStart=sunday",
+  );
 });
 
 describe("datedGroups", () => {

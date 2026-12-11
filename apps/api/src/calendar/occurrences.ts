@@ -24,7 +24,7 @@ import { type EntityRegistration, registrationOf } from "../entities/registratio
 import { type EntityStore, noSuchRecord, RecordGone } from "../entities/store.js";
 import { accepted, Refusal } from "../errors.js";
 import type { Journal, JournalTx } from "../journal/journal.js";
-import { queryOf, timeZoneOf } from "../query.js";
+import { queryOf, timeZoneOf, weekStartIn } from "../query.js";
 
 interface DayParams {
   id: string;
@@ -34,6 +34,7 @@ interface DayParams {
 interface DayQuery {
   scope?: string;
   timeZone?: string;
+  weekStart?: string;
 }
 
 const words = copy.server.occurrences;
@@ -97,15 +98,16 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
         return next ?? ended;
       }
 
-      async function write(params: DayParams, scope: unknown, zone: unknown, edits: EntityValues | null) {
+      async function write(params: DayParams, scope: unknown, zone: unknown, start: unknown, edits: EntityValues | null) {
         if (!isOccurrenceScope(scope)) throw new Refusal(400, words.scopeError);
         const timeZone = timeZoneOf(zone);
         const today = dayOf(now(), timeZone);
+        const weekStart = weekStartIn(start);
         const { data, change } = await journal.record<{ record: EntityRecord; label: string }>(
           async (_, done) => done.label,
           async (tx) => {
             const { series, part } = await occurrenceAt(tx, params);
-            const planned = occurrenceWrite(type, { series, part, day: params.day, today, timeZone }, scope, edits);
+            const planned = occurrenceWrite(type, { series, part, day: params.day, today, timeZone, weekStart }, scope, edits);
             if (isOccurrenceRefusal(planned)) throw new Refusal(planned.status, planned.message);
             const name = await store.oneLine(tx, part ?? series);
             return { record: await apply(tx, series, part, planned), label: changeLabel.occurrence(type.labels, name, params.day, scope, edits === null ? "deleted" : "changed") };
@@ -119,11 +121,11 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
       app.patch<{ Params: DayParams }>(path, async (request) => {
         const body = isRecord(request.body) ? request.body : {};
         const resolved = await store.resolve(db);
-        return write(request.params, body.scope, body.timeZone, withImplied(resolved, accepted(parseEntityValues(resolved, body.values, "update"))));
+        return write(request.params, body.scope, body.timeZone, body.weekStart, withImplied(resolved, accepted(parseEntityValues(resolved, body.values, "update"))));
       });
 
-      app.delete<{ Params: DayParams; Querystring: DayQuery }>(path, { schema: queryOf("scope", "timeZone") }, async (request) =>
-        write(request.params, request.query.scope, request.query.timeZone, null),
+      app.delete<{ Params: DayParams; Querystring: DayQuery }>(path, { schema: queryOf("scope", "timeZone", "weekStart") }, async (request) =>
+        write(request.params, request.query.scope, request.query.timeZone, request.query.weekStart, null),
       );
     }
   };

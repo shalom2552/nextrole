@@ -6,7 +6,7 @@ import { countStatements, createTestApp, type TestApp } from "../test-app.js";
 
 let testApp: TestApp;
 
-const asked: TodayAsked = { show: 20, today: "2026-12-11", timeZone: "UTC" };
+const asked: TodayAsked = { show: 20, today: "2026-12-11", timeZone: "UTC", weekStart: "monday" };
 const at = (day: number, time = "12:00") => `2026-12-${String(day).padStart(2, "0")}T${time}:00.000Z`;
 const when = (on: string, timed: boolean, more: object = {}) => ({ at: on, timed, ...more });
 
