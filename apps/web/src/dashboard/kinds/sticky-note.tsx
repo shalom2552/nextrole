@@ -288,6 +288,7 @@ export default defineWidgetKind<NoteOptions>({
   words,
   width: 1,
   several: true,
+  rank: 4,
   options: {
     note: { title: words.choose, ask: true, Picker: NotePicker, read: uuidOrNull },
   },

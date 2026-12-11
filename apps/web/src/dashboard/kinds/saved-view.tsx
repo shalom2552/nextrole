@@ -413,6 +413,7 @@ export default defineWidgetKind<ViewOptions>({
   words,
   width: 2,
   several: true,
+  rank: 2,
   options: {
     view: {
       label: words.options.view,

@@ -1,6 +1,6 @@
 import { copy, type Dashboard, dashboardWidgetLimit, defaultDashboard, type Widget } from "@nextrole/shared";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BoxIcon, SquareIcon } from "lucide-react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -21,6 +21,7 @@ const single = defineWidgetKind({
   words: { title: "Single Box", description: "Only one fits." },
   width: 2,
   several: false,
+  rank: 1,
   options: {},
   Body: () => null,
 });
@@ -31,6 +32,7 @@ const many = defineWidgetKind({
   words: { title: "Many Box", description: "As many as you like." },
   width: 2,
   several: true,
+  rank: 2,
   options: {},
   Body: () => null,
 });
@@ -56,6 +58,7 @@ const asking = defineWidgetKind({
   words: { title: "Asking Box", description: "Asks what to hold." },
   width: 1,
   several: true,
+  rank: 3,
   options: { item },
   Body: () => null,
 });
@@ -117,6 +120,32 @@ test("a kind added to the registry shows up with no other change", async () => {
 
   expect(await tile(extra.words.title)).toBeDefined();
   for (const kind of widgetKinds) expect(await tile(kind.words.title)).toBeDefined();
+});
+
+const order = async () => [...(await gallery()).querySelectorAll("[data-slot=gallery-kind]")].map((tile) => tile.getAttribute("aria-label"));
+
+test("kinds that can be added come first in rank order, and kinds that cannot sink below in rank order", async () => {
+  renderGallery([placed(1, single.slug)], [asking, single, many]);
+
+  expect(await order()).toEqual([many.words.title, asking.words.title, single.words.title]);
+});
+
+test("kinds of equal rank keep one order whatever order the registry holds them in", async () => {
+  const twin = defineWidgetKind({ ...many, slug: "aTwinBox", words: { title: "Twin Box", description: "Same rank." } });
+  renderGallery([], [many, twin, single]);
+  const first = await order();
+  cleanup();
+  renderGallery([], [twin, single, many]);
+
+  expect(first).toEqual([single.words.title, twin.words.title, many.words.title]);
+  expect(await order()).toEqual(first);
+});
+
+test("the registry offers Today, a Saved View for Tasks, then Pipeline, and the rest after", async () => {
+  renderGallery([], widgetKinds);
+
+  const { kinds } = words;
+  expect(await order()).toEqual([kinds.today, kinds.savedView, kinds.pipeline, kinds.stickyNote, kinds.reminders, kinds.followUpsDue, kinds.recentInteractions, kinds.quiet].map((kind) => kind.title));
 });
 
 test("a pick closes the gallery, then sends one add at the kind's own width", async () => {

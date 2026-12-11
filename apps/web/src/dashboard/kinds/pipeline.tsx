@@ -85,6 +85,7 @@ export default defineWidgetKind({
   words,
   width: 2,
   several: false,
+  rank: 3,
   options: {},
   Action: ({ title }: WidgetBodyProps) => <OpenButton title={title} words={words} to={listPath(applicationType)} where={applicationType.labels.title.many} />,
   Body: PipelineBody,

@@ -20,6 +20,7 @@ const sample = defineWidgetKind({
   words: { title: "Sample Box", description: "Rows in a box." },
   width: 1,
   several: true,
+  rank: 1,
   options: {
     rows: {
       label: "Row Count",
@@ -47,6 +48,7 @@ const plain = defineWidgetKind({
   words: { title: "Plain Box", description: "A link in a box." },
   width: 2,
   several: false,
+  rank: 1,
   options: {},
   Body: () => <a href="/somewhere">Inside Link</a>,
 });
@@ -182,6 +184,7 @@ const noted = defineWidgetKind({
   words: { title: "Noted Box", description: "A line it keeps." },
   width: 1,
   several: true,
+  rank: 1,
   options: { line: { read: (stored: unknown) => (typeof stored === "string" ? stored : "") } },
   useTint: ({ line }) => (line === "red" ? "#ef4444" : undefined),
   Body: function NotedBody({ widgetId, title, options: { line }, save }) {

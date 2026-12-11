@@ -14,6 +14,7 @@ const sample = defineWidgetKind({
   words: { title: "Sample Box", description: "Rows in a box." },
   width: 1,
   several: true,
+  rank: 1,
   options: {
     rows: {
       label: "Row Count",
@@ -41,6 +42,7 @@ const noted = defineWidgetKind({
   words: { title: "Noted Box", description: "A line it keeps." },
   width: 1,
   several: true,
+  rank: 1,
   options: { note: { read: (stored: unknown) => (typeof stored === "string" ? stored : null) } },
   Body: () => null,
 });

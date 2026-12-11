@@ -28,6 +28,7 @@ export default defineWidgetKind({
   words,
   width: 1,
   several: false,
+  rank: 1,
   options: { show: showOption(words.shown) },
   Action: OpenCalendar,
   Body: function Today({ options: { show } }) {
