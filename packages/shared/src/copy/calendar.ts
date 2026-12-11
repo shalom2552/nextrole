@@ -1,5 +1,6 @@
 import { common } from "./common.js";
-import { terms } from "./terms.js";
+import { quote } from "./format.js";
+import { type Noun, terms } from "./terms.js";
 
 export const calendar = {
   ofType: (type: string, label: string) => `${type} ${label}`,
@@ -39,4 +40,11 @@ export const calendar = {
   putBack: (title: string) => `${title} put back.`,
   endsLater: (days: number) => (days === 1 ? "Ends the next day." : `Ends ${days} days later.`),
   loadError: common.loadError("This Week"),
+  repeatScope: {
+    changeTitle: (name: string) => `Change ${quote(name)}?`,
+    deleteTitle: (name: string) => `Delete ${quote(name)}?`,
+    description: (thing: Noun) => `This ${thing.sentence.one} repeats.`,
+    day: "Only This Day",
+    after: "This Day and After",
+  },
 };

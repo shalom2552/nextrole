@@ -1,4 +1,4 @@
-import { blockType, blockValues, copy, type EntityRecord, emptyEntityValues, settingDefaults } from "@nextrole/shared";
+import { blockType, blockValues, copy, type EntityRecord, emptyEntityValues, reminderOf, settingDefaults } from "@nextrole/shared";
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { openAddress, resetPage, setupApplications } from "../entities/entity-pages-fixtures";
@@ -39,4 +39,34 @@ test("a missing Block's address opens the Calendar and says the Block doesn't ex
 
   expect(await screen.findByText(copy.calendar.blockGone)).toBeDefined();
   expect(address()).toBe("/calendar");
+});
+
+const weekdays = reminderOf({ at: "2026-11-30T09:00:00.000Z", timed: true }, "weekly", [1, 2, 3, 4, 5]);
+const series = testRecord(91, { ...emptyEntityValues(blockType), name: "Calls", ...blockValues({ start: "2026-11-30T09:00:00.000Z", end: "2026-11-30T10:00:00.000Z" }, weekdays) });
+const changedDay = testRecord(92, {
+  ...emptyEntityValues(blockType),
+  name: "Calls",
+  ...blockValues({ start: "2026-12-10T11:00:00.000Z", end: "2026-12-10T12:00:00.000Z" }),
+  series: series.id,
+  seriesDay: "2026-12-10",
+});
+
+test("a repeating Block's address, as a Search hit gives, opens its next day from today with that day chosen", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-12T12:00:00.000Z"));
+  try {
+    serveBlocks([series]);
+    await openAddress(`/blocks/${series.id}`);
+
+    await waitFor(() => expect(address()).toBe(`/calendar?day=2026-12-14&block=${series.id}&on=2026-12-14`));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a changed day's address opens its series on that day", async () => {
+  serveBlocks([series, changedDay]);
+  await openAddress(`/blocks/${changedDay.id}`);
+
+  await waitFor(() => expect(address()).toBe(`/calendar?day=2026-12-10&block=${series.id}&on=2026-12-10`));
 });

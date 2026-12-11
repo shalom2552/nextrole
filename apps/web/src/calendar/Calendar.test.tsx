@@ -28,7 +28,7 @@ const props = (more: Partial<CalendarProps> = {}): CalendarProps => ({
   labelOf,
   onOpen: nothing,
   onDraft: nothing,
-  onPlace: nothing,
+  onPlace: () => undefined,
   onLift: lift,
   onDelete: keep,
   ...more,

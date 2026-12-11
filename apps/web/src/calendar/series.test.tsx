@@ -1,0 +1,199 @@
+import { blockType, blockValues, copy, type EntityRecord, emptyEntityValues, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { browserTimeZone } from "../api/client";
+import { api, openAddress, resetPage, serve, toastOf } from "../entities/entity-pages-fixtures";
+import { testRecord } from "../entities/fake-api";
+import { fakeOptionListsApi, testPalette } from "../option-lists/fake-api";
+import { fakeViewsApi } from "../views/fake-api";
+
+const zone = browserTimeZone();
+const at = (day: string, hour: number, minute = 0) => wallInstant(day, hour * 60 + minute, zone);
+const weekdays = reminderOf({ at: at("2026-11-30", 9), timed: true }, "weekly", [1, 2, 3, 4, 5]);
+const outreach = testRecord(90, { ...emptyEntityValues(blockType), name: "Outreach", color: null, ...blockValues({ start: at("2026-11-30", 9), end: at("2026-11-30", 10) }, weekdays) });
+const scope = copy.calendar.repeatScope;
+const blockWrites = () => api.writes.filter((write) => write.url.startsWith(`/api/entities/${blockType.slug}`));
+const address = () => `${window.location.pathname}${window.location.search}`;
+const pieces = (title = "Outreach") => screen.getAllByRole("button", { name: new RegExp(`^${title}, ${copy.terms.block.title.one}, `), hidden: true }).filter((piece) => !piece.closest("[inert]"));
+const pieceOn = (name: string, title = "Outreach") =>
+  within(screen.getByRole("group", { name, hidden: true })).getByRole("button", { name: new RegExp(`^${title}, ${copy.terms.block.title.one}, `), hidden: true });
+const dayPath = (day: string) => `/api/entities/blocks/${outreach.id}/days/${day}`;
+
+function setup(blocks: EntityRecord[] = [outreach]) {
+  const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
+  Object.assign(lists.settings, settingDefaults);
+  serve({ records: { blocks: structuredClone(blocks) }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 9, 12));
+  localStorage.clear();
+  setup();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  localStorage.clear();
+  resetPage();
+});
+
+async function openDay(day = "2026-12-10") {
+  await openAddress(`/calendar?view=day&day=${day}`);
+  const [piece] = await screen.findAllByRole("button", { name: /^Outreach, / });
+  const grid = document.querySelector<HTMLElement>("[data-slot=calendar-grid]") as HTMLElement;
+  vi.spyOn(grid, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 700, 2400));
+  return piece as HTMLElement;
+}
+
+function drag(piece: HTMLElement, fromY: number, toY: number) {
+  fireEvent.pointerDown(piece, { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, clientX: 10, clientY: fromY });
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: 10, clientY: toY });
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: toY });
+}
+
+const question = (title: string) => screen.findByRole("dialog", { name: title });
+
+test("each day of a repeating Block is its own piece: choosing one chooses only it, with its day in the address", async () => {
+  await openAddress("/calendar");
+  await waitFor(() => expect(pieces()).toHaveLength(5));
+
+  fireEvent.click(pieceOn("Thursday, December 10"));
+
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${outreach.id}&on=2026-12-10`));
+  expect(pieces().filter((piece) => piece.dataset.selected === "true")).toEqual([pieceOn("Thursday, December 10")]);
+  await screen.findByRole("dialog", { name: "Outreach" });
+  expect((screen.getByLabelText(copy.common.date) as HTMLInputElement).value).toBe("2026-12-10");
+});
+
+test("a daily Block over midnight draws the night before's end and the day's start in one day, each its own piece", async () => {
+  const late = testRecord(91, {
+    ...emptyEntityValues(blockType),
+    name: "Late Reading",
+    color: null,
+    ...blockValues({ start: at("2026-12-01", 23), end: at("2026-12-02", 0, 30) }, reminderOf({ at: at("2026-12-01", 23), timed: true }, "daily")),
+  });
+  setup([late]);
+  const errors = vi.spyOn(console, "error");
+  await openAddress("/calendar");
+
+  const day = await screen.findByRole("group", { name: "Thursday, December 10" });
+  await waitFor(() => expect(within(day).getAllByRole("button", { name: /^Late Reading, / })).toHaveLength(2));
+  expect(errors.mock.calls.flat().join(" ")).not.toContain("same key");
+});
+
+test("a drop of a repeating Block asks which days, and Cancel puts the piece back with nothing sent", async () => {
+  const piece = await openDay();
+  drag(piece, 910, 1110);
+
+  const asked = await question(scope.changeTitle("Outreach"));
+  fireEvent.click(within(asked).getByRole("button", { name: copy.common.cancel }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(piece.hasAttribute("data-dragged")).toBe(false));
+  expect((document.querySelector("[data-slot=calendar-ghost]") as HTMLElement).hidden).toBe(true);
+  expect(blockWrites()).toEqual([]);
+});
+
+test("Only This Day moves that day alone in one write, and one Ctrl+Z asks for one undo", async () => {
+  const piece = await openDay();
+  drag(piece, 910, 1110);
+  fireEvent.click(within(await question(scope.changeTitle("Outreach"))).getByRole("button", { name: scope.day }));
+
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([
+      { method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "day", values: blockValues({ start: at("2026-12-10", 11), end: at("2026-12-10", 12) }), timeZone: zone } },
+    ]),
+  );
+  await waitFor(() => expect(pieces()[0]?.getAttribute("aria-label")).toContain(copy.calendar.timeRange("11:00 AM", "12:00 PM")));
+  expect(api.records.blocks?.find((record) => record.id === outreach.id)?.values.start).toEqual(outreach.values.start);
+
+  const undo = vi.fn(async () => Response.json({ undone: { id: "change-1", label: "undone" } }));
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (url === "/api/changes/undo-latest" ? undo() : rest(url, init)));
+  fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  await waitFor(() => expect(undo).toHaveBeenCalledTimes(1));
+});
+
+test("This Day and After moves the repeat from that day with the series' own rule, and says so with Undo", async () => {
+  const piece = await openDay();
+  drag(piece, 910, 1110);
+  fireEvent.click(within(await question(scope.changeTitle("Outreach"))).getByRole("button", { name: scope.after }));
+
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([
+      { method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "after", values: blockValues({ start: at("2026-12-10", 11), end: at("2026-12-10", 12) }, weekdays), timeZone: zone } },
+    ]),
+  );
+  const toast = toastOf(await screen.findByText(copy.changes.fromDay(copy.terms.block, "Outreach", "Dec 10", "changed")));
+  expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
+});
+
+test("a move of a past day changes that day alone, with no question", async () => {
+  const piece = await openDay("2026-12-08");
+  drag(piece, 910, 1110);
+
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([
+      { method: "PATCH", url: dayPath("2026-12-08"), body: { scope: "day", values: blockValues({ start: at("2026-12-08", 11), end: at("2026-12-08", 12) }), timeZone: zone } },
+    ]),
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("Delete on a past day deletes that day alone with no question, and offers Undo", async () => {
+  await openAddress("/calendar");
+  await waitFor(() => expect(pieces()).toHaveLength(5));
+  const monday = pieceOn("Monday, December 7");
+
+  act(() => monday.focus());
+  fireEvent.keyDown(monday, { key: "Delete" });
+
+  await waitFor(() => expect(blockWrites()).toEqual([{ method: "DELETE", url: `${dayPath("2026-12-07")}?scope=day&timeZone=${encodeURIComponent(zone)}`, body: undefined }]));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(() => expect(pieces()).toHaveLength(4));
+  expect(within(toastOf(await screen.findByText(copy.changes.onDay(copy.terms.block, "Outreach", "Dec 7", "deleted")))).getByRole("button", { name: copy.common.undo })).toBeDefined();
+});
+
+test("Delete in the panel of a coming day asks, and This Day and After takes that day and the rest away at once", async () => {
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
+  await screen.findByRole("dialog", { name: "Outreach" });
+  await waitFor(() => expect(pieces()).toHaveLength(5));
+
+  fireEvent.click(screen.getByRole("button", { name: copy.records.delete.action(copy.terms.block) }));
+  fireEvent.click(within(await question(scope.deleteTitle("Outreach"))).getByRole("button", { name: scope.after }));
+
+  await waitFor(() => expect(pieces()).toHaveLength(3));
+  expect(address()).toBe("/calendar");
+  await waitFor(() => expect(blockWrites()).toEqual([{ method: "DELETE", url: `${dayPath("2026-12-10")}?scope=after&timeZone=${encodeURIComponent(zone)}`, body: undefined }]));
+});
+
+test("a rename in the panel of one day asks, and Only This Day renames that day alone", async () => {
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
+  const panel = await screen.findByRole("dialog", { name: "Outreach" });
+  const name = within(panel).getByRole("textbox", { name: copy.records.blocks.name });
+
+  act(() => name.focus());
+  fireEvent.change(name, { target: { value: "Calls" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+  fireEvent.click(within(await question(scope.changeTitle("Outreach"))).getByRole("button", { name: scope.day }));
+
+  await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "day", values: { name: "Calls" }, timeZone: zone } }]));
+  expect(await screen.findByRole("button", { name: /^Calls, /, hidden: true })).toBeDefined();
+  expect(pieceOn("Friday, December 11")).toBeDefined();
+  expect(address()).toBe(`/calendar?block=${outreach.id}&on=2026-12-10`);
+});
+
+test("Cancel on a panel change keeps the day as it was", async () => {
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
+  const panel = await screen.findByRole("dialog", { name: "Outreach" });
+  const name = within(panel).getByRole("textbox", { name: copy.records.blocks.name }) as HTMLTextAreaElement;
+
+  act(() => name.focus());
+  fireEvent.change(name, { target: { value: "Calls" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+  fireEvent.click(within(await question(scope.changeTitle("Outreach"))).getByRole("button", { name: copy.common.cancel }));
+
+  await waitFor(() => expect(name.value).toBe("Outreach"));
+  expect(blockWrites()).toEqual([]);
+});

@@ -14,7 +14,11 @@ import {
   type EntityValues,
   entityTitle,
   isBlockItem,
+  occurrenceDeletePath,
+  occurrencePath,
+  type OccurrenceScope,
   resolveEntityType,
+  seriesShapeOf,
   type TodayAsked,
   todayQuery,
   type UndatedTask,
@@ -23,12 +27,13 @@ import {
 } from "@nextrole/shared";
 import { type QueryClient, type QueryKey, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
-import { apiRequest } from "../api/client";
+import { apiRequest, browserTimeZone } from "../api/client";
 import { datedRoot, entitiesKey, searchKey, todayRoot, undatedRoot } from "../api/keys";
 import { keptTicks, type Ticked } from "../api/record-copies";
 import { focusMainColumnIfLost } from "../components/page-scroller";
 import { cacheRecord, recordKey } from "../entities/api";
 import { showErrorToast, useUndoableMutation } from "../undo/undo";
+import { pieceKey } from "./layout";
 
 const weekFresh = 60_000;
 
@@ -75,13 +80,29 @@ const blockFields = datedFieldsOf(resolveEntityType(blockType, []));
 
 export const itemValues = (item: DatedItem): EntityValues => ({ name: item.title, color: item.color, ...(item.at && item.end ? blockValues({ start: item.at, end: item.end }) : {}) });
 
-function putBlock(queryClient: QueryClient, id: string, values: EntityValues | null) {
+const seriesKeys = seriesShapeOf(blockType).keys;
+
+function putItems(queryClient: QueryClient, drop: (item: DatedItem) => boolean, record: { id: string; values: EntityValues } | null) {
   for (const [key, week] of queryClient.getQueriesData<DatedWeek>({ queryKey: datedRoot })) {
     if (!week) continue;
-    const kept = week.items.filter((item) => !isBlockItem(item, id));
-    const drawn = values ? datedItemsOf(blockFields, { id, values }, week.range).map((item) => ({ ...item, title: entityTitle(blockType, { values }) })) : [];
+    const kept = week.items.filter((item) => !drop(item));
+    const drawn = record ? datedItemsOf(blockFields, record, week.range).map((item) => ({ ...item, title: entityTitle(blockType, record) })) : [];
     queryClient.setQueryData<DatedWeek>(key, { ...week, items: [...kept, ...drawn] });
   }
+}
+
+const putBlock = (queryClient: QueryClient, id: string, values: EntityValues | null) => putItems(queryClient, (item) => isBlockItem(item, id), values && { id, values });
+
+function putPiece(queryClient: QueryClient, piece: DatedItem, values: EntityValues | null) {
+  const key = pieceKey(piece);
+  const part = values && { ...values, [seriesKeys.link]: piece.series ?? piece.id, [seriesKeys.day]: piece.occurrence ?? null, [seriesKeys.skipped]: false };
+  putItems(queryClient, (item) => isBlockItem(item) && pieceKey(item) === key, part && { id: piece.id, values: part });
+}
+
+function dropFrom(queryClient: QueryClient, piece: DatedItem) {
+  const series = piece.series ?? piece.id;
+  const from = piece.occurrence ?? "";
+  putItems(queryClient, (item) => isBlockItem(item) && item.occurrence !== undefined && item.occurrence >= from && (item.series ?? item.id) === series, null);
 }
 
 interface Cut<Item extends Ticked> {
@@ -142,6 +163,7 @@ interface Line {
   confirmed: EntityValues;
   shown: EntityValues;
   deleted: boolean;
+  put: (values: EntityValues | null) => void;
 }
 
 interface Gate {
@@ -179,16 +201,16 @@ function hold(queryClient: QueryClient): () => void {
   };
 }
 
-function lineOf(gate: Gate, id: string, base: EntityValues): Line {
-  const known = gate.lines.get(id);
+function lineOf(gate: Gate, key: string, base: EntityValues, put: Line["put"]): Line {
+  const known = gate.lines.get(key);
   if (known) return known;
-  const line: Line = { writes: 0, pending: 0, queue: Promise.resolve(), confirmed: base, shown: base, deleted: false };
-  gate.lines.set(id, line);
+  const line: Line = { writes: 0, pending: 0, queue: Promise.resolve(), confirmed: base, shown: base, deleted: false, put };
+  gate.lines.set(key, line);
   return line;
 }
 
-function draw(queryClient: QueryClient, id: string, line: Line) {
-  void queryClient.cancelQueries({ queryKey: datedRoot }).then(() => putBlock(queryClient, id, line.deleted ? null : line.shown));
+function draw(queryClient: QueryClient, line: Line) {
+  void queryClient.cancelQueries({ queryKey: datedRoot }).then(() => line.put(line.deleted ? null : line.shown));
 }
 
 async function enqueue(queryClient: QueryClient, id: string, line: Line, stale: QueryKey, send: (write: number) => Promise<unknown>): Promise<void> {
@@ -199,7 +221,7 @@ async function enqueue(queryClient: QueryClient, id: string, line: Line, stale: 
   line.pending += 1;
   const sent = line.queue.then(() => (outranked() ? null : send(write)));
   line.queue = sent.catch(() => {});
-  draw(queryClient, id, line);
+  draw(queryClient, line);
   try {
     await sent;
   } catch (error) {
@@ -207,7 +229,7 @@ async function enqueue(queryClient: QueryClient, id: string, line: Line, stale: 
     if (write === line.writes) {
       line.shown = line.confirmed;
       line.deleted = false;
-      draw(queryClient, id, line);
+      draw(queryClient, line);
     }
     throw error;
   } finally {
@@ -227,12 +249,28 @@ function cacheAnswer(queryClient: QueryClient, record: EntityRecord, write: numb
   putBlock(queryClient, record.id, record.values);
 }
 
+function cachePiece(queryClient: QueryClient, piece: DatedItem, record: EntityRecord, write: number) {
+  const line = gateOf(queryClient).lines.get(pieceKey(piece));
+  if (line) line.confirmed = record.values;
+  if (line && (write !== line.writes || line.deleted)) return;
+  if (line) line.shown = record.values;
+  putPiece(queryClient, piece, record.values);
+}
+
+interface PieceWrite {
+  piece: DatedItem;
+  scope: OccurrenceScope;
+}
+
+const dayOf = (piece: DatedItem) => [blockType.slug, piece.series ?? piece.id, piece.occurrence ?? ""] as const;
+
 export interface BlockWrites {
   create: (values: EntityValues) => Promise<EntityRecord>;
   save: (id: string, values: EntityValues, base: EntityValues) => Promise<void>;
   place: (item: DatedItem, times: BlockTimes) => void;
   pause: () => () => void;
   remove: (id: string, base: EntityValues) => void;
+  occurrence: (piece: DatedItem, scope: OccurrenceScope, values: EntityValues | null) => Promise<EntityRecord | null>;
 }
 
 export function useBlockWrites(): BlockWrites {
@@ -261,10 +299,29 @@ export function useBlockWrites(): BlockWrites {
     refetch: [],
   });
 
+  const { mutateAsync: patchDay } = useUndoableMutation({
+    mutationFn: ({ piece, scope, values }: PieceWrite & { values: EntityValues; write: number }) =>
+      apiRequest<Written<EntityRecord>>(occurrencePath(...dayOf(piece)), { method: "PATCH", body: { scope, values, timeZone: browserTimeZone() } }),
+    undoable: true,
+    toastLabel: ({ scope }) => (scope === "day" ? null : undefined),
+    cache: (client, record, { piece, scope, write }) => {
+      if (scope === "day") cachePiece(client, piece, record, write);
+    },
+    refetch: ({ scope }) => (scope === "day" ? [] : [searchKey]),
+  });
+  const { mutateAsync: eraseDay } = useUndoableMutation({
+    mutationFn: ({ piece, scope }: PieceWrite) => apiRequest<Written<EntityRecord>>(occurrenceDeletePath(...dayOf(piece), scope, browserTimeZone()), { method: "DELETE" }),
+    undoable: true,
+    errorToast: ({ piece }) => copy.records.delete.error(piece.title),
+    cache: () => {},
+    onSuccess: focusMainColumnIfLost,
+    refetch: [],
+  });
+
   return useMemo<BlockWrites>(() => {
     const gate = gateOf(queryClient);
     const save = async (id: string, values: EntityValues, base: EntityValues) => {
-      const line = lineOf(gate, id, base);
+      const line = lineOf(gate, id, base, (shown) => putBlock(queryClient, id, shown));
       if (line.deleted) return;
       line.shown = { ...line.shown, ...values };
       await enqueue(queryClient, id, line, datedRoot, (write) => patch({ id, values, write }));
@@ -290,11 +347,38 @@ export function useBlockWrites(): BlockWrites {
       },
       pause: () => hold(queryClient),
       remove: (id, base) => {
-        const line = lineOf(gate, id, base);
+        const line = lineOf(gate, id, base, (shown) => putBlock(queryClient, id, shown));
         if (line.deleted) return;
         line.deleted = true;
         enqueue(queryClient, id, line, entitiesKey, () => erase({ id, name: String(line.shown.name ?? "") })).catch(() => {});
       },
+      occurrence: async (piece, scope, values) => {
+        if (scope === "after") {
+          const release = hold(queryClient);
+          try {
+            if (values === null) {
+              await queryClient.cancelQueries({ queryKey: datedRoot });
+              dropFrom(queryClient, piece);
+            }
+            const { data } = values === null ? await eraseDay({ piece, scope }) : await patchDay({ piece, scope, values, write: 0 });
+            return data;
+          } finally {
+            markStale(gate, entitiesKey);
+            release();
+            void queryClient.resetQueries({ queryKey: datedRoot, predicate: (query) => query.isDisabled() });
+          }
+        }
+        const key = pieceKey(piece);
+        const line = lineOf(gate, key, itemValues(piece), (shown) => putPiece(queryClient, piece, shown));
+        if (line.deleted) return null;
+        if (values === null) line.deleted = true;
+        else line.shown = { ...line.shown, ...values };
+        let answered: EntityRecord | null = null;
+        await enqueue(queryClient, key, line, values === null ? entitiesKey : datedRoot, async (write) => {
+          answered = (values === null ? await eraseDay({ piece, scope }) : await patchDay({ piece, scope, values, write })).data;
+        });
+        return answered;
+      },
     };
-  }, [queryClient, post, patch, erase]);
+  }, [queryClient, post, patch, erase, patchDay, eraseDay]);
 }

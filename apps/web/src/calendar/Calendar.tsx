@@ -23,7 +23,7 @@ import { useMinuteClock } from "../hooks/use-minute-clock";
 import { usePaletteHex } from "../option-lists/colors";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { useGridDrag } from "./grid-drag";
-import { clickSpan, minutesAt, packAllDay, type Placed, placeTimed, spanTimes } from "./layout";
+import { clickSpan, minutesAt, packAllDay, pieceKey, type Placed, placeTimed, spanTimes } from "./layout";
 
 export interface WeekItems {
   days: readonly string[];
@@ -51,7 +51,7 @@ export interface CalendarProps extends WeekItems {
   labelOf: (item: DatedItem) => string;
   onOpen: (item: DatedItem, opener: HTMLElement) => void;
   onDraft: (times: BlockTimes) => void;
-  onPlace: (item: DatedItem, times: BlockTimes) => void;
+  onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
   onLift: () => () => void;
   onDelete: (item: DatedItem) => boolean;
   onDay?: DayPress | undefined;
@@ -81,9 +81,12 @@ export const dayName = (day: string, today: string) => {
   return day === today ? copy.calendar.todayName(name) : name;
 };
 
-const marked = (id: string, selected: string | null, held: string | null) => id === selected || id === held;
+const marked = (item: DatedItem, selected: string | null, held: string | null) => {
+  const key = pieceKey(item);
+  return key === selected || key === held;
+};
 
-const inColumn = (pieces: readonly Placed[], id: string | null) => (id !== null && pieces.some(({ item }) => item.id === id) ? id : null);
+const inColumn = (pieces: readonly Placed[], key: string | null) => (key !== null && pieces.some(({ item }) => pieceKey(item) === key) ? key : null);
 
 const samePiece = (a: Placed, b: Placed | undefined) =>
   b !== undefined && a.item === b.item && a.span.top === b.span.top && a.span.bottom === b.span.bottom && a.lane === b.lane && a.lanes === b.lanes && a.continues === b.continues && a.ends === b.ends;
@@ -358,7 +361,7 @@ function AllDayCell({ name, items, hidden, busy, selected, held, parts, lead, on
       {busy && <Skeleton aria-hidden className={cn("h-chip shrink-0 rounded-item", oneDay ? "w-calendar-row-chip" : "w-full")} />}
       {lead}
       {items.map((item) => (
-        <AllDayChip key={`${item.type}:${item.id}:${item.field}`} item={item} selected={marked(item.id, selected, held)} parts={parts} oneDay={oneDay} />
+        <AllDayChip key={`${item.type}:${pieceKey(item)}:${item.field}`} item={item} selected={marked(item, selected, held)} parts={parts} oneDay={oneDay} />
       ))}
       {hidden > 0 && (
         <span className="truncate px-calendar-item-x text-calendar-time text-muted-foreground">
@@ -393,7 +396,7 @@ interface WeekGridProps {
   held: string | null;
   parts: ItemParts;
   onDraft: (times: BlockTimes) => void;
-  onPlace: (item: DatedItem, times: BlockTimes) => void;
+  onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
   onLift: () => () => void;
   onHeld: (id: string | null) => void;
 }
@@ -584,9 +587,9 @@ const DayColumn = memo(function DayColumn({ day, today, placed, draft, selected,
     <fieldset aria-label={dayName(day, today ? day : "")} data-day={day} className="relative min-w-0 overflow-x-clip border-l">
       {placed.map(({ item, ...place }) => {
         const ends = isBlockItem(item) && place.ends;
-        const chosen = marked(item.id, selected, held);
+        const chosen = marked(item, selected, held);
         return (
-          <Fragment key={`${item.type}:${item.id}:${item.field}`}>
+          <Fragment key={`${item.type}:${pieceKey(item)}:${item.field}`}>
             <ItemButton
               item={item}
               selected={chosen}
@@ -612,7 +615,7 @@ const DayColumn = memo(function DayColumn({ day, today, placed, draft, selected,
               <span
                 aria-hidden
                 data-slot="calendar-handle"
-                data-item-id={item.id}
+                data-item-id={pieceKey(item)}
                 style={{ ...spanStyle(place), top: percent(place.span.bottom), height: undefined }}
                 className="absolute z-10 pointer-fine:hidden"
               />
@@ -661,7 +664,7 @@ function ItemButton({ item, selected, parts, className, style, ...props }: ItemB
     <button
       type="button"
       data-item-type={item.type}
-      data-item-id={item.id}
+      data-item-id={pieceKey(item)}
       data-selected={selected ? "true" : undefined}
       data-tint={tinted ? "" : undefined}
       aria-label={parts.labelOf(item)}

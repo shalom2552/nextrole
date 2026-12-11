@@ -59,7 +59,7 @@ export function BlockPanel({ block, onClose, afterClose, onDelete, ...props }: B
   const draft = shown?.id === null;
   const nameId = useId();
   const wasDraft = useRef(draft);
-  const shownId = shown?.id ?? null;
+  const shownId = shown?.id ? shown.key : null;
 
   useLayoutEffect(() => {
     const was = wasDraft.current;

@@ -20,14 +20,19 @@ import {
   formatDayRange,
   isBlockItem,
   isCalendarDay,
+  type OccurrenceScope,
+  readReminder,
+  reminderDay,
+  reminderOn,
   resolveEntityType,
+  seriesShapeOf,
   type Settings,
   shownTypes,
   weekDays,
   weekOf,
   zonedWall,
 } from "@nextrole/shared";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon, PanelRightIcon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -54,8 +59,9 @@ import { itemValues, useBlockWrites, useBesideDated, useDated, useDatedTicksForg
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
 import { Calendar, type DayPress, dayName, itemAfter, shownOnly, type WeekItems } from "./Calendar";
 import { DayChip, type DayOthers, type DayTasks, DayTasksSurface, dayTasksOf, type OpenDay, othersCount, withoutTasks } from "./DayTasks";
-import { allDayOrder, clickSpan, inStrip, nextHourSpan, spanTimes } from "./layout";
+import { allDayOrder, clickSpan, inStrip, nextHourSpan, pieceKey, spanTimes } from "./layout";
 import { calendarPath } from "./paths";
+import { useRepeatScope } from "./RepeatScopeDialog";
 import { ShowMenu } from "./ShowMenu";
 import { useHiddenGroups } from "./shown-groups";
 import { TasksPanel } from "./TasksPanel";
@@ -87,11 +93,12 @@ const noOthers: ReadonlyMap<string, DayOthers> = new Map();
 const panelKey = "calendarTasksPanel";
 const panelRoom = "(width >= 90rem)";
 const daysOf = (from: string, length: number) => Array.from({ length }, (_, index) => daysAfter(from, index));
-const withoutBlock = ({ block: _, ...rest }: Search): Search => rest;
+const withoutBlock = ({ block: _, on: _on, ...rest }: Search): Search => rest;
 const viewOnly = (search: Search): Search => (isCalendarView(search.view) ? { view: search.view } : {});
 const dayOf = (search: Search, today: string) => (isCalendarDay(search.day) ? search.day : today);
 const lengthOf = (view: CalendarView) => (view === "day" ? 1 : weekDays);
 const words = copy.records.blocks;
+const startKey = seriesShapeOf(blockType).start.key;
 
 export function CalendarPage() {
   const settings = useSettings();
@@ -123,11 +130,34 @@ function whenOf(item: DatedItem, timeZone: string): string {
   return item.done ? copy.calendar.done(when) : when;
 }
 
-function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined): PanelBlock | null {
-  const times = record ? blockTimes(record.values) : item?.at && item.end ? { start: item.at, end: item.end } : null;
-  if (record && times) return { id: record.id, key: record.id, name: String(record.values.name ?? ""), times, color: typeof record.values.color === "string" ? record.values.color : null };
+const colorOf = (record: EntityRecord) => (typeof record.values.color === "string" ? record.values.color : null);
+
+function occurrenceTimes(record: EntityRecord, on: string, timeZone: string): BlockTimes | null {
+  const times = blockTimes(record.values);
+  const rule = readReminder(record.values[startKey]);
+  if (!times || !rule) return null;
+  const start = reminderOn(rule, on, timeZone).at;
+  return { start, end: new Date(Date.parse(start) + Date.parse(times.end) - Date.parse(times.start)).toISOString() };
+}
+
+function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined, on: string | null, timeZone: string): PanelBlock | null {
+  const drawn = item?.at && item.end ? { start: item.at, end: item.end } : null;
+  if (on !== null) {
+    const times = drawn ?? (record ? occurrenceTimes(record, on, timeZone) : null);
+    const id = record?.id ?? item?.series ?? item?.id;
+    if (!times || !id) return null;
+    if (item) return { id, key: pieceKey(item), name: item.title, times, color: item.color };
+    return record ? { id, key: `${id}:${on}`, name: String(record.values.name ?? ""), times, color: colorOf(record) } : null;
+  }
+  const times = record ? blockTimes(record.values) : drawn;
+  if (record && times) return { id: record.id, key: record.id, name: String(record.values.name ?? ""), times, color: colorOf(record) };
   if (item && times) return { id: item.id, key: item.id, name: item.title, times, color: item.color };
   return null;
+}
+
+function repeatingDay(record: EntityRecord | undefined, timeZone: string): string | null {
+  const rule = record ? readReminder(record.values[startKey]) : null;
+  return rule && rule.repeat !== "never" ? reminderDay(rule, timeZone) : null;
 }
 
 const baseOf = (block: PanelBlock): EntityValues => ({ name: block.name, color: block.color, ...blockValues(block.times) });
@@ -142,7 +172,7 @@ function draftEdits(sent: DraftValues, now: DraftValues): EntityValues | null {
   return Object.keys(edits).length > 0 ? edits : null;
 }
 
-const blockButton = (id: string) => shownOnly(document, `[data-slot=calendar-item][data-item-id="${id}"]`)[0];
+const blockButton = (key: string) => shownOnly(document, `[data-slot=calendar-item][data-item-id="${key}"]`)[0];
 
 function reveal(selector: string) {
   const item = shownOnly(document, selector)[0];
@@ -194,6 +224,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const day = dayOf(search, today);
   const view = isCalendarView(search.view) ? search.view : phone ? "day" : settings.calendarView;
   const selected = typeof search.block === "string" ? search.block : null;
+  const on = selected !== null && isCalendarDay(search.on) ? search.on : null;
+  const selectedKey = selected !== null && on !== null ? `${selected}:${on}` : selected;
   const { from, to } = weekOf(day, settings.weekStart);
   const length = lengthOf(view);
   const start = length === 1 ? day : from;
@@ -258,14 +290,24 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const snap = Number(settings.calendarSnap);
   const writes = useBlockWrites();
+  const queryClient = useQueryClient();
+  const { ask, dialog: scopeDialog } = useRepeatScope(today);
   const record = useQuery({ ...recordQuery(blockType, selected ?? ""), enabled: selected !== null });
-  const item = answered?.find((each) => selected !== null && isBlockItem(each, selected));
+  const item = answered?.find((each) => selectedKey !== null && isBlockItem(each) && pieceKey(each) === selectedKey);
   const [draftName, setDraftName] = useState({ key: "", name: "", error: null as string | null });
   if (draft && draftName.key !== draft.key) setDraftName({ key: draft.key, name: "", error: null });
   const block = useMemo<PanelBlock | null>(
-    () => (selected ? blockOf(record.data, item) : draft && { id: null, key: draft.key, name: draftName.name, times: { start: draft.start, end: draft.end }, color: draft.color }),
-    [selected, record.data, item, draft, draftName.name],
+    () => (selected ? blockOf(record.data, item, on, timeZone) : draft && { id: null, key: draft.key, name: draftName.name, times: { start: draft.start, end: draft.end }, color: draft.color }),
+    [selected, record.data, item, on, timeZone, draft, draftName.name],
   );
+  const piece = useMemo<DatedItem | null>(
+    () =>
+      on === null || block?.id == null
+        ? null
+        : (item ?? { type: blockType.slug, id: block.id, title: block.name, field: startKey, day: on, at: block.times.start, end: block.times.end, color: block.color, occurrence: on }),
+    [on, block, item],
+  );
+  const firstDay = on === null ? repeatingDay(record.data, timeZone) : null;
   const latest = useRef({ draft, name: draftName.name });
   latest.current = { draft, name: draftName.name };
   const creating = useRef(new Map<string, DraftValues>());
@@ -315,21 +357,79 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const next = useBesideRange(besideOf(1), settings, timeZone, shown);
   const onOpen = useCallback(
     (opened: DatedItem) => {
-      if (isBlockItem(opened)) return show((current) => ({ ...current, block: opened.id }));
+      if (isBlockItem(opened)) return show((current) => ({ ...withoutBlock(current), block: opened.series ?? opened.id, ...(opened.occurrence && { on: opened.occurrence }) }));
       const type = entityTypeOf(opened.type);
       if (type) void navigate({ to: recordPath(type, opened.id) });
     },
     [navigate, show],
   );
   const onDraft = useCallback((times: BlockTimes) => show(withoutBlock, { key: newId(), ...times, color: null }), [show]);
+  const isOpen = useCallback(
+    (shown: DatedItem) => {
+      const { search: current } = here();
+      return current.block === (shown.series ?? shown.id) && (shown.occurrence === undefined || current.on === shown.occurrence);
+    },
+    [here],
+  );
+  const followOccurrence = useCallback(
+    (changed: DatedItem, written: EntityRecord | null, day?: string) => {
+      if (!written || !isOpen(changed)) return;
+      const opened = repeatingDay(written, timeZone);
+      void navigate({
+        to: calendarPath,
+        search: (current: Search) => ({ ...withoutBlock(current), ...(day && { day }), block: written.id, ...(opened && { on: opened }) }),
+        state: true,
+        replace: true,
+        resetScroll: false,
+      });
+    },
+    [isOpen, navigate, timeZone],
+  );
+  const changeOccurrence = useCallback(
+    async (changed: DatedItem, scope: OccurrenceScope, values: EntityValues, day?: string) => {
+      const written = await writes.occurrence(changed, scope, values);
+      if (scope === "after") followOccurrence(changed, written, day);
+    },
+    [writes, followOccurrence],
+  );
+  const ruleOf = useCallback(async (of: DatedItem) => readReminder((await queryClient.ensureQueryData(recordQuery(blockType, of.series ?? of.id))).values[startKey]), [queryClient]);
+  const onPlace = useCallback(
+    (placed: DatedItem, times: BlockTimes) => {
+      if (placed.occurrence === undefined) {
+        writes.place(placed, times);
+        return undefined;
+      }
+      const moved = Date.parse(times.start) !== Date.parse(placed.at ?? "");
+      return ask(placed, "change").then((scope) => {
+        if (!scope) return false;
+        const send = async () => changeOccurrence(placed, scope, moved ? blockValues(times, scope === "after" ? await ruleOf(placed) : null) : { end: times.end });
+        send().catch((error: unknown) => showErrorToast(error, moved ? words.moveError(placed.title) : words.timeError(placed.title)));
+        return true;
+      });
+    },
+    [writes, ask, changeOccurrence, ruleOf],
+  );
+  const removeOccurrence = useCallback(
+    (removed: DatedItem, closed?: () => void) =>
+      void ask(removed, "delete", closed).then((scope) => {
+        if (!scope) return;
+        if (isOpen(removed)) close();
+        writes.occurrence(removed, scope, null).catch(() => {});
+      }),
+    [ask, isOpen, close, writes],
+  );
   const onDelete = useCallback(
     (deleted: DatedItem) => {
       if (!isBlockItem(deleted)) return false;
+      if (deleted.occurrence !== undefined) {
+        removeOccurrence(deleted);
+        return true;
+      }
       if (deleted.id === here().search.block) close();
       writes.remove(deleted.id, itemValues(deleted));
       return true;
     },
-    [close, here, writes],
+    [close, here, writes, removeOccurrence],
   );
   const newBlock = () => {
     const start = days.includes(today) ? today : (days[0] ?? today);
@@ -363,6 +463,13 @@ function CalendarDays({ settings }: { settings: Settings }) {
     if (here().state.blockDraft?.key === key) close();
   }
 
+  async function changeFromPanel(values: (scope: OccurrenceScope) => EntityValues, day?: string): Promise<null> {
+    if (!piece) return null;
+    const scope = await ask(piece, "change");
+    if (scope) await changeOccurrence(piece, scope, values(scope), day);
+    return null;
+  }
+
   async function saveTimes(times: BlockTimes): Promise<string | null> {
     if (!block) return null;
     if (block.id === null) {
@@ -370,6 +477,10 @@ function CalendarDays({ settings }: { settings: Settings }) {
       if (refused) return refused;
       keepDraft(times, follow(times));
       return null;
+    }
+    if (piece) {
+      const rule = readReminder(record.data?.values[startKey]);
+      return changeFromPanel((scope) => blockValues(times, scope === "after" ? rule : null), follow(times));
     }
     await writes.save(block.id, blockValues(times), baseOf(block));
     const moved = follow(times);
@@ -380,6 +491,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   async function saveName(name: unknown): Promise<string | null> {
     if (!block?.id) return null;
     if (typeof name !== "string" || name.trim() === "") return copy.fields.value.required(words.name);
+    if (piece) return changeFromPanel(() => ({ name }));
     await writes.save(block.id, { name }, baseOf(block));
     return null;
   }
@@ -388,6 +500,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     if (!block) return null;
     const picked = typeof color === "string" ? color : null;
     if (block.id === null) keepDraft({ color: picked });
+    else if (piece) return changeFromPanel(() => ({ color: picked }));
     else await writes.save(block.id, { color: picked }, baseOf(block));
     return null;
   }
@@ -395,9 +508,11 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const focusAfterClose = useRef<HTMLElement | null>(null);
   function deleteOpen() {
     if (!block?.id) return;
-    const { id } = block;
-    const button = blockButton(id);
-    focusAfterClose.current = (button && itemAfter(button)) ?? null;
+    const { id, key } = block;
+    const button = blockButton(key);
+    const next = (button && itemAfter(button)) ?? null;
+    if (piece) return removeOccurrence(piece, () => focusLost() && next?.isConnected && next.focus({ preventScroll: true }));
+    focusAfterClose.current = next;
     close();
     writes.remove(id, baseOf(block));
   }
@@ -448,13 +563,18 @@ function CalendarDays({ settings }: { settings: Settings }) {
     close();
   }, [gone, selected, close]);
 
-  const revealed = selected ?? draft?.key ?? null;
+  useEffect(() => {
+    if (firstDay === null) return;
+    void navigate({ to: calendarPath, search: (current: Search) => ({ ...current, on: firstDay }), state: true, replace: true, resetScroll: false });
+  }, [firstDay, navigate]);
+
+  const revealed = selectedKey ?? draft?.key ?? null;
   const placed = block !== null && (selected === null || item !== undefined);
   useEffect(() => {
     if (revealed === null || !placed) return;
-    const frame = requestAnimationFrame(() => reveal(selected ? `[data-slot=calendar-item][data-item-id="${selected}"]` : "[data-slot=calendar-draft]"));
+    const frame = requestAnimationFrame(() => reveal(selectedKey ? `[data-slot=calendar-item][data-item-id="${selectedKey}"]` : "[data-slot=calendar-draft]"));
     return () => cancelAnimationFrame(frame);
-  }, [revealed, placed, selected]);
+  }, [revealed, placed, selectedKey]);
 
   const labelOf = useCallback((labelled: DatedItem) => copy.calendar.itemName(labelled.title, kinds.nounOf(labelled), whenOf(labelled, timeZone)), [kinds, timeZone]);
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
@@ -508,12 +628,12 @@ function CalendarDays({ settings }: { settings: Settings }) {
             today={today}
             hours={hours}
             snap={snap}
-            selected={selected}
+            selected={selectedKey}
             draft={draftTimes}
             labelOf={labelOf}
             onOpen={onOpen}
             onDraft={onDraft}
-            onPlace={writes.place}
+            onPlace={onPlace}
             onLift={writes.pause}
             onDelete={onDelete}
             lead={lead}
@@ -551,6 +671,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
         onClose={close}
         afterClose={afterPanel}
       />
+      {scopeDialog}
     </Page>
   );
 }
