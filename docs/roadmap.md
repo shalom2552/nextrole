@@ -81,7 +81,7 @@ Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Mon
 - [x] #114 Archive tabs swipe like Settings
 - [x] #33 Tasks
 - [x] #37 Today Widget
-- [ ] #109 Tasks Widget
+- [x] #109 Tasks Widget
 - [ ] #30 Calendar Day view
 - [ ] #31 Repeating Blocks
 - [ ] #34 Recurring Tasks

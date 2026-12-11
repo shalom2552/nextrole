@@ -14,9 +14,10 @@ import {
   type ViewCut,
   type Widget,
   defaultDashboard,
+  taskType,
 } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { App } from "../../App";
 import { dragByKeys } from "../../components/kanban-fixtures";
 import { pipelinePath } from "../../applications/PipelinePage";
@@ -64,13 +65,15 @@ const groupedCut = cutOf(byKind, {
 const placed = (n: number, options: Record<string, unknown>): Widget => ({ id: testId(n), kind: savedView.slug, width: 2, home: "main", stack: 0, options });
 
 interface Served {
-  cuts?: Record<string, ViewCut>;
+  cuts?: Record<string, ViewCut | (() => ViewCut)>;
   views?: SavedView[];
   records?: EntityRecord[];
+  tasks?: EntityRecord[];
   later?: "hang" | "never";
 }
 
 let asked: string[] = [];
+let served: ReturnType<typeof fakeEntitiesApi> | undefined;
 
 function widgetWidth(width: number) {
   document.documentElement.style.setProperty("--container-widget-table", "30rem");
@@ -92,10 +95,10 @@ afterEach(() => {
   asked = [];
 });
 
-async function openDashboard(widgets: Widget[], { cuts = {}, views = allViews(), records = [], later }: Served = {}) {
+async function openDashboard(widgets: Widget[], { cuts = {}, views = allViews(), records = [], tasks = [], later }: Served = {}) {
   const dashboard: Dashboard = { ...defaultDashboard, widgets };
   const api = fakeEntitiesApi({
-    records: { contacts: structuredClone(records) },
+    records: { contacts: structuredClone(records), tasks: structuredClone(tasks) },
     dashboard,
     fallback: async (url) => {
       const cut = url.match(/^\/api\/views\/([^/]+)\/cut\?(.+)$/);
@@ -104,13 +107,14 @@ async function openDashboard(widgets: Widget[], { cuts = {}, views = allViews(),
         if (later === "hang" && asked.length > 1) return new Promise<Response>(() => {});
         if (later === "never") return new Promise<Response>(() => {});
         const found = cuts[cut[1] as string];
-        return found ? Response.json(found) : Response.json({ message: copy.lists.views.gone }, { status: 404 });
+        return found ? Response.json(typeof found === "function" ? found() : found) : Response.json({ message: copy.lists.views.gone }, { status: 404 });
       }
       const typed = url.match(/^\/api\/views\?entityType=(.+)$/);
       if (typed) return Response.json(views.filter((view) => view.entityType === typed[1]));
       return answerEmpty(url);
     },
   });
+  served = api;
   vi.stubGlobal("fetch", api.fetch);
   render(<App />);
   await screen.findByRole("heading", { level: 1, name: copy.app.nav.dashboard });
@@ -380,4 +384,157 @@ test("a month band is worded in the browser from its key, as the list page words
   const widget = await region(byMonth.name);
   await within(widget).findByRole("link", { name: ada.values.name as string });
   expect([...widget.querySelectorAll("th[scope=rowgroup]")].map((band) => band.textContent)).toEqual([`${monthLabel("2026-03")}1`]);
+});
+
+const ticks = copy.records.tasks.tick;
+const task = (n: number, title: string, state = "open") => testRecord(n, { title, day: null, state, notes: null, application: null, contact: null });
+const todo = testView(10, { name: copy.lists.views.todo, entityType: taskType.slug, state: { ...defaultListState(taskType), filters: [{ field: "state", type: "fixed", values: ["open"] }] } });
+const everyTask: SavedView = { ...testView(11, { name: "All", entityType: taskType.slug }), key: "all" };
+const taskViews = () => [everyTask, todo, recruiters];
+
+function tasksCut(view: SavedView, open: boolean) {
+  return () => {
+    const rows = (served?.records.tasks ?? []).filter((one) => !open || one.values.state === "open");
+    return cutOf(view, { groups: [{ key: null, label: null, rows, count: rows.length }], matched: rows.length, total: rows.length });
+  };
+}
+
+const cutReads = (id: string) => asked.filter((url) => url.startsWith(`/api/views/${id}/cut?`)).length;
+const tickOf = (box: HTMLElement, title: string) => within(box).getByRole("checkbox", { name: ticks.label(title) });
+
+test("a Widget on To Do has a tick on each row; a tick is one write, the view is read again and the row leaves, with Undo on the toast", async () => {
+  const api = await openDashboard([placed(1, { view: todo.id })], {
+    views: taskViews(),
+    tasks: [task(1, "Renew the domain"), task(2, "Tidy the desk")],
+    cuts: { [todo.id]: tasksCut(todo, true) },
+  });
+  const widget = await region(todo.name);
+  await within(widget).findByRole("link", { name: /Renew the domain/ });
+  const reads = cutReads(todo.id);
+
+  fireEvent.click(tickOf(widget, "Renew the domain"));
+
+  await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }]));
+  await waitFor(() => expect(cutReads(todo.id)).toBeGreaterThan(reads));
+  await waitFor(() => expect(within(widget).queryByRole("link", { name: /Renew the domain/ })).toBeNull());
+  expect(within(widget).getByRole("link", { name: /Tidy the desk/ })).toBeDefined();
+  const toast = (await screen.findByText(copy.records.tasks.markDone("Renew the domain"))).closest("li") as HTMLElement;
+  expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
+});
+
+test("on a view that shows done Tasks a done row is ticked and struck, and a tick keeps the row in place", async () => {
+  await openDashboard([placed(1, { view: everyTask.id })], {
+    views: taskViews(),
+    tasks: [task(1, "Renew the domain"), task(2, "Tidy the desk", "done")],
+    cuts: { [everyTask.id]: tasksCut(everyTask, false) },
+  });
+  const widget = await region(copy.lists.views.allOf(taskType.labels.title.many));
+  const tidy = await within(widget).findByRole("link", { name: /Tidy the desk/ });
+  expect(tickOf(widget, "Tidy the desk").getAttribute("aria-checked")).toBe("true");
+  expect(tidy.className).toContain("line-through");
+
+  fireEvent.click(tickOf(widget, "Renew the domain"));
+
+  await waitFor(() => expect(tickOf(widget, "Renew the domain").getAttribute("aria-checked")).toBe("true"));
+  await waitFor(() => expect(within(widget).getByRole("link", { name: /Renew the domain/ }).className).toContain("line-through"));
+});
+
+test("a Tasks Widget has the Add Task row: Enter adds the Task, the view is read again and the new row shows", async () => {
+  const api = await openDashboard([placed(1, { view: todo.id })], {
+    views: taskViews(),
+    tasks: [task(1, "Renew the domain")],
+    cuts: { [todo.id]: tasksCut(todo, true) },
+  });
+  const widget = await region(todo.name);
+  await within(widget).findByRole("link", { name: /Renew the domain/ });
+  const reads = cutReads(todo.id);
+
+  const add = within(widget).getByRole("textbox", { name: copy.records.tasks.add });
+  fireEvent.change(add, { target: { value: "Call Nora" } });
+  fireEvent.keyDown(add, { key: "Enter" });
+
+  await waitFor(() => expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/tasks", body: { title: "Call Nora" } }]));
+  await waitFor(() => expect(cutReads(todo.id)).toBeGreaterThan(reads));
+  expect(await within(widget).findByRole("link", { name: /Call Nora/ })).toBeDefined();
+});
+
+test("a Widget on a view of another type has no tick and no add row", async () => {
+  await openDashboard([placed(1, { view: recruiters.id })], { cuts: { [recruiters.id]: cutOf(recruiters) } });
+
+  const widget = await region(recruiters.name);
+  await within(widget).findByRole("link", { name: ada.values.name as string });
+  expect(within(widget).queryByRole("checkbox")).toBeNull();
+  expect(within(widget).queryByRole("textbox")).toBeNull();
+});
+
+test("the view picker lists a type's own views before its All view, so To Do comes first under Tasks", async () => {
+  await openDashboard([placed(1, { view: null })], { views: taskViews() });
+
+  fireEvent.click(await within(await region(words.title)).findByRole("button", { name: words.choose }));
+  const list = await within(await screen.findByRole("dialog", { name: words.choose })).findByRole("listbox", { name: words.choose });
+  const tasks = (await within(list).findByRole("option", { name: todo.name })).closest("[cmdk-group]") as HTMLElement;
+  expect(
+    within(tasks)
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual([todo.name, copy.lists.views.allOf(taskType.labels.title.many)]);
+});
+
+test("in Edit mode a press on a tick or in the add row writes nothing and never lifts the card", async () => {
+  const box = Element.prototype.getBoundingClientRect;
+  Object.assign(Element.prototype, { setPointerCapture: vi.fn() });
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    if (this.matches("[data-tick]")) return new DOMRect(20, 100, 16, 16);
+    if (this.matches("[data-slot=add-task]")) return new DOMRect(0, 50, 300, 44);
+    return this.matches("[data-dashboard-scroller]") ? new DOMRect(0, 0, 1000, 800) : box.call(this);
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(Element.prototype, "setPointerCapture");
+  });
+  const api = await openDashboard([placed(1, { view: todo.id })], { views: taskViews(), tasks: [task(1, "Renew the domain")], cuts: { [todo.id]: tasksCut(todo, true) } });
+  await within(await region(todo.name)).findByRole("link", { name: /Renew the domain/ });
+  fireEvent.click(await screen.findByRole("button", { name: kinds.edit.editDashboard }));
+  await screen.findByRole("button", { name: kinds.edit.done });
+  const card = (await region(todo.name)).closest("[data-slot=dashboard-widget]")?.querySelector("[data-slot=card]") as HTMLElement;
+  const lifted = () => document.querySelectorAll("[data-drop-slot], [data-slot=widget-overlay]").length;
+
+  for (const [x, y] of [
+    [28, 108],
+    [150, 70],
+  ] as const) {
+    fireEvent.pointerDown(card, { pointerId: 1, isPrimary: true, button: 0, pointerType: "mouse", clientX: x, clientY: y });
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: x + 40, clientY: y + 40 });
+    expect(lifted()).toBe(0);
+    fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: x + 40, clientY: y + 40 });
+  }
+  fireEvent.pointerDown(card, { pointerId: 1, isPrimary: true, button: 0, pointerType: "mouse", clientX: 150, clientY: 300 });
+  fireEvent.pointerMove(window, { pointerId: 1, pointerType: "mouse", clientX: 190, clientY: 340 });
+  expect(lifted()).toBe(2);
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  fireEvent.pointerUp(window, { pointerId: 1, pointerType: "mouse", clientX: 190, clientY: 340 });
+  expect(api.writes).toEqual([]);
+});
+
+test("a Tasks board in a Widget has the tick on each card, outside the card's link, and a done card is struck", async () => {
+  const onStatus = testView(12, { name: "Tasks Board", entityType: taskType.slug, state: { ...defaultListState(taskType), viewType: "kanban", group: "state" } });
+  const [renew, tidy] = [task(1, "Renew the domain"), task(2, "Tidy the desk", "done")];
+  await openDashboard([placed(1, { view: onStatus.id })], {
+    views: [onStatus],
+    tasks: [renew, tidy],
+    cuts: {
+      [onStatus.id]: cutOf(onStatus, {
+        groups: [
+          { key: "open", label: "Open", rows: [renew], count: 1 },
+          { key: "done", label: "Done", rows: [tidy], count: 1 },
+        ],
+      }),
+    },
+  });
+
+  const widget = await region(onStatus.name);
+  const card = await within(widget).findByRole("link", { name: /Tidy the desk/ });
+  const tick = tickOf(widget, "Tidy the desk");
+  expect([card.contains(tick), tick.getAttribute("aria-checked")]).toEqual([false, "true"]);
+  expect(card.innerHTML).toContain("line-through");
+  expect(tickOf(widget, "Renew the domain").getAttribute("aria-checked")).toBe("false");
 });

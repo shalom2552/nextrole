@@ -10,7 +10,7 @@ import { useCreateEntity } from "../entities/api";
 
 const label = copy.records.tasks.add;
 
-export function AddTaskRow({ values, inCard = false }: { values?: EntityValues; inCard?: boolean }) {
+export function AddTaskRow({ values, inCard = false, boxed = false }: { values?: EntityValues; inCard?: boolean; boxed?: boolean }) {
   const { mutateAsync } = useCreateEntity(taskType);
   const { error, errorId, input } = useAddLine((typed) =>
     mutateAsync({ ...values, [taskType.titleField]: typed.trim() }).then(
@@ -21,7 +21,7 @@ export function AddTaskRow({ values, inCard = false }: { values?: EntityValues; 
 
   return (
     <div data-slot="add-task" className={cn("border-b last:border-b-0", inCard ? "px-card py-linked-row-y" : "px-edge py-stacked-y")}>
-      <div className={cn("grid grid-cols-[auto_minmax(0,1fr)] items-center", inCard ? "gap-x-linked-row" : "gap-x-lead-title ps-button-hit pointer-coarse:ps-0")}>
+      <div className={cn("grid grid-cols-[auto_minmax(0,1fr)] items-center", inCard ? "gap-x-linked-row" : cn("gap-x-lead-title", boxed && "ps-button-hit pointer-coarse:ps-0"))}>
         <span aria-hidden className="flex w-row-lead shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-icon">
           <PlusIcon />
         </span>

@@ -61,7 +61,7 @@ export interface WebEntityPart {
   newRow?: NewRow;
   list?: () => ReactElement;
   rowLead?: RowLead;
-  addRow?: () => ReactElement;
+  addRow?: (boxed: boolean) => ReactElement;
   action?: Related;
   caption?: Related;
   cards?: Related;
@@ -143,7 +143,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.blocks.icon,
     ownPages: { list: () => <BlocksRedirect />, record: () => <BlockRedirect /> },
   },
-  tasks: { icon: entityLooks.tasks.icon, rowLead: rowTick, addRow: () => <AddTaskRow />, action: (record) => <RecordTick record={record} /> },
+  tasks: { icon: entityLooks.tasks.icon, rowLead: rowTick, addRow: (boxed) => <AddTaskRow boxed={boxed} />, action: (record) => <RecordTick record={record} /> },
 };
 
 export function entityNavItems<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): NavItem[] {
@@ -161,7 +161,7 @@ export function entityPageRoutes<Slug extends string>(types: readonly EntityType
       ];
     }
     return [
-      { path: listPath(type), page: () => parts[type.slug].list?.() ?? <EntityListPage type={type} rowLead={parts[type.slug].rowLead} addRow={parts[type.slug].addRow?.()} /> },
+      { path: listPath(type), page: () => parts[type.slug].list?.() ?? <EntityListPage type={type} rowLead={parts[type.slug].rowLead} addRow={parts[type.slug].addRow?.(true)} /> },
       { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} caption={parts[type.slug].caption !== undefined} newRow={parts[type.slug].newRow} /> },
       { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} {...parts[type.slug]} /> },
     ];

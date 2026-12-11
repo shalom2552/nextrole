@@ -66,8 +66,8 @@ async function targets(browser) {
     { path: "/", label: "/ (Dashboard)" },
     { path: "/", label: "/ (Dashboard edit mode)", press: "Edit Dashboard" },
     { path: "/", label: "/ (Dashboard options sheet)", press: "Edit Dashboard", open: "Dashboard Options", optional: true },
-    { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", via: "Dashboard Options", open: "Add Widget" },
-    { path: "/", label: "/ (Dashboard gallery, Choose Note)", press: "Edit Dashboard", via: "Dashboard Options", open: "Add Widget", step: "Sticky Note" },
+    { path: "/", label: "/ (Dashboard gallery)", press: "Edit Dashboard", open: "Add Widget" },
+    { path: "/", label: "/ (Dashboard gallery, Choose Note)", press: "Edit Dashboard", open: "Add Widget", step: "Sticky Note" },
   ];
   const logged = await getJson("/api/entities/interactions");
   const linked = (logged.find((record) => record.values.contacts.length && record.values.applications.length) ?? logged[0])?.values;
@@ -736,11 +736,6 @@ for (const [theme, width, height] of themes.flatMap((theme) =>
           await settle(page);
         }
         const visibleButton = (name) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
-        if (target.via && (await visibleButton(target.via).isVisible())) {
-          await visibleButton(target.via).click();
-          await page.locator("[role=dialog]").first().waitFor();
-          await settle(page);
-        }
         if (target.open) {
           if (target.optional && !(await visibleButton(target.open).isVisible())) break;
           await visibleButton(target.open).click();
