@@ -25,6 +25,8 @@ export const taskType = defineEntityType({
     { key: "title", label: words.title, kind: "text" },
     { key: "day", label: words.day, kind: "reminder", role: "due", calendarNoun: terms.task, allDay: true, rings: "timed", once: true },
     { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true },
+    { key: "application", label: terms.application.title.one, kind: "relation", target: "applications", several: false },
+    { key: "contact", label: terms.contact.title.one, kind: "relation", target: "contacts", several: false },
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["title", "notes"],

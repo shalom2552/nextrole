@@ -60,9 +60,7 @@ async function seeded(): Promise<TestApp> {
   await answer(app, "POST", "/api/links/contact-organizations", { contactId: dana.id, organizationId: acme.id, roleId: await optionNamed(app, "roles", "Recruiter") });
   await create(app, "applications", { organization: acme.id });
   await create(app, "notes", { title: "Call Dana" });
-  const taskFields = await answer<{ id: string; label: string }[]>(app, "GET", "/api/custom-fields?entityType=tasks");
-  const linkedContact = taskFields.find((field) => field.label === copy.starter.fields.contact);
-  await create(app, "tasks", { title: "Thank Dana", day: { at: "2026-12-08T15:00:00.000Z", timed: true }, state: "done", ...(linkedContact && { [linkedContact.id]: dana.id }) });
+  await create(app, "tasks", { title: "Thank Dana", day: { at: "2026-12-08T15:00:00.000Z", timed: true }, state: "done", contact: dana.id });
   await create(app, "blocks", {
     name: "Outreach",
     ...blockValues({ start: "2026-12-08T09:00:00.000Z", end: "2026-12-08T10:00:00.000Z" }),

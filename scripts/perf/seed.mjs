@@ -459,9 +459,6 @@ for (let i = 0; i < counts.blocks; i++) {
     color: chance(0.5) ? one(palette) : null,
   });
 }
-const taskFields = await starter("tasks");
-const taskApplication = taskFields(names.application).id;
-const taskContact = taskFields(names.contact).id;
 for (let i = 0; i < counts.tasks; i++) {
   clock = new Date(Date.parse("2026-06-01T09:00:00Z") + i * ((150 * day) / counts.tasks));
   const mentions = i % 4 === 0 ? int(1, 2) : 0;
@@ -471,8 +468,8 @@ for (let i = 0; i < counts.tasks; i++) {
       .replace(/\s+\S*$/, ""),
     ...(chance(0.7) && { day: reminderOf(int(-30, 60)) }),
     ...(chance(0.3) && { state: "done" }),
-    ...(chance(0.4) && { [taskApplication]: one(applications) }),
-    ...(chance(0.3) && { [taskContact]: one(people).id }),
+    ...(chance(0.4) && { application: one(applications) }),
+    ...(chance(0.3) && { contact: one(people).id }),
     ...((mentions > 0 || chance(0.2)) && { notes: noteBody(mentions) }),
   });
 }

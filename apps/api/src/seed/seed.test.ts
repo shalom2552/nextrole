@@ -200,8 +200,6 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(marks.some((mark) => mark.dismissedAt !== null)).toBe(true);
   for (const type of ["organizations", "interactions", "notes", "tasks"]) expect(await archivedOf(type), type).toHaveLength(1);
 
-  const taskFields = (await testApp.app.inject({ url: "/api/custom-fields?entityType=tasks" })).json<CustomFieldDefinition[]>();
-  const [taskApplication = "", taskContact = ""] = starterFields.tasks.map((starter) => taskFields.find((field) => field.label === starter.label)?.id ?? "");
   type Ticked = { values: Record<string, unknown> & { day: { at: string; timed: boolean } | null; state: string; notes: unknown } };
   const ownTasks = (await testApp.app.inject({ url: "/api/entities/tasks" })).json<Ticked[]>().map((record) => record.values);
   const taskDay = (values: Ticked["values"]) => (values.day ? new Date(values.day.at).toISOString().slice(0, 10) : null);
@@ -214,9 +212,9 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(openTasks.some((values) => values.day?.timed === true && Date.parse(values.day.at) < Date.now() - 2 * 60 * 60_000)).toBe(true);
   expect(openTasks.some((values) => values.day !== null && Date.parse(values.day.at) > Date.now() + 5 * dayMs)).toBe(true);
   expect(ownTasks.filter((values) => values.state === "done").length).toBeGreaterThan(1);
-  expect(ownTasks.some((values) => values[taskApplication] && !values[taskContact])).toBe(true);
-  expect(ownTasks.some((values) => !values[taskApplication] && values[taskContact])).toBe(true);
-  expect(ownTasks.some((values) => values[taskApplication] && values[taskContact] && JSON.stringify(values.notes).includes('"mention"'))).toBe(true);
+  expect(ownTasks.some((values) => values.application && !values.contact)).toBe(true);
+  expect(ownTasks.some((values) => !values.application && values.contact)).toBe(true);
+  expect(ownTasks.some((values) => values.application && values.contact && JSON.stringify(values.notes).includes('"mention"'))).toBe(true);
 
   const contactFields = (await testApp.app.inject({ url: "/api/custom-fields?entityType=contacts" })).json<CustomFieldDefinition[]>();
   expect(contactFields.some((field) => field.kind === "date" && field.time && field.showOnCalendar)).toBe(true);

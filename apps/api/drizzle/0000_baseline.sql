@@ -399,6 +399,8 @@ CREATE TABLE "tasks" (
 	"day_days" smallint[] DEFAULT '{}' NOT NULL,
 	"day_anchor" smallint,
 	"state" text NOT NULL,
+	"application_id" uuid,
+	"contact_id" uuid,
 	"notes" jsonb,
 	"notes_text" text,
 	CONSTRAINT "tasks_day_date" CHECK (CASE WHEN "tasks"."day_at" IS NULL THEN "tasks"."day_timed" IS NULL AND "tasks"."day_repeat" IS NULL AND "tasks"."day_anchor" IS NULL AND cardinality("tasks"."day_days") = 0 ELSE "tasks"."day_timed" IS NOT NULL AND "tasks"."day_repeat" IS NOT NULL END),
@@ -463,6 +465,8 @@ ALTER TABLE "profile_target_roles_links" ADD CONSTRAINT "profile_target_roles_li
 ALTER TABLE "profile_target_roles_links" ADD CONSTRAINT "profile_target_roles_links_option_id_roles_id_fk" FOREIGN KEY ("option_id") REFERENCES "public"."roles"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "roles" ADD CONSTRAINT "roles_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "stages" ADD CONSTRAINT "stages_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tasks" ADD CONSTRAINT "tasks_application_id_applications_id_fk" FOREIGN KEY ("application_id") REFERENCES "public"."applications"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "tasks" ADD CONSTRAINT "tasks_contact_id_contacts_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_list_options" ADD CONSTRAINT "user_list_options_list_id_user_lists_id_fk" FOREIGN KEY ("list_id") REFERENCES "public"."user_lists"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_list_options" ADD CONSTRAINT "user_list_options_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "application_stage_history_application_id_entered_at" ON "application_stage_history" USING btree ("application_id","entered_at");--> statement-breakpoint
@@ -521,6 +525,8 @@ CREATE UNIQUE INDEX "saved_views_key_unique" ON "saved_views" USING btree ("enti
 CREATE UNIQUE INDEX "settings_single_row" ON "settings" USING btree ((true));--> statement-breakpoint
 CREATE UNIQUE INDEX "stages_name_unique" ON "stages" USING btree (lower("name"));--> statement-breakpoint
 CREATE INDEX "stages_color_id" ON "stages" USING btree ("color_id");--> statement-breakpoint
+CREATE INDEX "tasks_application_id" ON "tasks" USING btree ("application_id");--> statement-breakpoint
+CREATE INDEX "tasks_contact_id" ON "tasks" USING btree ("contact_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "user_list_options_name_unique" ON "user_list_options" USING btree ("list_id",lower("name"));--> statement-breakpoint
 CREATE INDEX "user_list_options_color_id" ON "user_list_options" USING btree ("color_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "user_lists_title_unique" ON "user_lists" USING btree (lower("title"));

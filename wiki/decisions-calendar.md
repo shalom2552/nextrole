@@ -20,10 +20,10 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - On the Calendar an open past Task is drawn once, first in today's all-day strip with its own day, not on that day; ticked, it goes back to its day as done.
 - Tasks sit in the all-day strip, timed or not, never in the hour grid (field setting `allDay`): a Task is a to-do, not a slot of time.
 - A Task with a time rings through the Reminder path (`rings: "timed"`) and counts in the digest as a Reminder; with no time it never rings.
-- An Application's or Contact's page lists Tasks held by any Task relation field pointing at it, because the user may rename or delete the starter fields.
+- A Task's Application and Contact are fixed fields, not starter fields: the Tasks section on those pages reads them, so the user cannot delete them away. (user)
 - Rejected: a per-date tick table, because Done already moves a repeating Task.
 - Rejected: Tasks for a week or inside a Block, because the Calendar's all-day strip covers them.
-- Rejected: a relation field taking any type and #28's link table, because mentions and single-type starter fields cover links; decisions D12 stands.
+- Rejected: a relation field taking any type and #28's link table, because mentions and the fixed Application and Contact fields cover links; decisions D12 stands.
 
 ## D97 A Goal is a weekly number per countable activity, stored in Settings and counted on read
 - Why: each Goal can be switched off and its number changed. (user)

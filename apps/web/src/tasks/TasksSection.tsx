@@ -1,5 +1,4 @@
 import { copy, type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, type FieldOfKind, listFieldsOf, recordOrder, resolveEntityType, taskType } from "@nextrole/shared";
-import { useCustomFields } from "../custom-fields/api";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { RecordSectionEmpty } from "../components/RecordLayout";
 import { TitledCard } from "../components/TitledCard";
@@ -17,15 +16,14 @@ const toDo = recordOrder({ field: "day", direction: "asc" }, listFieldsOf(resolv
 const isDone = (record: EntityRecord) => taskType.done?.is(record.values) ?? false;
 const order = (a: EntityRecord, b: EntityRecord) => Number(isDone(a)) - Number(isDone(b)) || toDo(a, b);
 
-function useLinkTo(of: EntityType, id: string): EntityValues | undefined {
-  const field = useCustomFields(taskType).data?.find((definition) => definition.kind === "relation" && definition.target === of.slug);
-  if (field?.kind !== "relation") return undefined;
-  return { [field.id]: field.several ? [id] : id };
+function linkTo(of: EntityType, id: string): EntityValues | undefined {
+  const field = fields.find((candidate) => candidate.kind === "relation" && candidate.target === of.slug);
+  return field && { [field.key]: id };
 }
 
 export function TasksSection({ of, id }: { of: EntityType; id: string }) {
   const list = useDependents(of, id, taskType);
-  const link = useLinkTo(of, id);
+  const link = linkTo(of, id);
   const today = useToday();
   const rows = list.data?.toSorted(order);
   const { labels } = taskType;

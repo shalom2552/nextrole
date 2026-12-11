@@ -1,5 +1,3 @@
-import { terms } from "./terms.js";
-
 export const starter = {
   fields: {
     industry: "Industry",
@@ -23,8 +21,6 @@ export const starter = {
     deadline: "Deadline",
     employmentType: "Employment Type",
     level: "Level",
-    application: terms.application.title.one,
-    contact: terms.contact.title.one,
   },
   lists: {
     priorities: { title: "Priorities", options: ["High", "Medium", "Low"] },

@@ -3,7 +3,6 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
 import { fakeViewsApi, testView } from "../views/fake-api";
-import { testCustomField } from "../custom-fields/fake-api";
 import { api, backend, elsewhere, loadedRows, openAddress, resetPage, serve, setupApplications, titles, toastOf } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
 
@@ -223,24 +222,25 @@ test("an Application's page lists its Tasks with ticks, open ones first in To Do
   expect(window.location.pathname).toBe(`/applications/${backend.id}`);
 });
 
-test("a Contact with no Tasks says so in its Tasks section", async () => {
-  setupApplications([backend], { records: { contacts: [testRecord(21, { ...emptyEntityValues(contactType), name: "Dana Levi" })], tasks: [] } });
-  await openAddress(`/contacts/${testId(21)}`);
-  const section = await screen.findByRole("region", { name: copy.terms.task.title.many });
-  await within(section).findByText(copy.common.components.record.empty(copy.terms.task));
-});
-
-test("an Application's Tasks section has the Add Task row, which makes a Task linked to that Application", async () => {
-  const fields = setupApplications([backend], { records: { tasks: [] } });
-  const linkField = testCustomField(1, { entityType: "tasks", label: "Application", kind: "relation", target: "applications", several: false });
-  fields.definitions.push(linkField);
-  await openAddress(`/applications/${backend.id}`);
+const addFromSection = async (address: string, title: string) => {
+  await openAddress(address);
   const section = await screen.findByRole("region", { name: copy.terms.task.title.many });
   const box = (await within(section).findByRole("textbox", { name: words.add })) as HTMLTextAreaElement;
-
-  fireEvent.change(box, { target: { value: "Send the take-home" } });
+  expect(within(section).queryByText(copy.common.components.record.empty(copy.terms.task))).toBeNull();
+  fireEvent.change(box, { target: { value: title } });
   fireEvent.keyDown(box, { key: "Enter" });
+  await within(section).findByRole("checkbox", { name: words.tick.label(title) });
+};
 
-  await waitFor(() => expect(creates().map((write) => write.body)).toEqual([{ title: "Send the take-home", [linkField.id]: backend.id }]));
-  await within(section).findByRole("checkbox", { name: words.tick.label("Send the take-home") });
+test("a Contact with no Tasks shows the Add Task row, which makes a Task with that Contact", async () => {
+  const dana = testRecord(21, { ...emptyEntityValues(contactType), name: "Dana Levi" });
+  setupApplications([backend], { records: { contacts: [dana], tasks: [] } });
+  await addFromSection(`/contacts/${dana.id}`, "Thank Dana");
+  expect(creates().map((write) => write.body)).toEqual([{ title: "Thank Dana", contact: dana.id }]);
+});
+
+test("an Application's Add Task row makes a Task with that Application", async () => {
+  setupApplications([backend], { records: { tasks: [] } });
+  await addFromSection(`/applications/${backend.id}`, "Send the take-home");
+  expect(creates().map((write) => write.body)).toEqual([{ title: "Send the take-home", application: backend.id }]);
 });

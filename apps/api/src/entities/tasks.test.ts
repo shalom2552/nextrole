@@ -1,4 +1,4 @@
-import { changeLabel, copy, type CustomFieldDefinition, type EntityRecord, type SavedView, starterFields, taskType } from "@nextrole/shared";
+import { changeLabel, copy, type CustomFieldDefinition, type EntityRecord, type SavedView, taskType } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { applications, contacts, mentions, organizations, tasks } from "../db/schema.js";
@@ -81,21 +81,31 @@ test("marking 3 Tasks done at once is one change, saying what Status is now, and
   expect((await Promise.all(picked.map((task) => get(task.id)))).map((task) => task.values.state)).toEqual(["open", "open", "open"]);
 });
 
-test("a Task links to one Application and one Contact through its starter fields, and its notes take mentions", async () => {
-  const fields = (await request("GET", "/api/custom-fields?entityType=tasks")).json<CustomFieldDefinition[]>();
-  expect(fields.map(({ label, kind }) => ({ label, kind }))).toEqual(starterFields.tasks.map(({ label, kind }) => ({ label, kind })));
-  const [applicationField, contactField] = fields;
-  if (!applicationField || !contactField) throw new Error("No starter fields.");
-
+test("a Task links to one Application and one Contact through fields of its own, adds no custom fields, and its notes take mentions", async () => {
+  expect((await request("GET", "/api/custom-fields?entityType=tasks")).json<CustomFieldDefinition[]>()).toEqual([]);
   const acme = await create("organizations", { name: "Acme" });
   const application = await create("applications", { organization: acme.id });
   const dana = await create("contacts", { name: "Dana Levi" });
   const notes = { type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { type: "contacts", id: dana.id, label: "Dana Levi" } }] }] };
-  const task = await create("tasks", { title: "Follow up", [applicationField.id]: application.id, [contactField.id]: dana.id, notes });
+  const task = await create("tasks", { title: "Follow up", application: application.id, contact: dana.id, notes });
 
-  expect(task.values).toMatchObject({ [applicationField.id]: application.id, [contactField.id]: dana.id });
+  expect(task.values).toMatchObject({ application: application.id, contact: dana.id });
+  expect((await create("tasks", { title: "Alone" })).values).toMatchObject({ application: null, contact: null });
   const mentioned = (await request("GET", `/api/mentions?to=${dana.id}`)).json<{ type: string; id: string }[]>();
   expect(JSON.stringify(mentioned)).toContain(task.id);
+});
+
+test("deleting a Task's Application leaves the Task without it, and undo links it again", async () => {
+  const acme = await create("organizations", { name: "Acme" });
+  const application = await create("applications", { organization: acme.id });
+  const task = await create("tasks", { title: "Send the take-home", application: application.id });
+
+  const deleted = await request("DELETE", `/api/entities/applications/${application.id}`);
+  expect(deleted.statusCode, deleted.body).toBe(200);
+  expect((await get(task.id)).values.application).toBeNull();
+
+  expect((await request("POST", `/api/changes/${deleted.json().change.id}/undo`, {})).statusCode).toBe(200);
+  expect((await get(task.id)).values.application).toBe(application.id);
 });
 
 test("archived Tasks leave the list and come back on restore; Search finds a Task by its notes", async () => {
@@ -132,40 +142,32 @@ const tasksOf = (slug: string, id: string) => request("GET", `/api/entities/${sl
 
 const ids = (response: { json: () => unknown }) => (response.json() as EntityRecord[]).map((record) => record.id).toSorted();
 
-test("an Application's and a Contact's Tasks come through every Task field that points at them, archived left out", async () => {
-  const [applicationField, contactField] = (await request("GET", "/api/custom-fields?entityType=tasks")).json<CustomFieldDefinition[]>();
-  if (!applicationField || !contactField) throw new Error("No starter fields.");
-  const extra = (await request("POST", "/api/custom-fields", { entityType: "tasks", label: "Also for", kind: "relation", target: "applications", several: true })).json().data.id as string;
+test("an Application's and a Contact's Tasks are the ones whose Application or Contact it is, archived left out", async () => {
   const acme = await create("organizations", { name: "Acme" });
   const [backend, frontend] = [await create("applications", { organization: acme.id }), await create("applications", { organization: acme.id })];
   const dana = await create("contacts", { name: "Dana Levi" });
 
-  const starter = await create("tasks", { title: "Send the take-home", [applicationField.id]: backend.id });
-  const throughExtra = await create("tasks", { title: "Ask about the team", [extra]: [frontend.id, backend.id] });
-  const forDana = await create("tasks", { title: "Thank Dana", [contactField.id]: dana.id, state: "done" });
-  await create("tasks", { title: "Other one", [applicationField.id]: frontend.id });
-  const archived = await create("tasks", { title: "Old one", [applicationField.id]: backend.id });
+  const forBackend = await create("tasks", { title: "Send the take-home", application: backend.id, contact: dana.id });
+  const forDana = await create("tasks", { title: "Thank Dana", contact: dana.id, state: "done" });
+  await create("tasks", { title: "Other one", application: frontend.id });
+  const archived = await create("tasks", { title: "Old one", application: backend.id });
   await request("POST", `/api/entities/tasks/${archived.id}/archive`, {});
 
   const backendTasks = await tasksOf("applications", backend.id);
   expect(backendTasks.statusCode).toBe(200);
-  expect(ids(backendTasks)).toEqual([starter.id, throughExtra.id].toSorted());
-  expect(ids(await tasksOf("contacts", dana.id))).toEqual([forDana.id]);
-  expect((await tasksOf("contacts", dana.id)).json()).toEqual([await get(forDana.id)]);
+  expect(ids(backendTasks)).toEqual([forBackend.id]);
+  expect(ids(await tasksOf("contacts", dana.id))).toEqual([forBackend.id, forDana.id].toSorted());
+  expect((await tasksOf("applications", backend.id)).json()).toEqual([await get(forBackend.id)]);
   expect((await tasksOf("applications", "00000000-0000-4000-8000-000000000000")).statusCode).toBe(404);
-
-  await request("DELETE", `/api/custom-fields/${extra}`);
 });
 
 test("an Application's Tasks take the same statements for 2 as for 20", async () => {
-  const [applicationField] = (await request("GET", "/api/custom-fields?entityType=tasks")).json<CustomFieldDefinition[]>();
-  if (!applicationField) throw new Error("No starter fields.");
   const acme = await create("organizations", { name: "Acme" });
   const backend = await create("applications", { organization: acme.id });
-  for (const _ of [1, 2]) await create("tasks", { title: "One", [applicationField.id]: backend.id });
+  for (const _ of [1, 2]) await create("tasks", { title: "One", application: backend.id });
   const few = await countStatements(() => tasksOf("applications", backend.id));
 
-  for (const _ of Array.from({ length: 18 })) await create("tasks", { title: "More", [applicationField.id]: backend.id });
+  for (const _ of Array.from({ length: 18 })) await create("tasks", { title: "More", application: backend.id });
   expect((await tasksOf("applications", backend.id)).json()).toHaveLength(20);
 
   expect(await countStatements(() => tasksOf("applications", backend.id))).toBe(few);

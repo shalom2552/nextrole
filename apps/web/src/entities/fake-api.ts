@@ -611,8 +611,8 @@ function dependentsRoute(world: RecordsAndLists, slug: string, id: string, { dep
 function linkedTasksRoute(world: RecordsAndLists, slug: string, id: string): Response {
   const type = entityTypeOf(slug) as EntityType;
   if (!(world.records[slug] ?? []).some((record) => record.id === id)) return Response.json({ message: copy.server.records.noRecordError(type.labels) }, { status: 404 });
-  const holds = (value: unknown) => value === id || (Array.isArray(value) && value.includes(id));
-  const found = (world.records[taskType.slug] ?? []).filter((record) => record.archivedAt === null && Object.values(record.values).some(holds));
+  const field = taskType.fields.find((candidate) => candidate.kind === "relation" && candidate.target === slug);
+  const found = (world.records[taskType.slug] ?? []).filter((record) => record.archivedAt === null && field !== undefined && record.values[field.key] === id);
   return Response.json(found.map((record) => withRelated(record, world, taskType)));
 }
 
