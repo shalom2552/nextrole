@@ -161,20 +161,23 @@ test("a change to a view is kept in it the moment it is made and a search is not
   expect((await nameBox()).value).toBe(copy.lists.views.defaultName(1));
 });
 
-test("a change named in the address is kept in the view, and a reload and Back from a record keep the view and the search", async () => {
+test("a change named in the address is shown but never written into the view, and a reload and Back from a record keep the view and the search", async () => {
   const mine = viewOf(1, "Mine");
   serveViews([mine]);
+  const kept = structuredClone(mine.state);
   await openTypeList(`view=${mine.id}&sort=${json({ field: type.titleField, direction: "desc" })}`);
   await waitFor(() => expect(titles()).toEqual([...all].reverse()));
-  await waitFor(() => expect(views.views[0]?.state.sort).toEqual({ field: type.titleField, direction: "desc" }));
+  expect(await screen.findByRole("button", { name: copy.lists.views.resetChanges })).toBeDefined();
+  expect(unsaved("Mine")).toBe(true);
   typeInto(copy.lists.search.label, "beta");
   await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
+  expect(views.views[0]?.state).toEqual(kept);
 
   cleanup();
   render(<App />);
   await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
   expect(selected()).toBe("Mine");
-  expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
+  expect(views.views[0]?.state).toEqual(kept);
 
   fireEvent.click(screen.getByRole("link", { name: "Beta Labs" }));
   await screen.findByRole("heading", { level: 1, name: "Beta Labs" });
@@ -280,8 +283,9 @@ test("a change that could not be kept or a failed delete says why once", async (
   const served = fetchViews;
   fetchViews = async (url, init) => (url.startsWith("/api/views/") && init?.method !== undefined ? Response.json({ message: `Refused ${init.method}.` }, { status: 409 }) : served(url, init));
   const sort = { field: type.titleField, direction: "desc" };
-  await openTypeList(`view=${mine.id}&q=beta&sort=${json(sort)}`);
+  await openTypeList(`view=${mine.id}&q=beta`);
   await waitFor(() => expect(titles()).toEqual(["Beta Labs"]));
+  fireEvent.click(within(screen.getByRole("columnheader", { name: titleHeader })).getByRole("button", { name: titleHeader }));
 
   await screen.findByText(/Refused PATCH\./, spoken);
   await pause();
@@ -295,6 +299,33 @@ test("a change that could not be kept or a failed delete says why once", async (
   await pause();
   expect(screen.getAllByText(/Refused DELETE\./, spoken)).toHaveLength(1);
   expect(selected()).toBe("Mine");
+});
+
+test("a view deleted while its change is being kept says nothing of the change it could not keep", async () => {
+  const mine = viewOf(1, "Mine");
+  serveViews([mine]);
+  const served = fetchViews;
+  let answer = () => {};
+  fetchViews = async (url, init) => {
+    if (url === `/api/views/${mine.id}` && init?.method === "PATCH") {
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      return Response.json({ message: "No such view." }, { status: 404 });
+    }
+    return served(url, init);
+  };
+  await openTypeList(`view=${mine.id}`);
+  await waitFor(() => expect(titles()).toEqual(all));
+
+  fireEvent.click(within(screen.getByRole("columnheader", { name: titleHeader })).getByRole("button", { name: titleHeader }));
+  await waitFor(() => expect(titles()).toEqual([...all].reverse()));
+  fireEvent.click(within(await openMenu("Mine")).getByRole("menuitem", { name: copy.lists.views.delete }));
+  await waitFor(() => expect(screen.queryByRole("tab", { name: "Mine" })).toBeNull());
+  await act(async () => answer());
+  await pause();
+
+  expect(screen.queryByText(/No such view\./, spoken)).toBeNull();
 });
 
 test.each(["/organizations", "/organizations?type=kanban"])("with the server unreachable, %s says so once, in the list, not again in the views bar", async (path) => {

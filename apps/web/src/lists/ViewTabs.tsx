@@ -73,12 +73,19 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
     setMenuFor(toName);
   }, [toName, selected]);
 
+  const latest = useRef({ loaded, selected });
+  latest.current = { loaded, selected };
+
   async function saveInto(): Promise<boolean> {
+    const on = selected;
+    const name = on === null ? copy.lists.views.all : (loaded?.find((view) => view.id === on)?.name ?? null);
     try {
       await onSave();
       return true;
     } catch (error) {
-      saveFailed(error, selected === null ? copy.lists.views.all : (loaded?.find((view) => view.id === selected)?.name ?? null));
+      const now = latest.current;
+      const gone = on !== null && !now.loaded?.some((view) => view.id === on);
+      if (now.selected === on && !gone) saveFailed(error, name);
       return false;
     }
   }

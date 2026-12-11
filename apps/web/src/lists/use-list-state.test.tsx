@@ -143,13 +143,16 @@ test("the URL drops an unreadable filter alone, and a second filter on one field
   expect(stateOf()).toMatchObject({ filters: [live], columns: ["kind", "location"] });
 });
 
-test("the URL's view gives the state, a param overrides it, and the overridden list has unsaved changes", async () => {
+test("the URL's view gives the state, a param overrides it, and the overridden list has unsaved changes that only a change made here may keep", async () => {
   loaded.current = listData;
   await openView(near, "&q=beta&group=kind");
 
   expect(list().viewQuery.data?.id).toBe(near.id);
   expect(stateOf()).toEqual({ ...near.state, search: "beta", group: "kind" });
   expect(list().dirty).toBe(true);
+  expect([list().storable, list().loose]).toEqual([false, true]);
+
+  await act(() => list().change({ group: "kind" }));
   expect([list().storable, list().loose]).toEqual([true, false]);
 });
 

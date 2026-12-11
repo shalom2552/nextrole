@@ -163,6 +163,7 @@ export function useListState({ search, place, read: inUrl }: ListUrl, loaded: Li
   const { builtIn, home } = place;
 
   const [typed, setTyped] = useState<Typed | null>(null);
+  const [made, setMade] = useState<ListState | null>(null);
   const unsent = useRef<string | null>(null);
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latestSearch = useRef(search);
@@ -210,8 +211,9 @@ export function useListState({ search, place, read: inUrl }: ListUrl, loaded: Li
     const now = asSaved(resolve(saving));
     const was = asSaved(resolve(read.base));
     const differs = listStateKeys.filter((key) => !isSameSetting(now[key], was[key]));
-    return { storable: differs.some((key) => stored.includes(key)), loose: differs.some((key) => !stored.includes(key)) };
-  }, [dirty, read, saving, resolve, stored]);
+    const userMade = made !== null && isSameSetting(made, saving);
+    return { storable: userMade && differs.some((key) => stored.includes(key)), loose: differs.some((key) => !userMade || !stored.includes(key)) };
+  }, [dirty, read, saving, resolve, stored, made]);
 
   const named = builtIn !== null || home !== null || Object.hasOwn(search, viewParam);
   const { error, failureReason, isFetching, refetch } = savedViews;
@@ -237,8 +239,9 @@ export function useListState({ search, place, read: inUrl }: ListUrl, loaded: Li
         state: true,
         resetScroll,
       });
-      const keeps = (current: Typed) => written !== undefined && readSearch(written, views, place).live.search === current.text;
-      setTyped((current) => (current && keeps(current) ? { text: current.text, sentFrom } : null));
+      const wrote = written && readSearch(written, views, place).live;
+      setMade(wrote ? asSaved(wrote) : null);
+      setTyped((current) => (current && wrote?.search === current.text ? { text: current.text, sentFrom } : null));
       return done;
     },
     [navigate, patched, views, place],
