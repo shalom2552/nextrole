@@ -72,6 +72,18 @@ function SelectableTable(props: Partial<DataTableProps<Person>>) {
 
 const personName = (person: Person) => person.name;
 
+let start = () => {};
+
+function StartedTable(props: Partial<DataTableProps<Person>>) {
+  const selection = useRowSelection(
+    people.map((person) => person.id),
+    null,
+    personName,
+  );
+  start = selection.start;
+  return <PeopleTable selection={selection} {...props} />;
+}
+
 const hedy: Person = { id: "p9", name: "Hedy", city: "Vienna", role: "Inventor", team: "Lab" };
 let showHedy = () => {};
 
@@ -164,6 +176,20 @@ test("loading on a desktop keeps the column headers over placeholder rows, with 
   expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Name", "City", "Role", "Team"]);
   expect(screen.queryByRole("cell", { name: "Ada" })).toBeNull();
   expect(screen.queryByText("No people yet")).toBeNull();
+});
+
+test.each([
+  ["stacked", true],
+  ["in the table", false],
+])("loading %s keeps the lead's room in each placeholder row, so the list does not jump when it loads", async (_, stacked) => {
+  const { container } = renderTable(
+    { stacked, lead: () => <button type="button">Star</button>, groups: { data: undefined, error: null, failureReason: null, isFetching: true, refetch: onRetry } },
+    { selectable: true },
+  );
+
+  expect(await screen.findByRole("status", { name: copy.common.loadingLabel })).toBeDefined();
+  expect(container.querySelectorAll("[role=status] [data-row-lead]")).toHaveLength(3);
+  expect(container.querySelector("[role=status] [data-slot=checkbox]")).toBeNull();
 });
 
 test("loading stacked draws row-shaped placeholders, each with the checkbox slot when rows can be selected", async () => {
@@ -260,6 +286,15 @@ test("below md each record is one link: its primary column, then three more", as
   expect(within(grace).getByRole("link").getAttribute("href")).toBe("/people/p2");
   expect(within(grace).getByRole("link").textContent).toBe("Grace");
   expect(grace.textContent).toBe("GraceNew YorkAdmiralNavy");
+});
+
+test("below md a column marked off the stacked row stays a table column but leaves the phone row", async () => {
+  window.innerWidth = 500;
+  renderTable({ columns: columns.map((column) => (column.id === "role" || column.id === "team" ? { ...column, stacked: false } : column)) });
+
+  const grace = (await screen.findAllByRole("listitem"))[1] as HTMLElement;
+  expect(grace.textContent).toBe("GraceNew York");
+  expect(grace.querySelector("[data-slot=stacked-fact]")).toBeNull();
 });
 
 test("below md a click anywhere on a row opens it", async () => {
@@ -521,11 +556,7 @@ test("each row's box is named after its record, and Select all picks every row, 
 
 const follows = (from: Element, to: Element) => (from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-test.each([
-  ["the table", desktopWidth],
-  ["a stacked row", 400],
-])("in %s a row's lead sits between its box and its title, and a press on it keeps its own click: it opens nothing and picks nothing", async (_, width) => {
-  window.innerWidth = width;
+test("in the table a row's box rests in the gutter before its lead, which sits at the content edge, and a press on the lead keeps its own click: it opens nothing and picks nothing", async () => {
   const onLead = vi.fn();
   const lead = (person: Person) => (
     <button type="button" onClick={() => onLead(person.id)}>
@@ -537,6 +568,7 @@ test.each([
   const star = await screen.findByRole("button", { name: "Star Grace" });
   const grace = box(copy.common.components.selectRow("Grace"));
   expect(follows(grace, star)).toBe(true);
+  expect(grace.closest("[data-select-gutter]")).not.toBeNull();
   expect(follows(star, screen.getByRole("link", { name: "Grace" }))).toBe(true);
   expect(star.tabIndex).toBe(0);
 
@@ -547,6 +579,24 @@ test.each([
   expect(router.state.location.pathname).toBe("/");
   fireEvent.click(grace);
   expect(grace.getAttribute("aria-checked")).toBe("true");
+});
+
+test("in a stacked row with a lead only the lead shows at rest; once picking starts the box takes the lead's place and a tap picks the row", async () => {
+  window.innerWidth = 400;
+  const router = renderTable({ lead: (person) => <button type="button">{`Star ${person.name}`}</button> }, { Table: StartedTable });
+
+  await screen.findByRole("button", { name: "Star Grace" });
+  expect(screen.queryByRole("checkbox", { name: copy.common.components.selectRow("Grace") })).toBeNull();
+
+  act(() => start());
+
+  const grace = box(copy.common.components.selectRow("Grace"));
+  expect(screen.queryByRole("button", { name: "Star Grace" })).toBeNull();
+  expect(grace.closest("[data-slot=stacked-row]")?.querySelector("[data-row-lead]")).toBeNull();
+  expect(router.container.querySelector("[data-slot=table-frame]")?.hasAttribute("data-picking")).toBe(true);
+  fireEvent.click(screen.getByRole("link", { name: "Grace" }));
+  expect(grace.getAttribute("aria-checked")).toBe("true");
+  expect(router.state.location.pathname).toBe("/");
 });
 
 test("the title header keeps the lead's room, so it lines up with the titles under it", async () => {
@@ -643,7 +693,7 @@ test("a touch hold picks nothing when it moves, when it is let go early, with a 
   try {
     renderTable({ lead: () => <button type="button">Star</button> }, { selectable: true });
     const grace = await vi.waitFor(() => screen.getByRole("link", { name: "Grace" }));
-    const picked = () => box(copy.common.components.selectRow("Grace")).getAttribute("aria-checked");
+    const picked = () => screen.queryByRole("checkbox", { name: copy.common.components.selectRow("Grace") })?.getAttribute("aria-checked") ?? "false";
 
     fireEvent.pointerDown(grace, { ...touch, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(grace, { ...touch, clientX: 10, clientY: 40 });

@@ -47,7 +47,7 @@ export const lists = {
     groupedBy: (label: string) => `Group by ${label}`,
     sortChanged: (label: string, descending: boolean) => `sorted by ${label}${descending ? " descending" : ""}`,
     groupChanged: (label: string) => `grouped by ${label}`,
-    kanbanChanged: `kanban ${view.sentence.one}`,
+    kanbanChanged: `board ${view.sentence.one}`,
     noGrouping: "No Grouping",
     showArchived: "Show Archived",
     showArchivedChanged: "archived shown",
@@ -123,6 +123,7 @@ export const lists = {
     options: `${view.title.one} Options`,
     opensOptions: `Opens ${view.sentence.one} options`,
     unsaved: "Unsaved changes",
+    filtersChanged: (name: string) => `${view.title.one} ${quote(name)} changed`,
     name: common.name,
     defaultName: (n: number) => `${view.title.one} ${n}`,
     duplicate: `Duplicate ${view.title.one}`,
@@ -146,7 +147,7 @@ export const lists = {
   viewType: {
     label: `${view.title.one} Type`,
     table: `Table ${view.title.one}`,
-    kanban: `Kanban ${view.title.one}`,
+    kanban: `Board ${view.title.one}`,
   },
 
   board: {
@@ -188,6 +189,7 @@ export const lists = {
     selected: (amount: number | string) => `${amount} selected`,
     of: (n: number, total: number) => `${n} of ${total}`,
     selectAll: "Select All",
+    select: (things: string) => `Select ${things}`,
     clearSelection: "Clear Selection",
     moveToStage: `Move to ${terms.stage.title.one}`,
     setField: `Set ${field.title.one}`,

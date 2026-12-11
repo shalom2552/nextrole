@@ -125,12 +125,13 @@ export function useCreateView(type: EntityType) {
   });
 }
 
-type UpdateVariables = { id: string; patch: SavedViewPatch };
+type UpdateVariables = { id: string; patch: SavedViewPatch; said?: string };
 
 export function useUpdateView(type: EntityType) {
   return useUndoableMutation({
     mutationFn: ({ id, patch }: UpdateVariables) => apiRequest<Written<SavedView>>(`/api/views/${id}`, { method: "PATCH", body: patch }),
-    toastLabel: () => null,
+    undoable: ({ said }) => said !== undefined,
+    toastLabel: ({ said }) => said ?? null,
     cache: (queryClient, view) => putRow(queryClient, typeKey(type), view),
     refetch: [typeKey(type)],
   });

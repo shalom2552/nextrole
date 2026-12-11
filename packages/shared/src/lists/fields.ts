@@ -19,6 +19,7 @@ export interface ListField {
   text: ((record: EntityRecord, context: ListContext) => string) | null;
   sortKey: ((record: EntityRecord, context: ListContext) => SortKey | null) | null;
   tiesByCreated?: true;
+  sinks?: (record: EntityRecord) => boolean;
   filter: FilterType | null;
   filterValue: (record: EntityRecord, context: ListContext) => unknown;
   filterHint?: string;
@@ -86,6 +87,7 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
     const kind = listKindOf(field);
     const { text, sortKey, filterValue, options } = kind;
     const sortable = sortKey !== null && (kind.sortable?.(field) ?? true);
+    const done = field.kind === "reminder" ? field.done : undefined;
     return {
       key: field.key,
       label: field.label,
@@ -95,6 +97,7 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
       text: text && type.searchable.includes(field.key) ? (record, context) => text(record.values[field.key], field, record, context) : null,
       sortKey: sortable ? (record, context) => sortKey(record.values[field.key], field, record, context) : null,
       ...(kind.tiesByCreated && { tiesByCreated: true }),
+      ...(done && { sinks: (record: EntityRecord) => done.is(record.values) }),
       filter: kind.filter,
       filterValue: filterValue ? (record, context) => filterValue(record.values[field.key], field, record, context) : (record) => record.values[field.key],
       ...(kind.filterHint !== undefined && { filterHint: kind.filterHint }),

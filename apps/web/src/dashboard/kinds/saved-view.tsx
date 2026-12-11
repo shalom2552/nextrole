@@ -49,6 +49,7 @@ import { useReaches } from "../../hooks/use-main-reaches";
 import { useToday } from "../../hooks/use-today";
 import { boardColumns, movedCut } from "../../lists/board-columns";
 import { EntityKanban } from "../../lists/EntityKanban";
+import { AddedRows, useKeptPlaces } from "../../lists/kept-places";
 import { entityColumns, optionSourceOf, rowDays, tableGroups } from "../../lists/entity-columns";
 import { useCardMoves } from "../../lists/use-card-moves";
 import { useListOptions } from "../../lists/use-list-data";
@@ -258,7 +259,9 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const loaded = allLoaded<unknown>([definitions, ...lists]);
   const optionSource = useMemo(() => optionSourceOf(options, definitionOf, colorOf), [options, definitionOf, colorOf]);
   const groupField = useMemo(() => fields.find((field) => field.key === state.group), [fields, state.group]);
-  const groups = useMemo(() => tableGroups(bandWords(cut.groups, groupField), colorOf), [cut.groups, groupField, colorOf]);
+  const banded = useMemo(() => tableGroups(bandWords(cut.groups, groupField), colorOf), [cut.groups, groupField, colorOf]);
+  const kept = useKeptPlaces(banded, rowId, JSON.stringify(state));
+  const groups = kept.groups ?? banded;
   const columns = useMemo(
     () =>
       entityColumns(
@@ -284,7 +287,7 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
     <Loaded query={loaded} title={words.loadError} loading={loading}>
       {() => (
         <div ref={keep} className="flex min-w-0 flex-col">
-          {part?.addRow?.(false)}
+          <AddedRows onAdded={kept.onAdded}>{part?.addRow?.(false)}</AddedRows>
           {cut.total === 0 && !narrowed ? (
             <WidgetEmpty title={copy.lists.empty.none(plural)} description={copy.lists.empty.noneBody(plural)} adds={type} />
           ) : cut.matched === 0 ? (

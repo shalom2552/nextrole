@@ -1,5 +1,5 @@
 import { copy, groupKeyOf, isDefaultCardFields, type ListState, shownCardFields, toggleCardField } from "@nextrole/shared";
-import { EyeIcon, RotateCcwIcon, SlidersHorizontalIcon } from "lucide-react";
+import { EyeIcon, RotateCcwIcon, SlidersHorizontalIcon, SquareCheckIcon } from "lucide-react";
 import { type ComponentType, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -21,6 +21,7 @@ interface DisplayProps extends ListControls {
   fixed?: boolean;
   switchable?: boolean;
   board?: BoardDisplay | undefined;
+  select?: { label: string; onSelect: () => void } | undefined;
 }
 
 const kanbanChanged = ({ viewType }: ListState) => (viewType === "kanban" ? copy.lists.display.kanbanChanged : null);
@@ -29,7 +30,7 @@ const hideEmptyChanged = ({ hideEmpty }: ListState) => (hideEmpty ? copy.lists.b
 
 const showArchivedChanged = ({ showArchived }: ListState) => (showArchived ? copy.lists.display.showArchivedChanged : null);
 
-export function DisplayButton({ touch, disabled, fixed = false, switchable = false, board, ...controls }: DisplayProps) {
+export function DisplayButton({ touch, disabled, fixed = false, switchable = false, board, select, ...controls }: DisplayProps) {
   const [open, setOpen] = useState(false);
   const changes = [
     ...(switchable ? [kanbanChanged] : []),
@@ -61,7 +62,24 @@ export function DisplayButton({ touch, disabled, fixed = false, switchable = fal
 
   return (
     <PickerSurface open={open && !disabled} onOpenChange={setOpen} title={copy.lists.display.title} slot="toolbar-menu" className="w-filter-menu" trigger={trigger}>
-      {(inSheet) => <DisplayPanel {...controls} fixed={fixed} switchable={switchable} board={board} touch={inSheet} />}
+      {(inSheet) => (
+        <DisplayPanel
+          {...controls}
+          fixed={fixed}
+          switchable={switchable}
+          board={board}
+          touch={inSheet}
+          select={
+            select && {
+              label: select.label,
+              onSelect: () => {
+                setOpen(false);
+                select.onSelect();
+              },
+            }
+          }
+        />
+      )}
     </PickerSurface>
   );
 }
@@ -73,9 +91,9 @@ const pickers: Record<DisplayPicker, { title: string; Picker: ComponentType<Pane
   group: { title: copy.lists.display.group, Picker: GroupPicker },
 };
 
-type PanelProps = ListControls & { touch: boolean; fixed: boolean; switchable: boolean; board: BoardDisplay | undefined };
+type PanelProps = ListControls & { touch: boolean; fixed: boolean; switchable: boolean; board: BoardDisplay | undefined; select: DisplayProps["select"] };
 
-function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelProps) {
+function DisplayPanel({ touch, fixed, switchable, board, select, ...controls }: PanelProps) {
   const { state, fields } = controls;
   const sort = sortLabel(state, fields);
   const oneWay = fields.find((field) => field.key === state.sort.field)?.oneWay === true;
@@ -92,6 +110,12 @@ function DisplayPanel({ touch, fixed, switchable, board, ...controls }: PanelPro
         return (
           <>
             <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-picker-x gap-y-buttons px-picker-item-x">
+              {select && (
+                <Button variant="outline" className="col-span-3" onClick={select.onSelect}>
+                  <SquareCheckIcon aria-hidden />
+                  {select.label}
+                </Button>
+              )}
               {switchable && (
                 <div className="col-span-3">
                   <ViewTypeSwitch state={state} onChange={controls.onChange} disabled={false} text />

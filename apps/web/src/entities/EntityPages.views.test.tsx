@@ -22,6 +22,7 @@ import {
   titledRecords,
   titleLabel,
   titles,
+  toastOf,
   typeInto,
 } from "./entity-pages-fixtures";
 
@@ -159,6 +160,20 @@ test("a change to a view is kept in it the moment it is made and a search is not
   expect(views.views.map((view) => view.name)).toEqual(["Mine", copy.lists.views.defaultName(1)]);
   expect(views.views[1]?.state).toMatchObject({ sort: { field: type.titleField, direction: "desc" }, search: "" });
   expect((await nameBox()).value).toBe(copy.lists.views.defaultName(1));
+});
+
+test("a filter added to or removed from a view is kept with an Undo toast; Undo asks for that change back", async () => {
+  const mine = viewOf(1, "Mine", { filters: [...settings.filters] });
+  serveViews([mine]);
+  await openTypeList(`view=${mine.id}`);
+  await waitFor(() => expect(titles()).toEqual(scored));
+
+  fireEvent.click(screen.getByRole("button", { name: copy.lists.filter.removeChip("Score") }));
+
+  await waitFor(() => expect(views.views[0]?.state.filters).toEqual([]));
+  const toast = toastOf(await screen.findByText(copy.lists.views.filtersChanged("Mine")));
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(api.fetch.mock.calls.map(([url]) => String(url))).toContain("/api/changes/view-change-1/undo"));
 });
 
 test("a change named in the address is shown but never written into the view, and a reload and Back from a record keep the view and the search", async () => {

@@ -32,9 +32,10 @@ export function entityColumns(type: ResolvedEntityType, fields: readonly ListFie
     minWidth: Math.max(look?.columnWidths?.[field.key] ?? minWidth, field.key === type.titleField ? titleMinWidth : 0),
     primary: field.key === type.titleField,
     fact: facts.includes(field.key),
+    ...(look?.stackedOff?.includes(field.key) && { stacked: false }),
     sortable: sortable.has(field.key),
     numeric,
-    none: blankWhenEmpty(field) ? "" : look?.noValue?.[field.key],
+    none: blankWhenEmpty(field) && !look?.dashed?.includes(field.key) ? "" : look?.noValue?.[field.key],
     cell: (record, plain) =>
       field.key === type.titleField ? (
         <MarkedName name={recordIdentity(type, record).title} archived={isArchived(record)} compact />

@@ -9,6 +9,8 @@ export interface Selection {
   has: (id: string) => boolean;
   toggle: (id: string) => void;
   all: boolean | "some";
+  active: boolean;
+  start: () => void;
   setAll: (on: boolean) => void;
   clear: () => void;
 }
@@ -28,10 +30,12 @@ const noRows: readonly string[] = [];
 
 export function useRowSelection<Row>(shown: readonly string[] | undefined, view: string | null, name: (row: Row) => string): RowSelection<Row> {
   const [picked, setPicked] = useState(none);
+  const [started, setStarted] = useState(false);
   const [pickedIn, setPickedIn] = useState(view);
   if (pickedIn !== view) {
     setPickedIn(view);
     setPicked(none);
+    setStarted(false);
   }
   const order = shown ?? noRows;
   const ids = useMemo(() => order.filter((id) => picked.has(id)), [order, picked]);
@@ -47,17 +51,22 @@ export function useRowSelection<Row>(shown: readonly string[] | undefined, view:
     });
   }, []);
   const setAll = useCallback((on: boolean) => setPicked(on ? new Set(order.slice(0, bulkLimit)) : none), [order]);
-  const clear = useCallback(() => setPicked(none), []);
+  const clear = useCallback(() => {
+    setPicked(none);
+    setStarted(false);
+  }, []);
+  const start = useCallback(() => setStarted(true), []);
   const has = useMemo(() => {
     const shownPicked = new Set(ids);
     return (id: string) => shownPicked.has(id);
   }, [ids]);
   const all = ids.length === 0 ? false : ids.length >= Math.min(order.length, bulkLimit) || "some";
+  const active = started || ids.length > 0;
 
   const phone = useBelow("md");
-  const latestAll = useRef(all);
+  const latestActive = useRef(active);
   useLayoutEffect(() => {
-    latestAll.current = all;
+    latestActive.current = active;
   });
   const picking = useMemo<RowPicking<Row>>(
     () => ({
@@ -66,7 +75,7 @@ export function useRowSelection<Row>(shown: readonly string[] | undefined, view:
       tap: (id) =>
         phone
           ? (event) => {
-              if (latestAll.current === false || (event.target as Element).closest("button")) return;
+              if (!latestActive.current || (event.target as Element).closest("button")) return;
               event.preventDefault();
               toggle(id);
             }
@@ -74,7 +83,7 @@ export function useRowSelection<Row>(shown: readonly string[] | undefined, view:
     }),
     [name, phone, toggle],
   );
-  return useMemo(() => ({ ids, has, toggle, all, setAll, clear, picking }), [ids, has, toggle, all, setAll, clear, picking]);
+  return useMemo(() => ({ ids, has, toggle, all, active, start, setAll, clear, picking }), [ids, has, toggle, all, active, start, setAll, clear, picking]);
 }
 
 type SelectBoxKind = "all" | "row" | "bar";

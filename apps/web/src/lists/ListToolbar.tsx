@@ -20,16 +20,23 @@ export interface ListToolbarProps extends ListControls, Pick<ToolbarShellProps, 
   board?: BoardDisplay | undefined;
   menu?: readonly MenuEntry[] | undefined;
   archived?: number;
+  onSelect?: (() => void) | undefined;
 }
 
-export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, hidden = 0, board, menu, archived = 0, searching, ...controls }: ListToolbarProps) {
+export function ListToolbar({ matched, labels, loading, searchRef, views, create, fixed = false, hidden = 0, board, menu, archived = 0, searching, onSelect, ...controls }: ListToolbarProps) {
   const phone = useBelow("md");
   const narrow = useBelow("sm");
   const button = { ...controls, touch: phone, disabled: loading };
   const menus = (
     <>
       <FilterButton {...button} />
-      <DisplayButton {...button} fixed={fixed} switchable={phone && !fixed && canBeBoard(controls.fields)} board={board} />
+      <DisplayButton
+        {...button}
+        fixed={fixed}
+        switchable={phone && !fixed && canBeBoard(controls.fields)}
+        board={board}
+        select={phone && onSelect && controls.state.viewType !== "kanban" ? { label: copy.lists.bulk.select(labels.title.many), onSelect } : undefined}
+      />
     </>
   );
   const viewType = !fixed && (loading || canBeBoard(controls.fields)) && <ViewTypeSwitch {...controls} disabled={loading} />;

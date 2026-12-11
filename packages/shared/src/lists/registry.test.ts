@@ -136,7 +136,12 @@ describe.each(entityTypes)("$slug", (entityType) => {
       for (const direction of ["asc", "desc"] as const) {
         const result = applyListState(records, { ...state, sort: { field: field.key, direction } }, fields, context, today);
         expect(result.records, field.key).toHaveLength(3);
-        expect(result.records.at(-1)?.id, `${field.key} ${direction}: empty last`).toBe(uuid(702));
+        const afloat = result.records.filter((record) => !field.sinks?.(record));
+        expect(afloat.at(-1)?.id, `${field.key} ${direction}: empty last`).toBe(uuid(702));
+        expect(
+          result.records.slice(afloat.length).every((record) => field.sinks?.(record)),
+          `${field.key} ${direction}: done last`,
+        ).toBe(true);
       }
     }
   });

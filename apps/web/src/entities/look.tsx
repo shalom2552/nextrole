@@ -8,6 +8,8 @@ interface EntityLook {
   stackedFacts?: readonly string[];
   columnWidths?: Readonly<Record<string, number>>;
   noValue?: Readonly<Record<string, string>>;
+  dashed?: readonly string[];
+  stackedOff?: readonly string[];
   cardAge?: string;
 }
 
@@ -25,7 +27,7 @@ export const entityLooks: EntityParts<EntityLook> = {
   interactions: { icon: MessageSquare, avatar: "icon", stackedFacts: ["medium"], columnWidths: { title: 280 } },
   notes: { icon: StickyNote, avatar: "icon" },
   blocks: { icon: CalendarClock, avatar: "icon" },
-  tasks: { icon: ListTodo, avatar: "icon" },
+  tasks: { icon: ListTodo, avatar: "icon", dashed: ["day"], stackedOff: ["application", "contact"] },
 };
 
 export const entityIcon = (type: EntityType): LucideIcon => entityLooks[type.slug as EntitySlug].icon;

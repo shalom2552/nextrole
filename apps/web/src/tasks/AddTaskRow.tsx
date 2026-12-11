@@ -7,14 +7,19 @@ import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { useAddLine } from "../components/use-add-line";
 import { useCreateEntity } from "../entities/api";
+import { useAddedHere } from "../lists/kept-places";
 
 const label = copy.records.tasks.add;
 
 export function AddTaskRow({ values, inCard = false, boxed = false }: { values?: EntityValues; inCard?: boolean; boxed?: boolean }) {
   const { mutateAsync } = useCreateEntity(taskType);
+  const added = useAddedHere();
   const { error, errorId, input } = useAddLine((typed) =>
     mutateAsync({ ...values, [taskType.titleField]: typed.trim() }).then(
-      () => null,
+      (written) => {
+        added?.(written.data.id);
+        return null;
+      },
       (failure: unknown) => errorMessage(failure),
     ),
   );
@@ -22,7 +27,7 @@ export function AddTaskRow({ values, inCard = false, boxed = false }: { values?:
   return (
     <div data-slot="add-task" className={cn("border-b last:border-b-0", inCard ? "px-card py-linked-row-y" : "px-edge py-stacked-y")}>
       <div className={cn("grid grid-cols-[auto_minmax(0,1fr)] items-center", inCard ? "gap-x-linked-row" : cn("gap-x-lead-title", boxed && "ps-button-hit pointer-coarse:ps-0"))}>
-        <span aria-hidden className="flex w-row-lead shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-icon">
+        <span aria-hidden className={cn("flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-icon", inCard ? "w-avatar" : "w-row-lead")}>
           <PlusIcon />
         </span>
         <div data-slot="inline-field" className="min-w-0">

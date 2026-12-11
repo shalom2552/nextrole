@@ -29,7 +29,7 @@ beforeEach(() => {
 
 afterEach(resetPage);
 
-test("Tasks opens on All, open and done Tasks earliest day first, a done one ticked with its title faint and struck; To Do is the second tab", async () => {
+test("Tasks opens on All in To Do order, open Tasks earliest day first and done ones last, a done one ticked with its title faint and struck; To Do is the second tab", async () => {
   await openAddress("/tasks");
   await screen.findByRole("heading", { level: 1, name: copy.terms.task.title.many });
   await loadedRows();
@@ -37,7 +37,7 @@ test("Tasks opens on All, open and done Tasks earliest day first, a done one tic
   const tabs = within(screen.getByRole("tablist", { name: copy.lists.views.tabs })).getAllByRole("tab");
   expect(tabs).toEqual([screen.getByRole("tab", { name: copy.lists.views.all }), screen.getByRole("tab", { name: copy.lists.views.todo })]);
   expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
-  await waitFor(() => expect(titles()).toEqual(["Book the mock interview", "Thank Dana", "Send the portfolio"]));
+  await waitFor(() => expect(titles()).toEqual(["Book the mock interview", "Send the portfolio", "Thank Dana"]));
   expect(tickOf("Thank Dana").getAttribute("aria-checked")).toBe("true");
   expect(screen.getByRole("link", { name: "Thank Dana" }).className).toMatch(/line-through.*text-faint|text-faint.*line-through/);
   expect(screen.getByRole("link", { name: "Send the portfolio" }).className).not.toContain("line-through");
@@ -65,7 +65,7 @@ const undoCalls = () => api.fetch.mock.calls.map(([url]) => String(url)).filter(
 
 const tickOf = (title: string) => screen.getByRole("checkbox", { name: title });
 
-test("in All a row's round tick marks its Task done in one write without opening it; the row stays, shown done, and Undo is on the toast", async () => {
+test("in All a row's round tick marks its Task done in one write without opening it; the row stays in its place, shown done, and Undo is on the toast", async () => {
   await openAddress("/tasks");
   await loadedRows();
   const tick = await waitFor(() => tickOf("Send the portfolio"));
@@ -79,7 +79,8 @@ test("in All a row's round tick marks its Task done in one write without opening
   expect(window.location.pathname).toBe("/tasks");
   const toast = toastOf(await screen.findByText(words.markDone("Send the portfolio")));
   await waitFor(() => expect(screen.getByRole("link", { name: "Send the portfolio" }).className).toContain("line-through"));
-  expect(titles()).toEqual(["Book the mock interview", "Thank Dana", "Send the portfolio"]);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(titles()).toEqual(["Book the mock interview", "Send the portfolio", "Thank Dana"]);
   expect(tickOf("Send the portfolio").getAttribute("aria-checked")).toBe("true");
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(undoCalls()).toHaveLength(1));
@@ -188,7 +189,7 @@ test("the bulk bar marks picked Tasks done in one write and offers Mark as Open 
   const patches = () => api.writes.filter((write) => write.method === "PATCH");
   await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: "/api/entities/tasks", body: { ids: [testId(2), testId(1)], values: { state: "done" } } }]));
   await waitFor(() => expect(screen.queryByRole("toolbar", { name: copy.lists.bulk.selected(2) })).toBeNull());
-  expect(titles()).toEqual(["Book the mock interview", "Thank Dana", "Send the portfolio"]);
+  expect(titles()).toEqual(["Book the mock interview", "Send the portfolio", "Thank Dana"]);
 
   pick("Thank Dana");
   const again = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(1) });
@@ -199,12 +200,35 @@ test("the bulk bar marks picked Tasks done in one write and offers Mark as Open 
   expect(copy.lists.bulk.markOpen).toBe(words.reopen);
 });
 
-test("a done Task's page offers Mark as Not Done, which reopens it with an Undo toast; its Due card shows the day faint, not Done", async () => {
+test("on a phone Display offers Select Tasks: the bar opens with nothing picked, each tick turns to a box, a tap picks a row, and the bar's close ends it", async () => {
+  const width = window.innerWidth;
+  onTestFinished(() => {
+    window.innerWidth = width;
+  });
+  window.innerWidth = 360;
+  await openAddress("/tasks");
+  await screen.findByRole("link", { name: "Send the portfolio" });
+  expect(screen.getAllByRole("checkbox", { name: "Send the portfolio" })).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.lists.display.title}`) }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.lists.bulk.select(copy.terms.task.title.many) }));
+  const bar = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected("0"), hidden: true });
+  const hidden = { hidden: true };
+  expect(within(bar).queryByRole("button", { name: copy.lists.bulk.markDone, ...hidden })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("checkbox", { name: "Send the portfolio", ...hidden })).toBeNull());
+  fireEvent.click(screen.getByRole("link", { name: "Send the portfolio", ...hidden }));
+  expect(screen.getByRole("checkbox", { name: copy.common.components.selectRow("Send the portfolio"), ...hidden }).getAttribute("aria-checked")).toBe("true");
+  expect(window.location.pathname).toBe("/tasks");
+  const one = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected("1"), ...hidden });
+  fireEvent.click(within(one).getByRole("button", { name: copy.lists.bulk.clearSelection, ...hidden }));
+  await waitFor(() => expect(screen.queryByRole("toolbar", hidden)).toBeNull());
+  expect(screen.getByRole("checkbox", { name: "Send the portfolio", ...hidden })).toBeDefined();
+});
+
+test("a done Task's page offers Mark as Not Done, which reopens it with an Undo toast; its Due card heads no state", async () => {
   await openAddress(`/tasks/${testId(3)}`);
   await screen.findByRole("heading", { level: 1, name: "Thank Dana" });
-  const due = screen.getByRole("region", { name: words.day }).querySelector("[data-slot=reminder-state]");
-  expect(due?.textContent).not.toBe(copy.records.notes.doneMark);
-  expect(due?.className).toContain("text-faint");
+  expect(screen.getByRole("region", { name: words.day }).querySelector("[data-slot=reminder-state]")).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: words.reopen }));
 
@@ -235,7 +259,7 @@ function typeAndEnter(text: string) {
   fireEvent.keyDown(addBox(), { key: "Enter" });
 }
 
-test("the Add Task row makes a Task from its title on Enter, one write each, clears and keeps focus for the next; the new Task shows last", async () => {
+test("the Add Task row makes a Task from its title on Enter, one write each, clears and keeps focus for the next; the new Tasks show right under it in the order typed", async () => {
   await openAddress("/tasks");
   await loadedRows();
   expect(document.activeElement).not.toBe(addBox());
@@ -247,7 +271,7 @@ test("the Add Task row makes a Task from its title on Enter, one write each, cle
 
   await waitFor(() => expect(creates().map((write) => write.body)).toEqual([{ title: "Call Acme" }, { title: "Email Dana" }]));
   expect(document.activeElement).toBe(addBox());
-  await waitFor(() => expect(titles()).toEqual(["Book the mock interview", "Thank Dana", "Send the portfolio", "Call Acme", "Email Dana"]));
+  await waitFor(() => expect(titles()).toEqual(["Call Acme", "Email Dana", "Book the mock interview", "Send the portfolio", "Thank Dana"]));
 });
 
 test("the Add Task row sends nothing for an empty line, Escape clears it, and a refused title stays with the reason at the field", async () => {
