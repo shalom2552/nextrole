@@ -21,6 +21,7 @@ export * from "./entity-types.js";
 export * from "./fields/convert.js";
 export * from "./fields/custom-fields.js";
 export * from "./fields/day-time.js";
+export * from "./fields/due.js";
 export * from "./fields/reminder.js";
 export * from "./fields/repeat.js";
 export * from "./fields/entity-values.js";

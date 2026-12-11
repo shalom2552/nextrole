@@ -1,4 +1,4 @@
-import { copy, dayOf, emptyEntityValues, type EntityRecord, formatTime, noteType, reminderOrder, repeatWords } from "@nextrole/shared";
+import { copy, dayOf, emptyEntityValues, type EntityRecord, formatTime, isDoneReminder, noteType, reminderOrder, repeatWords } from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { testRecord } from "../entities/fake-api";
 import { groupNotes, reminderState, segmentNotes, whenLine } from "./note-cards";
@@ -16,7 +16,10 @@ const values = (reminder: { at: string; timed: boolean } | null, { repeat = "nev
 });
 
 test("a Reminder's state: whether it is due, overdue or done, nothing for one ahead or none", () => {
-  const state = (reminder: { at: string; timed: boolean } | null, more?: Record<string, unknown>) => reminderState(values(reminder, more), today, now);
+  const state = (reminder: { at: string; timed: boolean } | null, more?: Record<string, unknown>) => {
+    const shown = values(reminder, more);
+    return reminderState(shown.reminder, isDoneReminder(shown), today, now);
+  };
 
   expect(state(null)).toBeNull();
   expect(state({ at: at(30), timed: false })).toBeNull();
@@ -118,6 +121,6 @@ test("Reminders due at the same time sort by title, then id, with the shared sor
   const thanks = testRecord(8, { ...values(same), title: "Send thank-you" });
   const twin = testRecord(6, { ...values(same), title: "Send thank-you" });
   expect(segmentNotes([weekly, thanks, twin], "reminders").map((record) => record.id)).toEqual([twin.id, thanks.id, weekly.id]);
-  const open = [weekly, thanks, twin].map((record) => ({ id: record.id, title: String(record.values.title), at: same.at }));
+  const open = [weekly, thanks, twin].map((record) => ({ id: record.id, title: String(record.values.title), ...same }));
   expect(open.toSorted(reminderOrder).map((one) => one.id)).toEqual([twin.id, thanks.id, weekly.id]);
 });

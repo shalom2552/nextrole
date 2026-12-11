@@ -1,3 +1,4 @@
+import { dueKey } from "../fields/due.js";
 import type { OpenReminder } from "../notifications/facts.js";
 
 export const remindersPath = "/api/reminders";
@@ -7,6 +8,6 @@ export interface RemindersCut {
   total: number;
 }
 
-type Ordered = Pick<OpenReminder, "id" | "title" | "at">;
+type Ordered = Pick<OpenReminder, "id" | "title" | "at" | "timed">;
 
-export const reminderOrder = (a: Ordered, b: Ordered) => Date.parse(a.at) - Date.parse(b.at) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+export const reminderOrder = (a: Ordered, b: Ordered) => (dueKey(a) ?? 0) - (dueKey(b) ?? 0) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id);

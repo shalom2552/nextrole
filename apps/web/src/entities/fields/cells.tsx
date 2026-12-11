@@ -8,7 +8,8 @@ import {
   fixedListOf,
   fixedValueOf,
   idsOf,
-  isDoneReminder,
+  dueGroup,
+  isDoneFor,
   type Option,
   type OptionListDefinition,
   type OptionListRef,
@@ -108,15 +109,17 @@ export function dayTimeText(value: unknown, today: string): string | null {
   return when && dayTimeWhen(when, today);
 }
 
-export function ReminderCell({ value, values, today }: FieldCellProps<"reminder">) {
-  if (values && isDoneReminder(values)) return <span className={whenTones.done}>{copy.records.notes.doneMark}</span>;
-  const shown = dayTimeText(value, shownToday(today));
+export function ReminderCell({ field, value, values, today }: FieldCellProps<"reminder">) {
+  const when = readDayTime(value);
+  if (!when) return null;
+  const day = shownToday(today);
+  const group = dueGroup(whenText(when), values !== undefined && isDoneFor(field, values), day);
+  if (group === "done") return <span className={whenTones.done}>{copy.records.notes.doneMark}</span>;
+  const shown = dayTimeWhen(when, day);
   return (
-    shown && (
-      <span title={shown} className="tabular-nums">
-        {shown}
-      </span>
-    )
+    <span title={shown} className={cn("tabular-nums", group === "overdue" && whenTones.overdue)}>
+      {shown}
+    </span>
   );
 }
 

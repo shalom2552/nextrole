@@ -3,6 +3,9 @@ import {
   copy,
   type DayTime,
   daysSince,
+  dayTimeAt,
+  dueGroup,
+  type DueGroup,
   dueWords,
   type EntityRecord,
   type EntityValues,
@@ -36,7 +39,7 @@ export const readSegment = (value: unknown): NoteSegment => (noteSegments.includ
 
 type NoteFace = { id: string; title: string; values: EntityValues };
 
-const reminderKey = ({ id, title, values }: NoteFace) => ({ id, title, at: readDayTime(values.reminder)?.at ?? "" });
+const reminderKey = ({ id, title, values }: NoteFace) => ({ id, title, ...(readDayTime(values.reminder) ?? { at: "", timed: false }) });
 
 export function splitNotes<T>(items: readonly T[], face: (item: T) => NoteFace): { notes: T[]; reminders: T[] } {
   const notes: T[] = [];
@@ -75,7 +78,7 @@ export function useShownNotes(data: ListedNotes | undefined, state: ListState, t
   return useMemo(() => listed && segmentNotes(listed, segment), [listed, segment]);
 }
 
-const reminderGroups = ["overdue", "today", "upcoming", "done"] as const;
+const reminderGroups = ["overdue", "today", "upcoming", "done"] as const satisfies readonly DueGroup[];
 
 type ReminderGroup = (typeof reminderGroups)[number];
 
@@ -84,11 +87,8 @@ export type NoteGroup = ReminderGroup | "pinned" | "others";
 export type NoteGroups = { group: NoteGroup; notes: EntityRecord[] }[];
 
 function reminderGroup(values: EntityValues, today: string): ReminderGroup {
-  if (isDoneReminder(values)) return "done";
-  const when = readDayTime(values.reminder);
-  const day = when ? whenDay(when) : "";
-  if (daysSince(day, today) > 0) return "overdue";
-  return day === today ? "today" : "upcoming";
+  const group = dueGroup(dayTimeAt(values.reminder), isDoneReminder(values), today);
+  return group === "none" ? "upcoming" : group;
 }
 
 function groupReminders(records: readonly EntityRecord[], today: string): NoteGroups {
@@ -145,10 +145,10 @@ const repeatText = (values: EntityValues) => {
   return reminder && repeatWords(reminder.repeat, reminder.days);
 };
 
-export function reminderState(values: EntityValues, today: string, now: Date): WhenLine | null {
-  const reminder = readReminder(values.reminder);
+export function reminderState(value: unknown, done: boolean, today: string, now: Date): WhenLine | null {
+  const reminder = readReminder(value);
   if (!reminder) return null;
-  if (isDoneReminder(values)) return { tone: "done", text: words.doneMark };
+  if (done) return { tone: "done", text: words.doneMark };
   if (isAhead(reminder, today, now)) return null;
   const day = whenText(reminder);
   return { tone: dueTone(day, today), text: dueWords(day, today) };

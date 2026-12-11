@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { records } from "../copy/records.js";
 import { parseFieldValue } from "../fields/values.js";
-import { libraryTypes } from "../registry.js";
+import { entityTypes, isDoneFor, libraryTypes } from "../registry.js";
 import { noteType } from "./notes.js";
 import { taskType } from "./tasks.js";
 
@@ -51,6 +51,16 @@ describe("which records are done", () => {
     expect(noteType.done?.is({ state: "done", reminder: once })).toBe(true);
     expect(noteType.done?.is({ state: "done", reminder: null })).toBe(false);
     expect(noteType.done?.is({ state: "done", reminder: { ...once, repeat: "weekly", days: [1] } })).toBe(false);
+  });
+
+  test("a date field finds its own type's rule, so a Task's Due reads the Task rule and a Note's Reminder the Note rule", () => {
+    const reminder = noteType.fields.find((field) => field.key === "reminder");
+    if (!day || !reminder) throw new Error("No dated fields.");
+    expect(isDoneFor(day, { state: "done", day: null })).toBe(true);
+    expect(isDoneFor(reminder, { state: "done", reminder: null })).toBe(false);
+    expect(isDoneFor(reminder, { state: "done", reminder: once })).toBe(true);
+    const keys = entityTypes.flatMap((type) => type.fields.filter((field) => field.kind === "reminder").map((field) => field.key));
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   test("each rule names the fields it reads", () => {
