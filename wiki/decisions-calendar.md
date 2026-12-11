@@ -13,11 +13,14 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - The Routine is the repeating Blocks; its change routes are Blocks' own, against decisions D32.
 - Rejected: Routine versions with a draft, Apply and history, because they need more tables and rewrite stored copies.
 
-## D96 A Task is its own record type with an optional day; a repeating Task moves to its next date on Done
+## D96 A Task is its own record type with an optional day and, on it, an optional time; a repeating Task moves to its next date on Done
 - Why: recurring Tasks reuse the Reminder repeat. (user)
-- Done moves a repeating Task to its next date, as it does a Reminder (decisions D88).
+- Done moves a repeating Task to its next date, as it does a Reminder (decisions D88). Repeat is #34; until then the Due field is `once`.
 - A past open Task stays on its day, shown first as Overdue; nothing rolls forward.
-- Tasks never enter the Notifications inbox: a Reminder rings, a Task does not.
+- On the Calendar an open past Task is drawn once, first in today's all-day strip with its own day, not on that day; ticked, it goes back to its day as done.
+- Tasks sit in the all-day strip, timed or not, never in the hour grid (field setting `allDay`): a Task is a to-do, not a slot of time.
+- A Task with a time rings through the Reminder path (`rings: "timed"`) and counts in the digest as a Reminder; with no time it never rings.
+- An Application's or Contact's page lists Tasks held by any Task relation field pointing at it, because the user may rename or delete the starter fields.
 - Rejected: a per-date tick table, because Done already moves a repeating Task.
 - Rejected: Tasks for a week or inside a Block, because the Calendar's all-day strip covers them.
 - Rejected: a relation field taking any type and #28's link table, because mentions and single-type starter fields cover links; decisions D12 stands.
@@ -36,7 +39,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Rejected: the design's Planner, because it brought a page, a hidden type and a Notification for what Widgets already show.
 
 ## D100 The dated read (`GET /api/dated`) answers every dated value in the range, past Interactions and done one-time Reminders included; only archived records are left out
-- Rejected: leaving out past or done items, because the Calendar also shows what happened; a done mark on dated items comes with Tasks (#33).
+- Rejected: leaving out past or done items, because the Calendar also shows what happened; done items carry a done mark instead (`DatedItem.done`).
 
 ## D101 The Week grid is always 24 hours; Day Starts and Day Ends set the fit, the opening scroll and the dimmed hours outside them
 - Why: data never disappears; a Block outside the hours stays reachable by scrolling.

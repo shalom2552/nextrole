@@ -79,7 +79,7 @@ Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Mon
 - [x] #107 Dated fields in the registry
 - [x] #29 Calendar page with Week view and Blocks
 - [x] #114 Archive tabs swipe like Settings
-- [ ] #33 Tasks
+- [x] #33 Tasks
 - [ ] #37 Today Widget
 - [ ] #109 Tasks Widget
 - [ ] #30 Calendar Day view

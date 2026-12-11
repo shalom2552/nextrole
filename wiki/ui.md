@@ -66,6 +66,7 @@ Screens compose shared pieces and never re-implement them. (user) Find one by na
 - A list screen's search row and New: `ToolbarShell`. A heading that folds: `FoldButton`. Several fixed choices at once: `SegmentedToggles`. A Palette color: `PaletteSelect`, or `PaletteSurface` opened at an `anchor`.
 - A new filter type: a `ListFilter` variant, a `filterKinds` and a `filterUis` entry. A new bulk action: a `BulkAction` in `lists/bulk/registry.ts`.
 - Calendar views: `calendar/Calendar.tsx` takes `days` and `items`; the page and later Day, Month and list Calendar views all use it (decisions-calendar D98).
+- A Task's tick: `TaskTick`, round so it never reads as the square select box, in a row's `lead` slot. A one-line add on a list: `AddTaskRow` on `useAddLine`.
 - A pointer press that may become a drag: `components/press.ts` (Dashboard drag, Calendar grid drag).
 - Dashboard Widgets: a kind file in `dashboard/kinds/` made with `defineWidgetKind`, framed by `WidgetFrame`. Its body uses the shared pieces, never its own: `Loaded` with `WidgetLoading` (loading, error), `WidgetList` and `WidgetRecordRow` (rows, with `WidgetEmpty` when none), `RowActionButton` (row icons).
 
