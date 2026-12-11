@@ -201,6 +201,20 @@ test("a tick on a repeating Task writes its next date and leaves it open, and th
   expect(rowTitles(box)).toEqual(["Check the job boards", "Tidy the desk"]);
 });
 
+test("a repeating Task from before today shows once, red with its own day, and its tick moves it to tomorrow", async () => {
+  renderToday({ tasks: [task(1, "Stretch", { ...untimed(-3), repeat: "daily" })] });
+  const box = await region();
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Stretch"]));
+
+  fireEvent.click(tickOf(box, "Stretch"));
+
+  await waitFor(() =>
+    expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([
+      { method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { day: { ...untimed(1), repeat: "daily" }, state: "open" } },
+    ]),
+  );
+});
+
 test("ticking a done row again opens it in one write", async () => {
   renderToday({ tasks: [task(1, "Tidy the desk", untimed(0))] });
   const box = await region();

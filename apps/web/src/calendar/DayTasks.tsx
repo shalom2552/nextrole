@@ -1,5 +1,5 @@
 import { copy, type DatedAnswer, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, readDate, type Reminder, reminderOf, taskDayField, taskType } from "@nextrole/shared";
-import { CheckIcon, PlusIcon } from "lucide-react";
+import { CheckIcon, PlusIcon, RepeatIcon } from "lucide-react";
 import { type MouseEvent, type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -73,7 +73,7 @@ export function dayTasksOf(answer: DatedAnswer | undefined, timeZone: string): R
 export const withoutTasks = (items: readonly DatedItem[]) => items.filter((item) => !isTask(item));
 
 function countOf(tasks: DayTasks | undefined, pending: ReadonlyMap<string, boolean>) {
-  const open = tasks?.tasks.filter((task) => !(pending.get(taskTickKey(task.id)) ?? task.done === true)) ?? [];
+  const open = tasks?.tasks.filter((task) => task.ahead === true || !(pending.get(taskTickKey(task.id)) ?? task.done === true)) ?? [];
   const rest = tasks?.rest ?? 0;
   return { open: open.length + rest, overdue: open.filter((task) => task.overdue !== undefined).length + rest, done: (tasks?.tasks.length ?? 0) - open.length };
 }
@@ -189,12 +189,16 @@ interface ShownTask {
   title: string;
   done?: true | undefined;
   rule?: Reminder | undefined;
+  ahead?: true | undefined;
 }
+
+const aheadLead = <RepeatIcon aria-hidden className="size-row-lead text-muted-foreground" />;
 
 export function TaskRow({ task, trailing }: { task: ShownTask; trailing?: ReactNode }) {
   const tickable = { id: task.id, title: task.title, done: task.done === true, due: task.rule ?? null };
   const { done } = useShownDone(tickable);
-  return <LinkedRecordRow type={taskType} id={task.id} title={task.title} avatar={false} done={done} lead={<TaskTick task={tickable} />} trailing={trailing} inCard />;
+  const ahead = task.ahead === true;
+  return <LinkedRecordRow type={taskType} id={task.id} title={task.title} avatar={false} done={!ahead && done} lead={ahead ? aheadLead : <TaskTick task={tickable} />} trailing={trailing} inCard />;
 }
 
 const taskId = (task: { id: string }) => task.id;

@@ -251,12 +251,12 @@ test("a day-only date is its own day in every zone, timed days are the asked zon
   expect((await lines({ ...week, timeZone: "America/Los_Angeles" })).map((line) => line.slice(0, 16))).toEqual(["2026-12-08 --:--", "2026-12-13 20:00"]);
 
   await withoutJournal(testApp.database.db, (tx) => tx.delete(interactions));
-  await create("notes", { title: "Standup", reminder: when("2026-10-26T13:15:00.000Z", true, { repeat: "daily" }) });
-  const items = (await dated({ from: "2026-10-31", to: "2026-11-02", timeZone: "America/New_York" })).items.filter((item) => item.type === "notes");
+  await create("notes", { title: "Standup", reminder: when("2027-11-01T13:15:00.000Z", true, { repeat: "daily" }) });
+  const items = (await dated({ from: "2027-11-06", to: "2027-11-08", timeZone: "America/New_York" })).items.filter((item) => item.type === "notes");
   expect(items.map((item) => [item.day, item.at])).toEqual([
-    ["2026-10-31", "2026-10-31T13:15:00.000Z"],
-    ["2026-11-01", "2026-11-01T14:15:00.000Z"],
-    ["2026-11-02", "2026-11-02T14:15:00.000Z"],
+    ["2027-11-06", "2027-11-06T13:15:00.000Z"],
+    ["2027-11-07", "2027-11-07T14:15:00.000Z"],
+    ["2027-11-08", "2027-11-08T14:15:00.000Z"],
   ]);
 });
 
@@ -323,12 +323,12 @@ test("over 7 days a day answers its first 3 items and counts the rest; a week an
 });
 
 test("a 42-day range is cut on every day and takes the same statements as a week", async () => {
-  const month: DatedRange = { from: "2026-12-01", to: "2027-01-11", timeZone: "UTC" };
+  const month: DatedRange = { from: "2026-12-07", to: "2027-01-17", timeZone: "UTC" };
   const read = (range: DatedRange) => () => inject("GET", datedQuery(range));
-  await create("notes", { title: "Standup 0", reminder: when("2026-11-02T09:15:00.000Z", true, { repeat: "daily" }) });
+  await create("notes", { title: "Standup 0", reminder: when(at(7, "09:15"), true, { repeat: "daily" }) });
   const few = await countStatements(read(month));
 
-  for (let n = 1; n < 5; n++) await create("notes", { title: `Standup ${n}`, reminder: when("2026-11-02T09:15:00.000Z", true, { repeat: "daily" }) });
+  for (let n = 1; n < 5; n++) await create("notes", { title: `Standup ${n}`, reminder: when(at(7, "09:15"), true, { repeat: "daily" }) });
   const answer = await dated(month);
 
   expect(answer.items).toHaveLength(42 * 3);
@@ -345,7 +345,11 @@ const task = (title: string, day: object | null, state = "open") => create("task
 const strip = async (range: DatedRange) =>
   (await dated(range)).items
     .filter((item) => item.type === "tasks")
-    .map((item) => [item.day, item.at?.slice(11, 16) ?? "--:--", item.title, item.overdue ?? "", item.done ? "done" : "", item.allDay ? "strip" : ""].filter((part) => part !== "").join(" "));
+    .map((item) =>
+      [item.day, item.at?.slice(11, 16) ?? "--:--", item.title, item.overdue ?? "", item.done ? "done" : "", item.allDay ? "strip" : "", item.ahead ? "ahead" : ""]
+        .filter((part) => part !== "")
+        .join(" "),
+    );
 
 test("a Task is drawn all day with its time; an open one before today is drawn once, on today, naming its own day; a ticked one stays on its day as done", async () => {
   await task("Call back", when(at(5, "15:00"), true));
@@ -409,10 +413,23 @@ test("overdue Tasks on one day are cut to the ones made first, as the Calendar o
   expect(new Set(answer.items.filter((item) => item.overdue).map((item) => item.title))).toEqual(new Set(Array.from({ length: overdueMax }, (_, n) => `Same ${overdueMax + 1 - n}`)));
 });
 
+test("a repeating Task from before today is drawn once, on today, with its rule; its later dates are drawn ahead, and its missed dates not at all", async () => {
+  const stretch = when("2026-12-02T00:00:00.000Z", false, { repeat: "daily" });
+  await task("Stretch", stretch);
+  await task("Review", when(at(6, "17:00"), true, { repeat: "weekly", days: [0] }));
+
+  expect(await strip(thisWeek)).toEqual(["2026-12-06 --:-- Stretch 2026-12-02 strip", "2026-12-06 17:00 Review strip"]);
+  expect((await dated(thisWeek)).items.find((item) => item.title === "Stretch")?.rule).toMatchObject(stretch);
+  expect(await strip(week)).toEqual([...[7, 8, 9, 10, 11, 12, 13].map((day) => `2026-12-${String(day).padStart(2, "0")} --:-- Stretch strip ahead`), "2026-12-13 17:00 Review strip ahead"]);
+  expect((await dated(week)).items.some((item) => item.rule !== undefined)).toBe(false);
+  expect(await strip({ from: "2026-11-23", to: "2026-11-29", timeZone: "UTC" })).toEqual([]);
+});
+
 test("a week holding today takes as many statements as before Tasks were drawn on it, however many Tasks are overdue", async () => {
   const read = () => inject("GET", datedQuery(thisWeek));
   const add = async (n: number) => {
     await task(`Old ${n}`, when("2026-11-02T00:00:00.000Z", false));
+    await task(`Daily ${n}`, when("2026-11-02T00:00:00.000Z", false, { repeat: "daily" }));
     await task(`Now ${n}`, when(at(4, "09:00"), true));
     await create("notes", { title: `Note ${n}`, reminder: when(at(3, "00:00"), false) });
     await create("blocks", { name: `Block ${n}`, ...blockValues({ start: at(2, "09:00"), end: at(2, "10:00") }) });

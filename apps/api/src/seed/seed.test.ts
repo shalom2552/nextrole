@@ -274,7 +274,9 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(week.items.some(({ day }) => week.items.filter((item) => item.day === day).length > monthPerDay)).toBe(true);
   const month = (await testApp.app.inject({ url: datedQuery({ from: day(-20), to: day(21), timeZone: zone }) })).json<DatedAnswer>();
   expect(Object.keys(month.more).length).toBeGreaterThan(0);
-  expect(new Set(week.items.filter((item) => item.type === "notes").map((item) => item.day)).size).toBe(7);
+  const noteDays = new Set(week.items.filter((item) => item.type === "notes").map((item) => item.day));
+  expect([0, 1, 2, 3].every((days) => noteDays.has(day(days)))).toBe(true);
+  expect(week.items.some((item) => item.type === "notes" && item.day < today)).toBe(true);
   const strip = week.items.filter((item) => item.at === null || item.allDay);
   const stripOn = (on: string) => strip.filter((item) => item.day === on);
   const tasksOn = (on: string) => stripOn(on).filter((item) => item.type === "tasks");

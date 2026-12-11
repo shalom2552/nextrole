@@ -448,6 +448,78 @@ describe("a Task's day and the done mark", () => {
   });
 });
 
+describe("a repeating Task or Reminder", () => {
+  const tasks = datedFieldsOf(plain(taskType));
+  const notes = datedFieldsOf(plain(noteType));
+  const friday = "2026-12-11";
+  const daily = (at: string, more: object = {}) => ({ id: "t", values: { title: "t", day: dayOnly(at, { repeat: "daily", days: [], anchor: null, ...more }), state: "open" } });
+  const days = (items: readonly UnnamedDatedItem[]) => items.map((item) => [item.day, item.ahead === true, item.rule !== undefined, item.overdue ?? null]);
+  const nextWeek = { ...week, from: "2026-12-14", to: "2026-12-20" };
+  const pastWeek = { ...week, from: "2026-11-30", to: "2026-12-06" };
+
+  test("stored three days ago in this week, it draws once on today, naming its own day and its rule, then its later dates read ahead, and no missed date", () => {
+    const task = daily("2026-12-08T00:00:00.000Z");
+    expect(days(datedItemsOf(tasks, task, week, friday))).toEqual([
+      ["2026-12-12", true, false, null],
+      ["2026-12-13", true, false, null],
+    ]);
+    expect(days(overdueItemsOf(tasks, task, week, friday))).toEqual([[friday, false, true, "2026-12-08"]]);
+    expect(overdueItemsOf(tasks, task, week, friday)[0]?.rule).toEqual(task.values.day);
+  });
+
+  test("in a past week after its stored date it draws nothing; in the past week holding it, only that date, red", () => {
+    expect(datedItemsOf(tasks, daily("2026-12-08T00:00:00.000Z"), pastWeek, friday)).toEqual([]);
+    expect(overdueItemsOf(tasks, daily("2026-12-08T00:00:00.000Z"), pastWeek, friday)).toEqual([]);
+    expect(days(datedItemsOf(tasks, daily("2026-12-02T00:00:00.000Z"), pastWeek, friday))).toEqual([["2026-12-02", false, true, "2026-12-02"]]);
+  });
+
+  test("stored on or after today, that date is its own and the later ones read ahead, into the next week", () => {
+    const weekly = { id: "w", values: { title: "w", day: timed("2026-12-11T17:00:00.000Z", { repeat: "weekly", days: [5], anchor: null }), state: "open" } };
+    expect(days(datedItemsOf(tasks, weekly, week, friday))).toEqual([[friday, false, true, null]]);
+    expect(days(datedItemsOf(tasks, weekly, nextWeek, friday))).toEqual([["2026-12-18", true, false, null]]);
+    expect(datedItemsOf(tasks, weekly, nextWeek, friday)[0]).toMatchObject({ at: "2026-12-18T17:00:00.000Z", allDay: true });
+    expect(days(datedItemsOf(tasks, daily("2026-12-12T00:00:00.000Z", { every: 3 }), week, friday))).toEqual([["2026-12-12", false, true, null]]);
+    expect(days(datedItemsOf(tasks, daily("2026-12-12T00:00:00.000Z", { every: 3 }), nextWeek, friday))).toEqual([
+      ["2026-12-15", true, false, null],
+      ["2026-12-18", true, false, null],
+    ]);
+  });
+
+  test("its dates stop after its end day", () => {
+    expect(days(datedItemsOf(tasks, daily("2026-12-11T00:00:00.000Z", { until: "2026-12-12" }), week, friday))).toEqual([
+      [friday, false, true, null],
+      ["2026-12-12", true, false, null],
+    ]);
+  });
+
+  test("a repeating Reminder follows the same rule by its done rule: its stored date where it is, no missed dates, later ones ahead", () => {
+    const reminder = { id: "n", values: { reminder: timed("2026-12-08T09:00:00.000Z", { repeat: "daily", days: [], anchor: null }), state: "open" } };
+    expect(days(datedItemsOf(notes, reminder, week, friday))).toEqual([
+      ["2026-12-08", false, true, null],
+      ["2026-12-12", true, false, null],
+      ["2026-12-13", true, false, null],
+    ]);
+    expect(overdueItemsOf(notes, reminder, week, friday)).toEqual([]);
+  });
+
+  test("a repeating Block, which has no done rule, draws every date as before", () => {
+    const blocks = datedFieldsOf(plain(blockType));
+    const series = {
+      id: "b",
+      values: {
+        name: "Outreach",
+        ...blockValues({ start: "2026-12-01T09:00:00.000Z", end: "2026-12-01T10:00:00.000Z" }, { at: "", timed: true, repeat: "daily", days: [], anchor: null }),
+        series: null,
+        seriesDay: null,
+        skipped: false,
+      },
+    };
+    const items = datedItemsOf(blocks, series, week, friday);
+    expect(items.map((item) => item.day)).toEqual(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]);
+    expect(items.some((item) => item.ahead || item.rule)).toBe(false);
+  });
+});
+
 describe("datedBounds", () => {
   test("spans the range's local days, from the first one's midnight to the midnight after the last", () => {
     expect(datedBounds(week)).toEqual({ start: "2026-12-07T00:00:00.000Z", end: "2026-12-14T00:00:00.000Z" });

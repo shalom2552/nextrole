@@ -110,7 +110,7 @@ function overdueOf({ table, type }: EntityRegistration, field: ResolvedField, { 
   const dayStart = datedBounds({ from: today, to: today, timeZone }).start;
   const before = or(and(eq(timed, true), lt(at, new Date(dayStart))), and(eq(timed, false), lt(at, new Date(Date.parse(`${today}T00:00:00.000Z`) - halfDay))));
   const localDay = sql`CASE WHEN ${timed} THEN (${at} AT TIME ZONE ${timeZone})::date ELSE ((${at} + interval '12 hours') AT TIME ZONE 'UTC')::date END`;
-  return { where: and(live(table), open, eq(column(keys.repeat), "never" satisfies Repeat), before), order: [localDay, timed, at, table.createdAt, table.id] };
+  return { where: and(live(table), open, before), order: [localDay, timed, at, table.createdAt, table.id] };
 }
 
 export async function datedOf(db: Db, registration: EntityRegistration, type: ResolvedEntityType, span: Span, overdue = overdueMax): Promise<Found> {

@@ -585,6 +585,47 @@ test("in a day's Tasks a tick leaves every row where it was, so a quick second t
   expect(tick("Tidy").getAttribute("aria-checked")).toBe("false");
 });
 
+test("a repeating Task from before today counts once, on today, and on each later day ahead, where its row has no tick and opens the Task; its missed days show nothing", async () => {
+  setup({ tasks: [taskRecord(410, "Stretch", { ...taskDay("2026-12-07"), repeat: "daily" })] });
+  await openCalendar();
+
+  expect(await within(today()).findByRole("button", { name: copy.calendar.openTasks(1, 1) })).toBeDefined();
+  expect(
+    within(allDayGroup("Tuesday, December 8"))
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label")),
+  ).toEqual([expect.stringMatching(followUpName)]);
+  for (const day of ["Thursday, December 10", "Sunday, December 13"]) expect(within(allDayGroup(day)).getByRole("button", { name: copy.calendar.openTasks(1, 0) })).toBeDefined();
+
+  fireEvent.click(within(allDayGroup("Thursday, December 10")).getByRole("button", { name: copy.calendar.openTasks(1, 0) }));
+  const ahead = await dayTasks("Thursday, December 10");
+  expect(rowTitles(ahead)).toEqual(["Stretch"]);
+  expect(within(ahead).queryByRole("checkbox")).toBeNull();
+  fireEvent.click(within(ahead).getByRole("link", { name: /^Stretch/ }));
+  await waitFor(() => expect(address()).toBe(`/tasks/${testId(410)}`));
+});
+
+test("a tick on a repeating Task carried to today moves it to its next day, and its row stays ticked where it was until the Calendar is left", async () => {
+  setup({ tasks: [taskRecord(410, "Stretch", { ...taskDay("2026-12-07"), repeat: "daily" }), taskRecord(411, "Tidy", taskDay("2026-12-09"))] });
+  await openCalendar();
+  fireEvent.click(await within(today()).findByRole("button", { name: copy.calendar.openTasks(2, 1) }));
+  const surface = await dayTasks(todayName);
+  expect(rowTitles(surface)).toEqual(["Stretch", "Tidy"]);
+  const reads = datedReads().length;
+
+  fireEvent.click(tick("Stretch"));
+
+  await waitFor(() =>
+    expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([
+      { method: "PATCH", url: `/api/entities/tasks/${testId(410)}`, body: { day: { ...taskDay("2026-12-10"), repeat: "daily" }, state: "open" } },
+    ]),
+  );
+  await waitFor(() => expect(datedReads().length).toBeGreaterThan(reads));
+  await waitFor(() => expect(tick("Stretch").getAttribute("aria-checked")).toBe("true"));
+  expect(rowTitles(surface)).toEqual(["Stretch", "Tidy"]);
+  expect(within(allDayGroup("Thursday, December 10")).getByRole("button", { name: copy.calendar.openTasks(1, 0) })).toBeDefined();
+});
+
 test("a day's header opens its Tasks, where Add Task makes a Task on that day; Tasks hidden in Show take the chip and the header off", async () => {
   await openCalendar();
   await screen.findByRole("button", { name: blockName("Outreach") });

@@ -5,7 +5,7 @@ import { dayOnlyAt, dueAt } from "../fields/day-time.js";
 import { dueGroup, toDoOrder } from "../fields/due.js";
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
 import { dayNumber, daysAfter, weekDays } from "../days.js";
-import { datesBetween } from "../fields/repeat.js";
+import { datesBetween, reminderDay } from "../fields/repeat.js";
 import { isCalendarDay } from "../fields/values.js";
 import type { EntitySlug } from "../registry.js";
 import { zonedDay, zonedInstant } from "../zone.js";
@@ -40,6 +40,7 @@ export interface DatedItem {
   occurrence?: string;
   series?: string;
   rule?: Reminder;
+  ahead?: true;
 }
 
 export type UnnamedDatedItem = Omit<DatedItem, "title">;
@@ -171,6 +172,8 @@ const colorOf = ({ color }: DatedFields, record: DatedRecord) => {
 
 const isDoneField = (dated: DatedFields, field: ResolvedField) => field.kind === "reminder" && dated.done !== undefined;
 
+const repeatsDue = (dated: DatedFields, field: ResolvedField, when: Reminder) => isDoneField(dated, field) && when.repeat !== "never";
+
 const isDone = (dated: DatedFields, field: ResolvedField, record: DatedRecord) => isDoneField(dated, field) && (dated.done?.is(record.values) ?? false);
 
 const marks = (allDay: boolean, done: boolean) => ({ ...(allDay && { allDay: true as const }), ...(done && { done: true as const }) });
@@ -194,17 +197,22 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
     const allDay = isAllDay(field);
     const done = isDone(dated, field, record);
     const repeating = dated.series !== undefined && when.repeat !== "never";
-    const ruled = isDoneField(dated, field) && when.repeat !== "never" && { rule: when };
+    const moves = repeatsDue(dated, field, when);
+    const stored = moves ? reminderDay(when, range.timeZone) : "";
+    const after = today !== undefined && today > stored ? today : stored;
     return datesIn(when, range, length !== null).flatMap((at) => {
       const day = zonedDay(new Date(at), range.timeZone);
       const end = length === null ? null : new Date(Date.parse(at) + length).toISOString();
       const before = day < range.from;
       if (day > range.to || (before && (end === null || Date.parse(end) <= Date.parse(datedBounds(range).start)))) return [];
+      const ahead = moves && day > after;
+      if (moves && day !== stored && !ahead) return [];
       const late = allDay && isOverdue(day, done, today);
       if (late && holdsToday(range, today)) return [];
       const named = part ? { occurrence: part.day, series: part.series } : repeating && { occurrence: day };
+      const own = ahead ? { ahead: true as const } : moves && { rule: when };
       return [
-        { type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done), ...(late && { overdue: day }), ...named, ...ruled },
+        { type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done), ...(late && { overdue: day }), ...named, ...own },
       ];
     });
   });
@@ -214,11 +222,12 @@ export function overdueItemsOf(dated: DatedFields, record: DatedRecord, range: D
   if (!holdsToday(range, today)) return [];
   return dated.dates.filter(isAllDay).flatMap((field) => {
     const when = whenOf(field, record.values[field.key]);
-    if (when === null || when.repeat !== "never") return [];
+    if (when === null) return [];
     const at = dueAt(when, range.timeZone);
     const day = zonedDay(new Date(at), range.timeZone);
     if (!isOverdue(day, isDone(dated, field, record), today)) return [];
-    return [{ type: dated.type, id: record.id, field: field.key, day: today, at: when.timed ? at : null, end: null, color: colorOf(dated, record), allDay: true as const, overdue: day }];
+    const ruled = repeatsDue(dated, field, when) && { rule: when };
+    return [{ type: dated.type, id: record.id, field: field.key, day: today, at: when.timed ? at : null, end: null, color: colorOf(dated, record), allDay: true as const, overdue: day, ...ruled }];
   });
 }
 

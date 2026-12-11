@@ -8,7 +8,7 @@ let testApp: TestApp;
 
 const asked: TodayAsked = { show: 20, today: "2026-12-11", timeZone: "UTC" };
 const at = (day: number, time = "12:00") => `2026-12-${String(day).padStart(2, "0")}T${time}:00.000Z`;
-const when = (on: string, timed: boolean) => ({ at: on, timed });
+const when = (on: string, timed: boolean, more: object = {}) => ({ at: on, timed, ...more });
 
 beforeAll(async () => {
   testApp = await createTestApp();
@@ -65,6 +65,14 @@ test("answers overdue open Tasks first, then today's Tasks with no time, then Bl
 
   expect(await lines()).toEqual(["Renew 2026-11-20", "15:00 Missed call 2026-12-10", "23:00 Late shift 01:00", "Tidy", "08:30 Call Nora", "09:00 Deep work 11:00"]);
   expect((await today()).total).toBe(6);
+});
+
+test("answers a repeating Task from before today once, as overdue with its rule, and one stored on today once", async () => {
+  await task("Stretch", when("2026-12-08T00:00:00.000Z", false, { repeat: "daily" }));
+  await task("Review", when(at(11, "17:00"), true, { repeat: "weekly", days: [5] }));
+
+  expect(await lines()).toEqual(["Stretch 2026-12-08", "17:00 Review"]);
+  expect((await today()).items.every((item) => item.rule !== undefined && item.ahead === undefined)).toBe(true);
 });
 
 test("answers today's occurrence of a series once, or the day changed in its place", async () => {

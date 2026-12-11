@@ -45,13 +45,15 @@ export interface DatedWeek extends DatedAnswer {
 
 const datedRowKey = (item: DatedItem) => `${item.type}:${item.id}:${item.field}:${item.day}`;
 
+const heldWhenTicked = (item: DatedItem) => carriedOver(item) || item.rule !== undefined;
+
 function datedOptions(queryClient: QueryClient, range: DatedRange) {
   const queryKey = datedKey(range);
   return queryOptions({
     queryKey,
     queryFn: async (): Promise<DatedWeek> => {
       const answer = await apiRequest<DatedAnswer>(datedQuery(range));
-      const { items } = keptTicks(queryClient, answer.items, queryClient.getQueryData<DatedWeek>(queryKey)?.items, datedRowKey, carriedOver);
+      const { items } = keptTicks(queryClient, answer.items, queryClient.getQueryData<DatedWeek>(queryKey)?.items, datedRowKey, heldWhenTicked);
       return { ...answer, items, range };
     },
     staleTime: weekFresh,
@@ -149,7 +151,7 @@ export function useDatedTicksForgotten() {
   useEffect(
     () => () => {
       queryClient.setQueriesData<DatedWeek>({ queryKey: datedRoot }, (week) =>
-        week?.items.some((item) => item.done && carriedOver(item)) ? { ...week, items: week.items.filter((item) => !(item.done && carriedOver(item))) } : undefined,
+        week?.items.some((item) => item.done && heldWhenTicked(item)) ? { ...week, items: week.items.filter((item) => !(item.done && heldWhenTicked(item))) } : undefined,
       );
     },
     [queryClient],
