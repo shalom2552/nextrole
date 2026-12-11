@@ -33,7 +33,7 @@ Builds the app and prints its address.
 ./start dev
 ```
 
-Starts the app too, plus hot reload at http://127.0.0.1:5173.
+Hot reload at http://127.0.0.1:5173 on the development data. It leaves your own app as it is.
 
 ### Stop
 
