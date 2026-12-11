@@ -1,5 +1,5 @@
 import {
-  allViewKey,
+  homeViewOf,
   asSaved,
   type BuiltInView,
   builtInViews,
@@ -144,14 +144,10 @@ export interface ListUrl {
 
 export function useListUrl(type: EntityType, views: readonly SavedView[] | undefined, viewKey?: string): ListUrl {
   const search: Search = useSearch({ strict: false });
-  const place = useMemo(
-    (): Place => ({
-      all: defaultListState(type),
-      home: builtInViews.find((view) => view.entityType === type.slug && view.key === allViewKey) ?? null,
-      builtIn: findBuiltIn(type, viewKey),
-    }),
-    [type, viewKey],
-  );
+  const place = useMemo((): Place => {
+    const home = homeViewOf(type.slug) ?? null;
+    return { all: home?.state ?? defaultListState(type), home, builtIn: findBuiltIn(type, viewKey) };
+  }, [type, viewKey]);
   const read = useMemo(() => readSearch(search, views, place), [search, views, place]);
   return useMemo(() => ({ search, place, read }), [search, place, read]);
 }

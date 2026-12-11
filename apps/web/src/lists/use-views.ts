@@ -1,4 +1,4 @@
-import { type EntityType, type SavedView, copy, viewState } from "@nextrole/shared";
+import { type EntityType, type SavedView, copy, homeTabName, viewState } from "@nextrole/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { LoadingQuery } from "../api/query-client";
 import { useCreateView, useDeleteView, useUpdateView } from "../views/api";
@@ -6,6 +6,7 @@ import type { ListStateHandle } from "./use-list-state";
 
 export interface ViewsHandle {
   views: LoadingQuery<readonly SavedView[]>;
+  homeName: string;
   current: string | null;
   fixed: boolean;
   dirty: boolean;
@@ -34,6 +35,7 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
   const { current, fixed, dirty, intoAll, saving, show, reset, settleAfter, forget } = list;
   const view = list.viewQuery.data;
   const loaded = views.data;
+  const homeName = homeTabName(type.slug);
 
   const save = useCallback(async () => {
     if (!view) throw new Error("No view to save into.");
@@ -76,7 +78,7 @@ export function useViews(type: EntityType, views: LoadingQuery<readonly SavedVie
   );
 
   return useMemo(
-    () => ({ views, current, fixed, dirty, intoAll, switchTo: show, save, saveAsNew, reset, rename, remove }),
-    [views, current, fixed, dirty, intoAll, show, save, saveAsNew, reset, rename, remove],
+    () => ({ views, homeName, current, fixed, dirty, intoAll, switchTo: show, save, saveAsNew, reset, rename, remove }),
+    [views, homeName, current, fixed, dirty, intoAll, show, save, saveAsNew, reset, rename, remove],
   );
 }

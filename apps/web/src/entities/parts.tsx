@@ -126,6 +126,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.blocks.icon,
     ownPages: { list: () => <BlocksRedirect />, record: () => <BlockRedirect /> },
   },
+  tasks: { icon: entityLooks.tasks.icon },
 };
 
 export function entityNavItems<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): NavItem[] {

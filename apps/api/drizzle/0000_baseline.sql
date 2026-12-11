@@ -122,7 +122,7 @@ CREATE TABLE "custom_field_definitions" (
 	"kind" text NOT NULL,
 	"settings" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"user_list_id" uuid,
-	CONSTRAINT "custom_field_definitions_entity_type_known" CHECK ("custom_field_definitions"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks')),
+	CONSTRAINT "custom_field_definitions_entity_type_known" CHECK ("custom_field_definitions"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks', 'tasks')),
 	CONSTRAINT "custom_field_definitions_kind_known" CHECK ("custom_field_definitions"."kind" IN ('text', 'longText', 'number', 'date', 'checkbox', 'url', 'email', 'phone', 'list', 'relation', 'salary'))
 );
 --> statement-breakpoint
@@ -148,7 +148,7 @@ CREATE TABLE "installed_starter_fields" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"entity_type" text NOT NULL,
 	"key" text NOT NULL,
-	CONSTRAINT "installed_starter_fields_entity_type_known" CHECK ("installed_starter_fields"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks'))
+	CONSTRAINT "installed_starter_fields_entity_type_known" CHECK ("installed_starter_fields"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks', 'tasks'))
 );
 --> statement-breakpoint
 CREATE TABLE "interactions" (
@@ -217,8 +217,8 @@ CREATE TABLE "mentions" (
 	"from_id" uuid NOT NULL,
 	"to_type" text NOT NULL,
 	"to_id" uuid NOT NULL,
-	CONSTRAINT "mentions_from_type_known" CHECK ("mentions"."from_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks')),
-	CONSTRAINT "mentions_to_type_known" CHECK ("mentions"."to_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks'))
+	CONSTRAINT "mentions_from_type_known" CHECK ("mentions"."from_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks', 'tasks')),
+	CONSTRAINT "mentions_to_type_known" CHECK ("mentions"."to_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks', 'tasks'))
 );
 --> statement-breakpoint
 CREATE TABLE "notes" (
@@ -343,7 +343,7 @@ CREATE TABLE "saved_views" (
 	"key" text,
 	"name" text NOT NULL,
 	"state" jsonb NOT NULL,
-	CONSTRAINT "saved_views_entity_type_known" CHECK ("saved_views"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks'))
+	CONSTRAINT "saved_views_entity_type_known" CHECK ("saved_views"."entity_type" IN ('organizations', 'contacts', 'applications', 'interactions', 'notes', 'blocks', 'tasks'))
 );
 --> statement-breakpoint
 CREATE TABLE "settings" (
@@ -364,7 +364,6 @@ CREATE TABLE "settings" (
 	"notify_digest" boolean DEFAULT true NOT NULL,
 	"notify_follow_up_due" boolean DEFAULT true NOT NULL,
 	"notify_reminder_due" boolean DEFAULT true NOT NULL,
-	"notify_reply" boolean DEFAULT true NOT NULL,
 	"notify_quiet" boolean DEFAULT true NOT NULL,
 	"notify_planned" boolean DEFAULT true NOT NULL,
 	"digest_time" text DEFAULT '08:30' NOT NULL,
@@ -372,7 +371,8 @@ CREATE TABLE "settings" (
 	"week_start" text DEFAULT 'monday' NOT NULL,
 	"calendar_from" text DEFAULT '08:00' NOT NULL,
 	"calendar_to" text DEFAULT '22:00' NOT NULL,
-	"calendar_snap" text DEFAULT '15' NOT NULL
+	"calendar_snap" text DEFAULT '15' NOT NULL,
+	"notify_reply" boolean DEFAULT true NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "stages" (
@@ -384,6 +384,28 @@ CREATE TABLE "stages" (
 	"category" text DEFAULT 'active' NOT NULL,
 	"color_id" uuid NOT NULL,
 	CONSTRAINT "stages_category_known" CHECK ("stages"."category" IN ('open', 'active', 'won', 'lost'))
+);
+--> statement-breakpoint
+CREATE TABLE "tasks" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"archived_at" timestamp with time zone,
+	"custom" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"title" text NOT NULL,
+	"day_at" timestamp with time zone,
+	"day_timed" boolean,
+	"day_repeat" text,
+	"day_days" smallint[] DEFAULT '{}' NOT NULL,
+	"day_anchor" smallint,
+	"state" text NOT NULL,
+	"notes" jsonb,
+	"notes_text" text,
+	CONSTRAINT "tasks_day_date" CHECK (CASE WHEN "tasks"."day_at" IS NULL THEN "tasks"."day_timed" IS NULL AND "tasks"."day_repeat" IS NULL AND "tasks"."day_anchor" IS NULL AND cardinality("tasks"."day_days") = 0 ELSE "tasks"."day_timed" IS NOT NULL AND "tasks"."day_repeat" IS NOT NULL END),
+	CONSTRAINT "tasks_day_repeat_known" CHECK ("tasks"."day_repeat" IN ('never', 'daily', 'weekly', 'monthly')),
+	CONSTRAINT "tasks_day_days_known" CHECK ("tasks"."day_days" <@ '{0,1,2,3,4,5,6}'::smallint[] AND ("tasks"."day_repeat" = 'weekly' OR cardinality("tasks"."day_days") = 0)),
+	CONSTRAINT "tasks_day_anchor_known" CHECK ("tasks"."day_anchor" IS NULL OR ("tasks"."day_repeat" = 'monthly' AND "tasks"."day_anchor" BETWEEN 1 AND 31)),
+	CONSTRAINT "tasks_state_known" CHECK ("tasks"."state" IN ('open', 'done'))
 );
 --> statement-breakpoint
 CREATE TABLE "user_list_options" (

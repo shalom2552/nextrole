@@ -209,7 +209,7 @@ test("typing keeps the rows whose label has the term, a start first, then a word
   fireEvent.change(within(dialog).getByRole("combobox", { name: words.title }), { target: { value: "o" } });
 
   await waitFor(() => expect(groupRows(dialog, words.groups.actions).map((row) => labelOf(row))).toEqual([...themeRows, copy.common.undo, copy.common.redo, copy.dashboard.edit.editDashboard]));
-  await waitFor(() => expect(labelOf(groupRows(dialog, words.groups.new).at(-1) as HTMLElement)).toBe(copy.common.newNamed(copy.terms.note.title.one, "o")));
+  await waitFor(() => expect(labelOf(groupRows(dialog, words.groups.new).at(-1) as HTMLElement)).toBe(copy.common.newNamed(copy.terms.task.title.one, "o")));
   const newLabels = groupRows(dialog, words.groups.new).map((row) => labelOf(row));
   expect(newLabels[0]).toBe(copy.records.page.new(copy.terms.organization));
   expect(newLabels).not.toContain(copy.records.page.new(copy.terms.reminder));
@@ -379,7 +379,7 @@ test("an Interaction is never found", async () => {
 
   await waitFor(() => expect(groupRows(dialog, records)).toHaveLength(4));
   const asked = sent.filter((url) => url.startsWith("/api/search?")).map((url) => new URLSearchParams(url.slice("/api/search?".length)).get("types"));
-  expect(asked).toEqual(["organizations,contacts,applications,notes,blocks"]);
+  expect(asked).toEqual(["organizations,contacts,applications,notes,tasks,blocks"]);
 });
 
 test("a Block is found by name, reads its day and time, and picking it opens the Calendar on its day with the Block chosen", async () => {
@@ -419,9 +419,11 @@ test("New Application shows without the typed text", async () => {
       copy.records.page.new(copy.terms.organization),
       copy.records.page.new(copy.terms.contact),
       copy.records.page.new(copy.terms.interaction),
+      copy.records.page.new(copy.terms.task),
       copy.common.newNamed(copy.terms.organization.title.one, "a"),
       copy.common.newNamed(copy.terms.contact.title.one, "a"),
       copy.common.newNamed(copy.terms.note.title.one, "a"),
+      copy.common.newNamed(copy.terms.task.title.one, "a"),
     ]),
   );
   expect(within(dialog).getAllByRole("group").at(-1)).toBe(within(dialog).getByRole("group", { name: words.groups.new }));
@@ -454,6 +456,7 @@ test("typed text finds the plain New rows by name, above the rows with the typed
     copy.common.newNamed(copy.terms.organization.title.one, "new contact"),
     copy.common.newNamed(copy.terms.contact.title.one, "new contact"),
     copy.common.newNamed(copy.terms.note.title.one, "new contact"),
+    copy.common.newNamed(copy.terms.task.title.one, "new contact"),
   ]);
   expect(highlighted(dialog)).toBe(copy.records.page.new(copy.terms.contact));
 });

@@ -116,6 +116,7 @@ export const lists = {
   views: {
     all: "All",
     allOf: (types: string) => `All ${types}`,
+    todo: "To Do",
     tabs: view.title.many,
     new: `New ${view.title.one}`,
     options: `${view.title.one} Options`,

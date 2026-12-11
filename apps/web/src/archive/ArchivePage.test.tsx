@@ -33,7 +33,7 @@ test("on a desktop a tab requests its list only when it is open", async () => {
   expect(requested()).not.toContain(`/api/entities/${applicationType.slug}`);
 
   const tabs = screen.getByRole("navigation", { name: words.sectionsLabel });
-  expect(within(tabs).getAllByRole("link")).toHaveLength(5);
+  expect(within(tabs).getAllByRole("link")).toHaveLength(6);
   expect(within(tabs).queryByRole("link", { name: new RegExp(`^${copy.terms.block.title.many}`) })).toBeNull();
   fireEvent.click(within(tabs).getByRole("link", { name: new RegExp(`^${copy.terms.contact.title.many}`) }));
 

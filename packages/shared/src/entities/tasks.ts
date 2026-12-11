@@ -1,0 +1,36 @@
+import { records } from "../copy/records.js";
+import { terms } from "../copy/terms.js";
+import { defineEntityType } from "../entity-types.js";
+import type { ReminderState } from "../fixed-lists.js";
+
+const words = records.tasks;
+
+type Values = Readonly<Record<string, unknown>>;
+
+const done: ReminderState = "done";
+const open: ReminderState = "open";
+
+function editLabel(written: Values, name: string): string | undefined {
+  if (Object.keys(written).length !== 1) return undefined;
+  if (written.state === done) return words.markDone(name);
+  if (written.state === open) return words.markNotDone(name);
+  return undefined;
+}
+
+export const taskType = defineEntityType({
+  slug: "tasks",
+  labels: terms.task,
+  titleField: "title",
+  fields: [
+    { key: "title", label: words.title, kind: "text" },
+    { key: "day", label: words.day, kind: "reminder", role: "due", calendarNoun: terms.task, allDay: true, rings: "timed", once: true },
+    { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true },
+    { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
+  ],
+  searchable: ["title", "notes"],
+  recordPage: { facts: ["state"], notes: "notes", fieldCards: ["day"] },
+  capabilities: { taggable: false, linkable: true, inNav: true, savedViews: true },
+  list: { sort: { field: "day", direction: "asc" } },
+  done: { reads: ["state"], is: (values) => values.state === done },
+  editLabel,
+});

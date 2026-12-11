@@ -4,12 +4,13 @@ import { contactType } from "./entities/contacts.js";
 import { interactionType } from "./entities/interactions.js";
 import { noteType } from "./entities/notes.js";
 import { organizationType } from "./entities/organizations.js";
+import { taskType } from "./entities/tasks.js";
 import type { EntitySlugOf, EntityType } from "./entity-types.js";
 
-export const entityTypes = [organizationType, contactType, applicationType, interactionType, noteType, blockType] as const satisfies readonly EntityType[];
+export const entityTypes = [organizationType, contactType, applicationType, interactionType, noteType, blockType, taskType] as const satisfies readonly EntityType[];
 
 export const recordTypes = [applicationType, organizationType, contactType, interactionType] as const satisfies readonly EntityType[];
-export const libraryTypes = [noteType] as const satisfies readonly EntityType[];
+export const libraryTypes = [noteType, taskType] as const satisfies readonly EntityType[];
 export const shownTypes = [...recordTypes, ...libraryTypes] as const;
 
 export type EntitySlug = EntitySlugOf<typeof entityTypes>;

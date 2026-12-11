@@ -198,7 +198,25 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const marks = await testApp.database.db.select().from(notificationStates);
   expect(marks.some((mark) => mark.readAt !== null && mark.dismissedAt === null)).toBe(true);
   expect(marks.some((mark) => mark.dismissedAt !== null)).toBe(true);
-  for (const type of ["organizations", "interactions", "notes"]) expect(await archivedOf(type), type).toHaveLength(1);
+  for (const type of ["organizations", "interactions", "notes", "tasks"]) expect(await archivedOf(type), type).toHaveLength(1);
+
+  const taskFields = (await testApp.app.inject({ url: "/api/custom-fields?entityType=tasks" })).json<CustomFieldDefinition[]>();
+  const [taskApplication = "", taskContact = ""] = starterFields.tasks.map((starter) => taskFields.find((field) => field.label === starter.label)?.id ?? "");
+  type Ticked = { values: Record<string, unknown> & { day: { at: string; timed: boolean } | null; state: string; notes: unknown } };
+  const ownTasks = (await testApp.app.inject({ url: "/api/entities/tasks" })).json<Ticked[]>().map((record) => record.values);
+  const taskDay = (values: Ticked["values"]) => (values.day ? new Date(values.day.at).toISOString().slice(0, 10) : null);
+  const openTasks = ownTasks.filter((values) => values.state === "open");
+  expect(openTasks.some((values) => values.day === null)).toBe(true);
+  expect(openTasks.some((values) => values.day?.timed === false && taskDay(values) === today)).toBe(true);
+  expect(openTasks.some((values) => values.day?.timed === true && Date.parse(values.day.at) > Date.now())).toBe(true);
+  expect(openTasks.some((values) => values.day?.timed === true && Date.parse(values.day.at) <= Date.now() && Date.parse(values.day.at) > Date.now() - dayMs)).toBe(true);
+  expect(openTasks.some((values) => values.day?.timed === false && Date.parse(values.day.at) < Date.now() - 2 * dayMs)).toBe(true);
+  expect(openTasks.some((values) => values.day?.timed === true && Date.parse(values.day.at) < Date.now() - 2 * 60 * 60_000)).toBe(true);
+  expect(openTasks.some((values) => values.day !== null && Date.parse(values.day.at) > Date.now() + 5 * dayMs)).toBe(true);
+  expect(ownTasks.filter((values) => values.state === "done").length).toBeGreaterThan(1);
+  expect(ownTasks.some((values) => values[taskApplication] && !values[taskContact])).toBe(true);
+  expect(ownTasks.some((values) => !values[taskApplication] && values[taskContact])).toBe(true);
+  expect(ownTasks.some((values) => values[taskApplication] && values[taskContact] && JSON.stringify(values.notes).includes('"mention"'))).toBe(true);
 
   const contactFields = (await testApp.app.inject({ url: "/api/custom-fields?entityType=contacts" })).json<CustomFieldDefinition[]>();
   expect(contactFields.some((field) => field.kind === "date" && field.time && field.showOnCalendar)).toBe(true);
@@ -217,7 +235,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
 
   const day = (days: number) => new Date(Date.now() + days * dayMs).toISOString().slice(0, 10);
   const week = (await testApp.app.inject({ url: datedQuery({ from: day(-3), to: day(3), timeZone: zone }) })).json<DatedAnswer>();
-  expect(new Set(week.items.map((item) => item.type))).toEqual(new Set(["applications", "contacts", "interactions", "notes", "blocks"]));
+  expect(new Set(week.items.map((item) => item.type))).toEqual(new Set(["applications", "contacts", "interactions", "notes", "blocks", "tasks"]));
   const ownBlocks = week.items.filter((item) => item.type === "blocks");
   expect(ownBlocks.every((item) => item.at !== null && item.end !== null && item.end > item.at)).toBe(true);
   expect(ownBlocks.some((item) => item.color !== null)).toBe(true);

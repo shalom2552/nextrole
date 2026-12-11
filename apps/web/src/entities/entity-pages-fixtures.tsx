@@ -6,10 +6,12 @@ import {
   type EntityType,
   emptyEntityValues,
   entityTypeOf,
+  hasStartingValue,
   type Option,
   optionLists,
   organizationType,
   type CustomFieldDefinition,
+  startingValue,
 } from "@nextrole/shared";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -182,7 +184,8 @@ export type TitledRow = readonly [n: number, title: string, values: Record<strin
 
 export function titledRecords(type: EntityType, rows: readonly TitledRow[]): Record<string, EntityRecord[]> {
   const title = type.fields.find((field) => field.key === type.titleField);
-  const own = (n: number, values: Record<string, unknown>) => testRecord(n, { ...emptyEntityValues(type), ...values });
+  const starting = Object.fromEntries(type.fields.filter(hasStartingValue).map((field) => [field.key, startingValue(field, new Date("2026-12-01T09:00:00.000Z"))]));
+  const own = (n: number, values: Record<string, unknown>) => testRecord(n, { ...emptyEntityValues(type), ...starting, ...values });
   if (title?.kind !== "relation") return { [type.slug]: rows.map(([n, name, values]) => own(n, { [type.titleField]: name, ...values })) };
   const target = entityTypeOf(title.target) as EntityType;
   const named = rows.map(([n, name]) => testRecord(n + 300, { ...emptyEntityValues(target), [target.titleField]: name }));

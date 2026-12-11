@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 
 const BASE = process.env.UI_CHECK_BASE || "http://api:3000";
-const TYPES = ["organizations", "contacts", "applications", "interactions", "notes"];
+const TYPES = ["organizations", "contacts", "applications", "interactions", "notes", "tasks"];
 const NO_BOARD = new Set(["notes"]);
 const ALL_WIDTHS = [360, 412, 768, 1024, 1440];
 const MD = 768;

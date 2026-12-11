@@ -88,13 +88,14 @@ function parseDays(label: string, input: unknown): ParseResult<readonly number[]
   return new Set(days).size === days.length ? ok(days) : fail(copy.fields.value.weekdayTwice(label));
 }
 
-function parseReminder(label: string, input: unknown): ParseResult<Reminder | null> {
+function parseReminder(label: string, input: unknown, once: boolean): ParseResult<Reminder | null> {
   const words = copy.fields.reminder;
   if (input === undefined || input === null) return ok(null);
   if (!isRecord(input) || !hasOnly(input, reminderKeys)) return fail(words.shape(label));
   const when = parseWhen(label, input);
   if (!when.ok) return when;
   const repeat = input.repeat ?? "never";
+  if (once && repeat !== "never") return fail(words.noRepeat(label));
   if (!isRepeat(repeat))
     return fail(
       copy.fields.value.fixedChoice(
@@ -173,7 +174,7 @@ const parserByKind: { [K in DeclaredFieldKind]: Parser<K> } = {
   },
   salary: (field, input) => parseSalary(field.label, input),
   followUp: (field, input) => parseFollowUp(field.label, input),
-  reminder: (field, input) => parseReminder(field.label, input),
+  reminder: (field, input) => parseReminder(field.label, input, field.once === true),
   fixedOption: (field, input) => {
     if (isBlank(input)) return ok(null);
     const list = fixedListOf(field.fixedList);

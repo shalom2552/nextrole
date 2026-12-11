@@ -6,9 +6,9 @@ import { config, recreate, seedName, sizeArg, withClient } from "./db.mjs";
 
 const size = sizeArg(process.argv[2]);
 const plans = {
-  s: { organizations: 100, contacts: 200, applications: 300, interactions: 600, notes: 100, blocks: 60, copies: 1 },
-  l: { organizations: 1000, contacts: 2000, applications: 3000, interactions: 6000, notes: 1000, blocks: 600, copies: 1 },
-  xl: { organizations: 5000, contacts: 5000, applications: 5000, interactions: 5000, notes: 5000, blocks: 3000, copies: 10 },
+  s: { organizations: 100, contacts: 200, applications: 300, interactions: 600, notes: 100, blocks: 60, tasks: 300, copies: 1 },
+  l: { organizations: 1000, contacts: 2000, applications: 3000, interactions: 6000, notes: 1000, blocks: 600, tasks: 3000, copies: 1 },
+  xl: { organizations: 5000, contacts: 5000, applications: 5000, interactions: 5000, notes: 5000, blocks: 3000, tasks: 5000, copies: 10 },
 };
 const counts = plans[size];
 const name = seedName(size);
@@ -457,6 +457,23 @@ for (let i = 0; i < counts.blocks; i++) {
     start: { at: new Date(start).toISOString(), timed: true },
     end: new Date(start + minutes * 60_000).toISOString(),
     color: chance(0.5) ? one(palette) : null,
+  });
+}
+const taskFields = await starter("tasks");
+const taskApplication = taskFields(names.application).id;
+const taskContact = taskFields(names.contact).id;
+for (let i = 0; i < counts.tasks; i++) {
+  clock = new Date(Date.parse("2026-06-01T09:00:00Z") + i * ((150 * day) / counts.tasks));
+  const mentions = i % 4 === 0 ? int(1, 2) : 0;
+  await call("POST", "/api/entities/tasks", {
+    title: sentence()
+      .slice(0, int(16, 70))
+      .replace(/\s+\S*$/, ""),
+    ...(chance(0.7) && { day: reminderOf(int(-30, 60)) }),
+    ...(chance(0.3) && { state: "done" }),
+    ...(chance(0.4) && { [taskApplication]: one(applications) }),
+    ...(chance(0.3) && { [taskContact]: one(people).id }),
+    ...((mentions > 0 || chance(0.2)) && { notes: noteBody(mentions) }),
   });
 }
 clock = new Date(now);

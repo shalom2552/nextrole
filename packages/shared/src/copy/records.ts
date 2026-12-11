@@ -182,6 +182,14 @@ export const records = {
     more: (title: string) => `${common.moreActions} for ${title}`,
   },
 
+  tasks: {
+    title: "Title",
+    day: "Due",
+    state: "Status",
+    markDone: (title: string) => `${terms.task.title.one} ${quote(title)} marked done`,
+    markNotDone: (title: string) => `${terms.task.title.one} ${quote(title)} marked not done`,
+  },
+
   blocks: {
     name: common.name,
     start: "Start",

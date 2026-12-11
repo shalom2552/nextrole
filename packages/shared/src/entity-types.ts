@@ -47,6 +47,9 @@ interface NoKindSettings {
   fixedList?: never;
   initial?: never;
   dayOnly?: never;
+  allDay?: never;
+  rings?: never;
+  once?: never;
 }
 
 type SettingsFor<Allowed> = Omit<NoKindSettings, keyof Allowed> & Allowed;
@@ -58,7 +61,8 @@ export type FieldDefinition<Key extends string = string, List extends OptionList
   | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "fixedOption"; fixedList: FixedListSlug }>)
-  | (FieldBase<Key> & SettingsFor<{ kind: "followUp" | "reminder"; role?: DateRole }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "followUp"; role?: DateRole }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "reminder"; role?: DateRole; allDay?: true; rings?: "timed" | "always"; once?: true }>)
   | (FieldBase<Key> & SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption" | "followUp" | "reminder"> }>);
 
 type BuiltInField<Key extends string> = FieldDefinition<Key, OptionListSlug>;
@@ -97,6 +101,11 @@ interface AtLeastOne<Key extends string = string> {
   message: string;
 }
 
+interface DoneRule<Key extends string = string> {
+  reads: readonly Key[];
+  is: (values: Readonly<Record<string, unknown>>) => boolean;
+}
+
 export interface EntityType<Slug extends string = string, Key extends string = string> {
   slug: Slug;
   labels: Noun;
@@ -110,6 +119,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   list?: { sort?: { field: string; direction: "asc" | "desc" }; kanban?: NoInfer<Key>; cardFields?: readonly NoInfer<Key>[] };
   atLeastOne?: AtLeastOne<NoInfer<Key>>;
   derived?: Readonly<Partial<Record<NoInfer<Key>, Derive>>>;
+  done?: DoneRule<NoInfer<Key>>;
   implies?: (written: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>;
   editLabel?: (written: Readonly<Record<string, unknown>>, name: string, before: Readonly<Record<string, unknown>>) => string | undefined;
 }
