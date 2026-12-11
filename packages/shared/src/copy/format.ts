@@ -50,14 +50,22 @@ const dayNoon = (day: string) => new Date(`${day}T12:00:00.000Z`);
 
 export const formatClock = (at: string, timeZone: string) => dateFormat({ timeStyle: "short", timeZone }).format(new Date(at));
 
-export const formatClockRange = (start: string, end: string, timeZone: string) => dateFormat({ timeStyle: "short", timeZone }).formatRange(new Date(start), new Date(end));
+const dayIn = (at: string, timeZone: string) => dateFormat({ year: "numeric", month: "numeric", day: "numeric", timeZone }).format(new Date(at));
+
+function rangeGap(): string {
+  const parts = dateFormat({ timeStyle: "short", timeZone: "UTC" }).formatRangeToParts(Date.UTC(2023, 0, 2, 9), Date.UTC(2023, 0, 2, 10));
+  return parts.find((part, index) => part.source === "shared" && parts[index - 1]?.source === "startRange")?.value ?? "";
+}
 
 export function formatClockRangeParts(start: string, end: string, timeZone: string): [string, string] {
+  if (dayIn(start, timeZone) !== dayIn(end, timeZone)) return [formatClock(start, timeZone), `${rangeGap()}${formatClock(end, timeZone)}`];
   const parts = dateFormat({ timeStyle: "short", timeZone }).formatRangeToParts(new Date(start), new Date(end));
   const cut = parts.findIndex((part) => part.source !== "startRange");
   const text = (list: typeof parts) => list.map((part) => part.value).join("");
-  return cut <= 0 ? [formatClockRange(start, end, timeZone), ""] : [text(parts.slice(0, cut)), text(parts.slice(cut))];
+  return cut <= 0 ? [text(parts), ""] : [text(parts.slice(0, cut)), text(parts.slice(cut))];
 }
+
+export const formatClockRange = (start: string, end: string, timeZone: string) => formatClockRangeParts(start, end, timeZone).join("");
 
 export const formatDay = (day: string, options: Omit<Intl.DateTimeFormatOptions, "timeZone">) => dateFormat({ ...options, timeZone: "UTC" }).format(dayNoon(day));
 

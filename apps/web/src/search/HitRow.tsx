@@ -1,4 +1,4 @@
-import { blockTimes, blockType, copy, type EntityRecord, type EntityType, formatClock, formatClockRange, formatDay, isArchived, type RecordHit, recordIdentity, zonedWall } from "@nextrole/shared";
+import { blockTimes, blockType, copy, type EntityRecord, type EntityType, formatClockRange, formatDay, isArchived, type RecordHit, recordIdentity, zonedWall } from "@nextrole/shared";
 import { browserTimeZone } from "../api/client";
 import { ArchivedMark } from "../components/ArchivedMark";
 import { PickerChoiceItem, PickerItemLines, pickerTwoLines } from "../components/picker/PickerMenu";
@@ -12,9 +12,7 @@ function blockWhen(record: EntityRecord): string | null {
   if (!times) return null;
   const timeZone = browserTimeZone();
   const day = zonedWall(times.start, timeZone).day;
-  const clock =
-    zonedWall(times.end, timeZone).day === day ? formatClockRange(times.start, times.end, timeZone) : copy.calendar.timeRange(formatClock(times.start, timeZone), formatClock(times.end, timeZone));
-  return copy.calendar.dayAt(formatDay(day, { weekday: "short", month: "short", day: "numeric" }), clock);
+  return copy.calendar.dayAt(formatDay(day, { weekday: "short", month: "short", day: "numeric" }), formatClockRange(times.start, times.end, timeZone));
 }
 
 interface HitRowProps {

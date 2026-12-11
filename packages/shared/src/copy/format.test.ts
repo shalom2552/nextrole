@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { article, capitalized, count, formatClockRange, formatClockRangeParts, list, quote } from "./format.js";
+import { article, capitalized, count, formatClock, formatClockRange, formatClockRangeParts, list, quote } from "./format.js";
 
 const records = { one: "record", many: "records" };
 
@@ -26,6 +26,15 @@ test.each([
 test("a name that starts a sentence takes a capital on its first letter only", () => {
   expect(capitalized("hiring role")).toBe("Hiring role");
   expect(capitalized("List")).toBe("List");
+});
+
+test("a range over midnight shows two times and no dates, split after its start", () => {
+  const [start, end] = ["2026-12-10T23:00:00.000Z", "2026-12-11T00:30:00.000Z"];
+  const [from, rest] = formatClockRangeParts(start, end, "UTC");
+  expect(from).toBe(formatClock(start, "UTC"));
+  expect(rest.endsWith(formatClock(end, "UTC"))).toBe(true);
+  expect(formatClockRange(start, end, "UTC")).toBe(from + rest);
+  expect(from + rest).not.toMatch(/2026|12\/1/);
 });
 
 test("an article is an before a vowel and a otherwise, capitalized to start a sentence", () => {
