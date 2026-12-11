@@ -355,7 +355,7 @@ function AllDayCell({ name, items, hidden, busy, selected, held, parts, lead, on
       data-slot="calendar-day-cell"
       className={cn(
         "flex min-w-0 gap-calendar-chips px-calendar-cell py-calendar-cell",
-        oneDay ? "max-h-calendar-day-row flex-1 flex-wrap items-center gap-x-calendar-chip overflow-y-auto max-md:justify-end" : "flex-col border-l",
+        oneDay ? "max-h-calendar-day-row flex-1 flex-wrap items-center gap-x-calendar-chip overflow-y-auto max-md:justify-end max-md:py-0" : "flex-col border-l",
       )}
     >
       {busy && <Skeleton aria-hidden className={cn("h-chip shrink-0 rounded-item", oneDay ? "w-calendar-row-chip" : "w-full")} />}
