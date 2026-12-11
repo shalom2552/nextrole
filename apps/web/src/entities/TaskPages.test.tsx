@@ -1,4 +1,4 @@
-import { contactType, copy, emptyEntityValues, fieldTextLimits, optionLists, reminderStates, starterViews } from "@nextrole/shared";
+import { contactType, copy, emptyEntityValues, type EntityRecord, fieldTextLimits, optionLists, reminderStates, starterViews } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { dragByKeys, mouseDrag, stubColumnHeight } from "../components/kanban-fixtures";
@@ -6,13 +6,14 @@ import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
 import { fakeViewsApi, testView } from "../views/fake-api";
 import { api, backend, elsewhere, loadedRows, openAddress, resetPage, serve, setupApplications, titles, toastOf, typeInto } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
+import { dayTimeText } from "./fields/cells";
 
 const words = copy.records.tasks;
 const day = (date: string) => ({ at: `${date}T00:00:00.000Z`, timed: false, repeat: "never", days: [], anchor: null });
 const todoState = starterViews.find((view) => view.entityType === "tasks")?.state;
 const todo = testView(1, { entityType: "tasks", name: copy.lists.views.todo, ...(todoState && { state: todoState }) });
 
-beforeEach(() => {
+function serveTasks(more: EntityRecord[] = []) {
   const lists = fakeOptionListsApi(optionLists, {});
   serve({
     records: {
@@ -20,12 +21,15 @@ beforeEach(() => {
         testRecord(1, { title: "Send the portfolio", day: day("2026-12-09"), state: "open", notes: null }),
         testRecord(2, { title: "Book the mock interview", day: day("2026-12-01"), state: "open", notes: null }),
         testRecord(3, { title: "Thank Dana", day: day("2026-12-02"), state: "done", notes: null }),
+        ...more,
       ],
     },
     fallback: fakeViewsApi([todo], lists.fetch).fetch,
     lists: lists.lists,
   });
-});
+}
+
+beforeEach(() => serveTasks());
 
 afterEach(resetPage);
 
@@ -202,6 +206,73 @@ test("the bulk bar marks picked Tasks done in one write and offers Mark as Open 
   await waitFor(() => expect(patches()).toHaveLength(2));
   expect(patches()[1]?.body).toEqual({ ids: [testId(3)], values: { state: "open" } });
   expect(copy.lists.bulk.markOpen).toBe(words.reopen);
+});
+
+const repeating = (date: string, repeat: string, more: object = {}) => ({ ...day(date), repeat, ...more });
+
+function onFriday() {
+  vi.useFakeTimers({ now: new Date(2026, 11, 11, 12), toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+}
+
+const boards = testRecord(4, { title: "Check the job boards", day: repeating("2026-12-09", "daily"), state: "open", notes: null });
+
+test("a tick on a repeating Task moves its Due to the next date and leaves it open, in one write; the toast says when it is next, and one Undo restores it", async () => {
+  onFriday();
+  serveTasks([boards]);
+  await openAddress("/tasks");
+  await loadedRows();
+
+  fireEvent.click(await waitFor(() => tickOf("Check the job boards")));
+
+  const next = repeating("2026-12-12", "daily");
+  const patches = () => api.writes.filter((write) => write.method === "PATCH");
+  await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(4)}`, body: { day: next, state: "open" } }]));
+  const toast = toastOf(await screen.findByText(words.markDone("Check the job boards")));
+  expect(within(toast).getByText(copy.fields.reminder.next(dayTimeText({ at: next.at, timed: false }, "2026-12-11") ?? ""))).toBeDefined();
+  await waitFor(() => expect(tickOf("Check the job boards").getAttribute("aria-checked")).toBe("false"));
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(undoCalls()).toHaveLength(1));
+  expect(patches()).toHaveLength(1);
+});
+
+test("Done on a repeating Task's page moves it on", async () => {
+  onFriday();
+  serveTasks([boards]);
+  await openAddress(`/tasks/${testId(4)}`);
+  await screen.findByRole("heading", { level: 1, name: "Check the job boards" });
+  fireEvent.click(screen.getByRole("button", { name: copy.records.notes.markDone.tooltip }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(4)}`, body: { day: repeating("2026-12-12", "daily"), state: "open" } }));
+});
+
+test("Done on a repeating Task past its end day makes it done, one-time, on the date it had", async () => {
+  onFriday();
+  serveTasks([testRecord(5, { title: "Send the weekly update", day: repeating("2026-12-04", "weekly", { days: [5], until: "2026-12-10" }), state: "open", notes: null })]);
+  await openAddress(`/tasks/${testId(5)}`);
+  await screen.findByRole("heading", { level: 1, name: "Send the weekly update" });
+  fireEvent.click(screen.getByRole("button", { name: copy.records.notes.markDone.tooltip }));
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(5)}`, body: { day: day("2026-12-04"), state: "done" } }));
+  expect(await screen.findByRole("button", { name: words.reopen })).toBeDefined();
+});
+
+test("the bulk bar leaves repeating Tasks out of Mark as Done, and its toast counts the ones marked; with only repeating ones picked it is not offered", async () => {
+  serveTasks([boards]);
+  await openAddress("/tasks");
+  await loadedRows();
+  pick("Check the job boards");
+  const alone = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(1) });
+  expect(within(alone).queryByRole("button", { name: copy.lists.bulk.markDone })).toBeNull();
+
+  pick("Send the portfolio");
+  pick("Book the mock interview");
+  const bar = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(3) });
+  fireEvent.click(within(bar).getByRole("button", { name: copy.lists.bulk.markDone }));
+
+  const patches = () => api.writes.filter((write) => write.method === "PATCH");
+  await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: "/api/entities/tasks", body: { ids: [testId(2), testId(1)], values: { state: "done" } } }]));
+  expect(await screen.findByText(words.markedDone(2))).toBeDefined();
 });
 
 test("on a phone Display offers Select Tasks: the bar opens with nothing picked, each tick turns to a box, a tap picks a row, and the bar's close ends it", async () => {

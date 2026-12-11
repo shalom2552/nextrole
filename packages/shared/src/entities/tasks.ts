@@ -12,7 +12,9 @@ const done: ReminderState = "done";
 const open: ReminderState = "open";
 
 function editLabel(written: Values, name: string): string | undefined {
-  if (Object.keys(written).length !== 1) return undefined;
+  const keys = Object.keys(written);
+  if (keys.length === 2 && written.day !== undefined && written.state !== undefined) return words.markDone(name);
+  if (keys.length !== 1) return undefined;
   if (written.state === done) return words.markDone(name);
   if (written.state === open) return words.markOpen(name);
   return undefined;

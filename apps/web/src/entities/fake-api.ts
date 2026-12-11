@@ -755,7 +755,7 @@ function bulkSet(api: FakeEntitiesApi, type: EntityType, { ids, values: body }: 
     written.push(updated);
     return updated;
   });
-  return Response.json({ data: written.map((record) => withRelated(record, api, type)), change: written.length === 0 ? null : { id: changeId(), label: countedLabel(api, type, written, "edited") } });
+  return Response.json({ data: written.map((record) => withRelated(record, api, type)), change: written.length === 0 ? null : { id: changeId(), label: setLabel(api, type, written, values) } });
 }
 
 function followUpsRoute(api: FakeEntitiesApi, body: unknown, changeId: () => string): Response {
@@ -782,6 +782,12 @@ function followUpsRoute(api: FakeEntitiesApi, body: unknown, changeId: () => str
     followUp === null,
   );
   return Response.json({ data: written, change: changed ? { id: changeId(), label } : null });
+}
+
+function setLabel(api: FakeEntitiesApi, type: EntityType, written: readonly EntityRecord[], values: EntityValues): string {
+  const [one] = written;
+  const said = written.length === 1 && one ? type.editLabel?.(values, oneLineIn(api, type, one), one.values) : type.bulkLabel?.(values, written.length);
+  return said ?? countedLabel(api, type, written, "edited");
 }
 
 function countedLabel(api: FakeEntitiesApi, type: EntityType, records: readonly EntityRecord[], how: "edited" | "deleted"): string {

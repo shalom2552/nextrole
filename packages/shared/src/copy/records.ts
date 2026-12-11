@@ -179,7 +179,6 @@ export const records = {
       label: (title: string) => `Mark ${title} as Done`,
       error: `Couldn’t mark the ${terms.reminder.sentence.one} as done.`,
       done: (title: string) => `${terms.reminder.title.one} ${quote(title)} marked done`,
-      next: (when: string) => `Next on ${when}`,
     },
     markNotDone: {
       label: "Mark as Not Done",

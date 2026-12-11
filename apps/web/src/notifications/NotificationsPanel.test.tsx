@@ -299,6 +299,18 @@ test("an open Task with a time rings as a Task and opens it, a day-only one does
   expect(await screen.findByText(copy.records.tasks.markDone("Send the portfolio"))).toBeDefined();
 });
 
+test("Done on a ringing repeating Task moves it to its next date and keeps it open, as on a Note", async () => {
+  const at = new Date(Date.now() - hourMs).toISOString();
+  const daily = testRecord(32, { ...emptyEntityValues(taskType), title: "Check the job boards", state: "open", day: { at, timed: true, repeat: "daily", days: [], anchor: null } });
+  serveRecords({ tasks: [daily] });
+  const panel = await openInboxOnContacts(1);
+
+  fireEvent.click(within(rowOf(panel, "Check the job boards")).getByRole("button", { name: copy.records.notes.markDone.label("Check the job boards") }));
+  const next = nextReminder({ at, timed: true, repeat: "daily", days: [], anchor: null }, dayOf(new Date()), browserTimeZone());
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${daily.id}`, body: { day: next, state: "open" } }));
+  expect(await screen.findByText(copy.records.tasks.markDone("Check the job boards"))).toBeDefined();
+});
+
 test("a ringing Task's row opens the Task", async () => {
   const portfolio = testRecord(30, {
     ...emptyEntityValues(taskType),

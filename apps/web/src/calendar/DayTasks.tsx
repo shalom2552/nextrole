@@ -1,4 +1,4 @@
-import { copy, type DatedAnswer, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, readDate, reminderOf, taskDayField, taskType } from "@nextrole/shared";
+import { copy, type DatedAnswer, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, readDate, type Reminder, reminderOf, taskDayField, taskType } from "@nextrole/shared";
 import { CheckIcon, PlusIcon } from "lucide-react";
 import { type MouseEvent, type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
@@ -184,15 +184,22 @@ function When({ task, today, timeZone }: { task: DatedItem; today: string; timeZ
   return text === "" ? null : <RowWhen tone={tone}>{text}</RowWhen>;
 }
 
-export function TaskRow({ task, trailing }: { task: { id: string; title: string; done?: true | undefined }; trailing?: ReactNode }) {
-  const tickable = { id: task.id, title: task.title, done: task.done === true };
+interface ShownTask {
+  id: string;
+  title: string;
+  done?: true | undefined;
+  rule?: Reminder | undefined;
+}
+
+export function TaskRow({ task, trailing }: { task: ShownTask; trailing?: ReactNode }) {
+  const tickable = { id: task.id, title: task.title, done: task.done === true, due: task.rule ?? null };
   const { done } = useShownDone(tickable);
   return <LinkedRecordRow type={taskType} id={task.id} title={task.title} avatar={false} done={done} lead={<TaskTick task={tickable} />} trailing={trailing} inCard />;
 }
 
 const taskId = (task: { id: string }) => task.id;
 
-export function TaskRows<Task extends { id: string; title: string; done?: true | undefined }>({ tasks, trailing }: { tasks: readonly Task[]; trailing?: (task: Task) => ReactNode }) {
+export function TaskRows<Task extends ShownTask>({ tasks, trailing }: { tasks: readonly Task[]; trailing?: (task: Task) => ReactNode }) {
   const shown = useSteadyOrder(tasks, taskId);
   if (shown.length === 0) return null;
   return (

@@ -186,6 +186,21 @@ test("a ticked row is gone the next time the Widget loads", async () => {
   await waitFor(() => expect(rowTitles(again)).toEqual(["Tidy the desk"]));
 });
 
+test("a tick on a repeating Task writes its next date and leaves it open, and the row stays ticked in place until the next load", async () => {
+  const daily = { ...untimed(0), repeat: "daily" };
+  renderToday({ tasks: [task(1, "Check the job boards", daily), task(2, "Tidy the desk", untimed(0))] });
+  const box = await region();
+  await waitFor(() => expect(rowTitles(box)).toHaveLength(2));
+
+  fireEvent.click(tickOf(box, "Check the job boards"));
+
+  const patches = () => api.writes.filter((write) => write.method === "PATCH");
+  await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { day: { ...untimed(1), repeat: "daily" }, state: "open" } }]));
+  expect(await screen.findByText(copy.records.tasks.markDone("Check the job boards"))).toBeDefined();
+  await waitFor(() => expect(tickOf(box, "Check the job boards").getAttribute("aria-checked")).toBe("true"));
+  expect(rowTitles(box)).toEqual(["Check the job boards", "Tidy the desk"]);
+});
+
 test("ticking a done row again opens it in one write", async () => {
   renderToday({ tasks: [task(1, "Tidy the desk", untimed(0))] });
   const box = await region();

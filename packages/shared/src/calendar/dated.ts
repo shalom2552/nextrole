@@ -39,6 +39,7 @@ export interface DatedItem {
   made?: string;
   occurrence?: string;
   series?: string;
+  rule?: Reminder;
 }
 
 export type UnnamedDatedItem = Omit<DatedItem, "title">;
@@ -168,7 +169,9 @@ const colorOf = ({ color }: DatedFields, record: DatedRecord) => {
   return typeof value === "string" ? value : null;
 };
 
-const isDone = (dated: DatedFields, field: ResolvedField, record: DatedRecord) => field.kind === "reminder" && (dated.done?.is(record.values) ?? false);
+const isDoneField = (dated: DatedFields, field: ResolvedField) => field.kind === "reminder" && dated.done !== undefined;
+
+const isDone = (dated: DatedFields, field: ResolvedField, record: DatedRecord) => isDoneField(dated, field) && (dated.done?.is(record.values) ?? false);
 
 const marks = (allDay: boolean, done: boolean) => ({ ...(allDay && { allDay: true as const }), ...(done && { done: true as const }) });
 
@@ -191,6 +194,7 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
     const allDay = isAllDay(field);
     const done = isDone(dated, field, record);
     const repeating = dated.series !== undefined && when.repeat !== "never";
+    const ruled = isDoneField(dated, field) && when.repeat !== "never" && { rule: when };
     return datesIn(when, range, length !== null).flatMap((at) => {
       const day = zonedDay(new Date(at), range.timeZone);
       const end = length === null ? null : new Date(Date.parse(at) + length).toISOString();
@@ -199,7 +203,9 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
       const late = allDay && isOverdue(day, done, today);
       if (late && holdsToday(range, today)) return [];
       const named = part ? { occurrence: part.day, series: part.series } : repeating && { occurrence: day };
-      return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done), ...(late && { overdue: day }), ...named }];
+      return [
+        { type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done), ...(late && { overdue: day }), ...named, ...ruled },
+      ];
     });
   });
 }

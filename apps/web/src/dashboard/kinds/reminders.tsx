@@ -10,7 +10,7 @@ import { useMinuteClock } from "../../hooks/use-minute-clock";
 import { useToday } from "../../hooks/use-today";
 import { useLeavingReminder, useReminders } from "../../notes/api";
 import { openLine, segmentParam } from "../../notes/note-cards";
-import { type MarkableNote, useMarkDone } from "../../notes/use-mark-done";
+import { type Markable, useMarkDone } from "../../entities/use-mark-done";
 import { reminderIcon } from "../../notifications/look";
 import { DayMenu } from "../DayMenu";
 import { defineWidgetKind, type WidgetBodyProps } from "../kind";
@@ -23,7 +23,7 @@ const words = copy.dashboard.kinds.reminders;
 
 const rowKey = (reminder: OpenReminder) => reminder.id;
 
-const markable = ({ id, title, type: _, ...reminder }: OpenReminder): MarkableNote => ({ id, title, reminder });
+const markable = ({ id, title, type: _, ...reminder }: OpenReminder): Markable => ({ id, title, reminder });
 
 function usePushReminder() {
   const { mutateAsync } = useUpdateEntity(noteType);
@@ -54,7 +54,7 @@ export default defineWidgetKind({
     const query = useReminders();
     const today = useToday();
     const now = useMinuteClock();
-    const markDone = useMarkDone();
+    const markDone = useMarkDone(noteType);
     const push = usePushReminder();
     const leaving = useLeavingReminder();
     return (

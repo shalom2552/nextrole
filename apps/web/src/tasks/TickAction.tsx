@@ -1,4 +1,4 @@
-import { copy, type ReminderState } from "@nextrole/shared";
+import { copy, type EntityRecord, movesOnDone, type ReminderState, taskType } from "@nextrole/shared";
 import { CircleCheckIcon, CircleIcon } from "lucide-react";
 import { useBulkUpdateEntities } from "../entities/api";
 import { BulkButton, useBulkStart } from "../lists/bulk/BulkBar";
@@ -11,9 +11,13 @@ const looks = {
   open: { label: copy.lists.bulk.markOpen, icon: CircleIcon },
 };
 
+const marksDone = (record: EntityRecord) => !isTaskDone(record) && !movesOnDone(taskType, record.values);
+
+const ticks = (to: ReminderState) => (to === "done" ? marksDone : isTaskDone);
+
 function TickControl({ type, records, done, launch, to }: BulkActionProps & { to: ReminderState }) {
   const write = useBulkUpdateEntities(type);
-  const ids = records.filter((record) => isTaskDone(record) !== (to === "done")).map((record) => record.id);
+  const ids = records.filter(ticks(to)).map((record) => record.id);
   const start = () => {
     write.mutateAsync({ ids, values: { state: to } }).then(done, (error: unknown) => showErrorToast(error, copy.lists.bulk.changeError(ids.length, type.labels)));
   };
@@ -26,7 +30,7 @@ function TickControl({ type, records, done, launch, to }: BulkActionProps & { to
 export const markDoneAction: BulkAction = {
   key: "mark-done",
   ...looks.done,
-  offered: (records) => records.some((record) => !isTaskDone(record)),
+  offered: (records) => records.some(marksDone),
   Control: (props) => <TickControl {...props} to="done" />,
 };
 

@@ -465,6 +465,7 @@ for (let i = 0; i < counts.blocks; i++) {
   await call("PATCH", occurrencePath("blocks", block.id, later(7).slice(0, 10)), { scope: "day", values: moved, timeZone: "UTC" });
   await call("DELETE", occurrenceDeletePath("blocks", block.id, later(14).slice(0, 10), "day", "UTC"));
 }
+const repeatsAt = (i, when) => (i % 20 === 0 ? { ...when, repeat: i % 40 === 0 ? "daily" : "weekly" } : when);
 for (let i = 0; i < counts.tasks; i++) {
   clock = new Date(Date.parse("2026-06-01T09:00:00Z") + i * ((150 * day) / counts.tasks));
   const mentions = i % 4 === 0 ? int(1, 2) : 0;
@@ -472,7 +473,7 @@ for (let i = 0; i < counts.tasks; i++) {
     title: sentence()
       .slice(0, int(16, 70))
       .replace(/\s+\S*$/, ""),
-    ...(chance(0.7) && { day: reminderOf(int(-30, 60)) }),
+    ...(chance(0.7) && { day: repeatsAt(i, reminderOf(int(-30, 60))) }),
     ...(chance(0.3) && { state: "done" }),
     ...(chance(0.4) && { application: one(applications) }),
     ...(chance(0.3) && { contact: one(people).id }),

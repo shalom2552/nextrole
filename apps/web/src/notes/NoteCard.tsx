@@ -13,13 +13,14 @@ import { useDeleteConfirm } from "../entities/use-delete-confirm";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { notePreview, whenLine } from "./note-cards";
 import type { ChooseColor } from "./note-color";
-import { type MarkableNote, markableNote } from "./use-mark-done";
+import type { Markable } from "../entities/use-mark-done";
+import { markableNote } from "./use-mark-done";
 import { WhenText } from "./WhenText";
 
 const words = copy.records.notes;
 
 export interface CardActions {
-  done: (record: EntityRecord, note: MarkableNote, write: RowWrite) => void;
+  done: (record: EntityRecord, note: Markable, write: RowWrite) => void;
   pin: (record: EntityRecord, write: RowWrite) => void;
   chooseColor: ChooseColor;
   reopen: (record: EntityRecord, write: RowWrite) => void;

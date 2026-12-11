@@ -1,0 +1,39 @@
+import type { EntityType } from "../entity-types.js";
+import type { ReminderState } from "../fixed-lists.js";
+import { isRepeatingReminder, type Reminder, reminderOf } from "./reminder.js";
+import { nextReminder } from "./repeat.js";
+
+export interface DoneFields {
+  due: string;
+  state: string;
+}
+
+export interface DoneWrite {
+  values: Record<string, unknown>;
+  next: Reminder | null;
+}
+
+const done: ReminderState = "done";
+const open: ReminderState = "open";
+
+export function doneFieldsOf(type: Pick<EntityType, "fields">): DoneFields | null {
+  const due = type.fields.find((field) => field.kind === "reminder" && field.done !== undefined);
+  const state = type.fields.find((field) => field.kind === "fixedOption" && field.fixedList === "reminder-states");
+  return due && state ? { due: due.key, state: state.key } : null;
+}
+
+function fieldsOf(type: Pick<EntityType, "slug" | "fields">): DoneFields {
+  const fields = doneFieldsOf(type);
+  if (!fields) throw new Error(`${type.slug} has no done rule`);
+  return fields;
+}
+
+export const movesOnDone = (type: Pick<EntityType, "slug" | "fields">, values: Readonly<Record<string, unknown>>): boolean => isRepeatingReminder(values[fieldsOf(type).due]);
+
+export function doneValues(type: Pick<EntityType, "slug" | "fields">, rule: Reminder | null, today: string, timeZone: string): DoneWrite {
+  const { due, state } = fieldsOf(type);
+  if (rule === null || rule.repeat === "never") return { values: { [state]: done }, next: null };
+  const next = nextReminder(rule, today, timeZone);
+  if (next === null) return { values: { [due]: reminderOf(rule, "never"), [state]: done }, next: null };
+  return { values: { [due]: next, [state]: open }, next };
+}

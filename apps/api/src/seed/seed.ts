@@ -565,6 +565,7 @@ async function main() {
     },
     { title: "Review saved job searches", reminder: reminder(dayStart(12), false, "monthly") },
     { title: "Check the pension statement", reminder: { ...reminder(dayStart(9), false, "monthly"), every: 2 } },
+    { title: "Stretch before the interviews", reminder: { ...reminder(dayStart(0), false, "daily"), until: daysFromNow(10) } },
     { title: "Book a mock interview", reminder: reminder(dayStart(-2), false), state: "done" },
     {
       title: "Check new postings",
@@ -635,6 +636,9 @@ async function main() {
   const todayAt = (minutes: number) => Date.parse(wallInstant(today, minutes, zone));
   const todayTimed = (at: number) => ({ at: new Date(Math.min(Math.max(at, todayAt(0)), todayAt(23 * 60 + 59))).toISOString(), timed: true });
   const taskDay = (days: number) => ({ at: dayStart(days), timed: false });
+  const friday = [0, 1, 2, 3, 4, 5, 6].map((days) => daysAfter(today, days)).find((day) => weekdayOf(day) === 5) as string;
+  let monthsAhead = 0;
+  while (lastDateOf(thisYear, thisMonth - 1 + monthsAhead) !== 31 || monthDay(thisYear, thisMonth - 1 + monthsAhead, 31) < today) monthsAhead++;
   const ownTasks: Json[] = [
     { title: "Sort the bookmarks folder" },
     { title: "Read the Cobalt engineering blog", application: applicationNamed("Cobalt Robotics", "Embedded Development") },
@@ -649,6 +653,11 @@ async function main() {
     },
     { title: "Plan next week's outreach", day: taskDay(7) },
     { title: "Check the job boards", day: { ...taskDay(-1), repeat: "daily", every: 3 } },
+    { title: "Scan the new job alerts", day: { ...taskDay(0), repeat: "daily" } },
+    { title: "Practice a coding problem", day: { ...taskDay(-3), repeat: "daily" } },
+    { title: "Log the week's applications", day: { at: wallInstant(friday, 17 * 60, zone), timed: true, repeat: "weekly", days: [5] } },
+    { title: "Update the salary research sheet", day: { at: `${monthDay(thisYear, thisMonth - 1 + monthsAhead, 31)}T00:00:00.000Z`, timed: false, repeat: "monthly" } },
+    { title: "Send Priya the weekly update", day: { ...taskDay(0), repeat: "weekly", until: daysFromNow(7) } },
     { title: "Thank Daniel for the referral", day: taskDay(-1), state: "done", contact: contactNamed("Daniel Ross") },
     { title: "Print the interview notes", day: taskDay(0), state: "done" },
     {

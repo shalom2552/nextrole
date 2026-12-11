@@ -30,7 +30,8 @@ import { FoldButton } from "../components/FoldButton";
 import { usePaletteHex } from "../option-lists/colors";
 import { type CardActions, NoteCard } from "./NoteCard";
 import { groupNotes, type NoteGroup, type NoteGroups, type NoteSegment, notePreview, readSegment, segmentParam, useShownNotes } from "./note-cards";
-import { useMarkDone, useMarkNotDone } from "./use-mark-done";
+import { useMarkDone } from "../entities/use-mark-done";
+import { useMarkNotDone } from "./use-mark-done";
 import { useNoteColoring } from "./note-color";
 import { pinError, pinnableNote, usePin } from "./use-pin";
 
@@ -299,7 +300,7 @@ const noNotes: readonly EntityRecord[] = [];
 const cardOf = (region: HTMLElement | null, id: string) => region?.querySelector(`[data-note-card="${CSS.escape(id)}"]`);
 
 function useCardActions(notes: readonly EntityRecord[], region: RefObject<HTMLDivElement | null>, chooseColor: CardActions["chooseColor"]): CardActions {
-  const markDone = useMarkDone();
+  const markDone = useMarkDone(noteType);
   const markNotDone = useMarkNotDone();
   const pin = usePin();
   const { mutateAsync: remove } = useDeleteEntity(noteType);

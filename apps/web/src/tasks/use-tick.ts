@@ -1,8 +1,9 @@
-import { copy, type EntityRecord, entityTitle, type ReminderState, taskType } from "@nextrole/shared";
+import { copy, type EntityRecord, entityTitle, type Reminder, type ReminderState, readReminder, taskDayField, taskType } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { aimTick, tickKey } from "../api/pending-ticks";
 import { useUpdateEntity } from "../entities/api";
+import { type Markable, useMarkDone } from "../entities/use-mark-done";
 
 const words = copy.records.tasks;
 
@@ -10,34 +11,42 @@ export interface Tickable {
   id: string;
   title: string;
   done: boolean;
+  due: Reminder | null;
 }
 
 export const isTaskDone = (record: Pick<EntityRecord, "values">) => taskType.done?.is(record.values) ?? false;
 
-export const tickable = (record: Pick<EntityRecord, "id" | "values">): Tickable => ({ id: record.id, title: entityTitle(taskType, record), done: isTaskDone(record) });
+export const tickable = (record: Pick<EntityRecord, "id" | "values">): Tickable => ({
+  id: record.id,
+  title: entityTitle(taskType, record),
+  done: isTaskDone(record),
+  due: readReminder(record.values[taskDayField.key]),
+});
 
 export const taskTickKey = (id: string) => tickKey(taskType.slug, id);
 
-export const tickError = ({ done }: Tickable) => (done ? words.tick.openError : words.tick.doneError);
+export const tickError = ({ done }: Pick<Tickable, "done">) => (done ? words.tick.openError : words.tick.doneError);
 
 export function useTaskDueDone() {
   const tick = useTick();
-  return useMemo(() => ({ run: ({ id, title }: { id: string; title: string }) => tick({ id, title, done: false }), error: words.tick.doneError }), [tick]);
+  return useMemo(() => ({ run: ({ id, title, reminder }: Markable) => tick({ id, title, done: false, due: reminder }), error: words.tick.doneError }), [tick]);
 }
 
 export function useTick(): (task: Tickable) => Promise<unknown> {
+  const markDone = useMarkDone(taskType);
   const { mutateAsync } = useUpdateEntity(taskType);
   const queryClient = useQueryClient();
   return useCallback(
-    async ({ id, title, done }: Tickable) => {
+    async ({ id, title, done, due }: Tickable) => {
       const key = taskTickKey(id);
       aimTick(queryClient, key, !done);
       try {
-        return await mutateAsync({ id, values: { state: (done ? "open" : "done") satisfies ReminderState }, said: { label: done ? words.markOpen(title) : words.markDone(title) } });
+        if (!done) return await markDone({ id, title, reminder: due });
+        return await mutateAsync({ id, values: { state: "open" satisfies ReminderState }, said: { label: words.markOpen(title) } });
       } finally {
         aimTick(queryClient, key, undefined);
       }
     },
-    [mutateAsync, queryClient],
+    [markDone, mutateAsync, queryClient],
   );
 }

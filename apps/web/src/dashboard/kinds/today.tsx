@@ -51,7 +51,13 @@ export default defineWidgetKind({
                   when={when.text}
                   tone={when.tone}
                   done={item.done === true}
-                  lead={task ? <TaskTick task={{ id: item.id, title: item.title, done: item.done === true }} /> : <BlockIcon aria-hidden className="size-row-lead text-muted-foreground" />}
+                  lead={
+                    task ? (
+                      <TaskTick task={{ id: item.id, title: item.title, done: item.done === true, due: item.rule ?? null }} />
+                    ) : (
+                      <BlockIcon aria-hidden className="size-row-lead text-muted-foreground" />
+                    )
+                  }
                 />
               );
             }}
