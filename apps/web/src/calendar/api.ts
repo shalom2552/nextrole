@@ -65,6 +65,21 @@ function putBlock(queryClient: QueryClient, id: string, values: EntityValues | n
   }
 }
 
+export async function markDated(queryClient: QueryClient, type: string, id: string, done: boolean) {
+  await queryClient.cancelQueries({ queryKey: datedRoot });
+  for (const [key, week] of queryClient.getQueriesData<DatedWeek>({ queryKey: datedRoot })) {
+    if (!week?.items.some((item) => item.type === type && item.id === id)) continue;
+    const items = week.items.map((item) => {
+      if (item.type !== type || item.id !== id) return item;
+      const { done: _, ...open } = item;
+      return done ? { ...open, done: true as const } : open;
+    });
+    queryClient.setQueryData<DatedWeek>(key, { ...week, items });
+  }
+}
+
+export const datedAgain = (queryClient: QueryClient) => queryClient.invalidateQueries({ queryKey: datedRoot });
+
 interface Line {
   writes: number;
   pending: number;

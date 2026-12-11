@@ -1,4 +1,5 @@
 import { copy, type EntityRecord } from "@nextrole/shared";
+import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DoneAction } from "../components/DoneAction";
 import { useRowWrite } from "../components/RowActions";
@@ -7,13 +8,18 @@ import { tickable, tickError, type Tickable, useTick } from "./use-tick";
 export function TaskTick({ task }: { task: Tickable }) {
   const tick = useTick();
   const write = useRowWrite();
+  const [aim, setAim] = useState(task.done);
   return (
     <Checkbox
       data-tick
       aria-label={copy.records.tasks.tick.label(task.title)}
       aria-busy={write.busy || undefined}
-      checked={write.busy ? !task.done : task.done}
-      onClick={() => write.run(() => tick(task), tickError(task))}
+      checked={write.busy ? aim : task.done}
+      onClick={() => {
+        if (write.busy) return;
+        setAim(!task.done);
+        write.run(() => tick(task), tickError(task));
+      }}
     />
   );
 }

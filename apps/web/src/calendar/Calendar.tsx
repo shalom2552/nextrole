@@ -4,7 +4,6 @@ import {
   copy,
   type DatedItem,
   type EntitySlug,
-  formatClock,
   formatClockRangeParts,
   formatDay,
   formatHour,
@@ -12,7 +11,6 @@ import {
   formatWeekdayOf,
   isBlockItem,
   minutesInDay,
-  readDate,
   weekdayOf,
   zonedWall,
 } from "@nextrole/shared";
@@ -32,6 +30,12 @@ export interface WeekItems {
   items: readonly DatedItem[];
   more: Readonly<Record<string, number>>;
   busy: boolean;
+  lead?: ((day: string) => ReactNode) | undefined;
+}
+
+export interface DayPress {
+  label: (day: string) => string;
+  press: (day: string, opener: HTMLElement) => void;
 }
 
 export interface CalendarProps extends WeekItems {
@@ -49,8 +53,7 @@ export interface CalendarProps extends WeekItems {
   onPlace: (item: DatedItem, times: BlockTimes) => void;
   onLift: () => () => void;
   onDelete: (item: DatedItem) => boolean;
-  leadOf?: (item: DatedItem) => ReactNode;
-  addOn?: (day: string, name: string) => ReactNode;
+  onDay?: DayPress | undefined;
 }
 
 interface ItemParts {
@@ -60,7 +63,6 @@ interface ItemParts {
   onOpen: (item: DatedItem, opener: HTMLElement) => void;
   onDelete: (item: DatedItem) => boolean;
   hexOf: (id: string | null) => string | undefined;
-  leadOf?: (item: DatedItem) => ReactNode;
 }
 
 const shortest = 30;
@@ -72,7 +74,7 @@ const noPieces: readonly Placed[] = [];
 const itemLook = "overflow-hidden rounded-item border bg-card text-start text-foreground data-selected:ring-2 data-selected:ring-ring data-dragged:opacity-idle";
 const timeLook = "w-full text-calendar-time text-muted-foreground";
 
-const dayName = (day: string, today: string) => {
+export const dayName = (day: string, today: string) => {
   const name = formatLongDay(day);
   return day === today ? copy.calendar.todayName(name) : name;
 };
@@ -99,6 +101,7 @@ interface PlacedWeek {
   days: readonly string[];
   more: Readonly<Record<string, number>>;
   busy: boolean;
+  lead: WeekItems["lead"];
   timed: ReadonlyMap<string, Placed[]>;
   allDay: AllDay;
   folded: AllDay;
@@ -112,8 +115,9 @@ function usePlaced(step: Slot, week: WeekItems | null | undefined, timeZone: str
   const folded = useMemo(() => packAllDay(items, days, foldRows, timeZone), [items, days, timeZone]);
   const whole = useMemo(() => (unfolded ? packAllDay(items, days, Number.POSITIVE_INFINITY, timeZone) : null), [unfolded, items, days, timeZone]);
   const busy = week?.busy ?? false;
+  const lead = week?.lead;
   const allDay = whole ?? folded;
-  return useMemo(() => (week ? { step, days, more, busy, timed, allDay, folded } : null), [week, step, days, more, busy, timed, allDay, folded]);
+  return useMemo(() => (week ? { step, days, more, busy, lead, timed, allDay, folded } : null), [week, step, days, more, busy, lead, timed, allDay, folded]);
 }
 
 function Pane({ step, fill = false, children }: { step: Slot; fill?: boolean; children: ReactNode }) {
@@ -137,31 +141,10 @@ function Pane({ step, fill = false, children }: { step: Slot; fill?: boolean; ch
   );
 }
 
-export function Calendar({
-  days,
-  items,
-  more,
-  busy,
-  previous,
-  next,
-  timeZone,
-  today,
-  hours,
-  snap,
-  selected,
-  draft,
-  labelOf,
-  onOpen,
-  onDraft,
-  onPlace,
-  onLift,
-  onDelete,
-  leadOf,
-  addOn,
-}: CalendarProps) {
+export function Calendar({ days, items, more, busy, previous, next, timeZone, today, hours, snap, selected, draft, labelOf, onOpen, onDraft, onPlace, onLift, onDelete, lead, onDay }: CalendarProps) {
   const hexOf = usePaletteHex();
   const [unfolded, setUnfolded] = useState(false);
-  const current = useMemo(() => ({ days, items, more, busy }), [days, items, more, busy]);
+  const current = useMemo(() => ({ days, items, more, busy, lead }), [days, items, more, busy, lead]);
   const shown = usePlaced(0, current, timeZone, unfolded) as PlacedWeek;
   const before = usePlaced(-1, previous, timeZone, unfolded);
   const after = usePlaced(1, next, timeZone, unfolded);
@@ -170,7 +153,7 @@ export function Calendar({
   const folds = [...folded.folded.values()].some((hidden) => hidden > 0);
   const allDayRow = useId();
   const [held, setHeld] = useState<string | null>(null);
-  const parts = useMemo<ItemParts>(() => ({ timeZone, today, labelOf, onOpen, onDelete, hexOf, leadOf }), [timeZone, today, labelOf, onOpen, onDelete, hexOf, leadOf]);
+  const parts = useMemo<ItemParts>(() => ({ timeZone, today, labelOf, onOpen, onDelete, hexOf }), [timeZone, today, labelOf, onOpen, onDelete, hexOf]);
   const drafted = useMemo(
     () => (draft ? placeTimed([{ type: blockType.slug, id: "", title: "", field: "", day: "", at: draft.start, end: draft.end, color: null }], days, timeZone, shortest) : null),
     [draft, days, timeZone],
@@ -206,7 +189,7 @@ export function Calendar({
               {weeks.map((week) => (
                 <Pane key={week.days[0]} step={week.step}>
                   {week.days.map((day) => (
-                    <DayHead key={day} day={day} today={day === today} />
+                    <DayHead key={day} day={day} today={today} onDay={onDay} />
                   ))}
                 </Pane>
               ))}
@@ -240,7 +223,7 @@ export function Calendar({
                       selected={week.step === 0 ? selected : null}
                       held={week.step === 0 ? held : null}
                       parts={parts}
-                      add={addOn?.(day, dayName(day, today))}
+                      lead={week.busy ? null : week.lead?.(day)}
                     />
                   ))}
                 </Pane>
@@ -270,22 +253,40 @@ export function Calendar({
   );
 }
 
-function DayHead({ day, today }: { day: string; today: boolean }) {
+const dayHeadLook = "flex h-calendar-day-head min-w-0 items-center justify-center gap-calendar-day-head-gap border-l max-md:flex-col md:justify-start md:px-calendar-day-head-x";
+
+function DayHead({ day, today, onDay }: { day: string; today: string; onDay: DayPress | undefined }) {
   const weekday = weekdayOf(day);
-  return (
-    <div
-      aria-hidden
-      data-today={today ? "" : undefined}
-      className="flex h-calendar-day-head min-w-0 items-center justify-center gap-calendar-day-head-gap border-l max-md:flex-col md:justify-start md:px-calendar-day-head-x"
-    >
-      <span className="text-calendar-weekday text-muted-foreground uppercase">
+  const isToday = day === today;
+  const face = (
+    <>
+      <span aria-hidden className="text-calendar-weekday text-muted-foreground uppercase">
         <span className="md:hidden">{formatWeekdayOf(weekday, "narrow")}</span>
         <span className="max-md:hidden">{formatWeekdayOf(weekday, "short")}</span>
       </span>
-      <span className={cn("grid size-calendar-today shrink-0 place-items-center rounded-full text-calendar-date", today && "bg-primary text-primary-foreground")}>
+      <span aria-hidden className={cn("grid size-calendar-today shrink-0 place-items-center rounded-full text-calendar-date", isToday && "bg-primary text-primary-foreground")}>
         {formatDay(day, { day: "numeric" })}
       </span>
-    </div>
+    </>
+  );
+  if (!onDay) {
+    return (
+      <div aria-hidden data-today={isToday ? "" : undefined} className={dayHeadLook}>
+        {face}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      data-slot="calendar-day-head"
+      data-today={isToday ? "" : undefined}
+      aria-label={onDay.label(dayName(day, today))}
+      onClick={(event) => onDay.press(day, event.currentTarget)}
+      className={cn(dayHeadLook, "w-full outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset")}
+    >
+      {face}
+    </button>
   );
 }
 
@@ -297,13 +298,14 @@ interface AllDayCellProps {
   selected: string | null;
   held: string | null;
   parts: ItemParts;
-  add: ReactNode;
+  lead: ReactNode;
 }
 
-function AllDayCell({ name, items, hidden, busy, selected, held, parts, add }: AllDayCellProps) {
+function AllDayCell({ name, items, hidden, busy, selected, held, parts, lead }: AllDayCellProps) {
   return (
     <fieldset aria-label={name} className="flex min-w-0 flex-col gap-calendar-chips border-l px-calendar-cell py-calendar-cell">
       {busy && <Skeleton aria-hidden className="h-chip w-full shrink-0 rounded-item" />}
+      {lead}
       {items.map((item) => (
         <AllDayChip key={`${item.type}:${item.id}:${item.field}`} item={item} selected={marked(item.id, selected, held)} parts={parts} />
       ))}
@@ -313,7 +315,6 @@ function AllDayCell({ name, items, hidden, busy, selected, held, parts, add }: A
           <span className="md:hidden">{copy.calendar.moreShort(hidden)}</span>
         </span>
       )}
-      {add}
     </fieldset>
   );
 }
@@ -321,20 +322,10 @@ function AllDayCell({ name, items, hidden, busy, selected, held, parts, add }: A
 const chipLook = "flex h-chip w-full shrink-0 items-center gap-calendar-chip px-calendar-item-x text-calendar-chip";
 
 function AllDayChip({ item, selected, parts }: { item: DatedItem; selected: boolean; parts: ItemParts }) {
-  const lead = parts.leadOf?.(item);
-  const chip = (
-    <ItemButton item={item} selected={selected} parts={parts} data-slot="calendar-chip" className={cn(chipLook, lead !== undefined && "md:ps-calendar-chip-lead")}>
-      <ChipText item={item} parts={parts} icon={lead === undefined} />
-    </ItemButton>
-  );
-  if (lead === undefined) return chip;
   return (
-    <div className="relative flex shrink-0">
-      <span data-slot="calendar-chip-lead" className="absolute inset-y-0 start-0 z-10 flex items-center ps-calendar-item-x max-md:hidden">
-        {lead}
-      </span>
-      {chip}
-    </div>
+    <ItemButton item={item} selected={selected} parts={parts} data-slot="calendar-chip" className={chipLook}>
+      <ChipText item={item} />
+    </ItemButton>
   );
 }
 
@@ -557,7 +548,7 @@ const DayColumn = memo(function DayColumn({ day, today, placed, draft, selected,
               className={cn("absolute flex flex-col py-calendar-item-y", item.end === null ? "flex-row items-center gap-calendar-chip text-calendar-chip" : "text-calendar-title")}
             >
               {item.end === null ? (
-                <ChipText item={item} parts={parts} icon />
+                <ChipText item={item} />
               ) : (
                 <>
                   <span className="w-full truncate max-md:text-clip">{item.title}</span>
@@ -648,20 +639,12 @@ function ClockRange({ start, end, timeZone }: { start: string; end: string; time
   );
 }
 
-function chipWhen(item: DatedItem, { timeZone, today }: ItemParts): string | null {
-  if (item.overdue !== undefined) return readDate(item.overdue, today);
-  return item.allDay && item.at !== null ? formatClock(item.at, timeZone) : null;
-}
-
-function ChipText({ item, parts, icon }: { item: DatedItem; parts: ItemParts; icon: boolean }) {
+function ChipText({ item }: { item: DatedItem }) {
   const Icon = entityLooks[item.type as EntitySlug]?.icon;
-  const when = chipWhen(item, parts);
-  const overdue = item.overdue !== undefined;
   return (
     <>
-      {Icon && icon && <Icon aria-hidden className="size-icon shrink-0 text-muted-foreground max-md:hidden" />}
-      {when !== null && <span className={cn("shrink-0 tabular-nums max-md:hidden", overdue ? "text-overdue" : "text-muted-foreground")}>{when}</span>}
-      <span className={cn("min-w-0 truncate max-md:text-clip", item.done && "text-faint line-through", overdue && "max-md:text-overdue")}>{item.title}</span>
+      {Icon && <Icon aria-hidden className="size-icon shrink-0 text-muted-foreground max-md:hidden" />}
+      <span className={cn("min-w-0 truncate max-md:text-clip", item.done && "text-faint line-through")}>{item.title}</span>
     </>
   );
 }

@@ -80,11 +80,16 @@ export function placeTimed(items: readonly DatedItem[], days: readonly string[],
   return new Map([...pieces].map(([day, list]) => [day, inLanes(list.sort(byPlace), shortest)]));
 }
 
+export function allDayOrder(timeZone: string): (a: DatedItem, b: DatedItem) => number {
+  const toDo = datedDueOrder(timeZone);
+  return (a, b) => toDo(a, b) || byName(a, b);
+}
+
 export function packAllDay(items: readonly DatedItem[], days: readonly string[], rows: number, timeZone: string): { shown: ReadonlyMap<string, DatedItem[]>; folded: ReadonlyMap<string, number> } {
   const byDay = new Map(days.map((day) => [day, [] as DatedItem[]]));
   for (const item of items) if (item.at === null || item.allDay) byDay.get(item.day)?.push(item);
-  const toDo = datedDueOrder(timeZone);
-  const sorted = [...byDay].map(([day, list]) => [day, list.sort((a, b) => toDo(a, b) || byName(a, b))] as const);
+  const order = allDayOrder(timeZone);
+  const sorted = [...byDay].map(([day, list]) => [day, list.sort(order)] as const);
   return { shown: new Map(sorted.map(([day, list]) => [day, list.slice(0, rows)])), folded: new Map(sorted.map(([day, list]) => [day, Math.max(0, list.length - rows)])) };
 }
 

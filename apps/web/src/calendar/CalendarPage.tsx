@@ -19,19 +19,18 @@ import {
   formatDayRange,
   isBlockItem,
   isCalendarDay,
-  readDate,
-  type ResolvedEntityType,
   resolveEntityType,
   type Settings,
   shownTypes,
+  taskType,
   weekDays,
   weekOf,
   zonedWall,
 } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
 import { browserTimeZone, errorMessage } from "../api/client";
@@ -45,8 +44,7 @@ import { Page } from "../components/Page";
 import { ActionRow } from "../components/page-parts";
 import { useAllCustomFields } from "../custom-fields/api";
 import { recordQuery } from "../entities/api";
-import { webEntityParts } from "../entities/parts";
-import { newPath, recordPath } from "../entities/paths";
+import { recordPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
@@ -54,7 +52,8 @@ import { useSettings } from "../settings/api";
 import { showErrorToast, showMessageToast } from "../undo/undo";
 import { itemValues, useBlockWrites, useBesideDated, useDated } from "./api";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
-import { Calendar, itemAfter, shownOnly, type WeekItems } from "./Calendar";
+import { Calendar, type DayPress, dayName, itemAfter, shownOnly, type WeekItems } from "./Calendar";
+import { type DayTasks, DayTasksSurface, dayTasksOf, type OpenDay, TasksChip, withoutTasks } from "./DayTasks";
 import { clickSpan, nextHourSpan, spanTimes } from "./layout";
 import { calendarPath } from "./paths";
 import { ShowMenu } from "./ShowMenu";
@@ -80,6 +79,7 @@ type Search = Record<string, unknown>;
 
 const noItems: readonly DatedItem[] = [];
 const noMore: Readonly<Record<string, number>> = {};
+const noTasks: ReadonlyMap<string, DayTasks> = new Map();
 const daysOf = (from: string) => Array.from({ length: weekDays }, (_, index) => daysAfter(from, index));
 const withoutBlock = ({ block: _, ...rest }: Search): Search => rest;
 const dayOf = (search: Search, today: string) => (isCalendarDay(search.day) ? search.day : today);
@@ -103,29 +103,15 @@ function useDatedKinds() {
     const resolved = entityTypes.map((type) => resolveEntityType(type, definitions ?? []));
     const nouns = new Map(resolved.flatMap((type) => type.fields.map((field) => [`${type.slug}:${field.key}`, field.calendarNoun?.title.one ?? field.label] as const)));
     const groups = datedGroups(resolved);
-    const adds = resolved.flatMap((type) =>
-      type.fields.flatMap((field) => {
-        const group = groups.find((each) => each.fields.some((one) => one.type === type.slug && one.field === field.key));
-        return field.custom === null && field.kind === "reminder" && field.allDay && group ? [{ type, field: field.key, group: group.key }] : [];
-      }),
-    );
-    return { groups, adds, nounOf: (item: DatedItem) => nouns.get(`${item.type}:${item.field}`) ?? "" };
+    const tasks = groups.find((group) => group.fields.some((field) => field.type === taskType.slug))?.key ?? null;
+    return { groups, tasks, nounOf: (item: DatedItem) => nouns.get(`${item.type}:${item.field}`) ?? "" };
   }, [definitions]);
 }
 
-function whenOf(item: DatedItem, timeZone: string, today: string): string {
-  const when =
-    item.overdue !== undefined
-      ? copy.calendar.overdue(readDate(item.at ?? item.overdue, today, { time: item.at !== null }))
-      : item.at === null
-        ? copy.calendar.allDay
-        : item.end === null
-          ? formatClock(item.at, timeZone)
-          : copy.calendar.timeRange(formatClock(item.at, timeZone), formatClock(item.end, timeZone));
+function whenOf(item: DatedItem, timeZone: string): string {
+  const when = item.at === null ? copy.calendar.allDay : item.end === null ? formatClock(item.at, timeZone) : copy.calendar.timeRange(formatClock(item.at, timeZone), formatClock(item.end, timeZone));
   return item.done ? copy.calendar.done(when) : when;
 }
-
-const leadOf = (item: DatedItem) => webEntityParts[item.type].tick?.({ id: item.id, title: item.title, done: item.done === true });
 
 function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined): PanelBlock | null {
   const times = record ? blockTimes(record.values) : item?.at && item.end ? { start: item.at, end: item.end } : null;
@@ -164,18 +150,20 @@ function reveal(selector: string) {
 
 interface Shown {
   itemsOf: (all: readonly DatedItem[] | undefined) => readonly DatedItem[];
-  moreOf: (answer: DatedAnswer | undefined) => Readonly<Record<string, number>>;
+  tasksOf: (answer: DatedAnswer | undefined) => ReadonlyMap<string, DayTasks>;
+  leadOf: (tasks: ReadonlyMap<string, DayTasks>) => WeekItems["lead"];
 }
 
-function useBesideWeek({ start, drawn }: { start: string; drawn: boolean }, timeZone: string, { itemsOf, moreOf }: Shown): WeekItems | null {
+function useBesideWeek({ start, drawn }: { start: string; drawn: boolean }, timeZone: string, { itemsOf, tasksOf, leadOf }: Shown): WeekItems | null {
   const range = useMemo(() => ({ from: start, to: daysAfter(start, weekDays - 1), timeZone }), [start, timeZone]);
   const read = useBesideDated(range, drawn).data;
   const answered = read?.items;
-  const more = useMemo(() => moreOf(read), [moreOf, read]);
+  const more = read?.more ?? noMore;
   const days = useMemo(() => daysOf(start), [start]);
   const items = useMemo(() => itemsOf(answered), [itemsOf, answered]);
+  const lead = useMemo(() => leadOf(tasksOf(read)), [leadOf, tasksOf, read]);
   const busy = answered === undefined;
-  return useMemo(() => (drawn ? { days, items, more, busy } : null), [drawn, days, items, more, busy]);
+  return useMemo(() => (drawn ? { days, items, more, busy, lead } : null), [drawn, days, items, more, busy, lead]);
 }
 
 function CalendarWeek({ settings }: { settings: Settings }) {
@@ -196,21 +184,29 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const kinds = useDatedKinds();
   const { hidden, toggle, showAll } = useHiddenGroups();
   const answered = dated.data?.items;
+  const [openDay, setOpenDay] = useState<OpenDay | null>(null);
+  const tasksShown = kinds.tasks !== null && !hidden.has(kinds.tasks);
+  const onDay = useMemo<DayPress | undefined>(
+    () => (tasksShown ? { label: copy.calendar.tasksOn, press: (pressed, anchor) => setOpenDay({ day: pressed, anchor, open: true }) } : undefined),
+    [tasksShown],
+  );
   const shown = useMemo<Shown>(() => {
     const isShown = (each: Pick<DatedItem, "type" | "field">) => !hidden.has(datedGroupOf(each, kinds.groups)?.key ?? "");
     return {
-      itemsOf: (all) => (all ? all.filter(isShown) : noItems),
-      moreOf: (answer) => {
-        const rests = answer?.overdueMore.filter(isShown) ?? [];
-        if (rests.length === 0) return answer?.more ?? noMore;
-        const more = { ...answer?.more };
-        for (const rest of rests) more[rest.day] = (more[rest.day] ?? 0) + rest.more;
-        return more;
-      },
+      itemsOf: (all) => (all ? withoutTasks(all.filter(isShown)) : noItems),
+      tasksOf: (answer) => (onDay ? dayTasksOf(answer, timeZone) : noTasks),
+      leadOf: (tasks) =>
+        onDay &&
+        ((on: string): ReactNode => {
+          const one = tasks.get(on);
+          return one && <TasksChip day={on} tasks={one} onOpen={onDay.press} />;
+        }),
     };
-  }, [hidden, kinds.groups]);
+  }, [hidden, kinds.groups, onDay, timeZone]);
   const items = useMemo(() => shown.itemsOf(answered), [shown, answered]);
-  const more = useMemo(() => shown.moreOf(dated.data), [shown, dated.data]);
+  const more = dated.data?.more ?? noMore;
+  const tasks = useMemo(() => shown.tasksOf(dated.data), [shown, dated.data]);
+  const lead = useMemo(() => shown.leadOf(tasks), [shown, tasks]);
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const snap = Number(settings.calendarSnap);
   const writes = useBlockWrites();
@@ -374,7 +370,8 @@ function CalendarWeek({ settings }: { settings: Settings }) {
       const type = entityTypeOf(each.type);
       return type !== undefined && recordPath(type, each.id) === returned;
     });
-    if (opened && focusLost()) shownOnly(document, `[data-slot=calendar] button[data-item-type="${opened.type}"][data-item-id="${opened.id}"]`)[0]?.focus({ preventScroll: true });
+    const button = opened && (opened.type === taskType.slug ? `[data-slot=calendar-tasks][data-day="${opened.day}"]` : `button[data-item-type="${opened.type}"][data-item-id="${opened.id}"]`);
+    if (button && focusLost()) shownOnly(document, `[data-slot=calendar] ${button}`)[0]?.focus({ preventScroll: true });
   }, [returned, answered]);
 
   const gone = selected !== null && isGone(record.error);
@@ -397,9 +394,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
     return () => cancelAnimationFrame(frame);
   }, [revealed, placed, selected]);
 
-  const labelOf = useCallback((labelled: DatedItem) => copy.calendar.itemName(labelled.title, kinds.nounOf(labelled), whenOf(labelled, timeZone, today)), [kinds, timeZone, today]);
-  const adds = useMemo(() => kinds.adds.filter((add) => !hidden.has(add.group)), [kinds.adds, hidden]);
-  const addOn = useCallback((on: string, name: string) => (adds.length > 0 ? <AddOnDay adds={adds} day={on} dayName={name} /> : null), [adds]);
+  const labelOf = useCallback((labelled: DatedItem) => copy.calendar.itemName(labelled.title, kinds.nounOf(labelled), whenOf(labelled, timeZone)), [kinds, timeZone]);
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
   const thisYear = today.slice(0, 4);
   const range = formatDayRange(from, to, !phone || from.slice(0, 4) !== thisYear || to.slice(0, 4) !== thisYear);
@@ -454,10 +449,20 @@ function CalendarWeek({ settings }: { settings: Settings }) {
           onPlace={writes.place}
           onLift={writes.pause}
           onDelete={onDelete}
-          leadOf={leadOf}
-          addOn={addOn}
+          lead={lead}
+          onDay={onDay}
         />
       </div>
+      {openDay && onDay && (
+        <DayTasksSurface
+          opened={openDay}
+          title={copy.calendar.tasksOn(dayName(openDay.day, today))}
+          tasks={tasks.get(openDay.day)}
+          today={today}
+          timeZone={timeZone}
+          onOpenChange={(open) => setOpenDay((was) => was && { ...was, open })}
+        />
+      )}
       <BlockPanel
         block={block}
         timeZone={timeZone}
@@ -475,19 +480,4 @@ function CalendarWeek({ settings }: { settings: Settings }) {
       />
     </Page>
   );
-}
-
-function AddOnDay({ adds, day, dayName }: { adds: readonly { type: ResolvedEntityType; field: string }[]; day: string; dayName: string }) {
-  return adds.map(({ type, field }) => (
-    <Link
-      key={`${type.slug}:${field}`}
-      to={newPath(type)}
-      search={{ [field]: day }}
-      aria-label={copy.calendar.newOn(copy.records.page.new(type.labels), dayName)}
-      className="flex h-chip shrink-0 items-center gap-calendar-chip rounded-item px-calendar-item-x text-calendar-chip text-faint hover:bg-muted hover:text-muted-foreground max-md:justify-center"
-    >
-      <PlusIcon aria-hidden className="size-icon shrink-0" />
-      <span className="min-w-0 truncate max-md:hidden">{type.labels.title.one}</span>
-    </Link>
-  ));
 }
