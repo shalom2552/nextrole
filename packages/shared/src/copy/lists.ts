@@ -124,7 +124,7 @@ export const lists = {
     unsaved: "Unsaved changes",
     name: common.name,
     defaultName: (n: number) => `${view.title.one} ${n}`,
-    saveAsNew: `Save as New ${view.title.one}`,
+    duplicate: `Duplicate ${view.title.one}`,
     delete: `Delete ${view.title.one}`,
     saveAs: `Save as ${view.title.one}`,
     save: common.save,

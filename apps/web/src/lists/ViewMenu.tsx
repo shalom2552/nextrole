@@ -13,7 +13,7 @@ import { showErrorToast } from "../undo/undo";
 type ViewTab = Pick<SavedView, "id" | "name">;
 
 export interface ViewMenuActions {
-  onSaveAsNew: () => Promise<boolean>;
+  onDuplicate: () => Promise<boolean>;
   onDelete: () => Promise<boolean>;
   onRename: (name: string) => Promise<unknown>;
 }
@@ -51,7 +51,7 @@ interface ViewMenuBodyProps extends ViewMenuActions {
   commitName: RefObject<(() => Promise<boolean>) | null>;
 }
 
-function ViewMenuBody({ view, naming, touch, close, commitName, onSaveAsNew, onDelete, onRename }: ViewMenuBodyProps) {
+function ViewMenuBody({ view, naming, touch, close, commitName, onDuplicate, onDelete, onRename }: ViewMenuBodyProps) {
   const phone = usePickerSheet().touch;
   const root = useRef<HTMLDivElement>(null);
   const name = useRef<HTMLTextAreaElement>(null);
@@ -138,7 +138,7 @@ function ViewMenuBody({ view, naming, touch, close, commitName, onSaveAsNew, onD
         }}
       </InlineField>
       <MenuRows label={title}>
-        <PickerAction icon={CopyPlusIcon} label={copy.lists.views.saveAsNew} touch={touch} disabled={busy} onSelect={() => void run(onSaveAsNew, false)} />
+        <PickerAction icon={CopyPlusIcon} label={copy.lists.views.duplicate} touch={touch} disabled={busy} onSelect={() => void run(onDuplicate, false)} />
         <PickerAction icon={Trash2Icon} label={copy.lists.views.delete} touch={touch} disabled={busy} destructive onSelect={() => void run(onDelete, true)} />
       </MenuRows>
     </div>

@@ -1,6 +1,6 @@
 import { copy } from "@nextrole/shared";
 import { ChevronDownIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -28,7 +28,7 @@ function saveFailed(error: unknown, name: string | null) {
 }
 
 export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement | null>, listFailed = false): ViewTabsParts {
-  const { views, current, fixed, dirty, intoAll, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
+  const { views, current, fixed, storable, loose, saving, switchTo: onSwitch, save: onSave, saveAsNew: onSaveAsNew, reset: onReset, rename: onRename, remove: onDelete } = handle;
   const loaded = views.data;
   const saved = useMemo(() => loaded?.filter((view) => view.key === null), [loaded]);
   const failure = loadFailure(views);
@@ -82,6 +82,25 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
       return false;
     }
   }
+
+  const keepKey = storable ? JSON.stringify([current, saving]) : null;
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const failed = keepKey !== null && keepKey === failedKey;
+  const marked = loose || failed;
+  const [keeping, setKeeping] = useState(false);
+  const sent = useRef<string | null>(null);
+  const keep = useEffectEvent(async (key: string) => {
+    setKeeping(true);
+    sent.current = key;
+    const done = await saveInto();
+    setFailedKey(done ? null : key);
+    setKeeping(false);
+  });
+  useEffect(() => {
+    if (keepKey === null) sent.current = null;
+    if (keepKey === null || keeping || keepKey === sent.current) return;
+    void keep(keepKey);
+  }, [keepKey, keeping]);
 
   async function saveAsNew(): Promise<boolean> {
     try {
@@ -160,7 +179,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                 data-view-tab={key}
                 aria-selected={on}
                 tabIndex={key === rovingKey ? 0 : -1}
-                aria-describedby={[on && dirty && changedId, menu && optionsId].filter(Boolean).join(" ") || undefined}
+                aria-describedby={[on && marked && changedId, menu && optionsId].filter(Boolean).join(" ") || undefined}
                 aria-haspopup={menu ? "dialog" : undefined}
                 aria-expanded={menu ? open : undefined}
                 {...(menu ? {} : { "aria-controls": undefined })}
@@ -176,7 +195,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                     {tab.name}
                   </span>
                 </span>
-                {on && dirty && <span aria-hidden data-slot="unsaved-cue" className="size-cue shrink-0 rounded-chip bg-primary-ink" />}
+                {on && marked && <span aria-hidden data-slot="unsaved-cue" className="size-cue shrink-0 rounded-chip bg-primary-ink" />}
                 {menu && <ChevronDownIcon aria-hidden className="size-icon shrink-0 text-faint" />}
               </button>
             );
@@ -194,7 +213,7 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                 }}
                 trigger={element}
                 naming={naming === id}
-                onSaveAsNew={saveAsNew}
+                onDuplicate={saveAsNew}
                 onDelete={() => remove(id)}
                 onRename={(name) => onRename(id, name)}
               />
@@ -220,18 +239,18 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
         </span>
       </div>
     ),
-    actions: dirty ? (
+    actions: marked ? (
       <div ref={actionsBox} className="flex shrink-0 items-center gap-buttons">
         <Button variant="ghost" size={actionSize} aria-label={copy.lists.views.resetChanges} data-edge={phone ? "start" : undefined} onClick={reset}>
           {copy.lists.views.reset}
         </Button>
-        {saved !== undefined && !fixed && selected === null && (
+        {saved !== undefined && !fixed && selected === null && loose && (
           <Button variant="outline" size={actionSize} aria-disabled={busy || undefined} onClick={() => void create()}>
             {busyOn === "new" && <LoaderCircleIcon aria-hidden className="animate-spin" />}
             {copy.lists.views.saveAs}
           </Button>
         )}
-        {saved !== undefined && (selected !== null || intoAll) && (
+        {saved !== undefined && failed && (
           <Button variant="outline" size={actionSize} aria-disabled={busy || undefined} aria-label={copy.lists.views.saveChanges} onClick={() => void save()}>
             {busyOn === "save" && <LoaderCircleIcon aria-hidden className="animate-spin" />}
             {copy.lists.views.save}

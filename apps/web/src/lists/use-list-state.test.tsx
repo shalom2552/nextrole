@@ -111,6 +111,7 @@ test("Show Archived on a fixed view is kept in the URL as an unsaved change", as
   expect(router.state.location.search).toEqual({ archived: true });
   expect(stateOf()?.showArchived).toBe(true);
   expect(list().dirty).toBe(true);
+  expect([list().storable, list().loose]).toEqual([true, false]);
 });
 
 test("changing one setting never rewrites another's param, stale parts included", async () => {
@@ -149,6 +150,7 @@ test("the URL's view gives the state, a param overrides it, and the overridden l
   expect(list().viewQuery.data?.id).toBe(near.id);
   expect(stateOf()).toEqual({ ...near.state, search: "beta", group: "kind" });
   expect(list().dirty).toBe(true);
+  expect([list().storable, list().loose]).toEqual([true, false]);
 });
 
 test("an override equal to the view's value is not an unsaved change", async () => {
@@ -324,10 +326,11 @@ test("All opens with its saved look but never its saved filters or archived swit
   expect(stateOf()).toMatchObject({ sort: allLook.sort, group: "kind", filters: [], showArchived: false });
   expect(list().viewQuery.data?.id).toBe(allRow.id);
   expect(list().dirty).toBe(false);
-  expect(list().intoAll).toBe(false);
+  expect(list().storable).toBe(false);
+  expect(list().loose).toBe(false);
 });
 
-test("on All a look change can save into All and a filter cannot", async () => {
+test("on All a look change can be stored into All and a filter cannot, so it stays loose", async () => {
   loaded.current = listData;
   serveViews([allRow]);
   const { router } = renderList("/organizations");
@@ -335,12 +338,13 @@ test("on All a look change can save into All and a filter cannot", async () => {
   await viewsIn();
 
   await act(() => list().change({ filters: [live] }));
-  expect(list().intoAll).toBe(false);
+  expect([list().storable, list().loose]).toEqual([false, true]);
   await act(() => list().change({ hideEmpty: true }));
-  expect(list().intoAll).toBe(true);
+  expect([list().storable, list().loose]).toEqual([true, true]);
 
   await act(() => views().save());
-  await waitFor(() => expect(list().intoAll).toBe(false));
+  await waitFor(() => expect(list().storable).toBe(false));
+  expect(list().loose).toBe(true);
   expect(viewsApi().views.find(({ id }) => id === allRow.id)?.state).toMatchObject({ ...allLook, hideEmpty: true, filters: [], showArchived: false });
   expect(router.state.location.search).toEqual({ filters: [live] });
 });

@@ -31,7 +31,8 @@ export interface ListStateHandle {
   settleSearch: () => void;
   current: string | null;
   fixed: boolean;
-  intoAll: boolean;
+  storable: boolean;
+  loose: boolean;
   viewQuery: LoadingQuery<SavedView | null>;
   dirty: boolean;
   saving: ListState;
@@ -199,13 +200,18 @@ export function useListState({ search, place, read: inUrl }: ListUrl, loaded: Li
   const saving = useMemo(() => asSaved(read.live), [read]);
   const dirty = useMemo(() => !!data && read.base !== null && !isSameSetting(asSaved(resolve(saving)), asSaved(resolve(read.base))), [data, read, saving, resolve]);
 
-  const onAllTab = builtIn === null && home !== null && !Object.hasOwn(shown, viewParam);
-  const intoAll = useMemo((): boolean => {
-    if (!onAllTab || !dirty || !read.view || read.base === null) return false;
+  const stored = useMemo((): readonly (keyof ListState)[] => {
+    if (!read.view) return [];
+    if (builtIn) return builtIn.saved;
+    return Object.hasOwn(shown, viewParam) ? listStateKeys : (home?.saved ?? []);
+  }, [read, builtIn, home, shown]);
+  const { storable, loose } = useMemo(() => {
+    if (!dirty || read.base === null) return { storable: false, loose: false };
     const now = asSaved(resolve(saving));
     const was = asSaved(resolve(read.base));
-    return home.saved.some((key) => !isSameSetting(now[key], was[key]));
-  }, [onAllTab, dirty, read, saving, resolve, home]);
+    const differs = listStateKeys.filter((key) => !isSameSetting(now[key], was[key]));
+    return { storable: differs.some((key) => stored.includes(key)), loose: differs.some((key) => !stored.includes(key)) };
+  }, [dirty, read, saving, resolve, stored]);
 
   const named = builtIn !== null || home !== null || Object.hasOwn(search, viewParam);
   const { error, failureReason, isFetching, refetch } = savedViews;
@@ -338,5 +344,5 @@ export function useListState({ search, place, read: inUrl }: ListUrl, loaded: Li
   );
 
   const current = builtIn ? (read.view?.id ?? null) : typeof search[viewParam] === "string" ? (search[viewParam] as string) : null;
-  return { data, state, change, typeSearch, settleSearch, current, fixed: builtIn !== null, intoAll, viewQuery, dirty, saving, show, reset, settleAfter, forget };
+  return { data, state, change, typeSearch, settleSearch, current, fixed: builtIn !== null, storable, loose, viewQuery, dirty, saving, show, reset, settleAfter, forget };
 }

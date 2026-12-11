@@ -72,13 +72,12 @@ test("the heading shows at once, the board has the Stages in order with no view 
   expect(await screen.findByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
 });
 
-test("a changed filter saves into the Pipeline view", async () => {
+test("a changed filter is kept in the Pipeline view at once, with no Save to press", async () => {
   const filters = encodeURIComponent(JSON.stringify([{ field: "stage", type: "options", ids: [saved.id] }]));
   open(`?filters=${filters}`);
 
-  fireEvent.click(await screen.findByRole("button", { name: copy.lists.views.saveChanges }));
-
   await waitFor(() => expect(views.fetch.mock.calls.some(([url, init]) => url === `/api/views/${pipelineView.id}` && init?.method === "PATCH")).toBe(true));
+  expect(screen.queryByRole("button", { name: copy.lists.views.saveChanges })).toBeNull();
 });
 
 test("a card shows the days since its Application's last Interaction, counting no planned one, and nothing when there is none", async () => {
