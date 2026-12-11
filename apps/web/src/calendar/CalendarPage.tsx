@@ -280,7 +280,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
           ? (on: string): ReactNode => {
               const one = tasks.get(on);
               const rest = others.get(on);
-              return (one || rest) && <DayChip day={on} tasks={one} others={rest && othersCount(rest)} onOpen={press} button={counted && length === 1} />;
+              const head = counted && length === 1;
+              return (one || rest || (head && tasksShown)) && <DayChip day={on} tasks={one} others={rest && othersCount(rest)} onOpen={press} button={head} adds={tasksShown} />;
             }
           : undefined,
     };

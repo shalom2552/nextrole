@@ -306,9 +306,9 @@ function DayHead({ day, today, onDay, oneDay = false }: { day: string; today: st
   const look = cn(dayHeadLook, oneDay ? oneDayHeadLook : weekHeadLook);
   const face = (
     <>
-      <span aria-hidden className="text-calendar-weekday text-muted-foreground uppercase">
-        <span className={cn(!oneDay && "md:hidden")}>{formatWeekdayOf(weekday, oneDay ? "short" : "narrow")}</span>
-        {!oneDay && <span className="max-md:hidden">{formatWeekdayOf(weekday, "short")}</span>}
+      <span aria-hidden className={cn("text-calendar-weekday text-muted-foreground uppercase", oneDay && "max-md:text-body max-md:text-foreground max-md:normal-case")}>
+        <span className={cn(oneDay ? "max-md:hidden" : "md:hidden")}>{formatWeekdayOf(weekday, oneDay ? "short" : "narrow")}</span>
+        <span className={cn(oneDay ? "md:hidden" : "max-md:hidden")}>{formatWeekdayOf(weekday, oneDay ? "long" : "short")}</span>
       </span>
       <span aria-hidden className={cn("grid size-calendar-today shrink-0 place-items-center rounded-full text-calendar-date", isToday && "bg-primary text-primary-foreground")}>
         {formatDay(day, { day: "numeric" })}
@@ -355,7 +355,7 @@ function AllDayCell({ name, items, hidden, busy, selected, held, parts, lead, on
       data-slot="calendar-day-cell"
       className={cn(
         "flex min-w-0 gap-calendar-chips px-calendar-cell py-calendar-cell",
-        oneDay ? "max-h-calendar-day-row flex-1 flex-wrap items-center gap-x-calendar-chip overflow-y-auto" : "flex-col border-l",
+        oneDay ? "max-h-calendar-day-row flex-1 flex-wrap items-center gap-x-calendar-chip overflow-y-auto max-md:justify-end" : "flex-col border-l",
       )}
     >
       {busy && <Skeleton aria-hidden className={cn("h-chip shrink-0 rounded-item", oneDay ? "w-calendar-row-chip" : "w-full")} />}

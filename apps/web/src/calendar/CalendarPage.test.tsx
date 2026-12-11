@@ -342,15 +342,31 @@ test("on a phone Day view shows one count button for all the day's all-day items
     await screen.findByRole("region", { name: "Friday, December 11" });
 
     const friday = allDayGroup("Friday, December 11");
-    const count = await within(friday).findByRole("button", { name: `${copy.calendar.openTasks(1, 0)}, ${copy.calendar.allDayItems(5)}` });
+    const count = await within(friday).findByRole("button", { name: copy.calendar.toDo(6) });
     expect(within(friday).getAllByRole("button")).toEqual([count]);
-    expect(count.textContent).toContain("6");
+    expect(document.getElementById(count.getAttribute("aria-describedby") ?? "")?.textContent).toBe(`${copy.calendar.openTasks(1, 0)}, ${copy.calendar.allDayItems(5)}`);
+    expect(screen.getByText("Friday")).toBeDefined();
     expect(screen.queryByRole("button", { name: new RegExp(`, ${copy.terms.followUp.title.one}, `) })).toBeNull();
     expect(screen.queryByText(copy.calendar.moreShort(2))).toBeNull();
 
     fireEvent.click(count);
     const sheet = await screen.findByRole("dialog", { name: "Friday, December 11" });
     expect(rowTitles(within(sheet).getAllByRole("region")[1] as HTMLElement)).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+  });
+});
+
+test("on a phone Day view the head is one row: the full weekday, the date, and a button with what is left to do and how much is overdue; an empty day offers Add Task, which opens the day's sheet", async () => {
+  setup({ tasks: someTasks() });
+  await onPhone(async () => {
+    await openAddress("/calendar?day=2026-12-09");
+    const count = await within(await waitFor(today)).findByRole("button", { name: new RegExp(`^${copy.calendar.toDo(4)}.+${copy.calendar.overdueCount(2)}$`) });
+    expect(count.textContent).toBe(`${copy.calendar.toDo(4)}${copy.common.separator}${copy.calendar.overdueCount(2)}`);
+    expect(count.querySelector(".text-overdue")?.textContent).toBe(`${copy.common.separator}${copy.calendar.overdueCount(2)}`);
+
+    await openAddress("/calendar?day=2026-12-12");
+    const saturday = await waitFor(() => allDayGroup("Saturday, December 12"));
+    fireEvent.click(await within(saturday).findByRole("button", { name: copy.records.tasks.add }));
+    expect(await screen.findByRole("dialog", { name: "Saturday, December 12" })).toBeDefined();
   });
 });
 

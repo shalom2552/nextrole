@@ -1,6 +1,6 @@
 import { copy, type DatedAnswer, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, readDate, reminderOf, taskDayField, taskType } from "@nextrole/shared";
-import { CheckIcon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { CheckIcon, PlusIcon } from "lucide-react";
+import { type MouseEvent, type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { GroupBand } from "../components/GroupBand";
@@ -94,33 +94,55 @@ interface DayChipProps {
   others?: OthersCount;
   onOpen: (day: string, opener: HTMLElement) => void;
   button?: boolean;
+  adds?: boolean;
 }
 
-export function DayChip({ day, tasks, others = noOthers, onOpen, button = false }: DayChipProps) {
+export function DayChip({ day, tasks, others = noOthers, onOpen, button = false, adds = false }: DayChipProps) {
   const counts = countOf(tasks, usePendingTicks());
+  const detailId = useId();
   const shown = counts.open + others.open;
   const done = counts.done + others.done;
-  if (shown === 0 && done === 0) return null;
+  const empty = shown === 0 && done === 0;
+  if (empty && !(button && adds)) return null;
   const tone = counts.overdue > 0 ? "overdue" : shown > 0 ? "open" : "done";
   const Icon = shown > 0 ? TaskIcon : CheckIcon;
   const number = shown > 0 ? shown : done;
   const { labels } = taskType;
   if (button) {
+    const open = (event: MouseEvent<HTMLButtonElement>) => onOpen(day, event.currentTarget);
+    if (empty)
+      return (
+        <Button variant="outline" data-slot="calendar-day-chip" data-day={day} data-tone="empty" onClick={open} className="pointer-coarse:min-h-button-hit">
+          <PlusIcon aria-hidden />
+          {copy.records.tasks.add}
+        </Button>
+      );
     return (
-      <Button
-        variant="outline"
-        data-slot="calendar-day-chip"
-        data-day={day}
-        data-tone={tone}
-        aria-label={chipLabel(counts, others)}
-        onClick={(event) => onOpen(day, event.currentTarget)}
-        className="tabular-nums"
-      >
-        <span className={cn("flex items-center gap-button-gap", tone === "done" && "text-faint", tone === "overdue" && "text-overdue")}>
-          <Icon aria-hidden />
-          {number}
+      <>
+        <Button
+          variant="outline"
+          data-slot="calendar-day-chip"
+          data-day={day}
+          data-tone={tone}
+          aria-describedby={detailId}
+          onClick={open}
+          className="min-w-0 tabular-nums pointer-coarse:min-h-button-hit"
+        >
+          <Icon aria-hidden className={cn(tone === "done" && "text-faint")} />
+          <span className="truncate">
+            <span className={cn(tone === "done" && "text-faint")}>{shown > 0 ? copy.calendar.toDo(shown) : copy.calendar.doneCount(done)}</span>
+            {counts.overdue > 0 && (
+              <span className="text-overdue">
+                {copy.common.separator}
+                {copy.calendar.overdueCount(counts.overdue)}
+              </span>
+            )}
+          </span>
+        </Button>
+        <span id={detailId} hidden>
+          {chipLabel(counts, others)}
         </span>
-      </Button>
+      </>
     );
   }
   return (
