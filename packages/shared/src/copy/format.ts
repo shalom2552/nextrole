@@ -9,6 +9,12 @@ export const plural = (n: number, forms: Forms) => (plurals.select(n) === "one" 
 
 export const count = (n: number, forms: Forms) => `${n.toLocaleString("en-US")} ${plural(n, forms)}`;
 
+const ordinals = new Intl.PluralRules("en-US", { type: "ordinal" });
+
+const ordinalEnds: Record<Intl.LDMLPluralRule, string> = { zero: "th", one: "st", two: "nd", few: "rd", many: "th", other: "th" };
+
+export const ordinal = (n: number) => `${n}${ordinalEnds[ordinals.select(n)]}`;
+
 export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const joiners = {

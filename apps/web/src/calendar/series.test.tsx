@@ -9,7 +9,7 @@ import { fakeViewsApi } from "../views/fake-api";
 
 const zone = browserTimeZone();
 const at = (day: string, hour: number, minute = 0) => wallInstant(day, hour * 60 + minute, zone);
-const weekdays = reminderOf({ at: at("2026-11-30", 9), timed: true }, "weekly", [1, 2, 3, 4, 5]);
+const weekdays = reminderOf({ at: at("2026-11-30", 9), timed: true }, "weekly", { days: [1, 2, 3, 4, 5] });
 const outreach = testRecord(90, { ...emptyEntityValues(blockType), name: "Outreach", color: null, ...blockValues({ start: at("2026-11-30", 9), end: at("2026-11-30", 10) }, weekdays) });
 const scope = copy.calendar.repeatScope;
 const blockWrites = () => api.writes.filter((write) => write.url.startsWith(`/api/entities/${blockType.slug}`));

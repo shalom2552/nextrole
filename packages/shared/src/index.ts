@@ -17,7 +17,7 @@ export * from "./entities/interactions.js";
 export * from "./entities/notes.js";
 export * from "./notes/choices.js";
 export * from "./notes/reminders.js";
-export * from "./notes/repeat-words.js";
+export * from "./fields/repeat-words.js";
 export * from "./entities/organizations.js";
 export * from "./entities/tasks.js";
 export * from "./entity-types.js";

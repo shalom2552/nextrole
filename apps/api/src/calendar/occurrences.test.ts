@@ -14,7 +14,7 @@ const weekdays = [1, 2, 3, 4, 5];
 const rule = (repeat: Reminder["repeat"], days: number[] = [], until: string | null = null, anchor: number | null = null) => ({ repeat, days, until, anchor });
 type Rule = ReturnType<typeof rule>;
 const times = (day: string, from: string, to: string, { repeat, days, until, anchor }: Rule = rule("never")) => ({
-  start: reminderOf({ at: at(day, from), timed: true }, repeat, days, anchor, until),
+  start: reminderOf({ at: at(day, from), timed: true }, repeat, { days, anchor, until }),
   end: at(day, to),
 });
 
@@ -166,6 +166,21 @@ describe("this day and after", () => {
     const monthly = await create({ name: "Review", ...times("2026-10-31", "09:00", "10:00", rule("monthly")) });
     await written(await change(monthly.id, "2026-11-30", "after", { name: "Monthly Review" }));
     expect(await week("2026-11-30", "2026-12-31")).toEqual(["2026-11-30 09:00 Monthly Review", "2026-12-31 09:00 Monthly Review"]);
+  });
+
+  test("a series every 2 weeks split from a later day keeps its weeks, and its off weeks are not its days", async () => {
+    const start = reminderOf({ at: at("2026-11-16", "09:00"), timed: true }, "weekly", { days: [1, 3], every: 2 });
+    const series = await create({ name: "Review", start, end: at("2026-11-16", "10:00") });
+    expect((await change(series.id, "2026-11-23", "day", { name: "Calls" })).json().message).toBe(words.notOccurrenceError);
+    await written(await change(series.id, "2026-12-02", "after", { name: "Calls" }));
+    expect(await week("2026-11-16", "2026-12-20")).toEqual([
+      "2026-11-16 09:00 Review",
+      "2026-11-18 09:00 Review",
+      "2026-11-30 09:00 Review",
+      "2026-12-02 09:00 Calls",
+      "2026-12-14 09:00 Calls",
+      "2026-12-16 09:00 Calls",
+    ]);
   });
 
   test("a delete from a later day ends the series the day before and drops its changed days from then; one Undo restores the exact rows", async () => {

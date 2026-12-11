@@ -3,6 +3,7 @@ import {
   type FieldDefinition,
   type FieldOfKind,
   type DayTime,
+  everyMax,
   type FollowUp,
   fixedListOf,
   type Reminder,
@@ -57,6 +58,7 @@ export const reminderKeys = (field: FieldDefinition) => ({
   days: `${field.key}Days`,
   anchor: `${field.key}Anchor`,
   until: `${field.key}Until`,
+  every: `${field.key}Every`,
 });
 
 const dayTimeColumns = (field: FieldDefinition) => ({
@@ -219,6 +221,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
         .default(sql`'{}'`),
       [reminderKeys(field).anchor]: smallint(`${snakeCase(field.key)}_anchor`),
       [reminderKeys(field).until]: date(`${snakeCase(field.key)}_until`, { mode: "string" }),
+      [reminderKeys(field).every]: smallint(`${snakeCase(field.key)}_every`),
     }),
     write: (field, value) => {
       const reminder = value as Reminder | null;
@@ -229,18 +232,29 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
         [keys.days]: reminder?.days ?? [],
         [keys.anchor]: reminder?.anchor ?? null,
         [keys.until]: reminder?.until ?? null,
+        [keys.every]: reminder ? (reminder.every ?? 1) : null,
       };
     },
     read: (field, row) => {
       const when = readDayTimeRow(field, row);
       const keys = reminderKeys(field);
-      const until = row[keys.until];
-      return when && { ...when, repeat: row[keys.repeat], days: row[keys.days], anchor: row[keys.anchor] ?? null, ...(typeof until === "string" && { until }) };
+      const [until, every] = [row[keys.until], row[keys.every]];
+      return (
+        when && {
+          ...when,
+          repeat: row[keys.repeat],
+          days: row[keys.days],
+          anchor: row[keys.anchor] ?? null,
+          ...(typeof until === "string" && { until }),
+          ...(typeof every === "number" && every > 1 && { every }),
+        }
+      );
     },
     match: null,
     checks: (field, tableName, columns) => {
       const keys = reminderKeys(field);
-      const [at, timed, repeat, days, anchor, until] = [keys.at, keys.timed, keys.repeat, keys.days, keys.anchor, keys.until].map((key) => columns[key]) as [
+      const [at, timed, repeat, days, anchor, until, every] = [keys.at, keys.timed, keys.repeat, keys.days, keys.anchor, keys.until, keys.every].map((key) => columns[key]) as [
+        PgColumn,
         PgColumn,
         PgColumn,
         PgColumn,
@@ -262,6 +276,7 @@ const kindParts: { [K in DeclaredFieldKind]: KindPart<K> } = {
         check(`${name}_days_known`, sql`${days} <@ '{0,1,2,3,4,5,6}'::smallint[] AND (${repeat} = 'weekly' OR cardinality(${days}) = 0)`),
         check(`${name}_anchor_known`, sql`${anchor} IS NULL OR (${repeat} = 'monthly' AND ${anchor} BETWEEN 1 AND 31)`),
         check(`${name}_until_known`, sql`${until} IS NULL OR (${repeat} IS NOT NULL AND ${repeat} <> 'never')`),
+        check(`${name}_every_known`, sql`${every} IS NULL OR (${at} IS NOT NULL AND ${every} BETWEEN 1 AND ${sql.raw(String(everyMax))})`),
       ];
     },
   },

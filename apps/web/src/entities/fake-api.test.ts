@@ -235,7 +235,7 @@ test("the fake's Note Reminders follow the shared rules: a stored Done on a repe
 
 test("one day of a series changes and the days after it go as the api does it, and the dated read shows both", async () => {
   const at = (day: string, time: string) => `${day}T${time}:00.000Z`;
-  const rule = reminderOf({ at: at("2030-01-07", "09:00"), timed: true }, "weekly", [1, 2, 3, 4, 5]);
+  const rule = reminderOf({ at: at("2030-01-07", "09:00"), timed: true }, "weekly", { days: [1, 2, 3, 4, 5] });
   const series = testRecord(20, { ...emptyEntityValues(blockType), name: "Outreach", ...blockValues({ start: at("2030-01-07", "09:00"), end: at("2030-01-07", "10:00") }, rule) });
   const api = fakeEntitiesApi({ records: structuredClone({ blocks: [series] }), fallback: async () => Response.json({}, { status: 404 }) });
   const week = async () => {

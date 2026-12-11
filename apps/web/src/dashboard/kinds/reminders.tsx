@@ -23,7 +23,7 @@ const words = copy.dashboard.kinds.reminders;
 
 const rowKey = (reminder: OpenReminder) => reminder.id;
 
-const markable = ({ id, title, at, timed, repeat, days, anchor }: OpenReminder): MarkableNote => ({ id, title, reminder: { at, timed, repeat, days, anchor } });
+const markable = ({ id, title, type: _, ...reminder }: OpenReminder): MarkableNote => ({ id, title, reminder });
 
 function usePushReminder() {
   const { mutateAsync } = useUpdateEntity(noteType);
@@ -68,7 +68,7 @@ export default defineWidgetKind({
                   key={reminder.id}
                   record={{ type: noteType.slug, id: reminder.id }}
                   title={reminder.title}
-                  detail={repeatWords(reminder.repeat, reminder.days)}
+                  detail={repeatWords(reminder, whenDay(reminder))}
                   when={when.text}
                   tone={when.tone}
                   actions={(write) => (

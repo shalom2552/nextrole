@@ -59,7 +59,7 @@ const words = copy.server.occurrences;
 
 const refused = (status: OccurrenceRefusal["status"], message: string): OccurrenceRefusal => ({ status, message });
 
-const ruleOf = (reminder: Reminder) => JSON.stringify([reminder.repeat, reminder.days, reminder.anchor, reminder.until ?? null]);
+const ruleOf = (reminder: Reminder) => JSON.stringify([reminder.repeat, reminder.days, reminder.anchor, reminder.until ?? null, reminder.every ?? 1]);
 
 function storedOf(type: EntityType, values: Values): EntityValues {
   const computed = new Set(type.fields.filter((field) => !isStoredField(field)).map((field) => field.key));
@@ -103,7 +103,7 @@ export function occurrenceWrite(type: EntityType, { series, part, day, today, ti
   }
   if (day < today) return refused(409, words.pastError);
   const first = reminderDay(rule, timeZone) === day;
-  const ended = { [start.key]: reminderOf(rule, rule.repeat, rule.days, rule.anchor, daysAfter(day, -1)) };
+  const ended = { [start.key]: reminderOf(rule, rule.repeat, { ...rule, until: daysAfter(day, -1) }) };
   if (edits === null) return first ? { kind: "delete" } : { kind: "cut", series: ended, from: day, next: null };
   const moved = sent === null ? (occurrence[start.key] as Reminder) : sameRule ? { ...reminderOn(rule, reminderDay(sent, timeZone), timeZone), at: sent.at, timed: sent.timed } : sent;
   const times = timesOf(shape, occurrence, moved, edits);

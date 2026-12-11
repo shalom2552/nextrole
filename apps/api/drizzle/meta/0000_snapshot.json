@@ -1,5 +1,5 @@
 {
-  "id": "c7e4ec90-6957-42cc-8c03-0b92525927ba",
+  "id": "1cbd6dda-a8ed-4242-ae25-f4f095e53223",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -387,6 +387,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "start_every": {
+          "name": "start_every",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "end": {
           "name": "end",
           "type": "timestamp with time zone",
@@ -508,6 +514,10 @@
         "blocks_start_until_known": {
           "name": "blocks_start_until_known",
           "value": "\"blocks\".\"start_until\" IS NULL OR (\"blocks\".\"start_repeat\" IS NOT NULL AND \"blocks\".\"start_repeat\" <> 'never')"
+        },
+        "blocks_start_every_known": {
+          "name": "blocks_start_every_known",
+          "value": "\"blocks\".\"start_every\" IS NULL OR (\"blocks\".\"start_at\" IS NOT NULL AND \"blocks\".\"start_every\" BETWEEN 1 AND 99)"
         }
       },
       "isRLSEnabled": false
@@ -2433,6 +2443,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "reminder_every": {
+          "name": "reminder_every",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "state": {
           "name": "state",
           "type": "text",
@@ -2508,6 +2524,10 @@
         "notes_reminder_until_known": {
           "name": "notes_reminder_until_known",
           "value": "\"notes\".\"reminder_until\" IS NULL OR (\"notes\".\"reminder_repeat\" IS NOT NULL AND \"notes\".\"reminder_repeat\" <> 'never')"
+        },
+        "notes_reminder_every_known": {
+          "name": "notes_reminder_every_known",
+          "value": "\"notes\".\"reminder_every\" IS NULL OR (\"notes\".\"reminder_at\" IS NOT NULL AND \"notes\".\"reminder_every\" BETWEEN 1 AND 99)"
         },
         "notes_state_known": {
           "name": "notes_state_known",
@@ -3907,6 +3927,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "day_every": {
+          "name": "day_every",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
         "state": {
           "name": "state",
           "type": "text",
@@ -4021,6 +4047,10 @@
         "tasks_day_until_known": {
           "name": "tasks_day_until_known",
           "value": "\"tasks\".\"day_until\" IS NULL OR (\"tasks\".\"day_repeat\" IS NOT NULL AND \"tasks\".\"day_repeat\" <> 'never')"
+        },
+        "tasks_day_every_known": {
+          "name": "tasks_day_every_known",
+          "value": "\"tasks\".\"day_every\" IS NULL OR (\"tasks\".\"day_at\" IS NOT NULL AND \"tasks\".\"day_every\" BETWEEN 1 AND 99)"
         },
         "tasks_state_known": {
           "name": "tasks_state_known",

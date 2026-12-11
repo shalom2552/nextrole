@@ -14,7 +14,7 @@ function shownDays(reminder: Reminder): string[] {
   return (reminder.days.length > 0 ? reminder.days : [weekdayOf(whenDay(reminder))]).map(String);
 }
 
-const endingOn = (reminder: Reminder, until: unknown) => reminderOf(reminder, reminder.repeat, reminder.days, reminder.anchor, typeof until === "string" ? until : null);
+const endingOn = (reminder: Reminder, until: unknown) => reminderOf(reminder, reminder.repeat, { ...reminder, until: typeof until === "string" ? until : null });
 
 interface RepeatFieldsProps {
   id: string;

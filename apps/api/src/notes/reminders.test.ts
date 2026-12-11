@@ -25,7 +25,11 @@ beforeEach(async () => {
 
 const inject = (method: "GET" | "POST" | "PATCH", url: string, payload?: object) => testApp.app.inject({ method, url, payload });
 
-async function note(title: string, reminder: { at: string; timed: boolean; repeat?: string; days?: number[]; anchor?: number } | null = null, values: object = {}): Promise<EntityRecord> {
+async function note(
+  title: string,
+  reminder: { at: string; timed: boolean; repeat?: string; days?: number[]; anchor?: number; every?: number; until?: string } | null = null,
+  values: object = {},
+): Promise<EntityRecord> {
   const response = await inject("POST", "/api/entities/notes", { title, reminder, ...values });
   expect(response.statusCode, response.body).toBe(200);
   return response.json().data;
@@ -80,6 +84,15 @@ test("a monthly Reminder answers with the day of the month it keeps, so a Done f
   const rent = await note("Pay rent", { at: iso(20, 0), timed: false, repeat: "monthly" });
   expect((await inject("PATCH", `/api/entities/notes/${rent.id}`, { reminder: { at: iso(28, 0), timed: false, repeat: "monthly", anchor: 31 }, state: "open" })).statusCode).toBe(200);
   expect((await shown()).reminders).toEqual([{ type: "notes", id: rent.id, title: "Pay rent", at: iso(28, 0), timed: false, repeat: "monthly", days: [], anchor: 31 }]);
+});
+
+test("a Reminder every N answers with its step and end day, so a Done from anywhere keeps them", async () => {
+  const review = await note("Review", { at: iso(20, 0), timed: false, repeat: "weekly", every: 2, until: "2027-03-01" });
+  const once = await note("Call", { at: iso(21, 0), timed: false });
+  expect((await shown()).reminders).toEqual([
+    { type: "notes", id: review.id, title: "Review", at: iso(20, 0), timed: false, repeat: "weekly", days: [], anchor: null, every: 2, until: "2027-03-01" },
+    { type: "notes", id: once.id, title: "Call", at: iso(21, 0), timed: false, repeat: "never", days: [], anchor: null },
+  ]);
 });
 
 test("the rows are cut to the largest Show choice across due and ahead ones, and the total counts every open Reminder", async () => {

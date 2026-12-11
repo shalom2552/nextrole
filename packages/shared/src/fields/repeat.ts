@@ -1,4 +1,4 @@
-import { dayParts, daysAfter, lastDateOf, monthDay, weekdayOf } from "../days.js";
+import { dayNumber, dayParts, daysAfter, lastDateOf, monthDay, weekDays, weekdayOf } from "../days.js";
 import { localDateTime, zonedInstant } from "../zone.js";
 import { dayOnlyAt, whenText } from "./day-time.js";
 import { isWeekday, type Reminder } from "./reminder.js";
@@ -16,17 +16,24 @@ function monthsBetween(day: string, later: string): number {
 
 const anchorOf = (reminder: Reminder, day: string) => reminder.anchor ?? dayParts(day)[2];
 
+const mondayWeek = (day: string) => Math.floor((dayNumber(day) + 3) / weekDays);
+
+const onStep = (from: number, to: number, every: number) => (to - from) % every === 0;
+
 function* laterDays(reminder: Reminder, day: string, after: string): Generator<string> {
+  const every = reminder.every ?? 1;
   if (reminder.repeat === "daily") {
-    for (let next = after; ; next = daysAfter(next, 1)) yield next;
+    const late = (dayNumber(after) - dayNumber(day)) % every;
+    for (let next = daysAfter(after, late === 0 ? 0 : every - late); ; next = daysAfter(next, every)) yield next;
   }
   if (reminder.repeat === "weekly") {
     const chosen = reminder.days.filter(isWeekday);
     const picked = chosen.length > 0 ? chosen : [weekdayOf(day)];
-    for (let next = after; ; next = daysAfter(next, 1)) if (picked.includes(weekdayOf(next))) yield next;
+    const week = mondayWeek(day);
+    for (let next = after; ; next = daysAfter(next, 1)) if (picked.includes(weekdayOf(next)) && onStep(week, mondayWeek(next), every)) yield next;
   }
   const anchor = anchorOf(reminder, day);
-  for (let times = Math.max(1, monthsBetween(day, after)); ; times++) {
+  for (let times = Math.max(every, Math.floor(monthsBetween(day, after) / every) * every); ; times += every) {
     const next = stepped(day, anchor, times);
     if (next >= after) yield next;
   }
@@ -77,4 +84,12 @@ export function nextReminder(reminder: Reminder, today: string, timeZone: string
   const day = reminderDay(reminder, timeZone);
   const found = daysFrom(reminder, day, daysAfter(day > today ? day : today, 1)).next();
   return found.done ? null : reminderOn(reminder, found.value, timeZone);
+}
+
+export function dayOfTimes(reminder: Reminder, times: number, timeZone: string): string {
+  const { until: _, ...open } = reminder;
+  const day = reminderDay(open, timeZone);
+  let left = times;
+  for (const next of daysFrom(open, day, day)) if (--left <= 0) return next;
+  return day;
 }

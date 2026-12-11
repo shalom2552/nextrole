@@ -1,7 +1,7 @@
 import { copy } from "../../copy/index.js";
 import { dueAt } from "../../fields/day-time.js";
 import type { Reminder } from "../../fields/reminder.js";
-import { repeatWords } from "../../notes/repeat-words.js";
+import { repeatWords } from "../../fields/repeat-words.js";
 import { entityTypeOf } from "../../registry.js";
 import { zonedDay } from "../../zone.js";
 import { defineNotificationKind, type NotificationDraft, opensRecord } from "../kind.js";
@@ -20,17 +20,18 @@ export const reminderDueKind = defineNotificationKind({
     const drafts: NotificationDraft<ReminderDueFacts>[] = [];
     let next: string | null = null;
     const today = zonedDay(now, zone);
-    for (const { type, id, title, at: cause, timed, repeat, days, anchor, until } of reminders) {
+    for (const { type, id, title, at: cause, timed, repeat, days, anchor, until, every } of reminders) {
       if (until !== undefined && until < today) continue;
       const at = dueAt({ at: cause, timed }, zone);
-      if (Date.parse(at) <= now.getTime()) drafts.push({ key: `reminderDue:${id}`, cause, at, record: { type, id }, facts: { title, timed, repeat, days, anchor } });
+      if (Date.parse(at) <= now.getTime())
+        drafts.push({ key: `reminderDue:${id}`, cause, at, record: { type, id }, facts: { title, timed, repeat, days, anchor, ...(every !== undefined && { every }) } });
       else if (next === null || Date.parse(at) < Date.parse(next)) next = at;
     }
     return { drafts, next };
   },
   words: ({ at, facts, record }: NotificationDraft<ReminderDueFacts>, { today }) => ({
     title: facts.title,
-    detail: [dueWords(at, today), repeatWords(facts.repeat, facts.days)].filter(Boolean).join(copy.common.separator),
+    detail: [dueWords(at, today), repeatWords(facts)].filter(Boolean).join(copy.common.separator),
     kind: ringingNoun(record?.type).title.one,
     dismissed: copy.app.notifications.dismissed,
   }),

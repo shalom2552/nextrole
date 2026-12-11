@@ -564,6 +564,7 @@ async function main() {
       body: note(paragraph(text("Check every open application and plan next week's outreach."))),
     },
     { title: "Review saved job searches", reminder: reminder(dayStart(12), false, "monthly") },
+    { title: "Check the pension statement", reminder: { ...reminder(dayStart(9), false, "monthly"), every: 2 } },
     { title: "Book a mock interview", reminder: reminder(dayStart(-2), false), state: "done" },
     {
       title: "Check new postings",
@@ -593,9 +594,9 @@ async function main() {
   for (const [offset, name, from, to, color] of ownBlocks) {
     await call("POST", "/api/entities/blocks", { name, ...blockValues(blockTimes(daysAfter(monday, offset), from, to)), color });
   }
-  const repeating = (day: string, from: string, to: string, repeat: string, days: number[] = [], until?: string) => {
+  const repeating = (day: string, from: string, to: string, repeat: string, days: number[] = [], until?: string, every = 1) => {
     const { start, end } = blockTimes(day, from, to);
-    return { start: { at: start, timed: true, repeat, days, ...(until && { until }) }, end };
+    return { start: { at: start, timed: true, repeat, days, ...(until && { until }), every }, end };
   };
   const addBlock = (values: Json) => written<Record_>("POST", "/api/entities/blocks", values);
   const [thisYear, thisMonth] = dayParts(today);
@@ -607,6 +608,7 @@ async function main() {
   await addBlock({ name: "Monthly Review", ...repeating(thirtyFirst(monthsBack), "17:00", "18:00", "monthly") });
   await addBlock({ name: "Late Reading", ...repeating(daysAfter(monday, -7), "23:00", "00:30", "daily") });
   await addBlock({ name: "Networking Calls", ...repeating(daysAfter(monday, -21), "14:00", "15:00", "weekly", [2, 4], daysAfter(monday, -3)), color: blockColors.prep });
+  await addBlock({ name: "Portfolio Review", ...repeating(daysAfter(monday, -14), "15:00", "16:00", "weekly", [2], undefined, 2), color: blockColors.prep });
   const applying = await addBlock({ name: "Applications", ...repeating(daysAfter(monday, -14), "10:00", "12:00", "daily") });
   await call("PATCH", occurrencePath("blocks", applying.id, today), { scope: "after", values: repeating(today, "13:00", "15:00", "daily"), timeZone: zone });
   const [changedDay, skippedDay] = [1, 2, 3, 4, 5, 6, 7].map((days) => daysAfter(today, days)).filter((day) => ![0, 6].includes(weekdayOf(day)));
@@ -646,6 +648,7 @@ async function main() {
       application: applicationNamed("Northpeak Software", "Platform Engineering"),
     },
     { title: "Plan next week's outreach", day: taskDay(7) },
+    { title: "Check the job boards", day: { ...taskDay(-1), repeat: "daily", every: 3 } },
     { title: "Thank Daniel for the referral", day: taskDay(-1), state: "done", contact: contactNamed("Daniel Ross") },
     { title: "Print the interview notes", day: taskDay(0), state: "done" },
     {

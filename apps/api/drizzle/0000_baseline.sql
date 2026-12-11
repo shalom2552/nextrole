@@ -37,6 +37,7 @@ CREATE TABLE "blocks" (
 	"start_days" smallint[] DEFAULT '{}' NOT NULL,
 	"start_anchor" smallint,
 	"start_until" date,
+	"start_every" smallint,
 	"end" timestamp with time zone NOT NULL,
 	"color_id" uuid,
 	"series_id" uuid,
@@ -46,7 +47,8 @@ CREATE TABLE "blocks" (
 	CONSTRAINT "blocks_start_repeat_known" CHECK ("blocks"."start_repeat" IN ('never', 'daily', 'weekly', 'monthly')),
 	CONSTRAINT "blocks_start_days_known" CHECK ("blocks"."start_days" <@ '{0,1,2,3,4,5,6}'::smallint[] AND ("blocks"."start_repeat" = 'weekly' OR cardinality("blocks"."start_days") = 0)),
 	CONSTRAINT "blocks_start_anchor_known" CHECK ("blocks"."start_anchor" IS NULL OR ("blocks"."start_repeat" = 'monthly' AND "blocks"."start_anchor" BETWEEN 1 AND 31)),
-	CONSTRAINT "blocks_start_until_known" CHECK ("blocks"."start_until" IS NULL OR ("blocks"."start_repeat" IS NOT NULL AND "blocks"."start_repeat" <> 'never'))
+	CONSTRAINT "blocks_start_until_known" CHECK ("blocks"."start_until" IS NULL OR ("blocks"."start_repeat" IS NOT NULL AND "blocks"."start_repeat" <> 'never')),
+	CONSTRAINT "blocks_start_every_known" CHECK ("blocks"."start_every" IS NULL OR ("blocks"."start_at" IS NOT NULL AND "blocks"."start_every" BETWEEN 1 AND 99))
 );
 --> statement-breakpoint
 CREATE TABLE "change_rows" (
@@ -241,6 +243,7 @@ CREATE TABLE "notes" (
 	"reminder_days" smallint[] DEFAULT '{}' NOT NULL,
 	"reminder_anchor" smallint,
 	"reminder_until" date,
+	"reminder_every" smallint,
 	"state" text NOT NULL,
 	"pinned" boolean DEFAULT false NOT NULL,
 	"color_id" uuid,
@@ -249,6 +252,7 @@ CREATE TABLE "notes" (
 	CONSTRAINT "notes_reminder_days_known" CHECK ("notes"."reminder_days" <@ '{0,1,2,3,4,5,6}'::smallint[] AND ("notes"."reminder_repeat" = 'weekly' OR cardinality("notes"."reminder_days") = 0)),
 	CONSTRAINT "notes_reminder_anchor_known" CHECK ("notes"."reminder_anchor" IS NULL OR ("notes"."reminder_repeat" = 'monthly' AND "notes"."reminder_anchor" BETWEEN 1 AND 31)),
 	CONSTRAINT "notes_reminder_until_known" CHECK ("notes"."reminder_until" IS NULL OR ("notes"."reminder_repeat" IS NOT NULL AND "notes"."reminder_repeat" <> 'never')),
+	CONSTRAINT "notes_reminder_every_known" CHECK ("notes"."reminder_every" IS NULL OR ("notes"."reminder_at" IS NOT NULL AND "notes"."reminder_every" BETWEEN 1 AND 99)),
 	CONSTRAINT "notes_state_known" CHECK ("notes"."state" IN ('open', 'done'))
 );
 --> statement-breakpoint
@@ -407,6 +411,7 @@ CREATE TABLE "tasks" (
 	"day_days" smallint[] DEFAULT '{}' NOT NULL,
 	"day_anchor" smallint,
 	"day_until" date,
+	"day_every" smallint,
 	"state" text NOT NULL,
 	"application_id" uuid,
 	"contact_id" uuid,
@@ -417,6 +422,7 @@ CREATE TABLE "tasks" (
 	CONSTRAINT "tasks_day_days_known" CHECK ("tasks"."day_days" <@ '{0,1,2,3,4,5,6}'::smallint[] AND ("tasks"."day_repeat" = 'weekly' OR cardinality("tasks"."day_days") = 0)),
 	CONSTRAINT "tasks_day_anchor_known" CHECK ("tasks"."day_anchor" IS NULL OR ("tasks"."day_repeat" = 'monthly' AND "tasks"."day_anchor" BETWEEN 1 AND 31)),
 	CONSTRAINT "tasks_day_until_known" CHECK ("tasks"."day_until" IS NULL OR ("tasks"."day_repeat" IS NOT NULL AND "tasks"."day_repeat" <> 'never')),
+	CONSTRAINT "tasks_day_every_known" CHECK ("tasks"."day_every" IS NULL OR ("tasks"."day_at" IS NOT NULL AND "tasks"."day_every" BETWEEN 1 AND 99)),
 	CONSTRAINT "tasks_state_known" CHECK ("tasks"."state" IN ('open', 'done'))
 );
 --> statement-breakpoint

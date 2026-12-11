@@ -148,7 +148,7 @@ function ruleAt(record: EntityRecord | undefined, at: string): Reminder | null {
   return rule && { ...rule, at };
 }
 
-const sameRepeat = (a: Reminder, b: Reminder) => a.repeat === b.repeat && a.anchor === b.anchor && a.days.join() === b.days.join();
+const sameRepeat = (a: Reminder, b: Reminder) => a.repeat === b.repeat && a.anchor === b.anchor && a.days.join() === b.days.join() && (a.every ?? 1) === (b.every ?? 1);
 
 function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined, on: string | null, timeZone: string): PanelBlock | null {
   const drawn = item?.at && item.end ? { start: item.at, end: item.end } : null;
@@ -526,14 +526,14 @@ function CalendarDays({ settings }: { settings: Settings }) {
     if (!series) return null;
     const until = next.until ?? null;
     if (sameRepeat(series, next)) {
-      await writes.series(block.id, { [startKey]: reminderOf(series, series.repeat, series.days, series.anchor, until) });
+      await writes.series(block.id, { [startKey]: reminderOf(series, series.repeat, { ...series, until }) });
       return null;
     }
     const day = occurrenceFrom(series, [piece.occurrence, today].sort().at(-1) ?? today, timeZone);
     if (!day) return null;
     const { series: _, ...rest } = piece;
     const at = day === piece.occurrence ? block.times.start : reminderOn(series, day, timeZone).at;
-    const written = await writes.occurrence({ ...rest, id: block.id, occurrence: day }, "after", { [startKey]: reminderOf({ at, timed: true }, next.repeat, next.days, next.anchor, until) });
+    const written = await writes.occurrence({ ...rest, id: block.id, occurrence: day }, "after", { [startKey]: reminderOf({ at, timed: true }, next.repeat, { ...next, until }) });
     followOccurrence(piece, written, day === piece.occurrence ? undefined : day);
     return null;
   }

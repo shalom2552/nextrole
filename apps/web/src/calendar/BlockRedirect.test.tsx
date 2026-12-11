@@ -41,7 +41,7 @@ test("a missing Block's address opens the Calendar and says the Block doesn't ex
   expect(address()).toBe("/calendar");
 });
 
-const weekdays = reminderOf({ at: "2026-11-30T09:00:00.000Z", timed: true }, "weekly", [1, 2, 3, 4, 5]);
+const weekdays = reminderOf({ at: "2026-11-30T09:00:00.000Z", timed: true }, "weekly", { days: [1, 2, 3, 4, 5] });
 const series = testRecord(91, { ...emptyEntityValues(blockType), name: "Calls", ...blockValues({ start: "2026-11-30T09:00:00.000Z", end: "2026-11-30T10:00:00.000Z" }, weekdays) });
 const changedDay = testRecord(92, {
   ...emptyEntityValues(blockType),

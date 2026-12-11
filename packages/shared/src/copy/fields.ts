@@ -114,6 +114,7 @@ export const fields = {
     daysLabel: (label: string) => `${label} Days`,
     anchorLabel: (label: string) => `${label} Day of the Month`,
     untilLabel: (label: string) => `${label} Ends`,
+    everyLabel: (label: string) => `${label} Every`,
   },
 
   followUp: {

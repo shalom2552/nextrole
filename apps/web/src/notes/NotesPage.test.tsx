@@ -82,7 +82,7 @@ test("All lists every Note newest made first, a done Reminder in its place, as c
   expect(within(cardOf("Ideas")).getByText("Ship the CLI first")).toBeDefined();
   expect(within(cardOf("Update CV")).getByText(copy.app.notifications.followUpDue.overdue(3))).toBeDefined();
   expect(cardOf("Update CV").querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("overdue");
-  expect(cardOf("Weekly review").textContent).toContain(words.repeats("weekly"));
+  expect(cardOf("Weekly review").textContent).toContain(words.rule.every(1, words.rule.units.weekly));
   expect(within(cardOf("Book a mock interview")).getByText(words.doneMark)).toBeDefined();
   expect(within(cardOf("Book a mock interview")).queryByRole("button", { name: words.markDone.label("Book a mock interview") })).toBeNull();
   expect(within(cardOf("Ideas")).getByRole("link", { name: "Ideas" }).getAttribute("href")).toBe(`/notes/${ideas.id}`);

@@ -16,7 +16,7 @@ export interface BlockTimes {
 }
 
 export const blockValues = ({ start, end }: BlockTimes, rule: Reminder | null = null): { start: Reminder; end: string } => ({
-  start: rule ? reminderOf({ at: start, timed: true }, rule.repeat, rule.days, rule.anchor, rule.until ?? null) : reminderOf({ at: start, timed: true }, "never"),
+  start: rule ? reminderOf({ at: start, timed: true }, rule.repeat, rule) : reminderOf({ at: start, timed: true }, "never"),
   end,
 });
 

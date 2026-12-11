@@ -7,7 +7,7 @@ import { cleanText, fail, isRecord, ok, type ParseResult, tooLong } from "../par
 import { parseRichText } from "../rich-text/rich-text.js";
 import type { DayTime } from "./day-time.js";
 import type { FollowUp } from "./follow-up.js";
-import { endsInTime, isMonthDay, isRepeat, isWeekday, type Reminder, reminderOf } from "./reminder.js";
+import { endsInTime, everyMax, isEvery, isMonthDay, isRepeat, isWeekday, type Reminder, reminderOf } from "./reminder.js";
 import { parseSalary } from "./salary.js";
 
 export { datePattern, isCalendarDay } from "../days.js";
@@ -62,7 +62,7 @@ function instant(value: string): string | null {
 }
 
 const followUpKeys = new Set(["at", "timed", "note"]);
-const reminderKeys = new Set(["at", "timed", "repeat", "days", "anchor", "until"]);
+const reminderKeys = new Set(["at", "timed", "repeat", "days", "anchor", "until", "every"]);
 
 const hasOnly = (input: Record<string, unknown>, keys: ReadonlySet<string>) => Object.keys(input).every((key) => keys.has(key));
 
@@ -100,10 +100,12 @@ function parseReminder(label: string, input: unknown): ParseResult<Reminder | nu
   if (anchor !== null && !isMonthDay(anchor)) return fail(copy.fields.value.between(words.anchorLabel(label), 1, 31));
   const until = input.until ?? null;
   if (until !== null && !isCalendarDay(until)) return fail(copy.fields.value.date(words.untilLabel(label)));
-  if (when.value === null) return repeat === "never" && days.value.length === 0 && anchor === null && until === null ? ok(null) : fail(words.needsDate(label));
+  const every = input.every ?? 1;
+  if (!isEvery(every)) return fail(copy.fields.value.between(words.everyLabel(label), 1, everyMax));
+  if (when.value === null) return repeat === "never" && days.value.length === 0 && anchor === null && until === null && every === 1 ? ok(null) : fail(words.needsDate(label));
   if (until !== null && repeat === "never") return fail(words.untilNeedsRepeat(label));
   if (until !== null && !endsInTime(when.value, until)) return fail(words.untilBeforeDate(label));
-  return ok(reminderOf(when.value, repeat, days.value, anchor, until));
+  return ok(reminderOf(when.value, repeat, { days: days.value, anchor, until, every }));
 }
 
 function parseFollowUp(label: string, input: unknown): ParseResult<FollowUp | null> {

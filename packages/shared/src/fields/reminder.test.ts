@@ -86,7 +86,7 @@ test("reads a stored value, and anything else as none", () => {
 });
 
 test("a new time on the same day keeps the kept day of the month; a new day, or none kept before, drops it", () => {
-  const monthly = reminderOf({ at: "2027-02-28T07:00:00.000Z", timed: true }, "monthly", [], 31);
+  const monthly = reminderOf({ at: "2027-02-28T07:00:00.000Z", timed: true }, "monthly", { anchor: 31 });
   const later = { at: "2027-02-28T15:30:00.000Z", timed: true };
   expect(rescheduled(monthly, later, true)).toEqual({ ...later, repeat: "monthly", days: [], anchor: 31 });
   expect(rescheduled(monthly, { at: "2027-02-27T07:00:00.000Z", timed: true }, false)).toEqual({ at: "2027-02-27T07:00:00.000Z", timed: true, repeat: "monthly", days: [], anchor: null });
@@ -94,15 +94,15 @@ test("a new time on the same day keeps the kept day of the month; a new day, or 
 });
 
 test("a new day keeps the repeat and its chosen days", () => {
-  const weekly = reminderOf({ at, timed: false }, "weekly", [1, 3]);
+  const weekly = reminderOf({ at, timed: false }, "weekly", { days: [1, 3] });
   expect(rescheduled(weekly, { at: "2026-11-27T05:00:00.000Z", timed: false }, false)).toEqual({ ...weekly, at: "2026-11-27T05:00:00.000Z" });
 });
 
 test("a new Repeat drops the kept day of the month and, leaving Weekly, the chosen days", () => {
-  const monthly = reminderOf({ at, timed: false }, "monthly", [], 31);
+  const monthly = reminderOf({ at, timed: false }, "monthly", { anchor: 31 });
   expect(repeatedAs(monthly, "weekly")).toEqual({ ...once, repeat: "weekly" });
   expect(repeatedAs(monthly, "monthly")).toEqual(monthly);
-  const weekly = reminderOf({ at, timed: false }, "weekly", [1, 3]);
+  const weekly = reminderOf({ at, timed: false }, "weekly", { days: [1, 3] });
   expect(repeatedAs(weekly, "daily")).toEqual({ ...once, repeat: "daily" });
   expect(repeatedAs(weekly, "weekly", [2])).toEqual({ ...weekly, days: [2] });
 });
@@ -130,9 +130,28 @@ test("reads a stored end day only on a repeat", () => {
 });
 
 test("a new day or Repeat keeps the end day; Never, or a day past the end, ends the repeat", () => {
-  const daily = reminderOf({ at, timed: false }, "daily", [], null, "2026-12-31");
+  const daily = reminderOf({ at, timed: false }, "daily", { until: "2026-12-31" });
   expect(rescheduled(daily, { at: "2026-11-28T00:00:00.000Z", timed: false }, false)).toEqual({ ...daily, at: "2026-11-28T00:00:00.000Z" });
   expect(rescheduled(daily, { at: "2027-01-02T00:00:00.000Z", timed: false }, false)).toEqual({ ...once, at: "2027-01-02T00:00:00.000Z" });
+  expect(repeatedAs(daily, "weekly")).toEqual({ ...daily, repeat: "weekly" });
+  expect(repeatedAs(daily, "never")).toEqual(once);
+});
+
+test("every N is kept only on a repeat and above 1, and must be a whole number from 1 to 99", () => {
+  expect(parse({ at, repeat: "weekly", every: 2 })).toEqual({ ok: true, value: { ...once, repeat: "weekly", every: 2 } });
+  expect(parse({ at, repeat: "daily", every: 99 })).toEqual({ ok: true, value: { ...once, repeat: "daily", every: 99 } });
+  expect(parse({ at, repeat: "daily", every: 1 })).toEqual({ ok: true, value: { ...once, repeat: "daily" } });
+  expect(parse({ at, every: 3 })).toEqual({ ok: true, value: once });
+  for (const every of [0, 100, 1.5, "2"]) expect(parse({ at, repeat: "daily", every })).toEqual({ ok: false, message: copy.fields.value.between(words.everyLabel(label), 1, 99) });
+  expect(parse({ at: null, every: 2 })).toEqual({ ok: false, message: words.needsDate(label) });
+});
+
+test("reads a stored every N only on a repeat, and a new day or Repeat keeps it", () => {
+  expect(readReminder({ at, repeat: "monthly", every: 2 })).toEqual({ ...once, repeat: "monthly", every: 2 });
+  expect(readReminder({ at, every: 2 })).toEqual(once);
+  expect(readReminder({ at, repeat: "daily", every: 0 })).toEqual({ ...once, repeat: "daily" });
+  const daily = reminderOf({ at, timed: false }, "daily", { every: 3 });
+  expect(rescheduled(daily, { at: "2026-11-28T00:00:00.000Z", timed: false }, false)).toEqual({ ...daily, at: "2026-11-28T00:00:00.000Z" });
   expect(repeatedAs(daily, "weekly")).toEqual({ ...daily, repeat: "weekly" });
   expect(repeatedAs(daily, "never")).toEqual(once);
 });

@@ -173,7 +173,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const { notifications } = (await testApp.app.inject({ url: `/api/notifications?timeZone=${zone}` })).json<{ notifications: { kind: string; record: { type: string; id: string } | null }[] }>();
   const kinds = new Set(notifications.map((notification) => notification.kind));
   for (const kind of ["followUpDue", "reminderDue", "quiet", "planned"]) expect(kinds.has(kind), kind).toBe(true);
-  type Reminded = { values: { body: unknown; reminder: { at: string; timed: boolean; repeat: string; days: number[] } | null; state: string; pinned: boolean; color: string | null } };
+  type Reminded = { values: { body: unknown; reminder: { at: string; timed: boolean; repeat: string; days: number[]; every?: number } | null; state: string; pinned: boolean; color: string | null } };
   const ownNotes = (await testApp.app.inject({ url: "/api/entities/notes" })).json<Reminded[]>().map((record) => record.values);
   const dated = ownNotes.flatMap((values) => (values.reminder ? [{ ...values, ...values.reminder, at: Date.parse(values.reminder.at) }] : []));
   const open = dated.filter((values) => values.state === "open");
@@ -185,6 +185,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(open.some((values) => values.repeat === "weekly" && values.at <= Date.now())).toBe(true);
   expect(open.some((values) => values.repeat === "weekly" && values.days.length > 1)).toBe(true);
   expect(open.some((values) => values.repeat === "monthly" && values.at > Date.now())).toBe(true);
+  expect(open.some((values) => values.repeat === "monthly" && values.every === 2)).toBe(true);
   expect(dated.some((values) => values.state === "done")).toBe(true);
   expect(ownNotes.filter((values) => values.pinned)).toHaveLength(2);
   expect(ownNotes.filter((values) => values.color !== null).length).toBeGreaterThan(1);
@@ -201,7 +202,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(marks.some((mark) => mark.dismissedAt !== null)).toBe(true);
   for (const type of ["organizations", "interactions", "notes", "tasks"]) expect(await archivedOf(type), type).toHaveLength(1);
 
-  type Ticked = { values: Record<string, unknown> & { day: { at: string; timed: boolean } | null; state: string; notes: unknown } };
+  type Ticked = { values: Record<string, unknown> & { day: Reminder | null; state: string; notes: unknown } };
   const ownTasks = (await testApp.app.inject({ url: "/api/entities/tasks" })).json<Ticked[]>().map((record) => record.values);
   const taskDay = (values: Ticked["values"]) => (values.day ? new Date(values.day.at).toISOString().slice(0, 10) : null);
   const openTasks = ownTasks.filter((values) => values.state === "open");
@@ -213,6 +214,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(openTasks.some((values) => values.day?.timed === true && Date.parse(values.day.at) < Date.now() - 2 * 60 * 60_000)).toBe(true);
   expect(openTasks.some((values) => values.day !== null && Date.parse(values.day.at) > Date.now() + 5 * dayMs)).toBe(true);
   expect(ownTasks.filter((values) => values.state === "done").length).toBeGreaterThan(1);
+  expect(openTasks.some((values) => values.day?.repeat === "daily" && values.day.every === 3)).toBe(true);
   expect(ownTasks.some((values) => values.application && !values.contact)).toBe(true);
   expect(ownTasks.some((values) => !values.application && values.contact)).toBe(true);
   expect(ownTasks.some((values) => values.application && values.contact && JSON.stringify(values.notes).includes('"mention"'))).toBe(true);
@@ -248,6 +250,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(series.some((values) => values.start.repeat === "monthly" && values.start.at.slice(8, 10) === "31")).toBe(true);
   expect(series.some((values) => values.start.repeat === "daily" && values.end.slice(0, 10) > values.start.at.slice(0, 10))).toBe(true);
   expect(series.some((values) => values.start.until !== undefined && values.start.until < day(-3))).toBe(true);
+  expect(series.some((values) => values.start.repeat === "weekly" && values.start.every === 2)).toBe(true);
   const split = series.filter((values) => values.name === "Applications");
   expect(split.map((values) => values.start.until ?? values.start.at.slice(0, 10)).toSorted()).toEqual([day(-1), day(0)]);
   const parts = allBlocks.filter((values) => values.series !== null);

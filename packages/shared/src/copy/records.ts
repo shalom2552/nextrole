@@ -1,8 +1,8 @@
 import { common } from "./common.js";
-import { article, capitalized, count, list, plural, quote } from "./format.js";
+import { article, capitalized, count, dayForms, list, plural, quote } from "./format.js";
 import type { InteractionDirection, InteractionKind, Repeat } from "../fixed-lists.js";
 import { optionLists } from "./option-lists.js";
-import { type Noun, terms } from "./terms.js";
+import { type Forms, type Noun, terms } from "./terms.js";
 
 const { application, stage, record, link, role, mention, field, contact, organization } = terms;
 
@@ -155,8 +155,17 @@ export const records = {
       reminders: { title: `No ${terms.reminder.title.many}`, description: `${terms.note.title.many} with a date show here.` },
       noneOpen: `No open ${terms.reminder.sentence.many}.`,
     },
-    repeats: (repeat: Repeat) => `Repeats ${optionLists.fixed.repeats[repeat].toLowerCase()}`,
-    repeatsOn: (days: readonly string[]) => `Repeats on ${list(days, "and")}`,
+    rule: {
+      none: "Does not repeat",
+      everyDay: "Every day",
+      everyWeekday: "Every weekday",
+      every: (n: number, unit: Forms) => (n === 1 ? `Every ${unit.one}` : `Every ${n} ${unit.many}`),
+      on: (rule: string, days: readonly string[]) => `${rule} on ${list(days, "and")}`,
+      onThe: (rule: string, date: string) => `${rule} on the ${date}`,
+      landsOn: (date: string) => `On the ${date}`,
+      until: (rule: string, day: string) => `${rule}, until ${day}`,
+      units: { daily: dayForms, weekly: { one: "week", many: "weeks" }, monthly: { one: "month", many: "months" } } satisfies Record<Exclude<Repeat, "never">, Forms>,
+    },
     doneMark: optionLists.fixed.reminderStates.done,
     groups: { pinned, others: "Others", overdue: "Overdue", today: "Today", upcoming, done: optionLists.fixed.reminderStates.done },
     markDone: {

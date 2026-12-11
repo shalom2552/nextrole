@@ -27,7 +27,7 @@ test("the undo history names a Block moved when its length stays, and its time c
 
 test("the undo history names a Block's repeat changed when only its repeat or end day changed", () => {
   const label = (written: Record<string, unknown>) => blockType.editLabel?.(written, "Outreach", blockValues(times));
-  const weekly = reminderOf({ at: times.start, timed: true }, "weekly", [2]);
+  const weekly = reminderOf({ at: times.start, timed: true }, "weekly", { days: [2] });
 
   expect(label(blockValues(times, weekly))).toBe(copy.changes.changed(copy.records.blocks.repeat, "Outreach"));
   expect(label({ start: { ...weekly, until: "2026-12-31" } })).toBe(copy.changes.changed(copy.records.blocks.repeat, "Outreach"));

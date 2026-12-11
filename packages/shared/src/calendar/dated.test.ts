@@ -231,7 +231,7 @@ describe("datedItemsOf", () => {
 describe("a series and its parts", () => {
   const blocks = datedFieldsOf(plain(blockType));
   const weekdays = [1, 2, 3, 4, 5];
-  const rule = (repeat: Repeat, days: number[] = [], until: string | null = null) => reminderOf({ at: "", timed: true }, repeat, days, null, until);
+  const rule = (repeat: Repeat, days: number[] = [], until: string | null = null) => reminderOf({ at: "", timed: true }, repeat, { days, until });
   const series = (id: string, start: string, end: string, repeat = rule("weekly", weekdays)) => ({
     id,
     values: { name: id, ...blockValues({ start, end }, repeat), color: null, series: null, seriesDay: null, skipped: false },
