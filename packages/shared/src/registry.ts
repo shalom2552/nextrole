@@ -28,11 +28,7 @@ export function entityTypeOf(slug: unknown): (typeof entityTypes)[number] | unde
   return entityTypes.find((type) => type.slug === slug);
 }
 
-const datedOwners = new Map<string, EntityType>(entityTypes.flatMap((type) => type.fields.flatMap((field) => (field.kind === "reminder" ? [[field.key, type] as const] : []))));
-
-export const doneRuleOf = (field: FieldDefinition): DoneRule | undefined => (field.kind === "reminder" ? datedOwners.get(field.key)?.done : undefined);
-
-export const isDoneFor = (field: FieldDefinition, values: Readonly<Record<string, unknown>>): boolean => doneRuleOf(field)?.is(values) ?? false;
+export const doneRuleOf = (field: FieldDefinition): DoneRule | undefined => (field.kind === "reminder" ? field.done : undefined);
 
 export const linkableTypes: readonly EntityType[] = entityTypes.filter((type) => type.capabilities.linkable);
 

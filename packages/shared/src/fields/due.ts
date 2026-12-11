@@ -28,7 +28,14 @@ export interface ToDo extends DayTime {
 
 const byMade = (a: ToDo, b: ToDo) => (a.made === b.made ? 0 : (a.made ?? "") < (b.made ?? "") ? -1 : 1);
 
-export const toDoOrder =
-  (timeZone?: string) =>
-  (a: ToDo, b: ToDo): number =>
-    (dueKey(a, timeZone) ?? 0) - (dueKey(b, timeZone) ?? 0) || byMade(a, b);
+export function toDoOrder(timeZone?: string): (a: ToDo, b: ToDo) => number {
+  const keys = new WeakMap<ToDo, number>();
+  const keyOf = (item: ToDo) => {
+    const known = keys.get(item);
+    if (known !== undefined) return known;
+    const key = dueKey(item, timeZone) ?? 0;
+    keys.set(item, key);
+    return key;
+  };
+  return (a, b) => keyOf(a) - keyOf(b) || byMade(a, b);
+}

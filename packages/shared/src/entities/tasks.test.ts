@@ -5,9 +5,10 @@ import { terms } from "../copy/terms.js";
 import { resolveEntityType } from "../fields/custom-fields.js";
 import { starterFields } from "../fields/starter-fields.js";
 import { parseFieldValue } from "../fields/values.js";
+import { defineEntityType } from "../entity-types.js";
 import { columnFields, toggleColumn, visibleFields } from "../lists/columns.js";
 import { listFieldsOf } from "../lists/fields.js";
-import { entityTypes, isDoneFor, libraryTypes } from "../registry.js";
+import { doneRuleOf, libraryTypes } from "../registry.js";
 import { noteType } from "./notes.js";
 import { taskType } from "./tasks.js";
 
@@ -67,11 +68,13 @@ describe("which records are done", () => {
   test("a date field finds its own type's rule, so a Task's Due reads the Task rule and a Note's Reminder the Note rule", () => {
     const reminder = noteType.fields.find((field) => field.key === "reminder");
     if (!day || !reminder) throw new Error("No dated fields.");
-    expect(isDoneFor(day, { state: "done", day: null })).toBe(true);
-    expect(isDoneFor(reminder, { state: "done", reminder: null })).toBe(false);
-    expect(isDoneFor(reminder, { state: "done", reminder: once })).toBe(true);
-    const keys = entityTypes.flatMap((type) => type.fields.filter((field) => field.kind === "reminder").map((field) => field.key));
-    expect(new Set(keys).size).toBe(keys.length);
+    expect(doneRuleOf(day)?.is({ state: "done", day: null })).toBe(true);
+    expect(doneRuleOf(reminder)?.is({ state: "done", reminder: null })).toBe(false);
+    expect(doneRuleOf(reminder)?.is({ state: "done", reminder: once })).toBe(true);
+    const twin = defineEntityType({ ...noteType, slug: "twins", fields: noteType.fields as never, done: { reads: ["state"], is: () => true } });
+    const twinReminder = twin.fields.find((field) => field.key === "reminder");
+    expect(twinReminder && doneRuleOf(twinReminder)?.is({ state: "open", reminder: null })).toBe(true);
+    expect(doneRuleOf(reminder)?.is({ state: "open", reminder: once })).toBe(false);
   });
 
   test("each rule names the fields it reads", () => {
