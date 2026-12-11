@@ -33,7 +33,7 @@ import {
   titleFieldOf,
 } from "@nextrole/shared";
 import { and, asc, count, desc, eq, inArray, isNotNull, type SQL, sql } from "drizzle-orm";
-import { getTableConfig } from "drizzle-orm/pg-core";
+import { getTableConfig, type PgColumn } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
 import { merged } from "../custom-fields/values-sql.js";
 import { anyOf, type References } from "../db/references.js";
@@ -88,6 +88,7 @@ export interface EntityStore {
   listWhere: (db: JournalReader, where: SQL) => Promise<EntityRecord[]>;
   related: (db: JournalReader, ids: readonly string[]) => Promise<Map<string, RelatedRecord>>;
   create: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
+  putSeriesDay: (tx: JournalTx, values: EntityValues) => Promise<EntityRecord>;
   update: (tx: JournalTx, id: string, values: EntityValues) => Promise<EntityRecord>;
   updateMany: (tx: JournalTx, ids: readonly string[], values: EntityValues) => Promise<EntityRecord[]>;
   remove: (tx: JournalTx, ids: readonly string[]) => Promise<string[]>;
@@ -439,6 +440,24 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
     return records;
   }
 
+  async function insert(tx: JournalTx, given: EntityValues, replacing: PgColumn[] | null): Promise<EntityRecord> {
+    const values = await withInitial(tx, given);
+    const custom = await holdBeforeRow(tx, values);
+    const written = { ...columnValues(values), ...(custom && { custom: custom.set }) };
+    const [row] = (await refusingViolations(violations, () => {
+      const inserting = tx.insert(table).values(written as never);
+      return (replacing ? inserting.onConflictDoUpdate({ target: replacing, set: { ...written, updatedAt: sql`now()` } as never }) : inserting).returning();
+    })) as Row[];
+    const id = (row as Row).id as string;
+    await writeLinks(tx, [id], values);
+    const records = await writtenRecords(tx, [id], custom?.fields);
+    refuseBackwards(records, values);
+    await writeMentions(tx, records, values);
+    await afterWrite?.(tx, records, values, "create");
+    await readComputed(tx, records);
+    return records[0] as EntityRecord;
+  }
+
   function refuseBackwards(records: readonly EntityRecord[], values: EntityValues) {
     if (!timeKeys.some((key) => Object.hasOwn(values, key))) return;
     for (const record of records) {
@@ -491,23 +510,11 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
       return toRecords(db, rows, customFields);
     },
 
-    async create(tx, given) {
-      const values = await withInitial(tx, given);
-      const custom = await holdBeforeRow(tx, values);
-      const [row] = (await refusingViolations(violations, () =>
-        tx
-          .insert(table)
-          .values({ ...columnValues(values), ...(custom && { custom: custom.set }) } as never)
-          .returning(),
-      )) as Row[];
-      const id = (row as Row).id as string;
-      await writeLinks(tx, [id], values);
-      const records = await writtenRecords(tx, [id], custom?.fields);
-      refuseBackwards(records, values);
-      await writeMentions(tx, records, values);
-      await afterWrite?.(tx, records, values, "create");
-      await readComputed(tx, records);
-      return records[0] as EntityRecord;
+    create: (tx, given) => insert(tx, given, null),
+
+    putSeriesDay(tx, given) {
+      if (!type.series) throw new Error(`${type.slug} has no series`);
+      return insert(tx, given, [table[type.series.link] as PgColumn, table[type.series.day] as PgColumn]);
     },
 
     async update(tx, id, values) {

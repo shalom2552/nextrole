@@ -77,6 +77,14 @@ export const server = {
     lengthError: (max: number) => `Ask for at most ${max} days at a time.`,
   },
 
+  occurrences: {
+    dayError: "Name the day as a date (YYYY-MM-DD).",
+    scopeError: "Name the scope as day or after.",
+    notOccurrenceError: "That day isn’t part of the series.",
+    repeatError: "The repeat can change only from this day on.",
+    pastError: "A past day can change only on its own.",
+  },
+
   followUps: {
     recordsError: `Name the ${record.sentence.many} as a list.`,
     refError: `Name each ${record.sentence.one} by its type and ID.`,

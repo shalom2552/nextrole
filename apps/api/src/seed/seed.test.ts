@@ -11,6 +11,7 @@ import {
   isEmptyValue,
   type Dashboard,
   type ListState,
+  type Reminder,
   monthPerDay,
   optionListColorSettings,
   type Profile,
@@ -238,9 +239,24 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(ownBlocks.every((item) => item.at !== null && item.end !== null && item.end > item.at)).toBe(true);
   expect(ownBlocks.some((item) => item.color !== null)).toBe(true);
   expect(ownBlocks.some((item) => item.color === null)).toBe(true);
-  const allBlocks = (await testApp.app.inject({ url: "/api/entities/blocks" })).json<{ values: { name: string } }[]>();
+  type Block = { values: { name: string; start: Reminder; end: string; series: string | null; seriesDay: string | null; skipped: boolean } };
+  const allBlocks = (await testApp.app.inject({ url: "/api/entities/blocks" })).json<Block[]>().map(({ values }) => values);
   expect(allBlocks.length).toBeGreaterThan(10);
-  expect(allBlocks.some(({ values }) => values.name.length >= 70)).toBe(true);
+  expect(allBlocks.some((values) => values.name.length >= 70)).toBe(true);
+  const series = allBlocks.filter((values) => values.start.repeat !== "never");
+  expect(series.some((values) => values.start.repeat === "weekly" && values.start.days.length === 5)).toBe(true);
+  expect(series.some((values) => values.start.repeat === "monthly" && values.start.at.slice(8, 10) === "31")).toBe(true);
+  expect(series.some((values) => values.start.repeat === "daily" && values.end.slice(0, 10) > values.start.at.slice(0, 10))).toBe(true);
+  expect(series.some((values) => values.start.until !== undefined && values.start.until < day(-3))).toBe(true);
+  const split = series.filter((values) => values.name === "Applications");
+  expect(split.map((values) => values.start.until ?? values.start.at.slice(0, 10)).toSorted()).toEqual([day(-1), day(0)]);
+  const parts = allBlocks.filter((values) => values.series !== null);
+  expect(parts.map((values) => [values.skipped, (values.seriesDay ?? "") > today])).toEqual(
+    expect.arrayContaining([
+      [false, true],
+      [true, true],
+    ]),
+  );
   expect(new Set(week.items.filter((item) => item.type === "contacts").map((item) => item.field)).size).toBe(2);
   expect(week.items.some(({ day }) => week.items.filter((item) => item.day === day).length > monthPerDay)).toBe(true);
   const month = (await testApp.app.inject({ url: datedQuery({ from: day(-20), to: day(21), timeZone: zone }) })).json<DatedAnswer>();

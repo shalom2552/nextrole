@@ -1,4 +1,23 @@
-import { applicationType, contactType, copy, dayMs, emptyEntityValues, type EntityRecord, type FollowUpWritten, followUpsPath, interactionType, noteType, organizationType } from "@nextrole/shared";
+import {
+  applicationType,
+  blockType,
+  blockValues,
+  contactType,
+  copy,
+  type DatedAnswer,
+  datedQuery,
+  dayMs,
+  emptyEntityValues,
+  type EntityRecord,
+  type FollowUpWritten,
+  followUpsPath,
+  interactionType,
+  noteType,
+  occurrenceDeletePath,
+  occurrencePath,
+  organizationType,
+  reminderOf,
+} from "@nextrole/shared";
 import { expect, test } from "vitest";
 import { testId } from "../option-lists/fake-api";
 import { fakeEntitiesApi, testRecord } from "./fake-api";
@@ -212,4 +231,28 @@ test("the fake's Note Reminders follow the shared rules: a stored Done on a repe
   const repeated = await send(api, "PATCH", `/api/entities/notes/${testId(21)}`, { reminder: on("daily") });
   expect(repeated.body.data.values).toMatchObject({ reminder: on("daily"), state: "open" });
   expect((await titles()).toSorted()).toEqual(["Booked", "Weekly review"]);
+});
+
+test("one day of a series changes and the days after it go as the api does it, and the dated read shows both", async () => {
+  const at = (day: string, time: string) => `${day}T${time}:00.000Z`;
+  const rule = reminderOf({ at: at("2030-01-07", "09:00"), timed: true }, "weekly", [1, 2, 3, 4, 5]);
+  const series = testRecord(20, { ...emptyEntityValues(blockType), name: "Outreach", ...blockValues({ start: at("2030-01-07", "09:00"), end: at("2030-01-07", "10:00") }, rule) });
+  const api = fakeEntitiesApi({ records: structuredClone({ blocks: [series] }), fallback: async () => Response.json({}, { status: 404 }) });
+  const week = async () => {
+    const answer: DatedAnswer = await (await api.fetch(datedQuery({ from: "2030-01-07", to: "2030-01-13", timeZone: "UTC" }))).json();
+    return answer.items.map((item) => `${item.day} ${item.at?.slice(11, 16)} ${item.title}`);
+  };
+
+  const moved = await send(api, "PATCH", occurrencePath("blocks", series.id, "2030-01-08"), {
+    scope: "day",
+    values: blockValues({ start: at("2030-01-08", "11:00"), end: at("2030-01-08", "12:00") }),
+    timeZone: "UTC",
+  });
+  expect(moved.body.change.label).toBe("Block “Outreach” on Jan 8 changed");
+  const ended = await send(api, "DELETE", occurrenceDeletePath("blocks", series.id, "2030-01-10", "after", "UTC"));
+  expect(ended.body.data.values.start.until).toBe("2030-01-09");
+  expect(await week()).toEqual(["2030-01-07 09:00 Outreach", "2030-01-08 11:00 Outreach", "2030-01-09 09:00 Outreach"]);
+
+  const sunday = await send(api, "PATCH", occurrencePath("blocks", series.id, "2030-01-06"), { scope: "day", values: { name: "Calls" }, timeZone: "UTC" });
+  expect(sunday).toEqual({ status: 400, body: { message: copy.server.occurrences.notOccurrenceError } });
 });

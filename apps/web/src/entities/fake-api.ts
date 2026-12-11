@@ -127,6 +127,9 @@ import {
   endBeforeStartErrors,
   searchTypes,
   withParts,
+  isOccurrenceRefusal,
+  isOccurrenceScope,
+  occurrenceWrite,
 } from "@nextrole/shared";
 import { type Mock, vi } from "vitest";
 import { stageCountsPath } from "../applications/stage-counts-api";
@@ -395,6 +398,13 @@ export function fakeEntitiesApi({
     }
     const bulk = init?.method === "POST" && url.match(/^\/api\/entities\/([^/]+)\/(delete|references)$/);
     if (bulk) return bulkRoute(api, bulk[1] as string, bulk[2] as "delete" | "references", JSON.parse(String(init?.body)), references, nextChangeId);
+    const day = url.match(/^\/api\/entities\/([^/]+)\/([^/]+)\/days\/([^/?]+)(?:\?(.*))?$/);
+    if (day) {
+      const [, slug = "", id = "", on = "", query = ""] = day;
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      writes.push({ method: init?.method ?? "GET", url, body });
+      return occurrenceRoute(api, slug, id, on, init?.method === "PATCH" ? body : Object.fromEntries(new URLSearchParams(query)), init?.method === "PATCH", () => nextId++, nextChangeId);
+    }
     const match = url.match(/^\/api\/entities\/([^/]+)(?:\/([^/]+))?(\/references|\/duplicate)?$/);
     if (!match) return fallback(url, init);
     const [, slug = "", id, subPath] = match;
@@ -452,6 +462,42 @@ export function fakeEntitiesApi({
 
   api.fetch = fetch;
   return api;
+}
+
+function occurrenceRoute(world: RecordsAndLists, slug: string, id: string, day: string, sent: unknown, changing: boolean, newId: () => number, changeId: () => string): Response {
+  const type = entityTypeOf(slug);
+  const list = world.records[slug] ?? [];
+  const found = list.find((record) => record.id === id);
+  if (!type?.series || !found) return Response.json({ message: copy.server.notFoundError }, { status: 404 });
+  const { scope, timeZone, values } = isRecord(sent) ? sent : {};
+  if (!isOccurrenceScope(scope)) return Response.json({ message: copy.server.occurrences.scopeError }, { status: 400 });
+  if (typeof timeZone !== "string") return Response.json({ message: copy.server.noTimeZoneError }, { status: 400 });
+  const { link, day: dayKey } = type.series;
+  const linked = found.values[link];
+  const series = typeof linked !== "string" ? found : found.values[dayKey] === day ? list.find((record) => record.id === linked) : undefined;
+  if (!series) return Response.json({ message: copy.server.occurrences.notOccurrenceError }, { status: 400 });
+  const part = series === found ? (list.find((record) => record.values[link] === series.id && record.values[dayKey] === day) ?? null) : found;
+  const edits = changing ? refusedOrSent(type, values, "update") : null;
+  if (edits instanceof Response) return edits;
+  const planned = occurrenceWrite(type, { series, part, day, today: dayOf(new Date(), timeZone), timeZone }, scope, edits);
+  if (isOccurrenceRefusal(planned)) return Response.json({ message: planned.message }, { status: planned.status });
+  const label = changeLabel.occurrence(type.labels, oneLineIn(world, type, part ?? series), day, scope, changing ? "changed" : "deleted");
+  const updatedAt = new Date().toISOString();
+  const put = (record: EntityRecord, values: EntityValues) => ({ ...record, updatedAt, values: settled(world, type, { ...record.values, ...values }) });
+  let data = series;
+  if (planned.kind === "part") {
+    data = part ? put(part, planned.values) : testRecord(newId(), settled(world, type, { ...emptyEntityValues(type), ...planned.values }));
+    world.records[slug] = [...list.filter((record) => record.id !== data.id), data];
+  } else if (planned.kind === "delete") {
+    world.records[slug] = list.filter((record) => record.id !== series.id && record.values[link] !== series.id);
+  } else {
+    const ended = put(series, planned.series);
+    const next = planned.next && testRecord(newId(), settled(world, type, { ...emptyEntityValues(type), ...planned.next }));
+    const kept = list.filter((record) => record.values[link] !== series.id || String(record.values[dayKey]) < planned.from);
+    world.records[slug] = [...kept.map((record) => (record.id === series.id ? ended : record)), ...(next ? [next] : [])];
+    data = next ?? ended;
+  }
+  return Response.json({ data: withRelated(data, world, type), change: { id: changeId(), label } });
 }
 
 function listRoute(world: RecordsAndLists, slug: string, archived: boolean): Response {

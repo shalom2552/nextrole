@@ -1,6 +1,6 @@
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
-import { copy, defaultDashboard } from "../../packages/shared/src/index.ts";
+import { copy, defaultDashboard, occurrenceDeletePath, occurrencePath } from "../../packages/shared/src/index.ts";
 import { copyWorld } from "./copies.mjs";
 import { config, recreate, seedName, sizeArg, withClient } from "./db.mjs";
 
@@ -452,12 +452,18 @@ for (let offset = -70; offset <= 70; offset++) if (![0, 6].includes(new Date(day
 for (let i = 0; i < counts.blocks; i++) {
   const minutes = int(2, 8) * 15;
   const start = Date.parse(dayStart(one(weekdays))) + (8 * 60 + int(0, (600 - minutes) / 15) * 15) * 60_000;
-  await call("POST", "/api/entities/blocks", {
+  const weekly = i % 20 === 0;
+  const block = await written("POST", "/api/entities/blocks", {
     name: sentence().slice(0, int(12, 40)).trim(),
-    start: { at: new Date(start).toISOString(), timed: true },
+    start: { at: new Date(start).toISOString(), timed: true, ...(weekly && { repeat: "weekly", days: [] }) },
     end: new Date(start + minutes * 60_000).toISOString(),
     color: chance(0.5) ? one(palette) : null,
   });
+  if (!weekly) continue;
+  const later = (days, shift = 0) => new Date(start + days * day + shift).toISOString();
+  const moved = { start: { at: later(7, 3_600_000), timed: true }, end: later(7, 3_600_000 + minutes * 60_000) };
+  await call("PATCH", occurrencePath("blocks", block.id, later(7).slice(0, 10)), { scope: "day", values: moved, timeZone: "UTC" });
+  await call("DELETE", occurrenceDeletePath("blocks", block.id, later(14).slice(0, 10), "day", "UTC"));
 }
 for (let i = 0; i < counts.tasks; i++) {
   clock = new Date(Date.parse("2026-06-01T09:00:00Z") + i * ((150 * day) / counts.tasks));

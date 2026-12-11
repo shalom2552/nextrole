@@ -12,11 +12,14 @@ import {
   type FollowUp,
   lastDateOf,
   monthDay,
+  occurrenceDeletePath,
+  occurrencePath,
   type SalaryPeriod,
   type WaitingState,
   waitingField,
   waitingStates,
   wallInstant,
+  weekdayOf,
   weekStartOf,
 } from "@nextrole/shared";
 
@@ -577,27 +580,39 @@ async function main() {
     const [hours, minutes] = time.split(":").map(Number) as [number, number];
     return hours * 60 + minutes;
   };
+  const today = daysFromNow(0);
   const blockColors = { outreach: pick(palette, colorNames.teal), prep: pick(palette, colorNames.violet), followUps: pick(palette, colorNames.amber) };
   const ownBlocks: [day: number, name: string, from: string, to: string, color: string | null][] = [
-    [-7, "Outreach", "09:00", "10:00", blockColors.outreach],
-    [-5, "Applications", "10:00", "12:00", null],
     [-3, "Interview Prep", "13:00", "14:00", blockColors.prep],
-    [0, "Outreach", "09:00", "10:00", blockColors.outreach],
-    [0, "Applications", "10:00", "12:00", null],
-    [1, "Follow-Ups", "16:00", "17:00", blockColors.followUps],
     [2, "Interview Prep", "13:00", "14:00", blockColors.prep],
     [2, "Mock interview with Priya", "13:30", "14:30", null],
-    [3, "Outreach", "09:00", "10:00", null],
     [3, "Inbox sweep", "12:00", "12:15", null],
     [4, "Research the platform teams at Northpeak, Quartz and Nimbus for Monday", "10:00", "11:30", null],
-    [7, "Outreach", "09:00", "10:00", blockColors.outreach],
-    [8, "Applications", "10:00", "12:00", null],
-    [10, "Follow-Ups", "16:00", "17:00", blockColors.followUps],
   ];
+  const blockTimes = (day: string, from: string, to: string) => ({ start: wallInstant(day, wall(from), zone), end: wallInstant(to < from ? daysAfter(day, 1) : day, wall(to), zone) });
   for (const [offset, name, from, to, color] of ownBlocks) {
-    const day = daysAfter(monday, offset);
-    await call("POST", "/api/entities/blocks", { name, ...blockValues({ start: wallInstant(day, wall(from), zone), end: wallInstant(day, wall(to), zone) }), color });
+    await call("POST", "/api/entities/blocks", { name, ...blockValues(blockTimes(daysAfter(monday, offset), from, to)), color });
   }
+  const repeating = (day: string, from: string, to: string, repeat: string, days: number[] = [], until?: string) => {
+    const { start, end } = blockTimes(day, from, to);
+    return { start: { at: start, timed: true, repeat, days, ...(until && { until }) }, end };
+  };
+  const addBlock = (values: Json) => written<Record_>("POST", "/api/entities/blocks", values);
+  const [thisYear, thisMonth] = dayParts(today);
+  const thirtyFirst = (back: number) => monthDay(thisYear, thisMonth - 1 - back, 31);
+  let monthsBack = 0;
+  while (lastDateOf(thisYear, thisMonth - 1 - monthsBack) !== 31 || thirtyFirst(monthsBack) > today) monthsBack++;
+  const outreach = await addBlock({ name: "Outreach", ...repeating(daysAfter(monday, -21), "09:00", "10:00", "weekly", [1, 2, 3, 4, 5]), color: blockColors.outreach });
+  await addBlock({ name: "Follow-Ups", ...repeating(daysAfter(monday, -14), "16:00", "17:00", "weekly", [1, 3, 5]), color: blockColors.followUps });
+  await addBlock({ name: "Monthly Review", ...repeating(thirtyFirst(monthsBack), "17:00", "18:00", "monthly") });
+  await addBlock({ name: "Late Reading", ...repeating(daysAfter(monday, -7), "23:00", "00:30", "daily") });
+  await addBlock({ name: "Networking Calls", ...repeating(daysAfter(monday, -21), "14:00", "15:00", "weekly", [2, 4], daysAfter(monday, -3)), color: blockColors.prep });
+  const applying = await addBlock({ name: "Applications", ...repeating(daysAfter(monday, -14), "10:00", "12:00", "daily") });
+  await call("PATCH", occurrencePath("blocks", applying.id, today), { scope: "after", values: repeating(today, "13:00", "15:00", "daily"), timeZone: zone });
+  const [changedDay, skippedDay] = [1, 2, 3, 4, 5, 6, 7].map((days) => daysAfter(today, days)).filter((day) => ![0, 6].includes(weekdayOf(day)));
+  await call("PATCH", occurrencePath("blocks", outreach.id, changedDay as string), { scope: "day", values: blockValues(blockTimes(changedDay as string, "11:00", "12:00")), timeZone: zone });
+  await call("DELETE", occurrenceDeletePath("blocks", outreach.id, skippedDay as string, "day", zone));
+  const blockCount = (await call<Json[]>("GET", "/api/entities/blocks")).length;
 
   const ownNoteNamed = (title: string) => ownNoteIds[ownNotes.findIndex((values) => values.title === title)] as string;
   const warmUp = "Practice system design";
@@ -615,7 +630,6 @@ async function main() {
   });
   ownNoteIds.push(prep.id);
 
-  const today = daysFromNow(0);
   const todayAt = (minutes: number) => Date.parse(wallInstant(today, minutes, zone));
   const todayTimed = (at: number) => ({ at: new Date(Math.min(Math.max(at, todayAt(0)), todayAt(23 * 60 + 59))).toISOString(), timed: true });
   const taskDay = (days: number) => ({ at: dayStart(days), timed: false });
@@ -750,7 +764,7 @@ async function main() {
 
   const customFields = await call<unknown[]>("GET", "/api/custom-fields");
   console.log(
-    `Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNoteIds.length} notes of your own, ${interactionCount} interactions, ${ownBlocks.length} blocks, ${ownTaskIds.length} tasks, ${customFields.length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`,
+    `Seeded ${orgIds.length} organizations, ${contactIds.length} contacts, ${applicationIds.length} applications, ${links.length} links, ${people} people on applications, ${notes.length} record notes, ${ownNoteIds.length} notes of your own, ${interactionCount} interactions, ${blockCount} blocks, ${ownTaskIds.length} tasks, ${customFields.length} custom fields, ${views.length} views, ${archived.length} archived records, a Dashboard layout, a Profile.`,
   );
 }
 

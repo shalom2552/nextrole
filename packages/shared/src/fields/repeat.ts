@@ -55,12 +55,19 @@ export function datesBetween(reminder: Reminder, from: string, to: string, timeZ
   return dates;
 }
 
+export const reminderDay = (reminder: Reminder, timeZone: string): string => storedDay(reminder, timeZone)[0];
+
+export const isOccurrence = (reminder: Reminder, day: string, timeZone: string): boolean => reminder.repeat !== "never" && datesBetween(reminder, day, day, timeZone).length > 0;
+
+export function reminderOn(reminder: Reminder, day: string, timeZone: string): Reminder {
+  const [first, clock] = storedDay(reminder, timeZone);
+  const anchor = reminder.repeat === "monthly" ? anchorOf(reminder, first) : null;
+  return { ...reminder, at: reminder.timed ? instantOf(reminder, day, clock, timeZone) : dayOnlyAt(day), anchor: anchor !== null && dayParts(day)[2] !== anchor ? anchor : null };
+}
+
 export function nextReminder(reminder: Reminder, today: string, timeZone: string): Reminder | null {
   if (reminder.repeat === "never") return reminder;
-  const [day, clock] = storedDay(reminder, timeZone);
+  const day = reminderDay(reminder, timeZone);
   const found = daysFrom(reminder, day, daysAfter(day > today ? day : today, 1)).next();
-  if (found.done) return null;
-  const next = found.value;
-  const anchor = reminder.repeat === "monthly" ? anchorOf(reminder, day) : null;
-  return { ...reminder, at: reminder.timed ? instantOf(reminder, next, clock, timeZone) : dayOnlyAt(next), anchor: anchor !== null && dayParts(next)[2] !== anchor ? anchor : null };
+  return found.done ? null : reminderOn(reminder, found.value, timeZone);
 }

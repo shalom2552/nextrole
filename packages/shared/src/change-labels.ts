@@ -1,4 +1,4 @@
-import { copy, list, type Noun, quote } from "./copy/index.js";
+import { copy, formatDay, list, type Noun, quote } from "./copy/index.js";
 import type { Dashboard, OptionsEdit } from "./dashboard/model.js";
 import { type NameSource, widgetNamedBy } from "./dashboard/options.js";
 import { type NamedWidget, type SourceNames, widgetLabelName, widgetNames } from "./dashboard/title.js";
@@ -48,7 +48,13 @@ export const changeLabel = {
   optionsSaved,
   listPatched,
   dashboardSaved: copy.dashboard.changes.saved,
+  occurrence,
 };
+
+function occurrence(thing: Noun, name: string, day: string, scope: "day" | "after", how: "changed" | "deleted"): string {
+  const shown = formatDay(day, { month: "short", day: "numeric" });
+  return scope === "day" ? changes.onDay(thing, name, shown, how) : changes.fromDay(thing, name, shown, how);
+}
 
 function listPatched(list: UserOptionList, patch: UserOptionListPatch): string {
   if (patch.title !== undefined && patch.title !== list.title) return changeLabel.renamed(list.title, patch.title);
