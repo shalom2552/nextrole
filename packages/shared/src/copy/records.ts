@@ -186,6 +186,7 @@ export const records = {
     title: "Title",
     day: "Due",
     state: "Status",
+    add: `Add ${terms.task.title.one}`,
     markDone: (title: string) => `${terms.task.title.one} ${quote(title)} marked done`,
     markNotDone: (title: string) => `${terms.task.title.one} ${quote(title)} marked not done`,
     tick: {

@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { copy } from "../copy/index.js";
 import { records } from "../copy/records.js";
+import { resolveEntityType } from "../fields/custom-fields.js";
 import { parseFieldValue } from "../fields/values.js";
+import { columnFields, toggleColumn, visibleFields } from "../lists/columns.js";
+import { listFieldsOf } from "../lists/fields.js";
 import { entityTypes, isDoneFor, libraryTypes } from "../registry.js";
 import { noteType } from "./notes.js";
 import { taskType } from "./tasks.js";
@@ -71,4 +74,14 @@ describe("which records are done", () => {
 
 test("Tasks sit beside Notes in the nav", () => {
   expect(libraryTypes.map((type) => type.slug)).toEqual(["notes", "tasks"]);
+});
+
+describe("the Tasks list's columns", () => {
+  test("leave Status out by default, since the tick shows it, and still offer it", () => {
+    const fields = listFieldsOf(resolveEntityType(taskType, []));
+    expect(visibleFields(null, fields).map((field) => field.key)).toEqual(["title", "day"]);
+    expect(columnFields(fields).map((field) => field.key)).toContain("state");
+    expect(visibleFields(["day", "state"], fields).map((field) => field.key)).toEqual(["title", "day", "state"]);
+    expect(toggleColumn(null, fields, "state")).toEqual(["day", "state"]);
+  });
 });

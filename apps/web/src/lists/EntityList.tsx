@@ -52,7 +52,7 @@ const noContext: ListContext = { options: () => [], linked: () => [] };
 
 const rowId = (record: EntityRecord) => record.id;
 
-export function EntityList({ type: builtIn, viewKey, rowLead }: { type: EntityType; viewKey?: string; rowLead?: ((record: EntityRecord) => ReactNode) | undefined }) {
+export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: EntityType; viewKey?: string; rowLead?: ((record: EntityRecord) => ReactNode) | undefined; addRow?: ReactNode }) {
   const savedViews = useSavedViews(builtIn);
   const url = useListUrl(builtIn, savedViews.data, viewKey);
   const { data: loaded, ...query } = useListData(builtIn, url.read.live.showArchived);
@@ -184,6 +184,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead }: { type: EntityTy
     <OptionSources value={optionSource ?? null}>
       <div className="flex flex-col md:min-h-0 md:flex-1">
         <div className="border-b px-edge">{toolbar}</div>
+        {addRow}
         {kanban ? (
           <EntityKanban
             type={data?.type}

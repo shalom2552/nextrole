@@ -273,6 +273,8 @@
   --spacing-row-lead: var(--spacing-control-icon);
   --spacing-box-lead: calc(var(--spacing-button-hit) - var(--spacing-row-lead));
   --spacing-lead-title: 0.75rem;
+  --spacing-add-title: calc(var(--spacing-button-hit) + var(--spacing-row-lead) + var(--spacing-lead-title));
+  --spacing-input-text: calc(var(--spacing-input-x) + var(--spacing-hairline));
   --spacing-sort-arrow: 0.75rem;
   --spacing-sort-gap: 0.25rem;
   --spacing-group-gap: 0.5rem;
@@ -665,7 +667,7 @@
   }
 }
 
-[data-slot="option-add"] [data-slot="line-input"]::placeholder {
+:is([data-slot="option-add"], [data-slot="add-task"]) [data-slot="line-input"]::placeholder {
   color: var(--muted-foreground);
 }
 

@@ -1,4 +1,4 @@
-import { copy, optionLists } from "@nextrole/shared";
+import { copy, fieldTextLimits, optionLists } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
@@ -105,4 +105,44 @@ test("an open Task's page has Done in its header and Status in Details, not a se
   const statuses = screen.getAllByRole("radiogroup", { name: words.state });
   expect(statuses).toHaveLength(1);
   expect(screen.getByRole("region", { name: copy.records.page.detailsTitle }).contains(statuses[0] as HTMLElement)).toBe(true);
+});
+
+const addBox = () => screen.getByRole("textbox", { name: words.add }) as HTMLTextAreaElement;
+const creates = () => api.writes.filter((write) => write.method === "POST" && write.url === "/api/entities/tasks");
+
+function typeAndEnter(text: string) {
+  fireEvent.change(addBox(), { target: { value: text } });
+  fireEvent.keyDown(addBox(), { key: "Enter" });
+}
+
+test("the Add Task row makes a Task from its title on Enter, one write each, clears and keeps focus for the next; the new Task shows in To Do", async () => {
+  await openAddress("/tasks");
+  await loadedRows();
+  expect(document.activeElement).not.toBe(addBox());
+  act(() => addBox().focus());
+
+  typeAndEnter("Call Acme");
+  expect(addBox().value).toBe("");
+  typeAndEnter("Email Dana");
+
+  await waitFor(() => expect(creates().map((write) => write.body)).toEqual([{ title: "Call Acme" }, { title: "Email Dana" }]));
+  expect(document.activeElement).toBe(addBox());
+  await waitFor(() => expect(titles()).toEqual(["Book the mock interview", "Send the portfolio", "Call Acme", "Email Dana"]));
+});
+
+test("the Add Task row sends nothing for an empty line, Escape clears it, and a refused title stays with the reason at the field", async () => {
+  await openAddress("/tasks");
+  await loadedRows();
+
+  typeAndEnter("   ");
+  fireEvent.change(addBox(), { target: { value: "Half typed" } });
+  fireEvent.keyDown(addBox(), { key: "Escape" });
+  expect(addBox().value).toBe("");
+  expect(creates()).toHaveLength(0);
+
+  const long = "x".repeat(fieldTextLimits.text + 1);
+  typeAndEnter(long);
+  await waitFor(() => expect(addBox().getAttribute("aria-invalid")).toBe("true"));
+  expect(addBox().value).toBe(long);
+  expect(document.getElementById(addBox().getAttribute("aria-describedby") ?? "")?.textContent).toContain(words.title);
 });

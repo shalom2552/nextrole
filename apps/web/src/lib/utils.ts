@@ -320,6 +320,8 @@ export const spacingTokens = [
   "row-lead",
   "box-lead",
   "lead-title",
+  "add-title",
+  "input-text",
   "tab-bar",
   "tab-bar-x",
   "tab-bar-y",

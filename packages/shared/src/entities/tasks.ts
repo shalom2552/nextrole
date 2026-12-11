@@ -30,7 +30,7 @@ export const taskType = defineEntityType({
   searchable: ["title", "notes"],
   recordPage: { facts: [], notes: "notes", fieldCards: ["day"] },
   capabilities: { taggable: false, linkable: true, inNav: true, savedViews: true },
-  list: { sort: { field: "day", direction: "asc" } },
+  list: { sort: { field: "day", direction: "asc" }, columnsOff: ["state"] },
   done: { reads: ["state"], is: (values) => values.state === done, keepsDay: true },
   editLabel,
 });

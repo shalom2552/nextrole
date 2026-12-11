@@ -1,6 +1,6 @@
 import { copy, type OptionListDefinition, type SettingDefinition } from "@nextrole/shared";
 import { ListIcon, type LucideIcon, PaletteIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { canHover } from "@/lib/can-hover";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { CardRowLead } from "../components/CardRow";
 import { EmptyState } from "../components/EmptyState";
 import { InlineField } from "../components/InlineField";
 import { LineInput } from "../components/LineInput";
+import { useAddLine } from "../components/use-add-line";
 import { RowDeleteButton } from "../components/RowDeleteButton";
 import { focusFirst } from "../components/return-focus";
 import { ruledRow as row, SortableRows, useSortableRow } from "../components/SortableRows";
@@ -269,32 +270,13 @@ function ExtraCell({ draft, option, extraKey, extra, helpId }: ExtraCellProps) {
 }
 
 function AddOption({ draft, label }: { draft: OptionListDraft; label: string }) {
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const errorId = useId();
-
-  async function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === "Escape") {
-      setName("");
-      setError(null);
-      return;
-    }
-    if (event.key !== "Enter" || !name.trim()) return;
-    event.preventDefault();
-    const typed = name;
-    setName("");
-    const failure = await draft.add(typed);
-    if (!failure) return;
-    setName((current) => current || typed);
-    setError(failure);
-  }
+  const { error, errorId, input } = useAddLine(draft.add);
 
   return (
     <div
       data-slot="option-add"
       className={cn("relative flex min-h-option-row flex-col justify-center pr-option-row-x", draft.colored ? "pl-option-add-colored-x" : "pl-option-add-x")}
-      data-editing={name ? "" : undefined}
+      data-editing={input.value ? "" : undefined}
     >
       <span className="absolute top-0 left-option-row-x flex h-option-row items-center text-muted-foreground">
         <CardRowLead>
@@ -304,20 +286,12 @@ function AddOption({ draft, label }: { draft: OptionListDraft; label: string }) 
       <div data-slot="inline-field">
         <LineInput
           {...nativeInput.text}
-          enterKeyHint="enter"
+          {...input}
           name={inputName(draft.definition.slug, "new-option")}
           aria-label={label}
           placeholder={label}
-          value={name}
           disabled={!draft.list.data}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
           className="max-w-option-add"
-          onChange={(event) => {
-            setName(event.target.value);
-            setError(null);
-          }}
-          onKeyDown={onKeyDown}
         />
       </div>
       {error && (

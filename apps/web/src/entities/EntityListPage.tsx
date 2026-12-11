@@ -5,10 +5,10 @@ import { EntityList } from "../lists/EntityList";
 
 export type RowLead = (record: EntityRecord) => ReactNode;
 
-export function EntityListPage({ type, rowLead }: { type: EntityType; rowLead?: RowLead | undefined }) {
+export function EntityListPage({ type, rowLead, addRow }: { type: EntityType; rowLead?: RowLead | undefined; addRow?: ReactNode }) {
   return (
     <Page title={type.labels.title.many} layout="collection">
-      <EntityList type={type} rowLead={rowLead} />
+      <EntityList type={type} rowLead={rowLead} addRow={addRow} />
     </Page>
   );
 }

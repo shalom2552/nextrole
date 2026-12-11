@@ -26,6 +26,7 @@ export interface ListField {
   column: boolean;
   opensOn?: SortDirection;
   boardDefault?: true;
+  columnOff?: true;
   oneWay?: true;
 }
 
@@ -109,6 +110,7 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
     ...field,
     ...(field.key === opens?.field && { opensOn: opens.direction }),
     ...(field.key === board && { boardDefault: true as const }),
+    ...(type.list?.columnsOff?.includes(field.key) && { columnOff: true as const }),
   }));
 }
 

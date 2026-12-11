@@ -33,6 +33,7 @@ import { NotesPage } from "../notes/NotesPage";
 import { useNoteMenu } from "../notes/use-mark-done";
 import type { EntityNav, NavItem, PageRoute } from "../shell/nav";
 import { RecordTick, rowTick } from "../tasks/TaskTick";
+import { AddTaskRow } from "../tasks/AddTaskRow";
 import { dependentsQuery } from "./api";
 import { EntityDetailPage, type Related, type SectionRead } from "./EntityDetailPage";
 import type { ComputedControls } from "./EntityRecordView";
@@ -58,6 +59,7 @@ export interface WebEntityPart {
   newRow?: NewRow;
   list?: () => ReactElement;
   rowLead?: RowLead;
+  addRow?: () => ReactElement;
   action?: Related;
   caption?: Related;
   cards?: Related;
@@ -128,7 +130,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.blocks.icon,
     ownPages: { list: () => <BlocksRedirect />, record: () => <BlockRedirect /> },
   },
-  tasks: { icon: entityLooks.tasks.icon, rowLead: rowTick, action: (record) => <RecordTick record={record} /> },
+  tasks: { icon: entityLooks.tasks.icon, rowLead: rowTick, addRow: () => <AddTaskRow />, action: (record) => <RecordTick record={record} /> },
 };
 
 export function entityNavItems<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): NavItem[] {
@@ -146,7 +148,7 @@ export function entityPageRoutes<Slug extends string>(types: readonly EntityType
       ];
     }
     return [
-      { path: listPath(type), page: () => parts[type.slug].list?.() ?? <EntityListPage type={type} rowLead={parts[type.slug].rowLead} /> },
+      { path: listPath(type), page: () => parts[type.slug].list?.() ?? <EntityListPage type={type} rowLead={parts[type.slug].rowLead} addRow={parts[type.slug].addRow?.()} /> },
       { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} caption={parts[type.slug].caption !== undefined} newRow={parts[type.slug].newRow} /> },
       { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} {...parts[type.slug]} /> },
     ];
