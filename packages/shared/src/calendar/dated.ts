@@ -1,7 +1,8 @@
 import { copy } from "../copy/index.js";
-import { isStoredField } from "../entity-types.js";
+import { type DoneRule, isStoredField } from "../entity-types.js";
 import type { ResolvedEntityType, ResolvedField } from "../fields/custom-fields.js";
 import { dayOnlyAt, dueAt } from "../fields/day-time.js";
+import { dueGroup, dueKey } from "../fields/due.js";
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
 import { dayNumber, daysAfter, weekDays } from "../days.js";
 import { datesBetween } from "../fields/repeat.js";
@@ -14,6 +15,8 @@ export const datedPath = "/api/dated";
 export const datedMaxDays = 42;
 
 export const monthPerDay = 3;
+
+export const overdueMax = 10;
 
 export interface DatedRange {
   from: string;
@@ -30,13 +33,24 @@ export interface DatedItem {
   at: string | null;
   end: string | null;
   color: string | null;
+  allDay?: true;
+  done?: true;
+  overdue?: string;
 }
 
 export type UnnamedDatedItem = Omit<DatedItem, "title">;
 
+export interface OverdueRest {
+  type: EntitySlug;
+  field: string;
+  day: string;
+  more: number;
+}
+
 export interface DatedAnswer {
   items: DatedItem[];
   more: Record<string, number>;
+  overdueMore: OverdueRest[];
 }
 
 export const datedDays = ({ from, to }: Pick<DatedRange, "from" | "to">) => dayNumber(to) - dayNumber(from) + 1;
@@ -48,6 +62,8 @@ export interface DatedFields {
   dates: ResolvedField[];
   end: ResolvedField | undefined;
   color: ResolvedField | undefined;
+  done: DoneRule | undefined;
+  reads: ResolvedField[];
 }
 
 const isBuiltIn = (field: ResolvedField) => field.custom === null && isStoredField(field);
@@ -55,13 +71,15 @@ const isBuiltIn = (field: ResolvedField) => field.custom === null && isStoredFie
 const isDated = (field: ResolvedField) => (field.custom === null ? isStoredField(field) && (field.role === "start" || field.role === "due") : field.kind === "date" && field.custom.showOnCalendar);
 
 export function datedFieldsOf(type: ResolvedEntityType): DatedFields {
-  return {
-    type: type.slug as EntitySlug,
-    dates: type.fields.filter(isDated),
-    end: type.fields.find((field) => isBuiltIn(field) && field.role === "end"),
-    color: type.fields.find((field) => isBuiltIn(field) && field.kind === "singleOption" && field.list === "palette"),
-  };
+  const dates = type.fields.filter(isDated);
+  const end = type.fields.find((field) => isBuiltIn(field) && field.role === "end");
+  const color = type.fields.find((field) => isBuiltIn(field) && field.kind === "singleOption" && field.list === "palette");
+  const doneReads = type.fields.filter((field) => field.custom === null && type.done?.reads.includes(field.key));
+  const reads = [...new Set([...dates, end, color, ...doneReads].filter((field) => field !== undefined))];
+  return { type: type.slug as EntitySlug, dates, end, color, done: type.done, reads };
 }
+
+const isAllDay = (field: ResolvedField) => field.kind === "reminder" && field.allDay === true;
 
 export interface DatedGroup {
   key: string;
@@ -108,23 +126,58 @@ function whenOf(field: ResolvedField, value: unknown): Reminder | null {
 
 const datesIn = (when: Reminder, { from, to, timeZone }: DatedRange) => (when.repeat === "never" ? [dueAt(when, timeZone)] : datesBetween(when, from, to, timeZone));
 
-export function datedItemsOf({ type, dates, end: endField, color: colorField }: DatedFields, record: { id: string; values: Readonly<Record<string, unknown>> }, range: DatedRange): UnnamedDatedItem[] {
+interface DatedRecord {
+  id: string;
+  values: Readonly<Record<string, unknown>>;
+}
+
+const colorOf = ({ color }: DatedFields, record: DatedRecord) => {
+  const value = color && record.values[color.key];
+  return typeof value === "string" ? value : null;
+};
+
+const isDone = (dated: DatedFields, field: ResolvedField, record: DatedRecord) => field.kind === "reminder" && (dated.done?.is(record.values) ?? false);
+
+const marks = (allDay: boolean, done: boolean) => ({ ...(allDay && { allDay: true as const }), ...(done && { done: true as const }) });
+
+const isOverdue = (day: string, done: boolean, today: string | undefined) => today !== undefined && dueGroup(day, done, today) === "overdue";
+
+export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: DatedRange, today?: string): UnnamedDatedItem[] {
+  const { type, dates, end: endField } = dated;
   const ends = endField && whenOf(endField, record.values[endField.key]);
-  const colorValue = colorField && record.values[colorField.key];
-  const color = typeof colorValue === "string" ? colorValue : null;
+  const color = colorOf(dated, record);
   return dates.flatMap((field) => {
     const when = whenOf(field, record.values[field.key]);
     if (when === null) return [];
     const length = ends && field.role === "start" ? Date.parse(ends.at) - Date.parse(when.at) : null;
+    const allDay = isAllDay(field);
+    const done = isDone(dated, field, record);
     return datesIn(when, range).flatMap((at) => {
       const day = zonedDay(new Date(at), range.timeZone);
       const end = length === null ? null : new Date(Date.parse(at) + length).toISOString();
       const before = day < range.from;
       if (day > range.to || (before && (end === null || Date.parse(end) <= Date.parse(datedBounds(range).start)))) return [];
-      return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color }];
+      if (allDay && isOverdue(day, done, today)) return [];
+      return [{ type, id: record.id, field: field.key, day: before ? range.from : day, at: when.timed ? at : null, end, color, ...marks(allDay, done) }];
     });
   });
 }
+
+export function overdueItemsOf(dated: DatedFields, record: DatedRecord, range: DatedRange, today: string): UnnamedDatedItem[] {
+  if (today < range.from || today > range.to) return [];
+  return dated.dates.filter(isAllDay).flatMap((field) => {
+    const when = whenOf(field, record.values[field.key]);
+    if (when === null || when.repeat !== "never") return [];
+    const at = dueAt(when, range.timeZone);
+    const day = zonedDay(new Date(at), range.timeZone);
+    if (!isOverdue(day, isDone(dated, field, record), today)) return [];
+    return [{ type: dated.type, id: record.id, field: field.key, day: today, at: when.timed ? at : null, end: null, color: colorOf(dated, record), allDay: true as const, overdue: day }];
+  });
+}
+
+const dueKeyOf = (item: UnnamedDatedItem, timeZone: string) => dueKey({ at: item.at ?? dayOnlyAt(item.overdue ?? item.day), timed: item.at !== null }, timeZone) ?? 0;
+
+export const datedDueOrder = (timeZone: string) => (a: UnnamedDatedItem, b: UnnamedDatedItem) => Number(a.done === true) - Number(b.done === true) || dueKeyOf(a, timeZone) - dueKeyOf(b, timeZone);
 
 export const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 

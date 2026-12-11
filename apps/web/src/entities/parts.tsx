@@ -32,7 +32,8 @@ import { RecordMarkDone } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
 import { useNoteMenu } from "../notes/use-mark-done";
 import type { EntityNav, NavItem, PageRoute } from "../shell/nav";
-import { RecordTick, rowTick } from "../tasks/TaskTick";
+import { RecordTick, rowTick, TaskTick } from "../tasks/TaskTick";
+import type { Tickable } from "../tasks/use-tick";
 import { AddTaskRow } from "../tasks/AddTaskRow";
 import { dependentsQuery } from "./api";
 import { EntityDetailPage, type Related, type SectionRead } from "./EntityDetailPage";
@@ -59,6 +60,7 @@ export interface WebEntityPart {
   newRow?: NewRow;
   list?: () => ReactElement;
   rowLead?: RowLead;
+  tick?: (task: Tickable) => ReactElement;
   addRow?: () => ReactElement;
   action?: Related;
   caption?: Related;
@@ -130,7 +132,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.blocks.icon,
     ownPages: { list: () => <BlocksRedirect />, record: () => <BlockRedirect /> },
   },
-  tasks: { icon: entityLooks.tasks.icon, rowLead: rowTick, addRow: () => <AddTaskRow />, action: (record) => <RecordTick record={record} /> },
+  tasks: { icon: entityLooks.tasks.icon, rowLead: rowTick, tick: (task) => <TaskTick task={task} />, addRow: () => <AddTaskRow />, action: (record) => <RecordTick record={record} /> },
 };
 
 export function entityNavItems<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): NavItem[] {

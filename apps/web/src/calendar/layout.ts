@@ -1,4 +1,4 @@
-import { type BlockTimes, byText, type DatedItem, dayNumber, daysAfter, minutesInDay, wallInstant, zonedWall } from "@nextrole/shared";
+import { type BlockTimes, byText, type DatedItem, datedDueOrder, dayNumber, daysAfter, minutesInDay, wallInstant, zonedWall } from "@nextrole/shared";
 import { byTitle } from "../api/cache";
 
 export interface Span {
@@ -34,7 +34,7 @@ const timeOf = (iso: string | null) => (iso === null ? Number.NaN : Date.parse(i
 
 function piecesOf(item: DatedItem, days: readonly string[], timeZone: string, shortest: number): Piece[] {
   const at = timeOf(item.at);
-  if (item.at === null || Number.isNaN(at)) return [];
+  if (item.at === null || item.allDay || Number.isNaN(at)) return [];
   const start = zonedWall(item.at, timeZone);
   const end = timeOf(item.end);
   const last = item.end !== null && end > at ? zonedWall(item.end, timeZone) : null;
@@ -80,10 +80,11 @@ export function placeTimed(items: readonly DatedItem[], days: readonly string[],
   return new Map([...pieces].map(([day, list]) => [day, inLanes(list.sort(byPlace), shortest)]));
 }
 
-export function packAllDay(items: readonly DatedItem[], days: readonly string[], rows: number): { shown: ReadonlyMap<string, DatedItem[]>; folded: ReadonlyMap<string, number> } {
+export function packAllDay(items: readonly DatedItem[], days: readonly string[], rows: number, timeZone: string): { shown: ReadonlyMap<string, DatedItem[]>; folded: ReadonlyMap<string, number> } {
   const byDay = new Map(days.map((day) => [day, [] as DatedItem[]]));
-  for (const item of items) if (item.at === null) byDay.get(item.day)?.push(item);
-  const sorted = [...byDay].map(([day, list]) => [day, list.sort(byName)] as const);
+  for (const item of items) if (item.at === null || item.allDay) byDay.get(item.day)?.push(item);
+  const toDo = datedDueOrder(timeZone);
+  const sorted = [...byDay].map(([day, list]) => [day, list.sort((a, b) => toDo(a, b) || byName(a, b))] as const);
   return { shown: new Map(sorted.map(([day, list]) => [day, list.slice(0, rows)])), folded: new Map(sorted.map(([day, list]) => [day, Math.max(0, list.length - rows)])) };
 }
 

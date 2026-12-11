@@ -17,6 +17,7 @@ const keep = () => false;
 const props = (more: Partial<CalendarProps> = {}): CalendarProps => ({
   days,
   items: [monday, wednesday],
+  more: {},
   timeZone: "UTC",
   today: "2026-12-01",
   hours: { from: 480, to: 1320 },
@@ -101,7 +102,7 @@ test("the grid opens with Day Starts at the top and keeps where it was scrolled 
 const weekAfter = days.map((day) => daysAfter(day, 7));
 const weekBefore = days.map((day) => daysAfter(day, -7));
 const following = block("Following", "2026-12-15T09:00:00.000Z", "2026-12-15T10:00:00.000Z");
-const besides = { previous: { days: weekBefore, items: [], busy: true }, next: { days: weekAfter, items: [following], busy: false } };
+const besides = { previous: { days: weekBefore, items: [], more: {}, busy: true }, next: { days: weekAfter, items: [following], more: {}, busy: false } };
 
 test("the weeks before and after are drawn beside the week with their own items, inert and hidden from screen readers", () => {
   const shown = render(<Calendar {...props({ ...besides, today: "2026-12-15" })} />, { wrapper: WithQueries });

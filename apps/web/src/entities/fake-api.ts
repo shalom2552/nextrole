@@ -106,9 +106,14 @@ import {
   nameRank,
   isArchived,
   cutPerDay,
+  datedDueOrder,
   datedFieldsOf,
   datedItemsOf,
   datedPath,
+  dayOf,
+  overdueItemsOf,
+  overdueMax,
+  type OverdueRest,
   resolveEntityType,
   endBeforeStartErrors,
   searchTypes,
@@ -847,13 +852,19 @@ function linkRoute(api: FakeEntitiesApi, store: LinkStore, link: LinkDefinition,
 
 function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
   const range = { from: params.get("from") ?? "", to: params.get("to") ?? "", timeZone: params.get("timeZone") ?? "UTC" };
-  const items = entityTypes.flatMap((type) => {
-    const fields = datedFieldsOf(resolveEntityType(type, []));
-    return (world.records[type.slug] ?? [])
-      .filter((record) => !isArchived(record))
-      .flatMap((record) => datedItemsOf(fields, record, range).map((item) => ({ ...item, title: oneLineIn(world, type, record) })));
-  });
-  return Response.json(cutPerDay(items, range));
+  const today = dayOf(new Date(), range.timeZone);
+  const named = (pick: typeof datedItemsOf) =>
+    entityTypes.flatMap((type) => {
+      const fields = datedFieldsOf(resolveEntityType(type, []));
+      return (world.records[type.slug] ?? [])
+        .filter((record) => !isArchived(record))
+        .flatMap((record) => pick(fields, record, range, today).map((item) => ({ ...item, title: oneLineIn(world, type, record) })));
+    });
+  const overdue = named((fields, record, span, day) => overdueItemsOf(fields, record, span, day ?? today)).sort(datedDueOrder(range.timeZone));
+  const { items, more } = cutPerDay([...named(datedItemsOf), ...overdue.slice(0, overdueMax)], range);
+  const rests = new Map<string, OverdueRest>();
+  for (const { type, field } of overdue.slice(overdueMax)) rests.set(`${type}:${field}`, { type, field, day: today, more: (rests.get(`${type}:${field}`)?.more ?? 0) + 1 });
+  return Response.json({ items, more, overdueMore: [...rests.values()] });
 }
 
 function search(world: RecordsAndLists, params: URLSearchParams): Response {

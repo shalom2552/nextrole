@@ -26,7 +26,7 @@ import { live } from "../entities/table.js";
 
 export type LoadReminders = (db: JournalReader, now: Date) => Promise<OpenReminder[]>;
 
-function reminderColumns(table: EntityRegistration["table"], type: EntityType, field: FieldDefinition) {
+export function reminderColumns(table: EntityRegistration["table"], type: EntityType, field: FieldDefinition) {
   const keys = reminderKeys(field);
   const column = (key: string) => table[key] as PgColumn;
   const stateField = type.fields.find((candidate) => candidate.kind === "fixedOption" && candidate.fixedList === "reminder-states");

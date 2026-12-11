@@ -5,6 +5,7 @@ import {
   blockValues,
   clockMinutes,
   copy,
+  type DatedAnswer,
   type DatedItem,
   datedGroupOf,
   datedGroups,
@@ -18,6 +19,8 @@ import {
   formatDayRange,
   isBlockItem,
   isCalendarDay,
+  readDate,
+  type ResolvedEntityType,
   resolveEntityType,
   type Settings,
   shownTypes,
@@ -26,8 +29,8 @@ import {
   zonedWall,
 } from "@nextrole/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
@@ -42,7 +45,8 @@ import { Page } from "../components/Page";
 import { ActionRow } from "../components/page-parts";
 import { useAllCustomFields } from "../custom-fields/api";
 import { recordQuery } from "../entities/api";
-import { recordPath } from "../entities/paths";
+import { webEntityParts } from "../entities/parts";
+import { newPath, recordPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
@@ -75,6 +79,7 @@ declare module "@tanstack/history" {
 type Search = Record<string, unknown>;
 
 const noItems: readonly DatedItem[] = [];
+const noMore: Readonly<Record<string, number>> = {};
 const daysOf = (from: string) => Array.from({ length: weekDays }, (_, index) => daysAfter(from, index));
 const withoutBlock = ({ block: _, ...rest }: Search): Search => rest;
 const dayOf = (search: Search, today: string) => (isCalendarDay(search.day) ? search.day : today);
@@ -97,15 +102,30 @@ function useDatedKinds() {
   return useMemo(() => {
     const resolved = entityTypes.map((type) => resolveEntityType(type, definitions ?? []));
     const nouns = new Map(resolved.flatMap((type) => type.fields.map((field) => [`${type.slug}:${field.key}`, field.calendarNoun?.title.one ?? field.label] as const)));
-    return { groups: datedGroups(resolved), nounOf: (item: DatedItem) => nouns.get(`${item.type}:${item.field}`) ?? "" };
+    const groups = datedGroups(resolved);
+    const adds = resolved.flatMap((type) =>
+      type.fields.flatMap((field) => {
+        const group = groups.find((each) => each.fields.some((one) => one.type === type.slug && one.field === field.key));
+        return field.custom === null && field.kind === "reminder" && field.allDay && group ? [{ type, field: field.key, group: group.key }] : [];
+      }),
+    );
+    return { groups, adds, nounOf: (item: DatedItem) => nouns.get(`${item.type}:${item.field}`) ?? "" };
   }, [definitions]);
 }
 
-function whenOf(item: DatedItem, timeZone: string): string {
-  if (item.at === null) return copy.calendar.allDay;
-  if (item.end === null) return formatClock(item.at, timeZone);
-  return copy.calendar.timeRange(formatClock(item.at, timeZone), formatClock(item.end, timeZone));
+function whenOf(item: DatedItem, timeZone: string, today: string): string {
+  const when =
+    item.overdue !== undefined
+      ? copy.calendar.overdue(readDate(item.at ?? item.overdue, today, { time: item.at !== null }))
+      : item.at === null
+        ? copy.calendar.allDay
+        : item.end === null
+          ? formatClock(item.at, timeZone)
+          : copy.calendar.timeRange(formatClock(item.at, timeZone), formatClock(item.end, timeZone));
+  return item.done ? copy.calendar.done(when) : when;
 }
+
+const leadOf = (item: DatedItem) => webEntityParts[item.type].tick?.({ id: item.id, title: item.title, done: item.done === true });
 
 function blockOf(record: EntityRecord | undefined, item: DatedItem | undefined): PanelBlock | null {
   const times = record ? blockTimes(record.values) : item?.at && item.end ? { start: item.at, end: item.end } : null;
@@ -142,13 +162,20 @@ function reveal(selector: string) {
   if (by !== 0) scroller.scrollBy({ top: by, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
-function useBesideWeek({ start, drawn }: { start: string; drawn: boolean }, timeZone: string, shownOf: (all: readonly DatedItem[] | undefined) => readonly DatedItem[]): WeekItems | null {
+interface Shown {
+  itemsOf: (all: readonly DatedItem[] | undefined) => readonly DatedItem[];
+  moreOf: (answer: DatedAnswer | undefined) => Readonly<Record<string, number>>;
+}
+
+function useBesideWeek({ start, drawn }: { start: string; drawn: boolean }, timeZone: string, { itemsOf, moreOf }: Shown): WeekItems | null {
   const range = useMemo(() => ({ from: start, to: daysAfter(start, weekDays - 1), timeZone }), [start, timeZone]);
-  const answered = useBesideDated(range, drawn).data?.items;
+  const read = useBesideDated(range, drawn).data;
+  const answered = read?.items;
+  const more = useMemo(() => moreOf(read), [moreOf, read]);
   const days = useMemo(() => daysOf(start), [start]);
-  const items = useMemo(() => shownOf(answered), [shownOf, answered]);
+  const items = useMemo(() => itemsOf(answered), [itemsOf, answered]);
   const busy = answered === undefined;
-  return useMemo(() => (drawn ? { days, items, busy } : null), [drawn, days, items, busy]);
+  return useMemo(() => (drawn ? { days, items, more, busy } : null), [drawn, days, items, more, busy]);
 }
 
 function CalendarWeek({ settings }: { settings: Settings }) {
@@ -169,8 +196,21 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const kinds = useDatedKinds();
   const { hidden, toggle, showAll } = useHiddenGroups();
   const answered = dated.data?.items;
-  const shownOf = useCallback((all: readonly DatedItem[] | undefined) => (all ? all.filter((each) => !hidden.has(datedGroupOf(each, kinds.groups)?.key ?? "")) : noItems), [hidden, kinds.groups]);
-  const items = useMemo(() => shownOf(answered), [shownOf, answered]);
+  const shown = useMemo<Shown>(() => {
+    const isShown = (each: Pick<DatedItem, "type" | "field">) => !hidden.has(datedGroupOf(each, kinds.groups)?.key ?? "");
+    return {
+      itemsOf: (all) => (all ? all.filter(isShown) : noItems),
+      moreOf: (answer) => {
+        const rests = answer?.overdueMore.filter(isShown) ?? [];
+        if (rests.length === 0) return answer?.more ?? noMore;
+        const more = { ...answer?.more };
+        for (const rest of rests) more[rest.day] = (more[rest.day] ?? 0) + rest.more;
+        return more;
+      },
+    };
+  }, [hidden, kinds.groups]);
+  const items = useMemo(() => shown.itemsOf(answered), [shown, answered]);
+  const more = useMemo(() => shown.moreOf(dated.data), [shown, dated.data]);
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const snap = Number(settings.calendarSnap);
   const writes = useBlockWrites();
@@ -226,8 +266,8 @@ function CalendarWeek({ settings }: { settings: Settings }) {
     const drawn = settled === from || pager.beside?.at === start || (settled !== null && [-weekDays, 0, weekDays].some((by) => daysAfter(settled, by) === start));
     return { start, drawn };
   };
-  const previous = useBesideWeek(besideOf(-1), timeZone, shownOf);
-  const next = useBesideWeek(besideOf(1), timeZone, shownOf);
+  const previous = useBesideWeek(besideOf(-1), timeZone, shown);
+  const next = useBesideWeek(besideOf(1), timeZone, shown);
   const onOpen = useCallback(
     (opened: DatedItem) => {
       if (isBlockItem(opened)) return show((current) => ({ ...current, block: opened.id }));
@@ -357,7 +397,9 @@ function CalendarWeek({ settings }: { settings: Settings }) {
     return () => cancelAnimationFrame(frame);
   }, [revealed, placed, selected]);
 
-  const labelOf = useCallback((labelled: DatedItem) => copy.calendar.itemName(labelled.title, kinds.nounOf(labelled), whenOf(labelled, timeZone)), [kinds, timeZone]);
+  const labelOf = useCallback((labelled: DatedItem) => copy.calendar.itemName(labelled.title, kinds.nounOf(labelled), whenOf(labelled, timeZone, today)), [kinds, timeZone, today]);
+  const adds = useMemo(() => kinds.adds.filter((add) => !hidden.has(add.group)), [kinds.adds, hidden]);
+  const addOn = useCallback((on: string, name: string) => (adds.length > 0 ? <AddOnDay adds={adds} day={on} dayName={name} /> : null), [adds]);
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
   const thisYear = today.slice(0, 4);
   const range = formatDayRange(from, to, !phone || from.slice(0, 4) !== thisYear || to.slice(0, 4) !== thisYear);
@@ -396,6 +438,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
         <Calendar
           days={days}
           items={items}
+          more={more}
           busy={dated.data === undefined && failure === null}
           previous={previous}
           next={next}
@@ -411,6 +454,8 @@ function CalendarWeek({ settings }: { settings: Settings }) {
           onPlace={writes.place}
           onLift={writes.pause}
           onDelete={onDelete}
+          leadOf={leadOf}
+          addOn={addOn}
         />
       </div>
       <BlockPanel
@@ -430,4 +475,19 @@ function CalendarWeek({ settings }: { settings: Settings }) {
       />
     </Page>
   );
+}
+
+function AddOnDay({ adds, day, dayName }: { adds: readonly { type: ResolvedEntityType; field: string }[]; day: string; dayName: string }) {
+  return adds.map(({ type, field }) => (
+    <Link
+      key={`${type.slug}:${field}`}
+      to={newPath(type)}
+      search={{ [field]: day }}
+      aria-label={copy.calendar.newOn(copy.records.page.new(type.labels), dayName)}
+      className="flex h-chip shrink-0 items-center gap-calendar-chip rounded-item px-calendar-item-x text-calendar-chip text-faint hover:bg-muted hover:text-muted-foreground max-md:justify-center"
+    >
+      <PlusIcon aria-hidden className="size-icon shrink-0" />
+      <span className="min-w-0 truncate max-md:hidden">{type.labels.title.one}</span>
+    </Link>
+  ));
 }

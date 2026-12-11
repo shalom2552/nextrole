@@ -8,8 +8,24 @@ import { noteType } from "../entities/notes.js";
 import { organizationType } from "../entities/organizations.js";
 import { defineEntityType, type EntityType } from "../entity-types.js";
 import { type CustomFieldDefinition, resolveEntityType, switchesOff } from "../fields/custom-fields.js";
+import { taskType } from "../entities/tasks.js";
 import type { EntitySlug } from "../registry.js";
-import { cutPerDay, datedBounds, datedDays, datedFieldsOf, datedGroupOf, datedGroups, datedItemsOf, datedQuery, type DatedRange, monthPerDay, type UnnamedDatedItem } from "./dated.js";
+import {
+  cutPerDay,
+  datedBounds,
+  datedDays,
+  datedDueOrder,
+  datedFieldsOf,
+  datedGroupOf,
+  datedGroups,
+  datedItemsOf,
+  datedQuery,
+  type DatedRange,
+  monthPerDay,
+  overdueItemsOf,
+  overdueMax,
+  type UnnamedDatedItem,
+} from "./dated.js";
 
 const week: DatedRange = { from: "2026-12-07", to: "2026-12-13", timeZone: "UTC" };
 
@@ -205,6 +221,89 @@ describe("datedItemsOf", () => {
       ["2026-11-01", null],
       ["2026-11-02", null],
     ]);
+  });
+});
+
+describe("a Task's day and the done mark", () => {
+  const tasks = datedFieldsOf(plain(taskType));
+  const notes = datedFieldsOf(plain(noteType));
+  const today = "2026-12-09";
+  const task = (id: string, day: object, state = "open") => ({ id, values: { title: id, day: { repeat: "never", days: [], anchor: null, ...day }, state } });
+
+  test("reads the Task's state for its done rule", () => {
+    expect(tasks.reads.map((field) => field.key)).toEqual(["day", "state"]);
+    expect(notes.reads.map((field) => field.key)).toEqual(["reminder", "color", "state"]);
+  });
+
+  test("a Task is drawn all day, keeping its time when it has one", () => {
+    expect(datedItemsOf(tasks, task("t", timed("2026-12-10T15:00:00.000Z")), week, today)).toEqual([
+      { type: "tasks", id: "t", field: "day", day: "2026-12-10", at: "2026-12-10T15:00:00.000Z", end: null, color: null, allDay: true },
+    ]);
+    expect(datedItemsOf(tasks, task("u", dayOnly("2026-12-11T00:00:00.000Z")), week, today)).toEqual([
+      { type: "tasks", id: "u", field: "day", day: "2026-12-11", at: null, end: null, color: null, allDay: true },
+    ]);
+  });
+
+  test("a ticked Task and a done one-time Reminder carry the done mark; open and repeating ones do not", () => {
+    expect(datedItemsOf(tasks, task("t", dayOnly("2026-12-08T00:00:00.000Z"), "done"), week, today)[0]).toMatchObject({ day: "2026-12-08", done: true });
+    expect(datedItemsOf(tasks, task("t", dayOnly("2026-12-10T00:00:00.000Z")), week, today)[0]?.done).toBeUndefined();
+    expect(datedItemsOf(notes, { id: "n", values: { reminder: timed("2026-12-08T09:00:00.000Z", { repeat: "never" }), state: "done" } }, week, today)[0]?.done).toBe(true);
+    expect(datedItemsOf(notes, { id: "n", values: { reminder: timed("2026-12-08T09:00:00.000Z", { repeat: "never" }), state: "open" } }, week, today)[0]?.done).toBeUndefined();
+    const daily = datedItemsOf(notes, { id: "r", values: { reminder: timed("2026-12-01T09:00:00.000Z", { repeat: "daily", days: [], anchor: null }), state: "done" } }, week, today);
+    expect(daily.some((item) => item.done)).toBe(false);
+  });
+
+  test("an open Task before today is not drawn on its own day; a ticked one stays there", () => {
+    expect(datedItemsOf(tasks, task("t", dayOnly("2026-12-08T00:00:00.000Z")), week, today)).toEqual([]);
+    expect(datedItemsOf(tasks, task("t", timed("2026-12-09T08:00:00.000Z")), week, today).map((item) => item.day)).toEqual(["2026-12-09"]);
+    expect(datedItemsOf(tasks, task("t", dayOnly("2026-12-08T00:00:00.000Z"), "done"), week, today).map((item) => item.day)).toEqual(["2026-12-08"]);
+    expect(datedItemsOf(notes, { id: "n", values: { reminder: dayOnly("2026-12-08T00:00:00.000Z", { repeat: "never" }), state: "open" } }, week, today).map((item) => item.day)).toEqual([
+      "2026-12-08",
+    ]);
+  });
+
+  test("an open Task before today is drawn on today, naming its own day, only when the range holds today", () => {
+    expect(overdueItemsOf(tasks, task("t", timed("2026-11-20T15:00:00.000Z")), week, today)).toEqual([
+      { type: "tasks", id: "t", field: "day", day: today, at: "2026-11-20T15:00:00.000Z", end: null, color: null, allDay: true, overdue: "2026-11-20" },
+    ]);
+    expect(overdueItemsOf(tasks, task("u", dayOnly("2026-12-08T00:00:00.000Z")), week, today)).toEqual([
+      { type: "tasks", id: "u", field: "day", day: today, at: null, end: null, color: null, allDay: true, overdue: "2026-12-08" },
+    ]);
+    expect(overdueItemsOf(tasks, task("u", dayOnly("2026-12-08T00:00:00.000Z")), { ...week, from: "2026-12-10" }, today)).toEqual([]);
+    expect(overdueItemsOf(tasks, task("d", dayOnly("2026-12-08T00:00:00.000Z"), "done"), week, today)).toEqual([]);
+    expect(overdueItemsOf(tasks, task("n", dayOnly("2026-12-09T00:00:00.000Z")), week, today)).toEqual([]);
+    expect(overdueItemsOf(notes, { id: "n", values: { reminder: dayOnly("2026-12-08T00:00:00.000Z", { repeat: "never" }), state: "open" } }, week, today)).toEqual([]);
+  });
+
+  test("a timed Task is overdue by the asked zone's day", () => {
+    const late = task("t", timed("2026-12-09T01:00:00.000Z"));
+    expect(overdueItemsOf(tasks, late, { ...week, timeZone: "America/Los_Angeles" }, today)[0]?.overdue).toBe("2026-12-08");
+    expect(overdueItemsOf(tasks, late, week, today)).toEqual([]);
+  });
+
+  test("the To Do order puts overdue items first by their own day, then no time before a time, then the time, and done items last", () => {
+    const item = (id: string, at: string | null, more: Partial<UnnamedDatedItem> = {}): UnnamedDatedItem => ({
+      type: "tasks",
+      id,
+      field: "day",
+      day: today,
+      at,
+      end: null,
+      color: null,
+      allDay: true,
+      ...more,
+    });
+    const items = [
+      item("done", null, { done: true }),
+      item("late", "2026-12-09T18:00:00.000Z"),
+      item("plain", null),
+      item("old timed", "2026-12-07T09:00:00.000Z", { overdue: "2026-12-07" }),
+      item("early", "2026-12-09T08:00:00.000Z"),
+      item("oldest", null, { overdue: "2026-12-01" }),
+      item("old", null, { overdue: "2026-12-07" }),
+    ];
+    expect(items.toSorted(datedDueOrder("UTC")).map((one) => one.id)).toEqual(["oldest", "old", "old timed", "plain", "early", "late", "done"]);
+    expect(overdueMax).toBe(10);
   });
 });
 
