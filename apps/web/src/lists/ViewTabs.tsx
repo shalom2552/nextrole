@@ -10,7 +10,7 @@ import { IconButton } from "../components/IconButton";
 import { LoadError } from "../components/LoadError";
 import { useBelow } from "../hooks/use-below";
 import { showErrorToast } from "../undo/undo";
-import { segmentedChoice, segmentedCurrent, segmentedTrack } from "../components/SegmentedControl";
+import { segmentedChoice, segmentedCurrent, segmentedHit, segmentedTrack } from "../components/SegmentedControl";
 import { SegmentedScroller, segmentedScrollChoice } from "../components/SegmentedScroller";
 import type { ViewsHandle } from "./use-views";
 import { ViewMenu } from "./ViewMenu";
@@ -192,7 +192,13 @@ export function useViewTabs(handle: ViewsHandle, landing?: RefObject<HTMLElement
                 {...(menu ? {} : { "aria-controls": undefined })}
                 onClick={() => choose(tab.id)}
                 onPointerEnter={showCutName}
-                className={cn(segmentedChoice, segmentedScrollChoice, "max-w-view-tab gap-inline text-view-tab focus-visible:-outline-offset-(--spacing-focus-outline)!", on && segmentedCurrent)}
+                className={cn(
+                  segmentedChoice,
+                  segmentedHit,
+                  segmentedScrollChoice,
+                  "max-w-view-tab gap-inline text-view-tab focus-visible:-outline-offset-(--spacing-focus-outline)!",
+                  on && segmentedCurrent,
+                )}
               >
                 <span className="grid min-w-0">
                   <span aria-hidden className="invisible col-start-1 row-start-1 truncate text-view-tab-current">

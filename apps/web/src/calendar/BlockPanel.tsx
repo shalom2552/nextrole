@@ -119,11 +119,11 @@ const sameRule = (a: Reminder, b: Reminder) => JSON.stringify(a) === JSON.string
 function RepeatField({ rule, onSave }: { rule: Reminder; onSave: (rule: Reminder) => Promise<string | null> }) {
   const id = useId();
   return (
-    <RecordProperty label={words.repeat} htmlFor={id}>
-      <InlineField<Reminder> id={`${id}-ends`} value={rule} equals={sameRule} onSave={onSave}>
-        {(control) => <RepeatFields id={id} name={inputName(blockType.slug, "repeat")} reminder={control.value} picksSave onChange={control.onChange} onCommit={(next) => control.commit(next)} />}
-      </InlineField>
-    </RecordProperty>
+    <InlineField<Reminder> id={`${id}-ends`} value={rule} equals={sameRule} onSave={onSave}>
+      {(control) => (
+        <RepeatFields id={id} name={inputName(blockType.slug, "repeat")} reminder={control.value} property picksSave onChange={control.onChange} onCommit={(next) => control.commit(next)} />
+      )}
+    </InlineField>
   );
 }
 

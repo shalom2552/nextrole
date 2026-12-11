@@ -432,6 +432,8 @@ async function openReminder(record: EntityRecord) {
   return reminderCard();
 }
 
+const openRepeat = () => fireEvent.click(within(reminderCard()).getByRole("button", { name: new RegExp(`^${words.repeat}`) }));
+
 const leaveReminder = () => act(() => screen.getByRole("button", { name: copy.common.moreActions }).focus());
 
 test("a Note's page has Mark as Done before More; pressed it turns to Mark as Not Done, pressed, with its done mark, with focus on it; it asks what mentions it, as any linkable record", async () => {
@@ -538,6 +540,7 @@ test("a new time on a monthly Reminder that keeps the 31st sends that day with i
 
 test("a Note's Repeat lives in its Reminder card, not in Details, beside no State control; a done one reopens from its Mark as Not Done button, and More has no Mark as Not Done", async () => {
   await openReminder(booked);
+  openRepeat();
   expect(within(reminderCard()).getByRole("radiogroup", { name: words.repeat })).toBeDefined();
   expect(screen.queryByRole("radiogroup", { name: words.state })).toBeNull();
   expect(within(screen.getByRole("region", { name: copy.records.page.detailsTitle })).queryByRole("radiogroup")).toBeNull();
@@ -586,14 +589,16 @@ test("a colored Note's text box on its page is tinted by its color, as its card 
 
 test("a weekly Reminder's days sit under Repeat, its date's own day pressed until days are chosen; a pick is one write of the whole Reminder", async () => {
   await openReminder(weekly);
+  openRepeat();
+  const mondayFirst = [1, 2, 3, 4, 5, 6, 0];
   const days = within(screen.getByRole("toolbar", { name: words.days })).getAllByRole("button");
-  expect(days.map((day) => day.getAttribute("aria-label"))).toEqual([0, 1, 2, 3, 4, 5, 6].map((day) => formatWeekdayOf(day, "long")));
+  expect(days.map((day) => day.getAttribute("aria-label"))).toEqual(mondayFirst.map((day) => formatWeekdayOf(day, "long")));
   const own = new Date(past(1)).getDay();
-  expect(days.map((day) => day.getAttribute("aria-pressed") === "true")).toEqual(days.map((_, index) => index === own));
+  expect(days.map((day) => day.getAttribute("aria-pressed") === "true")).toEqual(mondayFirst.map((day) => day === own));
 
   const other = (own + 2) % 7;
   const chosen = [own, other].toSorted((a, b) => a - b);
-  fireEvent.click(days[other] as HTMLElement);
+  fireEvent.click(days[mondayFirst.indexOf(other)] as HTMLElement);
   await waitFor(() =>
     expect(api.writes).toEqual([
       { method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: { at: readReminder(weekly.values.reminder)?.at, timed: false, repeat: "weekly", days: chosen, anchor: null } } },
@@ -603,9 +608,10 @@ test("a weekly Reminder's days sit under Repeat, its date's own day pressed unti
 
 test("pressing the only chosen day sends nothing, and Daily takes the days away", async () => {
   await openReminder(weekly);
+  openRepeat();
   const own = new Date(past(1)).getDay();
   const days = () => within(screen.getByRole("toolbar", { name: words.days })).getAllByRole("button");
-  fireEvent.click(days()[own] as HTMLElement);
+  fireEvent.click(days()[(own + 6) % 7] as HTMLElement);
   fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }));
   await waitFor(() => expect(screen.queryByRole("toolbar", { name: words.days })).toBeNull());
   expect(api.writes).toEqual([

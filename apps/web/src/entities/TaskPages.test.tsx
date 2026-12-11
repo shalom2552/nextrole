@@ -53,6 +53,7 @@ test("a New Task's Due card takes a day, a time and a Repeat, and Save sends the
   act(() => date.focus());
   fireEvent.change(date, { target: { value: "2026-12-03" } });
   fireEvent.keyDown(date, { key: "Enter" });
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.records.notes.repeat}`) }));
   const repeat = screen.getByRole("radiogroup", { name: copy.records.notes.repeat });
   const daily = within(repeat).getByRole("radio", { name: copy.optionLists.fixed.repeats.daily });
   fireEvent.click(daily);

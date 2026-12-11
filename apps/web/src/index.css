@@ -1291,8 +1291,10 @@
     width: 100%;
   }
   [data-fill-row] [data-slot="segmented-control"] > [data-slot="segmented-choice"] {
-    flex: 1 1 auto;
     padding-inline: var(--spacing-segment-fill-x);
+  }
+  [data-fill-row] [data-slot="segmented-control"][role="radiogroup"] > [data-slot="segmented-choice"] {
+    flex: 1 1 auto;
   }
   [data-fill-row] [data-slot="segmented-nav"] {
     min-width: 0;

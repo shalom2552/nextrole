@@ -52,6 +52,9 @@ const date = () => screen.getByLabelText(words.date) as HTMLInputElement;
 const time = () => screen.getByLabelText(timeLabel) as HTMLInputElement;
 const repeat = (name: string) => screen.getByRole("radio", { name });
 const dayToggle = (day: number) => screen.getByRole("button", { name: formatWeekdayOf(day, "long") });
+const repeatRow = () => screen.getByRole("button", { name: new RegExp(`^${words.repeat}`) });
+const ending = (name: string) => within(screen.getByRole("radiogroup", { name: words.ends })).getByRole("radio", { name });
+const openRepeat = () => fireEvent.click(repeatRow());
 const noDays = () => expect(screen.queryByRole("toolbar", { name: words.days, hidden: true })).toBeNull();
 const leave = () => act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
 const todayAt = () => {
@@ -78,8 +81,71 @@ test("the switch on writes a Reminder for today with no time and no repeat, and 
   expect(toggle().getAttribute("aria-checked")).toBe("true");
   expect(date()).toBeDefined();
   expect(time()).toBeDefined();
+  expect(repeatRow().textContent).toContain(words.rule.none);
+  openRepeat();
   expect(repeat(copy.optionLists.fixed.repeats.never).getAttribute("aria-checked")).toBe("true");
   noDays();
+});
+
+test("Repeat rests folded as one row with the rule in words, and opens its options in place under it", () => {
+  renderReminder({ ...once(dec3), repeat: "weekly", days: [1, 3], every: 2 });
+  expect(repeatRow().getAttribute("aria-expanded")).toBe("false");
+  expect(repeatRow().textContent).toContain("Every 2 weeks on Mon and Wed");
+  expect(screen.queryByRole("radiogroup", { name: words.repeat })).toBeNull();
+
+  openRepeat();
+  expect(repeatRow().getAttribute("aria-expanded")).toBe("true");
+  const options = document.getElementById(repeatRow().getAttribute("aria-controls") ?? "");
+  expect(options?.contains(screen.getByRole("radiogroup", { name: words.repeat }))).toBe(true);
+  expect(screen.getAllByRole("button", { name: /day$/ }).map((day) => day.getAttribute("aria-label"))).toEqual([1, 2, 3, 4, 5, 6, 0].map((day) => formatWeekdayOf(day, "long")));
+
+  openRepeat();
+  expect(repeatRow().getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("radiogroup", { name: words.repeat })).toBeNull();
+});
+
+test("Every N saves when focus leaves its box, with a whole number from 1 to 99, and the words follow", async () => {
+  const daily = { ...once(dec3), repeat: "daily" };
+  const onSave = renderReminder(daily);
+  openRepeat();
+  const every = screen.getByLabelText(words.every) as HTMLTextAreaElement;
+  expect(every.inputMode).toBe("numeric");
+  expect(every.value).toBe("1");
+
+  act(() => every.focus());
+  fireEvent.change(every, { target: { value: "100" } });
+  leave();
+  await act(async () => {});
+  expect(onSave).not.toHaveBeenCalled();
+  expect(every.value).toBe("1");
+
+  act(() => every.focus());
+  fireEvent.change(every, { target: { value: "3" } });
+  leave();
+  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, { ...daily, every: 3 }));
+  expect(repeatRow().textContent).toContain(words.rule.every(3, words.rule.units.daily));
+});
+
+test("Monthly says the day of the month it lands on", () => {
+  renderReminder({ ...once(dec3), repeat: "monthly" });
+  openRepeat();
+  expect(screen.getByText(words.rule.landsOn("3rd"))).toBeDefined();
+});
+
+test("Ends After N times saves the day of the Nth time as the end day", async () => {
+  const weekly = { ...once(dec3), repeat: "weekly", every: 2 };
+  const onSave = renderReminder(weekly);
+  openRepeat();
+  fireEvent.click(ending(words.endings.after));
+  const times = screen.getByLabelText(words.timesLabel) as HTMLTextAreaElement;
+  expect(times.inputMode).toBe("numeric");
+  fireEvent.change(times, { target: { value: "3" } });
+  fireEvent.keyDown(times, { key: "Enter" });
+  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, { ...weekly, until: "2026-12-31" }));
+  expect(ending(words.endings.after).getAttribute("aria-checked")).toBe("true");
+
+  fireEvent.click(ending(words.endings.never));
+  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, weekly));
 });
 
 test("the switch off writes none and leaves only the card's header", async () => {
@@ -104,6 +170,7 @@ test("a day typed saves once, when focus leaves the card", async () => {
 
 test("Weekly saves at once and brings the days, a day toggle saves them, and another Repeat takes the days away", async () => {
   const onSave = renderReminder(once(dec3));
+  openRepeat();
   noDays();
 
   fireEvent.click(repeat(copy.optionLists.fixed.repeats.weekly));
@@ -250,11 +317,14 @@ test("a monthly Reminder kept on the 31st keeps that day when the same day is ty
   expect(onSave).not.toHaveBeenCalled();
 });
 
-const ends = () => screen.getByLabelText(words.ends) as HTMLInputElement;
+const ends = () => screen.getByLabelText(words.endDay) as HTMLInputElement;
 
 test("a repeat can end on a day no earlier than its date, saved when focus leaves the card, and Clear takes the end away", async () => {
   const weekly = { ...once(dec3), repeat: "weekly", days: [4] };
   const onSave = renderReminder(weekly);
+  openRepeat();
+  expect(ending(words.endings.never).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(ending(words.endings.on));
   expect(ends().value).toBe("");
   expect(ends().min).toBe("2026-12-03");
 
@@ -263,12 +333,13 @@ test("a repeat can end on a day no earlier than its date, saved when focus leave
   leave();
   await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, { ...weekly, until: "2026-12-31" }));
 
-  fireEvent.click(screen.getByRole("button", { name: copy.records.fields.clear(words.ends) }));
+  fireEvent.click(screen.getByRole("button", { name: copy.records.fields.clear(words.endDay) }));
   await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(field, weekly));
   expect(onSave).toHaveBeenCalledTimes(2);
 });
 
 test("a Reminder that never repeats has no end to set", () => {
   renderReminder(once(dec3));
-  expect(screen.queryByLabelText(words.ends)).toBeNull();
+  openRepeat();
+  expect(screen.queryByRole("radiogroup", { name: words.ends })).toBeNull();
 });

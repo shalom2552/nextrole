@@ -69,10 +69,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
             onChange={(when) => onChange(fromWhen(when))}
             onCommit={async (when) => (onCommit ? onCommit(fromWhen(when)) : true)}
           />
-          <span aria-hidden className="col-span-full mt-label text-field-label text-faint">
-            {words.repeat}
-          </span>
-          <div className="col-span-full">
+          <div className="col-span-full mt-label">
             <RepeatFields id={`${id}-repeat`} name={name} reminder={reminder} picksSave={phone} onChange={onChange} onCommit={save} />
           </div>
         </div>

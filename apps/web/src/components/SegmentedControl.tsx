@@ -17,8 +17,8 @@ interface SegmentedControlProps<V extends string> extends Pick<ComponentProps<"d
 }
 
 export const segmentedTrack = "inline-flex max-w-full gap-segment rounded-control border bg-panel-tint p-segment";
-export const segmentedChoice =
-  "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground pointer-coarse:min-w-button-hit";
+export const segmentedChoice = "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground";
+export const segmentedHit = "pointer-coarse:min-w-button-hit";
 export const segmentedCurrent = "bg-segment-thumb text-foreground";
 export const segmentedFill = "flex w-full shrink-0 *:flex-auto";
 
@@ -93,7 +93,7 @@ export function SegmentedControl<V extends string>({ id, label, options, value, 
             className="absolute inset-0 -z-1 rounded-item border border-transparent bg-segment-thumb shadow-segment-thumb transition-[left,right]"
           />
         );
-        const choice = { value: option.value, "data-slot": "segmented-choice", className: cn(segmentedChoice, "data-[state=checked]:text-foreground disabled:opacity-disabled") };
+        const choice = { value: option.value, "data-slot": "segmented-choice", className: cn(segmentedChoice, segmentedHit, "data-[state=checked]:text-foreground disabled:opacity-disabled") };
         if (!Icon && option.short === undefined)
           return (
             <RadioGroup.Item key={option.value} {...choice}>
@@ -147,7 +147,7 @@ export function SegmentedToggles<V extends string>({ id, label, options, value, 
             value={option.value}
             aria-label={option.label}
             data-slot="segmented-choice"
-            className={cn(segmentedChoice, "flex-1 basis-0 max-md:min-w-0 data-[state=on]:bg-segment-thumb data-[state=on]:text-foreground data-[state=on]:shadow-segment-thumb")}
+            className={cn(segmentedChoice, "flex-1 basis-0 data-[state=on]:bg-segment-thumb data-[state=on]:text-foreground data-[state=on]:shadow-segment-thumb")}
             asChild
           >
             <TooltipTrigger>{option.short}</TooltipTrigger>

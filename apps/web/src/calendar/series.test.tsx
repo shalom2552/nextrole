@@ -198,8 +198,18 @@ test("Cancel on a panel change keeps the day as it was", async () => {
   expect(blockWrites()).toEqual([]);
 });
 
-const repeatGroup = () => screen.getByRole("radiogroup", { name: copy.records.notes.repeat });
-const endsBox = () => screen.getByLabelText(copy.records.notes.ends) as HTMLInputElement;
+function repeatGroup() {
+  const row = screen.getByRole("button", { name: new RegExp(`^${copy.records.notes.repeat}`) });
+  if (row.getAttribute("aria-expanded") === "false") fireEvent.click(row);
+  return screen.getByRole("radiogroup", { name: copy.records.notes.repeat });
+}
+
+function endsBox() {
+  repeatGroup();
+  const onDate = within(screen.getByRole("radiogroup", { name: copy.records.notes.ends })).getByRole("radio", { name: copy.records.notes.endings.on });
+  if (onDate.getAttribute("aria-checked") === "false") fireEvent.click(onDate);
+  return screen.getByLabelText(copy.records.notes.endDay) as HTMLInputElement;
+}
 
 test("Weekly on a one-off Block saves its repeat in one change, and the panel then shows that day of it", async () => {
   const single = testRecord(93, { ...emptyEntityValues(blockType), name: "Prep", color: null, ...blockValues({ start: at("2026-12-10", 13), end: at("2026-12-10", 14) }) });
@@ -247,7 +257,7 @@ test("Ends from one day of a repeating Block sets the series' end day, and Clear
   fireEvent.keyDown(endsBox(), { key: "Enter" });
 
   await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: `/api/entities/blocks/${outreach.id}`, body: { start: { ...weekdays, until: "2026-12-31" } } }]));
-  fireEvent.click(await screen.findByRole("button", { name: copy.records.fields.clear(copy.records.notes.ends) }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.records.fields.clear(copy.records.notes.endDay) }));
   await waitFor(() => expect(blockWrites().at(-1)).toEqual({ method: "PATCH", url: `/api/entities/blocks/${outreach.id}`, body: { start: weekdays } }));
 });
 
@@ -269,5 +279,5 @@ test("Never on the first day of a repeating Block makes it a one-off, and the ad
   await waitFor(() => expect(address()).toBe(`/calendar?block=${prep.id}`));
   await act(() => new Promise((done) => setTimeout(done, 50)));
   expect(address()).toBe(`/calendar?block=${prep.id}`);
-  expect(screen.queryByLabelText(copy.records.notes.ends)).toBeNull();
+  expect(screen.queryByRole("radiogroup", { name: copy.records.notes.ends })).toBeNull();
 });

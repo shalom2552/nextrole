@@ -608,7 +608,7 @@ async function main() {
   await addBlock({ name: "Monthly Review", ...repeating(thirtyFirst(monthsBack), "17:00", "18:00", "monthly") });
   await addBlock({ name: "Late Reading", ...repeating(daysAfter(monday, -7), "23:00", "00:30", "daily") });
   await addBlock({ name: "Networking Calls", ...repeating(daysAfter(monday, -21), "14:00", "15:00", "weekly", [2, 4], daysAfter(monday, -3)), color: blockColors.prep });
-  await addBlock({ name: "Portfolio Review", ...repeating(daysAfter(monday, -14), "15:00", "16:00", "weekly", [2], undefined, 2), color: blockColors.prep });
+  await addBlock({ name: "Portfolio Review", ...repeating(daysAfter(monday, -13), "15:00", "16:00", "weekly", [2], undefined, 2), color: blockColors.prep });
   const applying = await addBlock({ name: "Applications", ...repeating(daysAfter(monday, -14), "10:00", "12:00", "daily") });
   await call("PATCH", occurrencePath("blocks", applying.id, today), { scope: "after", values: repeating(today, "13:00", "15:00", "daily"), timeZone: zone });
   const [changedDay, skippedDay] = [1, 2, 3, 4, 5, 6, 7].map((days) => daysAfter(today, days)).filter((day) => ![0, 6].includes(weekdayOf(day)));
