@@ -49,8 +49,8 @@ function instrument() {
       ),
     ).observe({ type: "long-animation-frame", buffered: true });
   } catch {}
-  const lists = /^\/(applications|contacts|organizations|interactions)$/;
-  const record = /^\/(applications|contacts|organizations|interactions)\/(?!new$)[^/]+$/;
+  const lists = /^\/(applications|contacts|organizations|interactions|tasks)$/;
+  const record = /^\/(applications|contacts|organizations|interactions|tasks)\/(?!new$)[^/]+$/;
   perf.ready = () => {
     const main = document.querySelector("main");
     if (!main) return false;
@@ -392,6 +392,7 @@ async function screens() {
   const { bigOrg, app, contact, busyContact } = await picks();
   const listId = (await getJson("/api/option-lists"))[0]?.id;
   const field = (await getJson("/api/custom-fields"))[0];
+  const task = (await getJson("/api/entities/tasks"))[0];
   const stickyNote = (await getJson("/api/dashboard")).widgets.find((widget) => widget.kind === "stickyNote")?.options.note;
   const settingsSections = [...readFileSync("/app/apps/web/src/settings/layout.ts", "utf8").matchAll(/id: "([a-z-]+)"/g)].map((m) => `/settings/${m[1]}`);
   const fieldsSections = [
@@ -422,6 +423,9 @@ async function screens() {
     { path: "/applications?type=kanban" },
     { path: `/applications/${app.id}`, label: "/applications/:id" },
     { path: "/applications/new" },
+    { path: "/tasks" },
+    ...(task ? [{ path: `/tasks/${task.id}`, label: "/tasks/:id" }] : []),
+    { path: "/tasks/new" },
     { path: "/notes" },
     { path: "/notes?show=notes" },
     { path: "/notes?show=reminders" },
