@@ -1,6 +1,7 @@
 import {
   applicationType,
   blockValues,
+  changeToast,
   contactType,
   copy,
   emptyEntityValues,
@@ -19,7 +20,7 @@ import {
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
-import { api, hold, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
+import { api, hold, openAddress, resetPage, serve, toastOf, watchUndo } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
@@ -333,6 +334,23 @@ test("in Day view a drag moves the Block", async () => {
       { method: "PATCH", url: `/api/entities/blocks/${prep.id}`, body: blockValues({ start: at("2026-12-09", 15), end: at("2026-12-09", 16) }) },
     ]),
   );
+});
+
+test("a drag of a Block says it moved, with Undo, and Undo takes back that change by its id", async () => {
+  await openCalendar("/calendar?view=day&day=2026-12-09");
+  const block = await screen.findByRole("button", { name: blockName("Interview Prep") });
+  const grid = document.querySelector<HTMLElement>("[data-slot=calendar-grid]") as HTMLElement;
+  vi.spyOn(grid, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 700, 2400));
+  const watched = watchUndo();
+
+  fireEvent.pointerDown(block, { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, clientX: 10, clientY: 1310 });
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: 10, clientY: 1510 });
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: 1510 });
+
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "moved", thing: copy.terms.block }) as string));
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(watched.undone).toEqual(watched.written));
+  expect(watched.written).toHaveLength(1);
 });
 
 test("on a phone Day view shows one count button for all the day's all-day items, with no name chips, and it opens the day's sheet", async () => {

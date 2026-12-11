@@ -1,4 +1,4 @@
-import { copy, count as countOf } from "@nextrole/shared";
+import { changeToast, copy, count as countOf } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { holdToPick } from "../lists/bulk/row-selection";
@@ -50,7 +50,7 @@ test("Delete goes at once when nothing points at the Organization, then a toast'
   await deleteFromMenu();
 
   await listShown();
-  const toast = toastOf(await screen.findByText(copy.changes.deleted(copy.terms.organization, "Acme")));
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.organization }) as string));
   expect(api.writes).toEqual([{ method: "DELETE", url: `/api/entities/organizations/${acme.id}`, body: undefined }]);
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith("/api/changes/change-1/undo", expect.objectContaining({ method: "POST" })));
@@ -78,7 +78,7 @@ test("a new toast replaces the last one", async () => {
 
   await deleteFromMenu();
 
-  expect(await screen.findByText(copy.changes.deleted(copy.terms.organization, "Acme"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.organization }) as string)).toBeDefined();
   await waitFor(() => expect(first.isConnected).toBe(false));
 });
 
@@ -320,7 +320,7 @@ test("Archive in the menu keeps the page and shows the banner and an Undo toast;
   await openAcme();
   fireEvent.click(within(await openMoreMenu()).getByRole("menuitem", { name: copy.records.archiving.archive(copy.terms.organization) }));
 
-  const toast = toastOf(await screen.findByText(copy.changes.archived(copy.terms.organization, "Acme")));
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "archived", thing: copy.terms.organization }) as string));
   expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
   expect(api.writes).toEqual([{ method: "POST", url: `/api/entities/organizations/${acme.id}/archive`, body: undefined }]);
   expect(screen.getByRole("heading", { level: 1, name: "Acme" })).toBeDefined();
@@ -328,7 +328,7 @@ test("Archive in the menu keeps the page and shows the banner and an Undo toast;
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 
   fireEvent.click(await screen.findByRole("button", { name: copy.common.restore }));
-  expect(await screen.findByText(copy.changes.restored(copy.terms.organization, "Acme"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "restored", thing: copy.terms.organization }) as string)).toBeDefined();
   await waitFor(() => expect(screen.queryByRole("button", { name: copy.common.restore })).toBeNull());
   expect(api.writes.at(-1)).toEqual({ method: "POST", url: `/api/entities/organizations/${acme.id}/restore`, body: undefined });
 });

@@ -1,8 +1,8 @@
-import { blockType, blockValues, copy, type EntityRecord, emptyEntityValues, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
+import { blockType, blockValues, changeToast, copy, type EntityRecord, emptyEntityValues, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
-import { api, openAddress, resetPage, serve, toastOf } from "../entities/entity-pages-fixtures";
+import { api, openAddress, resetPage, serve, toastOf, watchUndo } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
@@ -115,6 +115,25 @@ test("Only This Day moves that day alone in one write, and one Ctrl+Z asks for o
   await waitFor(() => expect(undo).toHaveBeenCalledTimes(1));
 });
 
+test.each([scope.day, scope.after])("a drop on one day of a repeating Block answered %s says it moved, with Undo, and Undo takes back that change by its id", async (answer) => {
+  const piece = await openDay();
+  const watched = watchUndo();
+  drag(piece, 910, 1110);
+  fireEvent.click(within(await question(scope.changeTitle("Outreach"))).getByRole("button", { name: answer }));
+
+  const undo = await waitFor(() => {
+    const found = screen
+      .getAllByText(changeToast({ kind: "moved", thing: copy.terms.block }) as string)
+      .map((text) => within(toastOf(text)).queryByRole("button", { name: copy.common.undo }))
+      .find((button) => button !== null);
+    if (!found) throw new Error("no toast with Undo");
+    return found;
+  });
+  fireEvent.click(undo);
+  await waitFor(() => expect(watched.undone).toEqual(watched.written));
+  expect(watched.written).toHaveLength(1);
+});
+
 test("This Day and After moves the repeat from that day with the series' own rule, and says so with Undo", async () => {
   const piece = await openDay();
   drag(piece, 910, 1110);
@@ -125,7 +144,7 @@ test("This Day and After moves the repeat from that day with the series' own rul
       { method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "after", values: blockValues({ start: at("2026-12-10", 11), end: at("2026-12-10", 12) }, weekdays), timeZone: zone } },
     ]),
   );
-  const toast = toastOf(await screen.findByText(copy.changes.fromDay(copy.terms.block, "Outreach", "Dec 10", "changed")));
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "moved", thing: copy.terms.block }) as string));
   expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
 });
 
@@ -152,7 +171,7 @@ test("Delete on a past day deletes that day alone with no question, and offers U
   await waitFor(() => expect(blockWrites()).toEqual([{ method: "DELETE", url: `${dayPath("2026-12-07")}?scope=day&timeZone=${encodeURIComponent(zone)}`, body: undefined }]));
   expect(screen.queryByRole("dialog")).toBeNull();
   await waitFor(() => expect(pieces()).toHaveLength(4));
-  expect(within(toastOf(await screen.findByText(copy.changes.onDay(copy.terms.block, "Outreach", "Dec 7", "deleted")))).getByRole("button", { name: copy.common.undo })).toBeDefined();
+  expect(within(toastOf(await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.block }) as string))).getByRole("button", { name: copy.common.undo })).toBeDefined();
 });
 
 test("Delete in the panel of a coming day asks, and This Day and After takes that day and the rest away at once", async () => {

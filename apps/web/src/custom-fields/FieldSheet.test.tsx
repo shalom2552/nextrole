@@ -1,4 +1,4 @@
-import { changeLabel, copy, customFieldKindLabels, entityTypes, type FieldDefinition, optionLists, quote } from "@nextrole/shared";
+import { changeToast, copy, entityTypes, type FieldDefinition, optionLists } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -181,7 +181,7 @@ test("deleting a field with values does not ask, since Undo brings back the fiel
   fireEvent.click(within(sheet).getByRole("button", { name: copy.fields.sheet.deleteButton }));
 
   expect(screen.queryByRole("alertdialog")).toBeNull();
-  const toast = (await screen.findByText(changeLabel.deleted(copy.terms.field, "Salary range"))).closest("li") as HTMLElement;
+  const toast = (await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.field }) as string)).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   expect(screen.queryByRole("dialog")).toBeNull();
   await waitFor(() => expect(api.fetch.mock.calls.some(([url]) => /\/api\/changes\/.+\/undo/.test(String(url)))).toBe(true));
@@ -357,7 +357,7 @@ test("a type change that loses nothing saves at once, names the new type and off
   await pickType(sheet, copy.fields.types.longText);
 
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ kind: "longText" })]));
-  await screen.findByText(changeLabel.isNow("Salary range", customFieldKindLabels.longText));
+  await screen.findByText(changeToast({ kind: "changed", thing: copy.terms.field }) as string);
   expect(await screen.findByRole("button", { name: copy.common.undo })).toBeDefined();
   expect(screen.queryByRole("heading", { name: changeHeading })).toBeNull();
 });
@@ -446,7 +446,7 @@ test("a user list shows its name, not its id, in the type text and the undo toas
   fireEvent.click(await screen.findByRole("option", { name: "Sources" }));
   fireEvent.click(await confirmButton(copy.fields.convert.changeAndClear));
 
-  await screen.findByText(changeLabel.set({ text: copy.fields.settings.list, user: false }, "Work mode", quote("Sources")));
+  await screen.findByText(changeToast({ kind: "changed", thing: copy.terms.field }) as string);
   expect((await screen.findAllByText(copy.fields.kindWith(copy.fields.types.list, "Sources"))).length).toBeGreaterThan(0);
 });
 
@@ -551,7 +551,7 @@ test("a Records field shows what it links to, and changing it previews the links
   expect(patches()).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: copy.fields.convert.changeAndClear }));
   await waitFor(() => expect(patches()).toEqual([expect.objectContaining({ target: "organizations" })]));
-  expect(await screen.findByText(changeLabel.set({ text: copy.fields.settings.target, user: false }, "Referrer", copy.terms.organization.title.many))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "changed", thing: copy.terms.field }) as string)).toBeDefined();
 });
 
 test("picking Records as the type asks what it links to before saving", async () => {

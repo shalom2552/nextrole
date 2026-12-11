@@ -1,3 +1,4 @@
+import type { Noun } from "../copy/terms.js";
 import type { EntityType } from "../entity-types.js";
 import type { ReminderState } from "../fixed-lists.js";
 import { isRepeatingReminder, type Reminder, reminderOf } from "./reminder.js";
@@ -20,6 +21,11 @@ export function doneFieldsOf(type: Pick<EntityType, "fields">): DoneFields | nul
   const due = type.fields.find((field) => field.kind === "reminder" && field.done !== undefined);
   const state = type.fields.find((field) => field.kind === "fixedOption" && field.fixedList === "reminder-states");
   return due && state ? { due: due.key, state: state.key } : null;
+}
+
+export function doneNoun(type: Pick<EntityType, "fields" | "labels">): Noun {
+  const due = doneFieldsOf(type)?.due;
+  return type.fields.find((field) => field.key === due)?.calendarNoun ?? type.labels;
 }
 
 function fieldsOf(type: Pick<EntityType, "slug" | "fields">): DoneFields {

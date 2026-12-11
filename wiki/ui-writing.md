@@ -35,7 +35,7 @@ Apple's interface voice: short, plain and calm, saying what happened. (user)
 | Field error | What is wrong and the fix, led by the label | Priority must be a number from 1 to 10. |
 | Failed action | "Couldn’t <verb pressed> <thing>." then the server's reason | Couldn’t delete “Remote”. |
 | Load error | Title "Couldn’t Load <Things>", with Retry | Couldn’t Load Stages |
-| Toast | The thing, then what happened | Contact “Amit Levi” added |
+| Toast | The thing, then what happened; no name, value or time | Block moved |
 | Confirm | Title "<Verb> <thing>?"; body is the loss; button is the verb | Delete “Acme Corp”? |
 | Server refusal | Names exactly what was wrong; two checks never share a text (user) | Unknown view setting “layout”. |
 | Stale page | "doesn’t exist", not "was deleted", then "Reload." | This list doesn’t exist. Reload. |

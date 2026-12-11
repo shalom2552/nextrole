@@ -1,4 +1,4 @@
-import { type ClearedFollowUp, contactType, copy, dayMs, emptyEntityValues, followUpField, interactionType, organizationType } from "@nextrole/shared";
+import { changeToast, type ClearedFollowUp, contactType, copy, dayMs, emptyEntityValues, followUpField, interactionType, organizationType } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { api, applicationLists, backend, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
@@ -22,6 +22,7 @@ const application = { ...backend, values: { ...backend.values, organization: acm
 const older = testRecord(10, { ...emptyEntityValues(interactionType), kind: "call", direction: "outgoing", occurredAt: at(-5 * dayMs), contacts: [lena.id] });
 
 const quick = copy.records.interactions;
+const interactionAdded = changeToast({ kind: "added", thing: copy.terms.interaction }) as string;
 const words = copy.records.followUps;
 const title = copy.terms.interaction.title.many;
 const label = followUpField.label;
@@ -93,7 +94,7 @@ test("a log with no Follow-Up to clear toasts what it logged with Undo alone", a
 
   fireEvent.click(await within(card).findByRole("button", { name: quick.logShown.message }));
 
-  await toastSays(quick.logged("message", "outgoing", ["Lena Hartmann"]));
+  await toastSays(interactionAdded);
   expect(toastButton(copy.app.undo.button)).toBeDefined();
   expect(noToastButton(words.keep(1))).toBeNull();
 });
@@ -105,7 +106,7 @@ test("a log that clears the Follow-Up says what it logged, then that the Follow-
 
   replied(card);
 
-  await toastSays(quick.logged("message", "incoming", ["Lena Hartmann"]));
+  await toastSays(interactionAdded);
   await toastSays(words.cleared(1));
   expect(stored("contacts")).toBeNull();
   await addButton(card);
@@ -189,7 +190,7 @@ test("a planned Interaction clears nothing and toasts as any new record does", a
 
   fireEvent.click(save);
 
-  await toastSays(copy.changes.added(copy.terms.interaction, quick.name("message", "outgoing", ["Lena Hartmann"])));
+  await toastSays(changeToast({ kind: "added", thing: copy.terms.interaction }) as string);
   expect(noToastButton(words.keep(1))).toBeNull();
   expect(stored("contacts")).toEqual(due);
 });

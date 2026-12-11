@@ -1,4 +1,4 @@
-import { blockType, blockValues, copy, type EntityRecord, optionLists, settingDefaults, wallInstant } from "@nextrole/shared";
+import { changeToast, blockType, blockValues, copy, type EntityRecord, optionLists, settingDefaults, wallInstant } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
@@ -178,7 +178,7 @@ test("Delete in the panel deletes at once and closes it, and Undo brings the Blo
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(address()).toBe("/calendar");
   expect(blockWrites()).toEqual([{ method: "DELETE", url: `/api/entities/blocks/${outreach.id}`, body: undefined }]);
-  const toast = toastOf(await screen.findByText(copy.changes.deleted(copy.terms.block, "Outreach")));
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.block }) as string));
   expect(screen.queryByRole("button", { name: /^Outreach, / })).toBeNull();
 
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
@@ -206,7 +206,7 @@ test("Delete on a focused Block deletes it with Undo and moves focus to the next
   await waitFor(() => expect(screen.queryByRole("button", { name: /^Outreach, / })).toBeNull());
   expect(document.activeElement).toBe(blockButton("Review"));
   expect(blockWrites()).toEqual([{ method: "DELETE", url: `/api/entities/blocks/${outreach.id}`, body: undefined }]);
-  expect(await screen.findByText(copy.changes.deleted(copy.terms.block, "Outreach"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.block }) as string)).toBeDefined();
 });
 
 test("New Block drafts at the next whole hour today with Name focused, and Escape drops it with nothing saved", async () => {

@@ -82,6 +82,7 @@ const keepsValues = (patch: CustomFieldPatch) => Object.keys(patch).every((key) 
 export function useCreateCustomField(type: EntityType) {
   return useUndoableMutation({
     mutationFn: (draft: CustomFieldDraft<ListChoice>) => apiRequest<Written<CustomFieldDefinition>>("/api/custom-fields", { method: "POST", body: { entityType: type.slug, ...draft } }),
+    said: { kind: "added", thing: copy.terms.field },
     cache: (queryClient, field) => putRow(queryClient, typeKey(type), field),
     refetch: typeWrites(type),
   });
@@ -89,14 +90,11 @@ export function useCreateCustomField(type: EntityType) {
 
 type PatchVariables = { id: string; patch: CustomFieldPatch; lost?: readonly CustomFieldLoss[] };
 
-const patchToast = ({ patch, lost }: PatchVariables) => (typeof patch.kind === "string" || (lost?.length ?? 0) > 0 ? undefined : null);
-
 export function usePatchCustomField(type: EntityType) {
   return useUndoableMutation({
     mutationFn: ({ id, patch, lost }: PatchVariables) =>
       apiRequest<Written<CustomFieldDefinition>>(`/api/custom-fields/${id}`, { method: "PATCH", body: { ...patch, lost, timeZone: browserTimeZone() } }),
-    undoable: ({ patch, lost }) => typeof patch.kind === "string" || (lost?.length ?? 0) > 0,
-    toastLabel: patchToast,
+    said: ({ patch, lost }) => ({ kind: typeof patch.kind === "string" || (lost?.length ?? 0) > 0 ? "changed" : "edited", thing: copy.terms.field }),
     cache: (queryClient, field) => putRow(queryClient, typeKey(type), field),
     refetch: ({ patch }) => (keepsValues(patch) ? fieldWrites(type) : typeWrites(type)),
   });
@@ -105,6 +103,7 @@ export function usePatchCustomField(type: EntityType) {
 export function useReorderCustomFields(type: EntityType) {
   return useUndoableMutation({
     mutationFn: (ids: string[]) => apiRequest<Written<CustomFieldDefinition[]>>("/api/custom-fields/order", { method: "PUT", body: { entityType: type.slug, ids } }),
+    said: { kind: "reordered", thing: copy.terms.field },
     cache: (queryClient, fields) => queryClient.setQueryData(typeKey(type), fields),
     refetch: fieldWrites(type),
   });
@@ -113,7 +112,7 @@ export function useReorderCustomFields(type: EntityType) {
 export function useDeleteCustomField(type: EntityType, label: string) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<CustomFieldDefinition>>(`/api/custom-fields/${id}`, { method: "DELETE" }),
-    undoable: true,
+    said: { kind: "deleted", thing: copy.terms.field },
     errorToast: copy.fields.deleteError(label),
     cache: (queryClient, field) => dropRow(queryClient, typeKey(type), field.id),
     refetch: typeWrites(type),

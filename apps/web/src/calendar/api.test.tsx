@@ -1,4 +1,4 @@
-import { type BlockTimes, blockType, blockValues, copy, type DatedAnswer, type DatedItem } from "@nextrole/shared";
+import { type BlockTimes, blockType, blockValues, changeToast, copy, type DatedAnswer, type DatedItem } from "@nextrole/shared";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
@@ -204,13 +204,20 @@ test("a move or a delete marks a closed Search stale, so the move reads only the
   await waitFor(() => expect(client.getQueryState(search)?.isInvalidated).toBe(true));
 });
 
-test("a resize sends only the new end", async () => {
+test("a resize sends only the new end and says the Block was resized; a move says it moved", async () => {
   const { writes } = await loaded();
+  const said = vi.spyOn(toast, "message");
 
   act(() => writes().place(outreach, { start: outreach.at ?? "", end: "2026-12-07T10:30:00.000Z" }));
 
   await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: "/api/entities/blocks/b1", body: { end: "2026-12-07T10:30:00.000Z" } }]));
   await answer();
+  await waitFor(() => expect(JSON.stringify(said.mock.calls.at(-1)?.[0])).toContain(changeToast({ kind: "resized", thing: copy.terms.block })));
+
+  act(() => writes().place(prep, { start: "2026-12-08T15:00:00.000Z", end: "2026-12-08T16:00:00.000Z" }));
+  await waitFor(() => expect(patches()).toHaveLength(2));
+  await answer();
+  await waitFor(() => expect(JSON.stringify(said.mock.calls.at(-1)?.[0])).toContain(changeToast({ kind: "moved", thing: copy.terms.block })));
 });
 
 test("a failed drop puts the Block back where it was with an error toast, and leaves another drop in place", async () => {

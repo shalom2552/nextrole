@@ -119,19 +119,18 @@ export function useViewCutTicksForgotten() {
 export function useCreateView(type: EntityType) {
   return useUndoableMutation({
     mutationFn: (draft: Omit<SavedViewDraft, "entityType">) => apiRequest<Written<SavedView>>("/api/views", { method: "POST", body: { entityType: type.slug, ...draft } }),
-    toastLabel: () => null,
+    said: { kind: "saved" },
     cache: (queryClient, view) => putRow(queryClient, typeKey(type), view),
     refetch: [typeKey(type)],
   });
 }
 
-type UpdateVariables = { id: string; patch: SavedViewPatch; said?: string };
+type UpdateVariables = { id: string; patch: SavedViewPatch; filtered?: boolean };
 
 export function useUpdateView(type: EntityType) {
   return useUndoableMutation({
     mutationFn: ({ id, patch }: UpdateVariables) => apiRequest<Written<SavedView>>(`/api/views/${id}`, { method: "PATCH", body: patch }),
-    undoable: ({ said }) => said !== undefined,
-    toastLabel: ({ said }) => said ?? null,
+    said: ({ filtered = false }) => ({ kind: filtered ? "changed" : "edited", thing: copy.terms.view }),
     cache: (queryClient, view) => putRow(queryClient, typeKey(type), view),
     refetch: [typeKey(type)],
   });
@@ -140,7 +139,7 @@ export function useUpdateView(type: EntityType) {
 export function useDeleteView(type: EntityType) {
   return useUndoableMutation({
     mutationFn: (id: string) => apiRequest<Written<SavedView>>(`/api/views/${id}`, { method: "DELETE" }),
-    undoable: true,
+    said: { kind: "deleted", thing: copy.terms.view },
     errorToast: copy.lists.views.deleteError,
     cache: (queryClient, view) => dropRow(queryClient, typeKey(type), view.id),
     refetch: [typeKey(type)],

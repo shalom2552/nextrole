@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, entityTitle, type Reminder, type ReminderState, readReminder, taskDayField, taskType } from "@nextrole/shared";
+import { copy, doneNoun, type EntityRecord, entityTitle, type Reminder, type ReminderState, readReminder, taskDayField, taskType } from "@nextrole/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { aimTick, tickKey } from "../api/pending-ticks";
@@ -37,12 +37,12 @@ export function useTick(): (task: Tickable) => Promise<unknown> {
   const { mutateAsync } = useUpdateEntity(taskType);
   const queryClient = useQueryClient();
   return useCallback(
-    async ({ id, title, done, due }: Tickable) => {
+    async ({ id, done, due }: Tickable) => {
       const key = taskTickKey(id);
       aimTick(queryClient, key, !done);
       try {
-        if (!done) return await markDone({ id, title, reminder: due });
-        return await mutateAsync({ id, values: { state: "open" satisfies ReminderState }, said: { label: words.markOpen(title) } });
+        if (!done) return await markDone({ id, reminder: due });
+        return await mutateAsync({ id, values: { state: "open" satisfies ReminderState }, said: { kind: "reopened", thing: doneNoun(taskType) } });
       } finally {
         aimTick(queryClient, key, undefined);
       }

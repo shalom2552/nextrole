@@ -1,4 +1,4 @@
-import { changeLabel, copy, doneValues, type EntityType, type Reminder } from "@nextrole/shared";
+import { copy, doneNoun, doneValues, type EntityType, type Reminder } from "@nextrole/shared";
 import { useCallback } from "react";
 import { browserTimeZone } from "../api/client";
 import { useToday } from "../hooks/use-today";
@@ -11,14 +11,13 @@ export interface Markable {
   reminder: Reminder | null;
 }
 
-export function useMarkDone(type: EntityType): (due: Markable) => Promise<unknown> {
+export function useMarkDone(type: EntityType): (due: Pick<Markable, "id" | "reminder">) => Promise<unknown> {
   const { mutateAsync } = useUpdateEntity(type);
   const today = useToday();
   return useCallback(
-    ({ id, title, reminder }: Markable) => {
+    ({ id, reminder }) => {
       const { values, next } = doneValues(type, reminder, today, browserTimeZone());
-      const label = type.editLabel?.(values, title, {}) ?? changeLabel.edited(type.labels, title);
-      return mutateAsync({ id, values, said: { label, ...(next && { note: copy.fields.reminder.next(dayTimeText(next, today) ?? "") }) } });
+      return mutateAsync({ id, values, said: { kind: "done", thing: doneNoun(type), ...(next && { note: copy.fields.reminder.next(dayTimeText(next, today) ?? "") }) } });
     },
     [mutateAsync, today, type],
   );

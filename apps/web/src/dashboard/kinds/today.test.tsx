@@ -1,4 +1,4 @@
-import { blockValues, copy, dayOf, defaultDashboard, type EntityRecord, formatClock, formatClockRange, readDate, todayPath, type Widget } from "@nextrole/shared";
+import { changeToast, blockValues, copy, dayOf, defaultDashboard, type EntityRecord, formatClock, formatClockRange, readDate, todayPath, type Widget } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -135,7 +135,7 @@ test("a tick marks the Task done in one write, and the row stays in place, ticke
   ).toContain("line-through");
   expect(within(box).queryByText(copy.dashboard.more(3, 3))).toBeNull();
 
-  const toast = (await screen.findByText(copy.records.tasks.markDone("Renew the domain"))).closest("li") as HTMLElement;
+  const toast = (await screen.findByText(changeToast({ kind: "done", thing: copy.terms.task }) as string)).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch.mock.calls.some(([url]) => /^\/api\/changes\/.+\/undo$/.test(String(url)))).toBe(true));
 });
@@ -196,7 +196,7 @@ test("a tick on a repeating Task writes its next date and leaves it open, and th
 
   const patches = () => api.writes.filter((write) => write.method === "PATCH");
   await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { day: { ...untimed(1), repeat: "daily" }, state: "open" } }]));
-  expect(await screen.findByText(copy.records.tasks.markDone("Check the job boards"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "done", thing: copy.terms.task }) as string)).toBeDefined();
   await waitFor(() => expect(tickOf(box, "Check the job boards").getAttribute("aria-checked")).toBe("true"));
   expect(rowTitles(box)).toEqual(["Check the job boards", "Tidy the desk"]);
 });

@@ -81,7 +81,6 @@ export const dashboard = {
         label: (title: string) => `Push ${reminder.title.one} ${title}`,
         error: `Couldn’t push the ${reminder.sentence.one}.`,
         submit: `Push ${reminder.title.one}`,
-        done: (title: string, when: string) => `${reminder.title.one} ${quote(title)} pushed to ${when}`,
       },
     },
     quiet: {

@@ -7,7 +7,6 @@ import {
   type FollowUpWritten,
   followUpField,
   followUpsPath,
-  interactionLogged,
   interactionType,
   type WaitingState,
   type RecentInteractions,
@@ -24,7 +23,6 @@ import { apiRequest } from "../api/client";
 import { sectionRead } from "../api/query-client";
 import { entitiesKey } from "../api/keys";
 import { type Created, cacheRecord, typeOfSlug, useKeepFollowUps } from "../entities/api";
-import { losesTimeOrNote } from "../entities/fields/kinds";
 import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
 import { useUndoableMutation } from "../undo/undo";
 import { leavingWrite, settleRow, useLeftOut } from "../api/leaving-rows";
@@ -102,8 +100,6 @@ interface WaitingFollowUp {
 
 const leavesState = (state: WaitingState, followUp: FollowUp | null) => state !== "followUpDue" || followUp === null || Date.parse(followUp.at) > Date.now();
 
-const offersUndo = ({ row, followUp }: WaitingFollowUp) => followUp === null || losesTimeOrNote(row.followUp, followUp);
-
 export function useWaitingFollowUp(state: WaitingState) {
   const queryClient = useQueryClient();
   return useUndoableMutation({
@@ -111,8 +107,7 @@ export function useWaitingFollowUp(state: WaitingState) {
       rowWrite(queryClient, { state, row }, leavesState(state, followUp), () =>
         apiRequest<Written<FollowUpWritten[]>>(followUpsPath, { method: "PATCH", body: { records: row.records, [followUpField.key]: followUp } }),
       ),
-    undoable: offersUndo,
-    toastLabel: (set) => (offersUndo(set) ? undefined : null),
+    said: ({ followUp }) => ({ kind: followUp === null ? "done" : "pushed", thing: copy.terms.followUp }),
     cache: (client, written, { row, followUp }) => {
       for (const { type, record } of written) cacheRecord(client, typeOfSlug(type), record, { [followUpField.key]: followUp });
       if (leavesState(state, followUp)) hasLeft(client, { state, row });
@@ -150,8 +145,7 @@ export function useLogInteraction() {
       const post = () => apiRequest<Created>(`/api/entities/${interactionType.slug}`, { method: "POST", body: values });
       return leaves ? rowWrite(queryClient, leaves, true, post) : post();
     },
-    undoable: true,
-    toastLabel: (_, record) => interactionLogged(record),
+    said: { kind: "added", thing: interactionType.labels },
     errorToast: copy.records.interactions.logError,
     cache: (client, record, { leaves }) => {
       cacheRecord(client, interactionType, record);

@@ -19,7 +19,7 @@ export function useSaveEntityField(type: EntityType, id: string): SaveField {
     const refusal = checkEntityField(type, field, value);
     if (refusal) return refusal;
     const before = queryClient.getQueryData<EntityRecord>(recordKey(type, id))?.values[field.key];
-    await update.mutateAsync({ id, values: { [field.key]: value }, undoable: webKindPart(field).loses?.(before, value) === true });
+    await update.mutateAsync({ id, values: { [field.key]: value }, said: { kind: webKindPart(field).loses?.(before, value) === true ? "changed" : "edited" } });
     return null;
   };
 }

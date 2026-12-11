@@ -4,6 +4,7 @@ import {
   blockType,
   blockValues,
   clockMinutes,
+  type ChangeKind,
   copy,
   type DatedAnswer,
   type DatedItem,
@@ -58,7 +59,7 @@ import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
 import { useSettings } from "../settings/api";
 import { showErrorToast, showMessageToast } from "../undo/undo";
-import { itemValues, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
+import { itemValues, placedKind, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
 import { Calendar, type DayPress, dayName, itemAfter, shownOnly, type WeekItems } from "./Calendar";
 import { DayChip, type DayOthers, type DayTasks, DayTasksSurface, dayTasksOf, type OpenDay, othersCount, withoutTasks } from "./DayTasks";
@@ -398,8 +399,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
     [isOpen, navigate, timeZone],
   );
   const changeOccurrence = useCallback(
-    async (changed: DatedItem, scope: OccurrenceScope, values: EntityValues, day?: string) => {
-      const written = await writes.occurrence(changed, scope, values);
+    async (changed: DatedItem, scope: OccurrenceScope, values: EntityValues, kind: ChangeKind, day?: string) => {
+      const written = await writes.occurrence(changed, scope, values, kind);
       if (scope === "after") followOccurrence(changed, written, day);
     },
     [writes, followOccurrence],
@@ -414,7 +415,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
       const moved = Date.parse(times.start) !== Date.parse(placed.at ?? "");
       return ask(placed, "change").then((scope) => {
         if (!scope) return false;
-        const send = async () => changeOccurrence(placed, scope, moved ? blockValues(times, scope === "after" ? await ruleOf(placed) : null) : { end: times.end });
+        const send = async () => changeOccurrence(placed, scope, moved ? blockValues(times, scope === "after" ? await ruleOf(placed) : null) : { end: times.end }, placedKind(placed, times));
         send().catch((error: unknown) => showErrorToast(error, moved ? words.moveError(placed.title) : words.timeError(placed.title)));
         return true;
       });
@@ -478,7 +479,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   async function changeFromPanel(values: (scope: OccurrenceScope) => EntityValues, day?: string): Promise<null> {
     if (!piece) return null;
     const scope = await ask(piece, "change");
-    if (scope) await changeOccurrence(piece, scope, values(scope), day);
+    if (scope) await changeOccurrence(piece, scope, values(scope), scope === "after" ? "changed" : "edited", day);
     return null;
   }
 
@@ -534,7 +535,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     if (!day) return null;
     const { series: _, ...rest } = piece;
     const at = day === piece.occurrence ? block.times.start : reminderOn(series, day, timeZone).at;
-    const written = await writes.occurrence({ ...rest, id: block.id, occurrence: day }, "after", { [startKey]: reminderOf({ at, timed: true }, next.repeat, { ...next, until }) });
+    const written = await writes.occurrence({ ...rest, id: block.id, occurrence: day }, "after", { [startKey]: reminderOf({ at, timed: true }, next.repeat, { ...next, until }) }, "changed");
     followOccurrence(piece, written, day === piece.occurrence ? undefined : day);
     return null;
   }

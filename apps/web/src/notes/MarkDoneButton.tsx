@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, entityTitle, isDoneReminder, noteType } from "@nextrole/shared";
+import { copy, type EntityRecord, isDoneReminder, noteType } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { DoneAction } from "../components/DoneAction";
@@ -44,7 +44,7 @@ export function RecordMarkDone({ record }: { record: EntityRecord }) {
   const done = isDoneReminder(record.values);
   if (!done && note === null) return null;
   function press() {
-    if (done) write.run(() => markNotDone({ id: record.id, title: entityTitle(noteType, record) }), words.markNotDone.error);
+    if (done) write.run(() => markNotDone({ id: record.id }), words.markNotDone.error);
     else if (note) write.run(() => markDone(note), words.markDone.error);
   }
   return <DoneAction done={done} busy={write.busy} onPress={press} />;

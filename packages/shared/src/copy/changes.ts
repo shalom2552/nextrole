@@ -39,6 +39,29 @@ export const changes = {
 
   settingValue: { on: "on", off: "off", none: "none" },
 
+  toast: {
+    verbs: {
+      added: "added",
+      changed: "changed",
+      moved: "moved",
+      resized: "resized",
+      reordered: "reordered",
+      done: "done",
+      reopened: "reopened",
+      pushed: "pushed",
+      pinned: "pinned",
+      unpinned: "unpinned",
+      duplicated: "duplicated",
+      archived: "archived",
+      restored: "restored",
+      deleted: "deleted",
+      removed: "removed",
+    },
+    one: (thing: Noun, verb: string) => `${capitalized(thing.sentence.one)} ${verb}`,
+    all: (things: Noun, verb: string) => `${capitalized(things.sentence.many)} ${verb}`,
+    counted: (n: number, things: Noun, verb: string) => `${count(n, things.sentence)} ${verb}`,
+  },
+
   undo: {
     undone: "Undone",
     redone: "Redone",

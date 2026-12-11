@@ -1,10 +1,9 @@
-import { copy, type DayTime, noteType, type OpenReminder, repeatWords, rescheduled, whenDay } from "@nextrole/shared";
+import { copy, type DayTime, doneNoun, noteType, type OpenReminder, repeatWords, rescheduled, whenDay } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { useCallback } from "react";
 import { Loaded } from "../../components/LoadError";
 import { RowActionButton } from "../../components/RowActions";
 import { useUpdateEntity } from "../../entities/api";
-import { dayTimeText } from "../../entities/fields/cells";
 import { listPath } from "../../entities/paths";
 import { useMinuteClock } from "../../hooks/use-minute-clock";
 import { useToday } from "../../hooks/use-today";
@@ -27,13 +26,12 @@ const markable = ({ id, title, type: _, ...reminder }: OpenReminder): Markable =
 
 function usePushReminder() {
   const { mutateAsync } = useUpdateEntity(noteType);
-  const today = useToday();
   return useCallback(
-    async ({ id, title, ...reminder }: OpenReminder, at: DayTime) => {
+    async ({ id, title: _, ...reminder }: OpenReminder, at: DayTime) => {
       const sameDay = whenDay(at) === whenDay(reminder);
-      await mutateAsync({ id, values: { reminder: rescheduled(reminder, at, sameDay) }, said: { label: words.push.done(title, dayTimeText(at, today) ?? "") } });
+      await mutateAsync({ id, values: { reminder: rescheduled(reminder, at, sameDay) }, said: { kind: "pushed", thing: doneNoun(noteType) } });
     },
-    [mutateAsync, today],
+    [mutateAsync],
   );
 }
 

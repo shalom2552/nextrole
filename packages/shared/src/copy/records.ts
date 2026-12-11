@@ -112,7 +112,6 @@ export const records = {
     name: interactionName,
     upcoming,
     past: "Past",
-    logged: (kind: InteractionKind, direction: InteractionDirection, names: readonly string[]) => `${interactionName(kind, direction, names)} added`,
     logError: `Couldn’t log the ${terms.interaction.sentence.one}.`,
     sinceLastContact: (days: string) => `${days} since ${terms.lastContact.sentence}`,
     logButtons: `Log ${terms.interaction.title.one}`,

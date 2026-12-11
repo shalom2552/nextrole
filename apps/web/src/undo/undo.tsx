@@ -1,4 +1,4 @@
-import { type ChangeSummary, copy, moveLabel, type Written } from "@nextrole/shared";
+import { type ChangeSummary, changeToast, copy, moveLabel, type Said, type Written } from "@nextrole/shared";
 import { type MutationKey, type QueryClient, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { type ExternalToast, toast } from "sonner";
@@ -144,13 +144,13 @@ type Move = UndoTarget | { kind: "redo" };
 function useUndo() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (target: Move & { refocus?: Element | null }) => apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
-    onSuccess: async (moved, { refocus }) => {
+    mutationFn: (target: Move & { refocus?: Element | null; said?: string }) => apiRequest<Moved>(target.kind === "redo" ? "/api/changes/redo-latest" : undoPath(target), { method: "POST" }),
+    onSuccess: async (moved, { refocus, said }) => {
       if ("nothing" in moved) {
         showToast(moved.nothing, { plain: true });
         return;
       }
-      showToast("undone" in moved ? moveLabel.undone : moveLabel.redone, { plain: true, note: "undone" in moved ? moved.undone.label : moved.redone.label });
+      showToast("undone" in moved ? moveLabel.undone : moveLabel.redone, { plain: true, note: said ?? ("undone" in moved ? moved.undone.label : moved.redone.label) });
       await refetchEverything(queryClient);
       refocusIfLost(refocus);
     },
@@ -244,25 +244,12 @@ interface UndoableMutationOptions<Data, Variables> {
   cache: (queryClient: QueryClient, data: Data, variables: Variables) => void;
   refetch: Refetch | ((variables: Variables) => Refetch);
   onSuccess?: (data: Data) => unknown;
-  undoable?: boolean | ((variables: Variables) => boolean);
-  toastLabel?: (variables: Variables, data: Data) => string | null | undefined;
-  toastNote?: (variables: Variables) => string | undefined;
+  said: Said | ((variables: Variables, data: Data) => Said);
   errorToast?: string | ((variables: Variables) => string);
   offer?: (answer: Written<Data>) => ToastOffer | undefined;
 }
 
-export function useUndoableMutation<Data, Variables>({
-  mutationKey,
-  mutationFn,
-  cache,
-  refetch,
-  onSuccess,
-  undoable = false,
-  toastLabel,
-  toastNote,
-  errorToast,
-  offer: offers,
-}: UndoableMutationOptions<Data, Variables>) {
+export function useUndoableMutation<Data, Variables>({ mutationKey, mutationFn, cache, refetch, onSuccess, said, errorToast, offer: offers }: UndoableMutationOptions<Data, Variables>) {
   const undo = useUndo();
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -273,19 +260,17 @@ export function useUndoableMutation<Data, Variables>({
       const overMove = (moving.get(queryClient) ?? 0) > 0;
       const keys = typeof refetch === "function" ? refetch(variables) : refetch;
       await (keys === "all" ? queryClient.cancelQueries() : Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey }))));
+      const told = typeof said === "function" ? said(variables, data) : said;
       cache(queryClient, data, variables);
       const offer = offers?.(answer);
-      const named = toastLabel?.(variables, data);
+      const words = changeToast(told);
       const pressed = document.activeElement;
       if (change) forgetToastUndo();
-      if (change && named !== null) {
-        const offersUndo = offer !== undefined || (typeof undoable === "function" ? undoable(variables) : undoable);
-        if (offersUndo) {
-          showUndoToast(named ?? change.label, () => undo.mutate({ kind: "change", id: change.id, refocus: pressed }), {
-            note: offer?.note ?? toastNote?.(variables),
-            other: offer && { label: offer.action, onPress: () => void offer.onAction().then(() => refocusIfLost(pressed)) },
-          });
-        } else showToast(named ?? change.label);
+      if (change && words !== null) {
+        showUndoToast(words, () => undo.mutate({ kind: "change", id: change.id, refocus: pressed, said: words }), {
+          note: offer?.note ?? ("note" in told ? told.note : undefined),
+          other: offer && { label: offer.action, onPress: () => void offer.onAction().then(() => refocusIfLost(pressed)) },
+        });
       }
       await onSuccess?.(data);
       void refetchAfterWrite(queryClient, keys, overMove);

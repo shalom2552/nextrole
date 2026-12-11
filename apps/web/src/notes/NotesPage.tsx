@@ -332,7 +332,7 @@ function useCardActions(notes: readonly EntityRecord[], region: RefObject<HTMLDi
         run(record, write, "more", () => pin(note), pinError(note));
       },
       chooseColor,
-      reopen: (record, write) => run(record, write, "more", () => markNotDone({ id: record.id, title: entityTitle(noteType, record) }), words.markNotDone.error),
+      reopen: (record, write) => run(record, write, "more", () => markNotDone({ id: record.id }), words.markNotDone.error),
       archive: (record, write) => run(record, write, "more", () => archive({ id: record.id, name: entityTitle(noteType, record) })),
       remove: (record, write) => run(record, write, "more", () => remove(record.id), copy.records.delete.error(entityTitle(noteType, record))),
     };

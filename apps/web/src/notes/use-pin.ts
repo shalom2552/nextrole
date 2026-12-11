@@ -17,8 +17,8 @@ export const pinError = ({ pinned }: PinnableNote) => (pinned ? words.unpinError
 export function usePin(): (note: PinnableNote) => Promise<void> {
   const { mutateAsync } = useUpdateEntity(noteType);
   return useCallback(
-    async ({ id, title, pinned }: PinnableNote) => {
-      await mutateAsync({ id, values: { pinned: !pinned }, said: { label: pinned ? words.undone(title) : words.done(title) } });
+    async ({ id, pinned }: PinnableNote) => {
+      await mutateAsync({ id, values: { pinned: !pinned }, said: { kind: pinned ? "unpinned" : "pinned" } });
     },
     [mutateAsync],
   );

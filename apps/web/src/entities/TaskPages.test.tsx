@@ -1,14 +1,15 @@
-import { contactType, copy, emptyEntityValues, type EntityRecord, fieldTextLimits, optionLists, reminderStates, starterViews } from "@nextrole/shared";
+import { changeToast, contactType, copy, emptyEntityValues, type EntityRecord, fieldTextLimits, optionLists, reminderStates, starterViews } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { dragByKeys, mouseDrag, stubColumnHeight } from "../components/kanban-fixtures";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
 import { fakeViewsApi, testView } from "../views/fake-api";
-import { api, backend, elsewhere, loadedRows, openAddress, resetPage, serve, setupApplications, titles, toastOf, typeInto } from "./entity-pages-fixtures";
+import { api, backend, elsewhere, loadedRows, openAddress, resetPage, serve, setupApplications, titles, toastOf, typeInto, watchUndo } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
 import { dayTimeText } from "./fields/cells";
 
 const words = copy.records.tasks;
+const taskSaid = (kind: "done" | "reopened", n?: number) => changeToast({ kind, thing: copy.terms.task, n }) as string;
 const day = (date: string) => ({ at: `${date}T00:00:00.000Z`, timed: false, repeat: "never", days: [], anchor: null });
 const todoState = starterViews.find((view) => view.entityType === "tasks")?.state;
 const todo = testView(1, { entityType: "tasks", name: copy.lists.views.todo, ...(todoState && { state: todoState }) });
@@ -85,7 +86,7 @@ test("in All a row's round tick marks its Task done in one write without opening
   const patches = () => api.writes.filter((write) => write.method === "PATCH");
   await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }]));
   expect(window.location.pathname).toBe("/tasks");
-  const toast = toastOf(await screen.findByText(words.markDone("Send the portfolio")));
+  const toast = toastOf(await screen.findByText(taskSaid("done")));
   await waitFor(() => expect(screen.getByRole("link", { name: "Send the portfolio" }).className).toContain("line-through"));
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
   expect(titles()).toEqual(["Book the mock interview", "Send the portfolio", "Thank Dana"]);
@@ -103,7 +104,7 @@ test("in To Do a ticked row leaves with an Undo toast", async () => {
 
   fireEvent.click(tickOf("Send the portfolio"));
 
-  const toast = toastOf(await screen.findByText(words.markDone("Send the portfolio")));
+  const toast = toastOf(await screen.findByText(taskSaid("done")));
   await waitFor(() => expect(titles()).toEqual(["Book the mock interview"]));
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(undoCalls()).toHaveLength(1));
@@ -146,19 +147,36 @@ test("a press on a card's tick never starts a drag or opens the Task; a click ti
   fireEvent.click(tick);
   await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }]));
   expect(window.location.pathname).toBe("/tasks");
-  await screen.findByText(words.markDone("Send the portfolio"));
+  await screen.findByText(taskSaid("done"));
 });
 
-test("a card moved from Open to Done is one write of Done, with Undo on its toast", async () => {
+test("a card moved from Open to Done is one write of Done, its toast says the Task is done, and its Undo takes back that change by its id", async () => {
   await openBoard();
+  const watched = watchUndo();
 
   await dragByKeys(within(boardColumn("Open")).getByRole("link", { name: /^Send the portfolio/ }), ["Space", "ArrowRight", "Space"]);
 
   await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }]));
   expect(cardTitles("Done")).toContain("Send the portfolio");
-  const undo = await screen.findByRole("button", { name: copy.common.undo });
-  fireEvent.click(undo);
-  await waitFor(() => expect(undoCalls()).toHaveLength(1));
+  const toast = toastOf(await screen.findByText(taskSaid("done")));
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(watched.undone).toEqual(watched.written));
+  expect(watched.written).toHaveLength(1);
+});
+
+test("a repeating Task moved to Done goes through Done: one write moves its Due to the next date and keeps it open, and the toast says when it is next", async () => {
+  onFriday();
+  serveTasks([boards]);
+  await openBoard();
+
+  await dragByKeys(within(boardColumn("Open")).getByRole("link", { name: /^Check the job boards/ }), ["Space", "ArrowRight", "Space"]);
+
+  const next = repeating("2026-12-12", "daily");
+  await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(4)}`, body: { day: next, state: "open" } }]));
+  const toast = toastOf(await screen.findByText(taskSaid("done")));
+  expect(within(toast).getByText(copy.fields.reminder.next(dayTimeText({ at: next.at, timed: false }, "2026-12-11") ?? ""))).toBeDefined();
+  await waitFor(() => expect(cardTitles("Open")).toContain("Check the job boards"));
+  expect(cardTitles("Done")).not.toContain("Check the job boards");
 });
 
 test("New Task in the Done column opens New on Status Done", async () => {
@@ -230,7 +248,7 @@ test("a tick on a repeating Task moves its Due to the next date and leaves it op
   const next = repeating("2026-12-12", "daily");
   const patches = () => api.writes.filter((write) => write.method === "PATCH");
   await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(4)}`, body: { day: next, state: "open" } }]));
-  const toast = toastOf(await screen.findByText(words.markDone("Check the job boards")));
+  const toast = toastOf(await screen.findByText(taskSaid("done")));
   expect(within(toast).getByText(copy.fields.reminder.next(dayTimeText({ at: next.at, timed: false }, "2026-12-11") ?? ""))).toBeDefined();
   await waitFor(() => expect(tickOf("Check the job boards").getAttribute("aria-checked")).toBe("false"));
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
@@ -272,7 +290,7 @@ test("the bulk bar leaves repeating Tasks out of Mark as Done, and its toast cou
 
   const patches = () => api.writes.filter((write) => write.method === "PATCH");
   await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: "/api/entities/tasks", body: { ids: [testId(2), testId(1)], values: { state: "done" } } }]));
-  expect(await screen.findByText(words.markedDone(2))).toBeDefined();
+  expect(await screen.findByText(taskSaid("done", 2))).toBeDefined();
 });
 
 test("on a phone Display offers Select Tasks: the bar opens with nothing picked, each tick turns to a box, a tap picks a row, and the bar's close ends it", async () => {
@@ -308,7 +326,7 @@ test("a done Task's page offers Mark as Not Done, which reopens it with an Undo 
   fireEvent.click(screen.getByRole("button", { name: words.reopen }));
 
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(3)}`, body: { state: "open" } }));
-  const toast = toastOf(await screen.findByText(words.markOpen("Thank Dana")));
+  const toast = toastOf(await screen.findByText(taskSaid("reopened")));
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(undoCalls()).toHaveLength(1));
 });
@@ -320,7 +338,7 @@ test("an open Task's page has Done in its header and Status in Details, not a se
   fireEvent.click(screen.getByRole("button", { name: copy.records.notes.markDone.tooltip }));
 
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }));
-  expect(await screen.findByText(words.markDone("Send the portfolio"))).toBeDefined();
+  expect(await screen.findByText(taskSaid("done"))).toBeDefined();
   const statuses = screen.getAllByRole("radiogroup", { name: words.state });
   expect(statuses).toHaveLength(1);
   expect(screen.getByRole("region", { name: copy.records.page.detailsTitle }).contains(statuses[0] as HTMLElement)).toBe(true);
@@ -410,7 +428,7 @@ test("on an Application's page a tick stays ticked and in place once its write i
   fireEvent.click(within(section).getByRole("checkbox", { name: "Ask about the team" }));
 
   await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toHaveLength(1));
-  await screen.findByText(words.markDone("Ask about the team"));
+  await screen.findByText(taskSaid("done"));
   expect(within(section).getByRole("checkbox", { name: "Ask about the team" }).getAttribute("aria-checked")).toBe("true");
   expect(shown()).toEqual(["Ask about the team", "Send the take-home"]);
 });

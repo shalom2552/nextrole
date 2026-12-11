@@ -109,6 +109,7 @@ function SavedTitle({ onSaved }: { onSaved: (reload: Promise<unknown> | undefine
     mutationFn: () => apiRequest<Written<string>>("/api/title", { method: "PUT" }),
     cache: (queryClient, title) => queryClient.setQueryData(["title"], title),
     onSuccess: () => onSaved(reload.current),
+    said: { kind: "edited" },
     refetch: [["title"]],
   });
   return (
@@ -173,6 +174,7 @@ function TitleWithOtherSave() {
   const save = useUndoableMutation({
     mutationFn: () => apiRequest<Written<string>>("/api/other", { method: "PUT" }),
     cache: () => {},
+    said: { kind: "edited" },
     refetch: [["title"]],
   });
   return (

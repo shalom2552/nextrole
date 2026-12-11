@@ -32,7 +32,9 @@ test("a record row's lead comes before its link, outside it, and keeps its own c
   const link = screen.getByRole("link");
   expect(link.contains(lead)).toBe(false);
   expect(lead.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  fireEvent.click(lead);
-  expect(onLead).toHaveBeenCalledOnce();
+  await waitFor(() => {
+    fireEvent.click(screen.getByRole("button", { name: "Tick" }));
+    expect(onLead).toHaveBeenCalledOnce();
+  });
   expect(router.state.location.pathname).toBe("/");
 });

@@ -1,4 +1,5 @@
 import {
+  changeToast,
   contactType,
   copy,
   defaultListState,
@@ -421,7 +422,7 @@ test("a Widget on To Do has a tick on each row; a tick is one write, the view is
       .getAllByRole("checkbox")
       .map((box) => box.getAttribute("aria-label")),
   ).toEqual(["Renew the domain", "Tidy the desk"]);
-  const toast = (await screen.findByText(copy.records.tasks.markDone("Renew the domain"))).closest("li") as HTMLElement;
+  const toast = (await screen.findByText(changeToast({ kind: "done", thing: copy.terms.task }) as string)).closest("li") as HTMLElement;
   expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
 });
 
@@ -461,7 +462,7 @@ test("a tick stays ticked once its write is saved, while the view is still being
   fireEvent.click(tickOf(widget, "Renew the domain"));
 
   await waitFor(() => expect(served?.writes.filter((write) => write.method === "PATCH")).toHaveLength(1));
-  await screen.findByText(copy.records.tasks.markDone("Renew the domain"));
+  await screen.findByText(changeToast({ kind: "done", thing: copy.terms.task }) as string);
   expect(tickOf(widget, "Renew the domain").getAttribute("aria-checked")).toBe("true");
   expect(within(widget).getByRole("link", { name: /Renew the domain/ }).className).toContain("line-through");
 });

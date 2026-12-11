@@ -1,4 +1,4 @@
-import { copy } from "@nextrole/shared";
+import { changeToast, copy } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
@@ -43,7 +43,7 @@ test("New organization opens a draft of the record's page; Save creates it and o
   save();
 
   expect(await screen.findByRole("heading", { level: 1, name: "Globex" })).toBeDefined();
-  expect(await screen.findByText(copy.changes.added(copy.terms.organization, "Globex"))).toBeDefined();
+  expect(await screen.findByText(changeToast({ kind: "added", thing: copy.terms.organization }) as string)).toBeDefined();
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(api.writes).toEqual([
     {

@@ -1,4 +1,4 @@
-import { contactType, copy, dayMs, dayOf, emptyEntityValues, type EntityRecord, interactionType, type Option, organizationType, readDate } from "@nextrole/shared";
+import { changeToast, contactType, copy, dayMs, dayOf, emptyEntityValues, type EntityRecord, interactionType, type Option, organizationType, readDate } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, applicationLists, backend, escapeRegExp, openAddress, resetPage, serve } from "../entities/entity-pages-fixtures";
@@ -28,6 +28,7 @@ const made = copy.records.interactions.name;
 const details = () => screen.getByRole("region", { name: copy.records.page.detailsTitle });
 const title = copy.terms.interaction.title.many;
 const quick = copy.records.interactions;
+const interactionAdded = changeToast({ kind: "added", thing: copy.terms.interaction }) as string;
 const kinds = ["message", "call", "meeting"] as const;
 const logButton = (card: HTMLElement, kind: (typeof kinds)[number]) => within(card).getByRole("button", { name: new RegExp(`^${quick.logShown[kind]}`) });
 const directionLine = (card: HTMLElement, name: string) => within(card).getByRole("button", { name });
@@ -206,7 +207,7 @@ test("one tap logs a message now, linked to this Contact, toasts what it logged 
   sent.focus();
   fireEvent.click(sent);
 
-  const toast = await screen.findByText(quick.logged("message", "outgoing", ["Lena Hartmann"]));
+  const toast = await screen.findByText(interactionAdded);
   expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/interactions", body: { kind: "message", direction: "outgoing", contacts: [lena.id] } }]);
   await waitFor(() => expect(rowNames(card)).toEqual([made("message", "outgoing", []), made("call", "outgoing", [])]));
   expect(within(card).queryByRole("heading", { level: 3 })).toBeNull();
@@ -252,29 +253,12 @@ test("the line reads You to the Contact and a tap swaps it; each kind logs that 
   await waitFor(() => expect(rowNames(card)).toHaveLength(6));
 });
 
-test("the toast names the log as its record is titled", async () => {
-  setup([]);
-  const card = await openCard();
-  await within(card).findByText(copy.common.components.record.empty(interactionType.labels));
-
-  for (const way of ["outgoing", "incoming"] as const) {
-    if (way === "incoming") await pastCooldown();
-    for (const kind of kinds) {
-      if (way === "incoming") fireEvent.click(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann")));
-      fireEvent.click(logButton(card, kind));
-      const toast = await screen.findByText(quick.logged(kind, way, ["Lena Hartmann"]));
-      expect(toast.textContent).toContain(made(kind, way, ["Lena Hartmann"]));
-      await waitFor(() => expect(directionLine(card, quick.directionLine(quick.you, "Lena Hartmann"))).toBeDefined());
-    }
-  }
-});
-
 test("the toast names an Application by its Organization, so the verb always shows", async () => {
   setup([]);
   const applicationCard = await openCard(`/applications/${application.id}`);
   await within(applicationCard).findByText(copy.common.components.record.empty(interactionType.labels));
   fireEvent.click(logButton(applicationCard, "call"));
-  expect(await screen.findByText(quick.logged("call", "outgoing", ["Acme"]))).toBeDefined();
+  expect(await screen.findByText(interactionAdded)).toBeDefined();
 });
 
 test("each log button's name starts with the word it shows, and the line's with its first name", async () => {
@@ -330,7 +314,7 @@ test("two fast taps on one button log once, whether the second comes while the f
 
   fireEvent.click(button);
   fireEvent.click(button);
-  await screen.findByText(quick.logged("call", "outgoing", ["Lena Hartmann"]));
+  await screen.findByText(interactionAdded);
   await waitFor(() => expect(rowNames(card)).toHaveLength(1));
   fireEvent.click(button);
   await act(async () => {});

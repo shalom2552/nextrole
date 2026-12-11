@@ -16,7 +16,7 @@ const marksDone = (record: EntityRecord) => !isTaskDone(record) && !movesOnDone(
 const ticks = (to: ReminderState) => (to === "done" ? marksDone : isTaskDone);
 
 function TickControl({ type, records, done, launch, to }: BulkActionProps & { to: ReminderState }) {
-  const write = useBulkUpdateEntities(type);
+  const write = useBulkUpdateEntities(type, to === "done" ? "done" : "reopened");
   const ids = records.filter(ticks(to)).map((record) => record.id);
   const start = () => {
     write.mutateAsync({ ids, values: { state: to } }).then(done, (error: unknown) => showErrorToast(error, copy.lists.bulk.changeError(ids.length, type.labels)));
