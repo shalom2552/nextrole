@@ -76,8 +76,36 @@ test("hours before day start and after day end are marked quiet, in the grid and
   expect(Number.parseFloat(grid?.style.getPropertyValue("--calendar-quiet-from") ?? "")).toBeCloseTo(33.33, 1);
   expect(Number.parseFloat(grid?.style.getPropertyValue("--calendar-quiet-to") ?? "")).toBeCloseTo(91.67, 1);
   const labels = [...shown.container.querySelectorAll<HTMLElement>("[data-slot=calendar-hour]")];
-  const quietHours = labels.flatMap((label, index) => (label.dataset.quiet === undefined ? [] : [index + 1]));
-  expect(quietHours).toEqual([1, 2, 3, 4, 5, 6, 7, 23]);
+  const quietHours = labels.flatMap((label, index) => (label.dataset.quiet === undefined ? [] : [index]));
+  expect(quietHours).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 22, 23]);
+});
+
+test("in Week and in Day one divider sets the head apart from the hours, and the head marks when hours are scrolled under it", () => {
+  for (const shownDays of [days, days.slice(0, 1)]) {
+    const shown = render(<Calendar {...props({ days: shownDays })} />, { wrapper: WithQueries });
+    const calendar = shown.container.querySelector<HTMLElement>("[data-slot=calendar]") as HTMLElement;
+    const divider = calendar.querySelectorAll("[data-slot=calendar-divider]");
+    expect(divider).toHaveLength(1);
+    expect(divider[0]?.previousElementSibling?.getAttribute("data-slot")).toBe("calendar-head");
+    expect(divider[0]?.nextElementSibling?.getAttribute("data-slot")).toBe("calendar-scroller");
+
+    const scroller = calendar.querySelector<HTMLElement>("[data-slot=calendar-scroller]") as HTMLElement;
+    scroller.scrollTop = 0;
+    fireEvent.scroll(scroller);
+    expect(calendar.hasAttribute("data-scrolled")).toBe(false);
+    scroller.scrollTop = 120;
+    fireEvent.scroll(scroller);
+    expect(calendar.hasAttribute("data-scrolled")).toBe(true);
+    shown.unmount();
+  }
+});
+
+test("in Day view the day's name and its all-day items share one row", () => {
+  const shown = render(<Calendar {...props({ days: days.slice(0, 1), items: [{ ...monday, at: null, end: null, type: "notes", field: "due" }] })} />, { wrapper: WithQueries });
+  const head = shown.container.querySelector<HTMLElement>("[data-slot=calendar-head]") as HTMLElement;
+  const row = head.querySelector("[data-slot=calendar-day-cell]")?.parentElement;
+  expect(row?.querySelector("[data-slot=calendar-day-head]")).not.toBeNull();
+  expect(head.querySelectorAll("[data-slot=calendar-day-head]")).toHaveLength(1);
 });
 
 test("the grid opens with Day Starts at the top and keeps where it was scrolled when the week changes", () => {
@@ -87,11 +115,11 @@ test("the grid opens with Day Starts at the top and keeps where it was scrolled 
   });
   const shown = render(<Calendar {...props({ hours: { from: 480, to: 1320 } })} />, { wrapper: WithQueries });
   const scroller = shown.container.querySelector<HTMLElement>("[data-slot=calendar-scroller]") as HTMLElement;
-  expect(scroller.scrollTop).toBe(8 * hourHeight - hourHeight);
+  expect(scroller.scrollTop).toBe(8 * hourHeight);
 
   const nextWeek = days.map((day) => daysAfter(day, 7));
   shown.rerender(<Calendar {...props({ days: nextWeek, hours: { from: 480, to: 1320 } })} />);
-  expect(scroller.scrollTop).toBe(8 * hourHeight - hourHeight);
+  expect(scroller.scrollTop).toBe(8 * hourHeight);
 
   scroller.scrollTop = 600;
   fireEvent.scroll(scroller);

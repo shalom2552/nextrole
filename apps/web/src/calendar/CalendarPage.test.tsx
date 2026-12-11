@@ -335,16 +335,22 @@ test("in Day view a drag moves the Block", async () => {
   );
 });
 
-test("on a phone Day view names each all-day item in a chip, with the Tasks still one count chip", async () => {
-  setup({ tasks: someTasks(), contacts: fiveFollowUps() });
+test("on a phone Day view shows one count button for all the day's all-day items, with no name chips, and it opens the day's sheet", async () => {
+  setup({ tasks: [taskRecord(410, "Send the deck", taskDay("2026-12-11"))], contacts: fiveFollowUps() });
   await onPhone(async () => {
     await openAddress("/calendar?day=2026-12-11");
     await screen.findByRole("region", { name: "Friday, December 11" });
 
     const friday = allDayGroup("Friday, December 11");
-    await waitFor(() => expect(within(friday).getAllByRole("button", { name: new RegExp(`, ${copy.terms.followUp.title.one}, `) })).toHaveLength(3));
-    expect(within(friday).getByText(copy.calendar.moreShort(2))).toBeDefined();
-    expect(within(friday).queryByRole("button", { name: copy.calendar.allDayItems(5) })).toBeNull();
+    const count = await within(friday).findByRole("button", { name: `${copy.calendar.openTasks(1, 0)}, ${copy.calendar.allDayItems(5)}` });
+    expect(within(friday).getAllByRole("button")).toEqual([count]);
+    expect(count.textContent).toContain("6");
+    expect(screen.queryByRole("button", { name: new RegExp(`, ${copy.terms.followUp.title.one}, `) })).toBeNull();
+    expect(screen.queryByText(copy.calendar.moreShort(2))).toBeNull();
+
+    fireEvent.click(count);
+    const sheet = await screen.findByRole("dialog", { name: "Friday, December 11" });
+    expect(rowTitles(within(sheet).getAllByRole("region")[1] as HTMLElement)).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
   });
 });
 

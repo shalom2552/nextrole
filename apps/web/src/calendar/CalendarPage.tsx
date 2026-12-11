@@ -198,7 +198,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const length = lengthOf(view);
   const start = length === 1 ? day : from;
   const days = useMemo(() => daysOf(start, length), [start, length]);
-  const counted = phone && length > 1;
+  const counted = phone;
   const timeZone = browserTimeZone();
   const ahead = useMemo(() => [-weekDays, weekDays].map((by) => ({ from: daysAfter(from, by), to: daysAfter(to, by), timeZone })), [from, to, timeZone]);
   const dated = useDated({ from, to, timeZone }, ahead);
@@ -237,11 +237,11 @@ function CalendarDays({ settings }: { settings: Settings }) {
           ? (on: string): ReactNode => {
               const one = tasks.get(on);
               const rest = others.get(on);
-              return (one || rest) && <DayChip day={on} tasks={one} others={rest && othersCount(rest)} onOpen={press} />;
+              return (one || rest) && <DayChip day={on} tasks={one} others={rest && othersCount(rest)} onOpen={press} button={counted && length === 1} />;
             }
           : undefined,
     };
-  }, [hidden, kinds.groups, tasksShown, counted, press, timeZone]);
+  }, [hidden, kinds.groups, tasksShown, counted, length, press, timeZone]);
   const items = useMemo(() => shown.itemsOf(answered), [shown, answered]);
   const more = dated.data?.more ?? noMore;
   const tasks = useMemo(() => shown.tasksOf(dated.data), [shown, dated.data]);

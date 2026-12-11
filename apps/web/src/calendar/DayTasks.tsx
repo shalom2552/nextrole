@@ -1,6 +1,7 @@
 import { copy, type DatedAnswer, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, readDate, reminderOf, taskDayField, taskType } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { GroupBand } from "../components/GroupBand";
 import { bleedVar, MenuScroller, pickerNote } from "../components/picker/PickerMenu";
@@ -92,9 +93,10 @@ interface DayChipProps {
   tasks: DayTasks | undefined;
   others?: OthersCount;
   onOpen: (day: string, opener: HTMLElement) => void;
+  button?: boolean;
 }
 
-export function DayChip({ day, tasks, others = noOthers, onOpen }: DayChipProps) {
+export function DayChip({ day, tasks, others = noOthers, onOpen, button = false }: DayChipProps) {
   const counts = countOf(tasks, usePendingTicks());
   const shown = counts.open + others.open;
   const done = counts.done + others.done;
@@ -103,6 +105,24 @@ export function DayChip({ day, tasks, others = noOthers, onOpen }: DayChipProps)
   const Icon = shown > 0 ? TaskIcon : CheckIcon;
   const number = shown > 0 ? shown : done;
   const { labels } = taskType;
+  if (button) {
+    return (
+      <Button
+        variant="outline"
+        data-slot="calendar-day-chip"
+        data-day={day}
+        data-tone={tone}
+        aria-label={chipLabel(counts, others)}
+        onClick={(event) => onOpen(day, event.currentTarget)}
+        className="tabular-nums"
+      >
+        <span className={cn("flex items-center gap-button-gap", tone === "done" && "text-faint", tone === "overdue" && "text-overdue")}>
+          <Icon aria-hidden />
+          {number}
+        </span>
+      </Button>
+    );
+  }
   return (
     <button
       type="button"

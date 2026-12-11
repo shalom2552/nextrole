@@ -267,6 +267,7 @@
   --spacing-table-head: 2.125rem;
   --shadow-rule-under: inset 0 -1px 0 var(--border);
   --shadow-pin-edge: inset -1px 0 0 var(--border);
+  --shadow-scrolled-under: var(--scrolled-under-shadow);
   --spacing-table-row: 2.5rem;
   --spacing-cell-x: 0.75rem;
   --spacing-select-gap: 1.5rem;
@@ -309,6 +310,10 @@
   --spacing-calendar-item-gap: 0.125rem;
   --spacing-calendar-hour-min: 2.5rem;
   --spacing-calendar-hour-x: 0.5rem;
+  --spacing-calendar-hour-y: 0.125rem;
+  --spacing-calendar-row-chip: 12rem;
+  --spacing-calendar-day-line: calc(var(--spacing-chip) + 2 * var(--spacing-calendar-cell));
+  --spacing-calendar-day-row: calc(var(--spacing-calendar-day-line) + var(--spacing-chip) + var(--spacing-calendar-chips));
   --spacing-calendar-head: calc(var(--spacing-calendar-day-head) + var(--spacing-chip) + 2 * var(--spacing-calendar-cell) + var(--spacing-hairline));
   --spacing-calendar-now-line: 0.125rem;
   --spacing-calendar-now-dot: 0.625rem;
@@ -890,7 +895,7 @@
     user-select: none;
   }
 }
-[data-slot="calendar-day-chip"]::after {
+[data-slot="calendar-day-chip"]:not([data-variant])::after {
   @media (pointer: coarse) {
     content: "";
     position: absolute;
@@ -2398,6 +2403,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --segment-thumb-shadow: 0 1px 2px rgba(15, 20, 35, 0.1), 0 0 0 1px rgba(15, 20, 35, 0.06);
   --panel-tint: rgba(15, 20, 35, 0.035);
   --card-shadow: 0 1px 2px rgba(15, 20, 35, 0.06);
+  --scrolled-under-shadow: 0 2px 4px rgba(15, 20, 35, 0.06);
   --kanban-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   --field-fill: #f5f6f8;
   --field-disabled: rgba(15, 20, 35, 0.065);
@@ -2471,6 +2477,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --segment-thumb-shadow: none;
   --panel-tint: rgba(255, 255, 255, 0.04);
   --card-shadow: none;
+  --scrolled-under-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
   --field-fill: rgba(255, 255, 255, 0.027);
   --field-disabled: rgba(255, 255, 255, 0.072);
   --field-invalid: rgba(255, 107, 107, 0.5);
@@ -2643,6 +2650,12 @@ html[data-theme-switching] {
 }
 [data-slot="calendar-scroller"] {
   scrollbar-gutter: stable;
+}
+[data-slot="calendar"][data-one-day] {
+  --spacing-calendar-head: calc(var(--spacing-calendar-day-line) + var(--spacing-hairline));
+}
+[data-slot="calendar"][data-scrolled] > [data-slot="calendar-divider"] {
+  box-shadow: var(--shadow-scrolled-under);
 }
 [data-slot="calendar-grid"] {
   --calendar-hour: max(var(--spacing-calendar-hour-min), (var(--calendar-height, 0px) - var(--spacing-calendar-head)) / var(--calendar-hours-shown));
