@@ -14,7 +14,7 @@ import {
   isArchived,
 } from "@nextrole/shared";
 import { EyeOffIcon } from "lucide-react";
-import { useCallback, useDeferredValue, useMemo, useRef } from "react";
+import { type ReactNode, useCallback, useDeferredValue, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { loadFailure } from "../api/query-client";
 import { DataTable } from "../components/DataTable";
@@ -52,7 +52,7 @@ const noContext: ListContext = { options: () => [], linked: () => [] };
 
 const rowId = (record: EntityRecord) => record.id;
 
-export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewKey?: string }) {
+export function EntityList({ type: builtIn, viewKey, rowLead }: { type: EntityType; viewKey?: string; rowLead?: ((record: EntityRecord) => ReactNode) | undefined }) {
   const savedViews = useSavedViews(builtIn);
   const url = useListUrl(builtIn, savedViews.data, viewKey);
   const { data: loaded, ...query } = useListData(builtIn, url.read.live.showArchived);
@@ -214,6 +214,7 @@ export function EntityList({ type: builtIn, viewKey }: { type: EntityType; viewK
             days={days}
             empty={empty}
             bar={bar}
+            lead={rowLead}
           />
         )}
       </div>

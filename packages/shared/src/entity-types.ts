@@ -101,9 +101,10 @@ interface AtLeastOne<Key extends string = string> {
   message: string;
 }
 
-interface DoneRule<Key extends string = string> {
+export interface DoneRule<Key extends string = string> {
   reads: readonly Key[];
   is: (values: Readonly<Record<string, unknown>>) => boolean;
+  keepsDay?: true;
 }
 
 export interface EntityType<Slug extends string = string, Key extends string = string> {

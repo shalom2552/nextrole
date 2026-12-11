@@ -19,7 +19,7 @@ interface LinkedRecordRowProps {
   avatar?: boolean;
   trailing?: ReactNode;
   actions?: ReactNode;
-  select?: ReactNode;
+  lead?: ReactNode;
   inCard?: boolean;
   twoLines?: boolean;
   icon?: LucideIcon;
@@ -39,7 +39,7 @@ export function LinkedRecordRow({
   avatar = true,
   trailing,
   actions,
-  select,
+  lead,
   inCard = false,
   twoLines = false,
   icon,
@@ -60,12 +60,12 @@ export function LinkedRecordRow({
         inCard && !second && !twoLines ? "min-h-option-row" : "min-h-linked-row-min",
       )}
     >
-      {select && <span className={cn("flex shrink-0 items-center", inCard ? "ps-card" : "ps-linked-row-x")}>{select}</span>}
+      {lead && <span className={cn("flex shrink-0 items-center", inCard ? "ps-card" : "ps-linked-row-x")}>{lead}</span>}
       <Link
         to={recordPath(type, id)}
         className={cn(
           "flex min-w-0 flex-1 items-center gap-linked-row self-stretch py-linked-row-y",
-          select ? "ps-linked-row" : inCard ? "ps-card" : "ps-linked-row-x",
+          lead ? "ps-linked-row" : inCard ? "ps-card" : "ps-linked-row-x",
           inCard ? (actions ? "pe-buttons" : "pe-card") : "pe-linked-row-x",
           twoLines && "min-h-linked-row-min",
         )}

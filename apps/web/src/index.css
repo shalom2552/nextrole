@@ -270,6 +270,9 @@
   --spacing-table-row: 2.5rem;
   --spacing-cell-x: 0.75rem;
   --spacing-select-gap: 1.5rem;
+  --spacing-row-lead: var(--spacing-control-icon);
+  --spacing-box-lead: calc(var(--spacing-button-hit) - var(--spacing-row-lead));
+  --spacing-lead-title: 0.75rem;
   --spacing-sort-arrow: 0.75rem;
   --spacing-sort-gap: 0.25rem;
   --spacing-group-gap: 0.5rem;
@@ -867,7 +870,10 @@
     scroll-padding-bottom: var(--spacing-toast-over-bar);
   }
 }
-[data-select]::after {
+[data-slot="checkbox"][data-tick] {
+  border-radius: var(--radius-chip);
+}
+:is([data-select], [data-tick])::after {
   @media (pointer: coarse) {
     inset: min(0px, 50% - var(--spacing-button-hit) / 2);
   }

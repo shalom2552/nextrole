@@ -8,8 +8,8 @@ import {
   fixedListOf,
   fixedValueOf,
   idsOf,
+  doneRuleOf,
   dueGroup,
-  isDoneFor,
   type Option,
   type OptionListDefinition,
   type OptionListRef,
@@ -113,11 +113,12 @@ export function ReminderCell({ field, value, values, today }: FieldCellProps<"re
   const when = readDayTime(value);
   if (!when) return null;
   const day = shownToday(today);
-  const group = dueGroup(whenText(when), values !== undefined && isDoneFor(field, values), day);
-  if (group === "done") return <span className={whenTones.done}>{copy.records.notes.doneMark}</span>;
+  const rule = doneRuleOf(field);
+  const group = dueGroup(whenText(when), values !== undefined && (rule?.is(values) ?? false), day);
+  if (group === "done" && !rule?.keepsDay) return <span className={whenTones.done}>{copy.records.notes.doneMark}</span>;
   const shown = dayTimeWhen(when, day);
   return (
-    <span title={shown} className={cn("tabular-nums", group === "overdue" && whenTones.overdue)}>
+    <span title={shown} className={cn("tabular-nums", group === "overdue" && whenTones.overdue, group === "done" && whenTones.done)}>
       {shown}
     </span>
   );

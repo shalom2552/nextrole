@@ -1,4 +1,4 @@
-import { copy, type DayTime, formatWeekdayOf, isDoneFor, type Reminder, readReminder, reminderOf, repeatedAs, repeats, type Repeat, rescheduled, weekdayOf, whenDay } from "@nextrole/shared";
+import { copy, type DayTime, doneRuleOf, formatWeekdayOf, type Reminder, readReminder, reminderOf, repeatedAs, repeats, type Repeat, rescheduled, weekdayOf, whenDay } from "@nextrole/shared";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { SegmentedControl, SegmentedToggles, segmentedFill } from "../../components/SegmentedControl";
@@ -26,7 +26,8 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
   const phone = useBelow("md");
   const today = useToday();
   const now = useMinuteClock();
-  const state = reminderState(value, isDoneFor(field, { ...values, [field.key]: value }), today, now);
+  const done = doneRuleOf(field);
+  const state = reminderState(value, done?.is({ ...values, [field.key]: value }) ?? false, today, now, done?.keepsDay);
   const dateId = `${id}-date`;
   const weekly = reminder?.repeat === "weekly";
   const kept = saved === undefined ? reminder : readReminder(saved);

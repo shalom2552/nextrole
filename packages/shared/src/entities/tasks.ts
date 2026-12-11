@@ -28,9 +28,9 @@ export const taskType = defineEntityType({
     { key: "notes", label: terms.notes.title, kind: "richText", placeholder: records.fields.notePlaceholder },
   ],
   searchable: ["title", "notes"],
-  recordPage: { facts: ["state"], notes: "notes", fieldCards: ["day"] },
+  recordPage: { facts: [], notes: "notes", fieldCards: ["day"] },
   capabilities: { taggable: false, linkable: true, inNav: true, savedViews: true },
   list: { sort: { field: "day", direction: "asc" } },
-  done: { reads: ["state"], is: (values) => values.state === done },
+  done: { reads: ["state"], is: (values) => values.state === done, keepsDay: true },
   editLabel,
 });

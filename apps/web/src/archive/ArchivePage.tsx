@@ -269,7 +269,7 @@ const ArchivedRow = memo(function ArchivedRow({ type, record, identify, phone, t
       subtitle={subtitle ? <SubtitleCell subtitle={subtitle} values={record.values} today={today} /> : undefined}
       note={record.archivedAt ? copy.records.archived.on(readDate(record.archivedAt, today, { near: copy.common.near })) : undefined}
       actions={<RestoreButton label={words.restoreRow(oneLine)} phone={phone} busy={busy} onClick={() => onRestore({ id: record.id, name: oneLine })} />}
-      select={<RowBox picking={picking} row={record} id={record.id} checked={selected} />}
+      lead={<RowBox picking={picking} row={record} id={record.id} checked={selected} />}
       inCard
       ref={place.measure}
       item={{ ...placed(record.id, place, selected), onClickCapture: picking.tap(record.id) }}

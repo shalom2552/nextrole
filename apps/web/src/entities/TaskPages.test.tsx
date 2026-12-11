@@ -1,9 +1,9 @@
 import { copy, optionLists } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { fakeOptionListsApi } from "../option-lists/fake-api";
+import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
-import { api, loadedRows, openAddress, resetPage, serve, titles } from "./entity-pages-fixtures";
+import { api, loadedRows, openAddress, resetPage, serve, titles, toastOf } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
 
 const words = copy.records.tasks;
@@ -53,4 +53,56 @@ test("a New Task's Due card takes a day and time but offers no Repeat, and Save 
   const posts = () => api.writes.filter((write) => write.method === "POST" && write.url === "/api/entities/tasks");
   await waitFor(() => expect(posts()).toHaveLength(1));
   expect(posts()[0]?.body).toMatchObject({ title: "Call Acme", day: { timed: false, repeat: "never" } });
+});
+
+const undoCalls = () => api.fetch.mock.calls.map(([url]) => String(url)).filter((url) => /^\/api\/changes\/.+\/undo$/.test(url));
+
+const tickOf = (title: string) => screen.getByRole("checkbox", { name: words.tick.label(title) });
+
+test("a row's round tick marks its Task done in one write without opening it; the row leaves To Do with an Undo toast", async () => {
+  await openAddress("/tasks");
+  await loadedRows();
+  const tick = await waitFor(() => tickOf("Send the portfolio"));
+  expect(tick.getAttribute("aria-checked")).toBe("false");
+  expect(tick.tabIndex).toBe(0);
+  expect(tick.closest("[role=row]")?.querySelector("[data-select]")).not.toBeNull();
+
+  fireEvent.click(tick);
+
+  const patches = () => api.writes.filter((write) => write.method === "PATCH");
+  await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }]));
+  expect(window.location.pathname).toBe("/tasks");
+  const toast = toastOf(await screen.findByText(words.markDone("Send the portfolio")));
+  await waitFor(() => expect(titles()).toEqual(["Book the mock interview"]));
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(undoCalls()).toHaveLength(1));
+  expect(patches()).toHaveLength(1);
+});
+
+test("a done Task's page offers Mark as Not Done, which reopens it with an Undo toast; its Due card shows the day faint, not Done", async () => {
+  await openAddress(`/tasks/${testId(3)}`);
+  await screen.findByRole("heading", { level: 1, name: "Thank Dana" });
+  const due = screen.getByRole("region", { name: words.day }).querySelector("[data-slot=reminder-state]");
+  expect(due?.textContent).not.toBe(copy.records.notes.doneMark);
+  expect(due?.className).toContain("text-faint");
+
+  fireEvent.click(screen.getByRole("button", { name: copy.records.notes.markNotDone.label }));
+
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(3)}`, body: { state: "open" } }));
+  const toast = toastOf(await screen.findByText(words.markNotDone("Thank Dana")));
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  await waitFor(() => expect(undoCalls()).toHaveLength(1));
+});
+
+test("an open Task's page has Done in its header and Status in Details, not a second Open or Done switch by the title", async () => {
+  await openAddress(`/tasks/${testId(1)}`);
+  await screen.findByRole("heading", { level: 1, name: "Send the portfolio" });
+
+  fireEvent.click(screen.getByRole("button", { name: copy.records.notes.markDone.tooltip }));
+
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }));
+  expect(await screen.findByText(words.markDone("Send the portfolio"))).toBeDefined();
+  const statuses = screen.getAllByRole("radiogroup", { name: words.state });
+  expect(statuses).toHaveLength(1);
+  expect(screen.getByRole("region", { name: copy.records.page.detailsTitle }).contains(statuses[0] as HTMLElement)).toBe(true);
 });

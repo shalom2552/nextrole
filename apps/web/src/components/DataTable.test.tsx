@@ -522,6 +522,42 @@ test("each row's box is named after its record, and Select all picks every row, 
 const follows = (from: Element, to: Element) => (from.compareDocumentPosition(to) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
 test.each([
+  ["the table", desktopWidth],
+  ["a stacked row", 400],
+])("in %s a row's lead sits between its box and its title, and a press on it keeps its own click: it opens nothing and picks nothing", async (_, width) => {
+  window.innerWidth = width;
+  const onLead = vi.fn();
+  const lead = (person: Person) => (
+    <button type="button" onClick={() => onLead(person.id)}>
+      {`Star ${person.name}`}
+    </button>
+  );
+  const router = renderTable({ lead }, { selectable: true });
+
+  const star = await screen.findByRole("button", { name: "Star Grace" });
+  const grace = box(copy.common.components.selectRow("Grace"));
+  expect(follows(grace, star)).toBe(true);
+  expect(follows(star, screen.getByRole("link", { name: "Grace" }))).toBe(true);
+  expect(star.tabIndex).toBe(0);
+
+  fireEvent.click(box(copy.common.components.selectRow("Ada")));
+  fireEvent.click(star);
+  expect(onLead).toHaveBeenCalledExactlyOnceWith("p2");
+  expect(grace.getAttribute("aria-checked")).toBe("false");
+  expect(router.state.location.pathname).toBe("/");
+  fireEvent.click(grace);
+  expect(grace.getAttribute("aria-checked")).toBe("true");
+});
+
+test("the title header keeps the lead's room, so it lines up with the titles under it", async () => {
+  renderTable({ lead: () => <button type="button">Star</button> });
+
+  const head = await screen.findByRole("columnheader", { name: "Name" });
+  expect(head.querySelector("[data-row-lead]")?.getAttribute("aria-hidden")).toBe("true");
+  expect(screen.getAllByRole("row")[1]?.querySelector("[data-row-lead]")).not.toBeNull();
+});
+
+test.each([
   ["a desktop", undefined],
   ["a phone", 400],
 ])("on %s the bar comes in the page right after Select all, ahead of the rows, so Tab reaches it next", async (_, width) => {

@@ -32,11 +32,12 @@ import { RecordMarkDone } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
 import { useNoteMenu } from "../notes/use-mark-done";
 import type { EntityNav, NavItem, PageRoute } from "../shell/nav";
+import { RecordTick, rowTick } from "../tasks/TaskTick";
 import { dependentsQuery } from "./api";
 import { EntityDetailPage, type Related, type SectionRead } from "./EntityDetailPage";
 import type { ComputedControls } from "./EntityRecordView";
 import type { Action } from "../components/Actions";
-import { EntityListPage } from "./EntityListPage";
+import { EntityListPage, type RowLead } from "./EntityListPage";
 import { EntityNewPage, type NewRow } from "./EntityNewPage";
 import { entityLooks } from "./look";
 import { listPath, newPath, recordPath } from "./paths";
@@ -56,6 +57,7 @@ export interface WebEntityPart {
   newFrom?: PrefillFrom;
   newRow?: NewRow;
   list?: () => ReactElement;
+  rowLead?: RowLead;
   action?: Related;
   caption?: Related;
   cards?: Related;
@@ -126,7 +128,7 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     icon: entityLooks.blocks.icon,
     ownPages: { list: () => <BlocksRedirect />, record: () => <BlockRedirect /> },
   },
-  tasks: { icon: entityLooks.tasks.icon },
+  tasks: { icon: entityLooks.tasks.icon, rowLead: rowTick, action: (record) => <RecordTick record={record} /> },
 };
 
 export function entityNavItems<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): NavItem[] {
@@ -144,7 +146,7 @@ export function entityPageRoutes<Slug extends string>(types: readonly EntityType
       ];
     }
     return [
-      { path: listPath(type), page: () => parts[type.slug].list?.() ?? <EntityListPage type={type} /> },
+      { path: listPath(type), page: () => parts[type.slug].list?.() ?? <EntityListPage type={type} rowLead={parts[type.slug].rowLead} /> },
       { path: newPath(type), page: () => <EntityNewPage type={type} icon={parts[type.slug].icon} caption={parts[type.slug].caption !== undefined} newRow={parts[type.slug].newRow} /> },
       { path: recordPath(type, "$id"), page: () => <EntityDetailPage type={type} {...parts[type.slug]} /> },
     ];

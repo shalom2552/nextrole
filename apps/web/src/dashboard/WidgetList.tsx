@@ -141,10 +141,11 @@ interface WidgetRecordRowProps {
   detail?: string | null;
   when: string;
   tone?: WhenTone | undefined;
+  lead?: ReactNode;
   actions?: ((write: RowWrite) => ReactNode) | undefined;
 }
 
-export function WidgetRecordRow({ record, title, detail, when, tone, actions }: WidgetRecordRowProps) {
+export function WidgetRecordRow({ record, title, detail, when, tone, lead, actions }: WidgetRecordRowProps) {
   const type = entityTypeOf(record.type);
   const narrow = useNarrowRows();
   const write = useRowWrite();
@@ -160,6 +161,7 @@ export function WidgetRecordRow({ record, title, detail, when, tone, actions }: 
       twoLines
       avatar={false}
       inCard
+      lead={lead}
       item={{ "aria-busy": write.busy || undefined, ...whenFirst }}
       actions={actions && <WidgetRowActions>{actions(write)}</WidgetRowActions>}
     />

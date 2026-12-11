@@ -188,6 +188,11 @@ export const records = {
     state: "Status",
     markDone: (title: string) => `${terms.task.title.one} ${quote(title)} marked done`,
     markNotDone: (title: string) => `${terms.task.title.one} ${quote(title)} marked not done`,
+    tick: {
+      label: (title: string) => `Mark ${title} as Done`,
+      doneError: `Couldn’t mark the ${terms.task.sentence.one} as done.`,
+      openError: `Couldn’t mark the ${terms.task.sentence.one} as not done.`,
+    },
   },
 
   blocks: {

@@ -145,10 +145,10 @@ const repeatText = (values: EntityValues) => {
   return reminder && repeatWords(reminder.repeat, reminder.days);
 };
 
-export function reminderState(value: unknown, done: boolean, today: string, now: Date): WhenLine | null {
+export function reminderState(value: unknown, done: boolean, today: string, now: Date, keepsDay = false): WhenLine | null {
   const reminder = readReminder(value);
   if (!reminder) return null;
-  if (done) return { tone: "done", text: words.doneMark };
+  if (done) return { tone: "done", text: (keepsDay && dayTimeText(reminder, today)) || words.doneMark };
   if (isAhead(reminder, today, now)) return null;
   const day = whenText(reminder);
   return { tone: dueTone(day, today), text: dueWords(day, today) };
