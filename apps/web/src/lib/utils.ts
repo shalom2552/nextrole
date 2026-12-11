@@ -164,6 +164,7 @@ export const spacingTokens = [
   "kanban-card-x",
   "kanban-card-y",
   "kanban-card-gap",
+  "kanban-card-lead",
   "kanban-insert",
   "calendar-gutter",
   "calendar-day-head",

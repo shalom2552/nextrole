@@ -364,7 +364,7 @@ const boxedLine = "flex items-center gap-select-gap";
 
 const boxLeadGap = "gap-box-lead";
 
-const doneTitle = "text-faint line-through";
+export const doneTitle = "text-faint line-through";
 
 const leadSlot = "flex w-row-lead shrink-0 items-center justify-center";
 

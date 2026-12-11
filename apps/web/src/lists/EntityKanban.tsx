@@ -13,8 +13,10 @@ import {
   isArchived,
 } from "@nextrole/shared";
 import { type ReactNode, useCallback, useMemo } from "react";
+import { cn } from "@/lib/utils";
 import type { LoadingQuery } from "../api/query-client";
 import { ArchivedMark } from "../components/ArchivedMark";
+import { doneTitle } from "../components/DataTable";
 import { Kanban, type KanbanColumn, type KanbanCut } from "../components/Kanban";
 import { dateText, numberText } from "../entities/fields/cells";
 import { listedFields } from "../entities/fields/list-parts";
@@ -40,6 +42,8 @@ type EntityKanbanProps = {
   allHidden: ReactNode;
   cards: readonly string[];
   own: readonly string[];
+  lead?: ((record: EntityRecord) => ReactNode) | undefined;
+  done?: ((record: EntityRecord) => boolean) | undefined;
 } & ({ cut: KanbanCut } | (BoardMenu & { cut?: undefined }));
 
 const rowId = (record: EntityRecord) => record.id;
@@ -74,7 +78,7 @@ function OwnValue({ field, record, today }: { field: Listed; record: EntityRecor
   return <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} today={today} />;
 }
 
-export function EntityKanban({ type, field, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own, ...menu }: EntityKanbanProps) {
+export function EntityKanban({ type, field, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own, lead, done, ...menu }: EntityKanbanProps) {
   const ownKeys = own.filter((key) => cards.includes(key)).join("\n");
   const extraKeys = cards.filter((key) => !own.includes(key)).join("\n");
   const cardKeys = cards.join("\n");
@@ -93,7 +97,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
       return (
         <>
           <div className="flex min-w-0 items-baseline gap-chips">
-            <div className="min-w-0 flex-1 truncate text-row-title">{type && entityTitle(type, record)}</div>
+            <div className={cn("min-w-0 flex-1 truncate text-row-title", done?.(record) && doneTitle)}>{type && entityTitle(type, record)}</div>
             {isArchived(record) && <ArchivedMark compact />}
             {ageKey && <CardAge at={record.values[ageKey]} today={today} />}
           </div>
@@ -129,7 +133,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
         </>
       );
     },
-    [type, lines, extra, every, compact, own, emptyText, ageKey, today],
+    [type, lines, extra, every, compact, own, emptyText, ageKey, today, done],
   );
 
   const dropValue = field?.grouping?.dropValue;
@@ -140,7 +144,7 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
     [field, dropValue, move, name],
   );
 
-  const board = { columns, rowId, rowLink, rowName: name, card, onMove, errorTitle, empty, allHidden, cardShape: compact ? "compact" : `${ownKeys}|${extra.length > 0}` };
+  const board = { columns, rowId, rowLink, rowName: name, card, lead, onMove, errorTitle, empty, allHidden, cardShape: compact ? "compact" : `${ownKeys}|${extra.length > 0}` };
   return menu.cut ? <Kanban {...board} cut={menu.cut} /> : <MenuKanban list={menu.list} onToggleHidden={menu.onToggleHidden} {...board} />;
 }
 

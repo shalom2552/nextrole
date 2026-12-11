@@ -1,9 +1,10 @@
-import { contactType, copy, emptyEntityValues, fieldTextLimits, optionLists, starterViews } from "@nextrole/shared";
+import { contactType, copy, emptyEntityValues, fieldTextLimits, optionLists, reminderStates, starterViews } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test } from "vitest";
+import { dragByKeys, mouseDrag, stubColumnHeight } from "../components/kanban-fixtures";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
 import { fakeViewsApi, testView } from "../views/fake-api";
-import { api, backend, elsewhere, loadedRows, openAddress, resetPage, serve, setupApplications, titles, toastOf } from "./entity-pages-fixtures";
+import { api, backend, elsewhere, loadedRows, openAddress, resetPage, serve, setupApplications, titles, toastOf, typeInto } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
 
 const words = copy.records.tasks;
@@ -97,6 +98,79 @@ test("in To Do a ticked row leaves with an Undo toast", async () => {
   await waitFor(() => expect(titles()).toEqual(["Book the mock interview"]));
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(undoCalls()).toHaveLength(1));
+});
+
+async function openBoard() {
+  const restore = stubColumnHeight();
+  onTestFinished(restore);
+  await openAddress("/tasks?type=kanban");
+  await waitFor(() => expect(document.querySelector("[data-slot=kanban-card]")).not.toBeNull());
+}
+
+const boardColumn = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>("[data-slot=kanban-column]")].find((column) => column.querySelector("[data-slot=kanban-head]")?.textContent?.startsWith(name)) as HTMLElement;
+
+const cardTitles = (name: string) => [...boardColumn(name).querySelectorAll("[data-slot=kanban-card]")].map((card) => card.querySelector(".text-row-title")?.textContent);
+
+test("Tasks show as a board by Status, Open then Done, each card led by its tick, which sits outside the card's link", async () => {
+  await openBoard();
+
+  const columns = [...document.querySelectorAll("[data-slot=kanban-head]")].map((head) => head.textContent?.replace(/\d+$/, ""));
+  expect(columns).toEqual(reminderStates.values.map((entry) => entry.label));
+  expect(cardTitles("Open")).toEqual(["Book the mock interview", "Send the portfolio"]);
+  expect(cardTitles("Done")).toEqual(["Thank Dana"]);
+  const done = tickOf("Thank Dana");
+  expect(done.getAttribute("aria-checked")).toBe("true");
+  expect(done.closest("a")).toBeNull();
+  expect(boardColumn("Done").contains(done)).toBe(true);
+  expect(tickOf("Send the portfolio").getAttribute("aria-checked")).toBe("false");
+});
+
+test("a press on a card's tick never starts a drag or opens the Task; a click ticks it in one write", async () => {
+  await openBoard();
+  const tick = tickOf("Send the portfolio");
+
+  await mouseDrag(tick, 10, 310);
+  expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([]);
+  expect(window.location.pathname).toBe("/tasks");
+
+  fireEvent.click(tick);
+  await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }]));
+  expect(window.location.pathname).toBe("/tasks");
+  await screen.findByText(words.markDone("Send the portfolio"));
+});
+
+test("a card moved from Open to Done is one write of Done, with Undo on its toast", async () => {
+  await openBoard();
+
+  await dragByKeys(within(boardColumn("Open")).getByRole("link", { name: /^Send the portfolio/ }), ["Space", "ArrowRight", "Space"]);
+
+  await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }]));
+  expect(cardTitles("Done")).toContain("Send the portfolio");
+  const undo = await screen.findByRole("button", { name: copy.common.undo });
+  fireEvent.click(undo);
+  await waitFor(() => expect(undoCalls()).toHaveLength(1));
+});
+
+test("New Task in the Done column opens New on Status Done", async () => {
+  await openBoard();
+  expect(screen.getByRole("link", { name: copy.lists.kanban.newIn(copy.terms.task, "Done") }).getAttribute("href")).toBe("/tasks/new?state=done");
+});
+
+test("a New Task asked for with Status Done starts on Done, and Save sends it", async () => {
+  await openAddress("/tasks/new?state=done");
+  await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.task) });
+  const done = within(screen.getByRole("radiogroup", { name: words.state })).getByRole("radio", { name: copy.optionLists.fixed.reminderStates.done });
+  await waitFor(() => expect(done.getAttribute("aria-checked")).toBe("true"));
+
+  typeInto(words.title, "Filed the expenses");
+  const save = screen.getByRole("button", { name: copy.common.save });
+  act(() => save.focus());
+  fireEvent.click(save);
+
+  const posts = () => api.writes.filter((write) => write.method === "POST" && write.url === "/api/entities/tasks");
+  await waitFor(() => expect(posts()).toHaveLength(1));
+  expect(posts()[0]?.body).toMatchObject({ title: "Filed the expenses", state: "done" });
 });
 
 const pick = (title: string) => fireEvent.click(screen.getByRole("checkbox", { name: copy.common.components.selectRow(title) }));

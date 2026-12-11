@@ -111,7 +111,7 @@ export function listFieldsOf(type: ResolvedEntityType): readonly ListField[] {
   return [...fields, updated, ...(tracked ? [relevance(waiting?.key, stage)] : [])].map((field) => ({
     ...field,
     ...(field.key === opens?.field && { opensOn: opens.direction }),
-    ...(field.key === board && { boardDefault: true as const }),
+    ...(field.key === board && { boardDefault: true as const, ...(field.grouping && !field.grouping.dropValue && { grouping: { ...field.grouping, dropValue: (key: string | null) => key } }) }),
     ...(type.list?.columnsOff?.includes(field.key) && { columnOff: true as const }),
   }));
 }

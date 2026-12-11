@@ -200,6 +200,8 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
             allHidden={allHidden}
             cards={shownCards}
             own={cards?.own ?? noKeys}
+            lead={rowLead}
+            done={done}
             list={boardDefinition}
             onToggleHidden={toggleColumn}
           />

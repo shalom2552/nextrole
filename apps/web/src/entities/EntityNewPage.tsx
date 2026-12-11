@@ -5,6 +5,8 @@ import {
   type EntityValues,
   emptyEntityValues,
   entityTypeOf,
+  fixedListOf,
+  fixedValueOf,
   type FieldDefinition,
   type FieldErrors,
   type RelatedRecord,
@@ -238,6 +240,7 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
   for (const field of type.fields) {
     const value = search[field.key];
     if (field.kind === "checkbox" && typeof value === "boolean") values[field.key] = value;
+    if (field.kind === "fixedOption" && isStoredField(field) && fixedValueOf(fixedListOf(field.fixedList), value)) values[field.key] = value;
     const text = searchParam(value);
     if (field.kind === "text" && isStoredField(field) && typeof text === "string") values[field.key] = text;
     if (field.kind === "reminder" && isCalendarDay(value)) values[field.key] = reminderOf({ at: placed(value, null), timed: false }, "never");
