@@ -5,3 +5,7 @@ export const userListsKey = ["user-lists"];
 export const notificationsKey = [...entitiesKey, "notifications"];
 export const searchKey = [...entitiesKey, "search"];
 export const archiveCountsKey = [...entitiesKey, "archive", "counts"];
+export const datedRoot = [...entitiesKey, "dated"];
+export const todayRoot = [...entitiesKey, "today"];
+export const undatedRoot = [...entitiesKey, "undated"];
+export const viewCutRoot = [...entitiesKey, "views", "cut"];

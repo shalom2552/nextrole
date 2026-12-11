@@ -31,11 +31,12 @@ import { LinksSection } from "../links/LinksSection";
 import { EditedLine } from "../notes/EditedLine";
 import { RecordMarkDone } from "../notes/MarkDoneButton";
 import { NotesPage } from "../notes/NotesPage";
-import { useNoteMenu } from "../notes/use-mark-done";
+import { type MarkableNote, useNoteDueDone, useNoteMenu } from "../notes/use-mark-done";
 import type { EntityNav, NavItem, PageRoute } from "../shell/nav";
 import { RecordTick, rowTick } from "../tasks/TaskTick";
 import { AddTaskRow } from "../tasks/AddTaskRow";
 import { TasksSection } from "../tasks/TasksSection";
+import { useTaskDueDone } from "../tasks/use-tick";
 import { dependentsQuery } from "./api";
 import { EntityDetailPage, type Related, type SectionRead } from "./EntityDetailPage";
 import type { ComputedControls } from "./EntityRecordView";
@@ -69,6 +70,12 @@ export interface WebEntityPart {
   controls?: (record: EntityRecord) => ComputedControls;
   useMenu?: (record: EntityRecord) => readonly Action[];
   reads?: (id: string) => readonly SectionRead[];
+  useDueDone?: () => DueDone;
+}
+
+export interface DueDone {
+  run: (due: MarkableNote) => Promise<unknown>;
+  error: string;
 }
 
 export const webEntityParts: EntityParts<WebEntityPart> = {
@@ -138,12 +145,13 @@ export const webEntityParts: EntityParts<WebEntityPart> = {
     action: (record) => <RecordMarkDone record={record} />,
     caption: (record) => <EditedLine record={record} />,
     useMenu: useNoteMenu,
+    useDueDone: useNoteDueDone,
   },
   blocks: {
     icon: entityLooks.blocks.icon,
     ownPages: { list: () => <BlocksRedirect />, record: () => <BlockRedirect /> },
   },
-  tasks: { icon: entityLooks.tasks.icon, rowLead: rowTick, addRow: (boxed) => <AddTaskRow boxed={boxed} />, action: (record) => <RecordTick record={record} /> },
+  tasks: { icon: entityLooks.tasks.icon, rowLead: rowTick, addRow: (boxed) => <AddTaskRow boxed={boxed} />, action: (record) => <RecordTick record={record} />, useDueDone: useTaskDueDone },
 };
 
 export function entityNavItems<Slug extends string>(types: readonly EntityType<Slug>[], parts: EntityParts<WebEntityPart, Slug>): NavItem[] {
@@ -172,4 +180,14 @@ export const entityNav: EntityNav = {
   records: entityNavItems(recordTypes, webEntityParts),
   library: entityNavItems(libraryTypes, webEntityParts),
 };
+const dueDoneParts = entityTypes.flatMap((type) => {
+  const use = webEntityParts[type.slug as keyof typeof webEntityParts]?.useDueDone;
+  return use ? [{ slug: type.slug, use }] : [];
+});
+
+export function useDueDones(): ReadonlyMap<string, DueDone> {
+  const done = dueDoneParts.map(({ slug, use }) => [slug, use()] as const);
+  return new Map(done);
+}
+
 export const entityPages = entityPageRoutes(entityTypes, webEntityParts);

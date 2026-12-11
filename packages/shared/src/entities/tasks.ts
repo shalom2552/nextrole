@@ -13,7 +13,14 @@ const open: ReminderState = "open";
 function editLabel(written: Values, name: string): string | undefined {
   if (Object.keys(written).length !== 1) return undefined;
   if (written.state === done) return words.markDone(name);
-  if (written.state === open) return words.markNotDone(name);
+  if (written.state === open) return words.markOpen(name);
+  return undefined;
+}
+
+function bulkLabel(written: Values, n: number): string | undefined {
+  if (Object.keys(written).length !== 1) return undefined;
+  if (written.state === done) return words.markedDone(n);
+  if (written.state === open) return words.markedOpen(n);
   return undefined;
 }
 
@@ -35,6 +42,7 @@ export const taskType = defineEntityType({
   list: { sort: { field: "day", direction: "asc" }, kanban: "state", cardFields: ["day"], columnsOff: ["state"] },
   done: { reads: ["state"], is: (values) => values.state === done, keepsDay: true },
   editLabel,
+  bulkLabel,
 });
 
 const fields: readonly FieldDefinition[] = taskType.fields;

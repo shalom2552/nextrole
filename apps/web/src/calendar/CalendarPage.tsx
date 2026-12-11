@@ -49,7 +49,7 @@ import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
 import { useSettings } from "../settings/api";
 import { showErrorToast, showMessageToast } from "../undo/undo";
-import { itemValues, useBlockWrites, useBesideDated, useDated } from "./api";
+import { itemValues, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
 import { Calendar, type DayPress, dayName, itemAfter, shownOnly, type WeekItems } from "./Calendar";
 import { DayChip, type DayOthers, type DayTasks, DayTasksSurface, dayTasksOf, type OpenDay, othersCount, withoutTasks } from "./DayTasks";
@@ -186,6 +186,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
   const timeZone = browserTimeZone();
   const ahead = useMemo(() => [-days.length, days.length].map((by) => ({ from: daysAfter(from, by), to: daysAfter(to, by), timeZone })), [from, to, days.length, timeZone]);
   const dated = useDated({ from, to, timeZone }, ahead);
+  useDatedTicksForgotten();
   const failure = loadFailure(dated);
   const kinds = useDatedKinds();
   const { hidden, toggle, showAll } = useHiddenGroups();

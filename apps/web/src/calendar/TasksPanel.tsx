@@ -1,4 +1,4 @@
-import { carriedOver, copy, type DatedAnswer, formatDay, taskType } from "@nextrole/shared";
+import { carriedOver, copy, type DatedAnswer, type DatedItem, formatDay, taskType } from "@nextrole/shared";
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { Loaded, LoadingBlock } from "../components/LoadError";
@@ -7,7 +7,7 @@ import { pickerNote } from "../components/picker/PickerMenu";
 import { AddTaskRow } from "../tasks/AddTaskRow";
 import { useUndated, useUndatedTicksForgotten } from "./api";
 import { dayName } from "./Calendar";
-import { DayTaskRow, dayTasksOf, dayValues, RowsGroup, TaskRow } from "./DayTasks";
+import { DayTaskRows, dayTasksOf, dayValues, RowsGroup, TaskRows } from "./DayTasks";
 
 interface TasksPanelProps {
   days: readonly string[];
@@ -15,6 +15,8 @@ interface TasksPanelProps {
   today: string;
   timeZone: string;
 }
+
+const noTasks: readonly DatedItem[] = [];
 
 const loading = <LoadingBlock size="row" className="mx-card my-option-row-y w-auto" />;
 
@@ -43,25 +45,14 @@ export function TasksPanel({ days, answer, today, timeZone }: TasksPanelProps) {
           ? loading
           : overdue.length + rest > 0 && (
               <RowsGroup label={copy.calendar.overdue} tone="overdue" sticky>
-                <ul className="flex flex-col">
-                  {overdue.map((task) => (
-                    <DayTaskRow key={task.id} task={task} today={today} timeZone={timeZone} />
-                  ))}
-                </ul>
+                <DayTaskRows tasks={overdue} today={today} timeZone={timeZone} />
                 <More more={rest} />
               </RowsGroup>
             )}
         {answer !== undefined &&
           days.map((day) => (
             <RowsGroup key={day} label={<DayLine day={day} today={today} />} name={dayName(day, today)} sticky>
-              <ul className="flex flex-col">
-                {tasks
-                  .get(day)
-                  ?.tasks.filter((task) => !carriedOver(task))
-                  .map((task) => (
-                    <DayTaskRow key={task.id} task={task} today={today} timeZone={timeZone} />
-                  ))}
-              </ul>
+              <DayTaskRows tasks={tasks.get(day)?.tasks.filter((task) => !carriedOver(task)) ?? noTasks} today={today} timeZone={timeZone} />
               <AddTaskRow values={dayValues(day)} inCard />
             </RowsGroup>
           ))}
@@ -69,11 +60,7 @@ export function TasksPanel({ days, answer, today, timeZone }: TasksPanelProps) {
           <Loaded query={undated} title={copy.common.loadError(taskType.labels.title.many)} inline loading={loading}>
             {(cut) => (
               <>
-                <ul className="flex flex-col">
-                  {cut.items.map((task) => (
-                    <TaskRow key={task.id} task={task} />
-                  ))}
-                </ul>
+                <TaskRows tasks={cut.items} />
                 <More more={cut.total - cut.items.length} />
               </>
             )}

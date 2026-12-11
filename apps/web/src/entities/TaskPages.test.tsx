@@ -1,6 +1,6 @@
 import { contactType, copy, emptyEntityValues, fieldTextLimits, optionLists, reminderStates, starterViews } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, onTestFinished, test } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { dragByKeys, mouseDrag, stubColumnHeight } from "../components/kanban-fixtures";
 import { fakeOptionListsApi, testId } from "../option-lists/fake-api";
 import { fakeViewsApi, testView } from "../views/fake-api";
@@ -63,7 +63,7 @@ test("a New Task's Due card takes a day and time but offers no Repeat, and Save 
 
 const undoCalls = () => api.fetch.mock.calls.map(([url]) => String(url)).filter((url) => /^\/api\/changes\/.+\/undo$/.test(url));
 
-const tickOf = (title: string) => screen.getByRole("checkbox", { name: words.tick.label(title) });
+const tickOf = (title: string) => screen.getByRole("checkbox", { name: title });
 
 test("in All a row's round tick marks its Task done in one write without opening it; the row stays, shown done, and Undo is on the toast", async () => {
   await openAddress("/tasks");
@@ -196,6 +196,7 @@ test("the bulk bar marks picked Tasks done in one write and offers Mark as Open 
   fireEvent.click(within(again).getByRole("button", { name: copy.lists.bulk.markOpen }));
   await waitFor(() => expect(patches()).toHaveLength(2));
   expect(patches()[1]?.body).toEqual({ ids: [testId(3)], values: { state: "open" } });
+  expect(copy.lists.bulk.markOpen).toBe(words.reopen);
 });
 
 test("a done Task's page offers Mark as Not Done, which reopens it with an Undo toast; its Due card shows the day faint, not Done", async () => {
@@ -205,10 +206,10 @@ test("a done Task's page offers Mark as Not Done, which reopens it with an Undo 
   expect(due?.textContent).not.toBe(copy.records.notes.doneMark);
   expect(due?.className).toContain("text-faint");
 
-  fireEvent.click(screen.getByRole("button", { name: copy.records.notes.markNotDone.label }));
+  fireEvent.click(screen.getByRole("button", { name: words.reopen }));
 
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(3)}`, body: { state: "open" } }));
-  const toast = toastOf(await screen.findByText(words.markNotDone("Thank Dana")));
+  const toast = toastOf(await screen.findByText(words.markOpen("Thank Dana")));
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(undoCalls()).toHaveLength(1));
 });
@@ -282,18 +283,37 @@ test("an Application's page lists its Tasks with ticks, open ones first in To Do
   const section = await screen.findByRole("region", { name: copy.terms.task.title.many });
   const shown = () => [...section.querySelectorAll("[data-slot=linked-row-title]")].map((title) => title.textContent);
   await waitFor(() => expect(shown()).toEqual(["Send the take-home", "Ask about the team", "Thank Dana"]));
-  expect(
-    within(section)
-      .getByRole("checkbox", { name: words.tick.label("Thank Dana") })
-      .getAttribute("aria-checked"),
-  ).toBe("true");
+  expect(within(section).getByRole("checkbox", { name: "Thank Dana" }).getAttribute("aria-checked")).toBe("true");
   expect(within(section).getByText("Thank Dana").className).toContain("line-through");
   expect(within(section).getByText("Send the take-home").className).not.toContain("line-through");
 
-  fireEvent.click(within(section).getByRole("checkbox", { name: words.tick.label("Send the take-home") }));
+  fireEvent.click(within(section).getByRole("checkbox", { name: "Send the take-home" }));
 
   await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(13)}`, body: { state: "done" } }]));
   expect(window.location.pathname).toBe(`/applications/${backend.id}`);
+});
+
+test("on an Application's page a tick stays ticked and in place once its write is saved, while its Tasks are still being read again", async () => {
+  const linked = (n: number, title: string) => testRecord(n, { title, day: null, state: "open", notes: null, application: backend.id });
+  setupApplications([backend], { records: { tasks: [linked(11, "Ask about the team"), linked(12, "Send the take-home")] } });
+  await openAddress(`/applications/${backend.id}`);
+  const section = await screen.findByRole("region", { name: copy.terms.task.title.many });
+  const shown = () => [...section.querySelectorAll("[data-slot=linked-row-title]")].map((title) => title.textContent);
+  await waitFor(() => expect(shown()).toEqual(["Ask about the team", "Send the take-home"]));
+  const rest = globalThis.fetch;
+  let written = false;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") written = true;
+    else if (written && url.endsWith("/tasks") && (init?.method ?? "GET") === "GET") return new Promise<Response>(() => {});
+    return rest(url, init);
+  });
+
+  fireEvent.click(within(section).getByRole("checkbox", { name: "Ask about the team" }));
+
+  await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toHaveLength(1));
+  await screen.findByText(words.markDone("Ask about the team"));
+  expect(within(section).getByRole("checkbox", { name: "Ask about the team" }).getAttribute("aria-checked")).toBe("true");
+  expect(shown()).toEqual(["Ask about the team", "Send the take-home"]);
 });
 
 const addFromSection = async (address: string, title: string) => {
@@ -303,7 +323,7 @@ const addFromSection = async (address: string, title: string) => {
   expect(within(section).queryByText(copy.common.components.record.empty(copy.terms.task))).toBeNull();
   fireEvent.change(box, { target: { value: title } });
   fireEvent.keyDown(box, { key: "Enter" });
-  await within(section).findByRole("checkbox", { name: words.tick.label(title) });
+  await within(section).findByRole("checkbox", { name: title });
 };
 
 test("a Contact with no Tasks shows the Add Task row, which makes a Task with that Contact", async () => {

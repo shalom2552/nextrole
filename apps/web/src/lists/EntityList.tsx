@@ -2,6 +2,7 @@ import {
   applyListState,
   cardSetup,
   copy,
+  doneOf,
   groupHidesColumn,
   shownCardFields,
   visibleFields,
@@ -114,7 +115,7 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const viewTabs = useViewTabs(views, searchBox, loadFailure(kanban ? columnsQuery : groupsQuery) !== null);
   const rowLink = useCallback((record: EntityRecord) => recordPath(builtIn, record.id), [builtIn]);
   const doneRule = builtIn.done;
-  const done = useMemo(() => doneRule && ((record: EntityRecord) => doneRule.is(record.values)), [doneRule]);
+  const done = useMemo(() => doneOf(doneRule), [doneRule]);
   const phone = useBelow("md");
   const shown = useMemo(() => groups && [...new Set(groups.flatMap((group) => group.rows.map(rowId)))], [groups]);
   const name = useMemo(() => (record: EntityRecord) => (type ? (identify ? identify(type, record).oneLine : recordIdentity(type, record).title) : ""), [type, identify]);

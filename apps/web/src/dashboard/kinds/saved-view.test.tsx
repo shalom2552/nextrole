@@ -386,7 +386,6 @@ test("a month band is worded in the browser from its key, as the list page words
   expect([...widget.querySelectorAll("th[scope=rowgroup]")].map((band) => band.textContent)).toEqual([`${monthLabel("2026-03")}1`]);
 });
 
-const ticks = copy.records.tasks.tick;
 const task = (n: number, title: string, state = "open") => testRecord(n, { title, day: null, state, notes: null, application: null, contact: null });
 const todo = testView(10, { name: copy.lists.views.todo, entityType: taskType.slug, state: { ...defaultListState(taskType), filters: [{ field: "state", type: "fixed", values: ["open"] }] } });
 const everyTask: SavedView = { ...testView(11, { name: "All", entityType: taskType.slug }), key: "all" };
@@ -400,9 +399,9 @@ function tasksCut(view: SavedView, open: boolean) {
 }
 
 const cutReads = (id: string) => asked.filter((url) => url.startsWith(`/api/views/${id}/cut?`)).length;
-const tickOf = (box: HTMLElement, title: string) => within(box).getByRole("checkbox", { name: ticks.label(title) });
+const tickOf = (box: HTMLElement, title: string) => within(box).getByRole("checkbox", { name: title });
 
-test("a Widget on To Do has a tick on each row; a tick is one write, the view is read again and the row leaves, with Undo on the toast", async () => {
+test("a Widget on To Do has a tick on each row; a tick is one write, the view is read again and the row stays, ticked, until the Widget loads again, with Undo on the toast", async () => {
   const api = await openDashboard([placed(1, { view: todo.id })], {
     views: taskViews(),
     tasks: [task(1, "Renew the domain"), task(2, "Tidy the desk")],
@@ -416,8 +415,12 @@ test("a Widget on To Do has a tick on each row; a tick is one write, the view is
 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(1)}`, body: { state: "done" } }]));
   await waitFor(() => expect(cutReads(todo.id)).toBeGreaterThan(reads));
-  await waitFor(() => expect(within(widget).queryByRole("link", { name: /Renew the domain/ })).toBeNull());
-  expect(within(widget).getByRole("link", { name: /Tidy the desk/ })).toBeDefined();
+  await waitFor(() => expect(tickOf(widget, "Renew the domain").getAttribute("aria-checked")).toBe("true"));
+  expect(
+    within(widget)
+      .getAllByRole("checkbox")
+      .map((box) => box.getAttribute("aria-label")),
+  ).toEqual(["Renew the domain", "Tidy the desk"]);
   const toast = (await screen.findByText(copy.records.tasks.markDone("Renew the domain"))).closest("li") as HTMLElement;
   expect(within(toast).getByRole("button", { name: copy.common.undo })).toBeDefined();
 });
@@ -437,6 +440,30 @@ test("on a view that shows done Tasks a done row is ticked and struck, and a tic
 
   await waitFor(() => expect(tickOf(widget, "Renew the domain").getAttribute("aria-checked")).toBe("true"));
   await waitFor(() => expect(within(widget).getByRole("link", { name: /Renew the domain/ }).className).toContain("line-through"));
+});
+
+test("a tick stays ticked once its write is saved, while the view is still being read again", async () => {
+  await openDashboard([placed(1, { view: everyTask.id })], {
+    views: taskViews(),
+    tasks: [task(1, "Renew the domain"), task(2, "Tidy the desk")],
+    cuts: { [everyTask.id]: tasksCut(everyTask, false) },
+  });
+  const widget = await region(copy.lists.views.allOf(taskType.labels.title.many));
+  await within(widget).findByRole("link", { name: /Renew the domain/ });
+  const rest = globalThis.fetch;
+  let written = false;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") written = true;
+    else if (written && url.startsWith(`/api/views/${everyTask.id}/cut?`)) return new Promise<Response>(() => {});
+    return rest(url, init);
+  });
+
+  fireEvent.click(tickOf(widget, "Renew the domain"));
+
+  await waitFor(() => expect(served?.writes.filter((write) => write.method === "PATCH")).toHaveLength(1));
+  await screen.findByText(copy.records.tasks.markDone("Renew the domain"));
+  expect(tickOf(widget, "Renew the domain").getAttribute("aria-checked")).toBe("true");
+  expect(within(widget).getByRole("link", { name: /Renew the domain/ }).className).toContain("line-through");
 });
 
 test("a Tasks Widget has the Add Task row: Enter adds the Task, the view is read again and the new row shows", async () => {

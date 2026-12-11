@@ -66,19 +66,27 @@ test("a tick and an untick are one change each, named for the Task, and undo tak
 
   await request("PATCH", `/api/entities/tasks/${task.id}`, { state: "done" });
   const unticked = await request("PATCH", `/api/entities/tasks/${task.id}`, { state: "open" });
-  expect(unticked.json().change.label).toBe(copy.records.tasks.markNotDone("Thank Dana"));
+  expect(unticked.json().change.label).toBe(copy.records.tasks.markOpen("Thank Dana"));
 });
 
-test("marking 3 Tasks done at once is one change, saying what Status is now, and one undo takes all 3 back", async () => {
+test("marking 3 Tasks done at once is one change, worded as a tick is, and one undo takes all 3 back; one picked Task is worded as its own tick", async () => {
   const picked = [await create("tasks", { title: "One" }), await create("tasks", { title: "Two" }), await create("tasks", { title: "Three" })];
 
   const marked = await request("PATCH", "/api/entities/tasks", { ids: picked.map((task) => task.id), values: { state: "done" } });
   expect(marked.statusCode).toBe(200);
-  expect(marked.json().change.label).toBe(changeLabel.changedCount({ text: copy.records.tasks.state, user: false }, 3, taskType.labels, copy.optionLists.fixed.reminderStates.done));
+  expect(marked.json().change.label).toBe("3 Tasks marked done");
   expect((await Promise.all(picked.map((task) => get(task.id)))).map((task) => task.values.state)).toEqual(["done", "done", "done"]);
 
   expect((await request("POST", `/api/changes/${marked.json().change.id}/undo`, {})).statusCode).toBe(200);
   expect((await Promise.all(picked.map((task) => get(task.id)))).map((task) => task.values.state)).toEqual(["open", "open", "open"]);
+
+  const done = await request("PATCH", "/api/entities/tasks", { ids: picked.map((task) => task.id), values: { state: "done" } });
+  const reopened = await request("PATCH", "/api/entities/tasks", { ids: picked.map((task) => task.id), values: { state: "open" } });
+  expect([done.statusCode, reopened.json().change.label]).toEqual([200, "3 Tasks marked open"]);
+  const one = await request("PATCH", "/api/entities/tasks", { ids: [picked[0]?.id], values: { state: "done" } });
+  expect(one.json().change.label).toBe("Task “One” marked done");
+  const named = await request("PATCH", "/api/entities/tasks", { ids: picked.map((task) => task.id), values: { title: "Same" } });
+  expect(named.json().change.label).toBe(changeLabel.editedCount(3, taskType.labels));
 });
 
 test("a Task links to one Application and one Contact through fields of its own, adds no custom fields, and its notes take mentions", async () => {

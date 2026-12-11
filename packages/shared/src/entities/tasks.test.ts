@@ -36,7 +36,13 @@ describe("what a Task edit is called", () => {
 
   test("a tick and an untick say so", () => {
     expect(label({ state: "done" })).toBe(records.tasks.markDone("Send the portfolio"));
-    expect(label({ state: "open" })).toBe(records.tasks.markNotDone("Send the portfolio"));
+    expect(label({ state: "open" })).toBe(records.tasks.markOpen("Send the portfolio"));
+    expect(records.tasks.markOpen("Send the portfolio")).toBe("Task “Send the portfolio” marked open");
+    expect([taskType.bulkLabel?.({ state: "done" }, 3), taskType.bulkLabel?.({ state: "open" }, 1), taskType.bulkLabel?.({ title: "x" }, 3)]).toEqual([
+      "3 Tasks marked done",
+      "1 Task marked open",
+      undefined,
+    ]);
   });
 
   test("any other write keeps the field's own label", () => {

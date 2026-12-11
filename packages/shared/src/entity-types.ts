@@ -107,6 +107,8 @@ export interface DoneRule<Key extends string = string> {
   keepsDay?: true;
 }
 
+export const doneOf = (rule: DoneRule | undefined) => rule && ((record: { values: Readonly<Record<string, unknown>> }) => rule.is(record.values));
+
 export interface EntityType<Slug extends string = string, Key extends string = string> {
   slug: Slug;
   labels: Noun;
@@ -123,6 +125,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   done?: DoneRule<NoInfer<Key>>;
   implies?: (written: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>;
   editLabel?: (written: Readonly<Record<string, unknown>>, name: string, before: Readonly<Record<string, unknown>>) => string | undefined;
+  bulkLabel?: (written: Readonly<Record<string, unknown>>, n: number) => string | undefined;
 }
 
 export function defineEntityType<const Slug extends string, const Key extends string>(type: EntityType<Slug, Key> & { fields: readonly BuiltInField<Key>[] }): EntityType<Slug, Key> {

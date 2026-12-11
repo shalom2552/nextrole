@@ -316,7 +316,7 @@ test("more than three all-day items fold behind Show All, which shows the rest",
 const taskDay = (day: string, hour?: number) => ({ at: hour === undefined ? `${day}T00:00:00.000Z` : at(day, hour), timed: hour !== undefined, repeat: "never", days: [], anchor: null });
 const taskRecord = (n: number, title: string, day: object | null, state = "open") => testRecord(n, { ...emptyEntityValues(taskType), title, day, state });
 const taskName = (title: string) => new RegExp(`^${title}, ${copy.terms.task.title.one}, `);
-const tick = (title: string) => screen.getByRole("checkbox", { name: copy.records.tasks.tick.label(title) });
+const tick = (title: string) => screen.getByRole("checkbox", { name: title });
 const todayName = copy.calendar.todayName("Wednesday, December 9");
 const today = () => allDayGroup(todayName);
 const dayTasks = (name: string) => screen.findByRole("dialog", { name: copy.calendar.tasksOn(name) });
@@ -367,7 +367,7 @@ test("the chip opens the day's Tasks, overdue first with their day, then by time
   expect(within(surface).getByRole("link", { name: /^Renew/ }).textContent).toContain("Dec 2");
   expect(within(surface).getByRole("textbox", { name: copy.records.tasks.add })).toBeDefined();
 
-  fireEvent.click(within(surface).getByRole("checkbox", { name: copy.records.tasks.tick.label("Tidy") }));
+  fireEvent.click(within(surface).getByRole("checkbox", { name: "Tidy" }));
   expect(await within(today()).findByRole("button", { name: copy.calendar.openTasks(3, 2) })).toBeDefined();
   expect(tick("Tidy").getAttribute("aria-checked")).toBe("true");
   await act(async () => held.release());
@@ -382,6 +382,26 @@ test("the chip opens the day's Tasks, overdue first with their day, then by time
   act(() => window.history.back());
   await waitFor(() => expect(address()).toBe("/calendar"));
   await waitFor(() => expect(document.activeElement).toBe(within(today()).getByRole("button", { name: copy.calendar.openTasks(3, 2) })));
+});
+
+test("in a day's Tasks a tick leaves every row where it was, so a quick second tap on the next row ticks that row", async () => {
+  setup({ tasks: someTasks() });
+  await openCalendar();
+  fireEvent.click(await within(today()).findByRole("button", { name: copy.calendar.openTasks(4, 2) }));
+  const surface = await dayTasks(todayName);
+  expect(rowTitles(surface)).toEqual(["Renew", "Late reply", "Tidy", "Call back"]);
+  const reads = datedReads().length;
+
+  fireEvent.click(within(surface).getAllByRole("checkbox")[0] as HTMLElement);
+  await waitFor(() => expect(datedReads().length).toBeGreaterThan(reads));
+  await waitFor(() => expect(tick("Renew").getAttribute("aria-checked")).toBe("true"));
+  expect(rowTitles(surface)).toEqual(["Renew", "Late reply", "Tidy", "Call back"]);
+  fireEvent.click(within(surface).getAllByRole("checkbox")[1] as HTMLElement);
+
+  await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH").map((write) => write.url)).toEqual([`/api/entities/tasks/${testId(401)}`, `/api/entities/tasks/${testId(402)}`]));
+  await waitFor(() => expect(tick("Late reply").getAttribute("aria-checked")).toBe("true"));
+  expect(rowTitles(surface)).toEqual(["Renew", "Late reply", "Tidy", "Call back"]);
+  expect(tick("Tidy").getAttribute("aria-checked")).toBe("false");
 });
 
 test("a day's header opens its Tasks, where Add Task makes a Task on that day; Tasks hidden in Show take the chip and the header off", async () => {
@@ -627,7 +647,7 @@ test("a tick in the panel moves the day's chip at once; Add Task in a day fills 
     await openCalendar();
     await within(today()).findByRole("button", { name: copy.calendar.openTasks(4, 2) });
 
-    fireEvent.click(within(panel()).getByRole("checkbox", { name: copy.records.tasks.tick.label("Tidy") }));
+    fireEvent.click(within(panel()).getByRole("checkbox", { name: "Tidy" }));
     expect(await within(today()).findByRole("button", { name: copy.calendar.openTasks(3, 2) })).toBeDefined();
     await act(async () => held.release());
     await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(404)}`, body: { state: "done" } }]));

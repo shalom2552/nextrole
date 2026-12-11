@@ -1,23 +1,27 @@
 import { copy, type EntityRecord } from "@nextrole/shared";
-import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { usePendingTicks } from "../api/pending-ticks";
 import { DoneAction } from "../components/DoneAction";
 import { useRowWrite } from "../components/RowActions";
-import { tickable, tickError, type Tickable, useTick } from "./use-tick";
+import { taskTickKey, tickable, tickError, type Tickable, useTick } from "./use-tick";
+
+export function useShownDone(task: Pick<Tickable, "id" | "done">): { done: boolean; pending: boolean } {
+  const aim = usePendingTicks().get(taskTickKey(task.id));
+  return { done: aim ?? task.done, pending: aim !== undefined };
+}
 
 export function TaskTick({ task }: { task: Tickable }) {
   const tick = useTick();
   const write = useRowWrite();
-  const [aim, setAim] = useState(task.done);
+  const { done, pending } = useShownDone(task);
   return (
     <Checkbox
       data-tick
-      aria-label={copy.records.tasks.tick.label(task.title)}
-      aria-busy={write.busy || undefined}
-      checked={write.busy ? aim : task.done}
+      aria-label={task.title}
+      aria-busy={pending || undefined}
+      checked={done}
       onClick={() => {
-        if (write.busy) return;
-        setAim(!task.done);
+        if (pending) return;
         write.run(() => tick(task), tickError(task));
       }}
     />
@@ -30,5 +34,6 @@ export function RecordTick({ record }: { record: EntityRecord }) {
   const tick = useTick();
   const write = useRowWrite();
   const task = tickable(record);
-  return <DoneAction done={task.done} busy={write.busy} onPress={() => write.run(() => tick(task), tickError(task))} />;
+  const { done, pending } = useShownDone(task);
+  return <DoneAction done={done} busy={pending} reopen={copy.records.tasks.reopen} onPress={() => write.run(() => tick(task), tickError(task))} />;
 }

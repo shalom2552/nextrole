@@ -17,7 +17,6 @@ import { WidgetFrame } from "../WidgetFrame";
 import today from "./today";
 
 const words = copy.dashboard.kinds.today;
-const ticks = copy.records.tasks.tick;
 const now = new Date(2026, 11, 11, 12);
 const day = dayOf(now);
 const local = (days: number, hours = 0, minutes = 0) => new Date(2026, 11, 11 + days, hours, minutes).toISOString();
@@ -77,7 +76,7 @@ const rowLinks = (box: HTMLElement) =>
     .filter((link) => link.closest("li"));
 const rowTitles = (box: HTMLElement) => rowLinks(box).map((link) => link.querySelector("[data-slot=linked-row-title]")?.textContent);
 const todayReads = () => api.fetch.mock.calls.filter(([url]) => String(url).startsWith(`${todayPath}?`)).length;
-const tickOf = (box: HTMLElement, title: string) => within(box).getByRole("checkbox", { name: ticks.label(title) });
+const tickOf = (box: HTMLElement, title: string) => within(box).getByRole("checkbox", { name: title });
 
 test("Today is a known kind from its file alone, placed once, one column wide", () => {
   expect(widgetKinds).toContain(today);
@@ -112,7 +111,7 @@ test("it lists overdue open Tasks first with their day in red, then today's Task
     within(box)
       .getAllByRole("checkbox")
       .map((tick) => tick.getAttribute("aria-label")),
-  ).toEqual(["Renew the domain", "Tidy the desk", "Call Nora"].map(ticks.label));
+  ).toEqual(["Renew the domain", "Tidy the desk", "Call Nora"]);
   expect(links[3]?.closest("li")?.querySelector("[role=checkbox]")).toBeNull();
 });
 
@@ -139,6 +138,37 @@ test("a tick marks the Task done in one write, and the row stays in place, ticke
   const toast = (await screen.findByText(copy.records.tasks.markDone("Renew the domain"))).closest("li") as HTMLElement;
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(api.fetch.mock.calls.some(([url]) => /^\/api\/changes\/.+\/undo$/.test(String(url)))).toBe(true));
+});
+
+test("two quick ticks keep both rows, ticked, when the first one's read answers before the second write lands", async () => {
+  renderToday({ tasks: [task(1, "Renew the domain", untimed(-3)), task(2, "Tidy the desk", untimed(0)), task(3, "Call Nora", timed(0, 8))] });
+  const box = await region();
+  await waitFor(() => expect(rowTitles(box)).toHaveLength(3));
+  const held = { release: () => {} };
+  const second = new Promise<void>((resolve) => {
+    held.release = resolve;
+  });
+  const rest = api.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PATCH" && url.endsWith(testId(2))) await second;
+    return rest(url, init);
+  });
+  const reads = todayReads();
+
+  fireEvent.click(tickOf(box, "Renew the domain"));
+  fireEvent.click(tickOf(box, "Tidy the desk"));
+  await waitFor(() => expect(todayReads()).toBeGreaterThan(reads));
+  await waitFor(() => expect(tickOf(box, "Renew the domain").getAttribute("aria-checked")).toBe("true"));
+  expect(tickOf(box, "Tidy the desk").getAttribute("aria-checked")).toBe("true");
+  const before = todayReads();
+  await act(async () => held.release());
+
+  await waitFor(() => expect(todayReads()).toBeGreaterThan(before));
+  await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toHaveLength(2));
+  await act(async () => {});
+  expect(rowTitles(box)).toEqual(["Renew the domain", "Tidy the desk", "Call Nora"]);
+  expect(tickOf(box, "Renew the domain").getAttribute("aria-checked")).toBe("true");
+  expect(tickOf(box, "Tidy the desk").getAttribute("aria-checked")).toBe("true");
 });
 
 test("a ticked row is gone the next time the Widget loads", async () => {

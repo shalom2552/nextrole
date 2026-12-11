@@ -1,4 +1,5 @@
 import {
+  carriedOver,
   type BlockTimes,
   blockType,
   blockValues,
@@ -23,14 +24,13 @@ import {
 import { type QueryClient, type QueryKey, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { apiRequest } from "../api/client";
-import { entitiesKey, searchKey } from "../api/keys";
+import { datedRoot, entitiesKey, searchKey, todayRoot, undatedRoot } from "../api/keys";
+import { keptTicks, type Ticked } from "../api/record-copies";
 import { focusMainColumnIfLost } from "../components/page-scroller";
 import { cacheRecord, recordKey } from "../entities/api";
 import { showErrorToast, useUndoableMutation } from "../undo/undo";
 
 const weekFresh = 60_000;
-
-const datedRoot = [...entitiesKey, "dated"];
 
 export const datedKey = (range: DatedRange) => [...datedRoot, range.from, range.to, range.timeZone];
 
@@ -38,18 +38,33 @@ export interface DatedWeek extends DatedAnswer {
   range: DatedRange;
 }
 
-const datedOptions = (range: DatedRange) =>
-  queryOptions({ queryKey: datedKey(range), queryFn: async (): Promise<DatedWeek> => ({ ...(await apiRequest<DatedAnswer>(datedQuery(range))), range }), staleTime: weekFresh });
+const datedRowKey = (item: DatedItem) => `${item.type}:${item.id}:${item.field}:${item.day}`;
 
-export const useBesideDated = (range: DatedRange, drawn: boolean) => useQuery({ ...datedOptions(range), enabled: (query) => drawn && query.state.data === undefined });
+function datedOptions(queryClient: QueryClient, range: DatedRange) {
+  const queryKey = datedKey(range);
+  return queryOptions({
+    queryKey,
+    queryFn: async (): Promise<DatedWeek> => {
+      const answer = await apiRequest<DatedAnswer>(datedQuery(range));
+      const { items } = keptTicks(queryClient, answer.items, queryClient.getQueryData<DatedWeek>(queryKey)?.items, datedRowKey, carriedOver);
+      return { ...answer, items, range };
+    },
+    staleTime: weekFresh,
+  });
+}
+
+export function useBesideDated(range: DatedRange, drawn: boolean) {
+  const queryClient = useQueryClient();
+  return useQuery({ ...datedOptions(queryClient, range), enabled: (query) => drawn && query.state.data === undefined });
+}
 
 export function useDated(range: DatedRange, ahead: readonly DatedRange[] = []) {
   const queryClient = useQueryClient();
-  const query = useQuery(datedOptions(range));
+  const query = useQuery(datedOptions(queryClient, range));
   const loaded = query.data !== undefined;
   useEffect(() => {
     if (!loaded || gateOf(queryClient).holds > 0) return;
-    for (const next of ahead) void queryClient.prefetchQuery(datedOptions(next));
+    for (const next of ahead) void queryClient.prefetchQuery(datedOptions(queryClient, next));
   }, [loaded, ahead, queryClient]);
   return query;
 }
@@ -69,53 +84,25 @@ function putBlock(queryClient: QueryClient, id: string, values: EntityValues | n
   }
 }
 
-function marked<Item extends Ticked>(item: Item, done: boolean): Item {
-  const { done: _, ...open } = item;
-  return (done ? { ...open, done: true as const } : open) as Item;
-}
-
-async function markDated(queryClient: QueryClient, type: string, id: string, done: boolean) {
-  await queryClient.cancelQueries({ queryKey: datedRoot });
-  for (const [key, week] of queryClient.getQueriesData<DatedWeek>({ queryKey: datedRoot })) {
-    if (!week?.items.some((item) => item.type === type && item.id === id)) continue;
-    const items = week.items.map((item) => (item.type !== type || item.id !== id ? item : marked(item, done)));
-    queryClient.setQueryData<DatedWeek>(key, { ...week, items });
-  }
-}
-
-interface Ticked {
-  type: string;
-  id: string;
-  done?: true;
-}
-
 interface Cut<Item extends Ticked> {
   items: Item[];
   total: number;
 }
 
-const todayRoot = [...entitiesKey, "today"];
-const undatedRoot = [...entitiesKey, "undated"];
-const cutRoots = [todayRoot, undatedRoot];
-
 export const todayRowKey = (item: DatedItem) => `${item.type}:${item.id}:${item.at ?? ""}`;
 const undatedKey = (item: UndatedTask) => `${item.type}:${item.id}`;
 
-export function keptTicks<Item extends Ticked>(answer: Cut<Item>, before: Cut<Item> | undefined, keyOf: (item: Item) => string): Cut<Item> {
-  const keys = new Set(answer.items.map(keyOf));
-  const items = [...answer.items];
-  let kept = 0;
-  for (const [at, item] of (before?.items ?? []).entries()) {
-    if (!item.done || keys.has(keyOf(item))) continue;
-    items.splice(Math.min(at, items.length), 0, item);
-    kept += 1;
-  }
-  return { items, total: answer.total + kept };
-}
-
 function useKeptCut<Item extends Ticked>(queryKey: QueryKey, path: string, keyOf: (item: Item) => string, enabled = true) {
   const queryClient = useQueryClient();
-  return useQuery({ queryKey, queryFn: async () => keptTicks(await apiRequest<Cut<Item>>(path), queryClient.getQueryData<Cut<Item>>(queryKey), keyOf), enabled });
+  return useQuery({
+    queryKey,
+    queryFn: async () => {
+      const answer = await apiRequest<Cut<Item>>(path);
+      const { items, kept } = keptTicks(queryClient, answer.items, queryClient.getQueryData<Cut<Item>>(queryKey)?.items, keyOf);
+      return { items, total: answer.total + kept.length };
+    },
+    enabled,
+  });
 }
 
 export const useTodayCut = (asked: TodayAsked) => useKeptCut<DatedItem>([...todayRoot, asked], todayQuery(asked), todayRowKey);
@@ -136,17 +123,17 @@ export const useTodayTicksForgotten = () => useTicksForgotten(todayRoot);
 
 export const useUndatedTicksForgotten = () => useTicksForgotten(undatedRoot);
 
-export async function markTicked(queryClient: QueryClient, type: string, id: string, done: boolean) {
-  await Promise.all([
-    markDated(queryClient, type, id, done),
-    ...cutRoots.map(async (root) => {
-      await queryClient.cancelQueries({ queryKey: root });
-      queryClient.setQueriesData<Cut<Ticked>>({ queryKey: root }, (cut) => cut && { ...cut, items: cut.items.map((item) => (item.type === type && item.id === id ? marked(item, done) : item)) });
-    }),
-  ]);
+export function useDatedTicksForgotten() {
+  const queryClient = useQueryClient();
+  useEffect(
+    () => () => {
+      queryClient.setQueriesData<DatedWeek>({ queryKey: datedRoot }, (week) =>
+        week?.items.some((item) => item.done && carriedOver(item)) ? { ...week, items: week.items.filter((item) => !(item.done && carriedOver(item))) } : undefined,
+      );
+    },
+    [queryClient],
+  );
 }
-
-export const tickedAgain = (queryClient: QueryClient) => Promise.all([datedRoot, ...cutRoots].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
 interface Line {
   writes: number;

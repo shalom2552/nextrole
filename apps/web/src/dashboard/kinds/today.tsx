@@ -1,10 +1,10 @@
-import { copy, type DatedItem, formatClock, formatClockRange, readDate, taskType } from "@nextrole/shared";
+import { copy, type DatedItem, taskType } from "@nextrole/shared";
 import { CalendarCheckIcon } from "lucide-react";
 import { browserTimeZone } from "../../api/client";
 import { todayRowKey, useTodayCut, useTodayTicksForgotten } from "../../calendar/api";
+import { whenOf } from "../../calendar/DayTasks";
 import { calendarPath } from "../../calendar/paths";
 import { Loaded } from "../../components/LoadError";
-import type { WhenTone } from "../../components/when-tone";
 import { entityLooks } from "../../entities/look";
 import { useToday } from "../../hooks/use-today";
 import { TaskTick } from "../../tasks/TaskTick";
@@ -17,13 +17,6 @@ import { WidgetLoading } from "../WidgetLoading";
 const words = copy.dashboard.kinds.today;
 
 const BlockIcon = entityLooks.blocks.icon;
-
-function whenOf(item: DatedItem, today: string, timeZone: string): { text: string; tone: WhenTone } {
-  const tone = item.done ? "done" : item.overdue !== undefined ? "overdue" : "due";
-  if (item.overdue !== undefined) return { text: readDate(item.at ?? item.overdue, today, { time: item.at !== null }), tone };
-  if (item.at === null) return { text: "", tone };
-  return { text: item.end === null ? formatClock(item.at, timeZone) : formatClockRange(item.at, item.end, timeZone), tone };
-}
 
 function OpenCalendar({ title }: WidgetBodyProps<{ show: number }>) {
   return <OpenButton title={title} words={words} to={calendarPath} where={copy.app.nav.calendar} />;

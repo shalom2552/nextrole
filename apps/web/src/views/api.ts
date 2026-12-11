@@ -1,10 +1,11 @@
-import { copy, entityTypes, viewTitle } from "@nextrole/shared";
-import type { EntityType, SavedView, SavedViewDraft, SavedViewPatch, SourceNames, ViewCut, Written } from "@nextrole/shared";
-import { type QueryKey, type UseQueryResult, useQueries, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { copy, entityTypeOf, entityTypes, viewTitle } from "@nextrole/shared";
+import type { EntityRecord, EntityType, SavedView, SavedViewDraft, SavedViewPatch, SourceNames, ViewCut, Written } from "@nextrole/shared";
+import { type QueryClient, type QueryKey, type UseQueryResult, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo } from "react";
+import { pendingTicks, tickKey } from "../api/pending-ticks";
 import { dropRow, putRow } from "../api/cache";
 import { apiRequest, browserTimeZone } from "../api/client";
-import { entitiesKey } from "../api/keys";
+import { viewCutRoot } from "../api/keys";
 import { allLoaded, type LoadingQuery } from "../api/query-client";
 import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
 import { useToday } from "../hooks/use-today";
@@ -57,18 +58,62 @@ interface CutAsked {
   timeZone: string;
 }
 
-const cutKey = (asked: CutAsked): QueryKey => [...entitiesKey, "views", "cut", asked];
+const cutKey = (asked: CutAsked): QueryKey => [...viewCutRoot, asked];
 
 const askedIn = (key: QueryKey) => key.at(-1) as Partial<CutAsked> | undefined;
+
+export type KeptCut = ViewCut & { kept?: readonly string[] };
+
+function keptRows(queryClient: QueryClient, answer: ViewCut, before: KeptCut | undefined): KeptCut {
+  const type = entityTypeOf(answer.view.entityType);
+  const rule = type?.done;
+  if (!type || !rule || !before) return answer;
+  const pending = pendingTicks(queryClient);
+  const answered = new Set(answer.groups.flatMap((group) => group.rows.map((row) => row.id)));
+  const ticked = (row: EntityRecord) => rule.is(row.values) || pending.get(tickKey(type.slug, row.id)) === true;
+  const kept: string[] = [];
+  const groups = answer.groups.map((group) => {
+    const rows = [...group.rows];
+    const was = before.groups.find((other) => other.key === group.key)?.rows ?? [];
+    for (const [at, row] of was.entries()) {
+      if (answered.has(row.id) || !ticked(row)) continue;
+      rows.splice(Math.min(at, rows.length), 0, row);
+      kept.push(row.id);
+    }
+    return rows.length === group.rows.length ? group : { ...group, rows, count: group.count + rows.length - group.rows.length };
+  });
+  return kept.length === 0 ? answer : { ...answer, groups, matched: answer.matched + kept.length, kept };
+}
 
 export function useViewCut(id: string | null, show: number) {
   const today = useToday();
   const timeZone = browserTimeZone();
+  const queryClient = useQueryClient();
   const path = `/api/views/${id}/cut?${new URLSearchParams({ show: String(show), today, timeZone })}`;
-  return useQueryRefetchedAtNext<ViewCut>(cutKey({ id: id ?? "", show, today, timeZone }), path, {
+  return useQueryRefetchedAtNext<KeptCut>(cutKey({ id: id ?? "", show, today, timeZone }), path, {
     enabled: id !== null,
     placeholderData: (previous, previousQuery) => (previousQuery && askedIn(previousQuery.queryKey)?.id === id ? previous : undefined),
+    kept: (answer, before) => keptRows(queryClient, answer, before),
   });
+}
+
+export function useViewCutTicksForgotten() {
+  const queryClient = useQueryClient();
+  useEffect(
+    () => () => {
+      queryClient.setQueriesData<KeptCut>({ queryKey: viewCutRoot }, (cut) => {
+        if (!cut?.kept) return undefined;
+        const kept = new Set(cut.kept);
+        const groups = cut.groups.map((group) => {
+          const rows = group.rows.filter((row) => !kept.has(row.id));
+          return { ...group, rows, count: group.count - (group.rows.length - rows.length) };
+        });
+        const { kept: _, ...rest } = cut;
+        return { ...rest, groups, matched: cut.matched - kept.size };
+      });
+    },
+    [queryClient],
+  );
 }
 
 export function useCreateView(type: EntityType) {

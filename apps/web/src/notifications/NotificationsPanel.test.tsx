@@ -293,7 +293,7 @@ test("an open Task with a time rings as a Task and opens it, a day-only one does
   const row = rowOf(panel, "Send the portfolio");
   expect(within(row).getByText(copy.terms.task.title.one)).toBeDefined();
   expect(within(panel).queryByText("Read the brief")).toBeNull();
-  fireEvent.click(within(row).getByRole("button", { name: copy.records.tasks.tick.label("Send the portfolio") }));
+  fireEvent.click(within(row).getByRole("button", { name: copy.records.notes.markDone.label("Send the portfolio") }));
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${portfolio.id}`, body: { state: "done" } }));
   await waitFor(() => expect(within(panel).queryByText("Send the portfolio")).toBeNull());
   expect(await screen.findByText(copy.records.tasks.markDone("Send the portfolio"))).toBeDefined();

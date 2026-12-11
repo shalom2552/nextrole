@@ -1,4 +1,5 @@
 import { common } from "./common.js";
+import { records } from "./records.js";
 import { article, count, list, plural, quote } from "./format.js";
 import { type Noun, terms } from "./terms.js";
 
@@ -194,7 +195,7 @@ export const lists = {
     archive: common.archive,
     restore: common.restore,
     markDone: "Mark as Done",
-    markOpen: "Mark as Open",
+    markOpen: records.tasks.reopen,
     archiveError: (n: number, thing: Noun) => `Couldn’t archive ${count(n, thing.sentence)}.`,
     restoreError: (n: number, thing: Noun) => `Couldn’t restore ${count(n, thing.sentence)}.`,
     deleteTitleOne: (name: string) => `Delete ${quote(name)}?`,

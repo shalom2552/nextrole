@@ -1,4 +1,4 @@
-import { copy, type DatedAnswer, type DatedItem, type EntityValues, entityTypeOf, formatClock, readDate, reminderOf, taskDayField, taskType } from "@nextrole/shared";
+import { copy, type DatedAnswer, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, readDate, reminderOf, taskDayField, taskType } from "@nextrole/shared";
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { cn } from "@/lib/utils";
@@ -7,9 +7,13 @@ import { bleedVar, MenuScroller, pickerNote } from "../components/picker/PickerM
 import { PickerSurface } from "../components/picker/PickerSurface";
 import { entityLooks } from "../entities/look";
 import { placed } from "../entities/fields/controls";
+import type { WhenTone } from "../components/when-tone";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { AddTaskRow } from "../tasks/AddTaskRow";
-import { TaskTick } from "../tasks/TaskTick";
+import { usePendingTicks } from "../api/pending-ticks";
+import { useSteadyOrder } from "../components/steady-order";
+import { TaskTick, useShownDone } from "../tasks/TaskTick";
+import { taskTickKey } from "../tasks/use-tick";
 import { allDayOrder } from "./layout";
 
 export interface DayTasks {
@@ -67,8 +71,8 @@ export function dayTasksOf(answer: DatedAnswer | undefined, timeZone: string): R
 
 export const withoutTasks = (items: readonly DatedItem[]) => items.filter((item) => !isTask(item));
 
-function countOf(tasks: DayTasks | undefined) {
-  const open = tasks?.tasks.filter((task) => !task.done) ?? [];
+function countOf(tasks: DayTasks | undefined, pending: ReadonlyMap<string, boolean>) {
+  const open = tasks?.tasks.filter((task) => !(pending.get(taskTickKey(task.id)) ?? task.done === true)) ?? [];
   const rest = tasks?.rest ?? 0;
   return { open: open.length + rest, overdue: open.filter((task) => task.overdue !== undefined).length + rest, done: (tasks?.tasks.length ?? 0) - open.length };
 }
@@ -91,7 +95,7 @@ interface DayChipProps {
 }
 
 export function DayChip({ day, tasks, others = noOthers, onOpen }: DayChipProps) {
-  const counts = countOf(tasks);
+  const counts = countOf(tasks, usePendingTicks());
   const shown = counts.open + others.open;
   const done = counts.done + others.done;
   if (shown === 0 && done === 0) return null;
@@ -123,19 +127,40 @@ export function DayChip({ day, tasks, others = noOthers, onOpen }: DayChipProps)
   );
 }
 
+export function whenOf(item: DatedItem, today: string, timeZone: string): { text: string; tone: WhenTone } {
+  const tone = item.done ? "done" : item.overdue !== undefined ? "overdue" : "due";
+  if (item.overdue !== undefined) return { text: readDate(item.at ?? item.overdue, today, { time: item.at !== null }), tone };
+  if (item.at === null) return { text: "", tone };
+  return { text: item.end === null ? formatClock(item.at, timeZone) : formatClockRange(item.at, item.end, timeZone), tone };
+}
+
 function When({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) {
-  if (task.overdue !== undefined) return <RowWhen tone={task.done ? "done" : "overdue"}>{readDate(task.at ?? task.overdue, today, { time: task.at !== null })}</RowWhen>;
-  if (task.at === null) return null;
-  return <RowWhen tone={task.done ? "done" : "due"}>{formatClock(task.at, timeZone)}</RowWhen>;
+  const { text, tone } = whenOf(task, today, timeZone);
+  return text === "" ? null : <RowWhen tone={tone}>{text}</RowWhen>;
 }
 
 export function TaskRow({ task, trailing }: { task: { id: string; title: string; done?: true | undefined }; trailing?: ReactNode }) {
-  const done = task.done === true;
-  return <LinkedRecordRow type={taskType} id={task.id} title={task.title} avatar={false} done={done} lead={<TaskTick task={{ id: task.id, title: task.title, done }} />} trailing={trailing} inCard />;
+  const tickable = { id: task.id, title: task.title, done: task.done === true };
+  const { done } = useShownDone(tickable);
+  return <LinkedRecordRow type={taskType} id={task.id} title={task.title} avatar={false} done={done} lead={<TaskTick task={tickable} />} trailing={trailing} inCard />;
 }
 
-export const DayTaskRow = ({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) => (
-  <TaskRow task={task} trailing={<When task={task} today={today} timeZone={timeZone} />} />
+const taskId = (task: { id: string }) => task.id;
+
+export function TaskRows<Task extends { id: string; title: string; done?: true | undefined }>({ tasks, trailing }: { tasks: readonly Task[]; trailing?: (task: Task) => ReactNode }) {
+  const shown = useSteadyOrder(tasks, taskId);
+  if (shown.length === 0) return null;
+  return (
+    <ul className="flex flex-col">
+      {shown.map((task) => (
+        <TaskRow key={task.id} task={task} trailing={trailing?.(task)} />
+      ))}
+    </ul>
+  );
+}
+
+export const DayTaskRows = ({ tasks, today, timeZone }: { tasks: readonly DatedItem[]; today: string; timeZone: string }) => (
+  <TaskRows tasks={tasks} trailing={(task) => <When task={task} today={today} timeZone={timeZone} />} />
 );
 
 interface RowsGroupProps {
@@ -175,13 +200,7 @@ export function DayTasksSurface({ opened, title, tasks, adds, others, today, tim
   const rows = (
     <>
       {adds && <AddTaskRow values={dayValues(opened.day)} inCard />}
-      {tasks && tasks.tasks.length > 0 && (
-        <ul className="flex flex-col">
-          {tasks.tasks.map((task) => (
-            <DayTaskRow key={task.id} task={task} today={today} timeZone={timeZone} />
-          ))}
-        </ul>
-      )}
+      {tasks && <DayTaskRows tasks={tasks.tasks} today={today} timeZone={timeZone} />}
       {tasks && tasks.rest > 0 && <p className={cn(pickerNote, "px-card")}>{copy.calendar.more(tasks.rest)}</p>}
     </>
   );

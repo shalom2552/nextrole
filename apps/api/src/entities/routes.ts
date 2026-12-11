@@ -114,9 +114,13 @@ export function entityRoutes(db: Db, stores: readonly EntityStore[], journal: Jo
     const [only] = written;
     if (written.length === 1 && only) {
       const name = await store.oneLine(tx, only);
+      const said = type.editLabel?.(values, name, only.values);
+      if (said) return said;
       if (!field) return changeLabel.edited(type.labels, name);
       return typeof to === "string" ? changeLabel.nowIs(fieldName(field), name, to) : changeLabel.changed(fieldName(field), name);
     }
+    const said = type.bulkLabel?.(values, written.length);
+    if (said) return said;
     return field && to !== undefined ? changeLabel.changedCount(fieldName(field), written.length, type.labels, to) : changeLabel.editedCount(written.length, type.labels);
   }
 

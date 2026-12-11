@@ -2,6 +2,7 @@ import {
   allViewKey,
   cardSetup,
   copy,
+  doneOf,
   type EntityRecord,
   type EntitySlug,
   type EntityType,
@@ -53,7 +54,7 @@ import { useCardMoves } from "../../lists/use-card-moves";
 import { useListOptions } from "../../lists/use-list-data";
 import { useListDefinitionOf, useOptionLists } from "../../option-lists/api";
 import { useOptionColors } from "../../option-lists/colors";
-import { useEverySavedView, useViewCut } from "../../views/api";
+import { useEverySavedView, useViewCut, useViewCutTicksForgotten } from "../../views/api";
 import { defineWidgetKind, type WidgetBodyProps, type WidgetChoiceGroup, type WidgetOptionValues, type WidgetPickOption } from "../kind";
 import { showOption } from "../show";
 import { OpenButton } from "../OpenButton";
@@ -177,6 +178,7 @@ interface ViewRowsProps {
 function ViewRows({ id, show, narrow, looks, openMenu }: ViewRowsProps) {
   const found = useSavedView(id);
   const cut = useViewCut(id, show);
+  useViewCutTicksForgotten();
   const shown = found?.view ?? cut.data?.view;
   const board = shown !== undefined && isBoard(shown);
   const keep = useKeepHeight();
@@ -275,7 +277,7 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const plural = type.labels.title.many;
   const part = webEntityParts[type.slug as EntitySlug];
   const doneRule = type.done;
-  const done = useMemo(() => doneRule && ((record: EntityRecord) => doneRule.is(record.values)), [doneRule]);
+  const done = useMemo(() => doneOf(doneRule), [doneRule]);
   const narrowed = state.filters.length > 0 || state.search.trim() !== "";
 
   return (
