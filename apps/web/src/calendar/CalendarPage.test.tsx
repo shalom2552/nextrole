@@ -588,7 +588,7 @@ const onWide = async (run: () => Promise<void>) => {
 };
 const panel = () => screen.getByRole("complementary", { name: copy.calendar.tasksPanel });
 
-test("the Tasks panel is offered only on a wide screen, reads Tasks with no day only while open, and stays open on this device", async () => {
+test("the Tasks panel is offered only on a wide screen, reads Tasks with no day only while open, lists a past day of this week only when it holds Tasks, with no Add Task, and stays open on this device", async () => {
   setup({ tasks: someTasks() });
   await openCalendar();
   await screen.findByRole("button", { name: blockName("Outreach") });
@@ -614,7 +614,6 @@ test("the Tasks panel is offered only on a wide screen, reads Tasks with no day 
     expect(groups().map((group) => group.getAttribute("aria-labelledby") && within(group).getByRole("heading").getAttribute("aria-label"))).toEqual([
       null,
       "Monday, December 7",
-      "Tuesday, December 8",
       todayName,
       "Thursday, December 10",
       "Friday, December 11",
@@ -626,7 +625,8 @@ test("the Tasks panel is offered only on a wide screen, reads Tasks with no day 
     expect(rowTitles(within(panel()).getByRole("region", { name: todayName }))).toEqual(["Tidy", "Call back"]);
     expect(rowTitles(within(panel()).getByRole("region", { name: "Monday, December 7" }))).toEqual(["Filed"]);
     expect(within(panel()).getByRole("region", { name: "Saturday, December 12" }).querySelector("li")).toBeNull();
-    expect(within(panel()).getAllByRole("textbox", { name: copy.records.tasks.add })).toHaveLength(8);
+    expect(within(within(panel()).getByRole("region", { name: "Monday, December 7" })).queryByRole("textbox")).toBeNull();
+    expect(within(panel()).getAllByRole("textbox", { name: copy.records.tasks.add })).toHaveLength(6);
 
     cleanup();
     await openCalendar();
@@ -692,9 +692,28 @@ test("the Tasks panel steps aside while a Block's panel is open and comes back w
     fireEvent.click(await screen.findByRole("button", { name: blockName("Outreach") }));
     await waitFor(() => expect(address()).toBe(`/calendar?block=${outreach.id}`));
     await waitFor(() => expect(screen.queryByRole("complementary", { hidden: true })).toBeNull());
+    expect(screen.getByRole("button", { name: copy.calendar.tasksPanel, hidden: true }).getAttribute("aria-pressed")).toBe("false");
 
     act(() => window.history.back());
     await waitFor(() => expect(address()).toBe("/calendar"));
     expect(await screen.findByRole("complementary", { name: copy.calendar.tasksPanel })).toBeDefined();
+    expect(screen.getByRole("button", { name: copy.calendar.tasksPanel }).getAttribute("aria-pressed")).toBe("true");
+  });
+});
+
+test("pressing the Tasks toggle while a Block's panel is open closes the Block and shows the Tasks, one side panel at a time", async () => {
+  await onWide(async () => {
+    await openCalendar();
+    fireEvent.click(await screen.findByRole("button", { name: blockName("Outreach") }));
+    await waitFor(() => expect(address()).toBe(`/calendar?block=${outreach.id}`));
+    const toggle = screen.getByRole("button", { name: copy.calendar.tasksPanel, hidden: true });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(toggle);
+
+    await waitFor(() => expect(address()).toBe("/calendar"));
+    expect(await screen.findByRole("complementary", { name: copy.calendar.tasksPanel })).toBeDefined();
+    expect(screen.getByRole("button", { name: copy.calendar.tasksPanel }).getAttribute("aria-pressed")).toBe("true");
+    expect(localStorage.getItem("calendarTasksPanel")).toBe("open");
   });
 });

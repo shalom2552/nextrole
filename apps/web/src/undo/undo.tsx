@@ -54,13 +54,37 @@ function ToastLines({ first, second }: { first: string; second: string }) {
   );
 }
 
+const lineCount = (text: HTMLElement) => new Set(Array.from(text.getClientRects(), (rect) => Math.round(rect.bottom))).size;
+
+function cutFirstName(text: HTMLElement, lines: number) {
+  const name = text.querySelector("[data-slot=toast-name]")?.firstChild;
+  if (!(name instanceof Text) || lineCount(text) <= lines) return;
+  const full = name.data;
+  const show = (length: number) => {
+    name.data = `${full.slice(0, length).trimEnd()}…`;
+  };
+  let low = 1;
+  let high = full.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    show(mid);
+    if (lineCount(text) <= lines) low = mid;
+    else high = mid - 1;
+  }
+  show(low);
+}
+
 function ToastLabel({ label, line = false }: { label: string; line?: boolean }) {
   const text = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    if (!line) fitToLines(text.current);
-  }, [line]);
   const parts = label.split(/(“[^”]*”)/);
-  if (parts.length === 1)
+  const quoted = parts.length > 1;
+  useLayoutEffect(() => {
+    const shown = text.current;
+    if (!shown) return;
+    if (quoted) cutFirstName(shown, line ? 1 : 2);
+    if (!line) fitToLines(shown);
+  }, [line, quoted]);
+  if (!quoted)
     return (
       <span ref={text} className={line ? "block truncate" : undefined}>
         {label}
@@ -69,24 +93,20 @@ function ToastLabel({ label, line = false }: { label: string; line?: boolean }) 
   return (
     <>
       <span className="sr-only">{label}</span>
-      <span ref={text} aria-hidden data-slot={line ? "toast-line" : "toast-label"}>
-        {parts.map((part, index) => {
-          if (index % 2 === 0) return index === 0 || endsLabel(part) ? part : null;
-          const end = endsLabel(parts[index + 1]);
-          return (
+      <span ref={text} aria-hidden data-slot="toast-label" className="[overflow-wrap:anywhere]">
+        {parts.map((part, index) =>
+          index % 2 === 0 ? (
+            part
+          ) : (
             // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed string, never reordered.
-            <span key={index} data-slot="toast-quote" data-end={end || undefined} className={end ? undefined : "whitespace-pre"}>
-              “<span data-slot="toast-name">{part.slice(1, -1)}</span>”{end ? null : parts[index + 1]}
+            <span key={index} data-slot="toast-quote">
+              “<span data-slot="toast-name">{part.slice(1, -1)}</span>”
             </span>
-          );
-        })}
+          ),
+        )}
       </span>
     </>
   );
-}
-
-function endsLabel(part: string | undefined) {
-  return /^\.?$/.test(part ?? "");
 }
 
 export function showErrorToast(error: unknown, failed: string) {

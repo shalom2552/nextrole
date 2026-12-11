@@ -9,7 +9,7 @@ import { ApiError, apiRequest } from "../api/client";
 import { createQueryClient } from "../api/query-client";
 import { Loaded } from "../components/LoadError";
 import { ResponsiveDialog } from "../components/ResponsiveDialog";
-import { showErrorToast, UndoProvider, useUndoableMutation } from "./undo";
+import { showErrorToast, showToast, UndoProvider, useUndoableMutation } from "./undo";
 
 const desktopWidth = window.innerWidth;
 afterEach(() => {
@@ -256,6 +256,48 @@ test("a toast whose text wraps is only as wide as its longest line, so it sits c
     return found;
   });
   expect(toastTitle.style.width).toBe("210px");
+});
+
+test("a toast too long for two lines cuts only the first name, with no space before its ellipsis, and keeps what happened whole", async () => {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>{null}</UndoProvider>
+    </QueryClientProvider>,
+  );
+  const perLine = 30;
+  vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+    if (this.getAttribute("data-slot") !== "toast-label") return [] as unknown as DOMRectList;
+    const lines = Math.ceil((this.textContent ?? "").length / perLine);
+    return Array.from({ length: lines }, (_, at) => new DOMRect(0, at * 20, perLine * 8, 20)) as unknown as DOMRectList;
+  });
+
+  act(() => showToast("Status of “Update the portfolio with the newest case study” is now “Done”"));
+
+  const label = await vi.waitFor(() => {
+    const found = document.querySelector<HTMLElement>("[data-sonner-toast] [data-slot=toast-label]");
+    if (!found) throw new Error("no toast");
+    return found;
+  });
+  const shown = label.textContent ?? "";
+  expect(shown.length).toBeLessThanOrEqual(2 * perLine);
+  expect(shown.endsWith("” is now “Done”")).toBe(true);
+  expect(shown).toMatch(/^Status of “Update the [^”]*\S…”/);
+  expect(screen.getByText("Status of “Update the portfolio with the newest case study” is now “Done”")).toBeDefined();
+});
+
+test("a toast that fits keeps its name whole", async () => {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <UndoProvider>{null}</UndoProvider>
+    </QueryClientProvider>,
+  );
+  act(() => showToast("Task “Sort the inbox” marked done"));
+  const name = await vi.waitFor(() => {
+    const found = document.querySelector<HTMLElement>("[data-sonner-toast] [data-slot=toast-name]");
+    if (!found) throw new Error("no toast");
+    return found;
+  });
+  expect(name.textContent).toBe("Sort the inbox");
 });
 
 test("Ctrl+Z in a text box is left to the browser's own undo, and on any other control undoes the last change", async () => {

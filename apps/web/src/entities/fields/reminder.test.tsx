@@ -1,4 +1,4 @@
-import { copy, dayOf, type FieldOfKind, formatTime, formatWeekdayOf, noteType, taskType } from "@nextrole/shared";
+import { copy, type FieldOfKind, formatTime, formatWeekdayOf, noteType, taskType } from "@nextrole/shared";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { whenTones } from "../../components/when-tone";
 import { EntityInlineField } from "../EntityInlineField";
 import { WithQueries } from "../../test-queries";
-import { dayTimeText, ReminderCell } from "./cells";
+import { ReminderCell } from "./cells";
 import { webKindPart } from "./kinds";
 
 const field = noteType.fields.find((candidate) => candidate.kind === "reminder") as FieldOfKind<"reminder">;
@@ -159,16 +159,29 @@ test("a past day takes the overdue tone in a list; a done Task keeps its day fai
   expect(container.textContent).toBe(words.doneMark);
 });
 
-test("a done Task's Due card shows its day faint by the Task rule, not the word Done", () => {
+test("a done Task's Due card heads no state, since its date box already says the day", () => {
   render(
     <TooltipProvider>
       <EntityInlineField type={taskType} id="day" field={taskDay} value={once(dec3)} values={{ title: "Send the portfolio", state: "done", day: once(dec3) }} onSave={async () => null} />
     </TooltipProvider>,
     { wrapper: WithQueries },
   );
-  const state = screen.getByRole("region", { name: taskDay.label }).querySelector("[data-slot=reminder-state]");
-  expect(state?.textContent).toBe(dayTimeText(once(dec3), dayOf(new Date())));
-  expect(state?.className).toContain(whenTones.done);
+  expect(screen.getByRole("region", { name: taskDay.label }).querySelector("[data-slot=reminder-state]")).toBeNull();
+});
+
+test("a Task due today heads no state on its Due card; only Overdue is said there", () => {
+  const now = new Date();
+  const today = localAt(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0);
+  const card = (day: string) => (
+    <TooltipProvider>
+      <EntityInlineField type={taskType} id="day" field={taskDay} value={once(day)} values={{ title: "Send the portfolio", state: "open", day: once(day) }} onSave={async () => null} />
+    </TooltipProvider>
+  );
+  const { rerender } = render(card(today), { wrapper: WithQueries });
+  const state = () => screen.getByRole("region", { name: taskDay.label }).querySelector("[data-slot=reminder-state]");
+  expect(state()).toBeNull();
+  rerender(card(localAt(2020, 0, 2, 0, 0)));
+  expect(state()?.className).toContain(whenTones.overdue);
 });
 
 test("a lost time, repeat, chosen days or whole Reminder is a loss, so it offers Undo", () => {

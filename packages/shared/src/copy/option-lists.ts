@@ -184,8 +184,8 @@ export const optionLists = {
       monthly: "Monthly",
     },
     reminderStates: {
-      title: `${terms.reminder.title.one} States`,
-      why: `Whether ${article(terms.reminder.sentence.one)} ${terms.reminder.sentence.one} is done. A done one no longer notifies you.`,
+      title: "Done States",
+      why: `Whether ${article(terms.reminder.sentence.one)} ${terms.reminder.sentence.one} or ${terms.task.sentence.one} is done. A done one no longer notifies you.`,
       open: "Open",
       done: "Done",
     },

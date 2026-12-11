@@ -50,12 +50,17 @@ export function TasksPanel({ days, answer, today, timeZone }: TasksPanelProps) {
               </RowsGroup>
             )}
         {answer !== undefined &&
-          days.map((day) => (
-            <RowsGroup key={day} label={<DayLine day={day} today={today} />} name={dayName(day, today)} sticky>
-              <DayTaskRows tasks={tasks.get(day)?.tasks.filter((task) => !carriedOver(task)) ?? noTasks} today={today} timeZone={timeZone} />
-              <AddTaskRow values={dayValues(day)} inCard />
-            </RowsGroup>
-          ))}
+          days.map((day) => {
+            const listed = tasks.get(day)?.tasks.filter((task) => !carriedOver(task)) ?? noTasks;
+            const past = days.includes(today) && day < today;
+            if (past && listed.length === 0) return null;
+            return (
+              <RowsGroup key={day} label={<DayLine day={day} today={today} />} name={dayName(day, today)} sticky>
+                <DayTaskRows tasks={listed} today={today} timeZone={timeZone} />
+                {!past && <AddTaskRow values={dayValues(day)} inCard />}
+              </RowsGroup>
+            );
+          })}
         <RowsGroup label={copy.calendar.noDate} sticky>
           <Loaded query={undated} title={copy.common.loadError(taskType.labels.title.many)} inline loading={loading}>
             {(cut) => (

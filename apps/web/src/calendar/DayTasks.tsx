@@ -112,16 +112,19 @@ export function DayChip({ day, tasks, others = noOthers, onOpen }: DayChipProps)
       aria-label={chipLabel(counts, others)}
       onClick={(event) => onOpen(day, event.currentTarget)}
       className={cn(
-        "relative flex h-chip w-full shrink-0 items-center gap-calendar-chip rounded-item border border-transparent px-calendar-item-x text-calendar-chip tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:justify-center max-md:gap-calendar-chips max-md:px-0 md:w-fit",
+        "relative flex h-chip w-full max-w-full shrink-0 items-center gap-calendar-chip rounded-item border border-transparent px-calendar-item-x text-calendar-chip tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:justify-center max-md:gap-calendar-chips max-md:rounded-full max-md:px-0 md:w-fit",
         tone === "done" ? "text-faint" : "bg-muted",
         "hover:border-rule-strong",
         tone === "overdue" && "text-overdue",
       )}
     >
-      <Icon aria-hidden className="size-icon shrink-0" />
+      <Icon aria-hidden className={cn("size-icon shrink-0", shown > 0 && "max-md:hidden")} />
       <span className="truncate">
         {number}
-        <span className="max-md:hidden"> {number === 1 ? labels.title.one : labels.title.many}</span>
+        <span data-slot="calendar-chip-noun" className="max-md:hidden">
+          {" "}
+          {number === 1 ? labels.title.one : labels.title.many}
+        </span>
       </span>
     </button>
   );
@@ -190,15 +193,18 @@ interface DayTasksSurfaceProps {
   title: string;
   tasks: DayTasks | undefined;
   adds: boolean;
+  listsTasks: boolean;
   others?: DayOthers | undefined;
   today: string;
   timeZone: string;
   onOpenChange: (open: boolean) => void;
 }
 
-export function DayTasksSurface({ opened, title, tasks, adds, others, today, timeZone, onOpenChange }: DayTasksSurfaceProps) {
+export function DayTasksSurface({ opened, title, tasks, adds, listsTasks, others, today, timeZone, onOpenChange }: DayTasksSurfaceProps) {
+  const none = listsTasks && (tasks?.tasks.length ?? 0) + (tasks?.rest ?? 0) === 0;
   const rows = (
     <>
+      {none && <p className={cn(pickerNote, "px-card")}>{copy.lists.empty.none(taskType.labels.title.many)}</p>}
       {adds && <AddTaskRow values={dayValues(opened.day)} inCard />}
       {tasks && <DayTaskRows tasks={tasks.tasks} today={today} timeZone={timeZone} />}
       {tasks && tasks.rest > 0 && <p className={cn(pickerNote, "px-card")}>{copy.calendar.more(tasks.rest)}</p>}

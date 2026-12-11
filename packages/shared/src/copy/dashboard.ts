@@ -112,7 +112,7 @@ export const dashboard = {
       ...opens,
     },
     today: {
-      title: `${common.when.today}’s Plan`,
+      title: common.when.today,
       description: `${capitalized(common.near.today)}’s ${block.sentence.many} and ${task.sentence.many} in time order, overdue ${task.sentence.many} first.`,
       shown: (n: number) => count(n, rows),
       empty: {
@@ -186,7 +186,7 @@ export const dashboard = {
   more: (shown: number, total: number) => `Showing ${shown} of ${total}.`,
 
   band: {
-    label: "Today",
+    label: "Summary",
     greeting: (part: string, name: string | undefined) => (name ? `Good ${part}, ${name}` : `Good ${part}`),
     due: (n: string) => `${n} due`,
     noCount: "–",

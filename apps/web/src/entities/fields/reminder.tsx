@@ -27,7 +27,8 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
   const today = useToday();
   const now = useMinuteClock();
   const done = doneRuleOf(field);
-  const state = reminderState(value, done?.is({ ...values, [field.key]: value }) ?? false, today, now, done?.keepsDay);
+  const said = reminderState(value, done?.is({ ...values, [field.key]: value }) ?? false, today, now, done?.keepsDay);
+  const state = said?.tone === "overdue" || (said?.tone === "done" && !done?.keepsDay) ? said : null;
   const dateId = `${id}-date`;
   const weekly = reminder?.repeat === "weekly";
   const kept = saved === undefined ? reminder : readReminder(saved);

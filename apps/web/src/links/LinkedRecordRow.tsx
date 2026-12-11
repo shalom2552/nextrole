@@ -62,7 +62,13 @@ export function LinkedRecordRow({
         inCard && !second && !twoLines ? "min-h-option-row" : "min-h-linked-row-min",
       )}
     >
-      {lead && <span className={cn("flex shrink-0 items-center", inCard ? "ps-card" : "ps-linked-row-x")}>{lead}</span>}
+      {lead && (
+        <span className={cn("flex shrink-0 items-center", inCard ? "ps-card" : "ps-linked-row-x")}>
+          <span data-slot="linked-row-lead" className="flex w-avatar justify-center">
+            {lead}
+          </span>
+        </span>
+      )}
       <Link
         to={recordPath(type, id)}
         className={cn(

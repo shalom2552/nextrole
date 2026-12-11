@@ -98,7 +98,7 @@ describe("a Note's reminder", () => {
     expect(digest.facts).toEqual({ counts: { reminderDue: 2 } });
     expect(notificationWords(digest, { today: "2026-11-23" })?.detail).toBe(copy.app.notifications.digest.counts.reminderDue(2));
     expect(copy.app.notifications.digest.counts.reminderDue(1)).toBe("1 reminder or task");
-    expect(copy.app.notifications.digest.counts.reminderDue(2)).toBe("2 reminders or tasks");
+    expect(copy.app.notifications.digest.counts.reminderDue(2)).toBe("2 reminders and tasks");
   });
 });
 

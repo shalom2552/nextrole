@@ -326,7 +326,7 @@ interface AllDayCellProps {
 
 function AllDayCell({ name, items, hidden, busy, selected, held, parts, lead }: AllDayCellProps) {
   return (
-    <fieldset aria-label={name} className="flex min-w-0 flex-col gap-calendar-chips border-l px-calendar-cell py-calendar-cell">
+    <fieldset aria-label={name} data-slot="calendar-day-cell" className="flex min-w-0 flex-col gap-calendar-chips border-l px-calendar-cell py-calendar-cell">
       {busy && <Skeleton aria-hidden className="h-chip w-full shrink-0 rounded-item" />}
       {lead}
       {items.map((item) => (

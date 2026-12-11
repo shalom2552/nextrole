@@ -33,6 +33,7 @@ export const fields = {
     salary: "Salary",
     followUp: "Date and Note",
     reminder: "Date, Time, and Repeat",
+    reminderOnce: "Date and Time",
     richText: "Rich Text",
   },
   settings,

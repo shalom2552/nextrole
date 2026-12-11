@@ -44,7 +44,7 @@ import { ActionRow } from "../components/page-parts";
 import { useAllCustomFields } from "../custom-fields/api";
 import { recordQuery } from "../entities/api";
 import { recordPath } from "../entities/paths";
-import { useBelow } from "../hooks/use-below";
+import { useBelow, useMatches } from "../hooks/use-below";
 import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
 import { useSettings } from "../settings/api";
@@ -83,6 +83,7 @@ const noMore: Readonly<Record<string, number>> = {};
 const noTasks: ReadonlyMap<string, DayTasks> = new Map();
 const noOthers: ReadonlyMap<string, DayOthers> = new Map();
 const panelKey = "calendarTasksPanel";
+const panelRoom = "(width >= 90rem)";
 const daysOf = (from: string) => Array.from({ length: weekDays }, (_, index) => daysAfter(from, index));
 const withoutBlock = ({ block: _, ...rest }: Search): Search => rest;
 const dayOf = (search: Search, today: string) => (isCalendarDay(search.day) ? search.day : today);
@@ -236,13 +237,9 @@ function CalendarWeek({ settings }: { settings: Settings }) {
     return phone ? { label: (name) => name, press, opens: (on) => others.has(on) } : undefined;
   }, [tasksShown, phone, press, others]);
   const pastInWeek = (on: string) => days.includes(today) && on < today;
-  const wide = !useBelow("xl");
+  const wide = useMatches(panelRoom);
   const [panelOn, setPanelOn] = useState(() => storedValue(panelKey) === "open");
   const panelShown = wide && panelOn;
-  const togglePanel = () => {
-    storeValue(panelKey, panelOn ? "closed" : "open");
-    setPanelOn(!panelOn);
-  };
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const snap = Number(settings.calendarSnap);
   const writes = useBlockWrites();
@@ -415,6 +412,14 @@ function CalendarWeek({ settings }: { settings: Settings }) {
     target?.focus({ preventScroll: true });
   }, [returned, answered]);
 
+  const tasksBeside = panelShown && block === null;
+  const togglePanel = () => {
+    const on = !tasksBeside;
+    storeValue(panelKey, on ? "open" : "closed");
+    setPanelOn(on);
+    if (on && block !== null) close();
+  };
+
   const gone = selected !== null && isGone(record.error);
   const seen = useRef<string | null>(null);
   const shownId = block?.id;
@@ -461,7 +466,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
               {range}
             </h2>
           )}
-          {wide && <IconButton label={copy.calendar.tasksPanel} icon={PanelRightIcon} variant="outline" size="icon" aria-pressed={panelOn} onClick={togglePanel} />}
+          {wide && <IconButton label={copy.calendar.tasksPanel} icon={PanelRightIcon} variant="outline" size="icon" aria-pressed={tasksBeside} onClick={togglePanel} />}
           <ShowMenu groups={kinds.groups} hidden={hidden} onToggle={toggle} onShowAll={showAll} />
           <NewButton create={{ label: copy.records.page.new(copy.terms.block), onClick: newBlock }} phone={phone} />
         </ActionRow>
@@ -497,7 +502,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
             chips={!phone}
           />
         </div>
-        {panelShown && block === null && <TasksPanel days={days} answer={dated.data} today={today} timeZone={timeZone} />}
+        {tasksBeside && <TasksPanel days={days} answer={dated.data} today={today} timeZone={timeZone} />}
       </div>
       {openDay && (
         <DayTasksSurface
@@ -505,6 +510,7 @@ function CalendarWeek({ settings }: { settings: Settings }) {
           title={phone ? dayName(openDay.day, today) : copy.calendar.tasksOn(dayName(openDay.day, today))}
           tasks={tasks.get(openDay.day)}
           adds={tasksShown && !pastInWeek(openDay.day)}
+          listsTasks={tasksShown}
           others={others.get(openDay.day)}
           today={today}
           timeZone={timeZone}

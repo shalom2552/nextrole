@@ -12,7 +12,7 @@ export function useBelow(breakpoint: Breakpoint): boolean {
   return useMatches(belowQuery(breakpoint));
 }
 
-function useMatches(query: string): boolean {
+export function useMatches(query: string): boolean {
   return useSyncExternalStore(
     (onChange) => {
       const list = window.matchMedia(query);

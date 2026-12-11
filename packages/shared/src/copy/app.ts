@@ -313,7 +313,7 @@ export const app = {
       title: "Today’s Digest",
       counts: {
         followUpDue: (n: number) => count(n, followUp.sentence),
-        reminderDue: (n: number) => `${count(n, reminder.sentence)} or ${plural(n, task.sentence)}`,
+        reminderDue: (n: number) => `${count(n, reminder.sentence)} ${n === 1 ? "or" : "and"} ${plural(n, task.sentence)}`,
         quiet: (n: number) => `${n} ${quiet.sentence}`,
         planned: (n: number) => `${n} planned`,
         plannedPassed: (n: number) => `${n} to confirm`,
