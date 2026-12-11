@@ -114,8 +114,13 @@ import {
   dayOf,
   overdueItemsOf,
   overdueMax,
+  type EntitySlug,
   type OverdueRest,
   resolveEntityType,
+  type TodayCut,
+  todayCut,
+  todayPath,
+  todayTypes,
   endBeforeStartErrors,
   searchTypes,
 } from "@nextrole/shared";
@@ -352,6 +357,7 @@ export function fakeEntitiesApi({
     if (url === recentInteractionsPath) return recentInteractionsRoute(api);
     if (url === remindersPath) return remindersRoute(api);
     if (url.startsWith(`${datedPath}?`)) return datedRoute(api, new URLSearchParams(url.slice(datedPath.length + 1)));
+    if (url.startsWith(`${todayPath}?`)) return todayRoute(api, new URLSearchParams(url.slice(todayPath.length + 1)));
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === archiveCountsPath) return archiveCountsRoute(api);
@@ -876,6 +882,26 @@ function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
   const rests = new Map<string, OverdueRest>();
   for (const { type, field } of overdue.slice(overdueMax)) rests.set(`${type}:${field}`, { type, field, day: today, more: (rests.get(`${type}:${field}`)?.more ?? 0) + 1 });
   return Response.json({ items, more, overdueMore: [...rests.values()] });
+}
+
+function todayRoute(world: RecordsAndLists, params: URLSearchParams): Response {
+  const today = params.get("today") ?? "";
+  const span = { from: today, to: today, timeZone: params.get("timeZone") ?? "UTC" };
+  const found = entityTypes
+    .filter((type) => todayTypes.includes(type.slug as EntitySlug))
+    .flatMap((type) => {
+      const fields = datedFieldsOf(resolveEntityType(type, []));
+      return (world.records[type.slug] ?? [])
+        .filter((record) => !isArchived(record))
+        .flatMap((record) => [...datedItemsOf(fields, record, span, today), ...overdueItemsOf(fields, record, span, today)].map((item) => ({ ...item, made: record.createdAt })));
+    });
+  const { items, total } = todayCut(found, 0, Number(params.get("show")), span.timeZone);
+  const titled = items.flatMap((item) => {
+    const type = entityTypes.find((candidate) => candidate.slug === item.type);
+    const record = world.records[item.type]?.find((candidate) => candidate.id === item.id);
+    return type && record ? [{ ...item, title: oneLineIn(world, type, record) }] : [];
+  });
+  return Response.json({ items: titled, total } satisfies TodayCut);
 }
 
 function search(world: RecordsAndLists, params: URLSearchParams): Response {

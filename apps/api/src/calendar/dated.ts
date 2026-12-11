@@ -50,11 +50,16 @@ interface DatedParts {
 
 type Bounds = DatedRange & ReturnType<typeof datedBounds>;
 
-type Span = DatedRange & { today: string };
+export type Span = DatedRange & { today: string };
 
 interface Found {
-  items: UnnamedDatedItem[];
+  items: (UnnamedDatedItem & { made?: string })[];
   rests: OverdueRest[];
+}
+
+interface DatedAsk {
+  overdue: number;
+  made: boolean;
 }
 
 const halfDay = dayMs / 2;
@@ -101,12 +106,12 @@ function overdueOf({ table, type }: EntityRegistration, field: ResolvedField, { 
   return { where: and(live(table), open, eq(column(keys.repeat), "never" satisfies Repeat), before), order: [localDay, timed, at, table.id] };
 }
 
-async function datedOf(db: Db, registration: EntityRegistration, type: ResolvedEntityType, span: Span): Promise<Found> {
+export async function datedOf(db: Db, registration: EntityRegistration, type: ResolvedEntityType, span: Span, ask: DatedAsk = { overdue: overdueMax, made: false }): Promise<Found> {
   const { table } = registration;
   const dated = datedFieldsOf(type);
   if (dated.dates.length === 0) return { items: [], rests: [] };
   const bounds = { ...span, ...datedBounds(span) };
-  const columns: Record<string, PgColumn | SQL> = { id: table.id };
+  const columns: Record<string, PgColumn | SQL> = { id: table.id, ...(ask.made && { made: table.createdAt }) };
   for (const field of dated.reads) {
     if (field.custom !== null) columns[field.key] = storedValue(field.key);
     else for (const key of columnKeys(field)) columns[key] = table[key] as PgColumn;
@@ -124,7 +129,7 @@ async function datedOf(db: Db, registration: EntityRegistration, type: ResolvedE
       .from(table)
       .where(where)
       .orderBy(...order)
-      .limit(overdueMax);
+      .limit(ask.overdue);
   });
   const [first, ...more] = overdueRows;
   const rows = (await (first ? unionAll(inRangeRows, first, ...more) : inRangeRows)) as Row[];
@@ -132,15 +137,17 @@ async function datedOf(db: Db, registration: EntityRegistration, type: ResolvedE
   const items = rows.flatMap((row) => {
     const values = Object.fromEntries(dated.reads.map((field) => [field.key, field.custom !== null ? row[field.key] : kindPart(field).read(field, row)]));
     const record = { id: row.id as string, values };
-    if (typeof row.overdue !== "string") return datedItemsOf(dated, record, span, span.today);
+    const made = row.made instanceof Date ? row.made.toISOString() : null;
+    const marked = (found: UnnamedDatedItem[]) => (made === null ? found : found.map((item) => ({ ...item, made })));
+    if (typeof row.overdue !== "string") return marked(datedItemsOf(dated, record, span, span.today));
     const field = row.overdue;
     rests.set(field, (rests.get(field) ?? Number(row.total)) - 1);
-    return overdueItemsOf(dated, record, span, span.today).filter((item) => item.field === field);
+    return marked(overdueItemsOf(dated, record, span, span.today).filter((item) => item.field === field));
   });
   return { items, rests: [...rests].flatMap(([field, more]) => (more > 0 ? [{ type: dated.type, field, day: span.today, more }] : [])) };
 }
 
-async function withTitles(db: Db, stores: DatedParts["stores"], items: readonly UnnamedDatedItem[]): Promise<DatedItem[]> {
+export async function withTitles(db: Db, stores: DatedParts["stores"], items: readonly UnnamedDatedItem[]): Promise<DatedItem[]> {
   const idsByType = new Map<string, Set<string>>();
   for (const item of items) idsByType.set(item.type, (idsByType.get(item.type) ?? new Set()).add(item.id));
   const names = new Map(await Promise.all([...idsByType].map(async ([slug, ids]) => [slug, await registrationOf(stores, slug).related(db, [...ids])] as const)));

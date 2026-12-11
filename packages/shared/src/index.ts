@@ -4,6 +4,7 @@ export * from "./name-match.js";
 export * from "./archive.js";
 export * from "./bulk.js";
 export * from "./calendar/dated.js";
+export * from "./calendar/today.js";
 export * from "./data.js";
 export { dayNumber, dayParts, daysAfter, lastDateOf, monthDay, type WeekStart, weekDays, weekdayOf, weekOf, weekStartOf } from "./days.js";
 export * from "./dashboard/index.js";
