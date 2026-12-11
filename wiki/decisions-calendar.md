@@ -18,7 +18,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Done moves a repeating Task to its next date, as it does a Reminder (decisions D88). Repeat is #34.
 - A past open Task stays on its day, shown first as Overdue; nothing rolls forward.
 - Tasks open on All; To Do (Status is Open) is a starter view, installed once, that the user may change or delete. (user)
-- On the Calendar an open past Task counts once, on today, while the range holds today; otherwise on its own day, red. Ticked, it goes back to its day as done.
+- On the Calendar an open past Task counts once, on today, while the range holds today; otherwise on its own day, red. Ticked, a one-time Task goes back to its day as done; a repeating one moves to its next date.
 - A day shows its Tasks as one count chip in the all-day strip, timed or not, never per Task nor in the hour grid (field setting `allDay`): Task chips made the day too tall. (user)
 - On phones each day has one count chip for every all-day item, opening the day sheet: name chips were too small to read or press. (user)
 - From 1440 wide a Tasks panel lists the shown days' Tasks by day, Overdue first, No Date last; narrower, day columns lose readable chips. It and the Block panel share one side, one at a time.
