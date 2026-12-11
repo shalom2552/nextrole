@@ -211,8 +211,8 @@ export function useUpdateEntity(type: EntityType) {
 
 export function useBulkUpdateEntities(type: EntityType, kind: ChangeKind) {
   return useUndoableMutation({
-    mutationFn: (set: BulkSet) => apiRequest<Written<EntityRecord[]>>(typePath(type), { method: "PATCH", body: set }),
-    said: (_, records) => ({ kind, thing: type.labels, n: records.length }),
+    mutationFn: ({ ids, values }: BulkSet & { note?: string }) => apiRequest<Written<EntityRecord[]>>(typePath(type), { method: "PATCH", body: { ids, values } }),
+    said: ({ note }, records) => ({ kind, thing: type.labels, n: records.length, ...(note && { note }) }),
     cache: (queryClient, records, { values }) => {
       for (const record of records) cacheRecord(queryClient, type, record, values);
     },

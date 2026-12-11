@@ -2480,7 +2480,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --segment-thumb-shadow: none;
   --panel-tint: rgba(255, 255, 255, 0.04);
   --card-shadow: none;
-  --scrolled-under-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  --scrolled-under-shadow: 0 2px 4px color-mix(in oklab, var(--scrim) 55%, transparent);
   --field-fill: rgba(255, 255, 255, 0.027);
   --field-disabled: rgba(255, 255, 255, 0.072);
   --field-invalid: rgba(255, 107, 107, 0.5);

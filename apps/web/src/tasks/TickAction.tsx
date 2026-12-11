@@ -1,25 +1,29 @@
-import { copy, type EntityRecord, movesOnDone, type ReminderState, taskType } from "@nextrole/shared";
+import { copy, type EntityRecord, type EntityType, movesOnDone, type ReminderState } from "@nextrole/shared";
 import { CircleCheckIcon, CircleIcon } from "lucide-react";
 import { useBulkUpdateEntities } from "../entities/api";
 import { BulkButton, useBulkStart } from "../lists/bulk/BulkBar";
 import type { BulkAction, BulkActionProps } from "../lists/bulk/registry";
 import { showErrorToast } from "../undo/undo";
-import { isTaskDone } from "./use-tick";
 
 const looks = {
   done: { label: copy.lists.bulk.markDone, icon: CircleCheckIcon },
   open: { label: copy.lists.bulk.markOpen, icon: CircleIcon },
 };
 
-const marksDone = (record: EntityRecord) => !isTaskDone(record) && !movesOnDone(taskType, record.values);
+const isDone = (type: EntityType) => (record: EntityRecord) => type.done?.is(record.values) ?? false;
 
-const ticks = (to: ReminderState) => (to === "done" ? marksDone : isTaskDone);
+const marksDone = (type: EntityType) => (record: EntityRecord) => !isDone(type)(record) && !movesOnDone(type, record.values);
+
+const ticks = (type: EntityType, to: ReminderState) => (to === "done" ? marksDone(type) : isDone(type));
 
 function TickControl({ type, records, done, launch, to }: BulkActionProps & { to: ReminderState }) {
   const write = useBulkUpdateEntities(type, to === "done" ? "done" : "reopened");
-  const ids = records.filter(ticks(to)).map((record) => record.id);
+  const ids = records.filter(ticks(type, to)).map((record) => record.id);
+  const left = to === "done" ? records.filter((record) => !isDone(type)(record) && movesOnDone(type, record.values)).length : 0;
   const start = () => {
-    write.mutateAsync({ ids, values: { state: to } }).then(done, (error: unknown) => showErrorToast(error, copy.lists.bulk.changeError(ids.length, type.labels)));
+    write
+      .mutateAsync({ ids, values: { state: to }, ...(left > 0 && { note: copy.lists.bulk.repeatingLeftOpen(left) }) })
+      .then(done, (error: unknown) => showErrorToast(error, copy.lists.bulk.changeError(ids.length, type.labels)));
   };
 
   useBulkStart(launch, start);
@@ -30,13 +34,13 @@ function TickControl({ type, records, done, launch, to }: BulkActionProps & { to
 export const markDoneAction: BulkAction = {
   key: "mark-done",
   ...looks.done,
-  offered: (records) => records.some(marksDone),
+  offered: (records, type) => records.some(marksDone(type)),
   Control: (props) => <TickControl {...props} to="done" />,
 };
 
 export const markOpenAction: BulkAction = {
   key: "mark-open",
   ...looks.open,
-  offered: (records) => records.some(isTaskDone),
+  offered: (records, type) => records.some(isDone(type)),
   Control: (props) => <TickControl {...props} to="open" />,
 };

@@ -290,7 +290,8 @@ test("the bulk bar leaves repeating Tasks out of Mark as Done, and its toast cou
 
   const patches = () => api.writes.filter((write) => write.method === "PATCH");
   await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: "/api/entities/tasks", body: { ids: [testId(2), testId(1)], values: { state: "done" } } }]));
-  expect(await screen.findByText(taskSaid("done", 2))).toBeDefined();
+  const toast = toastOf(await screen.findByText(taskSaid("done", 2)));
+  expect(within(toast).getByText(copy.lists.bulk.repeatingLeftOpen(1))).toBeDefined();
 });
 
 test("on a phone Display offers Select Tasks: the bar opens with nothing picked, each tick turns to a box, a tap picks a row, and the bar's close ends it", async () => {

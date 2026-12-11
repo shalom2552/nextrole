@@ -25,7 +25,7 @@ export interface BulkAction {
   icon: LucideIcon;
   destructive?: boolean;
   available?: (type: ResolvedEntityType) => boolean;
-  offered?: (records: readonly EntityRecord[]) => boolean;
+  offered?: (records: readonly EntityRecord[], type: ResolvedEntityType) => boolean;
   Control: ComponentType<BulkActionProps>;
 }
 

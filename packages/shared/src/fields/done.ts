@@ -43,3 +43,8 @@ export function doneValues(type: Pick<EntityType, "slug" | "fields">, rule: Remi
   if (next === null) return { values: { [due]: reminderOf(rule, "never"), [state]: done }, next: null };
   return { values: { [due]: next, [state]: open }, next };
 }
+
+export function reopenValues(type: Pick<EntityType, "slug" | "fields">, rule: Reminder | null): Record<string, unknown> {
+  const { due, state } = fieldsOf(type);
+  return { [state]: open, ...(rule && rule.repeat !== "never" && { [due]: rule }) };
+}

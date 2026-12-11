@@ -657,6 +657,21 @@ test("a tick on a repeating Task carried to today moves it to its next day, and 
   expect(within(allDayGroup("Thursday, December 10")).getByRole("button", { name: copy.calendar.openTasks(1, 0) })).toBeDefined();
 });
 
+test("unticking the held row of a repeating Task puts it back on the day it had, open", async () => {
+  setup({ tasks: [taskRecord(410, "Stretch", { ...taskDay("2026-12-07"), repeat: "daily" })] });
+  await openCalendar();
+  fireEvent.click(await within(today()).findByRole("button", { name: copy.calendar.openTasks(1, 1) }));
+  await dayTasks(todayName);
+  const patches = () => api.writes.filter((write) => write.method === "PATCH");
+
+  fireEvent.click(tick("Stretch"));
+  await waitFor(() => expect(patches()).toHaveLength(1));
+  await waitFor(() => expect(tick("Stretch").getAttribute("aria-checked")).toBe("true"));
+  fireEvent.click(tick("Stretch"));
+
+  await waitFor(() => expect(patches()[1]).toEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(410)}`, body: { day: { ...taskDay("2026-12-07"), repeat: "daily" }, state: "open" } }));
+});
+
 test("a day's header opens its Tasks, where Add Task makes a Task on that day; Tasks hidden in Show take the chip and the header off", async () => {
   await openCalendar();
   await screen.findByRole("button", { name: blockName("Outreach") });

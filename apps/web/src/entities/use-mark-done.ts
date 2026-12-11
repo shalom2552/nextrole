@@ -1,4 +1,4 @@
-import { copy, doneNoun, doneValues, type EntityType, type Reminder } from "@nextrole/shared";
+import { copy, doneNoun, doneValues, type EntityType, type Reminder, reopenValues } from "@nextrole/shared";
 import { useCallback } from "react";
 import { browserTimeZone } from "../api/client";
 import { useToday } from "../hooks/use-today";
@@ -21,4 +21,9 @@ export function useMarkDone(type: EntityType): (due: Pick<Markable, "id" | "remi
     },
     [mutateAsync, today, type],
   );
+}
+
+export function useMarkOpen(type: EntityType): (due: Pick<Markable, "id" | "reminder">) => Promise<unknown> {
+  const { mutateAsync } = useUpdateEntity(type);
+  return useCallback(({ id, reminder }) => mutateAsync({ id, values: reopenValues(type, reminder), said: { kind: "reopened", thing: doneNoun(type) } }), [mutateAsync, type]);
 }

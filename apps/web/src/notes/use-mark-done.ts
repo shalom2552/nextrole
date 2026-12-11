@@ -1,10 +1,9 @@
-import { copy, doneNoun, type EntityRecord, entityTitle, isDoneReminder, noteType, readReminder, type ReminderState } from "@nextrole/shared";
+import { copy, type EntityRecord, entityTitle, isDoneReminder, noteType, readReminder } from "@nextrole/shared";
 import { PinIcon, PinOffIcon } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { useRowWrite } from "../components/RowActions";
-import { useUpdateEntity } from "../entities/api";
 import type { Action } from "../components/Actions";
-import { type Markable, useMarkDone } from "../entities/use-mark-done";
+import { type Markable, useMarkDone, useMarkOpen } from "../entities/use-mark-done";
 import { pinError, pinnableNote, usePin } from "./use-pin";
 
 const words = copy.records.notes;
@@ -22,12 +21,12 @@ export function useNoteDueDone() {
 }
 
 export function useMarkNotDone(): (note: Pick<Markable, "id">) => Promise<void> {
-  const { mutateAsync } = useUpdateEntity(noteType);
+  const markOpen = useMarkOpen(noteType);
   return useCallback(
     async ({ id }) => {
-      await mutateAsync({ id, values: { state: "open" satisfies ReminderState }, said: { kind: "reopened", thing: doneNoun(noteType) } });
+      await markOpen({ id, reminder: null });
     },
-    [mutateAsync],
+    [markOpen],
   );
 }
 

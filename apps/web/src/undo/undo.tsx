@@ -131,6 +131,8 @@ export async function refetchEverything(queryClient: QueryClient) {
 
 const moving = new WeakMap<QueryClient, number>();
 
+const spoken = new Map<string, string>();
+
 const resetFailedSince = (queryClient: QueryClient, since: number) => queryClient.resetQueries({ predicate: ({ state }) => state.status === "error" && state.errorUpdatedAt >= since });
 
 async function refetchAfterWrite(queryClient: QueryClient, refetch: Refetch, overMove: boolean) {
@@ -150,7 +152,8 @@ function useUndo() {
         showToast(moved.nothing, { plain: true });
         return;
       }
-      showToast("undone" in moved ? moveLabel.undone : moveLabel.redone, { plain: true, note: said ?? ("undone" in moved ? moved.undone.label : moved.redone.label) });
+      const change = "undone" in moved ? moved.undone : moved.redone;
+      showToast("undone" in moved ? moveLabel.undone : moveLabel.redone, { plain: true, note: said ?? spoken.get(change.id) });
       await refetchEverything(queryClient);
       refocusIfLost(refocus);
     },
@@ -266,6 +269,7 @@ export function useUndoableMutation<Data, Variables>({ mutationKey, mutationFn, 
       const words = changeToast(told);
       const pressed = document.activeElement;
       if (change) forgetToastUndo();
+      if (change && words !== null) spoken.set(change.id, words);
       if (change && words !== null) {
         showUndoToast(words, () => undo.mutate({ kind: "change", id: change.id, refocus: pressed, said: words }), {
           note: offer?.note ?? ("note" in told ? told.note : undefined),
