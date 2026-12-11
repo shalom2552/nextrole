@@ -34,6 +34,7 @@ export const server = {
     relationGoneError: `A linked ${record.sentence.one} doesn’t exist. ${reload}`,
     requiredError: common.requiredError,
     endAfterStartError: (end: string, start: string) => `${end} must be after ${start}.`,
+    seriesDayTaken: (type: Noun) => `This day of the series already has its own ${type.sentence.one}.`,
   },
 
   fields: {

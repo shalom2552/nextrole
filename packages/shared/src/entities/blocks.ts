@@ -15,7 +15,10 @@ export interface BlockTimes {
   end: string;
 }
 
-export const blockValues = ({ start, end }: BlockTimes): { start: Reminder; end: string } => ({ start: reminderOf({ at: start, timed: true }, "never"), end });
+export const blockValues = ({ start, end }: BlockTimes, rule: Reminder | null = null): { start: Reminder; end: string } => ({
+  start: rule ? reminderOf({ at: start, timed: true }, rule.repeat, rule.days, rule.anchor, rule.until ?? null) : reminderOf({ at: start, timed: true }, "never"),
+  end,
+});
 
 export const isBlockItem = (item: Pick<DatedItem, "type" | "id">, id?: string) => item.type === blockType.slug && (id === undefined || item.id === id);
 
@@ -44,9 +47,13 @@ export const blockType = defineEntityType({
     { key: "start", label: words.start, kind: "reminder", role: "start", required: true, calendarNoun: terms.block },
     { key: "end", label: words.end, kind: "date", time: true, role: "end", required: true },
     { key: "color", label: words.color, kind: "singleOption", list: "palette", placeholder: optionLists.colors.none },
+    { key: "series", label: words.series, kind: "relation", target: "blocks", several: false, cascade: true, internal: true },
+    { key: "seriesDay", label: words.seriesDay, kind: "date", internal: true },
+    { key: "skipped", label: words.skipped, kind: "checkbox", internal: true },
   ],
   searchable: ["name"],
-  recordPage: { facts: ["start", "end", "color"] },
+  recordPage: { facts: ["start", "end", "color"], hidden: ["series", "seriesDay", "skipped"] },
   capabilities: { taggable: false, linkable: false, inNav: false, savedViews: false },
+  series: { link: "series", day: "seriesDay", skipped: "skipped" },
   editLabel,
 });

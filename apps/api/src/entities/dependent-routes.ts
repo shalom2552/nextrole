@@ -9,6 +9,7 @@ export function dependentRoutes(db: Db, registrations: readonly EntityRegistrati
   return async (app: FastifyInstance) => {
     for (const registration of registrations) {
       for (const { registration: dependent, column } of dependentsOf(registrations, registration.type.slug)) {
+        if (dependent === registration) continue;
         const store = registrationOf(stores, dependent.type.slug);
         recordRoute(app, db, registration, dependent.type.slug, (id) => store.listWhere(db, eq(column, id)));
       }

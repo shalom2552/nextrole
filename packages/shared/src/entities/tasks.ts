@@ -1,6 +1,7 @@
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType, type FieldDefinition, type FieldOfKind } from "../entity-types.js";
+import { isRepeatingReminder } from "../fields/reminder.js";
 import type { ReminderState } from "../fixed-lists.js";
 
 const words = records.tasks;
@@ -30,7 +31,7 @@ export const taskType = defineEntityType({
   titleField: "title",
   fields: [
     { key: "title", label: words.title, kind: "text" },
-    { key: "day", label: words.day, kind: "reminder", role: "due", calendarNoun: terms.task, allDay: true, rings: "timed", once: true },
+    { key: "day", label: words.day, kind: "reminder", role: "due", calendarNoun: terms.task, allDay: true, rings: "timed" },
     { key: "state", label: words.state, kind: "fixedOption", fixedList: "reminder-states", required: true },
     { key: "application", label: terms.application.title.one, kind: "relation", target: "applications", several: false },
     { key: "contact", label: terms.contact.title.one, kind: "relation", target: "contacts", several: false },
@@ -40,7 +41,7 @@ export const taskType = defineEntityType({
   recordPage: { facts: [], notes: "notes", fieldCards: ["day"] },
   capabilities: { taggable: false, linkable: true, inNav: true, savedViews: true },
   list: { sort: { field: "day", direction: "asc" }, kanban: "state", cardFields: ["day"], columnsOff: ["state"] },
-  done: { reads: ["state"], is: (values) => values.state === done, keepsDay: true },
+  done: { reads: ["state", "day"], is: (values) => values.state === done && !isRepeatingReminder(values.day), keepsDay: true },
   editLabel,
   bulkLabel,
 });

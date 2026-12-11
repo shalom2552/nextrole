@@ -15,7 +15,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 
 ## D96 A Task is its own record type with an optional day and, on it, an optional time; a repeating Task moves to its next date on Done
 - Why: recurring Tasks reuse the Reminder repeat. (user)
-- Done moves a repeating Task to its next date, as it does a Reminder (decisions D88). Repeat is #34; until then the Due field is `once`.
+- Done moves a repeating Task to its next date, as it does a Reminder (decisions D88). Repeat is #34.
 - A past open Task stays on its day, shown first as Overdue; nothing rolls forward.
 - Tasks open on All; To Do (Status is Open) is a starter view, installed once, that the user may change or delete. (user)
 - On the Calendar an open past Task counts once, on today, while the range holds today; otherwise on its own day, red. Ticked, it goes back to its day as done.

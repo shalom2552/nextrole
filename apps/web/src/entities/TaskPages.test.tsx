@@ -43,7 +43,7 @@ test("Tasks opens on All in To Do order, open Tasks earliest day first and done 
   expect(screen.getByRole("link", { name: "Send the portfolio" }).className).not.toContain("line-through");
 });
 
-test("a New Task's Due card takes a day and time but offers no Repeat, and Save sends them with the title in one write", async () => {
+test("a New Task's Due card takes a day, a time and a Repeat, and Save sends them with the title in one write", async () => {
   await openAddress("/tasks/new");
   await screen.findByRole("heading", { level: 1, name: copy.records.page.new(copy.terms.task) });
 
@@ -53,12 +53,15 @@ test("a New Task's Due card takes a day and time but offers no Repeat, and Save 
   act(() => date.focus());
   fireEvent.change(date, { target: { value: "2026-12-03" } });
   fireEvent.keyDown(date, { key: "Enter" });
-  expect(screen.queryByRole("radiogroup", { name: copy.records.notes.repeat })).toBeNull();
+  const repeat = screen.getByRole("radiogroup", { name: copy.records.notes.repeat });
+  const daily = within(repeat).getByRole("radio", { name: copy.optionLists.fixed.repeats.daily });
+  fireEvent.click(daily);
+  await waitFor(() => expect(daily.getAttribute("aria-checked")).toBe("true"));
   fireEvent.click(screen.getByRole("button", { name: copy.common.save }));
 
   const posts = () => api.writes.filter((write) => write.method === "POST" && write.url === "/api/entities/tasks");
   await waitFor(() => expect(posts()).toHaveLength(1));
-  expect(posts()[0]?.body).toMatchObject({ title: "Call Acme", day: { timed: false, repeat: "never" } });
+  expect(posts()[0]?.body).toMatchObject({ title: "Call Acme", day: { timed: false, repeat: "daily" } });
 });
 
 const undoCalls = () => api.fetch.mock.calls.map(([url]) => String(url)).filter((url) => /^\/api\/changes\/.+\/undo$/.test(url));

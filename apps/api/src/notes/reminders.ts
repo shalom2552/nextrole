@@ -76,11 +76,12 @@ function ringing({ table, type, title }: EntityRegistration, field: FieldDefinit
       repeat: column(keys.repeat),
       days: column(keys.days),
       anchor: column(keys.anchor),
+      until: column(keys.until),
     },
   };
 }
 
-type RingingRow = { type: EntitySlug; id: string; title: string; at: Date; timed: boolean; repeat: unknown; days: unknown; anchor: unknown };
+type RingingRow = { type: EntitySlug; id: string; title: string; at: Date; timed: boolean; repeat: unknown; days: unknown; anchor: unknown; until: unknown };
 
 const toOpen = ({ type, id, title, at, ...rest }: RingingRow): OpenReminder => ({ type, id, title, ...(readReminder({ at: at.toISOString(), ...rest }) as Reminder) });
 

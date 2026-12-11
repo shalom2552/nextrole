@@ -3,7 +3,7 @@ import { optionLists } from "../copy/option-lists.js";
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType } from "../entity-types.js";
-import { readReminder } from "../fields/reminder.js";
+import { isRepeatingReminder, readReminder } from "../fields/reminder.js";
 import type { ReminderState } from "../fixed-lists.js";
 import { updatedKey } from "../lists/keys.js";
 
@@ -16,7 +16,7 @@ export const isDated = (values: Values): boolean => readReminder(values.reminder
 const open: ReminderState = "open";
 const done: ReminderState = "done";
 
-export const isRepeating = (values: Values): boolean => (readReminder(values.reminder)?.repeat ?? "never") !== "never";
+export const isRepeating = (values: Values): boolean => isRepeatingReminder(values.reminder);
 
 export const isDoneReminder = (values: Values): boolean => isDated(values) && !isRepeating(values) && values.state === done;
 

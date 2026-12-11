@@ -41,7 +41,7 @@ const get = async (id: string) => (await request("GET", `/api/entities/tasks/${i
 
 const day = (at: string, timed = false) => ({ at, timed, repeat: "never", days: [], anchor: null });
 
-test("a Task starts open with no day, takes a day with or without a time, and refuses a repeat", async () => {
+test("a Task starts open with no day, takes a day with or without a time, and repeats until an end day", async () => {
   const task = await create("tasks", { title: "Send the portfolio" });
   expect(task.values).toMatchObject({ title: "Send the portfolio", day: null, state: "open", notes: null });
 
@@ -51,9 +51,13 @@ test("a Task starts open with no day, takes a day with or without a time, and re
   expect(timed.statusCode, timed.body).toBe(200);
   expect((await get(task.id)).values.day).toEqual(day("2026-12-10T15:00:00.000Z", true));
 
-  const repeating = await request("PATCH", `/api/entities/tasks/${task.id}`, { day: { ...day("2026-12-10T00:00:00.000Z"), repeat: "weekly", days: [4] } });
-  expect(repeating.statusCode).toBe(400);
-  expect(repeating.json().errors).toEqual({ day: copy.fields.reminder.noRepeat(copy.records.tasks.day) });
+  const weekly = { ...day("2026-12-10T00:00:00.000Z"), repeat: "weekly", days: [4], until: "2027-01-28" };
+  const repeating = await request("PATCH", `/api/entities/tasks/${task.id}`, { day: weekly });
+  expect(repeating.statusCode, repeating.body).toBe(200);
+  expect((await get(task.id)).values.day).toEqual(weekly);
+  const endless = await request("PATCH", `/api/entities/tasks/${task.id}`, { day: { ...weekly, until: null } });
+  expect(endless.statusCode, endless.body).toBe(200);
+  expect((await get(task.id)).values.day).toEqual({ ...weekly, until: undefined });
 });
 
 test("a tick and an untick are one change each, named for the Task, and undo takes each back", async () => {

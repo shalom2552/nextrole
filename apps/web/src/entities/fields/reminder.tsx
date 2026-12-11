@@ -78,26 +78,22 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
             onChange={(when) => onChange(fromWhen(when))}
             onCommit={async (when) => (onCommit ? onCommit(fromWhen(when)) : true)}
           />
-          {!field.once && (
-            <>
-              <span aria-hidden className="col-span-full mt-label text-field-label text-faint">
-                {words.repeat}
-              </span>
-              <div className="col-span-full flex min-w-0 flex-col gap-buttons">
-                <SegmentedControl label={words.repeat} className={segmentedFill} options={repeats.values} value={reminder.repeat} onChange={(repeat: Repeat) => save(repeatedAs(reminder, repeat))} />
-                {weekly && (
-                  <SegmentedToggles
-                    label={words.days}
-                    options={dayOptions}
-                    value={shownDays(reminder)}
-                    onChange={(days) => {
-                      if (days.length > 0) save(repeatedAs(reminder, "weekly", days.map(Number)));
-                    }}
-                  />
-                )}
-              </div>
-            </>
-          )}
+          <span aria-hidden className="col-span-full mt-label text-field-label text-faint">
+            {words.repeat}
+          </span>
+          <div className="col-span-full flex min-w-0 flex-col gap-buttons">
+            <SegmentedControl label={words.repeat} className={segmentedFill} options={repeats.values} value={reminder.repeat} onChange={(repeat: Repeat) => save(repeatedAs(reminder, repeat))} />
+            {weekly && (
+              <SegmentedToggles
+                label={words.days}
+                options={dayOptions}
+                value={shownDays(reminder)}
+                onChange={(days) => {
+                  if (days.length > 0) save(repeatedAs(reminder, "weekly", days.map(Number)));
+                }}
+              />
+            )}
+          </div>
         </div>
       )}
     </TitledCard>

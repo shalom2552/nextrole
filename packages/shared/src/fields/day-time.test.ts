@@ -34,7 +34,7 @@ describe.each(["America/Los_Angeles", "Pacific/Auckland"])("a day-only date read
   });
 
   test("a daily repeat moves it to the next day, saved the same way in every zone", () => {
-    expect(nextReminder(reminderOf(saved, "daily"), "2026-12-08", zone).at).toBe("2026-12-09T00:00:00.000Z");
+    expect(nextReminder(reminderOf(saved, "daily"), "2026-12-08", zone)?.at).toBe("2026-12-09T00:00:00.000Z");
   });
 
   test("is due from that day's midnight where it is read, and not a minute before", () => {

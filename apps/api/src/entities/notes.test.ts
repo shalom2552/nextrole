@@ -70,6 +70,8 @@ test("a Reminder is a day with an optional time and repeat, kept as one value", 
   expect((await get(timed.id)).values.reminder).toEqual({ ...once("2026-12-01T14:30:00.000Z", true), repeat: "weekly", days: [1, 5] });
   const monthly = await create("notes", { title: "Rent", reminder: { at: "2027-02-28T00:00:00.000Z", repeat: "monthly", anchor: 31 } });
   expect((await get(monthly.id)).values.reminder).toEqual({ ...once("2027-02-28T00:00:00.000Z"), repeat: "monthly", anchor: 31 });
+  const ending = await create("notes", { title: "Stretch", reminder: { at: "2026-12-01T00:00:00.000Z", repeat: "daily", until: "2026-12-20" } });
+  expect((await get(ending.id)).values.reminder).toEqual({ ...once("2026-12-01T00:00:00.000Z"), repeat: "daily", until: "2026-12-20" });
   const cleared = await request("PATCH", `/api/entities/notes/${timed.id}`, { reminder: null });
   expect(cleared.json().data.values.reminder).toBeNull();
   expect(cleared.json().change.label).toBe(copy.changes.removed(copy.records.notes.reminder, "Call back"));
@@ -83,12 +85,14 @@ test("a bad repeat, day or day of the month is refused", async () => {
     { at: "2026-11-29T00:00:00.000Z", repeat: "weekly", days: [1, 1] },
     { at: "2026-11-29T00:00:00.000Z", repeat: "monthly", anchor: 32 },
     { at: null, repeat: "daily" },
+    { at: "2026-11-29T00:00:00.000Z", until: "2026-12-31" },
+    { at: "2026-11-29T00:00:00.000Z", repeat: "daily", until: "2026-11-28" },
   ]) {
     expect((await request("PATCH", `/api/entities/notes/${note.id}`, { reminder })).statusCode, JSON.stringify(reminder)).toBe(400);
   }
 });
 
-test("the table holds a Reminder whole: no time, repeat, days or day of the month without a date, and days only on Weekly", async () => {
+test("the table holds a Reminder whole: no time, repeat, days, day of the month or end day without a date, days only on Weekly, an end day only on a repeat", async () => {
   const insert = (columns: string, values: string) =>
     withoutJournal(testApp.database.db, (tx) => tx.execute(sql.raw(`INSERT INTO notes (title, state, ${columns}) VALUES ('Bad', 'open', ${values})`)));
   await expect(insert("reminder_timed", "true")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_date" } });
@@ -96,6 +100,10 @@ test("the table holds a Reminder whole: no time, repeat, days or day of the mont
   await expect(insert("reminder_at, reminder_timed, reminder_repeat", "now(), false, 'yearly'")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_repeat_known" } });
   await expect(insert("reminder_at, reminder_timed, reminder_repeat, reminder_days", "now(), false, 'daily', '{1}'")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_days_known" } });
   await expect(insert("reminder_at, reminder_timed, reminder_repeat, reminder_anchor", "now(), false, 'weekly', 31")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_anchor_known" } });
+  await expect(insert("reminder_at, reminder_timed, reminder_repeat, reminder_until", "now(), false, 'never', '2026-12-31'")).rejects.toMatchObject({
+    cause: { constraint: "notes_reminder_until_known" },
+  });
+  await expect(insert("reminder_until", "'2026-12-31'")).rejects.toMatchObject({ cause: { constraint: "notes_reminder_until_known" } });
 });
 
 test("create, edit, Done and delete are each one change, and undo takes each back", async () => {

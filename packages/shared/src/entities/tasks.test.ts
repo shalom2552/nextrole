@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { copy } from "../copy/index.js";
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { resolveEntityType } from "../fields/custom-fields.js";
@@ -23,12 +22,10 @@ describe("a Task's day", () => {
     expect(parseFieldValue(day, null)).toEqual({ ok: true, value: null });
   });
 
-  test("refuses a repeat, which a Note's Reminder takes", () => {
+  test("repeats, with an end day, as a Note's Reminder does", () => {
     if (!day) throw new Error("No day field.");
-    expect(parseFieldValue(day, { ...once, repeat: "weekly", days: [1] })).toEqual({ ok: false, message: copy.fields.reminder.noRepeat(day.label) });
-    const reminder = noteType.fields.find((field) => field.key === "reminder");
-    if (!reminder) throw new Error("No reminder field.");
-    expect(parseFieldValue(reminder, { ...once, repeat: "weekly", days: [1] }).ok).toBe(true);
+    const weekly = { ...once, repeat: "weekly", days: [1], until: "2027-01-31" };
+    expect(parseFieldValue(day, weekly)).toEqual({ ok: true, value: weekly });
   });
 });
 
@@ -53,10 +50,11 @@ describe("what a Task edit is called", () => {
 });
 
 describe("which records are done", () => {
-  test("a Task is done when ticked, with a day or without", () => {
+  test("a Task is done when ticked, with a day or without, unless its day repeats, since Done moves it to the next date", () => {
     expect(taskType.done?.is({ state: "done", day: null })).toBe(true);
     expect(taskType.done?.is({ state: "done", day: once })).toBe(true);
     expect(taskType.done?.is({ state: "open", day: once })).toBe(false);
+    expect(taskType.done?.is({ state: "done", day: { ...once, repeat: "daily" } })).toBe(false);
   });
 
   test("a Note is done only as a dated Reminder that does not repeat", () => {
@@ -78,7 +76,7 @@ describe("which records are done", () => {
   });
 
   test("each rule names the fields it reads", () => {
-    expect(taskType.done?.reads).toEqual(["state"]);
+    expect(taskType.done?.reads).toEqual(["state", "day"]);
     expect(noteType.done?.reads).toEqual(["reminder", "state"]);
   });
 });

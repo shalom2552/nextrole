@@ -274,7 +274,7 @@ test("reading and marking take the same statements for one record of each kind a
   expect(await count()).toEqual(one);
 });
 
-const note = (title: string, reminder: { at: string; timed: boolean; repeat?: string } | null = null, values: object = {}) => create("notes", { title, reminder, ...values });
+const note = (title: string, reminder: { at: string; timed: boolean; repeat?: string; until?: string } | null = null, values: object = {}) => create("notes", { title, reminder, ...values });
 
 test("a Note's reminder shows once its date arrives, opening the Note, and the answer says when to look again", async () => {
   const cv = await note("Update CV", { at: iso(23, 15), timed: true });
@@ -310,6 +310,14 @@ test("a dismissed Reminder stays gone until its date changes, as a repeat moves 
 
   expect((await request("PATCH", `/api/entities/notes/${standUp.id}`, { reminder: { at: iso(23, 9), timed: true, repeat: "daily" } })).statusCode).toBe(200);
   expect(await only()).toMatchObject({ cause: iso(23, 9), read: false });
+});
+
+test("a repeating Reminder rings on its date until the end day of its repeat, and not once that day has passed in the browser's zone", async () => {
+  await note("Stretch", { at: iso(20, 9), timed: true, repeat: "daily", until: "2026-11-22" });
+  clock = new Date("2026-11-22T22:30:00.000Z");
+  expect(await only()).toMatchObject({ cause: iso(20, 9), facts: { title: "Stretch", repeat: "daily" } });
+  clock = new Date("2026-11-22T23:30:00.000Z");
+  expect(await list()).toMatchObject({ notifications: [], total: 0 });
 });
 
 test("the loader's open Reminders are exactly the dated ones isDoneReminder calls not done, a stored Done on a repeating one included", async () => {

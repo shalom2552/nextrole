@@ -227,6 +227,7 @@ export const app = {
     },
     calendar: {
       title: calendarTitle,
+      calendarView: { label: "Default View", description: "Phones always open on Day.", day: "Day", week: "Week" },
       weekStart: { label: "Week Starts On", sunday: "Sunday", monday: "Monday" },
       calendarFrom: { label: dayStarts, description: `The ${calendarTitle} opens at this time and dims the hours before it.` },
       calendarTo: { label: dayEnds, description: `The ${calendarTitle} dims the hours after this time.` },

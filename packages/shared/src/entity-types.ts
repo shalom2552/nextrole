@@ -49,7 +49,7 @@ interface NoKindSettings {
   dayOnly?: never;
   allDay?: never;
   rings?: never;
-  once?: never;
+  cascade?: never;
 }
 
 type SettingsFor<Allowed> = Omit<NoKindSettings, keyof Allowed> & Allowed;
@@ -59,10 +59,10 @@ export type FieldDefinition<Key extends string = string, List extends OptionList
   | (FieldBase<Key> & SettingsFor<{ kind: "number"; min?: number; max?: number; whole?: true }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "singleOption"; list: List }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "multiOption"; list: List }>)
-  | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "relation"; target: string; several: boolean; cascade?: true }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "fixedOption"; fixedList: FixedListSlug }>)
   | (FieldBase<Key> & SettingsFor<{ kind: "followUp"; role?: DateRole }>)
-  | (FieldBase<Key> & SettingsFor<{ kind: "reminder"; role?: DateRole; allDay?: true; rings?: "timed" | "always"; once?: true; done?: DoneRule }>)
+  | (FieldBase<Key> & SettingsFor<{ kind: "reminder"; role?: DateRole; allDay?: true; rings?: "timed" | "always"; done?: DoneRule }>)
   | (FieldBase<Key> & SettingsFor<{ kind: Exclude<FieldKind, "date" | "number" | OptionFieldKind | "relation" | "fixedOption" | "followUp" | "reminder"> }>);
 
 type BuiltInField<Key extends string> = FieldDefinition<Key, OptionListSlug>;
@@ -107,6 +107,12 @@ export interface DoneRule<Key extends string = string> {
   keepsDay?: true;
 }
 
+export interface SeriesFields<Key extends string = string> {
+  link: Key;
+  day: Key;
+  skipped: Key;
+}
+
 export const doneOf = (rule: DoneRule | undefined) => rule && ((record: { values: Readonly<Record<string, unknown>> }) => rule.is(record.values));
 
 export interface EntityType<Slug extends string = string, Key extends string = string> {
@@ -123,6 +129,7 @@ export interface EntityType<Slug extends string = string, Key extends string = s
   atLeastOne?: AtLeastOne<NoInfer<Key>>;
   derived?: Readonly<Partial<Record<NoInfer<Key>, Derive>>>;
   done?: DoneRule<NoInfer<Key>>;
+  series?: SeriesFields<NoInfer<Key>>;
   implies?: (written: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>;
   editLabel?: (written: Readonly<Record<string, unknown>>, name: string, before: Readonly<Record<string, unknown>>) => string | undefined;
   bulkLabel?: (written: Readonly<Record<string, unknown>>, n: number) => string | undefined;

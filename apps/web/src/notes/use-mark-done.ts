@@ -1,4 +1,4 @@
-import { copy, type EntityRecord, entityTitle, isDoneReminder, nextReminder, noteType, type Reminder, readReminder, type ReminderState } from "@nextrole/shared";
+import { copy, type EntityRecord, entityTitle, isDoneReminder, nextReminder, noteType, type Reminder, readReminder, reminderOf, type ReminderState } from "@nextrole/shared";
 import { PinIcon, PinOffIcon } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { useRowWrite } from "../components/RowActions";
@@ -30,11 +30,11 @@ export function useMarkDone(): (note: MarkableNote) => Promise<void> {
   return useCallback(
     async ({ id, title, reminder }: MarkableNote) => {
       const label = words.markDone.done(title);
-      if (reminder.repeat === "never") {
-        await mutateAsync({ id, values: { state: "done" satisfies ReminderState }, said: { label } });
+      const next = reminder.repeat === "never" ? null : nextReminder(reminder, today, browserTimeZone());
+      if (next === null) {
+        await mutateAsync({ id, values: { ...(reminder.repeat !== "never" && { reminder: reminderOf(reminder, "never") }), state: "done" satisfies ReminderState }, said: { label } });
         return;
       }
-      const next = nextReminder(reminder, today, browserTimeZone());
       await mutateAsync({ id, values: { reminder: next, state: "open" satisfies ReminderState }, said: { label, note: words.markDone.next(dayTimeText(next, today) ?? "") } });
     },
     [mutateAsync, today],

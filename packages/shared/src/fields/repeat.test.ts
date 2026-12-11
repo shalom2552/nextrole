@@ -13,7 +13,9 @@ const rule = (repeat: Rule["repeat"], anchor: number | null = null, days: readon
 const moved = (reminder: When, anchor: number | null = null) => ({ reminder, anchor });
 
 function next(when: When, { repeat, anchor, days }: Rule, today: string, timeZone: string) {
-  const { at, timed, anchor: kept, repeat: still, days: chosen } = nextReminder(reminderOf(when, repeat, days, anchor), today, timeZone);
+  const found = nextReminder(reminderOf(when, repeat, days, anchor), today, timeZone);
+  if (!found) throw new Error("no next date");
+  const { at, timed, anchor: kept, repeat: still, days: chosen } = found;
   expect({ still, chosen }).toEqual({ still: repeat, chosen: repeat === "weekly" ? days : [] });
   return moved({ at, timed }, kept);
 }
@@ -215,5 +217,47 @@ describe("the dates of a Reminder in a range of days", () => {
     expect(dates("1980-03-15 09:00", rule("daily"), "2026-12-07", "2026-12-13", zone)).toHaveLength(7);
     expect(dates("1980-03-15 09:00", rule("weekly", null, [monday, friday]), "2026-12-07", "2026-12-13", zone)).toEqual(["2026-12-07 09:00", "2026-12-11 09:00"]);
     expect(dates("1980-01-31 09:00", rule("monthly"), "2026-12-07", "2027-03-06", zone)).toEqual(["2026-12-31 09:00", "2027-01-31 09:00", "2027-02-28 09:00"]);
+  });
+});
+
+describe("a repeat with an end day", () => {
+  const zones = ["UTC", "America/New_York"];
+  const monday = 1;
+  const friday = 5;
+
+  function ending(start: string, { repeat, anchor, days }: Rule, until: string, from: string, to: string, timeZone: string) {
+    const [day, clock] = start.split(" ") as [string, string];
+    const reminder = reminderOf({ at: zonedInstant(day, clock, timeZone), timed: true }, repeat, days, anchor, until);
+    return datesBetween(reminder, from, to, timeZone).map((at) => localDateTime(at, timeZone));
+  }
+
+  test.each(zones)("daily stops after its end day, which counts (%s)", (zone) => {
+    expect(ending("2026-12-07 23:30", rule("daily"), "2026-12-09", "2026-12-07", "2026-12-13", zone)).toEqual(["2026-12-07 23:30", "2026-12-08 23:30", "2026-12-09 23:30"]);
+  });
+
+  test.each(zones)("weekly on chosen days stops at its end day (%s)", (zone) => {
+    expect(ending("2026-12-07 09:00", rule("weekly", null, [monday, friday]), "2026-12-14", "2026-12-07", "2026-12-31", zone)).toEqual(["2026-12-07 09:00", "2026-12-11 09:00", "2026-12-14 09:00"]);
+  });
+
+  test.each(zones)("monthly stops at its end day (%s)", (zone) => {
+    expect(ending("2027-01-31 09:00", rule("monthly"), "2027-03-30", "2027-01-01", "2027-12-31", zone)).toEqual(["2027-01-31 09:00", "2027-02-28 09:00"]);
+  });
+
+  test.each(zones)("a range wholly after the end day answers nothing, however long ago the series began (%s)", (zone) => {
+    expect(ending("1980-03-15 09:00", rule("daily"), "2026-12-06", "2026-12-07", "2026-12-13", zone)).toEqual([]);
+    expect(ending("1980-03-15 09:00", rule("daily"), "2026-12-09", "2026-12-07", "2026-12-13", zone)).toEqual(["2026-12-07 09:00", "2026-12-08 09:00", "2026-12-09 09:00"]);
+  });
+
+  test("the stored date counts even when the end day is before it", () => {
+    expect(ending("2026-12-08 09:00", rule("daily"), "2026-12-07", "2026-12-07", "2026-12-13", utc)).toEqual(["2026-12-08 09:00"]);
+  });
+
+  test("the next date past the end day is none, and the last one before it still comes", () => {
+    const daily = reminderOf(timed("2026-12-08T09:00:00.000Z"), "daily", [], null, "2026-12-09");
+    expect(nextReminder(daily, "2026-12-08", utc)).toEqual({ ...daily, at: "2026-12-09T09:00:00.000Z" });
+    expect(nextReminder(daily, "2026-12-09", utc)).toBeNull();
+    expect(nextReminder({ ...daily, at: "2026-12-09T09:00:00.000Z" }, "2026-12-08", utc)).toBeNull();
+    const weekly = reminderOf(dayOnly("2026-12-07T00:00:00.000Z"), "weekly", [monday], null, "2026-12-13");
+    expect(nextReminder(weekly, "2026-12-07", utc)).toBeNull();
   });
 });

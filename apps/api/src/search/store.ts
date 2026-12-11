@@ -1,5 +1,6 @@
 import { type CustomFieldDefinition, type EntityRecord, type FieldDefinition, nameRanks, type RecordHit, resolveEntityType, searchTypeOf, wordStartPattern } from "@nextrole/shared";
-import { and, ilike, or, type SQL, sql } from "drizzle-orm";
+import { and, ilike, isNull, or, type SQL, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { readDefinitions } from "../custom-fields/store.js";
 import { kindPart } from "../entities/kinds.js";
 import type { EntityRegistration } from "../entities/registration.js";
@@ -47,7 +48,8 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
         if (!match) throw new Error(`${type.slug}.${key} is a ${field.kind} field, which cannot be searched`);
         return (pattern: string) => match(field, { tables: registration, lists }, pattern);
       });
-    return { slug: type.slug, type, table: registration.table, title, others };
+    const whole = type.series ? isNull(registration.table[type.series.link] as PgColumn) : undefined;
+    return { slug: type.slug, type, table: registration.table, title, others, whole };
   });
 
   function customMatches(part: (typeof parts)[number], definitions: readonly CustomFieldDefinition[]) {
@@ -71,13 +73,14 @@ export function createSearchStore(entities: readonly EntityPart[], { lists }: Li
     return parts
       .filter((part) => slugs.includes(part.slug))
       .map((part) => {
-        const { slug, table, title } = part;
+        const { slug, table, title, whole } = part;
         const others = [...part.others, ...customMatches(part, definitions)];
         const position = bySlug.get(slug)?.position ?? 0;
         const score = term
           ? sql`case when lower(${title}) = lower(${term}) then ${nameRanks.exact}::int when ${ilike(title, prefix)} then ${nameRanks.prefix}::int when ${title} ~* ${wordStartPattern(term)} then ${nameRanks.wordStart}::int when ${ilike(title, contains)} then ${nameRanks.contains}::int else ${nameRanks.otherField}::int end`
           : sql`${nameRanks.exact}::int`;
-        const where = term ? sql` where ${or(ilike(title, contains), ...others.map((match) => match(contains)))}` : sql``;
+        const found = and(whole, term ? or(ilike(title, contains), ...others.map((match) => match(contains))) : undefined);
+        const where = found ? sql` where ${found}` : sql``;
         return sql`(select ${slug}::text as type, ${position}::int as position, ${table.id} as id, ${table.archivedAt} is not null as archived, ${score} as rank, lower(${title}) as sort from ${table}${where})`;
       });
   }

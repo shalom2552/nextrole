@@ -1,4 +1,4 @@
-import { type EntityType, type FieldDefinition, type FieldOfKind, isRequiredField, isStoredField, type OptionListParts, titleFieldOf } from "@nextrole/shared";
+import { type EntityType, type FieldDefinition, type FieldOfKind, isRequiredField, isStoredField, type OptionListParts, type SeriesFields, titleFieldOf } from "@nextrole/shared";
 import { isNull, type SQL, sql } from "drizzle-orm";
 import { getTableConfig, jsonb, type PgColumn, type PgColumnBuilderBase, type PgTable, pgTable, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { baseColumns, foreignKeyIndexes, snakeCase } from "../db/columns.js";
@@ -33,18 +33,28 @@ export function fieldColumns(fields: readonly FieldDefinition[], { lists, record
   return Object.assign({}, ...fields.map((field) => kindPart(field).columns(field, { required: required(field), lists, records })));
 }
 
-export function fieldConstraints(name: string, fields: readonly FieldDefinition[], table: Record<string, PgColumn>) {
-  const foreignKeys = fields.filter((field) => foreignKeyKinds.has(field.kind) && hasColumn(field)).map((field) => table[field.key] as PgColumn);
+export function fieldConstraints(name: string, fields: readonly FieldDefinition[], table: Record<string, PgColumn>, indexed: ReadonlySet<string> = new Set()) {
+  const foreignKeys = fields.filter((field) => foreignKeyKinds.has(field.kind) && hasColumn(field) && !indexed.has(field.key)).map((field) => table[field.key] as PgColumn);
   return [...foreignKeyIndexes(name, foreignKeys), ...fields.flatMap((field) => kindPart(field).checks?.(field, name, table) ?? [])];
+}
+
+export const seriesIndexName = (tableName: string, series: SeriesFields) => `${tableName}_${snakeCase(series.link)}_unique`;
+
+function seriesIndexes(name: string, type: EntityType, table: Record<string, PgColumn>) {
+  const { series } = type;
+  if (!series) return [];
+  return [uniqueIndex(seriesIndexName(name, series)).on(table[series.link] as PgColumn, table[series.day] as PgColumn)];
 }
 
 function entityTable(type: EntityType, lists: OptionLists, records: EntityTablesOf): EntityTable {
   const name = entityTableName(type);
   const stored = type.fields.filter(isStoredField);
   const columns = fieldColumns(stored, { lists, records, required: (field) => isRequiredField(type, field) });
-  return pgTable(name, { ...baseColumns(), archivedAt: timestamp("archived_at", { withTimezone: true }), custom: jsonb("custom").notNull().default({}), ...columns }, (table) =>
-    fieldConstraints(name, stored, table as Record<string, PgColumn>),
-  ) as unknown as EntityTable;
+  const indexed = new Set(type.series ? [type.series.link] : []);
+  return pgTable(name, { ...baseColumns(), archivedAt: timestamp("archived_at", { withTimezone: true }), custom: jsonb("custom").notNull().default({}), ...columns }, (table) => [
+    ...seriesIndexes(name, type, table as Record<string, PgColumn>),
+    ...fieldConstraints(name, stored, table as Record<string, PgColumn>, indexed),
+  ]) as unknown as EntityTable;
 }
 
 export function qualified(column: PgColumn): SQL {

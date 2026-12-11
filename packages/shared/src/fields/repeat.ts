@@ -16,10 +16,7 @@ function monthsBetween(day: string, later: string): number {
 
 const anchorOf = (reminder: Reminder, day: string) => reminder.anchor ?? dayParts(day)[2];
 
-function* daysFrom(reminder: Reminder, day: string, from: string): Generator<string> {
-  if (day >= from) yield day;
-  if (reminder.repeat === "never") return;
-  const after = day >= from ? daysAfter(day, 1) : from;
+function* laterDays(reminder: Reminder, day: string, after: string): Generator<string> {
   if (reminder.repeat === "daily") {
     for (let next = after; ; next = daysAfter(next, 1)) yield next;
   }
@@ -32,6 +29,15 @@ function* daysFrom(reminder: Reminder, day: string, from: string): Generator<str
   for (let times = Math.max(1, monthsBetween(day, after)); ; times++) {
     const next = stepped(day, anchor, times);
     if (next >= after) yield next;
+  }
+}
+
+function* daysFrom(reminder: Reminder, day: string, from: string): Generator<string> {
+  if (day >= from) yield day;
+  if (reminder.repeat === "never") return;
+  for (const next of laterDays(reminder, day, day >= from ? daysAfter(day, 1) : from)) {
+    if (reminder.until !== undefined && next > reminder.until) return;
+    yield next;
   }
 }
 
@@ -49,10 +55,12 @@ export function datesBetween(reminder: Reminder, from: string, to: string, timeZ
   return dates;
 }
 
-export function nextReminder(reminder: Reminder, today: string, timeZone: string): Reminder {
+export function nextReminder(reminder: Reminder, today: string, timeZone: string): Reminder | null {
   if (reminder.repeat === "never") return reminder;
   const [day, clock] = storedDay(reminder, timeZone);
-  const next = daysFrom(reminder, day, daysAfter(day > today ? day : today, 1)).next().value as string;
+  const found = daysFrom(reminder, day, daysAfter(day > today ? day : today, 1)).next();
+  if (found.done) return null;
+  const next = found.value;
   const anchor = reminder.repeat === "monthly" ? anchorOf(reminder, day) : null;
   return { ...reminder, at: reminder.timed ? instantOf(reminder, next, clock, timeZone) : dayOnlyAt(next), anchor: anchor !== null && dayParts(next)[2] !== anchor ? anchor : null };
 }
