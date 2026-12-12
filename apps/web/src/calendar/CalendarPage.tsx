@@ -64,7 +64,7 @@ import { showErrorToast, showMessageToast } from "../undo/undo";
 import { blockFields, itemValues, type Placed, placedOn, placedKind, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
 import { type BlockEdits, type BlockValues, editValues, pendingEdits, type SavedBlock, scopesFor } from "./block-draft";
 import { BlockPanel, holdsMore, type PanelBlock, type PanelKey } from "./BlockPanel";
-import { Calendar, type CalendarHead, dayName, itemAfter, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
+import { Calendar, type CalendarHead, dayName, type HeadLook, itemAfter, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
 import { DayPanel } from "./DayPanel";
 import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
 import { clickSpan, headDays, nextHourSpan, pieceKey, spanTimes } from "./layout";
@@ -272,7 +272,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const length = lengthOf(view);
   const start = length === 1 ? day : from;
   const days = useMemo(() => daysOf(start, length), [start, length]);
-  const counted = phone && length > 1;
+  const headLook: HeadLook = !phone ? "names" : length > 1 ? "counts" : "summary";
   const timeZone = browserTimeZone();
   const { weekStart } = settings;
   const ahead = useMemo(() => [-weekDays, weekDays].map((by) => ({ from: daysAfter(from, by), to: daysAfter(to, by), timeZone, weekStart })), [from, to, timeZone, weekStart]);
@@ -408,7 +408,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
       resetScroll: false,
     });
   };
-  const head: CalendarHead = { openDay: length > 1 ? (on) => pickView("day", on) : undefined, openMore: press, adds: tasksShown, counted };
+  const head: CalendarHead = { openDay: length > 1 ? (on) => pickView("day", on) : undefined, openMore: press, adds: tasksShown, look: headLook };
   const sheet = useMemo(() => {
     if (!openDay) return null;
     const { chips, tasks } = headDays(items, [openDay.day], timeZone).get(openDay.day) ?? { chips: [], tasks: [] };

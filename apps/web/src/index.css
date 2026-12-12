@@ -920,6 +920,11 @@
 [data-slot="calendar-day-cell"] :is([data-slot="calendar-chip"], [data-slot="calendar-day-count"])::after {
   inset-inline: calc(-1 * var(--spacing-calendar-cell));
 }
+[data-slot="calendar-day-summary"]::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--spacing-calendar-cell));
+}
 [data-slot="calendar-panel-task"] [data-tick]::after {
   inset: min(0px, (100% - var(--spacing-calendar-panel-row)) / 2);
 }

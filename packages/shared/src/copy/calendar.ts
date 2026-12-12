@@ -2,6 +2,10 @@ import { common } from "./common.js";
 import { quote } from "./format.js";
 import { terms } from "./terms.js";
 
+const taskCount = (count: number) => `${count} ${count === 1 ? terms.task.title.one : terms.task.title.many}`;
+const overdueCount = (count: number) => `${count} overdue`;
+const countJoin = ", ";
+
 export const calendar = {
   ofType: (type: string, label: string) => `${type} ${label}`,
   blockGone: `This ${terms.block.sentence.one} doesn’t exist.`,
@@ -25,7 +29,10 @@ export const calendar = {
   weekOf: (day: string) => `Week of ${day}`,
   itemName: (title: string, kind: string, when: string, repeats = false) => `${title}, ${kind}, ${when}${repeats ? ", repeats" : ""}`,
   done: (when: string) => `${when}, done`,
-  openTasks: (open: number, overdue: number) => `${open} ${open === 1 ? terms.task.title.one : terms.task.title.many}${overdue > 0 ? `, ${overdue} overdue` : ""}`,
+  taskCount,
+  overdueCount,
+  countJoin,
+  openTasks: (open: number, overdue: number) => `${taskCount(open)}${overdue > 0 ? `${countJoin}${overdueCount(overdue)}` : ""}`,
   allDayItems: (count: number) => `${count} all-day ${count === 1 ? "item" : "items"}`,
   allDayDone: (done: number) => (done === 1 ? "1 all-day item, done" : `${done} all-day items, all done`),
   blockCount: (count: number) => (count === 0 ? `No ${terms.block.title.many}` : `${count} ${count === 1 ? terms.block.title.one : terms.block.title.many}`),

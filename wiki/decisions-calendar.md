@@ -74,6 +74,6 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Why: no new request shape, the cache is shared with Week, and a Block over midnight from the day before still draws.
 - Phones always open on Day; Default View in Settings applies from `md` up, since seven columns do not fit a phone. (user)
 - The Calendar keeps the app's page shape, not the design's single bar: its controls sit in the `ToolbarShell` row under the page header. Day | Week is a segmented control there from `md`; on phones it is a View choice in Show. (user, 2026-12-12)
-- The Day head is the Week column head, one piece for both, on phones too. (user)
+- The Day head is the Week column head, one piece for both. On phones it is one row that opens the day sheet, with no Tasks by name: names were too small to read or press. (user, 2026-12-12)
 - Hour labels sit under their line, not centred on it as the design draws, so the first hour starts right under the head divider with its label whole.
 - Rejected: one request per day, because it adds a request shape and loses the cache shared with Week.

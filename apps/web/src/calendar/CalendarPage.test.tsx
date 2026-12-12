@@ -378,21 +378,40 @@ test("a drag of a Block says it moved, with Undo, and Undo takes back that chang
   expect(watched.written).toHaveLength(1);
 });
 
-test("on a phone Day view the head is the Week head: the date, then the day's all-day items and Tasks by name, three of each, then how many more, which opens the day's sheet", async () => {
-  setup({ tasks: [taskRecord(410, "Send the deck", taskDay("2026-12-11"))], contacts: fiveFollowUps() });
+test("on a phone Day view the head is one row: the date, the day's all-day items, and how many Tasks are open and overdue; the whole row opens the day's sheet, with no Tasks by name and nothing to fold", async () => {
+  setup({ tasks: someTasks(), contacts: fiveFollowUps() });
   await onPhone(async () => {
-    await openAddress("/calendar?day=2026-12-11");
-    await screen.findByRole("region", { name: "Friday, December 11" });
+    await openAddress("/calendar?day=2026-12-08");
+    await screen.findByRole("region", { name: "Tuesday, December 8" });
 
-    const friday = allDayGroup("Friday, December 11");
-    expect(await within(friday).findByRole("checkbox", { name: "Send the deck" })).toBeDefined();
-    expect(within(friday).getAllByRole("button", { name: contactFollowUp })).toHaveLength(3);
-    expect(friday.querySelector("[data-slot=calendar-day-head]")?.textContent).toContain("11");
-    expect(within(friday).queryByRole("button", { name: "Friday, December 11" })).toBeNull();
+    const tuesday = allDayGroup("Tuesday, December 8");
+    const row = await within(tuesday).findByRole("button", { name: `Tuesday, December 8, ${copy.calendar.openTasks(1, 1)}, ${copy.calendar.allDayItems(1)}` });
+    expect(row.textContent).toContain("8");
+    expect(row.textContent).toContain(copy.calendar.openTasks(1, 1));
+    expect(within(row).getByText(copy.calendar.overdueCount(1)).className).toContain("text-overdue");
+    expect(row.textContent).toContain("Northpeak");
+    expect(within(tuesday).getAllByRole("button")).toEqual([row]);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: copy.calendar.showAll })).toBeNull();
 
-    fireEvent.click(within(friday).getByRole("button", { name: copy.calendar.more(2) }));
-    const sheet = await screen.findByRole("dialog", { name: "Friday, December 11" });
-    expect(rowTitles(within(sheet).getAllByRole("region")[1] as HTMLElement)).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+    fireEvent.click(row);
+    const sheet = await screen.findByRole("dialog", { name: "Tuesday, December 8" });
+    expect(within(sheet).getByRole("textbox", { name: copy.records.tasks.add })).toBeDefined();
+  });
+});
+
+test("on a phone Day view a day with no Tasks shows only its date, and the row still opens the sheet to add one", async () => {
+  setup({ tasks: someTasks() });
+  await onPhone(async () => {
+    await openAddress("/calendar?day=2026-12-10");
+    await screen.findByRole("region", { name: "Thursday, December 10" });
+
+    const row = await within(allDayGroup("Thursday, December 10")).findByRole("button", { name: "Thursday, December 10" });
+    expect(row.querySelector("[data-weekday=short]")?.textContent).toBe("Thu");
+    expect(row.textContent).toMatch(/10$/);
+    expect(row.querySelector("svg")).toBeNull();
+    fireEvent.click(row);
+    expect(await screen.findByRole("dialog", { name: "Thursday, December 10" })).toBeDefined();
   });
 });
 

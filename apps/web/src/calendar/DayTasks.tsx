@@ -66,7 +66,7 @@ export function HeadTask({ task, today, label, onOpen }: HeadTaskProps) {
           !done && overdueOn(task, today) && "text-overdue",
         )}
       >
-        <span className="truncate max-md:text-clip">{task.title}</span>
+        <span className="truncate">{task.title}</span>
       </button>
     </div>
   );
@@ -149,10 +149,15 @@ interface DayCountProps {
   onOpen: (day: string, opener: HTMLElement) => void;
 }
 
-export function DayCount({ day, tasks, others, today, onOpen }: DayCountProps) {
+export function useDayCounts(tasks: readonly DatedItem[], others: readonly DatedItem[], today: string) {
   const pending = usePendingTicks();
   const taskCount = countOf(tasks, today, pending);
   const otherCount = countOf(others, today, pending);
+  return { tasks: taskCount, others: otherCount, label: countLabel(taskCount, otherCount) };
+}
+
+export function DayCount({ day, tasks, others, today, onOpen }: DayCountProps) {
+  const { tasks: taskCount, others: otherCount, label } = useDayCounts(tasks, others, today);
   const open = taskCount.open + otherCount.open;
   const done = taskCount.done + otherCount.done;
   if (open + done === 0) return null;
@@ -163,7 +168,7 @@ export function DayCount({ day, tasks, others, today, onOpen }: DayCountProps) {
       data-slot="calendar-day-count"
       data-day={day}
       data-tone={tone}
-      aria-label={countLabel(taskCount, otherCount)}
+      aria-label={label}
       onClick={(event) => onOpen(day, event.currentTarget)}
       className={cn(
         "relative flex h-chip w-full shrink-0 items-center justify-center gap-calendar-chips rounded-full text-calendar-chip tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",

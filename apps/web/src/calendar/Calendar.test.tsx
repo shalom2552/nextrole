@@ -31,7 +31,7 @@ const props = (more: Partial<CalendarProps & CalendarEdits> = {}): CalendarProps
   onPlace: () => undefined,
   onLift: lift,
   onDelete: keep,
-  head: { openMore: nothing, adds: false, counted: false },
+  head: { openMore: nothing, adds: false, look: "names" },
   ...more,
 });
 
@@ -116,7 +116,7 @@ test("a day's head names it, then lists its other all-day items and its Tasks by
   const items = [...["A", "B", "C", "D"].map(note), ...["Call", "Email", "Pack", "Read", "Write"].map((title) => task(title))];
   for (const shownDays of [days, days.slice(0, 1)]) {
     const openMore = vi.fn();
-    const shown = render(<Calendar {...props({ days: shownDays, items, head: { openMore, adds: false, counted: false } })} />, { wrapper: WithQueries });
+    const shown = render(<Calendar {...props({ days: shownDays, items, head: { openMore, adds: false, look: "names" } })} />, { wrapper: WithQueries });
     const cell = within(shown.getByRole("group", { name: copy.calendar.allDayOf("Monday, December 7") }));
     expect(cell.getAllByRole("button", { name: /^[A-D]$/ }).map((chip) => chip.textContent)).toEqual(["A", "B", "C"]);
     expect(cell.getAllByRole("checkbox").map((tick) => tick.getAttribute("aria-label"))).toEqual(["Call", "Email", "Pack"]);
@@ -142,7 +142,7 @@ test("a done Task is struck through, an open one from before today reads overdue
 
 test("in Week a day's date opens that day; in Day view the date is no button", () => {
   const openDay = vi.fn();
-  const week = render(<Calendar {...props({ head: { openDay, openMore: nothing, adds: false, counted: false } })} />, { wrapper: WithQueries });
+  const week = render(<Calendar {...props({ head: { openDay, openMore: nothing, adds: false, look: "names" } })} />, { wrapper: WithQueries });
   fireEvent.click(week.getByRole("button", { name: "Wednesday, December 9" }));
   expect(openDay).toHaveBeenCalledWith("2026-12-09");
   week.unmount();
@@ -155,7 +155,7 @@ test("in Week a day's date opens that day; in Day view the date is no button", (
 test("counted, each day shows one count of its all-day items instead of names, opening the day", () => {
   const openMore = vi.fn();
   const items = [note("A"), task("Call"), task("Filed", { done: true })];
-  const shown = render(<Calendar {...props({ items, head: { openMore, adds: true, counted: true } })} />, { wrapper: WithQueries });
+  const shown = render(<Calendar {...props({ items, head: { openMore, adds: true, look: "counts" } })} />, { wrapper: WithQueries });
   const cell = within(shown.getByRole("group", { name: copy.calendar.allDayOf("Monday, December 7") }));
   const count = cell.getByRole("button", { name: `${copy.calendar.openTasks(1, 0)}, ${copy.calendar.allDayItems(1)}` });
   expect(count.textContent).toBe("2");
