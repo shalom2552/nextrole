@@ -164,6 +164,9 @@
   --text-dialog-title: var(--text-step-4);
   --text-dialog-title--line-height: 1.45;
   --text-dialog-title--font-weight: 600;
+  --text-panel-name: var(--text-step-5);
+  --text-panel-name--line-height: 1.45;
+  --text-panel-name--font-weight: 600;
   --text-help: var(--text-step-2);
   --text-help--line-height: 1.5;
   --text-help--font-weight: 400;
@@ -258,7 +261,7 @@
   --spacing-panel-x: 2rem;
   --spacing-panel-y: 1.5rem;
   --spacing-panel: 47.5rem;
-  --spacing-side-panel: 24rem;
+  --spacing-side-panel: 20rem;
   --spacing-dashboard-panel: 21rem;
   --spacing-picture: 2.75rem;
   --spacing-picture-tiles: 0.375rem;
@@ -328,7 +331,6 @@
   --spacing-calendar-handle-below: 0.375rem;
   --spacing-calendar-handle-above: calc(var(--spacing-button-hit) - var(--spacing-calendar-handle-below));
   --spacing-calendar-min: 20rem;
-  --spacing-calendar-panel: 20rem;
   --spacing-calendar-panel-x: 1rem;
   --spacing-calendar-panel-y: 1rem;
   --spacing-calendar-panel-gap: 0.875rem;
@@ -630,6 +632,7 @@
     --text-card-title: var(--text-step-phone-body);
     --text-group-title: var(--text-step-phone-title);
     --text-dialog-title: var(--text-step-phone-title);
+    --text-panel-name: var(--text-step-phone-title);
     --text-body: var(--text-step-phone-body);
     --text-row-title: var(--text-step-phone-body);
     --text-setting-title: var(--text-step-phone-body);
@@ -1583,6 +1586,15 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
   line-height: var(--text-record-title--line-height);
   font-weight: var(--text-record-title--font-weight);
   letter-spacing: var(--text-record-title--letter-spacing);
+}
+[data-slot="panel-name"] :is([data-slot="input"], [data-slot="line-input"]) {
+  height: auto;
+  padding: var(--spacing-picker-item-y) var(--spacing-input-x);
+  margin: calc(-1 * var(--spacing-picker-item-y)) calc(-1 * var(--spacing-input-x) - var(--spacing-hairline));
+  width: calc(100% + 2 * var(--spacing-input-x) + 2 * var(--spacing-hairline));
+  font-size: var(--text-panel-name);
+  line-height: var(--text-panel-name--line-height);
+  font-weight: var(--text-panel-name--font-weight);
 }
 [data-slot="record-header"] {
   --record-name-top: max(0px, (var(--spacing-control) - var(--spacing-record-name)) / 2);

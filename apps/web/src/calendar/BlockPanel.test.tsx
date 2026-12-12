@@ -1,5 +1,6 @@
 import { changeToast, blockType, blockValues, copy, type EntityRecord, optionLists, settingDefaults, wallInstant } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { Editor } from "@tiptap/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
 import { api, hold, openAddress, resetPage, serve, toastOf } from "../entities/entity-pages-fixtures";
@@ -16,10 +17,12 @@ const words = copy.records.blocks;
 const newBlock = copy.records.page.new(copy.terms.block);
 const deleteBlock = copy.records.delete.action(copy.terms.block);
 
+const dana = testRecord(90, { name: "Dana Levi" });
+
 function setup(blocks: EntityRecord[] = [outreach]) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   Object.assign(lists.settings, settingDefaults);
-  serve({ records: { blocks: structuredClone(blocks) }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+  serve({ records: { blocks: structuredClone(blocks), contacts: [structuredClone(dana)] }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
 }
 
 beforeEach(() => {
@@ -160,6 +163,40 @@ test("a color pick saves at once", async () => {
   fireEvent.click(await screen.findByRole("radio", { name: red?.name }));
 
   await waitFor(() => expect(blockWrites().map((write) => write.body)).toEqual([{ color: red?.id }]));
+});
+
+test("from lg wide the panel docks beside the Calendar", async () => {
+  const panel = await openBlock();
+  expect(panel.dataset.slot).toBe("side-panel");
+});
+
+test("a Block links an Application and a Contact with the pickers a Task uses, and its notes save in place", async () => {
+  const panel = await openBlock();
+  const url = `/api/entities/blocks/${outreach.id}`;
+  expect(within(panel).getByRole("button", { name: copy.terms.application.title.one }).textContent).toBe(copy.common.none);
+
+  fireEvent.click(within(panel).getByRole("button", { name: copy.terms.contact.title.one }));
+  fireEvent.click(await screen.findByRole("option", { name: /Dana Levi/ }));
+  await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url, body: { contact: dana.id } }]));
+  await waitFor(() => expect(within(panel).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi"));
+
+  const { editor } = within(panel).getByRole("textbox", { name: copy.terms.notes.title }) as HTMLElement & { editor: Editor };
+  act(() => {
+    editor.commands.focus();
+    editor.commands.insertContent("Ask about on-call");
+  });
+  act(() => editor.commands.blur());
+  const notes = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ask about on-call" }] }] };
+  await waitFor(() => expect(blockWrites().at(-1)).toEqual({ method: "PATCH", url, body: { notes } }));
+});
+
+test("a new Block's panel holds only what it can save before it has a name: no links and no notes", async () => {
+  await openAddress("/calendar");
+  fireEvent.click(await screen.findByRole("button", { name: newBlock }));
+  const panel = await screen.findByRole("dialog", { name: newBlock });
+
+  expect(within(panel).queryByRole("button", { name: copy.terms.contact.title.one })).toBeNull();
+  expect(within(panel).queryByRole("textbox", { name: copy.terms.notes.title })).toBeNull();
 });
 
 test("Delete in the panel deletes at once and closes it, and Undo brings the Block back", async () => {

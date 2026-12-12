@@ -1,5 +1,6 @@
 import { blockType, blockValues, changeToast, copy, type EntityRecord, emptyEntityValues, formatWeekdayOf, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { Editor } from "@tiptap/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
 import { api, openAddress, resetPage, serve, toastOf, watchUndo } from "../entities/entity-pages-fixtures";
@@ -19,11 +20,14 @@ const pieceOn = (name: string, title = "Outreach") =>
   within(screen.getByRole("group", { name, hidden: true })).getByRole("button", { name: new RegExp(`^${title}, ${copy.terms.block.title.one}, `), hidden: true });
 const dayPath = (day: string) => `/api/entities/blocks/${outreach.id}/days/${day}`;
 
-function setup(blocks: EntityRecord[] = [outreach]) {
+function setup(blocks: EntityRecord[] = [outreach], contacts: EntityRecord[] = []) {
   const lists = fakeOptionListsApi(optionLists, { palette: structuredClone(testPalette) });
   Object.assign(lists.settings, settingDefaults);
-  serve({ records: { blocks: structuredClone(blocks) }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
+  serve({ records: { blocks: structuredClone(blocks), contacts: structuredClone(contacts) }, fallback: fakeViewsApi([], lists.fetch).fetch, lists: lists.lists });
 }
+
+const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+const notesBox = () => within(panel()).getByRole("textbox", { name: copy.terms.notes.title }) as HTMLElement & { editor: Editor };
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -261,6 +265,45 @@ test("edits in a repeating Block's panel send nothing until Save, which asks onc
   fireEvent.click(undo);
   await waitFor(() => expect(watched.undone).toEqual(watched.written));
   expect(watched.written).toHaveLength(1);
+});
+
+test("notes in a repeating Block's panel wait for Save, which leaves This Block out, and go to the whole series", async () => {
+  await openOn("2026-12-10");
+  const { editor } = notesBox();
+  act(() => {
+    editor.commands.focus();
+    editor.commands.insertContent("Warm intros first");
+  });
+  act(() => editor.commands.blur());
+  await waitFor(() => expect(noBar()).not.toBeNull());
+  expect(blockWrites()).toEqual([]);
+
+  const asked = await save();
+  expect(answers(asked)).toEqual([scope.after, scope.all]);
+  fireEvent.click(within(asked).getByRole("button", { name: scope.all }));
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { notes: doc("Warm intros first") }, timeZone: zone, weekStart: "monday" } }]),
+  );
+});
+
+test("a changed day shows its own Contact, and the series' notes", async () => {
+  const dana = testRecord(70, { name: "Dana Levi" });
+  const noa = testRecord(71, { name: "Noa Peretz" });
+  const series = { ...outreach, values: { ...outreach.values, contact: dana.id, notes: doc("Warm intros first") } };
+  const part = testRecord(91, {
+    ...series.values,
+    contact: noa.id,
+    notes: null,
+    series: outreach.id,
+    seriesDay: "2026-12-10",
+    skipped: false,
+    ...blockValues({ start: at("2026-12-10", 9), end: at("2026-12-10", 10) }),
+  });
+  setup([series, part], [dana, noa]);
+  await openOn("2026-12-10");
+
+  await waitFor(() => expect(within(panel()).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Noa Peretz"));
+  expect(notesBox().textContent).toBe("Warm intros first");
 });
 
 test("This Block renames that day alone", async () => {

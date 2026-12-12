@@ -73,12 +73,12 @@ export function HeadTask({ task, today, label, onOpen }: HeadTaskProps) {
 }
 
 const headLineLook =
-  "relative flex min-h-calendar-task items-center gap-calendar-task-gap self-start rounded-item px-calendar-head-x text-calendar-task text-faint outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+  "relative flex min-h-calendar-task max-w-full items-center gap-calendar-task-gap self-start whitespace-nowrap rounded-item px-calendar-head-x text-calendar-task text-faint outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 export function HeadMore({ day, hidden, onOpen }: { day: string; hidden: number; onOpen: (day: string, opener: HTMLElement) => void }) {
   return (
     <button type="button" data-slot="calendar-more" data-day={day} onClick={(event) => onOpen(day, event.currentTarget)} className={headLineLook}>
-      {copy.calendar.more(hidden)}
+      <span className="min-w-0 truncate">{copy.calendar.more(hidden)}</span>
     </button>
   );
 }
@@ -94,7 +94,7 @@ export function HeadAddTask({ day }: { day: string }) {
   return (
     <button ref={opener} type="button" data-slot="calendar-add-task" aria-label={copy.records.tasks.add} onClick={() => setAdding(true)} className={headLineLook}>
       <PlusIcon aria-hidden className="size-icon shrink-0" />
-      {taskType.labels.title.one}
+      <span className="min-w-0 truncate">{taskType.labels.title.one}</span>
     </button>
   );
 }

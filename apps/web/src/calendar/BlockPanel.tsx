@@ -1,4 +1,4 @@
-import { type BlockTimes, blockType, clockMinutes, copy, type FieldDefinition, minutesInDay, type Reminder, wallClock, wallInstant } from "@nextrole/shared";
+import { type BlockTimes, blockType, clockMinutes, copy, type EntityRecord, type FieldDefinition, minutesInDay, type Reminder, wallClock, wallInstant } from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,18 +12,19 @@ import { inputName, nativeInput } from "../components/native-input";
 import { RecordProperty } from "../components/RecordLayout";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft } from "../components/ResponsiveDialog";
 import { showErrorToast } from "../undo/undo";
-import { EntityInlineField } from "../entities/EntityInlineField";
+import { EntityInlineField, type SaveField } from "../entities/EntityInlineField";
 import { DateControl, usePicks } from "../entities/fields/controls";
 import { RepeatFields } from "../entities/fields/RepeatFields";
+import type { BlockValues } from "./block-draft";
 import { type Span, spanOf, spanTimes } from "./layout";
 
-export interface PanelBlock {
+export interface PanelBlock extends BlockValues {
   id: string | null;
   key: string;
   name: string;
   times: BlockTimes;
-  color: string | null;
   rule?: Reminder | null;
+  related?: EntityRecord["related"];
 }
 
 export interface PanelDraft {
@@ -32,6 +33,8 @@ export interface PanelDraft {
   onSave: () => void;
   onCancel: () => void;
 }
+
+export type PanelKey = "name" | keyof BlockValues;
 
 interface BlockPanelProps {
   block: PanelBlock | null;
@@ -42,9 +45,8 @@ interface BlockPanelProps {
   onDraftName: (name: string) => void;
   onCommitDraft: (key: string) => void;
   onDropDraft: (key: string) => void;
-  onName: (name: unknown) => Promise<string | null>;
+  onValue: (key: PanelKey, value: unknown) => Promise<string | null>;
   onTimes: (times: BlockTimes) => Promise<string | null>;
-  onColor: (color: unknown) => Promise<string | null>;
   onRule: (rule: Reminder) => Promise<string | null>;
   onDelete: () => void;
   onClose: () => void;
@@ -52,9 +54,11 @@ interface BlockPanelProps {
 }
 
 const words = copy.records.blocks;
-const fieldOf = (key: string) => blockType.fields.find((field) => field.key === key) as FieldDefinition;
+const fieldOf = (key: PanelKey) => blockType.fields.find((field) => field.key === key) as FieldDefinition;
 const nameField = fieldOf("name");
 const colorField = fieldOf("color");
+const linkFields = [fieldOf("application"), fieldOf("contact")];
+const notesField = fieldOf("notes");
 const dayField = { key: "day", label: copy.common.date, kind: "date" } as const;
 
 const sameSpan = (a: Span, b: Span) => a.day === b.day && a.top === b.top && a.bottom === b.bottom;
@@ -64,12 +68,16 @@ const daysLater = (bottom: number) => Math.max(0, Math.ceil(bottom / minutesInDa
 const timesOf = (span: Span, timeZone: string): BlockTimes =>
   span.bottom > span.top ? spanTimes(span, timeZone) : { start: wallInstant(span.day, span.top, timeZone), end: wallInstant(span.day, span.bottom, timeZone) };
 
+function kindOf(block: PanelBlock): string {
+  if (block.id === null) return copy.records.page.new(copy.terms.block);
+  return block.rule && block.rule.repeat !== "never" ? copy.calendar.repeatingBlock : copy.terms.block.title.one;
+}
+
 export function BlockPanel({ block, draft: edits, onClose, afterClose, onDelete, ...props }: BlockPanelProps) {
   const [held, setHeld] = useState(block);
   if (block && block !== held) setHeld(block);
   const shown = block ?? held;
   const draft = shown?.id === null;
-  const nameId = useId();
   const shownId = shown?.id ? shown.key : null;
 
   const shownRule = useRef(props.onRule);
@@ -91,6 +99,7 @@ export function BlockPanel({ block, draft: edits, onClose, afterClose, onDelete,
       open={block !== null}
       onOpenChange={(open) => !open && onClose()}
       title={title}
+      heading={shown && <p className="min-w-0 truncate text-field-label text-faint">{kindOf(shown)}</p>}
       autoFocus={draft}
       focusFirstOnPhone={draft}
       afterClose={() => afterClose(shownId)}
@@ -99,7 +108,7 @@ export function BlockPanel({ block, draft: edits, onClose, afterClose, onDelete,
       {shown && (
         <DialogViewBody footer={edits?.dirty && <DraftBar draft={edits} />}>
           <DraftMark dirty={edits?.dirty === true} />
-          <PanelFields key={`${shown.key}:${edits?.fresh ?? 0}`} block={shown} nameId={nameId} instant={edits !== null} {...props} onRule={saveRule} />
+          <PanelFields key={`${shown.key}:${edits?.fresh ?? 0}`} block={shown} instant={edits !== null} {...props} onRule={saveRule} />
         </DialogViewBody>
       )}
     </ResponsiveDialog>
@@ -126,28 +135,63 @@ function DraftBar({ draft }: { draft: PanelDraft }) {
 
 type FieldsProps = Omit<BlockPanelProps, "block" | "draft" | "onClose" | "afterClose" | "onDelete" | "onRule"> & {
   block: PanelBlock;
-  nameId: string;
   instant: boolean;
   onRule: (rule: Reminder, name: string) => void;
 };
 
-function PanelFields({ block, nameId, instant, timeZone, draftName, draftError, onDraftName, onCommitDraft, onDropDraft, onName, onTimes, onColor, onRule }: FieldsProps) {
-  const colorId = useId();
+function PanelFields({ block, instant, timeZone, draftName, draftError, onDraftName, onCommitDraft, onDropDraft, onValue, onTimes, onRule }: FieldsProps) {
+  const nameId = useId();
+  const notesId = useId();
+  const notesBoxId = useId();
+  const saved = block.id !== null;
+  const save: SaveField = (field, value) => onValue(field.key as PanelKey, value);
+  const property = (field: FieldDefinition) => (
+    <PanelProperty key={field.key} field={field} value={block[field.key as keyof BlockValues]} recordId={block.id ?? undefined} related={block.related} onSave={save} />
+  );
   return (
-    <div data-slot="record-properties" className="flex flex-col">
-      <RecordProperty label={words.name} htmlFor={nameId}>
-        {block.id === null ? (
-          <DraftName key={block.key} id={nameId} value={draftName} error={draftError} onChange={onDraftName} onCommit={() => onCommitDraft(block.key)} onDrop={() => onDropDraft(block.key)} />
+    <div className="flex flex-col gap-calendar-panel-gap">
+      <div data-slot="panel-name" className="relative min-w-0">
+        <label htmlFor={nameId} className="sr-only">
+          {words.name}
+        </label>
+        {saved ? (
+          <EntityInlineField type={blockType} id={nameId} field={nameField} value={block.name} onSave={save} />
         ) : (
-          <EntityInlineField type={blockType} id={nameId} field={nameField} value={block.name} onSave={(_, name) => onName(name)} />
+          <DraftName key={block.key} id={nameId} value={draftName} error={draftError} onChange={onDraftName} onCommit={() => onCommitDraft(block.key)} onDrop={() => onDropDraft(block.key)} />
         )}
-      </RecordProperty>
+      </div>
       <WhenFields times={block.times} timeZone={timeZone} onSave={onTimes} />
-      {block.rule && <RepeatField rule={block.rule} instant={instant} onSave={(rule) => onRule(rule, block.name)} />}
-      <RecordProperty label={words.color} htmlFor={colorId}>
-        <EntityInlineField type={blockType} id={colorId} field={colorField} value={block.color} placeholder={colorField.placeholder} onSave={(_, color) => onColor(color)} />
-      </RecordProperty>
+      <div data-slot="record-properties" className="flex flex-col">
+        {block.rule && <RepeatField rule={block.rule} instant={instant} onSave={(rule) => onRule(rule, block.name)} />}
+        {property(colorField)}
+        {saved && linkFields.map(property)}
+      </div>
+      {saved && (
+        <section aria-labelledby={notesId} className="flex flex-col gap-label">
+          <h3 id={notesId} className="text-field-label text-faint">
+            {notesField.label}
+          </h3>
+          <EntityInlineField type={blockType} id={notesBoxId} recordId={block.id ?? undefined} field={notesField} value={block.notes} placeholder={notesField.placeholder} onSave={save} />
+        </section>
+      )}
     </div>
+  );
+}
+
+interface PanelPropertyProps {
+  field: FieldDefinition;
+  value: unknown;
+  recordId?: string;
+  related?: EntityRecord["related"];
+  onSave: SaveField;
+}
+
+function PanelProperty({ field, value, recordId, related, onSave }: PanelPropertyProps) {
+  const id = useId();
+  return (
+    <RecordProperty label={field.label} htmlFor={id}>
+      <EntityInlineField type={blockType} id={id} recordId={recordId} related={related} field={field} value={value} placeholder={field.placeholder ?? copy.common.none} onSave={onSave} />
+    </RecordProperty>
   );
 }
 
@@ -210,60 +254,70 @@ function WhenFields({ times, timeZone, onSave }: { times: BlockTimes; timeZone: 
   const dayId = useId();
   const startId = useId();
   const endId = useId();
+  const laterId = `${endId}-later`;
   const span = useMemo(() => spanOf(times, timeZone), [times, timeZone]);
   return (
-    <InlineField<Span>
-      id={endId}
-      value={span}
-      equals={sameSpan}
-      onSave={(next) => onSave(timesOf(next, timeZone))}
-      className="flex flex-col [&>[role=alert]]:ms-(--spacing-property-label) [&>[role=alert]]:ps-property-gap"
-    >
+    <InlineField<Span> id={endId} value={span} equals={sameSpan} onSave={(next) => onSave(timesOf(next, timeZone))} className="flex flex-col gap-label">
       {(control) => {
         const at = control.value;
+        const later = daysLater(at.bottom);
         const moved = (top: number): Span => ({ ...at, top, bottom: top + at.bottom - at.top });
         const onDay = (next: unknown) => (typeof next === "string" ? { ...at, day: next } : null);
         const ended = (end: number): Span => ({ ...at, bottom: endAfter(at.top, end) });
         return (
           <>
-            <RecordProperty label={copy.common.date} htmlFor={dayId}>
-              <div data-slot="day-time">
-                <DateControl
-                  id={dayId}
-                  name={inputName(blockType.slug, dayField.key)}
-                  field={dayField}
-                  value={at.day}
-                  invalid={false}
-                  required
-                  inPlace
-                  picksSave
-                  onChange={(next) => {
-                    const day = onDay(next);
-                    if (day) control.onChange(day);
-                  }}
-                  onCommit={async (next) => {
-                    const day = onDay(next);
-                    return day ? control.commit(day) : false;
-                  }}
+            <div data-slot="block-when" data-field-look="" className="relative flex flex-col items-start gap-label">
+              <label htmlFor={dayId} className="sr-only">
+                {copy.common.date}
+              </label>
+              <DateControl
+                id={dayId}
+                name={inputName(blockType.slug, dayField.key)}
+                field={dayField}
+                value={at.day}
+                invalid={false}
+                required
+                inPlace
+                picksSave
+                onChange={(next) => {
+                  const day = onDay(next);
+                  if (day) control.onChange(day);
+                }}
+                onCommit={async (next) => {
+                  const day = onDay(next);
+                  return day ? control.commit(day) : false;
+                }}
+              />
+              <div className="flex min-w-0 items-center gap-inline self-stretch">
+                <ClockBox
+                  id={startId}
+                  label={words.start}
+                  name={inputName(blockType.slug, "start")}
+                  minutes={at.top}
+                  onChange={(top) => control.onChange(moved(top))}
+                  onPick={(top) => void control.commit(moved(top))}
+                />
+                <span aria-hidden className="text-faint">
+                  {copy.calendar.timeTo}
+                </span>
+                <ClockBox
+                  id={endId}
+                  label={words.end}
+                  name={inputName(blockType.slug, "end")}
+                  minutes={at.bottom}
+                  ends
+                  invalid={control.invalid}
+                  describedBy={[later > 0 ? laterId : null, control.describedBy].filter(Boolean).join(" ") || undefined}
+                  onChange={(end) => control.onChange(ended(end))}
+                  onPick={(end) => void control.commit(ended(end))}
                 />
               </div>
-            </RecordProperty>
-            <RecordProperty label={words.start} htmlFor={startId}>
-              <ClockBox id={startId} name={inputName(blockType.slug, "start")} minutes={at.top} onChange={(top) => control.onChange(moved(top))} onPick={(top) => void control.commit(moved(top))} />
-            </RecordProperty>
-            <RecordProperty label={words.end} htmlFor={endId}>
-              <ClockBox
-                id={endId}
-                name={inputName(blockType.slug, "end")}
-                minutes={at.bottom}
-                ends
-                later={daysLater(at.bottom)}
-                invalid={control.invalid}
-                describedBy={control.describedBy}
-                onChange={(end) => control.onChange(ended(end))}
-                onPick={(end) => void control.commit(ended(end))}
-              />
-            </RecordProperty>
+            </div>
+            {later > 0 && (
+              <p id={laterId} className="text-caption text-muted-foreground">
+                {copy.calendar.endsLater(later)}
+              </p>
+            )}
           </>
         );
       }}
@@ -273,47 +327,40 @@ function WhenFields({ times, timeZone, onSave }: { times: BlockTimes; timeZone: 
 
 interface ClockBoxProps {
   id: string;
+  label: string;
   name: string;
   minutes: number;
   ends?: boolean;
-  later?: number;
   invalid?: boolean;
   describedBy?: string;
   onChange: (minutes: number) => void;
   onPick: (minutes: number) => void;
 }
 
-function ClockBox({ id, name, minutes, ends = false, later = 0, invalid = false, describedBy, onChange, onPick }: ClockBoxProps) {
+function ClockBox({ id, label, name, minutes, ends = false, invalid = false, describedBy, onChange, onPick }: ClockBoxProps) {
   const read = (clock: string) => {
     const typed = clockMinutes(clock);
     return ends && typed === 0 ? minutesInDay : typed;
   };
   const picks = usePicks((clock) => onPick(read(clock)));
-  const laterId = `${id}-later`;
   return (
-    <div data-slot="day-time">
-      <DateBox time>
-        <Input
-          ref={picks.ref}
-          id={id}
-          name={name}
-          type="time"
-          className="w-input-date"
-          value={wallClock(minutes)}
-          aria-invalid={invalid || undefined}
-          aria-describedby={[later > 0 ? laterId : null, describedBy].filter(Boolean).join(" ") || undefined}
-          onKeyDown={picks.onKeyDown}
-          onBlur={picks.onBlur}
-          onChange={(event) => {
-            if (event.target.value !== "") onChange(read(event.target.value));
-          }}
-        />
-      </DateBox>
-      {later > 0 && (
-        <p id={laterId} className="mt-label text-caption text-muted-foreground">
-          {copy.calendar.endsLater(later)}
-        </p>
-      )}
-    </div>
+    <DateBox time className="flex-1">
+      <Input
+        aria-label={label}
+        ref={picks.ref}
+        id={id}
+        name={name}
+        type="time"
+        className="w-full"
+        value={wallClock(minutes)}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        onKeyDown={picks.onKeyDown}
+        onBlur={picks.onBlur}
+        onChange={(event) => {
+          if (event.target.value !== "") onChange(read(event.target.value));
+        }}
+      />
+    </DateBox>
   );
 }

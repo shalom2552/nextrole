@@ -25,7 +25,7 @@ export function DayPanel({ exit, day, read, adds, today, timeZone }: DayPanelPro
   const tasksId = useId();
   const year = day.slice(0, 4) !== today.slice(0, 4);
   return (
-    <aside {...exit} aria-labelledby={titleId} data-slot="calendar-panel" className="flex w-calendar-panel shrink-0 flex-col border-l bg-background [--spacing-card:var(--spacing-calendar-panel-x)]">
+    <aside {...exit} aria-labelledby={titleId} data-slot="calendar-panel" className="flex w-side-panel shrink-0 flex-col border-l bg-background [--spacing-card:var(--spacing-calendar-panel-x)]">
       <div {...calendarPanelScrollerProps} className="flex min-h-0 flex-1 flex-col gap-calendar-panel-gap overflow-y-auto overscroll-contain py-calendar-panel-y">
         <div className="flex flex-col px-card">
           <h2 id={titleId} className="truncate text-dialog-title">

@@ -16,7 +16,7 @@ import { IconButton } from "./IconButton";
 import { type Turn, useHeldSheetHeight } from "./held-height";
 import { durationOf } from "../settings/motion";
 import { focusFirst, openedByKey, pressedOpener, useReturnFocus } from "./return-focus";
-import { ActionRow, SectionDescription, useSidePanelSlot } from "./page-parts";
+import { ActionRow, SectionDescription, useDockFrom, useSidePanelSlot } from "./page-parts";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
 interface DialogViewContent {
@@ -142,7 +142,7 @@ export function ResponsiveDialog({
   children,
 }: ResponsiveDialogProps) {
   const mobile = useBelow("md");
-  const narrow = useBelow("xl");
+  const narrow = useBelow(useDockFrom());
   const slot = useSidePanelSlot();
   const dock = side && !narrow ? slot : null;
   const titleId = useId();
@@ -362,6 +362,7 @@ export function ResponsiveDialog({
             {...exit.props}
             ref={contentRef}
             tabIndex={-1}
+            role="dialog"
             data-slot="side-panel"
             aria-labelledby={titleId}
             aria-describedby={describedBy}

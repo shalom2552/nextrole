@@ -929,14 +929,14 @@ test("on a wide screen Enter on a Block moves focus into its panel; a press with
     act(() => block.focus());
     fireEvent.keyDown(block, { key: "Enter" });
     fireEvent.click(block);
-    const panel = await screen.findByRole("region", { name: "Outreach" });
+    const panel = await screen.findByRole("dialog", { name: "Outreach" });
     await waitFor(() => expect(document.activeElement).toBe(panel));
 
     fireEvent.click(within(panel).getByRole("button", { name: copy.common.close }));
     await waitFor(() => expect(document.activeElement).toBe(block));
     fireEvent.pointerDown(block);
     fireEvent.click(block);
-    await screen.findByRole("region", { name: "Outreach" });
+    await screen.findByRole("dialog", { name: "Outreach" });
     expect(document.activeElement).toBe(block);
   });
 });

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 export const breakpoints = { sm: "40rem", md: "48rem", lg: "64rem", xl: "80rem" } as const;
 
-type Breakpoint = keyof typeof breakpoints;
+export type Breakpoint = keyof typeof breakpoints;
 
 function belowQuery(breakpoint: Breakpoint): string {
   return `(width < ${breakpoints[breakpoint]})`;

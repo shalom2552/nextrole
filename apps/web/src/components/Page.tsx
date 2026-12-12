@@ -7,7 +7,7 @@ import { useOnline, useRefreshFailed } from "../api/query-client";
 import { cn } from "@/lib/utils";
 import { Actions, type BarAction } from "./Actions";
 import { backOr, useLeftAt } from "./history-trail";
-import { SectionDescription, SidePanelContext } from "./page-parts";
+import { SectionDescription, WithSidePanel } from "./page-parts";
 import { IconButton } from "./IconButton";
 import { PageNav, type PageNavProps, plainClick } from "./PageNav";
 import { configScrollerProps, dashboardScrollerProps, recordMainScrollerProps, recordPanelScrollerProps, useInnerScrollsPage } from "./page-scroller";
@@ -94,9 +94,7 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
       ) : layout.layout === "dashboard" ? (
         <DashboardFrame onContentWidth={layout.onContentWidth}>{children}</DashboardFrame>
       ) : layout.layout === "fill" ? (
-        <WithSidePanel>
-          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
-        </WithSidePanel>
+        <div className="flex w-full min-w-0 flex-1 flex-col md:min-h-0">{children}</div>
       ) : (
         <div className={cn(collection, "flex-1 md:min-h-0")}>{children}</div>
       )}
@@ -187,16 +185,6 @@ function DashboardFrame({ onContentWidth, children }: { onContentWidth: (width: 
         </div>
       </div>
     </WithSidePanel>
-  );
-}
-
-function WithSidePanel({ slot, frame, children }: { slot?: string; frame?: (element: HTMLElement | null) => void; children: ReactNode }) {
-  const [panel, setPanel] = useState<HTMLElement | null>(null);
-  return (
-    <div ref={frame} data-slot={slot} className="flex w-full flex-1 md:min-h-0">
-      <SidePanelContext.Provider value={panel}>{children}</SidePanelContext.Provider>
-      <div ref={setPanel} data-slot="side-panel-slot" className="relative flex shrink-0 flex-col empty:hidden" />
-    </div>
   );
 }
 
