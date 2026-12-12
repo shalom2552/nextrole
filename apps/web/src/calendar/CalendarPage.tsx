@@ -65,7 +65,7 @@ import { blockFields, itemValues, type Placed, placedOn, placedKind, useBlockWri
 import { type BlockEdits, type BlockValues, editValues, pendingEdits, type SavedBlock, scopesFor } from "./block-draft";
 import { BlockPanel, holdsMore, type PanelBlock, type PanelKey } from "./BlockPanel";
 import { Calendar, type CalendarHead, dayName, type HeadLook, itemAfter, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
-import { DayPanel } from "./DayPanel";
+import { CalendarPanel } from "./CalendarPanel";
 import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
 import { clickSpan, headDays, nextHourSpan, pieceKey, spanTimes } from "./layout";
 import { calendarPath } from "./paths";
@@ -293,7 +293,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
     return sent ? shown.map((each) => (isBlockItem(each) && sent.keys.includes(pieceKey(each)) ? withSent(each, sent.edits) : each)) : shown;
   }, [itemsOf, answered, sent]);
   const more = dated.data?.more ?? noMore;
-  const roomy = !useBelow("lg");
+  const dockFrom = length === 1 ? "lg" : "xl";
+  const docks = !useBelow(dockFrom);
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const snap = Number(settings.calendarSnap);
   const writes = useBlockWrites();
@@ -660,10 +661,14 @@ function CalendarDays({ settings }: { settings: Settings }) {
     target?.focus({ preventScroll: true });
   }, [returned, answered]);
 
-  const panelExit = useExit((roomy && length === 1 && block === null) || null);
-  const dayRead = useMemo(
-    () => answered && { tasks: headDays(items, [day], timeZone).get(day)?.tasks ?? noItems, blocks: answered.filter((each) => isBlockItem(each) && each.day === day).length },
-    [answered, items, day, timeZone],
+  const panelExit = useExit((docks && block === null) || null);
+  const panelRead = useMemo(
+    () =>
+      answered && {
+        tasks: new Map([...headDays(items, days, timeZone)].map(([on, { tasks }]) => [on, tasks])),
+        blocks: answered.filter((each) => isBlockItem(each) && days.includes(each.day)).length,
+      },
+    [answered, items, days, timeZone],
   );
 
   const gone = selected !== null && (isGone(record.error) || deletedDay);
@@ -755,7 +760,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
           <LoadError inline title={copy.calendar.loadError} error={failure} onRetry={() => void dated.refetch()} />
         </div>
       )}
-      <WithSidePanel dockFrom="lg" className="relative min-h-0">
+      <WithSidePanel dockFrom={dockFrom} className="relative min-h-0">
         <div ref={frame} style={fit} data-view-switched={switched === view ? view : undefined} className="flex min-h-0 min-w-0 flex-1 touch-pan-y touch-pinch-zoom flex-col">
           <Calendar
             days={days}
@@ -779,7 +784,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
             head={head}
           />
         </div>
-        {panelExit.value && <DayPanel exit={panelExit.props} day={day} read={dayRead ?? null} adds={tasksShown} today={today} timeZone={timeZone} />}
+        {panelExit.value && <CalendarPanel exit={panelExit.props} days={days} read={panelRead ?? null} adds={tasksShown} today={today} timeZone={timeZone} />}
         <BlockPanel
           block={shownBlock}
           timeZone={timeZone}

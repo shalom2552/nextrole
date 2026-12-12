@@ -32,8 +32,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Bulk Mark as Done leaves repeating Tasks out and its toast counts them: one bulk write sets one value, and each needs its own next date.
 - The Week and Day head lists each day's Tasks by name with a tick, timed or not, never in the hour grid (field setting `allDay`); past three of a kind a count opens the day sheet. (user)
 - On phones each day in Week has one count chip for every all-day item, opening the day sheet: names were too small to read or press. (user)
-- Day view from `lg` has the design's day panel: the day's Blocks counted and its Tasks with their Application or Contact. The Block panel takes its side, one at a time; Week has no side panel. Tasks with no day live on the Tasks page. (user)
-- Rejected: a Tasks panel listing the shown days with No Date last, because the head now lists each day's Tasks by name.
+- One side panel for Day from `lg` and Week from `xl`: the Blocks counted and the Tasks with their Application or Contact, in Week by day with today first and open. The Block panel takes its spot, so the grid keeps its width. Below `xl` Week has no panel and a Block opens as a dialog: seven columns beside the panel are too narrow. Tasks with no day live on the Tasks page. (user, 2026-12-12)
 - A Task with a time rings through the Reminder path (`rings: "timed"`) and counts in the digest as a Reminder; with no time it never rings.
 - A Task's Application and Contact are fixed fields, not starter fields: the Tasks section on those pages reads them, so the user cannot delete them away. (user)
 - Rejected: a per-date tick table or a new Task per Done, because Done already moves a repeating Task.

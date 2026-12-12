@@ -1,5 +1,5 @@
 import { changeToast, blockType, blockValues, copy, type EntityRecord, optionLists, settingDefaults, wallInstant } from "@nextrole/shared";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
@@ -165,9 +165,22 @@ test("a color pick saves at once", async () => {
   await waitFor(() => expect(blockWrites().map((write) => write.body)).toEqual([{ color: red?.id }]));
 });
 
-test("from lg wide the panel docks beside the Calendar", async () => {
-  const panel = await openBlock();
-  expect(panel.dataset.slot).toBe("side-panel");
+test("in Day view the panel docks beside the Calendar from lg; in Week only from xl, and below that it opens over the grid so the week keeps its width", async () => {
+  expect((await openBlock(`/calendar?view=day&day=2026-12-07&block=${outreach.id}`)).dataset.slot).toBe("side-panel");
+  cleanup();
+
+  const over = await openBlock(`/calendar?view=week&block=${outreach.id}`);
+  expect(over.dataset.slot).not.toBe("side-panel");
+  expect(over.closest("[data-slot=side-panel-slot]")).toBeNull();
+  cleanup();
+
+  const width = window.innerWidth;
+  window.innerWidth = 1280;
+  try {
+    expect((await openBlock(`/calendar?view=week&block=${outreach.id}`)).dataset.slot).toBe("side-panel");
+  } finally {
+    window.innerWidth = width;
+  }
 });
 
 test("a Block links an Application and a Contact with the pickers a Task uses, and its notes save in place", async () => {

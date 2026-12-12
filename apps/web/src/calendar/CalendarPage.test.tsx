@@ -862,7 +862,7 @@ const linkedOf = (surface: HTMLElement, title: string) =>
     .getByRole("link", { name: new RegExp(`^${title}`) })
     .querySelector("[data-slot=task-linked]")?.textContent ?? null;
 
-test("in Day view a day panel names the day, counts its Blocks and lists its Tasks with their Application or Contact; Week and phones have none", async () => {
+test("in Day view a day panel names the day, counts its Blocks and lists its Tasks with their Application or Contact; Week below xl and phones have none", async () => {
   const dana = testRecord(450, { ...emptyEntityValues(contactType), name: "Dana" });
   setup({
     contacts: [dana],
@@ -892,6 +892,34 @@ test("in Day view a day panel names the day, counts its Blocks and lists its Tas
     await openAddress("/calendar?view=day");
     await screen.findByRole("button", { name: blockName("Interview Prep") });
     expect(screen.queryByRole("complementary")).toBeNull();
+  });
+});
+
+test("from xl Week has the same panel: the week's Blocks counted and its Tasks by day, today first and open, the other days folded and each opening on its own", async () => {
+  setup({ tasks: someTasks() });
+  await onWide(async () => {
+    await openCalendar("/calendar?view=week");
+    const panel = () => dayPanel(copy.calendar.weekOf("Dec 7"));
+    await waitFor(() => expect(within(panel()).getByText(copy.calendar.blockCount(2))).toBeDefined());
+    expect(
+      within(panel())
+        .getAllByRole("heading", { level: 4 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Wednesday, Dec 92", "Monday, Dec 71", "Tuesday, Dec 81", "Thursday, Dec 100", "Friday, Dec 110", "Saturday, Dec 120", "Sunday, Dec 130"]);
+    expect(
+      within(panel())
+        .getAllByRole("button", { expanded: true })
+        .map((fold) => fold.textContent),
+    ).toEqual(["Wednesday, Dec 92"]);
+    expect(panelTitles(panel()).toSorted()).toEqual(["Call back", "Tidy"]);
+
+    fireEvent.click(within(panel()).getByRole("button", { name: /^Tuesday, Dec 8/ }));
+    await waitFor(() => expect(panelTitles(panel()).toSorted()).toEqual(["Call back", "Late reply", "Tidy"]));
+    expect(within(panel()).getAllByRole("textbox", { name: copy.records.tasks.add })).toHaveLength(2);
+
+    fireEvent.click(await screen.findByRole("button", { name: blockName("Outreach") }));
+    await waitFor(() => expect(screen.queryByRole("complementary", { hidden: true })).toBeNull());
+    expect((await screen.findByRole("dialog", { name: "Outreach" })).dataset.slot).toBe("side-panel");
   });
 });
 

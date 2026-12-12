@@ -109,21 +109,18 @@ function savedNameState(h, { tag, on }) {
 
 const show = (states) => states.map((s) => `${JSON.stringify(s.state)} @${s.at - states[0].at}ms`).join(" -> ");
 
-function tickFlow(where, path, scope) {
+function tickFlow(where, path, opener) {
   return {
     name: `tick in ${where}`,
     async run(f) {
       const title = `${TAG} tick in ${where}`;
       await f.make("tasks", taskOn(f.today, title));
       await f.page.goto(BASE + path);
-      const tick = (within) => f.page.locator(`${within} [data-tick][aria-label="${title}"]`).filter({ visible: true }).first();
-      const more = f.page.locator("[data-slot=calendar-more]").filter({ visible: true }).first();
-      let target = tick(scope);
-      await target.or(more).first().waitFor();
-      if (!(await target.isVisible())) {
-        await more.tap();
-        target = tick("[role=dialog]");
-      }
+      if (opener) await f.page.locator(opener).filter({ visible: true }).first().tap();
+      const target = f.page
+        .locator(`${opener ? "[role=dialog]" : "main"} [data-tick][aria-label="${title}"]`)
+        .filter({ visible: true })
+        .first();
       await target.waitFor();
       await f.watch(tickState, title);
       await target.tap();
@@ -186,8 +183,8 @@ function repeatSaveFlow(scope) {
 }
 
 const flows = [
-  tickFlow("the Calendar head", "/calendar?view=day", "[data-slot=calendar-task]"),
-  tickFlow("the Tasks list", "/tasks", "main"),
+  tickFlow("the Calendar day sheet", "/calendar?view=day", "[data-slot=calendar-day-summary]"),
+  tickFlow("the Tasks list", "/tasks"),
   {
     name: "hold and release on a Block",
     async run(f) {
