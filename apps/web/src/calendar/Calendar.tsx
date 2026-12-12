@@ -4,6 +4,7 @@ import {
   copy,
   type DatedItem,
   type EntitySlug,
+  formatClock,
   formatClockRangeParts,
   formatDay,
   formatHour,
@@ -11,6 +12,7 @@ import {
   formatWeekdayOf,
   isBlockItem,
   minutesInDay,
+  type ResolvedEntityType,
   weekdayOf,
   zonedWall,
 } from "@nextrole/shared";
@@ -22,7 +24,7 @@ import { entityLooks } from "../entities/look";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { usePaletteHex } from "../option-lists/colors";
 import { colorStyle } from "../option-lists/OptionBadge";
-import { useGridDrag } from "./grid-drag";
+import { type GridDragOptions, type GridDragParts, useGridDrag } from "./grid-drag";
 import { clickSpan, minutesAt, packAllDay, pieceKey, type Placed, placeTimed, spanTimes } from "./layout";
 
 export interface WeekItems {
@@ -39,23 +41,41 @@ export interface DayPress {
   opens?: (day: string) => boolean;
 }
 
-export interface CalendarProps extends WeekItems {
+export interface CalendarEdits {
+  snap: number;
+  draft: BlockTimes | null;
+  onDraft: (times: BlockTimes) => void;
+  onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
+  onLift: () => () => void;
+  onDelete: (item: DatedItem) => boolean;
+}
+
+export interface CalendarGlance {
+  opens: number;
+  scrolls: boolean;
+  onEmpty: (day: string) => void;
+}
+
+interface CalendarView extends WeekItems {
   previous?: WeekItems | null;
   next?: WeekItems | null;
   timeZone: string;
   today: string;
   hours: { from: number; to: number };
-  snap: number;
   selected: string | null;
-  draft: BlockTimes | null;
   labelOf: (item: DatedItem) => string;
   onOpen: (item: DatedItem, opener: HTMLElement) => void;
+  onDay?: DayPress | undefined;
+  chips?: boolean;
+}
+
+export type CalendarProps = CalendarView & ((CalendarEdits & { glance?: undefined }) | ({ [Key in keyof CalendarEdits]?: undefined } & { glance: CalendarGlance }));
+
+interface GridEdits {
+  snap: number;
   onDraft: (times: BlockTimes) => void;
   onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
   onLift: () => () => void;
-  onDelete: (item: DatedItem) => boolean;
-  onDay?: DayPress | undefined;
-  chips?: boolean;
 }
 
 interface ItemParts {
@@ -75,6 +95,19 @@ const noPieces: readonly Placed[] = [];
 
 const itemLook = "overflow-hidden rounded-item border bg-card text-start text-foreground data-selected:ring-2 data-selected:ring-ring data-dragged:opacity-idle";
 const timeLook = "w-full text-calendar-time text-muted-foreground";
+
+function itemWhen(item: DatedItem, timeZone: string): string {
+  const when = item.at === null ? copy.calendar.allDay : item.end === null ? formatClock(item.at, timeZone) : copy.calendar.timeRange(formatClock(item.at, timeZone), formatClock(item.end, timeZone));
+  return item.done ? copy.calendar.done(when) : when;
+}
+
+export const itemLabel = (item: DatedItem, noun: string, timeZone: string) =>
+  copy.calendar.itemName(item.title, noun, itemWhen(item, timeZone), item.occurrence !== undefined || item.rule !== undefined);
+
+export function nounsOf(types: readonly ResolvedEntityType[]): (item: DatedItem) => string {
+  const nouns = new Map(types.flatMap((type) => type.fields.map((field) => [`${type.slug}:${field.key}`, field.calendarNoun?.title.one ?? field.label] as const)));
+  return (item) => nouns.get(`${item.type}:${item.field}`) ?? "";
+}
 
 export const dayName = (day: string, today: string) => {
   const name = formatLongDay(day);
@@ -100,6 +133,7 @@ type AllDay = ReturnType<typeof packAllDay>;
 type Slot = -1 | 0 | 1;
 const noItems: readonly DatedItem[] = [];
 const noMore: Readonly<Record<string, number>> = {};
+const noDelete = () => false;
 
 interface PlacedWeek {
   step: Slot;
@@ -158,16 +192,17 @@ export function Calendar({
   hours,
   snap,
   selected,
-  draft,
+  draft = null,
   labelOf,
   onOpen,
   onDraft,
   onPlace,
   onLift,
-  onDelete,
+  onDelete = noDelete,
   lead,
   onDay,
   chips = true,
+  glance,
 }: CalendarProps) {
   const hexOf = usePaletteHex();
   const [unfolded, setUnfolded] = useState(false);
@@ -181,6 +216,10 @@ export function Calendar({
   const allDayRow = useId();
   const [held, setHeld] = useState<string | null>(null);
   const parts = useMemo<ItemParts>(() => ({ timeZone, labelOf, onOpen, onDelete, hexOf }), [timeZone, labelOf, onOpen, onDelete, hexOf]);
+  const edits = useMemo<GridEdits | null>(
+    () => (snap === undefined || onDraft === undefined || onPlace === undefined || onLift === undefined ? null : { snap, onDraft, onPlace, onLift }),
+    [snap, onDraft, onPlace, onLift],
+  );
   const drafted = useMemo(
     () => (draft ? placeTimed([{ type: blockType.slug, id: "", title: "", field: "", day: "", at: draft.start, end: draft.end, color: null }], days, timeZone, shortest) : null),
     [draft, days, timeZone],
@@ -208,101 +247,104 @@ export function Calendar({
       aria-label={days.length === 1 ? dayName(first, today) : copy.calendar.weekOf(formatDay(first, { month: "short", day: "numeric" }))}
       aria-busy={busy}
       data-one-day={oneDay ? "" : undefined}
+      data-glance={glance ? "" : undefined}
       style={style}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
-      <div data-slot="calendar-head" className="shrink-0">
-        {!oneDay && (
-          <div className="grid grid-cols-(--calendar-columns)">
-            <div className="relative z-10 bg-background" />
-            <div className="min-w-0 overflow-x-clip">
-              <div data-pager="" className="relative">
-                {weeks.map((week) => (
-                  <Pane key={week.days[0]} step={week.step}>
-                    {week.days.map((day) => (
-                      <DayHead key={day} day={day} today={today} onDay={onDay} />
+      {!glance && (
+        <>
+          <div data-slot="calendar-head" className="shrink-0">
+            {!oneDay && (
+              <div className="grid grid-cols-(--calendar-columns)">
+                <div className="relative z-10 bg-background" />
+                <div className="min-w-0 overflow-x-clip">
+                  <div data-pager="" className="relative">
+                    {weeks.map((week) => (
+                      <Pane key={week.days[0]} step={week.step}>
+                        {week.days.map((day) => (
+                          <DayHead key={day} day={day} today={today} onDay={onDay} />
+                        ))}
+                      </Pane>
                     ))}
-                  </Pane>
-                ))}
+                  </div>
+                </div>
+              </div>
+            )}
+            <div ref={allDayBox} id={allDayRow} className="grid grid-cols-(--calendar-columns)">
+              {/* biome-ignore lint/a11y/useKeyWithClickEvents: the row's own button beside it is the keyboard's way to the same sheet. */}
+              {/* biome-ignore lint/a11y/noStaticElementInteractions: a press on the All Day label opens the day's row, as the row does. */}
+              <div
+                onClick={shape === "row" ? () => rowButton(allDayBox.current)?.click() : undefined}
+                className={cn("relative z-10 flex bg-background", shape === "row" ? "items-center justify-end pe-calendar-hour-x" : "items-start justify-center py-calendar-cell")}
+              >
+                {shape === "row" && (
+                  <span className="text-calendar-chip">
+                    <span data-slot="calendar-all-day" className="text-calendar-hour whitespace-nowrap text-muted-foreground">
+                      {copy.calendar.allDayLabel}
+                    </span>
+                  </span>
+                )}
+                {busy && (
+                  <span role="status" className="sr-only">
+                    {copy.common.loadingLabel}
+                  </span>
+                )}
+                {(folds || (chips && unfolded)) && (
+                  <FoldButton open={unfolded} controls={allDayRow} onClick={() => setUnfolded((open) => !open)} className="ms-0 h-chip px-0">
+                    <span className="sr-only">{unfolded ? copy.calendar.showLess : copy.calendar.showAll}</span>
+                  </FoldButton>
+                )}
+              </div>
+              <div className="min-w-0 overflow-x-clip">
+                <div data-pager="" className="relative">
+                  {weeks.map((week) => (
+                    <Pane key={week.days[0]} step={week.step}>
+                      {week.days.map((day) => {
+                        const cell = (
+                          <AllDayCell
+                            key={day}
+                            name={copy.calendar.allDayOf(dayName(day, today))}
+                            items={chips ? (week.allDay.shown.get(day) ?? noItems) : noItems}
+                            hidden={chips ? (week.allDay.folded.get(day) ?? 0) + (week.more[day] ?? 0) : 0}
+                            busy={week.busy}
+                            selected={week.step === 0 ? selected : null}
+                            held={week.step === 0 ? held : null}
+                            parts={parts}
+                            lead={week.busy ? null : week.lead?.(day)}
+                            shape={shape}
+                          />
+                        );
+                        return shape === "line" ? (
+                          <div key={day} className="flex min-w-0 items-start border-l">
+                            <DayHead day={day} today={today} onDay={onDay} oneDay />
+                            {cell}
+                          </div>
+                        ) : (
+                          cell
+                        );
+                      })}
+                    </Pane>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
-        )}
-        <div ref={allDayBox} id={allDayRow} className="grid grid-cols-(--calendar-columns)">
-          {/* biome-ignore lint/a11y/useKeyWithClickEvents: the row's own button beside it is the keyboard's way to the same sheet. */}
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: a press on the All Day label opens the day's row, as the row does. */}
-          <div
-            onClick={shape === "row" ? () => rowButton(allDayBox.current)?.click() : undefined}
-            className={cn("relative z-10 flex bg-background", shape === "row" ? "items-center justify-end pe-calendar-hour-x" : "items-start justify-center py-calendar-cell")}
-          >
-            {shape === "row" && (
-              <span className="text-calendar-chip">
-                <span data-slot="calendar-all-day" className="text-calendar-hour whitespace-nowrap text-muted-foreground">
-                  {copy.calendar.allDayLabel}
-                </span>
-              </span>
-            )}
-            {busy && (
-              <span role="status" className="sr-only">
-                {copy.common.loadingLabel}
-              </span>
-            )}
-            {(folds || (chips && unfolded)) && (
-              <FoldButton open={unfolded} controls={allDayRow} onClick={() => setUnfolded((open) => !open)} className="ms-0 h-chip px-0">
-                <span className="sr-only">{unfolded ? copy.calendar.showLess : copy.calendar.showAll}</span>
-              </FoldButton>
-            )}
-          </div>
-          <div className="min-w-0 overflow-x-clip">
-            <div data-pager="" className="relative">
-              {weeks.map((week) => (
-                <Pane key={week.days[0]} step={week.step}>
-                  {week.days.map((day) => {
-                    const cell = (
-                      <AllDayCell
-                        key={day}
-                        name={copy.calendar.allDayOf(dayName(day, today))}
-                        items={chips ? (week.allDay.shown.get(day) ?? noItems) : noItems}
-                        hidden={chips ? (week.allDay.folded.get(day) ?? 0) + (week.more[day] ?? 0) : 0}
-                        busy={week.busy}
-                        selected={week.step === 0 ? selected : null}
-                        held={week.step === 0 ? held : null}
-                        parts={parts}
-                        lead={week.busy ? null : week.lead?.(day)}
-                        shape={shape}
-                      />
-                    );
-                    return shape === "line" ? (
-                      <div key={day} className="flex min-w-0 items-start border-l">
-                        <DayHead day={day} today={today} onDay={onDay} oneDay />
-                        {cell}
-                      </div>
-                    ) : (
-                      cell
-                    );
-                  })}
-                </Pane>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-      <div aria-hidden data-slot="calendar-divider" className="relative z-30 h-hairline shrink-0 bg-border" />
+          <div aria-hidden data-slot="calendar-divider" className="relative z-30 h-hairline shrink-0 bg-border" />
+        </>
+      )}
       <WeekGrid
         weeks={weeks}
         days={days}
         today={today}
         from={hours.from}
         to={hours.to}
-        snap={snap}
         timed={timed}
         drafted={drafted}
         selected={selected}
         held={held}
         parts={parts}
-        onDraft={onDraft}
-        onPlace={onPlace}
-        onLift={onLift}
+        edits={edits}
+        glance={glance}
         onHeld={setHeld}
       />
     </section>
@@ -406,27 +448,29 @@ interface WeekGridProps {
   today: string;
   from: number;
   to: number;
-  snap: number;
   timed: ReadonlyMap<string, Placed[]>;
   drafted: ReadonlyMap<string, Placed[]> | null;
   selected: string | null;
   held: string | null;
   parts: ItemParts;
-  onDraft: (times: BlockTimes) => void;
-  onPlace: (item: DatedItem, times: BlockTimes) => Promise<boolean> | undefined;
-  onLift: () => () => void;
+  edits: GridEdits | null;
+  glance: CalendarGlance | undefined;
   onHeld: (id: string | null) => void;
 }
 
-const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, snap, timed, drafted, selected, held, parts, onDraft, onPlace, onLift, onHeld }: WeekGridProps) {
+function GridDrag({ parts, options }: { parts: GridDragParts; options: GridDragOptions }) {
+  useGridDrag(parts, options);
+  return null;
+}
+
+const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, timed, drafted, selected, held, parts, edits, glance, onHeld }: WeekGridProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
   const dragParts = useMemo(() => ({ grid, scroller, ghost, said }), []);
-  useGridDrag(dragParts, { days, snap, timeZone: parts.timeZone, timed, drafted, held, onDraft, onPlace, onLift, onHeld });
   const quiet = useMemo(() => ({ "--calendar-quiet-from": percent(from), "--calendar-quiet-to": percent(to) }) as CSSProperties, [from, to]);
-  const top = useRef(from);
+  const top = useRef(glance?.opens ?? from);
   useLayoutEffect(() => {
     const box = scroller.current;
     const body = grid.current;
@@ -470,14 +514,25 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, snap, ti
     const day = target?.closest("button, [inert], [data-paging]") ? undefined : target?.closest<HTMLElement>("fieldset[data-day]")?.dataset.day;
     const body = grid.current;
     if (!day || !body) return;
+    if (!edits) return glance?.onEmpty(day);
     const rect = body.getBoundingClientRect();
-    onDraft(spanTimes(clickSpan(day, minutesAt(event.clientY - rect.top, rect.height / 24), snap), parts.timeZone));
+    edits.onDraft(spanTimes(clickSpan(day, minutesAt(event.clientY - rect.top, rect.height / 24), edits.snap), parts.timeZone));
   }
 
   return (
-    <div ref={scroller} data-slot="calendar-scroller" className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: New Block in the toolbar is the keyboard's way to the same draft. */}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: a click on an empty slot starts a draft there; New Block does it by keyboard. */}
+    <div
+      ref={scroller}
+      data-slot="calendar-scroller"
+      className={cn("relative min-h-0 flex-1 overflow-x-hidden", !glance ? "overflow-y-auto overscroll-contain" : glance.scrolls ? "overflow-y-auto" : "overflow-y-hidden")}
+    >
+      {edits && (
+        <GridDrag
+          parts={dragParts}
+          options={{ days, snap: edits.snap, timeZone: parts.timeZone, timed, drafted, held, onDraft: edits.onDraft, onPlace: edits.onPlace, onLift: edits.onLift, onHeld }}
+        />
+      )}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: New Block in the toolbar, or a glance's own link, is the keyboard's way to the same place. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a click on an empty slot starts a draft there, or in a glance opens the day; New Block or the glance's link does it by keyboard. */}
       <div ref={grid} data-slot="calendar-grid" style={quiet} className="relative grid grid-cols-(--calendar-columns) select-none [-webkit-touch-callout:none]" onClick={onSlot}>
         <div aria-hidden data-slot="calendar-gutter" className="relative z-10">
           {hourLabels.map((hour) => (
@@ -514,27 +569,29 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, snap, ti
               />
             ))}
           </div>
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 z-20 contain-strict data-dragging:pointer-events-auto data-[dragging=move]:cursor-grabbing data-[dragging=new]:cursor-ns-resize data-[dragging=resize]:cursor-ns-resize"
-          >
+          {edits && (
             <div
-              ref={ghost}
-              hidden
-              data-slot="calendar-ghost"
-              data-tint=""
-              className={cn(
-                itemLook,
-                "absolute top-0 left-0 flex flex-col px-calendar-item-x py-calendar-item-y text-calendar-title data-[kind=block]:shadow-lg data-[kind=new]:border-dashed data-[kind=new]:border-ring",
-              )}
+              aria-hidden
+              className="pointer-events-none absolute inset-0 z-20 contain-strict data-dragging:pointer-events-auto data-[dragging=move]:cursor-grabbing data-[dragging=new]:cursor-ns-resize data-[dragging=resize]:cursor-ns-resize"
             >
-              <span data-slot="calendar-ghost-title" className="w-full truncate max-md:text-clip" />
-              <span data-slot="calendar-item-time" className={timeLook} />
+              <div
+                ref={ghost}
+                hidden
+                data-slot="calendar-ghost"
+                data-tint=""
+                className={cn(
+                  itemLook,
+                  "absolute top-0 left-0 flex flex-col px-calendar-item-x py-calendar-item-y text-calendar-title data-[kind=block]:shadow-lg data-[kind=new]:border-dashed data-[kind=new]:border-ring",
+                )}
+              >
+                <span data-slot="calendar-ghost-title" className="w-full truncate max-md:text-clip" />
+                <span data-slot="calendar-item-time" className={timeLook} />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
-      <p ref={said} aria-live="polite" className="sr-only" />
+      {edits && <p ref={said} aria-live="polite" className="sr-only" />}
     </div>
   );
 });

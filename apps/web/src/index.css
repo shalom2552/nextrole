@@ -280,6 +280,7 @@
   --spacing-group-dot: 0.5rem;
   --spacing-kanban-column: 18rem;
   --spacing-widget-column: 16rem;
+  --spacing-widget-timeline: 18rem;
   --spacing-dashboard-track: 14.5rem;
   --spacing-masonry-unit: 1px;
   --spacing-widget-peek: 2.5rem;
@@ -2723,6 +2724,9 @@ html[data-theme-switching] {
   @variant max-md {
     --spacing-calendar-head: calc(var(--spacing-button-hit) + var(--spacing-hairline));
   }
+}
+[data-slot="calendar"][data-glance] {
+  --spacing-calendar-head: 0px;
 }
 [data-slot="calendar-panel"] [data-slot="day-group"] {
   height: calc(var(--spacing-calendar-day-line) + var(--spacing-hairline));

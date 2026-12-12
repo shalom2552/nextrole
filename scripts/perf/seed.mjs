@@ -483,7 +483,12 @@ for (let i = 0; i < counts.tasks; i++) {
 clock = new Date(now);
 const stickyNote = (await written("POST", "/api/entities/notes", { title: "Questions for the onsite", body: noteBody(4) })).id;
 const pinned = { id: crypto.randomUUID(), kind: "stickyNote", options: { note: stickyNote }, width: 1, home: "left", stack: 0 };
-await call("PUT", "/api/dashboard", { ...defaultDashboard, sides: "both", widgets: [pinned, ...defaultDashboard.widgets] });
+const placed = (kind, home) => ({ id: crypto.randomUUID(), kind, options: {}, width: 1, home, stack: 0 });
+await call("PUT", "/api/dashboard", {
+  ...defaultDashboard,
+  sides: "both",
+  widgets: [pinned, placed("today", "left"), placed("tasks", "main"), placed("timeline", "right"), ...defaultDashboard.widgets],
+});
 
 const views = [
   ["organizations", "Top interest", { filters: [{ field: orgFields.interest.id, type: "options", ids: [priorities[0]] }] }],

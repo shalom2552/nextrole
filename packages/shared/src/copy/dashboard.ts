@@ -119,6 +119,12 @@ export const dashboard = {
       loadError: common.loadError(block.title.many),
       ...opens,
     },
+    timeline: {
+      title: "Timeline",
+      description: `${capitalized(common.near.today)}’s hours as the ${app.nav.calendar} draws them, from the current hour.`,
+      loadError: common.loadError(common.when.today),
+      ...opens,
+    },
     tasks: {
       title: task.title.many,
       description: `Open ${task.sentence.many}, overdue first, then by date, those with no date last.`,

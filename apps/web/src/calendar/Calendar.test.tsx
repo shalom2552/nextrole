@@ -2,7 +2,7 @@ import { copy, type DatedItem, daysAfter } from "@nextrole/shared";
 import { fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { WithQueries } from "../test-queries";
-import { Calendar, type CalendarProps } from "./Calendar";
+import { Calendar, type CalendarEdits, type CalendarGlance, type CalendarProps } from "./Calendar";
 
 const days = Array.from({ length: 7 }, (_, index) => daysAfter("2026-12-07", index));
 const block = (id: string, start: string, end: string): DatedItem => ({ type: "blocks", id, title: id, field: "start", day: start.slice(0, 10), at: start, end, color: null });
@@ -14,7 +14,7 @@ const nothing = () => {};
 const lift = () => nothing;
 const keep = () => false;
 
-const props = (more: Partial<CalendarProps> = {}): CalendarProps => ({
+const props = (more: Partial<CalendarProps & CalendarEdits> = {}): CalendarProps & CalendarEdits => ({
   days,
   items: [monday, wednesday],
   more: {},
@@ -220,4 +220,64 @@ test("while the week slides a click or a drag starts no draft and moves no Block
   expect(onDraft).toHaveBeenCalledTimes(2);
   expect(onLift).toHaveBeenCalledTimes(2);
   Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
+});
+
+const glanced = (glance: Partial<CalendarGlance> = {}): CalendarProps => ({
+  days: ["2026-12-09"],
+  items: [wednesday],
+  more: {},
+  busy: false,
+  timeZone: "UTC",
+  today: "2026-12-09",
+  hours: { from: 480, to: 1320 },
+  selected: null,
+  labelOf,
+  onOpen: nothing,
+  glance: { opens: 600, scrolls: true, onEmpty: vi.fn(), ...glance },
+});
+
+test("a glance draws the day's hours with no head band, opening at the minute it is given", () => {
+  const hourHeight = 40;
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return this.dataset.slot === "calendar-grid" ? 24 * hourHeight : 0;
+  });
+  const shown = render(<Calendar {...glanced()} />, { wrapper: WithQueries });
+
+  expect(shown.container.querySelector("[data-slot=calendar-head]")).toBeNull();
+  expect(shown.container.querySelector("[data-slot=calendar-divider]")).toBeNull();
+  expect(shown.getByRole("button", { name: "Wednesday" })).toBeDefined();
+  expect(shown.container.querySelector<HTMLElement>("[data-slot=calendar-scroller]")?.scrollTop).toBe(10 * hourHeight);
+});
+
+test("a glance is read-only: a press on empty time opens the day, a drag moves or makes nothing, and Delete removes nothing", async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const onEmpty = vi.fn();
+  const onOpen = vi.fn();
+  const shown = render(<Calendar {...glanced({ onEmpty })} onOpen={onOpen} />, { wrapper: WithQueries });
+  const column = shown.container.querySelector('fieldset[data-day="2026-12-09"]') as HTMLElement;
+  HTMLElement.prototype.setPointerCapture = () => {};
+
+  fireEvent.click(column);
+  expect(onEmpty).toHaveBeenCalledWith("2026-12-09");
+
+  const button = shown.getByRole("button", { name: "Wednesday" });
+  fireEvent.pointerDown(button, { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(window, { pointerId: 1, clientX: 10, clientY: 80 });
+  fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: 80 });
+  expect(shown.container.querySelector("[data-slot=calendar-ghost]")).toBeNull();
+  expect(button.hasAttribute("data-dragged")).toBe(false);
+
+  fireEvent.keyDown(button, { key: "Delete" });
+  expect(shown.getByRole("button", { name: "Wednesday" })).toBe(button);
+  fireEvent.click(button);
+  expect(onOpen).toHaveBeenCalledWith(wednesday, button);
+  expect(onEmpty).toHaveBeenCalledTimes(1);
+  Reflect.deleteProperty(HTMLElement.prototype, "setPointerCapture");
+});
+
+test("a glance that does not scroll keeps its hours from scrolling inside it", () => {
+  const shown = render(<Calendar {...glanced({ scrolls: false })} />, { wrapper: WithQueries });
+  expect(shown.container.querySelector("[data-slot=calendar-scroller]")?.className).toContain("overflow-y-hidden");
+  shown.rerender(<Calendar {...glanced({ scrolls: true })} />);
+  expect(shown.container.querySelector("[data-slot=calendar-scroller]")?.className).toContain("overflow-y-auto");
 });

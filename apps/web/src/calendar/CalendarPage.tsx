@@ -17,7 +17,6 @@ import {
   type EntityValues,
   entityTypeOf,
   entityTypes,
-  formatClock,
   formatDay,
   formatDayRange,
   isBlockItem,
@@ -65,7 +64,7 @@ import { useSettings } from "../settings/api";
 import { showErrorToast, showMessageToast } from "../undo/undo";
 import { blockFields, itemValues, placedKind, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
-import { Calendar, type DayPress, dayName, itemAfter, shownOnly, type WeekItems } from "./Calendar";
+import { Calendar, type DayPress, dayName, itemAfter, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
 import { DayChip, type DayOthers, type DayTasks, DayTasksSurface, dayTasksOf, type OpenDay, othersCount, withoutTasks } from "./DayTasks";
 import { allDayOrder, clickSpan, inStrip, nextHourSpan, pieceKey, spanTimes } from "./layout";
 import { calendarPath } from "./paths";
@@ -124,18 +123,12 @@ function useDatedKinds() {
   const definitions = useAllCustomFields(shownTypes).data;
   return useMemo(() => {
     const resolved = entityTypes.map((type) => resolveEntityType(type, definitions ?? []));
-    const nouns = new Map(resolved.flatMap((type) => type.fields.map((field) => [`${type.slug}:${field.key}`, field.calendarNoun?.title.one ?? field.label] as const)));
     const groups = datedGroups(resolved);
     const allDay = (field: { type: string; field: string }) =>
       resolved.find((type) => type.slug === field.type)?.fields.some((each) => each.key === field.field && each.kind === "reminder" && each.allDay === true) === true;
     const tasks = groups.find((group) => group.fields.some(allDay))?.key ?? null;
-    return { groups, tasks, nounOf: (item: DatedItem) => nouns.get(`${item.type}:${item.field}`) ?? "" };
+    return { groups, tasks, nounOf: nounsOf(resolved) };
   }, [definitions]);
-}
-
-function whenOf(item: DatedItem, timeZone: string): string {
-  const when = item.at === null ? copy.calendar.allDay : item.end === null ? formatClock(item.at, timeZone) : copy.calendar.timeRange(formatClock(item.at, timeZone), formatClock(item.end, timeZone));
-  return item.done ? copy.calendar.done(when) : when;
 }
 
 const colorOf = (record: EntityRecord) => datedColor(blockFields, record);
@@ -644,10 +637,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     return () => cancelAnimationFrame(frame);
   }, [revealed, placed, selectedKey]);
 
-  const labelOf = useCallback(
-    (labelled: DatedItem) => copy.calendar.itemName(labelled.title, kinds.nounOf(labelled), whenOf(labelled, timeZone), labelled.occurrence !== undefined || labelled.rule !== undefined),
-    [kinds, timeZone],
-  );
+  const labelOf = useCallback((labelled: DatedItem) => itemLabel(labelled, kinds.nounOf(labelled), timeZone), [kinds, timeZone]);
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
   const thisYear = today.slice(0, 4);
   const last = days.at(-1) ?? start;
