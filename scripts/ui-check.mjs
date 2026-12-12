@@ -7,6 +7,9 @@ const ALL_WIDTHS = [360, 412, 768, 1024, 1440];
 const MD = 768;
 const TALL = 900;
 const SHORT = 600;
+const WORKERS = 4;
+const CHUNK = 8;
+const QUIET = 200;
 
 const args = process.argv.slice(2);
 const pathFilters = args.filter((a) => a.startsWith("/"));
@@ -47,6 +50,7 @@ const nameOf = (record) => [record.values.name, record.values.title, record.rela
 
 async function railLinks(browser, path, prefix) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  trackRequests(page);
   let hrefs = [];
   try {
     await page.goto(BASE + path);
@@ -595,6 +599,7 @@ function measureContrast() {
 
 function pointerBoxes(phase) {
   const GROWTH = 8;
+  const TIGHT = "[data-slot=calendar-day-cell]";
   const root = getComputedStyle(document.documentElement);
   const floor = Number.parseFloat(root.getPropertyValue("--spacing-button-hit")) * Number.parseFloat(root.fontSize);
   const CONTROL = "button, a[data-variant], input, textarea, [role=checkbox], [role=switch], [role=tab]";
@@ -613,12 +618,13 @@ function pointerBoxes(phase) {
   }
   for (const e of document.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=hidden]), textarea")) if (e.value.trim()) textBoxes.add(e);
   const boxes = new Map();
-  for (const e of new Set([...document.querySelectorAll(`[data-slot], ${CONTROL}`), ...textBoxes])) {
+  for (const e of new Set([...document.querySelectorAll("body *"), ...textBoxes])) {
     if (!visible(e)) continue;
     const s = getComputedStyle(e);
     const cutY = s.overflowY !== "visible" && e.scrollHeight > e.clientHeight + 1;
     const cutX = s.overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1;
-    boxes.set(e, { height: e.getBoundingClientRect().height, text: textBoxes.has(e), cut: cutY ? "height" : cutX ? "width" : "" });
+    const r = e.getBoundingClientRect();
+    boxes.set(e, { height: r.height, top: r.top, bottom: r.bottom, text: textBoxes.has(e), cut: cutY ? "height" : cutX ? "width" : "" });
   }
   window.__pointerBoxes ??= {};
   window.__pointerBoxes[phase] = boxes;
@@ -635,21 +641,37 @@ function pointerBoxes(phase) {
   };
   const growth = new Map();
   for (const [e, touch] of coarse) if (fine.has(e) && e.isConnected) growth.set(e, touch.height - fine.get(e).height);
-  const most = new Map();
+  const stacked = (pieces) => {
+    let sum = 0;
+    let band = null;
+    for (const p of pieces.toSorted((a, b) => a.top - b.top)) {
+      if (band && p.top < band.bottom - 0.5) [band.bottom, band.grew] = [Math.max(band.bottom, p.bottom), Math.max(band.grew, p.grew)];
+      else {
+        sum += band?.grew ?? 0;
+        band = { ...p };
+      }
+    }
+    return sum + (band?.grew ?? 0);
+  };
+  const grown = new Map();
   const flagged = new Set();
   for (const e of [...growth.keys()].sort((a, b) => depth(b) - depth(a))) {
     const [touch, mouse, grew] = [coarse.get(e), fine.get(e), growth.get(e)];
     if (touch.text && grew < -1) issues.push({ rule: "touch-text", what: `${desc(e)} is ${tenths(touch.height)}px tall on touch, ${tenths(mouse.height)}px with a mouse` });
     else if (touch.text && touch.cut && !mouse.cut) issues.push({ rule: "touch-text", what: `${desc(e)} cuts its text's ${touch.cut} on touch, not with a mouse` });
-    const within = most.get(e) ?? 0;
-    if (e.dataset.slot && !e.matches(CONTROL) && !flagged.has(e) && touch.height > floor + 0.5 && grew - within > GROWTH) {
-      issues.push({ rule: "touch-grow", what: `${desc(e)} grows ${tenths(mouse.height)} to ${tenths(touch.height)}px on touch; no one piece inside it grows more than ${tenths(within)}px` });
+    const inner = grown.get(e) ?? [];
+    const explained = stacked(inner);
+    const vetted = e.dataset.slot || e.matches(`${CONTROL}, fieldset`);
+    if (e.dataset.slot && !e.matches(CONTROL) && !flagged.has(e) && touch.height > floor + 0.5 && grew - explained > GROWTH) {
+      const why = e.matches(TIGHT) ? "the design keeps its rows tight, so nothing in it may grow" : `the pieces inside it explain ${tenths(explained)}px`;
+      issues.push({ rule: "touch-grow", what: `${desc(e)} grows ${tenths(mouse.height)} to ${tenths(touch.height)}px on touch; ${why}` });
       flagged.add(e);
     }
     let up = e.parentElement;
     while (up && !growth.has(up)) up = up.parentElement;
     if (!up) continue;
-    most.set(up, Math.max(most.get(up) ?? 0, grew, within));
+    const counts = grew > 0.5 && !e.closest(TIGHT) && (vetted || Math.abs(touch.height - floor) <= 0.5 || grew - explained <= GROWTH);
+    grown.set(up, [...(grown.get(up) ?? []), ...(counts ? [{ top: touch.top, bottom: touch.bottom, grew }] : inner)]);
     if (flagged.has(e)) flagged.add(up);
   }
   return issues;
@@ -770,8 +792,27 @@ async function startPicking(page) {
   await page.locator("[data-slot=bulk-bar]").waitFor();
 }
 
+const quiet = new WeakMap();
+
+function trackRequests(page) {
+  const open = new Set();
+  let last = Date.now();
+  page.on("request", (req) => {
+    open.add(req);
+    last = Date.now();
+  });
+  const done = (req) => {
+    if (open.delete(req)) last = Date.now();
+  };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  quiet.set(page, (since) => (open.size ? 0 : Date.now() - Math.max(last, since)));
+}
+
 async function settle(page) {
-  await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  const quietFor = quiet.get(page);
+  const since = Date.now();
+  while (quietFor(since) < QUIET && Date.now() < since + 5000) await page.waitForTimeout(25);
   await page
     .waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect?.getTiming().iterations === Infinity), null, {
       timeout: 3000,
@@ -780,22 +821,10 @@ async function settle(page) {
   await page.waitForTimeout(150);
 }
 
-const browser = await chromium.launch();
-const started = Date.now();
-const failed = [];
-const pages = await targets(browser);
-const found = [];
-const blocked = new Set();
-let lengthenNow = false;
-for (const [theme, width, height] of themes.flatMap((theme) =>
-  widths.flatMap((width) => [
-    [theme, width, TALL],
-    [theme, width, SHORT],
-  ]),
-)) {
+async function runJob({ theme, width, height, shown }) {
   const phone = width < MD;
-  const shown = pages.filter((target) => height === TALL || target.menu);
-  if (shown.length === 0) continue;
+  const found = [];
+  let lengthenNow = false;
   const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
   await context.addInitScript((choice) => localStorage.setItem("theme", choice), theme);
   await context.route(
@@ -817,6 +846,7 @@ for (const [theme, width, height] of themes.flatMap((theme) =>
     },
   );
   const page = await context.newPage();
+  trackRequests(page);
   page.setDefaultTimeout(5000);
   for (const target of shown) {
     const label = target.label ?? target.path;
@@ -860,8 +890,37 @@ for (const [theme, width, height] of themes.flatMap((theme) =>
     }
   }
   await context.close();
-  console.error(`checked ${shown.length} pages @${height === TALL ? width : `${width}x${height}`} ${theme}, ${found.length} issues so far`);
+  checked += shown.length;
+  console.error(`checked ${checked} of ${total} page loads, last ${shown.length} @${height === TALL ? width : `${width}x${height}`} ${theme}`);
+  return found;
 }
+
+const browser = await chromium.launch();
+const started = Date.now();
+const failed = [];
+const pages = await targets(browser);
+const blocked = new Set();
+const jobs = themes.flatMap((theme) =>
+  widths.flatMap((width) =>
+    [TALL, SHORT].flatMap((height) => {
+      const shown = pages.filter((target) => height === TALL || target.menu);
+      return Array.from({ length: Math.ceil(shown.length / CHUNK) }, (_, i) => ({ theme, width, height, shown: shown.slice(i * CHUNK, (i + 1) * CHUNK) }));
+    }),
+  ),
+);
+const total = jobs.reduce((n, job) => n + job.shown.length, 0);
+let checked = 0;
+const results = [];
+let next = 0;
+await Promise.all(
+  Array.from({ length: WORKERS }, async () => {
+    while (next < jobs.length) {
+      const at = next++;
+      results[at] = await runJob(jobs[at]);
+    }
+  }),
+);
+const found = results.flat();
 await browser.close();
 
 for (const i of found) console.log(`${i.label} @${i.width} ${i.theme} ${i.rule}: ${i.what}`);
