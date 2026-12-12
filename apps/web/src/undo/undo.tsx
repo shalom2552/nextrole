@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { isTextEntry } from "@/lib/key-target";
 import { apiRequest, failureMessage, isRefusal } from "../api/client";
+import { isGone } from "../api/query-client";
 import { matchesChord } from "@/lib/chord";
 import { ownChords } from "../commands/keys";
 
@@ -133,7 +134,8 @@ const moving = new WeakMap<QueryClient, number>();
 
 const spoken = new Map<string, string>();
 
-const resetFailedSince = (queryClient: QueryClient, since: number) => queryClient.resetQueries({ predicate: ({ state }) => state.status === "error" && state.errorUpdatedAt >= since });
+const resetFailedSince = (queryClient: QueryClient, since: number) =>
+  queryClient.resetQueries({ predicate: ({ state }) => state.status === "error" && state.errorUpdatedAt >= since && !isGone(state.error) });
 
 async function refetchAfterWrite(queryClient: QueryClient, refetch: Refetch, overMove: boolean) {
   const refetchedAt = Date.now();

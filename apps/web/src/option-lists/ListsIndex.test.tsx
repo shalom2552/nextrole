@@ -462,7 +462,7 @@ test("on a phone folding Options keeps the list sheet's height, so the heading s
     const sheet = await screen.findByRole("dialog", { name: locationsList.title });
     await within(sheet).findAllByRole("textbox", { name: copy.optionLists.name });
     let height = 600;
-    Object.defineProperty(sheet, "offsetHeight", { configurable: true, get: () => height });
+    sheet.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
     const resized = () => {
       for (const callback of callbacks) callback([]);
     };

@@ -23,9 +23,15 @@ function localDay(date) {
 
 const taskOn = (day, title) => ({ title, state: "open", day: { at: `${day}T00:00:00.000Z`, timed: false, repeat: "never", days: [], anchor: null } });
 
-function blockOn(day, fromHour, toHour, name) {
+function blockOn(day, fromHour, toHour, name, repeat = "never") {
   const at = (hour) => new Date(`${day}T${String(hour).padStart(2, "0")}:00:00`).toISOString();
-  return { name, start: { at: at(fromHour), timed: true, repeat: "never", days: [], anchor: null }, end: at(toHour) };
+  return { name, start: { at: at(fromHour), timed: true, repeat, days: [], anchor: null }, end: at(toHour) };
+}
+
+function dayBefore(day) {
+  const date = new Date(`${day}T12:00:00`);
+  date.setDate(date.getDate() - 1);
+  return localDay(date);
 }
 
 function recorder(read, arg) {
@@ -92,6 +98,15 @@ function heldState(h) {
   return { handles, left };
 }
 
+function savedNameState(h, { tag, on }) {
+  const panel = [...document.querySelectorAll("[role=dialog] [data-slot=panel-name]")].find(h.visible);
+  const box = panel?.querySelector("textarea, input");
+  const grid = [...document.querySelectorAll("[data-slot=calendar] [data-slot=calendar-item]")]
+    .filter((item) => h.visible(item) && item.dataset.itemId?.endsWith(`:${on}`) && item.textContent.includes(tag))
+    .map((item) => item.querySelector("span")?.textContent ?? item.textContent);
+  return { panel: box ? box.value : (panel?.textContent ?? null), grid };
+}
+
 const show = (states) => states.map((s) => `${JSON.stringify(s.state)} @${s.at - states[0].at}ms`).join(" -> ");
 
 function tickFlow(where, path, scope) {
@@ -133,6 +148,38 @@ function nameEnterFlow(where, open) {
       const states = await f.settle();
       f.expect(f.writes.length === 1, `one save request, saw ${f.writes.length}: ${f.writes.join(", ") || "none"}`);
       f.expect(states.at(-1).state === "no text box", `focus should leave ${where}, it ended in ${states.at(-1).state}`);
+      return states;
+    },
+  };
+}
+
+function repeatSaveFlow(scope) {
+  return {
+    name: `save a repeating Block's draft for ${scope}`,
+    async run(f) {
+      const tag = `${TAG} repeat`;
+      const block = await f.make("blocks", blockOn(dayBefore(f.today), 10, 11, `${tag} old`, "daily"));
+      const { page } = f;
+      await page.goto(`${BASE}/calendar?view=day&day=${f.today}&block=${block.id}&on=${f.today}`);
+      const name = page.locator("[role=dialog] [data-slot=panel-name] textarea").filter({ visible: true }).first();
+      await name.tap();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type(`${tag} new`);
+      await page.locator("[role=dialog] h3").filter({ visible: true }).first().tap();
+      await page.getByRole("button", { name: "Save", exact: true }).filter({ visible: true }).first().tap();
+      await page.route("**/api/entities/blocks/*/days/*", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await route.continue();
+      });
+      await f.watch(savedNameState, { tag, on: f.today });
+      await page.getByRole("button", { name: scope, exact: true }).filter({ visible: true }).first().tap();
+      const states = await f.settle();
+      const fresh = (s) => s.state.grid.length > 0 && s.state.grid.every((title) => title === `${tag} new`);
+      const panelBack = states.filter((s) => s.state.panel !== `${tag} new`);
+      const gridBack = states.slice(Math.max(states.findIndex(fresh), 0)).filter((s) => !fresh(s));
+      f.expect(panelBack.length === 0, `the panel should show the new name from Save on, it showed ${panelBack.map((s) => JSON.stringify(s.state.panel)).join(", ")}`);
+      f.expect(gridBack.length === 0, `the grid flipped back after showing the new name: ${gridBack.map((s) => JSON.stringify(s.state.grid)).join(", ")}`);
+      f.expect(fresh(states.at(-1)), `the grid should end on the new name, it shows ${JSON.stringify(states.at(-1).state.grid)}`);
       return states;
     },
   };
@@ -184,6 +231,9 @@ const flows = [
     await f.page.goto(`${BASE}/tasks/${task.id}`);
     return f.page.locator("[data-slot=record-name] [data-slot=line-input]").filter({ visible: true }).first();
   }),
+  repeatSaveFlow("This Block"),
+  repeatSaveFlow("This and Following Blocks"),
+  repeatSaveFlow("All Blocks"),
 ];
 
 async function runFlow(browser, flow) {

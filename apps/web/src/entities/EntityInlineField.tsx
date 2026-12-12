@@ -1,5 +1,5 @@
 import { type EntityRecord, type EntityType, type EntityValues, type FieldDefinition, isRequiredField, parseEntityValues, type RelatedRecord } from "@nextrole/shared";
-import { InlineField } from "../components/InlineField";
+import { InlineField, type InlineSaveOn } from "../components/InlineField";
 import { inputName } from "../components/native-input";
 import { useQueryClient } from "@tanstack/react-query";
 import { recordCopyPrefix, recordKey, useUpdateEntity } from "./api";
@@ -39,6 +39,7 @@ interface EntityInlineFieldProps {
   values?: EntityValues;
   tint?: string;
   draft?: boolean;
+  saveOn?: InlineSaveOn;
   onSave: SaveField;
 }
 
@@ -46,15 +47,32 @@ const shapeOf = (field: FieldDefinition) => [field.kind, field.list, field.targe
 
 export const fieldCopyKey = (type: EntityType, recordId: string, field: FieldDefinition) => `${recordCopyPrefix(type, recordId)}${field.key}/${shapeOf(field)}`;
 
-export function EntityInlineField({ type, id, recordId, current = false, related, onRelated, field, value, placeholder, error, required, values, tint, draft, onSave }: EntityInlineFieldProps) {
-  const { Control, saveOn } = webKindPart(field);
+export function EntityInlineField({
+  type,
+  id,
+  recordId,
+  current = false,
+  related,
+  onRelated,
+  field,
+  value,
+  placeholder,
+  error,
+  required,
+  values,
+  tint,
+  draft,
+  saveOn,
+  onSave,
+}: EntityInlineFieldProps) {
+  const { Control, saveOn: kindSaveOn } = webKindPart(field);
   const shape = shapeOf(field);
   return (
     <InlineField
       key={shape}
       id={id}
       value={value}
-      saveOn={saveOn}
+      saveOn={saveOn ?? kindSaveOn}
       equals={(a, b) => sameFieldValue(field, a, b)}
       check={(next) => checkEntityField(type, field, next)}
       error={error}

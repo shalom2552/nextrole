@@ -202,7 +202,7 @@ test(
       fireEvent.click(await screen.findByRole("button", { name: "Pick" }));
       const sheet = await screen.findByRole("dialog", { name: "City" });
       let height = 420;
-      Object.defineProperty(sheet, "offsetHeight", { configurable: true, get: () => height });
+      sheet.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
       const resized = () => {
         for (const callback of callbacks) callback([]);
       };

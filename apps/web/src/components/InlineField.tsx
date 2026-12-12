@@ -1,6 +1,7 @@
 import { copy } from "@nextrole/shared";
 import { type FocusEvent, type KeyboardEvent, type ReactNode, useContext, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { matchesChord } from "@/lib/chord";
+import { leaveBox } from "@/lib/focus-lost";
 import { cn } from "@/lib/utils";
 import { errorMessage, isTransient } from "../api/client";
 import { useReadAfterReconnect } from "../api/query-client";
@@ -232,7 +233,7 @@ export function InlineField<T>({
       if (refusal) return setError(refusal);
     }
     if (keepsFocus || (event.target instanceof HTMLInputElement && keepsFocusOnEnter.test(event.target.type))) return void commit();
-    event.target.blur();
+    leaveBox(event.target);
   }
 
   function onBlur(event: FocusEvent<HTMLDivElement>) {

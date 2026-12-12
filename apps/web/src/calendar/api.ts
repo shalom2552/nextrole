@@ -108,10 +108,10 @@ function putItems(queryClient: QueryClient, drop: (item: DatedItem) => boolean, 
 
 const putBlock = (queryClient: QueryClient, id: string, values: EntityValues | null) => putItems(queryClient, (item) => isBlockItem(item, id), values && { id, values });
 
-function putPiece(queryClient: QueryClient, piece: DatedItem, values: EntityValues | null) {
+function putPiece(queryClient: QueryClient, piece: DatedItem, values: EntityValues | null, id = piece.id) {
   const key = pieceKey(piece);
   const part = values && { ...values, [seriesKeys.link]: piece.series ?? piece.id, [seriesKeys.day]: piece.occurrence ?? null, [seriesKeys.skipped]: false };
-  putItems(queryClient, (item) => isBlockItem(item) && pieceKey(item) === key, part && { id: piece.id, values: part });
+  putItems(queryClient, (item) => isBlockItem(item) && pieceKey(item) === key, part && { id, values: part });
 }
 
 function dropFrom(queryClient: QueryClient, piece: DatedItem, scope: OccurrenceScope) {
@@ -185,6 +185,8 @@ interface Gate {
   holds: number;
   stale: QueryKey | null;
   lines: Map<string, Line>;
+  reloaded: Promise<void>;
+  waiting: (() => void)[];
 }
 
 const gates = new WeakMap<QueryClient, Gate>();
@@ -192,7 +194,7 @@ const gates = new WeakMap<QueryClient, Gate>();
 function gateOf(queryClient: QueryClient): Gate {
   const known = gates.get(queryClient);
   if (known) return known;
-  const gate: Gate = { holds: 0, stale: null, lines: new Map() };
+  const gate: Gate = { holds: 0, stale: null, lines: new Map(), reloaded: Promise.resolve(), waiting: [] };
   gates.set(queryClient, gate);
   return gate;
 }
@@ -209,12 +211,18 @@ function hold(queryClient: QueryClient): () => void {
     if (!held) return;
     held = false;
     gate.holds -= 1;
+    if (gate.holds > 0) return;
     const stale = gate.stale;
-    if (gate.holds > 0 || !stale) return;
     gate.stale = null;
-    void queryClient.invalidateQueries({ queryKey: stale });
+    if (stale) gate.reloaded = queryClient.invalidateQueries({ queryKey: stale });
+    const waiting = gate.waiting.splice(0);
+    void gate.reloaded.then(() => {
+      for (const done of waiting) done();
+    });
   };
 }
+
+const settled = (gate: Gate) => (gate.holds > 0 ? new Promise<void>((done) => gate.waiting.push(done)) : gate.reloaded);
 
 function holdSeries(queryClient: QueryClient): () => void {
   const release = hold(queryClient);
@@ -278,7 +286,8 @@ function cachePiece(queryClient: QueryClient, piece: DatedItem, record: EntityRe
   if (line) line.confirmed = record.values;
   if (line && (write !== line.writes || line.deleted)) return;
   if (line) line.shown = record.values;
-  putPiece(queryClient, piece, record.values);
+  cacheRecord(queryClient, blockType, record);
+  putPiece(queryClient, piece, record.values, record.id);
 }
 
 interface PieceWrite {
@@ -301,6 +310,7 @@ export interface BlockWrites {
   pause: () => () => void;
   remove: (id: string, base: EntityValues) => void;
   occurrence: (piece: DatedItem, scope: OccurrenceScope, values: EntityValues | null, kind?: ChangeKind) => Promise<EntityRecord | null>;
+  settled: () => Promise<void>;
 }
 
 export function useBlockWrites(): BlockWrites {
@@ -405,6 +415,7 @@ export function useBlockWrites(): BlockWrites {
         });
         return answered;
       },
+      settled: () => settled(gate),
     };
   }, [queryClient, post, patch, erase, patchDay, eraseDay]);
 }

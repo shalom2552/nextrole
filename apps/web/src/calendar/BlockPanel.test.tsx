@@ -190,13 +190,53 @@ test("a Block links an Application and a Contact with the pickers a Task uses, a
   await waitFor(() => expect(blockWrites().at(-1)).toEqual({ method: "PATCH", url, body: { notes } }));
 });
 
-test("a new Block's panel holds only what it can save before it has a name: no links and no notes", async () => {
+test("a new Block's panel has the parts a saved one has, and a Contact and notes set before the name go out with it in one save", async () => {
   await openAddress("/calendar");
   fireEvent.click(await screen.findByRole("button", { name: newBlock }));
   const panel = await screen.findByRole("dialog", { name: newBlock });
 
-  expect(within(panel).queryByRole("button", { name: copy.terms.contact.title.one })).toBeNull();
-  expect(within(panel).queryByRole("textbox", { name: copy.terms.notes.title })).toBeNull();
+  fireEvent.click(within(panel).getByRole("button", { name: copy.terms.contact.title.one }));
+  fireEvent.click(await screen.findByRole("option", { name: /Dana Levi/ }));
+  await waitFor(() => expect(within(panel).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi"));
+  const notesBox = within(panel).getByRole("textbox", { name: copy.terms.notes.title }) as HTMLElement & { editor: Editor };
+  act(() => {
+    notesBox.focus();
+    notesBox.editor.commands.insertContent("Bring the brief");
+  });
+  await act(async () => notesBox.blur());
+  expect(blockWrites()).toEqual([]);
+
+  const name = within(panel).getByRole("textbox", { name: words.name });
+  act(() => name.focus());
+  fireEvent.change(name, { target: { value: "Prep" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+
+  const notes = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Bring the brief" }] }] };
+  await waitFor(() =>
+    expect(blockWrites().map((write) => write.body)).toEqual([{ name: "Prep", color: null, contact: dana.id, notes, ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 14) }) }]),
+  );
+  const saved = await screen.findByRole("dialog", { name: "Prep" });
+  expect(within(saved).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi");
+});
+
+test("Escape in a new Block's name asks before it drops a Contact picked for it", async () => {
+  await openAddress("/calendar");
+  fireEvent.click(await screen.findByRole("button", { name: newBlock }));
+  const panel = await screen.findByRole("dialog", { name: newBlock });
+  fireEvent.click(within(panel).getByRole("button", { name: copy.terms.contact.title.one }));
+  fireEvent.click(await screen.findByRole("option", { name: /Dana Levi/ }));
+  await waitFor(() => expect(within(panel).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi"));
+  const discard = copy.common.components.discardChanges;
+
+  fireEvent.keyDown(within(panel).getByRole("textbox", { name: words.name }), { key: "Escape" });
+  fireEvent.click(within(await screen.findByRole("alertdialog", { name: discard.title })).getByRole("button", { name: discard.cancelButton }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(screen.getByRole("dialog", { name: newBlock })).toBeDefined();
+
+  fireEvent.keyDown(within(panel).getByRole("textbox", { name: words.name }), { key: "Escape" });
+  fireEvent.click(within(await screen.findByRole("alertdialog", { name: discard.title })).getByRole("button", { name: discard.confirmButton }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: newBlock })).toBeNull());
+  expect(blockWrites()).toEqual([]);
 });
 
 test("Delete in the panel deletes at once and closes it, and Undo brings the Block back", async () => {
@@ -284,7 +324,7 @@ test("a draft is saved once when its name is committed, then the panel is the ne
   expect(blockButton("Deep Work")).toBeDefined();
 });
 
-test("Enter on a draft's name saves it and leaves the box, as Enter does in any name field", async () => {
+test("Enter on a draft's name saves it and leaves the box for the panel, as Enter does in any name field", async () => {
   await openAddress("/calendar");
   fireEvent.click(await screen.findByRole("button", { name: newBlock }));
   const name = within(await screen.findByRole("dialog", { name: newBlock })).getByRole("textbox", { name: words.name });
@@ -295,7 +335,7 @@ test("Enter on a draft's name saves it and leaves the box, as Enter does in any 
 
   const panel = await screen.findByRole("dialog", { name: "Deep Work" });
   await waitFor(() => expect(blockWrites()).toHaveLength(1));
-  expect(panel.contains(document.activeElement) && document.activeElement?.matches("textarea")).toBe(false);
+  await waitFor(() => expect(document.activeElement).toBe(panel));
 });
 
 test("a draft's color and times are kept until the name saves them all in one go", async () => {
@@ -376,10 +416,12 @@ test("a click on an empty slot drafts an hour there, and Close drops a draft wit
   expect(blockWrites()).toEqual([]);
 });
 
-test("a Block gone by an undo elsewhere closes its panel", async () => {
+test("a Block gone by an undo elsewhere closes its panel after one read of it", async () => {
   await openBlock();
   const rest = globalThis.fetch;
+  let reads = 0;
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === `/api/entities/blocks/${outreach.id}`) reads += 1;
     if (url === "/api/changes/undo-latest") {
       api.records.blocks = [];
       return Response.json({ undone: { id: "change-0", label: copy.changes.added(copy.terms.block, "Outreach") } });
@@ -392,4 +434,6 @@ test("a Block gone by an undo elsewhere closes its panel", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(address()).toBe("/calendar");
   expect(screen.queryByText(copy.calendar.blockGone)).toBeNull();
+  await act(async () => {});
+  expect(reads).toBe(1);
 });

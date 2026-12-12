@@ -90,7 +90,7 @@ docker compose run --rm -e UI_CHECK_BASE=http://web-dev:5173 browser node script
 
 ### ui-flows
 
-`scripts/ui-flows.mjs` uses the dev app on the phone profile (412 wide, touch, CPU 6x slower) and records each state from the press until the page settles. It checks that a Task tick in the Calendar head and in the Tasks list changes once, that a held Block shows its handle ring on its bottom edge and leaves nothing behind after release, and that Enter in a new Block's name and in a record name sends one save and takes focus out of the box. It writes to the dev database and undoes each change it made by change id, also when a flow fails. About a minute.
+`scripts/ui-flows.mjs` uses the dev app on the phone profile (412 wide, touch, CPU 6x slower) and records each state from the press until the page settles. It checks that a Task tick in the Calendar head and in the Tasks list changes once, that a held Block shows its handle ring on its bottom edge and leaves nothing behind after release, that Enter in a new Block's name and in a record name sends one save and takes focus out of the box, and that a repeating Block's draft shows its saved name from Save on, in the panel and the grid, for each scope. It writes to the dev database and undoes each change it made by change id, also when a flow fails. About a minute.
 
 ```sh
 docker compose run --rm browser node scripts/ui-flows.mjs

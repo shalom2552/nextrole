@@ -1683,7 +1683,7 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
     field-sizing: content;
   }
 }
-[data-slot="record-name"] [data-slot="line-input"] {
+:is([data-slot="record-name"], [data-slot="panel-name"]) [data-slot="line-input"] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   field-sizing: content;

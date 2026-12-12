@@ -197,7 +197,7 @@ function fakeResizes() {
 }
 
 function sized(element: HTMLElement, height: () => number) {
-  Object.defineProperty(element, "offsetHeight", { configurable: true, get: height });
+  element.getBoundingClientRect = () => new DOMRect(0, 0, 0, height());
 }
 
 test("on a phone a sheet keeps the tallest height it reached while its content shrinks, up to the sheet's own cap, and the next opening starts over", async () => {

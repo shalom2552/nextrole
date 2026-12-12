@@ -726,7 +726,7 @@ test("the popover keeps the tallest height it reached while open", async () => {
     const panel = await openInboxOnContacts(2);
     await within(panel).findByText(words.followUpDue.title("Lena Hartmann"));
     let height = 420;
-    Object.defineProperty(panel, "offsetHeight", { configurable: true, get: () => height });
+    panel.getBoundingClientRect = () => new DOMRect(0, 0, 0, height);
     const resized = () => {
       for (const callback of observed) callback([]);
     };

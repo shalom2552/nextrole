@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import type { Editor } from "@tiptap/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
-import { api, openAddress, resetPage, serve, toastOf, watchUndo } from "../entities/entity-pages-fixtures";
+import { api, hold, openAddress, resetPage, serve, toastOf, watchUndo } from "../entities/entity-pages-fixtures";
 import { testRecord } from "../entities/fake-api";
 import { fakeOptionListsApi, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
@@ -267,14 +267,13 @@ test("edits in a repeating Block's panel send nothing until Save, which asks onc
   expect(watched.written).toHaveLength(1);
 });
 
-test("notes in a repeating Block's panel wait for Save, which leaves This Block out, and go to the whole series", async () => {
+test("notes typed in a repeating Block's panel show the bar before the box loses focus, wait for Save, which leaves This Block out, and go to the whole series", async () => {
   await openOn("2026-12-10");
   const { editor } = notesBox();
   act(() => {
     editor.commands.focus();
     editor.commands.insertContent("Warm intros first");
   });
-  act(() => editor.commands.blur());
   await waitFor(() => expect(noBar()).not.toBeNull());
   expect(blockWrites()).toEqual([]);
 
@@ -315,6 +314,55 @@ test("This Block renames that day alone", async () => {
   expect(await screen.findByRole("button", { name: /^Calls, /, hidden: true })).toBeDefined();
   expect(pieceOn("Friday, December 11")).toBeDefined();
   expect(address()).toBe(`/calendar?block=${outreach.id}&on=2026-12-10`);
+});
+
+function watchNames(day: string) {
+  const seen: string[] = [];
+  const read = () => {
+    const dialog = document.querySelector("[role=dialog]");
+    const title = document.getElementById(dialog?.getAttribute("aria-labelledby") ?? "")?.textContent;
+    const contact = dialog && within(dialog as HTMLElement).queryByRole("button", { name: copy.terms.contact.title.one, hidden: true })?.textContent;
+    const grid = [...(screen.queryByRole("group", { name: day, hidden: true })?.querySelectorAll("[data-slot=calendar-item]") ?? [])].map((item) => item.querySelector(":scope > span")?.textContent);
+    const state = `${title} ${contact} | ${grid.join()}`;
+    if (seen.at(-1) !== state) seen.push(state);
+  };
+  const observer = new MutationObserver(read);
+  observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  read();
+  return { seen, stop: () => observer.disconnect() };
+}
+
+function holdPatches() {
+  const held = hold();
+  const fetchRest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") await held.promise;
+    return fetchRest(url, init);
+  });
+  return held;
+}
+
+test.each([scope.day, scope.after, scope.all])("Save for %s shows the saved values from the moment of Save, in the panel and the grid, and never the old ones again", async (answer) => {
+  const dana = testRecord(70, { name: "Dana Levi" });
+  setup([outreach], [dana]);
+  await openOn("2026-12-10");
+  edit(copy.records.blocks.name, "Calls");
+  fireEvent.click(within(panel()).getByRole("button", { name: copy.terms.contact.title.one }));
+  fireEvent.click(await screen.findByRole("option", { name: /Dana Levi/ }));
+  const asked = await save();
+  const patch = holdPatches();
+  const names = watchNames("Thursday, December 10");
+
+  fireEvent.click(within(asked).getByRole("button", { name: answer }));
+  await waitFor(() => expect(names.seen.at(-1)).toBe("Calls Dana Levi | Calls"));
+  await act(async () => {});
+  patch.release();
+  await waitFor(() => expect(blockWrites()).toHaveLength(1));
+  await waitFor(() => expect(pieces("Calls").length).toBeGreaterThan(answer === scope.day ? 0 : 1));
+  await act(async () => {});
+  names.stop();
+
+  expect(names.seen).toEqual(["Calls Dana Levi | Outreach", "Calls Dana Levi | Calls"]);
 });
 
 test("Save on a past day offers This Block and All Blocks", async () => {

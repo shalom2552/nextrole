@@ -1,8 +1,9 @@
-import { type BlockTimes, blockType, clockMinutes, copy, type EntityRecord, type FieldDefinition, minutesInDay, type Reminder, wallClock, wallInstant } from "@nextrole/shared";
+import { type BlockTimes, blockType, clockMinutes, copy, type EntityRecord, type FieldDefinition, minutesInDay, type RelatedRecord, type Reminder, wallClock, wallInstant } from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { leaveBox } from "@/lib/focus-lost";
 import { DateBox } from "../components/DateBox";
 import { ErrorText } from "../components/ErrorText";
 import { IconButton } from "../components/IconButton";
@@ -68,6 +69,8 @@ const daysLater = (bottom: number) => Math.max(0, Math.ceil(bottom / minutesInDa
 const timesOf = (span: Span, timeZone: string): BlockTimes =>
   span.bottom > span.top ? spanTimes(span, timeZone) : { start: wallInstant(span.day, span.top, timeZone), end: wallInstant(span.day, span.bottom, timeZone) };
 
+export const holdsMore = (block: PanelBlock) => block.id === null && (block.application !== null || block.contact !== null || block.notes !== null);
+
 function kindOf(block: PanelBlock): string {
   if (block.id === null) return copy.records.page.new(copy.terms.block);
   return block.rule && block.rule.repeat !== "never" ? copy.calendar.repeatingBlock : copy.terms.block.title.one;
@@ -79,6 +82,8 @@ export function BlockPanel({ block, draft: edits, onClose, afterClose, onDelete,
   const shown = block ?? held;
   const draft = shown?.id === null;
   const shownId = shown?.id ? shown.key : null;
+  const [picked, setPicked] = useState<Record<string, RelatedRecord>>({});
+  const onRelated = useCallback((record: RelatedRecord) => setPicked((was) => ({ ...was, [record.id]: record })), []);
 
   const shownRule = useRef(props.onRule);
   useLayoutEffect(() => {
@@ -107,8 +112,15 @@ export function BlockPanel({ block, draft: edits, onClose, afterClose, onDelete,
     >
       {shown && (
         <DialogViewBody footer={edits?.dirty && <DraftBar draft={edits} />}>
-          <DraftMark dirty={edits?.dirty === true} />
-          <PanelFields key={`${shown.key}:${edits?.fresh ?? 0}`} block={shown} instant={edits !== null} {...props} onRule={saveRule} />
+          <DraftMark dirty={edits?.dirty === true || holdsMore(shown)} />
+          <PanelFields
+            key={`${shown.key}:${edits?.fresh ?? 0}`}
+            block={{ ...shown, related: { ...shown.related, ...picked } }}
+            instant={edits !== null}
+            {...props}
+            onRule={saveRule}
+            onRelated={onRelated}
+          />
         </DialogViewBody>
       )}
     </ResponsiveDialog>
@@ -137,16 +149,17 @@ type FieldsProps = Omit<BlockPanelProps, "block" | "draft" | "onClose" | "afterC
   block: PanelBlock;
   instant: boolean;
   onRule: (rule: Reminder, name: string) => void;
+  onRelated: (record: RelatedRecord) => void;
 };
 
-function PanelFields({ block, instant, timeZone, draftName, draftError, onDraftName, onCommitDraft, onDropDraft, onValue, onTimes, onRule }: FieldsProps) {
+function PanelFields({ block, instant, timeZone, draftName, draftError, onDraftName, onCommitDraft, onDropDraft, onValue, onTimes, onRule, onRelated }: FieldsProps) {
   const nameId = useId();
   const notesId = useId();
   const notesBoxId = useId();
   const saved = block.id !== null;
   const save: SaveField = (field, value) => onValue(field.key as PanelKey, value);
   const property = (field: FieldDefinition) => (
-    <PanelProperty key={field.key} field={field} value={block[field.key as keyof BlockValues]} recordId={block.id ?? undefined} related={block.related} onSave={save} />
+    <PanelProperty key={field.key} field={field} value={block[field.key as keyof BlockValues]} recordId={block.id ?? undefined} related={block.related} onRelated={onRelated} onSave={save} />
   );
   return (
     <div className="flex flex-col gap-calendar-panel-gap">
@@ -164,16 +177,23 @@ function PanelFields({ block, instant, timeZone, draftName, draftError, onDraftN
       <div data-slot="record-properties" className="flex flex-col">
         {block.rule && <RepeatField rule={block.rule} instant={instant} onSave={(rule) => onRule(rule, block.name)} />}
         {property(colorField)}
-        {saved && linkFields.map(property)}
+        {linkFields.map(property)}
       </div>
-      {saved && (
-        <section aria-labelledby={notesId} className="flex flex-col gap-label">
-          <h3 id={notesId} className="text-field-label text-faint">
-            {notesField.label}
-          </h3>
-          <EntityInlineField type={blockType} id={notesBoxId} recordId={block.id ?? undefined} field={notesField} value={block.notes} placeholder={notesField.placeholder} onSave={save} />
-        </section>
-      )}
+      <section aria-labelledby={notesId} className="flex flex-col gap-label">
+        <h3 id={notesId} className="text-field-label text-faint">
+          {notesField.label}
+        </h3>
+        <EntityInlineField
+          type={blockType}
+          id={notesBoxId}
+          recordId={block.id ?? undefined}
+          field={notesField}
+          value={block.notes}
+          placeholder={notesField.placeholder}
+          saveOn={instant ? "change" : undefined}
+          onSave={save}
+        />
+      </section>
     </div>
   );
 }
@@ -183,14 +203,25 @@ interface PanelPropertyProps {
   value: unknown;
   recordId?: string;
   related?: EntityRecord["related"];
+  onRelated: (record: RelatedRecord) => void;
   onSave: SaveField;
 }
 
-function PanelProperty({ field, value, recordId, related, onSave }: PanelPropertyProps) {
+function PanelProperty({ field, value, recordId, related, onRelated, onSave }: PanelPropertyProps) {
   const id = useId();
   return (
     <RecordProperty label={field.label} htmlFor={id}>
-      <EntityInlineField type={blockType} id={id} recordId={recordId} related={related} field={field} value={value} placeholder={field.placeholder ?? copy.common.none} onSave={onSave} />
+      <EntityInlineField
+        type={blockType}
+        id={id}
+        recordId={recordId}
+        related={related}
+        onRelated={onRelated}
+        field={field}
+        value={value}
+        placeholder={field.placeholder ?? copy.common.none}
+        onSave={onSave}
+      />
     </RecordProperty>
   );
 }
@@ -236,7 +267,7 @@ function DraftName({ id, value, error, onChange, onCommit, onDrop }: DraftNamePr
           if (event.key === "Escape") onDrop();
           if (event.key === "Enter") {
             event.preventDefault();
-            event.currentTarget.blur();
+            leaveBox(event.currentTarget);
           }
         }}
         onBlur={() => mounted.current && onCommit()}

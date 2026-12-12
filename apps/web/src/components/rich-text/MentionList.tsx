@@ -12,6 +12,7 @@ import { loadFailure } from "../../api/query-client";
 import { PickerError } from "../picker/PickerMenu";
 import { usePickerHighlight } from "../picker/picker-highlight";
 import { pageGutter } from "../page-gutter";
+import { scrollerOf } from "./scroller";
 
 interface MentionListHandle {
   onKeyDown: (event: KeyboardEvent) => boolean;
@@ -111,15 +112,19 @@ export function placeMention({ caret, view, natural, width, gutter, gap }: Menti
   return { top, left, room };
 }
 
-function visibleArea(): Area {
+function visibleArea(scroller: Element): Area {
   const view = window.visualViewport;
-  return view ? { left: view.offsetLeft, top: view.offsetTop, width: view.width, height: view.height } : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+  const screen = view ? { left: view.offsetLeft, top: view.offsetTop, width: view.width, height: view.height } : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+  if (scroller === document.documentElement) return screen;
+  const box = scroller.getBoundingClientRect();
+  const top = Math.max(screen.top, box.top);
+  return { ...screen, top, height: Math.max(0, Math.min(screen.top + screen.height, box.bottom) - top) };
 }
 
-function place(element: HTMLElement, caret: DOMRect | null | undefined) {
+function place(element: HTMLElement, scroller: Element, caret: DOMRect | null | undefined) {
   if (!caret) return;
   element.style.removeProperty("--mention-room");
-  const { top, left, room } = placeMention({ caret, view: visibleArea(), natural: element.offsetHeight, width: element.offsetWidth, gutter: pageGutter(), gap: mentionGap });
+  const { top, left, room } = placeMention({ caret, view: visibleArea(scroller), natural: element.offsetHeight, width: element.offsetWidth, gutter: pageGutter(), gap: mentionGap });
   element.style.setProperty("--mention-room", `${room}px`);
   Object.assign(element.style, { left: `${left}px`, top: `${top}px`, visibility: "" });
 }
@@ -140,7 +145,8 @@ export function mentionSuggestion(exclude: () => string | undefined): Omit<Sugge
           const element = renderer.element;
           Object.assign(element.style, { position: "fixed", left: "0", top: "0", visibility: "hidden" });
           caret = props.clientRect;
-          const update = () => place(element, caret?.());
+          const scroller = scrollerOf(props.editor.view.dom);
+          const update = () => place(element, scroller, caret?.());
           unmount = props.mount(element, { onPosition: update });
           window.visualViewport?.addEventListener("resize", update, { signal: view.signal });
           window.visualViewport?.addEventListener("scroll", update, { signal: view.signal });

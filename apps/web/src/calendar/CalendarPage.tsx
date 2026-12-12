@@ -63,7 +63,7 @@ import { DiscardChangesDialog } from "../components/DiscardChangesDialog";
 import { showErrorToast, showMessageToast } from "../undo/undo";
 import { blockFields, itemValues, type Placed, placedOn, placedKind, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
 import { type BlockEdits, type BlockValues, editValues, pendingEdits, type SavedBlock, scopesFor } from "./block-draft";
-import { BlockPanel, type PanelBlock, type PanelKey } from "./BlockPanel";
+import { BlockPanel, holdsMore, type PanelBlock, type PanelKey } from "./BlockPanel";
 import { Calendar, type CalendarHead, dayName, itemAfter, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
 import { DayPanel } from "./DayPanel";
 import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
@@ -78,9 +78,8 @@ import { WithSidePanel } from "../components/page-parts";
 import type { Step } from "../components/swipe";
 import { usePager } from "../components/pager";
 
-interface BlockDraft extends BlockTimes {
+interface BlockDraft extends BlockTimes, BlockValues {
   key: string;
-  color: string | null;
 }
 
 type DraftValues = BlockDraft & { name: string };
@@ -192,13 +191,29 @@ function addressFixed(record: EntityRecord | undefined, { on, placed, today, tim
   return placed === "away" ? { on, day: on } : null;
 }
 
+interface Sent {
+  keys: readonly string[];
+  edits: BlockEdits;
+}
+
+const withSent = (item: DatedItem, { name, color, times }: BlockEdits): DatedItem => ({
+  ...item,
+  ...(name !== undefined && { title: name }),
+  ...(color !== undefined && { color }),
+  ...(times && { at: times.start, end: times.end }),
+});
+
 const baseOf = (block: PanelBlock): EntityValues => ({ name: block.name, color: block.color, application: block.application, contact: block.contact, ...blockValues(block.times) });
+
+const draftValueKeys = ["color", "application", "contact", "notes"] as const;
+
+const setValues = (draft: BlockValues): EntityValues => Object.fromEntries(draftValueKeys.flatMap((key) => (key === "color" || draft[key] !== null ? [[key, draft[key]]] : [])));
 
 function draftEdits(sent: DraftValues, now: DraftValues): EntityValues | null {
   const name = now.name.trim();
   const edits: EntityValues = {
     ...(name !== "" && name !== sent.name && { name }),
-    ...(now.color !== sent.color && { color: now.color }),
+    ...Object.fromEntries(draftValueKeys.flatMap((key) => (now[key] !== sent[key] ? [[key, now[key]]] : []))),
     ...((now.start !== sent.start || now.end !== sent.end) && blockValues(now)),
   };
   return Object.keys(edits).length > 0 ? edits : null;
@@ -272,7 +287,11 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const tasksShown = kinds.tasks !== null && !hidden.has(kinds.tasks);
   const press = useCallback((pressed: string, anchor: HTMLElement) => setOpenDay({ day: pressed, anchor, open: true }), []);
   const itemsOf = useCallback<ItemsOf>((all) => (all ? all.filter((each) => !hidden.has(datedGroupOf(each, kinds.groups)?.key ?? "")) : noItems), [hidden, kinds.groups]);
-  const items = useMemo(() => itemsOf(answered), [itemsOf, answered]);
+  const [sent, setSent] = useState<Sent | null>(null);
+  const items = useMemo(() => {
+    const shown = itemsOf(answered);
+    return sent ? shown.map((each) => (isBlockItem(each) && sent.keys.includes(pieceKey(each)) ? withSent(each, sent.edits) : each)) : shown;
+  }, [itemsOf, answered, sent]);
   const more = dated.data?.more ?? noMore;
   const roomy = !useBelow("lg");
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
@@ -296,7 +315,16 @@ function CalendarDays({ settings }: { settings: Settings }) {
         ? shut
           ? null
           : blockOf(opened, partId === null ? undefined : part, item, on, timeZone)
-        : draft && { id: null, key: draft.key, name: draftName.name, times: { start: draft.start, end: draft.end }, color: draft.color, application: null, contact: null, notes: null },
+        : draft && {
+            id: null,
+            key: draft.key,
+            name: draftName.name,
+            times: { start: draft.start, end: draft.end },
+            color: draft.color,
+            application: draft.application,
+            contact: draft.contact,
+            notes: draft.notes,
+          },
     [selected, shut, opened, partId, part, item, on, timeZone, draft, draftName.name],
   );
   const piece = useMemo<DatedItem | null>(
@@ -319,15 +347,15 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const pending = useMemo(() => (saved && drafted.key === draftKey ? pendingEdits(saved, drafted.edits) : {}), [saved, drafted, draftKey]);
   const dirty = Object.keys(pending).length > 0;
   const dirtyNow = useRef(dirty);
-  dirtyNow.current = dirty;
+  dirtyNow.current = dirty || (block !== null && holdsMore(block));
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const unlessDraft = useCallback((go: () => void) => (dirtyNow.current ? setLeaving(() => go) : go()), []);
   const shownBlock = useMemo<PanelBlock | null>(() => {
     if (!block || !saved) return block;
-    const { times, rule, ...values } = drafted.edits;
+    const { times, rule, ...values } = { ...(sent?.keys.includes(block.key) && sent.edits), ...drafted.edits };
     const shownTimes = times ?? block.times;
     return { ...block, ...values, times: shownTimes, rule: { ...(rule ?? saved.rule), at: shownTimes.start } };
-  }, [block, saved, drafted.edits]);
+  }, [block, saved, sent, drafted.edits]);
   const draftEdit = (edit: BlockEdits) => setDrafted((was) => ({ ...was, edits: { ...was.edits, ...edit } }));
   const dropEdits = () => setDrafted((was) => ({ ...was, edits: {}, fresh: was.fresh + 1 }));
   const latest = useRef({ draft, name: draftName.name });
@@ -411,7 +439,10 @@ function CalendarDays({ settings }: { settings: Settings }) {
     },
     [navigate, show, unlessDraft],
   );
-  const onDraft = useCallback((times: BlockTimes) => unlessDraft(() => show(withoutBlock, { key: newId(), ...times, color: null })), [show, unlessDraft]);
+  const onDraft = useCallback(
+    (times: BlockTimes) => unlessDraft(() => show(withoutBlock, { key: newId(), ...times, color: null, application: null, contact: null, notes: null })),
+    [show, unlessDraft],
+  );
   const isOpen = useCallback(
     (shown: DatedItem) => {
       const { search: current } = here();
@@ -420,9 +451,10 @@ function CalendarDays({ settings }: { settings: Settings }) {
     [here],
   );
   const followOccurrence = useCallback(
-    (changed: DatedItem, written: EntityRecord | null, from: string, day?: string) => {
+    (changed: DatedItem, written: EntityRecord | null, from: string, day?: string, onFollow?: (key: string) => void) => {
       if (!written || !isOpen(changed)) return;
       const opened = repeatingDay(written, from, timeZone, weekStart);
+      onFollow?.(opened ? `${written.id}:${opened}` : written.id);
       void navigate({
         to: calendarPath,
         search: (current: Search) => ({ ...withoutBlock(current), ...(day && { day }), block: written.id, ...(opened && { on: opened }) }),
@@ -434,10 +466,10 @@ function CalendarDays({ settings }: { settings: Settings }) {
     [isOpen, navigate, timeZone, weekStart],
   );
   const changeOccurrence = useCallback(
-    async (changed: DatedItem, scope: OccurrenceScope, values: EntityValues, kind: ChangeKind, day?: string) => {
+    async (changed: DatedItem, scope: OccurrenceScope, values: EntityValues, kind: ChangeKind, day?: string, onFollow?: (key: string) => void) => {
       const written = await writes.occurrence(changed, scope, values, kind);
       const moved = readReminder(values[startKey]);
-      if (scope !== "day") followOccurrence(changed, written, moved ? reminderDay(moved, timeZone) : (changed.occurrence ?? today), day);
+      if (scope !== "day") followOccurrence(changed, written, moved ? reminderDay(moved, timeZone) : (changed.occurrence ?? today), day, onFollow);
     },
     [writes, followOccurrence, timeZone, today],
   );
@@ -492,7 +524,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     if (!current || current.key !== key || typed === "" || creating.current.has(key)) return;
     const sent = { ...current, name: typed };
     creating.current.set(key, sent);
-    writes.create({ name: typed, color: current.color, ...blockValues(current) }).then(
+    writes.create({ name: typed, ...setValues(current), ...blockValues(current) }).then(
       (created) => {
         const edits = draftEdits(sent, creating.current.get(key) ?? sent);
         if (edits) writes.save(created.id, edits, created.values).catch((error: unknown) => showErrorToast(error, copy.common.saveError));
@@ -508,17 +540,34 @@ function CalendarDays({ settings }: { settings: Settings }) {
   }
 
   function dropDraft(key: string) {
-    latest.current = { draft: null, name: "" };
-    if (here().state.blockDraft?.key === key) close();
+    unlessDraft(() => {
+      latest.current = { draft: null, name: "" };
+      if (here().state.blockDraft?.key === key) close();
+    });
   }
 
   async function saveEdits() {
-    if (!piece?.occurrence || !saved) return;
+    if (!piece?.occurrence || !saved || !block) return;
     const edits = pending;
     const scope = await ask(piece, "save", scopesFor(piece.occurrence, today, edits));
     if (!scope) return;
+    const { key } = block;
+    let sending: Sent = { keys: [key], edits };
+    setSent(sending);
     dropEdits();
-    changeOccurrence(piece, scope, editValues(saved, edits, scope), "changed", edits.times && follow(edits.times)).catch((error: unknown) => showErrorToast(error, copy.common.saveError));
+    const followed = (next: string) => {
+      sending = { keys: [key, next], edits };
+      setSent(sending);
+    };
+    try {
+      await changeOccurrence(piece, scope, editValues(saved, edits, scope), "changed", edits.times && follow(edits.times), followed);
+      await writes.settled();
+    } catch (error) {
+      showErrorToast(error, copy.common.saveError);
+      setDrafted((was) => (was.key === key ? { ...was, edits: { ...edits, ...was.edits }, fresh: was.fresh + 1 } : was));
+    } finally {
+      setSent((was) => (was === sending ? null : was));
+    }
   }
 
   async function saveTimes(times: BlockTimes): Promise<string | null> {
@@ -545,7 +594,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     if (!block) return null;
     if (key === "name" && (typeof value !== "string" || value.trim() === "")) return copy.fields.value.required(words.name);
     if (block.id === null) {
-      if (key === "color") keepDraft({ color: idOf(value) });
+      if (key !== "name") keepDraft({ [key]: key === "notes" ? ((value as RichTextDoc | null) ?? null) : idOf(value) });
       return null;
     }
     if (piece) {
