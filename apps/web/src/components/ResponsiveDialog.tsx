@@ -247,7 +247,7 @@ export function ResponsiveDialog({
     else leave(kind);
   }, []);
 
-  useBackCloses(open ? pushed.length + (routed ? 0 : 1) : 0, () => viewAction("cancel"));
+  useBackCloses(open ? pushed.length + (routed && !anyDirty ? 0 : 1) : 0, () => viewAction("cancel"));
 
   const area = open ? dock?.parentElement : null;
   useEffect(() => {

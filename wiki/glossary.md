@@ -32,8 +32,8 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Block**: time the user placed on the Calendar, with a name ("Outreach 09:00-10:00"); may repeat. _Avoid_: Time block, Slot, Event.
 **Repeat**: the one rule a Reminder, Task or Block repeats by: every N days, weeks on chosen weekdays, or months, with an optional end day (decisions D109). _Avoid_: Recurrence.
 **Series**: a repeating Block, one record whose days are worked out on read; a changed or deleted day is a Block naming it (decisions-calendar D95). _Avoid_: Recurring event.
-**Occurrence**: one day of a Series or of a repeating Task or Reminder; a code word, the UI says "day" ("Only This Day"). _Avoid_: Instance.
-**Applies To**: the Block panel's choice of which days of a Series an edit changes: Only This Day, This Day and After, All Days. _Avoid_: Scope (the code's word).
+**Occurrence**: one day of a Series or of a repeating Task or Reminder; a code word, the UI says "Block" ("This Block"). _Avoid_: Instance.
+**Scope question**: the alert asking which Blocks of a Series a change reaches: This Block, This and Following Blocks, All Blocks; the code's scopes `day`, `after`, `all`. _Avoid_: Applies To.
 **Goal**: a weekly number for one activity the app counts itself ("10 Applications a week") (decisions-calendar D97). _Avoid_: Target, Quota.
 **Task**: a to-do the user ticks, with an optional day and time; with a time it rings as a Reminder does (decisions-calendar D96). _Avoid_: Todo.
 **To Do**: the Tasks page's starter saved view, Status is Open; on the Calendar a day's open Tasks read "N to do". _Avoid_: Todo, Inbox.

@@ -7,10 +7,11 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 ## D95 A Block is a hidden record type; a repeating Block is one record whose days are worked out on read
 - Why: a record type gives notes with @mentions, undo and export; storing each day needs a timer (decisions-dashboard D82) or a read that writes (decisions D24).
 - Only changed and deleted days are stored: a Block naming its `series` and `seriesDay`, `skipped` when deleted.
-- A change is "only this day", "this day and after" (the series ends, a new one starts) or "all days" (the series itself, past days too); a past day has no "this day and after". (user)
-- "This day and after" drops the changed days after the cut; "all days" gives changed days the new name or colour unless that day changed it itself. (user)
-- A rule change (repeat, weekdays, every, ends) applies from that day on, with no question.
-- The Block panel never asks: its Applies To picks the days, default Only This Day. The question is only for a drag, resize or Delete on the grid: asked from the panel it stacked two surfaces.
+- A change is to This Block, This and Following Blocks (the series ends, a new one starts) or All Blocks (the series itself, past days too); a past day has no This and Following. (user)
+- This and Following drops the changed days after the cut; All Blocks gives changed days the new name or colour unless that day changed it itself. (user)
+- A rule change (repeat, weekdays, every, ends) is never offered This Block: a lone day cannot repeat.
+- A repeating Block's panel edits a draft; Save asks the scope question once and makes one journal change and one Undo; Cancel or leaving drops it. A one-off Block saves as it goes. (user)
+- Rejected: an Applies To picker in the panel, because the scope was chosen before the edit and each edit wrote alone. (user)
 - Search lists the series, not its days; an address opens the day asked for, or with no day the series' next real day.
 - A deleted day takes no write (409) and its address opens no panel, nor does a day off the series: an old address brought a deleted day back unseen.
 - Known limit: `until` is a day with no zone, so a day split in one time zone and read in another draws twice; a fix needs a table change.

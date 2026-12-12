@@ -83,7 +83,7 @@ export const server = {
     scopeError: "Name the scope as day, after or all.",
     notOccurrenceError: "That day isn’t part of the series.",
     deletedError: "That day was deleted.",
-    repeatError: "The repeat can change only from this day on.",
+    repeatError: `The repeat can’t change on one ${terms.block.sentence.one} alone.`,
     pastError: "A past day can change only on its own.",
   },
 

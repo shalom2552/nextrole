@@ -153,7 +153,7 @@ describe("only this day", () => {
   });
 });
 
-describe("this day and after", () => {
+describe("this and following", () => {
   test("from a later day ends the series the day before, drops its changed days from then, and starts a new series with the edits; one Undo restores the exact rows", async () => {
     const series = await outreach();
     await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "11:00", "12:00")));
@@ -320,7 +320,7 @@ describe("all days", () => {
 
     const { data, change: made } = await written(await change(series.id, "2026-11-27", "all", { name: "Reach Out" }));
     expect(made.label).toBe(changeLabel.occurrence(block, "Outreach", "2026-11-27", "all", "changed"));
-    expect(made.label).toBe("Block “Outreach” changed on all days");
+    expect(made.label).toBe("All blocks “Outreach” changed");
     expect(data.id).toBe(series.id);
     expect(await week("2026-11-23")).toEqual(["2026-11-23 09:00 Reach Out", "2026-11-24 09:00 Calls", "2026-11-25 11:00 Reach Out", "2026-11-27 09:00 Reach Out"]);
     expect(await week("2026-11-16", "2026-11-17")).toEqual(["2026-11-16 09:00 Reach Out", "2026-11-17 09:00 Reach Out"]);
@@ -359,7 +359,7 @@ describe("all days", () => {
     const before = await rows();
 
     const { change: deleted } = await written(await remove(series.id, "2026-11-25", "all"));
-    expect(deleted.label).toBe("Block “Calls” deleted on all days");
+    expect(deleted.label).toBe("All blocks “Calls” deleted");
     expect(await rows()).toEqual([]);
     await undo(deleted.id);
     expect(await rows()).toEqual(before);

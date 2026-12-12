@@ -16,7 +16,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 - Act at once and offer Undo. Confirm only before a loss Undo cannot restore or the user cannot see coming. (user)
 - Errors show at the field; the client checks only what the server cannot. (user)
 - Toasts sit at the bottom center of the window, not of the main panel. (user)
-- Press the thing to edit it: a value saves in place, with no Save button. (user) The one exception is Dashboard Edit mode, with Save Changes and Discard Changes (decisions-dashboard D92).
+- Press the thing to edit it: a value saves in place, with no Save button. (user) The exceptions are Dashboard Edit mode (decisions-dashboard D92) and a repeating Block's panel (decisions-calendar D95).
 - New opens the record's full page as a draft, never a create dialog; Tasks also have a one-line add row. (user, 2026-12-06)
 
 ## Containers

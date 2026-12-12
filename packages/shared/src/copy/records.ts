@@ -224,8 +224,6 @@ export const records = {
     end: "End",
     time: "Time",
     repeat: "Repeat",
-    appliesTo: "Applies To",
-    ruleFrom: { day: "Repeat changes apply from this day on.", today: "Repeat changes apply from today on." },
     color: terms.color.title.one,
     series: "Series",
     seriesDay: "Series Day",

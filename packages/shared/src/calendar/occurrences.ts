@@ -3,7 +3,7 @@ import { dayNumber, daysAfter, type WeekStart } from "../days.js";
 import { type EntityType, type FieldDefinition, isStoredField, type SeriesFields } from "../entity-types.js";
 import type { EntityValues } from "../fields/entity-values.js";
 import { type Reminder, readReminder, reminderOf } from "../fields/reminder.js";
-import { isOccurrence, movedRule, occurrenceFrom, onItsDays, reminderDay, reminderOn, sameRepeat, sameRule } from "../fields/repeat.js";
+import { isOccurrence, movedRule, onItsDays, reminderDay, reminderOn, sameRule } from "../fields/repeat.js";
 
 export const occurrenceScopes = ["day", "after", "all"] as const;
 
@@ -163,19 +163,3 @@ export function occurrenceWrite(
 }
 
 export const isOccurrenceRefusal = (write: OccurrenceWrite | OccurrenceRefusal): write is OccurrenceRefusal => "status" in write;
-
-export interface RuleChange {
-  day: string;
-  scope: OccurrenceScope;
-  values: EntityValues;
-}
-
-export function ruleChange(type: EntityType, series: Values, occurrence: string, next: Reminder, picked: OccurrenceScope, today: string, timeZone: string, weekStart: WeekStart): RuleChange | null {
-  const { start } = seriesShapeOf(type);
-  const rule = readReminder(series[start.key]);
-  if (!rule) return null;
-  const all = picked === "all" || sameRepeat(rule, next);
-  const day = all ? occurrence : occurrenceFrom(rule, occurrence < today ? today : occurrence, timeZone, weekStart);
-  if (day === null) return null;
-  return { day, scope: all ? "all" : "after", values: { [start.key]: reminderOf(reminderOn(rule, day, timeZone), next.repeat, next) } };
-}

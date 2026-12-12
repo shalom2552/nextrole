@@ -30,7 +30,6 @@ import {
   readReminder,
   reminderDay,
   resolveEntityType,
-  ruleChange,
   seriesShapeOf,
   type Settings,
   type WeekStart,
@@ -62,8 +61,10 @@ import { useExit } from "../hooks/use-exit";
 import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
 import { useSettings } from "../settings/api";
+import { DiscardChangesDialog } from "../components/DiscardChangesDialog";
 import { showErrorToast, showMessageToast } from "../undo/undo";
 import { blockFields, itemValues, type Placed, placedOn, placedKind, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
+import { type BlockEdits, editValues, pendingEdits, type SavedBlock, scopesFor } from "./block-draft";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
 import { Calendar, type DayPress, dayName, itemAfter, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
 import { DayChip, type DayOthers, type DayTasks, DayTasksSurface, dayTasksOf, type OpenDay, othersCount, withoutTasks } from "./DayTasks";
@@ -183,8 +184,6 @@ function addressFixed(record: EntityRecord | undefined, { on, placed, today, tim
   if (!isOccurrence(rule, on, timeZone, weekStart) || placed === "gone") return "drop";
   return placed === "away" ? { on, day: on } : null;
 }
-
-const scopesOn = (on: string, today: string): readonly OccurrenceScope[] => (on < today ? ["day", "all"] : ["day", "after", "all"]);
 
 const baseOf = (block: PanelBlock): EntityValues => ({ name: block.name, color: block.color, ...blockValues(block.times) });
 
@@ -343,8 +342,27 @@ function CalendarDays({ settings }: { settings: Settings }) {
     [on, block, item],
   );
   const fixedAddress = selected === null ? null : addressFixed(opened, { on, placed: onPlaced, today, timeZone, weekStart });
-  const [picked, setPicked] = useState<OccurrenceScope>("day");
-  const appliesTo = piece?.occurrence !== undefined && scopesOn(piece.occurrence, today).includes(picked) ? picked : "day";
+  const saved = useMemo<SavedBlock | null>(() => {
+    const ruleTimes = opened && piece?.occurrence ? occurrenceTimes(opened, piece.occurrence, timeZone) : null;
+    return block?.rule && ruleTimes ? { name: block.name, color: block.color, times: block.times, rule: block.rule, ruleTimes } : null;
+  }, [opened, piece, block, timeZone]);
+  const [drafted, setDrafted] = useState<{ key: string | null; edits: BlockEdits; fresh: number }>({ key: null, edits: {}, fresh: 0 });
+  const draftKey = saved ? (block?.key ?? null) : null;
+  if (drafted.key !== draftKey) setDrafted({ key: draftKey, edits: {}, fresh: drafted.fresh + 1 });
+  const pending = useMemo(() => (saved && drafted.key === draftKey ? pendingEdits(saved, drafted.edits) : {}), [saved, drafted, draftKey]);
+  const dirty = Object.keys(pending).length > 0;
+  const dirtyNow = useRef(dirty);
+  dirtyNow.current = dirty;
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const unlessDraft = useCallback((go: () => void) => (dirtyNow.current ? setLeaving(() => go) : go()), []);
+  const shownBlock = useMemo<PanelBlock | null>(() => {
+    if (!block || !saved) return block;
+    const { name, color, times, rule } = drafted.edits;
+    const shownTimes = times ?? block.times;
+    return { ...block, name: name ?? block.name, color: color === undefined ? block.color : color, times: shownTimes, rule: { ...(rule ?? saved.rule), at: shownTimes.start } };
+  }, [block, saved, drafted.edits]);
+  const draftEdit = (edit: BlockEdits) => setDrafted((was) => ({ ...was, edits: { ...was.edits, ...edit } }));
+  const dropEdits = () => setDrafted((was) => ({ ...was, edits: {}, fresh: was.fresh + 1 }));
   const latest = useRef({ draft, name: draftName.name });
   latest.current = { draft, name: draftName.name };
   const creating = useRef(new Map<string, DraftValues>());
@@ -360,7 +378,6 @@ function CalendarDays({ settings }: { settings: Settings }) {
     [here, navigate],
   );
   const close = useCallback(() => {
-    setPicked("day");
     if (here().state.blockPanel) router.history.back();
     else void navigate({ to: calendarPath, search: withoutBlock, state: {}, replace: true, resetScroll: false });
   }, [here, navigate, router]);
@@ -381,6 +398,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   };
 
   const goToday = () => navigate({ to: calendarPath, search: viewOnly, replace: true, resetScroll: false });
+  const pagerOptions = useMemo(() => ({ can: () => !dirtyNow.current }), []);
   const goStep = (by: Step) =>
     navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: daysAfter(dayOf(current, today), by * length) }), replace: true, resetScroll: false });
   const blockDay = selected === null ? null : (on ?? (block ? zonedWall(block.times.start, timeZone).day : null));
@@ -396,7 +414,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     });
   };
   const frame = useRef<HTMLDivElement>(null);
-  const pager = usePager(frame, start, goStep);
+  const pager = usePager(frame, start, goStep, pagerOptions);
   const besideOf = (step: Step): BesideRange => {
     const at = pager.beside?.step === step ? pager.beside.at : daysAfter(start, step * length);
     const { settled } = pager;
@@ -408,21 +426,15 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const onOpen = useCallback(
     (opened: DatedItem) => {
       if (isBlockItem(opened)) {
-        setPicked("day");
-        return show((current) => ({ ...withoutBlock(current), block: opened.series ?? opened.id, ...(opened.occurrence && { on: opened.occurrence }) }));
+        unlessDraft(() => show((current) => ({ ...withoutBlock(current), block: opened.series ?? opened.id, ...(opened.occurrence && { on: opened.occurrence }) })));
+        return;
       }
       const type = entityTypeOf(opened.type);
       if (type) void navigate({ to: recordPath(type, opened.id) });
     },
-    [navigate, show],
+    [navigate, show, unlessDraft],
   );
-  const onDraft = useCallback(
-    (times: BlockTimes) => {
-      setPicked("day");
-      show(withoutBlock, { key: newId(), ...times, color: null });
-    },
-    [show],
-  );
+  const onDraft = useCallback((times: BlockTimes) => unlessDraft(() => show(withoutBlock, { key: newId(), ...times, color: null })), [show, unlessDraft]);
   const isOpen = useCallback(
     (shown: DatedItem) => {
       const { search: current } = here();
@@ -523,10 +535,13 @@ function CalendarDays({ settings }: { settings: Settings }) {
     if (here().state.blockDraft?.key === key) close();
   }
 
-  async function changeFromPanel(values: (scope: OccurrenceScope) => EntityValues, day?: string): Promise<null> {
-    if (!piece) return null;
-    await changeOccurrence(piece, appliesTo, values(appliesTo), appliesTo === "day" ? "edited" : "changed", day);
-    return null;
+  async function saveEdits() {
+    if (!piece?.occurrence || !saved) return;
+    const edits = pending;
+    const scope = await ask(piece, "save", scopesFor(piece.occurrence, today, edits.rule !== undefined));
+    if (!scope) return;
+    dropEdits();
+    changeOccurrence(piece, scope, editValues(saved, edits, scope), "changed", edits.times && follow(edits.times)).catch((error: unknown) => showErrorToast(error, copy.common.saveError));
   }
 
   async function saveTimes(times: BlockTimes): Promise<string | null> {
@@ -538,8 +553,10 @@ function CalendarDays({ settings }: { settings: Settings }) {
       return null;
     }
     if (piece) {
-      const rule = readReminder(record.data?.values[startKey]);
-      return changeFromPanel((scope) => blockValues(times, scope === "day" ? null : rule), follow(times));
+      const refused = Object.values(endBeforeStartErrors(blockType, blockValues(times)))[0];
+      if (refused) return refused;
+      if (saved) draftEdit({ times });
+      return null;
     }
     await writes.save(block.id, blockValues(times), baseOf(block));
     const moved = follow(times);
@@ -550,7 +567,10 @@ function CalendarDays({ settings }: { settings: Settings }) {
   async function saveName(name: unknown): Promise<string | null> {
     if (!block?.id) return null;
     if (typeof name !== "string" || name.trim() === "") return copy.fields.value.required(words.name);
-    if (piece) return changeFromPanel(() => ({ name }));
+    if (piece) {
+      if (saved) draftEdit({ name });
+      return null;
+    }
     await writes.save(block.id, { name }, baseOf(block));
     return null;
   }
@@ -559,36 +579,38 @@ function CalendarDays({ settings }: { settings: Settings }) {
     if (!block) return null;
     const picked = typeof color === "string" ? color : null;
     if (block.id === null) keepDraft({ color: picked });
-    else if (piece) return changeFromPanel(() => ({ color: picked }));
-    else await writes.save(block.id, { color: picked }, baseOf(block));
+    else if (piece) {
+      if (saved) draftEdit({ color: picked });
+    } else await writes.save(block.id, { color: picked }, baseOf(block));
     return null;
   }
 
   async function saveRule(next: Reminder): Promise<string | null> {
     if (!block?.id) return null;
+    if (saved) {
+      draftEdit({ rule: next });
+      return null;
+    }
     if (!piece?.occurrence) {
       const by = Date.parse(next.at) - Date.parse(block.times.start);
       const times = { start: next.at, end: new Date(Date.parse(block.times.end) + by).toISOString() };
       await writes.save(block.id, blockValues(times, next), baseOf(block));
       return null;
     }
-    const change = record.data && ruleChange(blockType, record.data.values, piece.occurrence, next, appliesTo, today, timeZone, weekStart);
-    if (!change) return null;
-    const { series: _, ...rest } = piece;
-    const written = await writes.occurrence({ ...rest, id: block.id, occurrence: change.day }, change.scope, change.values, "changed");
-    followOccurrence(piece, written, change.day, change.day === piece.occurrence ? undefined : change.day);
     return null;
   }
 
   const focusAfterClose = useRef<HTMLElement | null>(null);
-  function deleteOpen() {
+  async function deleteOpen() {
     if (!block?.id) return;
     const { id, key } = block;
+    const scope = piece ? await ask(piece, "delete") : null;
+    if (piece && !scope) return;
     const button = blockButton(key);
     const next = (button && itemAfter(button)) ?? null;
     focusAfterClose.current = next;
     close();
-    if (piece) writes.occurrence(piece, appliesTo, null).catch(() => {});
+    if (piece && scope) writes.occurrence(piece, scope, null).catch(() => {});
     else writes.remove(id, baseOf(block));
   }
 
@@ -620,12 +642,13 @@ function CalendarDays({ settings }: { settings: Settings }) {
 
   const tasksBeside = panelShown && block === null;
   const panelExit = useExit(tasksBeside || null);
-  const togglePanel = () => {
-    const on = !tasksBeside;
-    storeValue(panelKey, on ? "open" : "closed");
-    setPanelOn(on);
-    if (on && block !== null) close();
-  };
+  const togglePanel = () =>
+    unlessDraft(() => {
+      const on = !tasksBeside;
+      storeValue(panelKey, on ? "open" : "closed");
+      setPanelOn(on);
+      if (on && block !== null) close();
+    });
 
   const gone = selected !== null && (isGone(record.error) || deletedDay);
   const seen = useRef<string | null>(null);
@@ -674,12 +697,18 @@ function CalendarDays({ settings }: { settings: Settings }) {
     <Page title={phone ? range : copy.app.nav.calendar} documentTitle={[copy.app.nav.calendar]} layout="fill">
       <div className="border-b px-edge py-list-toolbar-y md:flex md:h-dialog-head md:items-center md:py-0">
         <ActionRow className="w-full">
-          <Button variant="outline" onClick={() => pager.to(length === 1 ? today : weekOf(today, settings.weekStart).from, goToday)}>
+          <Button variant="outline" onClick={() => unlessDraft(() => pager.to(length === 1 ? today : weekOf(today, settings.weekStart).from, goToday))}>
             {copy.common.when.today}
           </Button>
           <div data-joined="" className="flex max-md:me-auto">
-            <IconButton label={length === 1 ? copy.calendar.previousDay : copy.calendar.previousWeek} icon={ChevronLeftIcon} variant="outline" size="icon" onClick={() => pager.step(-1)} />
-            <IconButton label={length === 1 ? copy.calendar.nextDay : copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => pager.step(1)} />
+            <IconButton
+              label={length === 1 ? copy.calendar.previousDay : copy.calendar.previousWeek}
+              icon={ChevronLeftIcon}
+              variant="outline"
+              size="icon"
+              onClick={() => unlessDraft(() => pager.step(-1))}
+            />
+            <IconButton label={length === 1 ? copy.calendar.nextDay : copy.calendar.nextWeek} icon={ChevronRightIcon} variant="outline" size="icon" onClick={() => unlessDraft(() => pager.step(1))} />
           </div>
           {phone ? (
             <p aria-live="polite" className="sr-only">
@@ -743,7 +772,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
         />
       )}
       <BlockPanel
-        block={block}
+        block={shownBlock}
         timeZone={timeZone}
         draftName={draftName.name}
         draftError={draftName.error}
@@ -754,12 +783,22 @@ function CalendarDays({ settings }: { settings: Settings }) {
         onTimes={saveTimes}
         onColor={saveColor}
         onRule={saveRule}
-        appliesTo={piece?.occurrence === undefined ? null : { scope: appliesTo, choices: scopesOn(piece.occurrence, today), past: piece.occurrence < today, onChange: setPicked }}
-        onDelete={deleteOpen}
+        draft={saved && { fresh: drafted.fresh, dirty, onSave: () => void saveEdits(), onCancel: dropEdits }}
+        onDelete={() => void deleteOpen()}
         onClose={close}
         afterClose={afterPanel}
       />
       {scopeDialog}
+      <DiscardChangesDialog
+        open={leaving !== null}
+        onKeepEditing={() => setLeaving(null)}
+        onDiscard={() => {
+          dirtyNow.current = false;
+          dropEdits();
+          leaving?.();
+          setLeaving(null);
+        }}
+      />
     </Page>
   );
 }

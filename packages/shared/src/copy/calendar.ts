@@ -47,8 +47,9 @@ export const calendar = {
     moveTitle: (name: string) => `Move ${quote(name)}?`,
     resizeTitle: (name: string) => `Resize ${quote(name)}?`,
     deleteTitle: (name: string) => `Delete ${quote(name)}?`,
-    day: "Only This Day",
-    after: "This Day and After",
-    all: "All Days",
+    saveTitle: (name: string) => `Save ${quote(name)}?`,
+    day: `This ${terms.block.title.one}`,
+    after: `This and Following ${terms.block.title.many}`,
+    all: `All ${terms.block.title.many}`,
   },
 };

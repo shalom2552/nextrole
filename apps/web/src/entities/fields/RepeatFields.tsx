@@ -95,11 +95,10 @@ interface RepeatFieldsProps {
   reminder: Reminder;
   property?: boolean;
   instant?: boolean;
-  note?: string;
   onSave: (next: Reminder) => unknown;
 }
 
-export function RepeatFields({ id, name, reminder, property = false, instant = false, note, onSave }: RepeatFieldsProps) {
+export function RepeatFields({ id, name, reminder, property = false, instant = false, onSave }: RepeatFieldsProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const weekStart = useWeekStart();
@@ -361,7 +360,6 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
                   </>
                 )}
               </div>
-              {note && <p className="text-caption text-faint">{note}</p>}
             </div>
           </div>
         </fieldset>
