@@ -20,7 +20,6 @@ export const calendar = {
   more: (hidden: number) => `${hidden} more`,
   moreShort: (hidden: number) => `+${hidden}`,
   allDay: "all day",
-  allDayLabel: "All Day",
   allDayOf: (day: string) => `${day}, all day`,
   dayAt: (day: string, time: string) => `${day}, ${time}`,
   todayName: (day: string) => `${common.when.today}, ${day}`,

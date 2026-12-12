@@ -374,7 +374,7 @@ test("on a phone Day view shows one count button for all the day's all-day items
   });
 });
 
-test("on a phone Day view the head is one pressable row: All Day in the time gutter, what is left to do and how much is overdue, and no weekday or date, which the page title carries; it opens the day's sheet", async () => {
+test("on a phone Day view the head is one pressable row: an empty time gutter, what is left to do and how much is overdue, and no weekday or date, which the page title carries; it opens the day's sheet", async () => {
   setup({ tasks: someTasks() });
   await onPhone(async () => {
     await openAddress("/calendar?day=2026-12-09");
@@ -382,8 +382,7 @@ test("on a phone Day view the head is one pressable row: All Day in the time gut
     expect(count.querySelector(".text-overdue")?.textContent).toBe(copy.calendar.overdueCount(2));
     const head = document.querySelector<HTMLElement>("[data-slot=calendar-head]") as HTMLElement;
     expect(head.querySelector("[data-slot=calendar-day-head]")).toBeNull();
-    expect(head.textContent).not.toMatch(/Wednesday|Wed|\b9\b/);
-    expect(head.querySelector("[data-slot=calendar-all-day]")?.textContent).toBe(copy.calendar.allDayLabel);
+    expect(head.textContent).not.toMatch(/Wednesday|Wed|\b9\b|All Day/);
 
     fireEvent.click(count);
     expect(await screen.findByRole("dialog", { name: todayName })).toBeDefined();
@@ -396,16 +395,6 @@ test("on a phone Day view a row whose open items are all overdue reads only how 
     await openAddress("/calendar?day=2026-12-09");
     const count = await within(await waitFor(today)).findByRole("button", { name: copy.calendar.overdueCount(2) });
     expect(count.querySelector(".text-overdue")?.textContent).toBe(copy.calendar.overdueCount(2));
-  });
-});
-
-test("on a phone Day view a press on All Day in the time gutter opens the day's sheet, as the row does", async () => {
-  setup({ tasks: someTasks() });
-  await onPhone(async () => {
-    await openAddress("/calendar?day=2026-12-09");
-    await within(await waitFor(today)).findByRole("button", { name: `${copy.calendar.toDo(4)}${copy.common.listSeparator}${copy.calendar.overdueCount(2)}` });
-    fireEvent.click(document.querySelector("[data-slot=calendar-all-day]") as HTMLElement);
-    expect(await screen.findByRole("dialog", { name: todayName })).toBeDefined();
   });
 });
 
