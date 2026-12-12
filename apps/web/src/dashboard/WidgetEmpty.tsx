@@ -8,7 +8,7 @@ import { newLabel, newPath } from "../entities/paths";
 
 interface WidgetEmptyProps {
   title: string;
-  description: string;
+  description?: string | undefined;
   adds?: EntityType;
   addSearch?: Readonly<Record<string, string>>;
   addLabel?: string;

@@ -112,13 +112,11 @@ export const dashboard = {
     },
     today: {
       title: common.when.today,
-      description: `${capitalized(common.near.today)}’s ${block.sentence.many} and ${task.sentence.many} in time order, overdue ${task.sentence.many} first.`,
-      shown: (n: number) => count(n, rows),
-      empty: {
-        title: `No ${block.title.many} or ${task.title.many} ${common.when.today}`,
-        description: `${capitalized(task.sentence.many)} due ${common.near.today} and ${block.sentence.many} on ${common.near.today}’s ${app.nav.calendar} show here.`,
-      },
-      loadError: common.loadError(`${block.title.many} and ${task.title.many}`),
+      description: `${capitalized(common.near.today)}’s ${block.sentence.many} in time order.`,
+      shown: (n: number) => count(n, block.title),
+      empty: { title: `No ${block.title.many} ${common.when.today}` },
+      openCalendar: `${common.open} ${app.nav.calendar}`,
+      loadError: common.loadError(block.title.many),
       ...opens,
     },
     tasks: {

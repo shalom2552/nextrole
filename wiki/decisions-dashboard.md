@@ -26,7 +26,7 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 - Why: a Widget lists what the records say, like the Applications list, so dismissing a Follow-Up or Reminder in the bell does not hide its row.
 - The Reminders Widget lists every open Reminder, due ones first, then the ones ahead, from `GET /api/reminders`; Choose a Note reads `GET /api/notes/choices`.
 - Each route answers a fixed, cut amount with totals: the full waiting list was 362 KB decoded at the L speed seed, the cut 9 KB (as of 2026-11-27).
-- `GET /api/today` answers open Tasks only; a row ticked in the Today Widget stays, done, until the Widget loads again (`keptTicks`), so a tick never makes rows jump.
+- `GET /api/tasks/open` answers open Tasks only; a row ticked in the Tasks Widget stays, done, until the Widget loads again (`keptTicks`), so a tick never makes rows jump.
 - Rejected: reading the bell's list, because a dismiss would hide a row the record still has.
 - Rejected: the web reading full lists and cutting them, because bytes on `/` then grow with the records (wiki `engineering` "Speed").
 

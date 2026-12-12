@@ -23,6 +23,7 @@ import {
   resolveEntityType,
   seriesShapeOf,
   type TodayAsked,
+  type TodayCut,
   todayQuery,
   type UndatedTask,
   undatedPath,
@@ -133,7 +134,7 @@ function useKeptCut<Item extends Ticked>(queryKey: QueryKey, path: string, keyOf
   });
 }
 
-export const useTodayCut = (asked: TodayAsked) => useKeptCut<DatedItem>([...todayRoot, asked], todayQuery(asked), todayRowKey);
+export const useTodayCut = (asked: TodayAsked) => useQuery({ queryKey: [...todayRoot, asked], queryFn: () => apiRequest<TodayCut>(todayQuery(asked)) });
 
 export const useUndated = (enabled: boolean) => useKeptCut<UndatedTask>(undatedRoot, undatedPath, undatedKey, enabled);
 
@@ -151,8 +152,6 @@ function useTicksForgotten(root: QueryKey) {
     [queryClient, root],
   );
 }
-
-export const useTodayTicksForgotten = () => useTicksForgotten(todayRoot);
 
 export const useUndatedTicksForgotten = () => useTicksForgotten(undatedRoot);
 

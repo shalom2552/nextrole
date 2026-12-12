@@ -2,6 +2,7 @@ import { showMax } from "../dashboard/show.js";
 import { taskDayField, taskType } from "../entities/tasks.js";
 import { toDoOrder } from "../fields/due.js";
 import type { Reminder } from "../fields/reminder.js";
+import { byText } from "./dated.js";
 
 export const openTasksPath = "/api/tasks/open";
 
@@ -28,8 +29,6 @@ export interface MadeTask {
   due: Reminder | null;
   made: string;
 }
-
-const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 const rowOf = ({ id, title, due }: MadeTask): OpenTask => ({
   type: taskType.slug,

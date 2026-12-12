@@ -1,14 +1,16 @@
-import { copy, type DatedItem, taskType } from "@nextrole/shared";
-import { CalendarCheckIcon } from "lucide-react";
+import { copy, type DatedItem, formatClockRange } from "@nextrole/shared";
+import { Link } from "@tanstack/react-router";
+import { CalendarCheckIcon, CalendarDaysIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { browserTimeZone } from "../../api/client";
-import { todayRowKey, useTodayCut, useTodayTicksForgotten } from "../../calendar/api";
-import { whenOf } from "../../calendar/DayTasks";
+import { todayRowKey, useTodayCut } from "../../calendar/api";
 import { calendarPath } from "../../calendar/paths";
 import { Loaded } from "../../components/LoadError";
-import { entityLooks } from "../../entities/look";
+import { useMinuteClock } from "../../hooks/use-minute-clock";
 import { useToday } from "../../hooks/use-today";
+import { usePaletteHex } from "../../option-lists/colors";
+import { ColorDot } from "../../option-lists/OptionBadge";
 import { useWeekStart } from "../../settings/api";
-import { TaskTick } from "../../tasks/TaskTick";
 import { defineWidgetKind, type WidgetBodyProps } from "../kind";
 import { OpenButton } from "../OpenButton";
 import { showOption } from "../show";
@@ -17,11 +19,20 @@ import { WidgetLoading } from "../WidgetLoading";
 
 const words = copy.dashboard.kinds.today;
 
-const BlockIcon = entityLooks.blocks.icon;
+const dayView = { view: "day" };
 
-function OpenCalendar({ title }: WidgetBodyProps<{ show: number }>) {
-  return <OpenButton title={title} words={words} to={calendarPath} where={copy.app.nav.calendar} />;
+function OpenDay({ title }: WidgetBodyProps<{ show: number }>) {
+  return <OpenButton title={title} words={words} to={calendarPath} search={dayView} where={copy.app.nav.calendar} />;
 }
+
+const openCalendar = (
+  <Button asChild variant="outline">
+    <Link to={calendarPath} search={dayView}>
+      <CalendarDaysIcon />
+      {words.openCalendar}
+    </Link>
+  </Button>
+);
 
 export default defineWidgetKind({
   slug: "today",
@@ -31,35 +42,29 @@ export default defineWidgetKind({
   several: false,
   rank: 1,
   options: { show: showOption(words.shown) },
-  Action: OpenCalendar,
+  Action: OpenDay,
   Body: function Today({ options: { show } }) {
     const today = useToday();
     const timeZone = browserTimeZone();
     const weekStart = useWeekStart();
     const query = useTodayCut({ show, today, timeZone, weekStart });
-    useTodayTicksForgotten();
+    const now = useMinuteClock().getTime();
+    const hexOf = usePaletteHex();
     return (
       <Loaded query={query} title={words.loadError} loading={<WidgetLoading show={show} />}>
         {({ items, total }) => (
-          <WidgetList items={items} rowKey={todayRowKey} total={total} show={show} empty={words.empty} adds={taskType} addSearch={{ day: today }}>
-            {(item: DatedItem) => {
-              const when = whenOf(item, today, timeZone);
-              const task = item.type === taskType.slug;
+          <WidgetList items={items} rowKey={todayRowKey} total={total} show={show} empty={words.empty} emptyAction={openCalendar}>
+            {(block: DatedItem) => {
+              const over = block.end !== null && Date.parse(block.end) <= now;
               return (
                 <WidgetRecordRow
-                  key={todayRowKey(item)}
-                  record={{ type: item.type, id: item.id }}
-                  title={item.title}
-                  when={when.text}
-                  tone={when.tone}
-                  done={item.done === true}
-                  lead={
-                    task ? (
-                      <TaskTick task={{ id: item.id, title: item.title, done: item.done === true, due: item.rule ?? null }} />
-                    ) : (
-                      <BlockIcon aria-hidden className="size-row-lead text-muted-foreground" />
-                    )
-                  }
+                  key={todayRowKey(block)}
+                  record={{ type: block.type, id: block.id }}
+                  title={block.title}
+                  when={block.at && block.end ? formatClockRange(block.at, block.end, timeZone) : ""}
+                  tone={over ? "done" : "due"}
+                  muted={over}
+                  lead={<ColorDot hex={hexOf(block.color)} />}
                 />
               );
             }}

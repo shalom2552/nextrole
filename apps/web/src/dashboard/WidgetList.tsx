@@ -16,10 +16,11 @@ interface WidgetListProps<Item> {
   rowKey: (item: Item) => string;
   show: number;
   total?: number;
-  empty: { title: string; description: string };
+  empty: { title: string; description?: string };
   adds?: EntityType;
   addSearch?: Readonly<Record<string, string>>;
   addLabel?: string;
+  emptyAction?: ReactNode;
   more?: ((shown: number, total: number) => string) | null;
   children: (item: Item) => ReactNode;
 }
@@ -34,7 +35,7 @@ const NarrowRows = createContext(false);
 
 export const useNarrowRows = () => useContext(NarrowRows);
 
-export function WidgetList<Item>({ items, rowKey, show, total = items.length, empty, adds, addSearch, addLabel, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
+export function WidgetList<Item>({ items, rowKey, show, total = items.length, empty, adds, addSearch, addLabel, emptyAction, more = copy.dashboard.more, children }: WidgetListProps<Item>) {
   const shown = items.slice(0, show);
   const keys = shown.map(rowKey).join("\n");
   const [tracked, setTracked] = useState<Tracked<Item>>(() => ({ keys, rows: shown.map((item) => ({ key: rowKey(item), item, leaving: false })), moves: noMoves }));
@@ -88,7 +89,9 @@ export function WidgetList<Item>({ items, rowKey, show, total = items.length, em
   return (
     <div ref={keepBox} data-slot="widget-list">
       {tracked.rows.length === 0 ? (
-        <WidgetEmpty title={empty.title} description={empty.description} adds={adds} addSearch={addSearch} addLabel={addLabel} />
+        <WidgetEmpty title={empty.title} description={empty.description} adds={adds} addSearch={addSearch} addLabel={addLabel}>
+          {emptyAction}
+        </WidgetEmpty>
       ) : (
         <NarrowRows.Provider value={narrow}>
           <ul ref={list} className="flex flex-col">
@@ -143,10 +146,11 @@ interface WidgetRecordRowProps {
   tone?: WhenTone | undefined;
   lead?: ReactNode;
   done?: boolean;
+  muted?: boolean;
   actions?: ((write: RowWrite) => ReactNode) | undefined;
 }
 
-export function WidgetRecordRow({ record, title, detail, when, tone, lead, done, actions }: WidgetRecordRowProps) {
+export function WidgetRecordRow({ record, title, detail, when, tone, lead, done, muted, actions }: WidgetRecordRowProps) {
   const type = entityTypeOf(record.type);
   const narrow = useNarrowRows();
   const write = useRowWrite();
@@ -164,6 +168,7 @@ export function WidgetRecordRow({ record, title, detail, when, tone, lead, done,
       inCard
       lead={lead}
       done={done ?? false}
+      muted={muted ?? false}
       item={{ "aria-busy": write.busy || undefined, ...whenFirst }}
       actions={actions && <WidgetRowActions>{actions(write)}</WidgetRowActions>}
     />

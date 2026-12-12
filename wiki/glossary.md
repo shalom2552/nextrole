@@ -33,7 +33,7 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Goal**: a weekly number for one activity the app counts itself ("10 Applications a week") (decisions-calendar D97). _Avoid_: Target, Quota.
 **Task**: a to-do the user ticks, with an optional day and time; with a time it rings as a Reminder does (decisions-calendar D96). _Avoid_: Todo.
 **To Do order**: the one order of Tasks and Reminders everywhere: by day, then time, then oldest made first (`toDoOrder`); in lists done ones last. _Avoid_: Due order.
-**Today Widget**: the Dashboard Widget titled Today: today's Blocks and open Tasks in time order, overdue Tasks first. The Top Band's landmark is Summary, so the two never share a name. _Avoid_: Today's Plan, Agenda.
+**Today Widget**: the Dashboard Widget titled Today: today's Blocks in time order; open Tasks are the Tasks Widget's. The Top Band's landmark is Summary, so the two never share a name. _Avoid_: Today's Plan, Agenda.
 **Dashboard**: the home page at `/`: a Top Band over Widgets in Main and side columns, arranged in Edit mode. _Avoid_: Home, Overview.
 **Widget**: one Dashboard tile. _Avoid_: Card, Panel.
 **Edit mode**: the Dashboard while Edit Dashboard is on: cards move on a draft (decisions-dashboard D92); its panel or phone sheet is Dashboard Options. _Avoid_: Layout menu.

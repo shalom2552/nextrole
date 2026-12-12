@@ -115,13 +115,12 @@ import {
   dayOf,
   overdueItemsOf,
   overdueMax,
-  type EntitySlug,
   type OverdueRest,
   resolveEntityType,
   type TodayCut,
   todayCut,
+  blockType,
   todayPath,
-  todayTypes,
   type UndatedCut,
   undatedMax,
   undatedPath,
@@ -978,22 +977,17 @@ function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
 function todayRoute(world: RecordsAndLists, params: URLSearchParams): Response {
   const today = params.get("today") ?? "";
   const span = { from: today, to: today, timeZone: params.get("timeZone") ?? "UTC", weekStart: weekStartSent(params.get("weekStart")) };
-  const found = entityTypes
-    .filter((type) => todayTypes.includes(type.slug as EntitySlug))
-    .flatMap((type) => {
-      const fields = datedFieldsOf(resolveEntityType(type, []));
-      const records = (world.records[type.slug] ?? []).filter((record) => !isArchived(record));
-      return withParts(
-        fields,
-        records,
-        records.flatMap((record) => [...datedItemsOf(fields, record, span, today), ...overdueItemsOf(fields, record, span, today)].map((item) => ({ ...item, made: record.createdAt }))),
-      );
-    });
-  const { items, total } = todayCut(found, 0, Number(params.get("show")), span.timeZone);
+  const fields = datedFieldsOf(resolveEntityType(blockType, []));
+  const records = (world.records[blockType.slug] ?? []).filter((record) => !isArchived(record));
+  const found = withParts(
+    fields,
+    records,
+    records.flatMap((record) => datedItemsOf(fields, record, span, today).map((item) => ({ ...item, made: record.createdAt }))),
+  );
+  const { items, total } = todayCut(found, Number(params.get("show")), span.timeZone);
   const titled = items.flatMap((item) => {
-    const type = entityTypes.find((candidate) => candidate.slug === item.type);
-    const record = world.records[item.type]?.find((candidate) => candidate.id === item.id);
-    return type && record ? [{ ...item, title: oneLineIn(world, type, record) }] : [];
+    const record = records.find((candidate) => candidate.id === item.id);
+    return record ? [{ ...item, title: oneLineIn(world, blockType, record) }] : [];
   });
   return Response.json({ items: titled, total } satisfies TodayCut);
 }
