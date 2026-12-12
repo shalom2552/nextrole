@@ -73,7 +73,7 @@ To click through the app yourself, use the Playwright MCP servers in `.mcp.json`
 
 ### ui-check
 
-`scripts/ui-check.mjs` measures layout, wrapping, cut controls, menus, the page bar and text contrast on every page kind at 360, 412, 768, 1024 and 1440 wide, in both themes. At 360 and 412 it also measures each page under a mouse and flags a text box that is shorter or cut on touch (`touch-text`), and a container that grows more than 8 px on touch beyond what any one piece inside it grows (`touch-grow`). It opens each type's longest-named record with its names lengthened. One line per issue, exit 1 on any. It blocks every api write, so it changes no data. A full run takes about 45 minutes.
+`scripts/ui-check.mjs` measures layout, wrapping, cut controls, menus, the page bar and text contrast on every page kind at 360, 412, 768, 1024 and 1440 wide, in both themes. At 360 and 412 it also measures each page under a mouse and flags a text box that is shorter or cut on touch (`touch-text`), and a container that grows more than 8 px on touch beyond what the pieces inside it grow (`touch-grow`); rows that grow to the finger height are expected, except in Calendar day cells, where nothing may grow. It opens each type's longest-named record with its names lengthened. One line per issue, exit 1 on any. It blocks every api write, so it changes no data. A full run takes about 12 minutes.
 
 ```sh
 docker compose run --rm browser node scripts/ui-check.mjs

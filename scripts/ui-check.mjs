@@ -7,7 +7,7 @@ const ALL_WIDTHS = [360, 412, 768, 1024, 1440];
 const MD = 768;
 const TALL = 900;
 const SHORT = 600;
-const WORKERS = 4;
+const WORKERS = 6;
 const CHUNK = 8;
 const QUIET = 200;
 
