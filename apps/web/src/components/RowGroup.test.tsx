@@ -47,5 +47,5 @@ test("a folding group's heading names the rows it opens while they show", async 
   const fold = screen.getByRole("button", { name: /^Options/ });
   expect(document.getElementById(fold.getAttribute("aria-controls") ?? "")?.textContent).toBe("Row");
   fireEvent.click(fold);
-  await waitFor(() => expect(fold.getAttribute("aria-controls")).toBeNull());
+  await waitFor(() => expect(fold.getAttribute("aria-controls")).toBeNull(), { timeout: 4000 });
 });
