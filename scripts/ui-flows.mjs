@@ -1,0 +1,275 @@
+import { chromium } from "playwright";
+import { phone, phoneThrottling } from "./perf/phone.mjs";
+
+const BASE = process.env.UI_FLOWS_BASE || "http://web-dev:5173";
+const THROTTLED = process.env.UI_FLOWS_THROTTLE !== "0";
+const QUIET_MS = 1000;
+const SETTLE_MS = 15000;
+const HOLD_MS = 1500;
+const TAG = "ui-flows";
+const filters = process.argv.slice(2).map((a) => a.toLowerCase());
+
+async function api(method, path, body) {
+  const res = await fetch(BASE + path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${JSON.stringify(json)}`);
+  return json;
+}
+
+function localDay(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+const taskOn = (day, title) => ({ title, state: "open", day: { at: `${day}T00:00:00.000Z`, timed: false, repeat: "never", days: [], anchor: null } });
+
+function blockOn(day, fromHour, toHour, name) {
+  const at = (hour) => new Date(`${day}T${String(hour).padStart(2, "0")}:00:00`).toISOString();
+  return { name, start: { at: at(fromHour), timed: true, repeat: "never", days: [], anchor: null }, end: at(toHour) };
+}
+
+function recorder(read, arg) {
+  const helpers = {
+    visible: (e) => {
+      if (!e) return false;
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    },
+    px: (value) => Number.parseFloat(value) || 0,
+  };
+  const log = [];
+  let last = null;
+  const take = () => {
+    const state = JSON.stringify(read(helpers, arg));
+    if (state === last) return;
+    last = state;
+    log.push({ at: Math.round(performance.now()), state: JSON.parse(state) });
+  };
+  let on = true;
+  const observer = new MutationObserver(take);
+  observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  const frame = () => {
+    if (!on) return;
+    take();
+    requestAnimationFrame(frame);
+  };
+  take();
+  requestAnimationFrame(frame);
+  window.__flowStates = {
+    log,
+    stop: () => {
+      take();
+      on = false;
+      observer.disconnect();
+      return log;
+    },
+  };
+}
+
+function tickState(h, title) {
+  return [...document.querySelectorAll(`[data-tick][aria-label="${CSS.escape(title)}"]`)].filter(h.visible).map((tick) => tick.getAttribute("aria-checked"));
+}
+
+function focusState() {
+  const e = document.activeElement;
+  if (!e?.matches("input, textarea, [contenteditable]:not([contenteditable=false])")) return "no text box";
+  return `${e.tagName.toLowerCase()} ${e.getAttribute("name") ?? e.getAttribute("aria-label") ?? ""}`.trim();
+}
+
+function heldState(h) {
+  const root = getComputedStyle(document.documentElement);
+  const below = h.px(root.getPropertyValue("--spacing-calendar-item-below")) * h.px(root.fontSize);
+  const handles = [...document.querySelectorAll("[data-slot=calendar-handle]")].filter(h.visible).map((handle) => {
+    const block = handle.parentElement.querySelector(`button[data-slot=calendar-item][data-item-id="${handle.dataset.itemId}"]`);
+    const ring = getComputedStyle(handle, "::before");
+    const size = h.px(ring.height);
+    const shift = ring.translate === "none" ? "0" : (ring.translate.split(" ")[1] ?? "0");
+    const centre = handle.getBoundingClientRect().top + handle.clientTop + h.px(ring.top) + size / 2 + (shift.endsWith("%") ? (h.px(shift) / 100) * size : h.px(shift));
+    const edge = block ? block.getBoundingClientRect().bottom + below : Number.NaN;
+    return { id: handle.dataset.itemId, ringFromEdge: Math.round((centre - edge) * 10) / 10 };
+  });
+  const left = [...document.querySelectorAll("[data-slot=calendar-ghost], [data-slot=calendar-draft]")].filter(h.visible).map((e) => e.dataset.slot);
+  return { handles, left };
+}
+
+const show = (states) => states.map((s) => `${JSON.stringify(s.state)} @${s.at - states[0].at}ms`).join(" -> ");
+
+function tickFlow(where, path, scope) {
+  return {
+    name: `tick in ${where}`,
+    async run(f) {
+      const title = `${TAG} tick in ${where}`;
+      await f.make("tasks", taskOn(f.today, title));
+      await f.page.goto(BASE + path);
+      const tick = (within) => f.page.locator(`${within} [data-tick][aria-label="${title}"]`).filter({ visible: true }).first();
+      const more = f.page.locator("[data-slot=calendar-more]").filter({ visible: true }).first();
+      let target = tick(scope);
+      await target.or(more).first().waitFor();
+      if (!(await target.isVisible())) {
+        await more.tap();
+        target = tick("[role=dialog]");
+      }
+      await target.waitFor();
+      await f.watch(tickState, title);
+      await target.tap();
+      const states = await f.settle();
+      f.expect(states.length === 2 && states[1].state.every((v) => v === "true"), `the tick should change once, it changed ${states.length - 1} times`);
+      return states;
+    },
+  };
+}
+
+function nameEnterFlow(where, open) {
+  return {
+    name: `Enter in ${where}`,
+    async run(f) {
+      const name = await open(f);
+      await name.tap();
+      await f.page.keyboard.press("End");
+      await f.page.keyboard.type(` ${TAG}`);
+      f.writes.length = 0;
+      await f.watch(focusState);
+      await f.page.keyboard.press("Enter");
+      const states = await f.settle();
+      f.expect(f.writes.length === 1, `one save request, saw ${f.writes.length}: ${f.writes.join(", ") || "none"}`);
+      f.expect(states.at(-1).state === "no text box", `focus should leave ${where}, it ended in ${states.at(-1).state}`);
+      return states;
+    },
+  };
+}
+
+const flows = [
+  tickFlow("the Calendar head", "/calendar?view=day", "[data-slot=calendar-task]"),
+  tickFlow("the Tasks list", "/tasks", "main"),
+  {
+    name: "hold and release on a Block",
+    async run(f) {
+      const block = await f.make("blocks", blockOn(f.today, 10, 11, `${TAG} hold`));
+      const { page, cdp } = f;
+      await page.goto(`${BASE}/calendar?view=day&day=${f.today}`);
+      const selector = `button[data-slot=calendar-item][data-item-id="${block.id}"]`;
+      await page.waitForFunction((s) => document.querySelector(s), selector);
+      await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center" }), selector);
+      await page.waitForTimeout(500);
+      const box = await page.evaluate((s) => {
+        const r = document.querySelector(s).getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, selector);
+      f.writes.length = 0;
+      await f.watch(heldState);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [box] });
+      await page.waitForTimeout(HOLD_MS);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      const states = await f.settle();
+      const shown = states.flatMap((s) => s.state.handles);
+      f.expect(
+        shown.some((handle) => handle.id === block.id),
+        "the held Block never showed its handle",
+      );
+      const off = shown.filter((handle) => !(Math.abs(handle.ringFromEdge) <= 1));
+      f.expect(off.length === 0, `the handle ring should sit on the Block's bottom edge, it sat ${[...new Set(off.map((handle) => handle.ringFromEdge))].join(", ")}px from it`);
+      const end = states.at(-1).state;
+      f.expect(end.left.length === 0 && end.handles.every((handle) => handle.id === block.id), `after release something stayed: ${JSON.stringify(end)}`);
+      f.expect(f.writes.length === 0, `a hold with no move saved: ${f.writes.join(", ")}`);
+      return states;
+    },
+  },
+  nameEnterFlow("a new Block's name", async (f) => {
+    await f.page.goto(`${BASE}/calendar?view=day`);
+    await f.page.getByRole("button", { name: "New Block", exact: true }).filter({ visible: true }).first().tap();
+    return f.page.locator("[name=blocks-name]").filter({ visible: true }).first();
+  }),
+  nameEnterFlow("a Task's record name", async (f) => {
+    const task = await f.make("tasks", taskOn(f.today, `${TAG} record name`));
+    await f.page.goto(`${BASE}/tasks/${task.id}`);
+    return f.page.locator("[data-slot=record-name] [data-slot=line-input]").filter({ visible: true }).first();
+  }),
+];
+
+async function runFlow(browser, flow) {
+  const context = await browser.newContext(phone);
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  page.setDefaultNavigationTimeout(90000);
+  const cdp = await context.newCDPSession(page);
+  if (THROTTLED) await cdp.send("Emulation.setCPUThrottlingRate", { rate: phoneThrottling.cpu });
+  const isApi = (request) => new URL(request.url()).pathname.startsWith("/api/");
+  const changes = [];
+  const answers = [];
+  const inflight = new Set();
+  const failures = [];
+  const writes = [];
+  page.on("request", (request) => {
+    if (!isApi(request)) return;
+    inflight.add(request);
+    if (request.method() !== "GET") writes.push(`${request.method()} ${new URL(request.url()).pathname}`);
+  });
+  for (const done of ["requestfinished", "requestfailed"]) page.on(done, (request) => inflight.delete(request));
+  page.on("response", (response) => {
+    if (!isApi(response.request()) || response.request().method() === "GET") return;
+    const at = changes.push(null) - 1;
+    answers.push(
+      response
+        .json()
+        .then((body) => {
+          changes[at] = body?.change?.id ?? null;
+        })
+        .catch(() => {}),
+    );
+  });
+  const f = {
+    page,
+    cdp,
+    writes,
+    today: localDay(new Date()),
+    expect: (ok, what) => ok || failures.push(what),
+    async make(type, values) {
+      const at = changes.push(null) - 1;
+      const { data, change } = await api("POST", `/api/entities/${type}`, values);
+      changes[at] = change?.id ?? null;
+      return data;
+    },
+    watch: (read, arg) => page.evaluate(`(${recorder})(${read}, ${JSON.stringify(arg ?? null)})`),
+    async settle() {
+      const until = Date.now() + SETTLE_MS;
+      let seen = -1;
+      let since = Date.now();
+      while (Date.now() < until) {
+        const count = await page.evaluate(() => window.__flowStates.log.length);
+        if (count !== seen || inflight.size) [seen, since] = [count, Date.now()];
+        else if (Date.now() - since >= QUIET_MS) break;
+        await page.waitForTimeout(100);
+      }
+      return page.evaluate(() => window.__flowStates.stop());
+    },
+  };
+  const started = Date.now();
+  let states = [];
+  try {
+    states = await flow.run(f);
+  } catch (error) {
+    failures.push(`stopped: ${error.message.split("\n")[0]}`);
+  } finally {
+    await context.close();
+    await Promise.all(answers);
+    for (const id of changes.filter(Boolean).reverse()) {
+      await api("POST", `/api/changes/${id}/undo`, {}).catch((error) => failures.push(`could not undo change ${id}: ${error.message}`));
+    }
+  }
+  return { name: flow.name, failures, states, ms: Date.now() - started };
+}
+
+const chosen = flows.filter((flow) => !filters.length || filters.some((part) => flow.name.toLowerCase().includes(part)));
+const browser = await chromium.launch();
+const started = Date.now();
+let failed = 0;
+for (const flow of chosen) {
+  const result = await runFlow(browser, flow);
+  failed += result.failures.length ? 1 : 0;
+  console.log(`${result.failures.length ? "FAIL" : "ok  "} ${result.name} (${Math.round(result.ms / 1000)}s)`);
+  for (const failure of result.failures) console.log(`     ${failure}`);
+  if (result.states?.length) console.log(`     states: ${show(result.states)}`);
+}
+await browser.close();
+console.log(`\n${failed} of ${chosen.length} flows failed in ${Math.round((Date.now() - started) / 1000)}s on ${BASE}${THROTTLED ? `, phone at CPU ${phoneThrottling.cpu}x` : ""}`);
+process.exit(failed ? 1 : 0);

@@ -1,7 +1,8 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, devices } from "playwright";
+import { chromium } from "playwright";
+import { phone, phoneThrottling, throttle } from "./phone.mjs";
 import { waitForApi } from "./wait.mjs";
 
 const [size, out, only = ""] = process.argv.slice(2);
@@ -12,10 +13,8 @@ const RUNS = Number(process.env.PERF_RUNS || 5);
 const profileName = process.env.PERF_PROFILE || "phone";
 if (!["phone", "desktop"].includes(profileName)) throw new Error(`PERF_PROFILE must be phone or desktop, got ${profileName}`);
 const desktop = profileName === "desktop";
-const profile = desktop
-  ? { viewport: { width: 1440, height: 900 } }
-  : { viewport: { width: 412, height: 915 }, deviceScaleFactor: devices["Pixel 7"].deviceScaleFactor, isMobile: true, hasTouch: true, userAgent: devices["Pixel 7"].userAgent };
-const throttling = desktop || process.env.PERF_THROTTLE === "0" ? null : { cpu: 6, latency: 150, down: (1.6 * 1e6) / 8, up: (750 * 1e3) / 8 };
+const profile = desktop ? { viewport: { width: 1440, height: 900 } } : phone;
+const throttling = desktop || process.env.PERF_THROTTLE === "0" ? null : phoneThrottling;
 
 function instrument() {
   const perf = { longtasks: [], events: [], loafs: [], fetches: [], readyAt: null, flow: null, probe: null };
@@ -230,10 +229,7 @@ async function open({ probes = false } = {}) {
 async function watchNetwork(context, page) {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Network.enable");
-  if (throttling) {
-    await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: throttling.latency, downloadThroughput: throttling.down, uploadThroughput: throttling.up });
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttling.cpu });
-  }
+  if (throttling) await throttle(cdp, throttling);
   const net = { cdp, requests: [], inflight: new Map(), lastActivity: Date.now() };
   cdp.on("Network.requestWillBeSent", (e) => {
     if (e.request.url.startsWith("data:")) return;
