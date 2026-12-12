@@ -943,7 +943,7 @@
   :is([data-slot="line-input"], [data-slot="contact-input"]) {
     position: relative;
   }
-  :is([data-slot="line-input"], [data-slot="contact-input"], [data-slot="date-input"] > [data-slot="input"]):not([data-field-look] *) {
+  :is([data-slot="line-input"], [data-slot="contact-input"], [data-slot="date-input"] > [data-slot="input"]):where(:not([data-field-look] *)) {
     --line-size: max(var(--line-box), var(--spacing-button-hit));
     height: var(--line-size);
     margin-block: min(0px, (var(--line-box) - var(--spacing-button-hit)) / 2);
