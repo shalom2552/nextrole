@@ -814,6 +814,9 @@ async function settle(page) {
   const since = Date.now();
   while (quietFor(since) < QUIET && Date.now() < since + 5000) await page.waitForTimeout(25);
   await page
+    .waitForFunction(() => ![...document.querySelectorAll("[data-slot$=-loading], [data-slot=skeleton], [aria-busy=true]")].some((e) => e.checkVisibility()), null, { timeout: 3000 })
+    .catch(() => {});
+  await page
     .waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect?.getTiming().iterations === Infinity), null, {
       timeout: 3000,
     })
@@ -821,36 +824,44 @@ async function settle(page) {
   await page.waitForTimeout(150);
 }
 
-async function runJob({ theme, width, height, shown }) {
+async function runJob({ theme, width, shown }) {
   const phone = width < MD;
   const found = [];
   let lengthenNow = false;
-  const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
+  const context = await browser.newContext({ viewport: { width, height: TALL }, isMobile: phone, hasTouch: phone });
   await context.addInitScript((choice) => localStorage.setItem("theme", choice), theme);
-  await context.route(
-    (url) => url.pathname.startsWith("/api/"),
-    async (route) => {
-      const req = route.request();
-      if (req.method() !== "GET") {
-        blocked.add(`${req.method()} ${new URL(req.url()).pathname}`);
-        return route.abort();
-      }
-      const path = new URL(req.url()).pathname;
-      const lengthen = (LONG || lengthenNow) && /^\/api\/(entities|option-lists)\//.test(path);
-      if (path !== "/api/settings" && !lengthen) return route.continue();
-      const response = await route.fetch().catch(() => null);
-      if (!response) return route.abort();
-      if (lengthen) return route.fulfill({ response, json: lengthened(await response.json().catch(() => null)) });
-      const settings = response.ok ? await response.json().catch(() => null) : null;
-      return route.fulfill(settings ? { response, json: { ...settings, theme } } : { response });
-    },
-  );
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  const answer = async ({ requestId, request, responseStatusCode, responseHeaders }) => {
+    const path = new URL(request.url).pathname;
+    if (!path.startsWith("/api/")) return cdp.send("Fetch.continueRequest", { requestId });
+    if (request.method !== "GET") {
+      blocked.add(`${request.method} ${path}`);
+      return cdp.send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
+    }
+    const lengthen = (LONG || lengthenNow) && /^\/api\/(entities|option-lists)\//.test(path);
+    if (path !== "/api/settings" && !lengthen) return cdp.send("Fetch.continueRequest", { requestId });
+    if (responseStatusCode === undefined) return cdp.send("Fetch.continueRequest", { requestId, interceptResponse: true });
+    const { body, base64Encoded } = await cdp.send("Fetch.getResponseBody", { requestId });
+    let json = null;
+    try {
+      json = JSON.parse(base64Encoded ? Buffer.from(body, "base64").toString() : body);
+    } catch {}
+    if (json === null || responseStatusCode >= 400) return cdp.send("Fetch.continueResponse", { requestId });
+    const changed = lengthen ? lengthened(json) : { ...json, theme };
+    return cdp.send("Fetch.fulfillRequest", {
+      requestId,
+      responseCode: responseStatusCode,
+      responseHeaders: responseHeaders.filter((h) => !/^content-(length|encoding)$/i.test(h.name)),
+      body: Buffer.from(JSON.stringify(changed)).toString("base64"),
+    });
+  };
+  cdp.on("Fetch.requestPaused", (event) => answer(event).catch(() => {}));
+  await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*/api/*" }] });
   trackRequests(page);
   page.setDefaultTimeout(5000);
   for (const target of shown) {
     const label = target.label ?? target.path;
-    const size = height === TALL ? width : `${width}x${height}`;
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         lengthenNow = target.long === true;
@@ -880,18 +891,29 @@ async function runJob({ theme, width, height, shown }) {
               .hover()
               .catch(() => {});
         }
-        const issues = target.menu ? await walkMenu(page, target, height === TALL) : [...(await page.evaluate(measure, width)), ...(await page.evaluate(measureContrast))];
-        if (phone && !target.menu && height === TALL && theme === themes[0]) issues.push(...(await comparePointers(page)));
-        for (const issue of issues) found.push({ label, width: size, theme, ...issue });
+        const issues = target.menu ? await walkMenu(page, target, true) : [...(await page.evaluate(measure, width)), ...(await page.evaluate(measureContrast))];
+        if (phone && !target.menu && theme === themes[0]) issues.push(...(await comparePointers(page)));
+        const short = [];
+        if (target.menu) {
+          if (target.select) {
+            await page.goto(BASE + target.path);
+            await settle(page);
+          }
+          await page.setViewportSize({ width, height: SHORT });
+          short.push(...(await walkMenu(page, target, false)));
+          await page.setViewportSize({ width, height: TALL });
+        }
+        for (const issue of issues) found.push({ label, width, theme, ...issue });
+        for (const issue of short) found.push({ label, width: `${width}x${SHORT}`, theme, ...issue });
         break;
       } catch (error) {
-        if (attempt === 2) failed.push(`${label} @${size} ${theme}: ${error.message.split("\n")[0]}`);
+        if (attempt === 2) failed.push(`${label} @${width} ${theme}: ${error.message.split("\n")[0]}`);
       }
     }
   }
   await context.close();
   checked += shown.length;
-  console.error(`checked ${checked} of ${total} page loads, last ${shown.length} @${height === TALL ? width : `${width}x${height}`} ${theme}`);
+  console.error(`checked ${checked} of ${total} pages, last ${shown.length} @${width} ${theme}`);
   return found;
 }
 
@@ -901,12 +923,7 @@ const failed = [];
 const pages = await targets(browser);
 const blocked = new Set();
 const jobs = themes.flatMap((theme) =>
-  widths.flatMap((width) =>
-    [TALL, SHORT].flatMap((height) => {
-      const shown = pages.filter((target) => height === TALL || target.menu);
-      return Array.from({ length: Math.ceil(shown.length / CHUNK) }, (_, i) => ({ theme, width, height, shown: shown.slice(i * CHUNK, (i + 1) * CHUNK) }));
-    }),
-  ),
+  widths.flatMap((width) => Array.from({ length: Math.ceil(pages.length / CHUNK) }, (_, i) => ({ theme, width, shown: pages.slice(i * CHUNK, (i + 1) * CHUNK) }))),
 );
 const total = jobs.reduce((n, job) => n + job.shown.length, 0);
 let checked = 0;
