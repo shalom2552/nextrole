@@ -100,7 +100,7 @@ async function targets(browser) {
   ]) {
     list.push({ path, label: `${path} (${menu} menu)`, menu });
   }
-  list.push({ path: "/applications", label: "/applications (Set Field menu)", menu: "Set Field", select: true });
+  list.push({ path: "/applications?type=table", label: "/applications (Set Field menu)", menu: "Set Field", select: true });
   for (const path of await railLinks(browser, "/settings", "/settings/")) list.push({ path });
   for (const path of await railLinks(browser, "/fields", "/fields/")) list.push({ path });
   const listId = await firstId("/api/option-lists");
