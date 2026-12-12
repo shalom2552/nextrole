@@ -68,3 +68,11 @@ Decisions on Notifications and the Dashboard, split out of [decisions](decisions
 - During a drag the board draws the layout the drop would save, with the lifted card in place as the slot (`data-drop-slot`), so slot and neighbors sit where release puts them; sides, wide cards, Masonry, Stacks and the phone column share one path.
 - A place is offered only where `dropCard` lands the card exactly; others return `null`, because a card landing away from the slot surprises.
 - Rejected: dnd-kit sortable strategies, because they move siblings with transforms that assume equal sizes.
+
+## D110 Today lists today's Blocks only, the Tasks Widget the open Tasks, and Timeline draws today's Calendar column read-only
+- Why: with Tasks in it, overdue Tasks led and the row cut hid the day's Blocks, so Today read as a Tasks list. (user)
+- The Tasks Widget is tied to no saved view, so editing or deleting To Do cannot break it. (user)
+- Today has no time grid: a grid in a Widget is tall, mostly empty and traps the page scroll on a phone. (user)
+- Timeline is the shared Calendar in `glance` mode: no drag, resize, create or all-day band; a press opens the Calendar's Day view. (user)
+- Timeline has a fixed height opening an hour before now; it scrolls inside from `md` and not on phones, where it would trap the page scroll. (user)
+- Timeline reads today only, not the Calendar's week: the week was 104 KB at the L speed seed (as of 2026-12-12).
