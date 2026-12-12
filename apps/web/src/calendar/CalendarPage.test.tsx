@@ -1053,7 +1053,7 @@ test("a Task added in the day panel shows as waiting under the box until the day
 
   act(() => read.release());
   await waitFor(() => expect(panelTitles(panel())).toEqual(["Plan the week"]));
-  expect(panel().querySelector("[data-slot=pending-task]")).toBeNull();
+  await waitFor(() => expect(panel().querySelector("[data-slot=pending-task]")).toBeNull());
 });
 
 test("a tick in the day panel ticks the head's row at once", async () => {

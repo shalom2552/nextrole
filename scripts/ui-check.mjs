@@ -448,6 +448,39 @@ function measure(viewport) {
       add("name-lines", `record name "${text}" is cut at ${tenths(lines)} lines, its text needs ${tenths(name.scrollHeight)}px`);
   }
 
+  const clipperOf = new Map();
+  const clipper = (e) => {
+    if (!e || e === document.body) return null;
+    if (!clipperOf.has(e)) {
+      const s = getComputedStyle(e);
+      clipperOf.set(e, s.overflowY === "visible" ? clipper(e.parentElement) : /(auto|scroll)/.test(s.overflowY) ? null : e);
+    }
+    return clipperOf.get(e);
+  };
+  const cutText = new Set();
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() ? 1 : 2) });
+  for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+    const owner = n.parentElement;
+    const box = clipper(owner);
+    if (!box || cutText.has(box) || !visible(owner) || !visible(box)) continue;
+    const r = box.getBoundingClientRect();
+    const [top, bottom] = [r.top + box.clientTop, r.top + box.clientTop + box.clientHeight];
+    const leading = Number.parseFloat(getComputedStyle(owner).lineHeight) || owner.getBoundingClientRect().height;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    for (const line of range.getClientRects()) {
+      if (line.width < 0.5) continue;
+      const middle = (line.top + line.bottom) / 2;
+      const [from, to] = [Math.max(line.top, middle - leading / 2), Math.min(line.bottom, middle + leading / 2)];
+      if (to <= top + 0.5 || from >= bottom - 0.5) continue;
+      const over = Math.max(to - bottom, top - from);
+      if (over <= 0.5) continue;
+      add("text-cut", `"${n.textContent.trim().slice(0, 30)}" in ${desc(box)}: its line is cut by ${tenths(over)}px, the box is shorter than the text`);
+      cutText.add(box);
+      break;
+    }
+  }
+
   for (const surface of document.querySelectorAll("[role=dialog], [data-slot=side-panel]")) {
     if (!visible(surface)) continue;
     for (const foot of surface.querySelectorAll("[data-action-row]")) {

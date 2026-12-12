@@ -944,7 +944,7 @@
   --line-box: var(--spacing-control);
   --line-size: var(--line-box);
 }
-:where([data-slot="inline-field"]) :where([data-slot="line-input"], [data-slot="contact-input"], [data-slot="date-input"] > [data-slot="input"]):not([data-field-look] *) {
+:where([data-slot="inline-field"]) :where([data-slot="line-input"], [data-slot="contact-input"], [data-slot="date-input"] > [data-slot="input"]):where(:not([data-field-look] *)) {
   --line-box: var(--spacing-choice);
 }
 @media (pointer: coarse) {
@@ -1059,7 +1059,7 @@
   }
 }
 
-[data-slot="inline-field"] [data-slot="option-picker-trigger"]:not([data-field-look] *) {
+[data-slot="inline-field"] [data-slot="option-picker-trigger"]:where(:not([data-field-look] *)) {
   border-width: 0;
   border-radius: var(--radius-item);
   gap: var(--spacing-choice-gap);
@@ -1069,18 +1069,18 @@
   padding-inline: var(--spacing-choice-x);
   margin-left: calc(-1 * var(--spacing-choice-x));
 }
-[data-slot="inline-field"] [data-slot="option-picker-trigger"]:not(:focus-visible, [data-field-look] *) {
+[data-slot="inline-field"] [data-slot="option-picker-trigger"]:not(:focus-visible):where(:not([data-field-look] *)) {
   background-color: transparent;
 }
-[data-slot="inline-field"] [data-slot="option-picker-trigger"][aria-expanded="true"]:not([data-field-look] *) {
+[data-slot="inline-field"] [data-slot="option-picker-trigger"][aria-expanded="true"]:where(:not([data-field-look] *)) {
   background-color: var(--muted);
 }
 @media (hover: hover) {
-  [data-slot="inline-field"] [data-slot="option-picker-trigger"]:hover:not([data-field-look] *) {
+  [data-slot="inline-field"] [data-slot="option-picker-trigger"]:hover:where(:not([data-field-look] *)) {
     background-color: var(--muted);
   }
 }
-[data-slot="inline-field"] [data-slot="option-picker-trigger"]:not([data-field-look] *) [data-slot="picker-chevron"] {
+[data-slot="inline-field"] [data-slot="option-picker-trigger"]:where(:not([data-field-look] *)) [data-slot="picker-chevron"] {
   width: var(--spacing-choice-chevron);
   height: var(--spacing-choice-chevron);
 }
@@ -1237,10 +1237,10 @@
   display: none;
 }
 @media (hover: hover) {
-  [data-slot="inline-field"]:not(:hover, :focus-within) [data-slot="date-input"]:not([data-field-look] *) > input::-webkit-calendar-picker-indicator {
+  [data-slot="inline-field"]:not(:hover, :focus-within) [data-slot="date-input"]:where(:not([data-field-look] *)) > input::-webkit-calendar-picker-indicator {
     visibility: hidden;
   }
-  [data-slot="inline-field"]:not(:hover, :focus-within) [data-slot="date-input"]:not([data-field-look] *) > button {
+  [data-slot="inline-field"]:not(:hover, :focus-within) [data-slot="date-input"]:where(:not([data-field-look] *)) > button {
     visibility: hidden;
   }
   [data-slot="date-input"]:hover > [data-slot="date-words"] {
@@ -1350,7 +1350,7 @@
   stroke-width: var(--stroke-icon);
 }
 
-[data-slot="option-picker-trigger"]:is(:not([data-slot="inline-field"] *, [data-slot="record-name"] *), [data-field-look] *):not([aria-invalid="true"]):focus-visible {
+[data-slot="option-picker-trigger"]:not([aria-invalid="true"]):focus-visible:where(:not([data-slot="inline-field"] *, [data-slot="record-name"] *), [data-field-look] *) {
   outline: none;
   border-color: var(--ring);
   box-shadow: var(--focus-field);
@@ -1826,16 +1826,16 @@ tbody [data-slot="table-cell"] > div[data-blank]:empty::before {
 [data-slot="record-facts"] :is([data-slot="record-fact"], [data-slot="record-fact"] > [data-slot="inline-field"]) {
   display: contents;
 }
-[data-slot="reminder-fields"] [data-slot="date-input"]:not([data-field-look] *) {
+[data-slot="reminder-fields"] [data-slot="date-input"]:where(:not([data-field-look] *)) {
   margin-inline-start: calc(-1 * (var(--spacing-input-x) + var(--spacing-hairline)));
 }
-[data-slot="reminder-fields"] [data-slot="date-input"]:not([data-field-look] *) > input {
+[data-slot="reminder-fields"] [data-slot="date-input"]:where(:not([data-field-look] *)) > input {
   flex: 1 1 0;
   width: auto;
   min-width: 0;
 }
 @media (pointer: coarse) {
-  [data-slot="reminder-fields"] [data-slot="date-input"]:not([data-field-look] *) > [data-slot="input"] {
+  [data-slot="reminder-fields"] [data-slot="date-input"]:where(:not([data-field-look] *)) > [data-slot="input"] {
     --line-box: var(--spacing-button-hit);
   }
 }
@@ -2799,7 +2799,7 @@ html[data-theme-switching] {
 }
 [data-slot="calendar-handle"] {
   left: calc((var(--item-lane) + 0.5) * (100% - var(--calendar-end-inset)) / var(--item-lanes));
-  width: max((100% - var(--calendar-end-inset)) / var(--item-lanes), var(--spacing-button-hit));
+  width: min((100% - var(--calendar-end-inset)) / var(--item-lanes), var(--spacing-button-hit));
   height: calc(var(--handle-above) + var(--spacing-calendar-handle-below));
   translate: -50% 0;
   touch-action: none;

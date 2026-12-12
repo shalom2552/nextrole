@@ -47,8 +47,8 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 
 ## TanStack Query, Router, Table, Virtual
 
-- Queries are stale at once, so a hook mounting after the page's read fetches again unless `refetchOnMount` is off.
-- `isFetchedAfterMount` counts a `setQueryData`: to know the server was read, use `useReadSinceMount`.
+- Queries are stale at once, so a hook mounting after the page's read fetches again unless `refetchOnMount` is off; `isFetchedAfterMount` counts a `setQueryData`, so use `useReadSinceMount`.
+- The query cache tells React through `notifyManager`, set to a microtask in `createQueryClient`: the default `setTimeout` runs late on a busy page, and a field showed its old value between its save and the cache. A store that must render with a cache write notifies through `notifyManager.schedule` too (`aimTick`).
 - `useUpdateEntity` writes the list and record caches, not a view's cut, so a card moved on a cut holds until a cut read after the save (`useCardMoves` `answeredAt`).
 - `useQueries` returns a new array every render, so `useMemo` cannot key on it.
 - Search pages by offset, so a hit can repeat across loads: `useRecordSearch` keeps one per id.

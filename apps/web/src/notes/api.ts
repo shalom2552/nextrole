@@ -1,4 +1,4 @@
-import { type EntityRecord, entityTitle, type NoteChoices, noteType, type RemindersCut, remindersPath, remindersQuery, type SourceNames } from "@nextrole/shared";
+import { type EntityRecord, entityTitle, isArchived, type NoteChoices, noteType, type RemindersCut, remindersPath, remindersQuery, type SourceNames } from "@nextrole/shared";
 import { keepPreviousData, type UseQueryResult, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { apiRequest, browserTimeZone } from "../api/client";
@@ -19,7 +19,7 @@ export function useNoteChoices(search: string) {
   return { ...query, current: isCurrent(query) };
 }
 
-const titlesOf = (results: UseQueryResult<EntityRecord>[]): string => JSON.stringify(results.flatMap(({ data }) => (data ? [[data.id, entityTitle(noteType, data)]] : [])));
+const titlesOf = (results: UseQueryResult<EntityRecord>[]): string => JSON.stringify(results.flatMap(({ data }) => (data && !isArchived(data) ? [[data.id, entityTitle(noteType, data)]] : [])));
 
 export function useNoteTitles(ids: readonly string[]): SourceNames {
   const titles = useQueries({ queries: ids.map((id) => recordQuery(noteType, id)), combine: titlesOf });
