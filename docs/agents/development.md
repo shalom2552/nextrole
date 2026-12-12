@@ -73,7 +73,7 @@ To click through the app yourself, use the Playwright MCP servers in `.mcp.json`
 
 ### ui-check
 
-`scripts/ui-check.mjs` measures layout, wrapping, cut controls, menus, the page bar and text contrast on every page kind at 360, 412, 768, 1024 and 1440 wide, in both themes. One line per issue, exit 1 on any. It blocks every api write, so it changes no data. A full run takes about 20 minutes.
+`scripts/ui-check.mjs` measures layout, wrapping, cut controls, menus, the page bar and text contrast on every page kind at 360, 412, 768, 1024 and 1440 wide, in both themes. At 360 and 412 it also measures each page under a mouse and flags a text box that is shorter or cut on touch (`touch-text`), and a container that grows more than 8 px on touch beyond what any one piece inside it grows (`touch-grow`). It opens each type's longest-named record with its names lengthened. One line per issue, exit 1 on any. It blocks every api write, so it changes no data. A full run takes about 45 minutes.
 
 ```sh
 docker compose run --rm browser node scripts/ui-check.mjs
@@ -85,7 +85,21 @@ docker compose run --rm -e UI_CHECK_BASE=http://web-dev:5173 browser node script
 - Arguments: a path, which checks that page and the pages under it (`/` is the Dashboard alone), then widths. `UI_CHECK_THEME` is `dark`, `light` or `both` (default). By default it checks the web app `./start` last built; `./start dev` builds nothing, so check your own work with `UI_CHECK_BASE=http://web-dev:5173`. `UI_CHECK_LONG=1` lengthens every record and option name it loads, without changing data.
 - Contrast does not see placeholders, `::before` and `::after` text, a segmented control's chosen label, icons or a hovered row: measure those by hand.
 - On `/` it checks only the Widgets on the Dashboard it opens: add a Saved View of a table and of a board before running it after a change there.
-- A UI builder runs it as the last step, and also checks by hand: zero rows, one row, Tab order, keyboard reorder, and a 70-character name with a 70-character second line at 360 wide on every place that shows it.
+- Run it after any UI change on the pages you touched, and on every page after a change to a shared piece (a component, token or rule others use).
+- A UI builder also checks by hand: zero rows, one row, Tab order, keyboard reorder, and a 70-character name with a 70-character second line at 360 wide where ui-check does not show one (it covers record pages).
+
+### ui-flows
+
+`scripts/ui-flows.mjs` uses the dev app on the phone profile (412 wide, touch, CPU 6x slower) and records each state from the press until the page settles. It checks that a Task tick in the Calendar head and in the Tasks list changes once, that a held Block shows its handle ring on its bottom edge and leaves nothing behind after release, and that Enter in a new Block's name and in a record name sends one save and takes focus out of the box. It writes to the dev database and undoes each change it made by change id, also when a flow fails. About a minute.
+
+```sh
+docker compose run --rm browser node scripts/ui-flows.mjs
+docker compose run --rm browser node scripts/ui-flows.mjs tick
+```
+
+- Arguments: parts of flow names. It needs `./start dev`; `UI_FLOWS_BASE` sets another app, `UI_FLOWS_THROTTLE=0` runs at full speed.
+- Run all flows after any UI change.
+- A new flow is an entry in `flows`: open a page, `f.watch(read)` with a function that returns the state to follow, act, then check what `await f.settle()` returns. Make its records with `f.make` so they are undone.
 
 ### Changing data for a live check
 
