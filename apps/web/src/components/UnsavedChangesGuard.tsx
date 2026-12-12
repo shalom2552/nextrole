@@ -5,6 +5,7 @@ import { DiscardChangesDialog } from "./DiscardChangesDialog";
 interface UnsavedDraft {
   unsaved: () => boolean;
   save: () => Promise<boolean>;
+  asks?: boolean;
 }
 
 const DraftsContext = createContext<Set<UnsavedDraft> | null>(null);
@@ -21,7 +22,13 @@ export function useUnsavedDraft(draft: UnsavedDraft) {
   current.current = draft;
   useEffect(() => {
     if (!drafts) return;
-    const entry: UnsavedDraft = { unsaved: () => current.current.unsaved(), save: () => current.current.save() };
+    const entry: UnsavedDraft = {
+      unsaved: () => current.current.unsaved(),
+      save: () => current.current.save(),
+      get asks() {
+        return current.current.asks === true;
+      },
+    };
     drafts.add(entry);
     return () => {
       drafts.delete(entry);
@@ -58,6 +65,7 @@ export function UnsavedChangesGuard({ when = false, saveOnLeave = false, childre
 
   const pending = useCallback(() => [...drafts].filter((draft) => draft.unsaved()), [drafts]);
   const unsaved = useCallback(() => pageDirty.current || pending().length > 0, [pending]);
+  const lost = useCallback(() => pageDirty.current || pending().some((draft) => draft.asks), [pending]);
 
   const shouldBlockFn = useCallback<ShouldBlockFn>(
     async ({ current, next }) => {
@@ -76,7 +84,7 @@ export function UnsavedChangesGuard({ when = false, saveOnLeave = false, childre
     [saveOnLeave, unsaved, pending],
   );
 
-  const blocker = useBlocker<RegisteredRouter, true>({ shouldBlockFn, enableBeforeUnload: unsaved, withResolver: true });
+  const blocker = useBlocker<RegisteredRouter, true>({ shouldBlockFn, enableBeforeUnload: saveOnLeave ? lost : unsaved, withResolver: true });
   const open = blocker.status === "blocked";
 
   useEffect(() => {

@@ -198,7 +198,7 @@ export function ResponsiveDialog({
     });
   }, []);
 
-  useUnsavedDraft({ unsaved: () => open && anyDirty, save: async () => false });
+  useUnsavedDraft({ unsaved: () => open && anyDirty, save: async () => false, asks: true });
 
   const stack = useMemo<DialogStack>(
     () => ({

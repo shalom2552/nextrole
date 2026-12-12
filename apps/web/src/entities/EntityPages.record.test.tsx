@@ -286,17 +286,13 @@ test("leaving with two typed values where one fails to save saves the other and 
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
-test("closing the tab with a value still being typed asks the browser to confirm", async () => {
+test("closing the tab with a value still being typed does not ask, since the value saves as the page hides", async () => {
   await openAcme();
-  const quiet = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(quiet);
-  expect(quiet.defaultPrevented).toBe(false);
-
   typeInto("Website", "https://acme.io");
   const typed = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(typed);
 
-  expect(typed.defaultPrevented).toBe(true);
+  expect(typed.defaultPrevented).toBe(false);
 });
 
 test("a typed value saves when the app goes to the background", async () => {
