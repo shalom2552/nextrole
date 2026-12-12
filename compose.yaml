@@ -17,6 +17,7 @@ x-database-env: &database-env
 services:
   db:
     image: postgres:18-alpine
+    restart: unless-stopped
     env_file: .env
     volumes:
       - db_data:/var/lib/postgresql
@@ -46,6 +47,7 @@ services:
 
   app: &app
     <<: *node
+    restart: unless-stopped
     command: npm start -w @nextrole/api
     volumes: &api-volumes
       - .:/app
@@ -72,6 +74,7 @@ services:
 
   api:
     <<: *app
+    restart: "no"
     profiles: [dev, tools]
     environment: *api-env
 
@@ -143,6 +146,7 @@ services:
 
   backup:
     image: prodrigestivill/postgres-backup-local:18-alpine
+    restart: unless-stopped
     user: "1000:1000"
     environment:
       POSTGRES_HOST: db
