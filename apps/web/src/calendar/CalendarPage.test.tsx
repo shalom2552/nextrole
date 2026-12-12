@@ -840,6 +840,7 @@ const onWide = async (run: () => Promise<void>) => {
   }
 };
 const dayPanel = (name: string) => screen.getByRole("complementary", { name });
+const panelTitles = (panel: HTMLElement) => [...panel.querySelectorAll("[data-slot=calendar-task-title]")].map((title) => title.textContent);
 const linkedOf = (surface: HTMLElement, title: string) =>
   within(surface)
     .getByRole("link", { name: new RegExp(`^${title}`) })
@@ -858,7 +859,7 @@ test("in Day view a day panel names the day, counts its Blocks and lists its Tas
   });
   await openCalendar("/calendar?view=day");
   const panel = () => dayPanel("Wednesday, Dec 9");
-  await waitFor(() => expect(rowTitles(panel()).toSorted()).toEqual(["Apply", "Prep call", "Thank Dana"]));
+  await waitFor(() => expect(panelTitles(panel()).toSorted()).toEqual(["Apply", "Prep call", "Thank Dana"]));
   expect(within(panel()).getByText(copy.calendar.blockCount(1))).toBeDefined();
   expect(linkedOf(panel(), "Prep call")).toBe("Northpeak");
   expect(linkedOf(panel(), "Thank Dana")).toBe("Dana");
@@ -889,7 +890,7 @@ test("a day with no Blocks says how to add one, and Add Task in the day panel fi
   fireEvent.keyDown(box, { key: "Enter" });
   await waitFor(() => expect(posts()).toHaveLength(1));
   expect(posts()[0]?.body).toMatchObject({ title: "Plan the week", day: { at: "2026-12-10T00:00:00.000Z", timed: false } });
-  await waitFor(() => expect(rowTitles(panel())).toEqual(["Plan the week"]));
+  await waitFor(() => expect(panelTitles(panel())).toEqual(["Plan the week"]));
 });
 
 test("a tick in the day panel ticks the head's row at once", async () => {
@@ -913,10 +914,10 @@ test("a tick in the day panel ticks the head's row at once", async () => {
 test("the day panel follows the pager to the next day, and hiding Tasks in Show takes its Tasks off", async () => {
   setup({ tasks: [...someTasks(), taskRecord(420, "Tomorrow one", taskDay("2026-12-10"))] });
   await openCalendar("/calendar?view=day");
-  await waitFor(() => expect(rowTitles(dayPanel("Wednesday, Dec 9"))).toEqual(["Tidy", "Call back"]));
+  await waitFor(() => expect(panelTitles(dayPanel("Wednesday, Dec 9"))).toEqual(["Tidy", "Call back"]));
 
   fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextDay }));
-  await waitFor(() => expect(rowTitles(dayPanel("Thursday, Dec 10"))).toEqual(["Tomorrow one"]));
+  await waitFor(() => expect(panelTitles(dayPanel("Thursday, Dec 10"))).toEqual(["Tomorrow one"]));
 
   fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
   fireEvent.click(await screen.findByRole("checkbox", { name: copy.terms.task.title.many }));

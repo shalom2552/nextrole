@@ -1,4 +1,5 @@
 import { copy, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, reminderOf, taskDayField, taskType } from "@nextrole/shared";
+import { Link } from "@tanstack/react-router";
 import { CheckIcon, PlusIcon, RepeatIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,7 @@ import { PickerSurface } from "../components/picker/PickerSurface";
 import { useSteadyOrder } from "../components/steady-order";
 import type { WhenTone } from "../components/when-tone";
 import { placed } from "../entities/fields/controls";
+import { recordPath } from "../entities/paths";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { AddTaskRow, useAddTask } from "../tasks/AddTaskRow";
 import { TaskTick, useShownDone } from "../tasks/TaskTick";
@@ -59,19 +61,19 @@ export function HeadTask({ task, today, label, onOpen }: HeadTaskProps) {
         title={task.title}
         onClick={(event) => onOpen(task, event.currentTarget)}
         className={cn(
-          "min-w-0 flex-1 self-stretch truncate rounded-item text-start text-calendar-task outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:text-clip",
+          "relative flex min-w-0 flex-1 items-center self-stretch rounded-item text-start text-calendar-task outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
           !ahead && done && "text-faint line-through",
           !done && overdueOn(task, today) && "text-overdue",
         )}
       >
-        {task.title}
+        <span className="truncate max-md:text-clip">{task.title}</span>
       </button>
     </div>
   );
 }
 
 const headLineLook =
-  "flex min-h-calendar-task items-center gap-calendar-task-gap self-start rounded-item px-calendar-head-x text-calendar-task text-faint outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+  "relative flex min-h-calendar-task items-center gap-calendar-task-gap self-start rounded-item px-calendar-head-x text-calendar-task text-faint outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 export function HeadMore({ day, hidden, onOpen }: { day: string; hidden: number; onOpen: (day: string, opener: HTMLElement) => void }) {
   return (
@@ -221,7 +223,45 @@ function TaskRow({ task, today, timeZone }: { task: DatedItem; today: string; ti
   );
 }
 
+function PanelTask({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) {
+  const tickable = tickableOf(task);
+  const { done } = useShownDone(tickable);
+  const ahead = task.ahead === true;
+  return (
+    <li data-slot="calendar-panel-task" className="flex min-h-calendar-panel-row min-w-0 items-center gap-calendar-panel-row-gap px-card">
+      {ahead ? aheadLead : <TaskTick task={tickable} />}
+      <Link
+        to={recordPath(taskType, task.id)}
+        className="flex min-w-0 flex-1 items-center gap-calendar-panel-row-gap self-stretch rounded-item outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span
+          data-slot="calendar-task-title"
+          title={task.title}
+          className={cn("min-w-0 flex-auto truncate text-body", !ahead && done && "text-faint line-through", !done && overdueOn(task, today) && "text-overdue")}
+        >
+          {task.title}
+        </span>
+        <span className="flex min-w-0 text-caption">
+          <Trailing task={task} today={today} timeZone={timeZone} />
+        </span>
+      </Link>
+    </li>
+  );
+}
+
 const taskId = (task: { id: string }) => task.id;
+
+export function DayPanelTasks({ tasks, today, timeZone }: { tasks: readonly DatedItem[]; today: string; timeZone: string }) {
+  const shown = useSteadyOrder(tasks, taskId);
+  if (shown.length === 0) return null;
+  return (
+    <ul className="flex flex-col">
+      {shown.map((task) => (
+        <PanelTask key={task.id} task={task} today={today} timeZone={timeZone} />
+      ))}
+    </ul>
+  );
+}
 
 export function DayTaskRows({ tasks, today, timeZone }: { tasks: readonly DatedItem[]; today: string; timeZone: string }) {
   const shown = useSteadyOrder(tasks, taskId);

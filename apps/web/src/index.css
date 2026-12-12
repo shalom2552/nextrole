@@ -309,6 +309,7 @@
   --spacing-calendar-task: 1.25rem;
   --spacing-calendar-task-gap: 0.375rem;
   --spacing-calendar-add: 1.5rem;
+  --spacing-calendar-pitch: calc(var(--spacing-calendar-task) + var(--spacing-calendar-rows));
   --spacing-calendar-chips: 0.125rem;
   --spacing-calendar-chip: 0.375rem;
   --spacing-calendar-chip-x: 0.375rem;
@@ -331,6 +332,8 @@
   --spacing-calendar-panel-x: 1rem;
   --spacing-calendar-panel-y: 1rem;
   --spacing-calendar-panel-gap: 0.875rem;
+  --spacing-calendar-panel-row: 1.875rem;
+  --spacing-calendar-panel-row-gap: 0.5rem;
   --text-calendar-title: var(--text-step-2);
   --text-calendar-title--line-height: 1rem;
   --text-calendar-title--font-weight: 600;
@@ -660,9 +663,6 @@
     --spacing-swatch-cell-gap: 0;
     --spacing-kanban-head: var(--spacing-button-hit);
     --spacing-card-header: calc(var(--spacing-button-hit) + 2 * var(--spacing-focus-ring));
-    --spacing-calendar-task: var(--spacing-button-hit);
-    --spacing-calendar-add: var(--spacing-button-hit);
-    --spacing-calendar-rows: 0px;
   }
 }
 
@@ -911,13 +911,17 @@
     user-select: none;
   }
 }
+[data-slot="calendar-day-cell"]
+  :is([data-slot="calendar-chip"], [data-slot="calendar-day-count"], [data-slot="calendar-task"] > button, [data-slot="calendar-more"], button[data-slot="calendar-add-task"], [data-tick])::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, (100% - var(--spacing-calendar-pitch)) / 2);
+}
 [data-slot="calendar-day-cell"] :is([data-slot="calendar-chip"], [data-slot="calendar-day-count"])::after {
-  @media (pointer: coarse) {
-    content: "";
-    position: absolute;
-    inset-inline: calc(-1 * var(--spacing-calendar-cell));
-    inset-block: calc((var(--spacing-chip) - var(--spacing-calendar-task)) / 2);
-  }
+  inset-inline: calc(-1 * var(--spacing-calendar-cell));
+}
+[data-slot="calendar-panel-task"] [data-tick]::after {
+  inset: min(0px, (100% - var(--spacing-calendar-panel-row)) / 2);
 }
 
 :is([data-slot="input"], [data-slot="line-input"], [data-slot="textarea"], [data-slot="input-group"]):not(:disabled, :has(:disabled)) {

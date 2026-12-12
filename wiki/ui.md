@@ -72,7 +72,7 @@ Check from a screenshot at every width `scripts/ui-check.mjs` runs; code alone m
 
 1. Side by side with the design screen it reads the same (spacing, weight, density), not only has the same parts. (user)
 2. Empty, loading, error, one-item, many-items and long-text states all work.
-3. On a phone: targets a finger tall, nothing under the keyboard, toasts reachable over sheets.
+3. On a phone: press areas a finger tall, or as large as fits without overlapping where the design draws rows tighter (user, 2026-12-12); nothing under the keyboard; toasts reachable over sheets.
 4. Focus is visible and in order, and every control is named.
 5. Every hint is true of what the screen does now.
 6. Every other screen with the same pattern got the same fix.

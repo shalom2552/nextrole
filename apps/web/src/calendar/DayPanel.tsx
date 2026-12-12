@@ -4,7 +4,7 @@ import type { Exit } from "../hooks/use-exit";
 import { LoadingBlock } from "../components/LoadError";
 import { calendarPanelScrollerProps } from "../components/page-scroller";
 import { AddTaskRow } from "../tasks/AddTaskRow";
-import { DayTaskRows, dayValues } from "./DayTasks";
+import { DayPanelTasks, dayValues } from "./DayTasks";
 
 export interface DayRead {
   tasks: readonly DatedItem[];
@@ -40,7 +40,7 @@ export function DayPanel({ exit, day, read, adds, today, timeZone }: DayPanelPro
             </h3>
             <div className="flex flex-col">
               <AddTaskRow values={dayValues(day)} inCard />
-              {read ? <DayTaskRows tasks={read.tasks} today={today} timeZone={timeZone} /> : <LoadingBlock size="row" className="mx-card my-option-row-y w-auto" />}
+              {read ? <DayPanelTasks tasks={read.tasks} today={today} timeZone={timeZone} /> : <LoadingBlock size="row" className="mx-card my-option-row-y w-auto" />}
             </div>
           </section>
         )}
