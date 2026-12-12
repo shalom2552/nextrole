@@ -1,4 +1,4 @@
-import { clockMinutes, copy, type DatedItem, entityTypeOf, entityTypes, isBlockItem, resolveEntityType, settingDefaults, weekOf, zonedWall } from "@nextrole/shared";
+import { clockMinutes, copy, type DatedItem, entityTypeOf, entityTypes, isBlockItem, resolveEntityType, settingDefaults, zonedWall } from "@nextrole/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClockIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
@@ -30,8 +30,8 @@ function Timeline() {
   const timeZone = browserTimeZone();
   const settings = useSettings().data ?? settingDefaults;
   const { weekStart } = settings;
-  const week = useMemo(() => ({ ...weekOf(today, weekStart), timeZone, weekStart }), [today, weekStart, timeZone]);
-  const dated = useDated(week);
+  const range = useMemo(() => ({ from: today, to: today, timeZone, weekStart }), [today, weekStart, timeZone]);
+  const dated = useDated(range);
   const scrolls = !useBelow("md");
   const [opens] = useState(() => Math.max(0, Math.floor(zonedWall(new Date().toISOString(), timeZone).minutes / 60) * 60 - 60));
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);

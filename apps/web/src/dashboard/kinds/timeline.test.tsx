@@ -1,4 +1,4 @@
-import { blockValues, copy, dayOf, defaultDashboard, type EntityRecord, type Widget } from "@nextrole/shared";
+import { blockValues, copy, datedPath, dayOf, defaultDashboard, type EntityRecord, type Widget } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -65,8 +65,8 @@ test("Timeline is a known kind from its file alone, placed once, one column wide
   expect([timeline.several, timeline.width, timeline.words]).toEqual([false, 1, words]);
 });
 
-test("it draws today's column only, with today's Blocks and no Task, and no head band", async () => {
-  renderTimeline({
+test("it reads today only and draws today's column, with today's Blocks and no Task, and no head band", async () => {
+  const { api } = renderTimeline({
     tasks: [task(1, "Call Nora", untimed(0))],
     blocks: [block(7, "Deep work", local(0, 14), local(0, 16)), block(8, "Yesterday", local(-1, 9), local(-1, 10)), block(9, "Tomorrow", local(1, 9), local(1, 10))],
   });
@@ -76,6 +76,11 @@ test("it draws today's column only, with today's Blocks and no Task, and no head
   expect([...box.querySelectorAll("fieldset[data-day]")].map((column) => column.getAttribute("data-day"))).toEqual([day]);
   expect(box.querySelector("[data-slot=calendar-head]")).toBeNull();
   expect(within(box).queryByRole("checkbox")).toBeNull();
+  const reads = vi
+    .mocked(api.fetch)
+    .mock.calls.map(([url]) => String(url))
+    .filter((url) => url.startsWith(datedPath));
+  expect(reads.map((url) => new URLSearchParams(url.split("?")[1])).map((query) => [query.get("from"), query.get("to")])).toEqual([[day, day]]);
 });
 
 test("it is read-only: a press on empty time opens the Day view, makes no draft and writes nothing", async () => {

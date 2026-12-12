@@ -1,6 +1,6 @@
 import { appParts, buildApp } from "../../apps/api/src/app.ts";
 import { createDatabase } from "../../apps/api/src/db/database.ts";
-import { copy, defaultDashboard, occurrenceDeletePath, occurrencePath } from "../../packages/shared/src/index.ts";
+import { copy, defaultDashboard, occurrenceDeletePath, occurrencePath, settingDefaults } from "../../packages/shared/src/index.ts";
 import { copyWorld } from "./copies.mjs";
 import { config, recreate, seedName, sizeArg, withClient } from "./db.mjs";
 
@@ -463,7 +463,7 @@ for (let i = 0; i < counts.blocks; i++) {
   const later = (days, shift = 0) => new Date(start + days * day + shift).toISOString();
   const moved = { start: { at: later(7, 3_600_000), timed: true }, end: later(7, 3_600_000 + minutes * 60_000) };
   await call("PATCH", occurrencePath("blocks", block.id, later(7).slice(0, 10)), { scope: "day", values: moved, timeZone: "UTC" });
-  await call("DELETE", occurrenceDeletePath("blocks", block.id, later(14).slice(0, 10), "day", "UTC"));
+  await call("DELETE", occurrenceDeletePath("blocks", block.id, later(14).slice(0, 10), "day", "UTC", settingDefaults.weekStart));
 }
 const repeatsAt = (i, when) => (i % 20 === 0 ? { ...when, repeat: i % 40 === 0 ? "daily" : "weekly" } : when);
 for (let i = 0; i < counts.tasks; i++) {
