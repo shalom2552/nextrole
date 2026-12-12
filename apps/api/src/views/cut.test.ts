@@ -82,7 +82,7 @@ async function listPage(type: EntityType, state: ListState, day: string) {
   for (const ref of optionListRefsOf(resolved)) lists.set(ref, (await inject("GET", `/api/option-lists/${ref}`)).json());
   const fields = listFieldsOf(resolved);
   const context = { options: (ref: string) => lists.get(ref) ?? [], linked: linkedRecordsOf(records) };
-  return { result: applyListState(records, state, fields, context, day), state: resolveListState(state, fields, context) };
+  return { result: applyListState(records, state, fields, context, day), state: resolveListState(state, fields, context, day) };
 }
 
 const idsOf = (rows: readonly EntityRecord[]) => rows.map((row) => row.id);
@@ -181,25 +181,25 @@ test("names sort as the browser sorts them, accents by their letter", async () =
   expect(namesIn(await cutOf(id))).toEqual(["Émile Roy", "Eve Park", "Zoe Lin"]);
 });
 
-test("today and a month band are read in the browser's time zone at a day edge, not the server's", async () => {
+test("today and a day band are read in the browser's time zone at a day edge, not the server's", async () => {
   vi.stubEnv("TZ", "Asia/Tokyo");
   await create("contacts", { name: "Late Call", ...followUp("2026-11-27T03:00:00.000Z") });
-  await create("contacts", { name: "Month Edge", ...followUp("2026-12-01T03:00:00.000Z") });
+  await create("contacts", { name: "Day Edge", ...followUp("2026-11-27T09:00:00.000Z") });
   const dueToday = await saveView("contacts", { filters: [{ field: "followUp", type: "date", op: "on", date: { days: 0 } }] }, "Due Today");
-  const byMonth = await saveView("contacts", { group: "followUp", sort: { field: "followUp", direction: "asc" } }, "By Month");
+  const byDay = await saveView("contacts", { group: "followUp", sort: { field: "followUp", direction: "asc" } }, "By Day");
 
   expect(namesIn(await cutOf(dueToday, { today: "2026-11-26", timeZone: "America/Los_Angeles" }))).toEqual(["Late Call"]);
   expect(namesIn(await cutOf(dueToday, { today: "2026-11-26", timeZone: "UTC" }))).toEqual([]);
-  expect(namesIn(await cutOf(dueToday, { today: "2026-11-27", timeZone: "UTC" }))).toEqual(["Late Call"]);
+  expect(namesIn(await cutOf(dueToday, { today: "2026-11-27", timeZone: "UTC" }))).toEqual(["Day Edge", "Late Call"]);
 
-  const months = (cut: ViewCut) => cut.groups.map((group) => ({ key: group.key, names: group.rows.map((row) => row.values.name) }));
-  expect(months(await cutOf(byMonth, { timeZone: "America/Los_Angeles" }))).toEqual([{ key: "2026-11", names: ["Late Call", "Month Edge"] }]);
-  expect(months(await cutOf(byMonth, { timeZone: "UTC" }))).toEqual([
-    { key: "2026-11", names: ["Late Call"] },
-    { key: "2026-12", names: ["Month Edge"] },
+  const days = (cut: ViewCut) => cut.groups.map((group) => ({ key: group.key, names: group.rows.map((row) => row.values.name) }));
+  expect(days(await cutOf(byDay, { timeZone: "America/Los_Angeles" }))).toEqual([
+    { key: "2026-11-26", names: ["Late Call"] },
+    { key: "2026-11-27", names: ["Day Edge"] },
   ]);
+  expect(days(await cutOf(byDay, { timeZone: "UTC" }))).toEqual([{ key: "2026-11-27", names: ["Late Call", "Day Edge"] }]);
   await expectListPage(dueToday, 5, "America/Los_Angeles", "2026-11-26");
-  await expectListPage(byMonth, 5, "America/Los_Angeles");
+  await expectListPage(byDay, 5, "America/Los_Angeles");
 });
 
 test("a relation filter on a record no row links to still applies; on a deleted record it falls away, as on the list page", async () => {

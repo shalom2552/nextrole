@@ -2,6 +2,7 @@ import {
   allViewKey,
   cardSetup,
   copy,
+  dayGroupLabel,
   doneOf,
   type EntityRecord,
   type EntitySlug,
@@ -9,12 +10,12 @@ import {
   entityTitle,
   entityTypeOf,
   groupHidesColumn,
+  groupingFor,
   type ListContext,
   type ListField,
   type ListState,
   listDefinitionOf,
   listFieldsOf,
-  monthLabel,
   type OptionListDefinition,
   type OptionListRef,
   optionListRefsIn,
@@ -233,9 +234,9 @@ function cardsOf(type: EntityType, resolved: ResolvedEntityType, fields: readonl
   return { field, cards: shownCardFields(state.cardFields, setup), own: setup.own };
 }
 
-function bandWords(groups: ViewCut["groups"], field: ListField | undefined): ViewCut["groups"] {
+function bandWords(groups: ViewCut["groups"], field: ListField | undefined, today: string): ViewCut["groups"] {
   if (!field?.grouping?.byTime) return groups;
-  return groups.map((group) => (group.key === null ? group : { ...group, label: monthLabel(group.key) }));
+  return groups.map((group) => (group.key === null ? group : { ...group, label: dayGroupLabel(group.key, today) }));
 }
 
 function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: CutRowsProps) {
@@ -259,7 +260,7 @@ function CutRows({ type, cut, answeredAt, show, narrow, looks, loading, keep }: 
   const loaded = allLoaded<unknown>([definitions, ...lists]);
   const optionSource = useMemo(() => optionSourceOf(options, definitionOf, colorOf), [options, definitionOf, colorOf]);
   const groupField = useMemo(() => fields.find((field) => field.key === state.group), [fields, state.group]);
-  const banded = useMemo(() => tableGroups(bandWords(cut.groups, groupField), colorOf), [cut.groups, groupField, colorOf]);
+  const banded = useMemo(() => tableGroups(bandWords(cut.groups, groupField, today), colorOf), [cut.groups, groupField, today, colorOf]);
   const kept = useKeptPlaces(banded, rowId, JSON.stringify(state));
   const groups = kept.groups ?? banded;
   const columns = useMemo(
@@ -357,9 +358,9 @@ function CutBoard({ type, resolved, fields, board: { field, cards, own }, cut, a
   const sent = useMemo(() => cut.groups.flatMap((group) => group.rows), [cut.groups]);
   const moves = useCardMoves(type, sent, answeredAt);
   const moved = useMemo(() => new Map((moves.records ?? []).flatMap((record, at) => (record === sent[at] ? [] : [[record.id, record] as const]))), [moves.records, sent]);
-  const keyOf = useCallback((record: EntityRecord) => field.grouping?.keysOf(record, context)[0] ?? null, [field, context]);
+  const keyOf = useCallback((record: EntityRecord) => groupingFor(field, "kanban")?.keysOf(record, context, today)[0] ?? null, [field, context, today]);
   const order = useMemo(() => recordOrder(state.sort, fields, context), [state.sort, fields, context]);
-  const groups = useMemo(() => movedCut(tableGroups(cut.groups, colorOf), { moved, keyOf, order, show }), [cut.groups, colorOf, moved, keyOf, order, show]);
+  const groups = useMemo(() => movedCut(tableGroups(bandWords(cut.groups, field, today), colorOf), { moved, keyOf, order, show }), [cut.groups, field, today, colorOf, moved, keyOf, order, show]);
   const columns = useMemo(() => boardColumns(groups, { type: resolved, field, state, context, today }), [groups, resolved, field, state, context, today]);
   const shown = columns.columns.reduce((sum, column) => sum + (column.hidden ? 0 : column.rows.length), 0);
   const list = field.field?.kind === "singleOption" ? definitionOf(field.field.list) : undefined;
@@ -375,6 +376,7 @@ function CutBoard({ type, resolved, fields, board: { field, cards, own }, cut, a
     <EntityKanban
       type={resolved}
       field={field}
+      context={context}
       columns={settledQuery(columns.columns)}
       rowLink={rowLink}
       name={name}

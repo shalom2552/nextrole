@@ -12,6 +12,7 @@ import {
   type RelatedRecord,
   hasStartingValue,
   isStoredField,
+  localInstant,
   initialListOf,
   isCalendarDay,
   linkRuleErrors,
@@ -244,6 +245,8 @@ function useDraftStart(type: ResolvedEntityType): { values: EntityValues; relate
     const text = searchParam(value);
     if (field.kind === "text" && isStoredField(field) && typeof text === "string") values[field.key] = text;
     if (field.kind === "reminder" && isCalendarDay(value)) values[field.key] = reminderOf({ at: placed(value, null), timed: false }, "never");
+    if (field.kind === "followUp" && isCalendarDay(value)) values[field.key] = { at: placed(value, null), timed: false };
+    if (field.kind === "date" && isStoredField(field) && isCalendarDay(value)) values[field.key] = field.time ? localInstant(value, now.getHours(), now.getMinutes()).toISOString() : value;
   }
   named.forEach(({ field, type: target }, index) => {
     const record = records[index]?.data;

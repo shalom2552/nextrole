@@ -108,7 +108,7 @@ export function viewCutRoutes(db: Db, { views, stores, registrations, now }: Vie
       const fields = listFieldsOf(type);
       const context = await withUnlinkedChoices(db, registrations, shown, fields, { options, linked: linkedRecordsOf(records), timeZone });
       const result = applyListState(records, shown, fields, context, today);
-      const state = resolveListState(shown, fields, context);
+      const state = resolveListState(shown, fields, context, today);
       const next = soonestFollowUp(records, now().getTime());
       return { view, state, ...cutListResult(result, state, show), next: next === null ? null : new Date(next).toISOString() };
     });

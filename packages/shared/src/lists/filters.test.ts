@@ -328,19 +328,19 @@ describe("a relation filter", () => {
     ];
     const held = state(filters);
     const left = [linked("Dana", [dana]), linked("None", [])];
-    expect(resolveListState(held, fields, contextOf(left)).filters).toEqual([{ field: "people", type: "options", ids: [dana] }]);
+    expect(resolveListState(held, fields, contextOf(left), today).filters).toEqual([{ field: "people", type: "options", ids: [dana] }]);
     expect(held.filters).toEqual(filters);
-    expect(resolveListState(state([{ field: "contact", type: "options", ids: [ava], empty: true }]), fields, contextOf(left)).filters).toEqual([
+    expect(resolveListState(state([{ field: "contact", type: "options", ids: [ava], empty: true }]), fields, contextOf(left), today).filters).toEqual([
       { field: "contact", type: "options", ids: [], empty: true },
     ]);
-    expect(resolveListState(held, fields, contextOf(records)).filters).toEqual(filters);
+    expect(resolveListState(held, fields, contextOf(records), today).filters).toEqual(filters);
   });
 
   test("a chosen record that still exists but no row links to stays chosen, named and checked, and the list shows nothing", () => {
     const left = [linked("Dana", [dana]), linked("None", [])];
     const filters: ListFilter[] = [{ field: "contact", type: "options", ids: [ava] }];
     const kept = withChosen(contextOf(left), new Map([["contact", { kept: [{ id: ava, name: "Ava" }], pending: [] }]]));
-    expect(resolveListState(state(filters), fields, kept).filters).toEqual(filters);
+    expect(resolveListState(state(filters), fields, kept, today).filters).toEqual(filters);
     expect(
       fields
         .find((field) => field.key === "contact")
@@ -354,14 +354,14 @@ describe("a relation filter", () => {
     const left = [linked("Dana", [dana])];
     const filters: ListFilter[] = [{ field: "people", type: "options", ids: [dana, ava] }];
     const pending = withChosen(contextOf(left), new Map([["people", { kept: [], pending: [ava] }]]));
-    expect(resolveListState(state(filters), fields, pending).filters).toEqual(filters);
+    expect(resolveListState(state(filters), fields, pending, today).filters).toEqual(filters);
     expect(
       fields
         .find((field) => field.key === "people")
         ?.options?.(pending)
         .map((choice) => choice.name),
     ).toEqual(["Dana"]);
-    expect(resolveListState(state(filters), fields, contextOf(left)).filters).toEqual([{ field: "people", type: "options", ids: [dana] }]);
+    expect(resolveListState(state(filters), fields, contextOf(left), today).filters).toEqual([{ field: "people", type: "options", ids: [dana] }]);
   });
 
   test("with nothing chosen outside the links the context is the same one", () => {
@@ -461,9 +461,9 @@ test("resolve drops a filter whose field is gone, and the state still holds it f
   ];
   const held = state(filters);
   const withoutScore = fieldsWith(definitions.filter((definition) => definition.id !== "score"));
-  expect(resolveListState(held, withoutScore, context).filters).toEqual([]);
+  expect(resolveListState(held, withoutScore, context, today).filters).toEqual([]);
   expect(held.filters).toEqual(filters);
-  expect(resolveListState(held, fields, context).filters).toEqual([filters[0]]);
+  expect(resolveListState(held, fields, context, today).filters).toEqual([filters[0]]);
 });
 
 test("resolve drops a filter whose field changed type, or never could filter", () => {
@@ -474,7 +474,7 @@ test("resolve drops a filter whose field changed type, or never could filter", (
     { field: "sectors", type: "options", ids: [health] },
     { field: "name", type: "checkbox", checked: true },
   ];
-  expect(resolveListState(state(filters), changed, context).filters).toEqual([{ field: "sectors", type: "options", ids: [health] }]);
+  expect(resolveListState(state(filters), changed, context, today).filters).toEqual([{ field: "sectors", type: "options", ids: [health] }]);
 });
 
 test("resolve drops option ids the list no longer has, and the filter once none are left", () => {
@@ -482,7 +482,7 @@ test("resolve drops option ids the list no longer has, and the filter once none 
     { field: "sectors", type: "options", ids: [gone, fin] },
     { field: "kind", type: "options", ids: [gone] },
   ];
-  expect(resolveListState(state(filters), fields, context).filters).toEqual([{ field: "sectors", type: "options", ids: [fin] }]);
+  expect(resolveListState(state(filters), fields, context, today).filters).toEqual([{ field: "sectors", type: "options", ids: [fin] }]);
   const records = [record("Stale", { kind: gone }), record("Fin", { sectors: [fin] })];
   expect(matched(records, ...filters)).toEqual(["Fin"]);
 });
@@ -492,5 +492,5 @@ test("resolve keeps the same state and filters when nothing is dropped", () => {
     { field: "sectors", type: "options", ids: [fin, health] },
     { field: "score", type: "number", op: "between", from: 9, to: 1 },
   ]);
-  expect(resolveListState(clean, fields, context)).toBe(clean);
+  expect(resolveListState(clean, fields, context, today)).toBe(clean);
 });

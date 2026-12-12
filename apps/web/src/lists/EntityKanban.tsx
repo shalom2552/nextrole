@@ -7,6 +7,7 @@ import {
   entityTitle,
   type FieldDefinition,
   isEmptyValue,
+  type ListContext,
   type ListField,
   type OptionListDefinition,
   type ResolvedEntityType,
@@ -33,6 +34,7 @@ interface BoardMenu {
 type EntityKanbanProps = {
   type: ResolvedEntityType | undefined;
   field: ListField | undefined;
+  context: ListContext | undefined;
   columns: LoadingQuery<readonly KanbanColumn<EntityRecord>[]>;
   rowLink: (record: EntityRecord) => string;
   name: (record: EntityRecord) => string;
@@ -78,7 +80,7 @@ function OwnValue({ field, record, today }: { field: Listed; record: EntityRecor
   return <Cell field={one} value={record.values[one.key]} plain related={record.related} values={record.values} today={today} />;
 }
 
-export function EntityKanban({ type, field, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own, lead, done, ...menu }: EntityKanbanProps) {
+export function EntityKanban({ type, field, context, columns, rowLink, name, move, errorTitle, empty, allHidden, cards, own, lead, done, ...menu }: EntityKanbanProps) {
   const ownKeys = own.filter((key) => cards.includes(key)).join("\n");
   const extraKeys = cards.filter((key) => !own.includes(key)).join("\n");
   const cardKeys = cards.join("\n");
@@ -139,9 +141,9 @@ export function EntityKanban({ type, field, columns, rowLink, name, move, errorT
   const dropValue = field?.grouping?.dropValue;
   const onMove = useCallback(
     (record: EntityRecord, to: string | null) => {
-      if (field && dropValue) move(record, field.key, dropValue(to), name(record));
+      if (field && dropValue && context) move(record, field.key, dropValue(to, record.values[field.key], context), name(record));
     },
-    [field, dropValue, move, name],
+    [field, dropValue, context, move, name],
   );
 
   const board = { columns, rowId, rowLink, rowName: name, card, lead, onMove, errorTitle, empty, allHidden, cardShape: compact ? "compact" : `${ownKeys}|${extra.length > 0}` };

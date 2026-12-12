@@ -79,10 +79,10 @@ test("a field can be a card line when it can be drawn and another field can make
   expect(onApplications.canBeLine.has("notes")).toBe(false);
   expect([...onApplications.byDefault]).toEqual(["organization", "role", "stage", "applied", "waiting", "source-id", "referrer-id"]);
   const only: CustomFieldDefinition = { ...base, entityType: "contacts", position: 0, id: "only-id", label: "Only", kind: "list", list: "roles", several: false };
-  const contacts = resolveEntityType({ ...contactType, fields: contactType.fields.filter((field) => field.key !== "kind") }, [only]);
+  const contacts = resolveEntityType({ ...contactType, fields: contactType.fields.filter((field) => field.key !== "kind" && field.key !== "followUp") }, [only]);
   expect(fieldsOnCards(contacts).canBeLine.has("only-id")).toBe(false);
   expect(fieldsOnCards(contacts).byDefault.has("only-id")).toBe(false);
-  const noBoard = resolveEntityType({ ...contactType, fields: contactType.fields.filter((field) => field.key !== "kind") }, []);
+  const noBoard = resolveEntityType({ ...contactType, fields: contactType.fields.filter((field) => field.key !== "kind" && field.key !== "followUp") }, []);
   expect(fieldsOnCards(noBoard)).toEqual({ canBeLine: new Set(), byDefault: new Set() });
 });
 

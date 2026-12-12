@@ -6,8 +6,8 @@ import { waitingStates } from "../fixed-lists.js";
 import { isClosedStage, type OptionListRef, stagesList } from "../option-lists/registry.js";
 import type { FilterType } from "./filters.js";
 import { updatedKey } from "./keys.js";
-import { byMonth, type FilterChoice, type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
-import type { ListSort, SortDirection } from "./state.js";
+import { byDay, type FilterChoice, type ListContext, type ListGrouping, listKindOf, type SortKey } from "./kinds.js";
+import type { ListSort, SortDirection, ViewTypeId } from "./state.js";
 import { lists } from "../copy/lists.js";
 
 export interface ListField {
@@ -43,7 +43,7 @@ const updated: ListField = {
   filter: "date",
   filterValue: (record) => record.updatedAt,
   options: null,
-  grouping: byMonth(lists.state.noValue(lists.state.updated), (record) => record.updatedAt),
+  grouping: byDay(lists.state.noValue(lists.state.updated), (record) => record.updatedAt),
   column: false,
 };
 
@@ -130,6 +130,11 @@ export const groupHidesColumn = (fields: readonly ListField[], group: string | n
   const grouping = group === null ? undefined : fields.find((field) => field.key === group)?.grouping;
   return group !== null && !grouping?.byTime && !grouping?.several ? group : null;
 };
+
+export function groupingFor(field: ListField | undefined, viewType: ViewTypeId): ListGrouping | null {
+  const grouping = field?.grouping ?? null;
+  return grouping?.board && viewType === "kanban" ? { ...grouping, ...grouping.board } : grouping;
+}
 
 export function boardFields(fields: readonly ListField[]): readonly ListField[] {
   return fields.filter((field) => field.grouping?.dropValue);

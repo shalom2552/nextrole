@@ -1,4 +1,16 @@
-import { applicationType, defaultListState, type EntityRecord, emptyEntityValues, type ListContext, type ListState, listFieldsOf, organizationType, resolveEntityType } from "@nextrole/shared";
+import {
+  applicationType,
+  applyListState,
+  contactType,
+  defaultListState,
+  type EntityRecord,
+  emptyEntityValues,
+  type ListContext,
+  type ListState,
+  listFieldsOf,
+  organizationType,
+  resolveEntityType,
+} from "@nextrole/shared";
 import { expect, test } from "vitest";
 import type { TableGroup } from "../components/DataTable";
 import { boardColumns, movedCut } from "./board-columns";
@@ -152,4 +164,21 @@ test("a card moved past the last card shown of a column holding more is counted 
     ["Applied", ["Dee"], 1],
     ["Offer", ["Ann", "Bea"], 7],
   ]);
+});
+
+test("a board by a date: the Before and After columns take no drops and offer no New, a day column starts a new record on its day, and a date filter keeps the edges", () => {
+  const contacts = resolveEntityType(contactType, []);
+  const followUp = listFieldsOf(contacts).find((field) => field.key === "followUp");
+  if (!followUp) throw new Error("No follow-up.");
+  const state = { ...defaultListState(contactType), viewType: "kanban" as const, group: "followUp" };
+  const groups = applyListState([], state, listFieldsOf(contacts), context, today).groups.map(({ color: _, ...group }) => group);
+  const board = boardColumns(groups, { type: contacts, field: followUp, state, context, today });
+  const ends = board.columns.filter((column) => !column.droppable);
+  expect(ends.map((column) => column.key)).toEqual(["~before", "~after"]);
+  expect(ends.some((column) => column.add)).toBe(false);
+  expect(board.columns.find((column) => column.key === today)?.add?.search).toEqual({ followUp: today });
+
+  const later = { ...state, filters: [{ field: "followUp", type: "date" as const, op: "after" as const, date: { days: 0 } }] };
+  const filtered = boardColumns(groups, { type: contacts, field: followUp, state: later, context, today });
+  expect(filtered.columns.map((column) => column.key)).toEqual(["~before", "2024-02-02", "2024-02-03", "2024-02-04", "~after"]);
 });

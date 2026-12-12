@@ -144,11 +144,11 @@ test("a text sort puts an empty value last", () => {
 });
 
 test("resolve falls back to the title sort when the sort field is gone or unsortable", () => {
-  expect(resolveListState(state({ sort: { field: "gone", direction: "desc" } }), fields, context).sort).toEqual({
+  expect(resolveListState(state({ sort: { field: "gone", direction: "desc" } }), fields, context, today).sort).toEqual({
     field: "name",
     direction: "asc",
   });
-  expect(resolveListState(state({ sort: { field: "sectors", direction: "desc" } }), fields, context).sort.field).toBe("name");
+  expect(resolveListState(state({ sort: { field: "sectors", direction: "desc" } }), fields, context, today).sort.field).toBe("name");
 });
 
 test("a sort by a field that is gone or unsortable lists by title, A to Z", () => {
@@ -158,14 +158,14 @@ test("a sort by a field that is gone or unsortable lists by title, A to Z", () =
 });
 
 test("resolve drops an ungroupable group and unknown or columnless columns", () => {
-  const resolved = resolveListState(state({ group: "gone", columns: ["kind", "gone", "notes"] }), fields, context);
+  const resolved = resolveListState(state({ group: "gone", columns: ["kind", "gone", "notes"] }), fields, context, today);
   expect(resolved.group).toBeNull();
   expect(resolved.columns).toEqual(["kind"]);
 });
 
 test("resolve returns the same state when nothing is dropped", () => {
   const clean = state({ sort: { field: "score", direction: "desc" }, columns: ["kind"] });
-  expect(resolveListState(clean, fields, context)).toBe(clean);
+  expect(resolveListState(clean, fields, context, today)).toBe(clean);
 });
 
 test("resolve drops hidden columns that are no group of the board field, and card fields that are no column", () => {
@@ -173,15 +173,16 @@ test("resolve drops hidden columns that are no group of the board field, and car
     state({ viewType: "kanban", group: "kind", hiddenColumns: ["k-agency", "l-zurich", "~none", "checked"], cardFields: ["location", "gone", "notes"] }),
     fields,
     context,
+    today,
   );
   expect(resolved.hiddenColumns).toEqual(["k-agency", "~none"]);
   expect(resolved.cardFields).toEqual(["location"]);
-  expect(resolveListState(state({ hiddenColumns: ["k-agency"] }), fields, context).hiddenColumns).toEqual([]);
+  expect(resolveListState(state({ hiddenColumns: ["k-agency"] }), fields, context, today).hiddenColumns).toEqual([]);
 });
 
 test("resolve keeps a board's hidden columns and card fields as they were when all are live", () => {
   const clean = state({ viewType: "kanban", group: "kind", hiddenColumns: ["k-agency", "~none"], hideEmpty: true, cardFields: ["location"] });
-  expect(resolveListState(clean, fields, context)).toBe(clean);
+  expect(resolveListState(clean, fields, context, today)).toBe(clean);
 });
 
 test("resolve puts hidden columns in board order and columns and card fields in field order, so a reorder is no change", () => {
@@ -189,6 +190,7 @@ test("resolve puts hidden columns in board order and columns and card fields in 
     state({ viewType: "kanban", group: "kind", hiddenColumns: ["~none", "k-agency"], columns: ["location", "kind"], cardFields: ["location", "kind"] }),
     fields,
     context,
+    today,
   );
   expect(resolved.hiddenColumns).toEqual(["k-agency", "~none"]);
   expect(resolved.columns).toEqual(["kind", "location"]);
@@ -196,14 +198,14 @@ test("resolve puts hidden columns in board order and columns and card fields in 
 });
 
 test("resolve drops the hidden columns when the board falls back to another field", () => {
-  expect(resolveListState(state({ viewType: "kanban", group: "gone", hiddenColumns: ["~none", "k-agency"] }), fields, context).hiddenColumns).toEqual([]);
-  expect(resolveListState(state({ viewType: "kanban", group: null, hiddenColumns: ["~none"] }), fields, context).hiddenColumns).toEqual(["~none"]);
+  expect(resolveListState(state({ viewType: "kanban", group: "gone", hiddenColumns: ["~none", "k-agency"] }), fields, context, today).hiddenColumns).toEqual([]);
+  expect(resolveListState(state({ viewType: "kanban", group: null, hiddenColumns: ["~none"] }), fields, context, today).hiddenColumns).toEqual(["~none"]);
 });
 
 describe("a kanban", () => {
   const kanban = (patch: Partial<ListState>) => state({ viewType: "kanban", ...patch });
   const resolved = (patch: Partial<ListState>) => {
-    const { viewType, group } = resolveListState(kanban(patch), fields, context);
+    const { viewType, group } = resolveListState(kanban(patch), fields, context, today);
     return { viewType, group };
   };
 
@@ -217,17 +219,17 @@ describe("a kanban", () => {
 
   test("falls back to the type's board default", () => {
     const applications = listFieldsOf(resolveEntityType(applicationType, []));
-    expect(resolveListState({ ...defaultListState(applicationType), viewType: "kanban" }, applications, context).group).toBe("stage");
+    expect(resolveListState({ ...defaultListState(applicationType), viewType: "kanban" }, applications, context, today).group).toBe("stage");
   });
 
   test("on a type with no board field is a table", () => {
     const unboardable = listFieldsOf(resolveEntityType({ ...organizationType, fields: organizationType.fields.filter((field) => field.kind !== "singleOption") }, []));
-    expect(resolveListState(kanban({ group: null }), unboardable, context)).toMatchObject({ viewType: "table", group: null });
+    expect(resolveListState(kanban({ group: null }), unboardable, context, today)).toMatchObject({ viewType: "table", group: null });
   });
 
   test("leaves the state it was given as it was", () => {
     const given = kanban({ group: "sectors" });
-    resolveListState(given, fields, context);
+    resolveListState(given, fields, context, today);
     expect(given).toEqual(kanban({ group: "sectors" }));
   });
 
@@ -238,7 +240,7 @@ describe("a kanban", () => {
 });
 
 test("a table keeps a multi select group", () => {
-  expect(resolveListState(state({ group: "sectors" }), fields, context).group).toBe("sectors");
+  expect(resolveListState(state({ group: "sectors" }), fields, context, today).group).toBe("sectors");
 });
 
 const jobs = resolveEntityType(
@@ -299,10 +301,10 @@ test("Applications sort by Applied with empties last, and filter it to the past 
   expect(shown({ filters: [{ field: "applied", type: "date", op: "between", from: { days: -7 }, to: { days: 0 } }], sort: { field: "applied", direction: "desc" } })).toEqual(["Today", "Recent"]);
 });
 
-test("Contacts sort and filter by the Follow-Up's date, empties last, and group by its month", () => {
+test("Contacts sort and filter by the Follow-Up's date, empties last, and group by its day", () => {
   const contactFields = listFieldsOf(resolveEntityType(contactType, []));
   const contact = (name: string, at: string | null) => record(name, { followUp: at && { at, timed: false, note: "Ask" } });
-  const records = [contact("Later", "2024-03-04T12:00:00.000Z"), contact("None", null), contact("Due", "2024-01-30T12:00:00.000Z"), contact("Soon", "2024-02-03T12:00:00.000Z")];
+  const records = [contact("Later", "2024-03-04T00:00:00.000Z"), contact("None", null), contact("Due", "2024-01-30T00:00:00.000Z"), contact("Soon", "2024-02-03T00:00:00.000Z")];
   const shown = (patch: Partial<ListState>) => applyListState(records, { ...defaultListState(contactType), ...patch }, contactFields, context, today);
   const shownNames = (patch: Partial<ListState>) => shown(patch).records.map((found) => found.values.name);
 
@@ -311,9 +313,9 @@ test("Contacts sort and filter by the Follow-Up's date, empties last, and group 
   expect(shownNames({ filters: [{ field: "followUp", type: "date", op: "between", from: { days: 0 }, to: { days: 7 } }] })).toEqual(["Soon"]);
   expect(shownNames({ filters: [{ field: "followUp", type: "date", op: "before", date: { days: 0 } }] })).toEqual(["Due"]);
   expect(shown({ group: "followUp" }).groups.map((group) => [group.key, group.rows.map((row) => row.values.name)])).toEqual([
-    ["2024-03", ["Later"]],
-    ["2024-02", ["Soon"]],
-    ["2024-01", ["Due"]],
+    ["2024-03-04", ["Later"]],
+    ["2024-02-03", ["Soon"]],
+    ["2024-01-30", ["Due"]],
     [null, ["None"]],
   ]);
 });
@@ -329,7 +331,13 @@ test("a Contacts view stored with Waiting in its filter, sort, group, columns an
     hiddenColumns: ["waitingOnMe"],
   } as ListState;
 
-  expect(resolveListState(stored, contactFields, context)).toMatchObject({ filters: [], sort: { field: "relevance", direction: "asc" }, group: null, columns: ["name", "email"], hiddenColumns: [] });
+  expect(resolveListState(stored, contactFields, context, today)).toMatchObject({
+    filters: [],
+    sort: { field: "relevance", direction: "asc" },
+    group: null,
+    columns: ["name", "email"],
+    hiddenColumns: [],
+  });
 });
 
 test("an Applications view stored with Waiting on Me or Waiting on Them in Needs You keeps only the values that still exist", () => {
@@ -346,7 +354,7 @@ test("an Applications view stored with Waiting on Me or Waiting on Them in Needs
     hiddenColumns: ["waitingOnMe", "closed", "quiet"],
   } as ListState;
 
-  expect(resolveListState(stored, applicationFields, context)).toMatchObject({
+  expect(resolveListState(stored, applicationFields, context, today)).toMatchObject({
     filters: [{ field: "waiting", type: "fixed", values: ["quiet"] }],
     sort: { field: "waiting", direction: "asc" },
     group: "waiting",

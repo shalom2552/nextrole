@@ -216,3 +216,12 @@ test("a name in the address fills the draft's name, a number as text, and Save s
 
   await waitFor(() => expect(api.writes.at(-1)?.body).toMatchObject({ name: "42" }));
 });
+
+test("a day in the address starts a follow-up on that day, as a board's day column asks", async () => {
+  await openAddress("/contacts/new?name=Ada&followUp=2024-02-03");
+
+  await waitFor(() => expect(box(nameLabel)).toHaveProperty("value", "Ada"));
+  save();
+
+  await waitFor(() => expect(api.writes.at(-1)?.body).toMatchObject({ name: "Ada", followUp: { at: "2024-02-03T00:00:00.000Z", timed: false } }));
+});
