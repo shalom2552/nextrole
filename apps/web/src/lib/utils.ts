@@ -49,6 +49,7 @@ export const typeRoles = [
   "calendar-hour",
   "calendar-weekday",
   "calendar-date",
+  "calendar-range",
 ] as const;
 export const spacingTokens = [
   "edge",

@@ -210,7 +210,30 @@ test("a day in the address opens its week", async () => {
   expect(screen.getByRole("region", { name: copy.calendar.weekOf("Dec 14") })).toBeDefined();
 });
 
-const dayTitle = (day: string) => formatDay(day, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+const dayTitle = (day: string) => formatDay(day, { weekday: "short", month: "short", day: "numeric" });
+const pageBar = () => document.querySelector("header") as HTMLElement;
+
+test("from a tablet up one page bar holds the view switch beside the title, then the dates, Previous, Today, Next, Show and New Block; the year shows only when not this year", async () => {
+  await openCalendar("/calendar?day=2026-12-10");
+  await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
+  const bar = within(pageBar());
+  const title = bar.getByRole("heading", { level: 1, name: copy.app.nav.calendar });
+  const shown = [
+    bar.getByRole("radiogroup", { name: copy.calendar.view }),
+    bar.getByRole("heading", { level: 2, name: formatDayRange("2026-12-07", "2026-12-13", false) }),
+    bar.getByRole("button", { name: copy.calendar.previousWeek }),
+    bar.getByRole("button", { name: copy.common.when.today }),
+    bar.getByRole("button", { name: copy.calendar.nextWeek }),
+    bar.getByRole("button", { name: copy.calendar.show }),
+    bar.getByRole("button", { name: copy.records.page.new(copy.terms.block) }),
+  ];
+  for (const [index, each] of shown.entries()) expect((shown[index - 1] ?? title).compareDocumentPosition(each) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(document.querySelectorAll("[data-action-row]").length).toBe(document.querySelectorAll("header [data-action-row], header[data-action-row]").length);
+  cleanup();
+
+  await openCalendar("/calendar?view=day&day=2027-01-02");
+  expect(within(pageBar()).getByRole("heading", { level: 2, name: formatDay("2027-01-02", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) })).toBeDefined();
+});
 const viewSwitch = () => screen.getByRole("radiogroup", { name: copy.calendar.view });
 
 test("Day view draws the one day from the week's read, with no read of its own", async () => {

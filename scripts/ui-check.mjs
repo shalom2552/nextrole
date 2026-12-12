@@ -404,12 +404,15 @@ function measure(viewport) {
   if (pageBar && viewport >= 768 && visible(pageBar) && pageBar.querySelector(opener)) {
     const root = getComputedStyle(document.documentElement);
     const rem = (token) => Number.parseFloat(root.getPropertyValue(token)) * Number.parseFloat(root.fontSize);
-    const start = pageBar.querySelector("[data-slot=bar-title]");
-    const shown = [...pageBar.querySelectorAll("button, a[data-variant]")].filter((e) => visible(e) && !start.contains(e) && !e.parentElement.closest("button"));
+    const lead = [...pageBar.querySelectorAll("[data-slot=bar-title], [data-slot=bar-beside]")];
+    const start = lead.at(-1);
+    const shown = [...pageBar.querySelectorAll("button, a[data-variant], h2")].filter((e) => visible(e) && !lead.some((part) => part.contains(e)) && !e.parentElement.closest("button"));
     const units = [start, ...shown].map((e) => ({ e, r: e.getBoundingClientRect() })).sort((a, b) => a.r.left - b.r.left);
     const label = (e) => (e === start ? "title group" : desc(e));
     for (let i = 1; i < units.length; i++) {
       const gap = units[i].r.left - units[i - 1].r.right;
+      const joined = units[i].e.parentElement.closest("[data-joined]");
+      if (joined && joined === units[i - 1].e.parentElement.closest("[data-joined]")) continue;
       if (gap < rem("--spacing-buttons") - 0.5) add("page-bar", `${label(units[i].e)} sits ${tenths(gap)}px after ${label(units[i - 1].e)}, under the --spacing-buttons gap`);
     }
     const last = units.at(-1)?.e;

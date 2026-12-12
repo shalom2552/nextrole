@@ -33,6 +33,7 @@ type PageProps = PageLayout & {
   title: string;
   documentTitle?: readonly string[];
   parent?: PageParent;
+  beside?: ReactNode;
   actions?: readonly BarAction[];
   children: ReactNode;
 };
@@ -51,24 +52,36 @@ const pageTitle = "min-w-0 truncate text-page-title";
 
 const home: PageParent = { to: "/", label: "" };
 
-export function Page({ title, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
+export function Page({ title, documentTitle, parent, beside, actions = [], children, ...layout }: PageProps) {
   const parentLabel = parent?.label;
   const back = parent ?? (layout.layout === "config" ? home : undefined);
   const tab = copy.app.tabTitle(documentTitle ?? [title, parentLabel ?? ""].filter(Boolean));
   const { middle, end } = useContext(PageBarContext);
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  const crowded = useCrowdedBar(header);
   useEffect(() => {
     document.title = tab;
   }, [tab]);
   return (
     <>
-      <header data-action-row="" className="sticky top-0 z-20 flex h-bar-clear shrink-0 items-center gap-buttons border-b bg-background px-edge pt-safe-top">
+      <header
+        ref={setHeader}
+        data-action-row=""
+        data-crowded={crowded || undefined}
+        className="group/bar sticky top-0 z-20 flex h-bar-clear shrink-0 items-center gap-buttons border-b bg-background px-edge pt-safe-top"
+      >
         <div data-slot="bar-lead" className="flex min-w-0 flex-1 items-center gap-buttons">
           <div data-slot="bar-title" className="flex min-w-0 items-center gap-buttons">
             {back && <BackButton parent={back} />}
             {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
           </div>
+          {beside && (
+            <div data-slot="bar-beside" className="flex shrink-0 items-center">
+              {beside}
+            </div>
+          )}
           {middle && (
-            <div data-slot="bar-middle" className="ms-auto hidden min-w-bar-search-min max-w-bar-search flex-1 @bar-search/main:flex">
+            <div data-slot="bar-middle" className="ms-auto hidden min-w-bar-search-min max-w-bar-search flex-1 @bar-search/main:flex @bar-search/main:group-data-[crowded]/bar:hidden">
               {middle}
             </div>
           )}
@@ -95,6 +108,32 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
       )}
     </>
   );
+}
+
+function useCrowdedBar(header: HTMLElement | null) {
+  const [crowded, setCrowded] = useState(false);
+  useLayoutEffect(() => {
+    const title = header?.querySelector("h1");
+    const middle = header?.querySelector<HTMLElement>("[data-slot=bar-middle]");
+    if (!header || !title || !middle) return;
+    let roomAt = Number.POSITIVE_INFINITY;
+    const update = () => {
+      const cut = title.scrollWidth - title.clientWidth;
+      if (getComputedStyle(middle).display !== "none" && cut > 0.5) {
+        roomAt = header.clientWidth + cut;
+        setCrowded(true);
+      } else if (header.clientWidth >= roomAt) {
+        roomAt = Number.POSITIVE_INFINITY;
+        setCrowded(false);
+      }
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    observer.observe(title);
+    return () => observer.disconnect();
+  }, [header]);
+  return crowded;
 }
 
 function RecordColumns({ panel, children }: { panel?: ReactNode; children: ReactNode }) {
