@@ -154,7 +154,6 @@ export const spacingTokens = [
   "widget-timeline",
   "widget-title-x",
   "well",
-  "toggle-chip",
   "kanban-head",
   "kanban-head-x",
   "kanban-gap",

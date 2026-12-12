@@ -85,10 +85,11 @@ test("the switch on writes a Reminder for today with no time and no repeat, and 
   noDays();
 });
 
-test("Monthly says the day of the month it lands on", () => {
+test("Monthly says the day of the month it lands on, and its well shows the start day", () => {
   renderReminder({ ...once(dec3), repeat: "monthly" });
   openRepeat();
-  expect(within(screen.getByRole("group", { name: words.repeat })).getByText(words.rule.landsOn("3rd"))).toBeDefined();
+  expect(document.querySelector("[data-slot=repeat-detail]")?.textContent).toBe(words.rule.landsOn("3rd"));
+  expect(within(screen.getByRole("group", { name: words.repeat })).getByText(words.starts).nextElementSibling?.textContent).toBe("Thu, Dec 3");
 });
 
 test("the switch off writes none and leaves only the card's header", async () => {

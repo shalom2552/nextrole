@@ -284,6 +284,14 @@ test.each([
   expect(day(thursday).getAttribute("aria-pressed")).toBe("true");
 });
 
+test.each([repeats.daily, repeats.monthly])("%s shows the start day as a Starts row; Weekly shows the day chips there instead", (name) => {
+  renderRepeat({ ...once, repeat: "weekly" });
+  fold();
+  expect(within(well()).queryByText(words.starts)).toBeNull();
+  fireEvent.click(unit(name));
+  expect(within(well()).getByText(words.starts).nextElementSibling?.textContent).toBe("Thu, Dec 3");
+});
+
 test("the last chosen day cannot be turned off", () => {
   renderRepeat({ ...once, repeat: "weekly" });
   fold();

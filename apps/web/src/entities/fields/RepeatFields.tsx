@@ -1,13 +1,11 @@
 import {
   copy,
   dayOfTimes,
-  dayParts,
   everyMax,
   formatDay,
   formatWeekdayOf,
   monthAfter,
   onItsDays,
-  ordinal,
   plural,
   type Reminder,
   type Repeat,
@@ -213,7 +211,7 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
         {lines?.beat ?? words.rule.none}
       </span>
       {lines?.detail && (
-        <span data-slot="repeat-detail" className="truncate text-caption text-faint">
+        <span data-slot="repeat-detail" className={cn("text-caption text-faint", open && "truncate")}>
           {lines.detail}
         </span>
       )}
@@ -289,11 +287,10 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
                         />
                       </div>
                     ) : (
-                      <p className="col-start-2 truncate text-field-label text-faint">
-                        {shownDraft.repeat === "monthly"
-                          ? words.rule.landsOn(ordinal(shownDraft.anchor ?? dayParts(day)[2]))
-                          : words.rule.from(formatDay(day, { weekday: "short", month: "short", day: "numeric" }))}
-                      </p>
+                      <>
+                        <span className="text-field-label text-faint">{words.starts}</span>
+                        <span className="truncate text-body">{formatDay(day, { weekday: "short", month: "short", day: "numeric" })}</span>
+                      </>
                     )}
                     <span className="text-field-label text-faint">{words.ends}</span>
                     <div className="flex min-w-0 items-center gap-icon-label">
@@ -308,9 +305,17 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
                             aria-label={words.ends}
                             aria-expanded={picking}
                             text={words.endings[shownDraft.ending]}
-                            display={words.endingsShort[shownDraft.ending]}
+                            display={
+                              <span className="inline-grid">
+                                {endings.map(({ value }) => (
+                                  <span key={value} className={cn("col-start-1 row-start-1", value !== shownDraft.ending && "invisible")}>
+                                    {words.endingsShort[value]}
+                                  </span>
+                                ))}
+                              </span>
+                            }
                             placeholder=""
-                            className="w-auto shrink-0 gap-chips"
+                            className="relative w-auto shrink-0"
                           />
                         )}
                       />
