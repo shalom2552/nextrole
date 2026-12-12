@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { article, capitalized, count, formatClock, formatClockRange, formatClockRangeParts, list, quote } from "./format.js";
+import { article, capitalized, count, formatClock, formatClockRange, formatShortClockRange, list, quote } from "./format.js";
 
 const records = { one: "record", many: "records" };
 
@@ -28,13 +28,12 @@ test("a name that starts a sentence takes a capital on its first letter only", (
   expect(capitalized("List")).toBe("List");
 });
 
-test("a range over midnight shows two times and no dates, split after its start", () => {
+test("a range over midnight shows two times and no dates", () => {
   const [start, end] = ["2026-12-10T23:00:00.000Z", "2026-12-11T00:30:00.000Z"];
-  const [from, rest] = formatClockRangeParts(start, end, "UTC");
-  expect(from).toBe(formatClock(start, "UTC"));
-  expect(rest.endsWith(formatClock(end, "UTC"))).toBe(true);
-  expect(formatClockRange(start, end, "UTC")).toBe(from + rest);
-  expect(from + rest).not.toMatch(/2026|12\/1/);
+  const range = formatClockRange(start, end, "UTC");
+  expect(range.startsWith(formatClock(start, "UTC"))).toBe(true);
+  expect(range.endsWith(formatClock(end, "UTC"))).toBe(true);
+  expect(range).not.toMatch(/2026|12\/1/);
 });
 
 test("an article is an before a vowel and a otherwise, capitalized to start a sentence", () => {
@@ -44,19 +43,13 @@ test("an article is an before a vowel and a otherwise, capitalized to start a se
   expect(article("stage", { start: true })).toBe("A");
 });
 
-test("a time range splits after its start, so the two parts read as the whole range", () => {
-  const cases = [
-    ["2026-12-07T08:00:00.000Z", "2026-12-07T10:00:00.000Z"],
-    ["2026-12-07T11:00:00.000Z", "2026-12-07T13:30:00.000Z"],
-    ["2026-12-07T09:00:00.000Z", "2026-12-07T09:00:00.000Z"],
-  ] as const;
-  for (const [start, end] of cases) {
-    const [from, rest] = formatClockRangeParts(start, end, "UTC");
-    expect(from + rest).toBe(formatClockRange(start, end, "UTC"));
-    expect(from).not.toBe("");
-  }
-  const [from, rest] = formatClockRangeParts(cases[0][0], cases[0][1], "UTC");
-  expect(rest.trim()).not.toBe("");
-  expect(formatClockRange(cases[0][0], cases[0][1], "UTC").startsWith(from)).toBe(true);
-  expect(from).not.toContain("10");
+test("a short time range drops the minutes when both ends are on the hour, and is the full range otherwise", () => {
+  const short = (start: string, end: string, timeZone = "UTC") => formatShortClockRange(start, end, timeZone).replace(/\s/g, " ");
+  expect(short("2026-12-07T13:00:00.000Z", "2026-12-07T15:00:00.000Z")).toBe("1 – 3 PM");
+  expect(short("2026-12-07T10:00:00.000Z", "2026-12-07T12:00:00.000Z")).toBe("10 AM – 12 PM");
+  expect(short("2026-12-07T08:30:00.000Z", "2026-12-07T10:00:00.000Z")).toBe(formatClockRange("2026-12-07T08:30:00.000Z", "2026-12-07T10:00:00.000Z", "UTC").replace(/\s/g, " "));
+  expect(short("2026-12-07T04:00:00.000Z", "2026-12-07T05:00:00.000Z", "Asia/Kolkata")).toBe(
+    formatClockRange("2026-12-07T04:00:00.000Z", "2026-12-07T05:00:00.000Z", "Asia/Kolkata").replace(/\s/g, " "),
+  );
+  expect(short("2026-12-07T23:00:00.000Z", "2026-12-08T01:00:00.000Z")).toBe(formatClockRange("2026-12-07T23:00:00.000Z", "2026-12-08T01:00:00.000Z", "UTC").replace(/\s/g, " "));
 });

@@ -64,20 +64,28 @@ test("choosing a Block or moving one draws again only the day columns that chang
   expect(drawn().toSorted()).toEqual(["Monday", "Wednesday"]);
 });
 
+test("a Block that has ended reads as past, on earlier days and earlier today, and one still to come or under way does not", () => {
+  vi.useFakeTimers({ now: new Date("2026-12-09T09:30:00.000Z"), toFake: ["Date"] });
+  const later = block("Later", "2026-12-09T11:00:00.000Z", "2026-12-09T12:00:00.000Z");
+  const early = block("Early", "2026-12-09T07:00:00.000Z", "2026-12-09T08:00:00.000Z");
+  const friday = block("Friday", "2026-12-11T09:00:00.000Z", "2026-12-11T10:00:00.000Z");
+  const shown = render(<Calendar {...props({ today: "2026-12-09", items: [monday, early, wednesday, later, friday] })} />, { wrapper: WithQueries });
+  const past = shown.container.querySelectorAll<HTMLElement>("[data-slot=calendar-item][data-past]");
+  expect([...past].map((item) => item.title).toSorted()).toEqual(["Early", "Monday"]);
+  vi.useRealTimers();
+});
+
 test("the now line sits in today's column only", () => {
   const shown = render(<Calendar {...props({ today: "2026-12-09" })} />, { wrapper: WithQueries });
   const line = shown.container.querySelector<HTMLElement>("[data-slot=calendar-now]");
   expect(line?.style.gridColumn).toBe("3 / span 1");
 });
 
-test("hours before day start and after day end are marked quiet, in the grid and on their labels", () => {
+test("hours before day start and after day end are marked quiet in the grid", () => {
   const shown = render(<Calendar {...props({ hours: { from: 480, to: 1320 } })} />, { wrapper: WithQueries });
   const grid = shown.container.querySelector<HTMLElement>("[data-slot=calendar-grid]");
   expect(Number.parseFloat(grid?.style.getPropertyValue("--calendar-quiet-from") ?? "")).toBeCloseTo(33.33, 1);
   expect(Number.parseFloat(grid?.style.getPropertyValue("--calendar-quiet-to") ?? "")).toBeCloseTo(91.67, 1);
-  const labels = [...shown.container.querySelectorAll<HTMLElement>("[data-slot=calendar-hour]")];
-  const quietHours = labels.flatMap((label, index) => (label.dataset.quiet === undefined ? [] : [index]));
-  expect(quietHours).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 22, 23]);
 });
 
 test("in Week and in Day one divider sets the head apart from the hours, and the head marks when hours are scrolled under it", () => {

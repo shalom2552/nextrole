@@ -5,10 +5,11 @@ import {
   type DatedItem,
   type EntitySlug,
   formatClock,
-  formatClockRangeParts,
+  formatClockRange,
   formatDay,
   formatHour,
   formatLongDay,
+  formatShortClockRange,
   formatWeekdayOf,
   isBlockItem,
   minutesInDay,
@@ -94,8 +95,8 @@ const hourMarks = hourLabels.slice(1);
 const percent = (minutes: number) => `${(minutes / minutesInDay) * 100}%`;
 const noPieces: readonly Placed[] = [];
 
-const itemLook = "overflow-hidden rounded-item border bg-card text-start text-foreground data-selected:ring-2 data-selected:ring-ring data-dragged:opacity-idle";
-const timeLook = "w-full text-calendar-time text-muted-foreground";
+const itemLook = "overflow-hidden rounded-item border border-rule-strong bg-card text-start text-foreground [--tint-edge:var(--rule-strong)] data-dragged:opacity-idle";
+const timeLook = "w-full truncate text-calendar-time text-muted-foreground";
 
 function itemWhen(item: DatedItem, timeZone: string): string {
   const when = item.at === null ? copy.calendar.allDay : item.end === null ? formatClock(item.at, timeZone) : copy.calendar.timeRange(formatClock(item.at, timeZone), formatClock(item.end, timeZone));
@@ -295,6 +296,7 @@ export function Calendar({
                         <AllDayCell
                           key={day}
                           name={copy.calendar.allDayOf(dayName(day, today))}
+                          today={day === today}
                           items={chips ? (week.allDay.shown.get(day) ?? noItems) : noItems}
                           hidden={chips ? (week.allDay.folded.get(day) ?? 0) + (week.more[day] ?? 0) : 0}
                           busy={week.busy}
@@ -383,6 +385,7 @@ function DayHead({ day, today, onDay }: { day: string; today: string; onDay: Day
 
 interface AllDayCellProps {
   name: string;
+  today: boolean;
   items: readonly DatedItem[];
   hidden: number;
   busy: boolean;
@@ -400,9 +403,9 @@ const cellLooks: Record<CellShape, string> = {
   row: "min-h-button-hit flex-1 items-center border-l",
 };
 
-function AllDayCell({ name, items, hidden, busy, selected, held, parts, lead, shape }: AllDayCellProps) {
+function AllDayCell({ name, today, items, hidden, busy, selected, held, parts, lead, shape }: AllDayCellProps) {
   return (
-    <fieldset aria-label={name} data-slot="calendar-day-cell" className={cn("flex min-w-0", cellLooks[shape])}>
+    <fieldset aria-label={name} data-slot="calendar-day-cell" data-today={today ? "" : undefined} className={cn("flex min-w-0", cellLooks[shape])}>
       {busy && <Skeleton aria-hidden className={cn("h-chip shrink-0 rounded-item", shape === "row" ? "ms-calendar-text-x w-calendar-row-chip" : "w-full")} />}
       {lead}
       {items.map((item) => (
@@ -533,13 +536,7 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, timed, d
       <div ref={grid} data-slot="calendar-grid" style={quiet} className="relative grid grid-cols-(--calendar-columns) select-none [-webkit-touch-callout:none]" onClick={onSlot}>
         <div aria-hidden data-slot="calendar-gutter" className="relative z-10">
           {hourLabels.map((hour) => (
-            <span
-              key={hour}
-              data-slot="calendar-hour"
-              data-quiet={hour * 60 < from || hour * 60 >= to ? "" : undefined}
-              style={{ top: percent(hour * 60) }}
-              className="absolute end-calendar-hour-x mt-calendar-hour-y text-calendar-hour whitespace-nowrap text-muted-foreground data-quiet:text-faint"
-            >
+            <span key={hour} data-slot="calendar-hour" style={{ top: percent(hour * 60) }} className="absolute end-calendar-hour-x mt-calendar-hour-y text-calendar-hour whitespace-nowrap text-faint">
               {formatHour(hour)}
             </span>
           ))}
@@ -575,14 +572,16 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, timed, d
                 ref={ghost}
                 hidden
                 data-slot="calendar-ghost"
-                data-tint=""
                 className={cn(
                   itemLook,
-                  "absolute top-0 left-0 flex flex-col px-calendar-item-x py-calendar-item-y text-calendar-title data-[kind=block]:shadow-lg data-[kind=new]:border-dashed data-[kind=new]:border-ring",
+                  "absolute top-0 left-0 flex flex-col bg-surface-2 px-calendar-item-x py-calendar-item-y text-calendar-title data-[kind=block]:shadow-lg data-[kind=new]:border-dashed data-[kind=new]:border-ring",
                 )}
               >
                 <span data-slot="calendar-ghost-title" className="w-full truncate max-md:text-clip" />
-                <span data-slot="calendar-item-time" className={timeLook} />
+                <span data-slot="calendar-item-time" className={timeLook}>
+                  <span data-clock="long" />
+                  <span data-clock="short" />
+                </span>
               </div>
             </div>
           )}
@@ -606,6 +605,7 @@ interface WeekColumnsProps {
 }
 
 const WeekColumns = memo(function WeekColumns({ step, days, today, busy, timed, drafted, selected, held, parts }: WeekColumnsProps) {
+  const now = zonedWall(useMinuteClock().toISOString(), parts.timeZone).minutes;
   return (
     <Pane step={step} fill>
       {days.map((day) => {
@@ -615,6 +615,7 @@ const WeekColumns = memo(function WeekColumns({ step, days, today, busy, timed, 
             key={day}
             day={day}
             today={day === today}
+            pastUntil={day < today ? minutesInDay : day === today ? now : 0}
             placed={placed}
             draft={drafted?.get(day) ?? noPieces}
             selected={inColumn(placed, selected)}
@@ -638,11 +639,12 @@ const WeekColumns = memo(function WeekColumns({ step, days, today, busy, timed, 
 });
 
 const spanStyle = ({ span, lane, lanes }: Omit<Placed, "item">) =>
-  ({ top: percent(span.top), height: `calc(${percent(span.bottom - span.top)} - var(--spacing-hairline))`, "--item-lane": lane, "--item-lanes": lanes }) as CSSProperties;
+  ({ top: percent(span.top), height: `calc(${percent(span.bottom - span.top)} - var(--spacing-calendar-item-below))`, "--item-lane": lane, "--item-lanes": lanes }) as CSSProperties;
 
 interface DayColumnProps {
   day: string;
   today: boolean;
+  pastUntil: number;
   placed: readonly Placed[];
   draft: readonly Placed[];
   selected: string | null;
@@ -651,11 +653,18 @@ interface DayColumnProps {
 }
 
 const sameColumn = (a: DayColumnProps, b: DayColumnProps) =>
-  a.day === b.day && a.today === b.today && a.selected === b.selected && a.held === b.held && a.parts === b.parts && samePieces(a.placed, b.placed) && samePieces(a.draft, b.draft);
+  a.day === b.day &&
+  a.today === b.today &&
+  a.pastUntil === b.pastUntil &&
+  a.selected === b.selected &&
+  a.held === b.held &&
+  a.parts === b.parts &&
+  samePieces(a.placed, b.placed) &&
+  samePieces(a.draft, b.draft);
 
-const DayColumn = memo(function DayColumn({ day, today, placed, draft, selected, held, parts }: DayColumnProps) {
+const DayColumn = memo(function DayColumn({ day, today, pastUntil, placed, draft, selected, held, parts }: DayColumnProps) {
   return (
-    <fieldset aria-label={dayName(day, today ? day : "")} data-day={day} className="relative min-w-0 overflow-x-clip border-l">
+    <fieldset aria-label={dayName(day, today ? day : "")} data-slot="calendar-day" data-day={day} data-today={today ? "" : undefined} className="relative min-w-0 overflow-x-clip border-l">
       {placed.map(({ item, ...place }) => {
         const ends = isBlockItem(item) && place.ends;
         const chosen = marked(item, selected, held);
@@ -668,17 +677,16 @@ const DayColumn = memo(function DayColumn({ day, today, placed, draft, selected,
               data-slot="calendar-item"
               data-continues={place.continues ? "" : undefined}
               data-ends={ends ? "" : undefined}
+              data-past={place.span.bottom <= pastUntil ? "" : undefined}
               style={spanStyle(place)}
-              className={cn("absolute flex flex-col py-calendar-item-y", item.end === null ? "flex-row items-center gap-calendar-chip text-calendar-chip" : "text-calendar-title")}
+              className={cn("absolute flex flex-col py-calendar-item-y", item.end === null ? "flex-row items-center gap-calendar-chip text-calendar-chip" : "bg-surface-2 text-calendar-title")}
             >
               {item.end === null ? (
                 <ChipText item={item} />
               ) : (
                 <>
                   <span className="w-full truncate max-md:text-clip">{item.title}</span>
-                  <span data-slot="calendar-item-time" className={timeLook}>
-                    {item.at && <ClockRange start={item.at} end={item.end} timeZone={parts.timeZone} />}
-                  </span>
+                  {item.at && <ItemClock start={item.at} end={item.end} timeZone={parts.timeZone} />}
                 </>
               )}
             </ItemButton>
@@ -706,14 +714,11 @@ const DayColumn = memo(function DayColumn({ day, today, placed, draft, selected,
           key={piece.span.top}
           aria-hidden
           data-slot="calendar-draft"
-          data-tint=""
-          style={{ ...colorStyle(undefined), ...spanStyle(piece) }}
-          className={cn(itemLook, "pointer-events-none absolute z-10 flex flex-col border-dashed border-ring py-calendar-item-y text-calendar-title")}
+          style={spanStyle(piece)}
+          className={cn(itemLook, "pointer-events-none absolute z-10 flex flex-col border-dashed border-ring bg-surface-2 py-calendar-item-y text-calendar-title")}
         >
           <span className="w-full truncate max-md:text-clip">{copy.records.page.new(copy.terms.block)}</span>
-          <span data-slot="calendar-item-time" className={timeLook}>
-            {piece.item.at && piece.item.end && <ClockRange start={piece.item.at} end={piece.item.end} timeZone={parts.timeZone} />}
-          </span>
+          {piece.item.at && piece.item.end && <ItemClock start={piece.item.at} end={piece.item.end} timeZone={parts.timeZone} />}
         </div>
       ))}
     </fieldset>
@@ -730,7 +735,7 @@ type ItemButtonProps = Omit<ComponentProps<"button">, "type" | "onClick"> & { it
 
 function ItemButton({ item, selected, parts, className, style, ...props }: ItemButtonProps) {
   const hex = parts.hexOf(item.color);
-  const tinted = hex !== undefined || item.end !== null;
+  const tinted = hex !== undefined;
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if ((event.key !== "Delete" && event.key !== "Backspace") || event.altKey || event.ctrlKey || event.metaKey) return;
     const after = itemAfter(event.currentTarget);
@@ -750,23 +755,18 @@ function ItemButton({ item, selected, parts, className, style, ...props }: ItemB
       style={tinted ? { ...colorStyle(hex), ...style } : style}
       onClick={(event) => parts.onOpen(item, event.currentTarget)}
       onKeyDown={onKeyDown}
-      className={cn(itemLook, "hover:border-rule-strong hover:[--tint-edge:var(--rule-strong)]", className)}
+      className={cn(itemLook, "hover:border-control-edge hover:[--tint-edge:var(--control-edge)] data-past:not-data-selected:opacity-past", className)}
       {...props}
     />
   );
 }
 
-const clockPart = "inline-block max-w-full truncate align-top max-md:text-clip";
-
-function ClockRange({ start, end, timeZone }: { start: string; end: string; timeZone: string }) {
-  const [from, rest] = formatClockRangeParts(start, end, timeZone);
-  const gap = /^\s*/.exec(rest)?.[0] ?? "";
+function ItemClock({ start, end, timeZone }: { start: string; end: string; timeZone: string }) {
   return (
-    <>
-      <span className={clockPart}>{from}</span>
-      {gap}
-      {rest !== "" && <span className={clockPart}>{rest.slice(gap.length)}</span>}
-    </>
+    <span data-slot="calendar-item-time" className={timeLook}>
+      <span data-clock="long">{formatClockRange(start, end, timeZone)}</span>
+      <span data-clock="short">{formatShortClockRange(start, end, timeZone)}</span>
+    </span>
   );
 }
 

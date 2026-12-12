@@ -307,9 +307,10 @@
   --spacing-calendar-cell: 0.25rem;
   --spacing-calendar-chips: 0.125rem;
   --spacing-calendar-chip: 0.375rem;
-  --spacing-calendar-item-x: 0.375rem;
-  --spacing-calendar-item-y: 0.125rem;
-  --spacing-calendar-item-gap: 0.125rem;
+  --spacing-calendar-item-x: 0.4375rem;
+  --spacing-calendar-item-y: 0.1875rem;
+  --spacing-calendar-item-gap: 0.375rem;
+  --spacing-calendar-item-below: 0.125rem;
   --spacing-calendar-text-x: calc(var(--spacing-calendar-item-gap) / 2 + var(--spacing-hairline) + var(--spacing-calendar-item-x));
   --spacing-calendar-hour-min: 2.5rem;
   --spacing-calendar-hour-x: 0.5rem;
@@ -332,7 +333,7 @@
   --text-calendar-chip: var(--text-step-2);
   --text-calendar-chip--line-height: 1rem;
   --text-calendar-chip--font-weight: 500;
-  --text-calendar-time: var(--text-step-2);
+  --text-calendar-time: var(--text-step-1);
   --text-calendar-time--line-height: 1rem;
   --text-calendar-time--font-weight: 400;
   --text-calendar-hour: var(--text-step-1);
@@ -390,6 +391,7 @@
   --container-widget-table: 30rem;
   --container-widget-rows: 30rem;
   --container-calendar-day-words: 5.625rem;
+  --container-calendar-item-clock: 7rem;
   --container-dashboard-panel: 54rem;
   --spacing-record-main: 56rem;
   --spacing-record-panel: 18rem;
@@ -556,6 +558,7 @@
   --spacing-focus-offset: 1px;
   --stroke-icon: 1.75;
   --opacity-idle: 40%;
+  --opacity-past: 62%;
   --opacity-disabled: 50%;
   --opacity-inert: 70%;
   --opacity-menu-icon: 75%;
@@ -2413,6 +2416,7 @@ button[data-slot="alert-dialog-action"][data-variant="destructive"][data-size]:i
   --color-primary-tint: var(--primary-tint);
   --color-surface-2: var(--surface-2);
   --color-rule-strong: var(--rule-strong);
+  --color-control-edge: var(--control-edge);
   --color-option-tint: color-mix(in oklch, var(--option-color) 18%, transparent);
   --color-option-ink: oklch(from color-mix(in oklch, var(--option-color) 55%, var(--foreground)) clamp(var(--option-ink-min), l, var(--option-ink-max)) c h);
   --color-field-fill: var(--field-fill);
@@ -2800,8 +2804,24 @@ html[data-theme-switching] {
 }
 [data-slot="calendar-item-time"] {
   max-height: max(0px, round(down, 100cqh - var(--text-calendar-title--line-height), var(--text-calendar-time--line-height)));
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+[data-slot="calendar-item"][data-selected] {
+  z-index: 10;
+  border-color: var(--foreground);
+  box-shadow: var(--overlay-shadow);
+}
+[data-slot="calendar"]:not([data-one-day]) :is([data-slot="calendar-day"], [data-slot="calendar-day-head"], [data-slot="calendar-day-cell"])[data-today] {
+  background-color: var(--panel-tint);
+}
+@container calendar-item (width >= --theme(--container-calendar-item-clock)) {
+  [data-clock="short"] {
+    display: none;
+  }
+}
+@container calendar-item (width < --theme(--container-calendar-item-clock)) {
+  [data-clock="long"] {
+    display: none;
+  }
 }
 [data-slot="calendar-day-cell"] {
   container: calendar-day / inline-size;

@@ -57,15 +57,19 @@ function rangeGap(): string {
   return parts.find((part, index) => part.source === "shared" && parts[index - 1]?.source === "startRange")?.value ?? "";
 }
 
-export function formatClockRangeParts(start: string, end: string, timeZone: string): [string, string] {
-  if (dayIn(start, timeZone) !== dayIn(end, timeZone)) return [formatClock(start, timeZone), `${rangeGap()}${formatClock(end, timeZone)}`];
-  const parts = dateFormat({ timeStyle: "short", timeZone }).formatRangeToParts(new Date(start), new Date(end));
-  const cut = parts.findIndex((part) => part.source !== "startRange");
-  const text = (list: typeof parts) => list.map((part) => part.value).join("");
-  return cut <= 0 ? [text(parts), ""] : [text(parts.slice(0, cut)), text(parts.slice(cut))];
+export function formatClockRange(start: string, end: string, timeZone: string): string {
+  if (dayIn(start, timeZone) !== dayIn(end, timeZone)) return `${formatClock(start, timeZone)}${rangeGap()}${formatClock(end, timeZone)}`;
+  return dateFormat({ timeStyle: "short", timeZone }).formatRange(new Date(start), new Date(end));
 }
 
-export const formatClockRange = (start: string, end: string, timeZone: string) => formatClockRangeParts(start, end, timeZone).join("");
+const twelveHour = () => dateFormat({ hour: "numeric", timeZone: "UTC" }).resolvedOptions().hour12 === true;
+
+const onTheHour = (at: string, timeZone: string) => dateFormat({ minute: "numeric", timeZone }).format(new Date(at)) === "0";
+
+export function formatShortClockRange(start: string, end: string, timeZone: string): string {
+  const hourly = twelveHour() && onTheHour(start, timeZone) && onTheHour(end, timeZone) && dayIn(start, timeZone) === dayIn(end, timeZone);
+  return hourly ? dateFormat({ hour: "numeric", timeZone }).formatRange(new Date(start), new Date(end)) : formatClockRange(start, end, timeZone);
+}
 
 export const formatDay = (day: string, options: Omit<Intl.DateTimeFormatOptions, "timeZone">) => dateFormat({ ...options, timeZone: "UTC" }).format(dayNoon(day));
 
@@ -75,8 +79,7 @@ export const formatDayRange = (from: string, to: string, year: boolean) =>
   dateFormat({ month: "short", day: "numeric", ...(year && { year: "numeric" }), timeZone: "UTC" }).formatRange(dayNoon(from), dayNoon(to));
 
 export function formatHour(hour: number): string {
-  const twelve = dateFormat({ hour: "numeric", timeZone: "UTC" }).resolvedOptions().hour12 === true;
-  return dateFormat(twelve ? { hour: "numeric", timeZone: "UTC" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }).format(new Date(Date.UTC(2023, 0, 1, hour)));
+  return dateFormat(twelveHour() ? { hour: "numeric", timeZone: "UTC" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }).format(new Date(Date.UTC(2023, 0, 1, hour)));
 }
 
 const firstSunday = Date.UTC(2023, 0, 1);
