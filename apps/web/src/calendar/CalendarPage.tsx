@@ -27,7 +27,6 @@ import {
   opensOn,
   type Reminder,
   readReminder,
-  reminderOf,
   type RichTextDoc,
   reminderDay,
   resolveEntityType,
@@ -40,10 +39,9 @@ import {
   zonedWall,
 } from "@nextrole/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type HistoryState, type RouterHistory, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
 import { browserTimeZone, errorMessage } from "../api/client";
@@ -59,13 +57,12 @@ import { recordPath } from "../entities/paths";
 import { useBelow } from "../hooks/use-below";
 import { useExit } from "../hooks/use-exit";
 import { useToday } from "../hooks/use-today";
-import { newId } from "../lib/new-id";
 import { useSettings } from "../settings/api";
-import { DiscardChangesDialog } from "../components/DiscardChangesDialog";
-import { showErrorToast, showMessageToast } from "../undo/undo";
+import { showErrorToast, showMessageToast, useUndoneCreates } from "../undo/undo";
 import { blockFields, itemValues, type Placed, placedOn, placedKind, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
 import { type BlockEdits, type BlockValues, editValues, pendingEdits, type SavedBlock, scopesFor } from "./block-draft";
 import { BlockPanel, type PanelBlock, type PanelKey } from "./BlockPanel";
+import { createValues, editsSince, holdsInput, type NewBlock, type NewBlockDraft, ruleOf, startDraft } from "./new-block";
 import { Calendar, type CalendarHead, dayName, type HeadLook, itemAfter, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
 import { CalendarPanel } from "./CalendarPanel";
 import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
@@ -79,18 +76,12 @@ import { ToolbarShell } from "../lists/ToolbarShell";
 import { WithSidePanel } from "../components/page-parts";
 import type { Step } from "../components/swipe";
 import { usePager } from "../components/pager";
-
-interface BlockDraft extends BlockTimes, BlockValues {
-  key: string;
-  rule: Reminder | null;
-}
-
-type DraftValues = BlockDraft & { name: string };
+import type { DialogDraft, DialogHandle } from "../components/ResponsiveDialog";
+import { SharedValue, useSharedValue } from "../lib/shared-value";
 
 declare module "@tanstack/history" {
   interface HistoryState {
-    blockPanel?: boolean;
-    blockDraft?: BlockDraft;
+    newBlock?: string;
   }
 }
 
@@ -99,10 +90,8 @@ type Search = Record<string, unknown>;
 const noItems: readonly DatedItem[] = [];
 const noMore: Readonly<Record<string, number>> = {};
 const daysOf = (from: string, length: number) => Array.from({ length }, (_, index) => daysAfter(from, index));
+const panelKeys = ["block", "on"];
 const withoutBlock = ({ block: _, on: _on, ...rest }: Search): Search => rest;
-const keptPanel =
-  (blockDraft: BlockDraft | undefined) =>
-  (was: HistoryState): HistoryState => ({ ...was, blockPanel: was.blockPanel === true, blockDraft });
 const viewOnly = (search: Search): Search => (isCalendarView(search.view) ? { view: search.view } : {});
 const dayOf = (search: Search, today: string) => (isCalendarDay(search.day) ? search.day : today);
 const lengthOf = (view: CalendarView) => (view === "day" ? 1 : weekDays);
@@ -197,39 +186,31 @@ function addressFixed(record: EntityRecord | undefined, { on, placed, today, tim
   return placed === "away" ? { on, day: on } : null;
 }
 
-interface Sent {
+interface Saving {
   keys: readonly string[];
   edits: BlockEdits;
 }
 
-const withSent = (item: DatedItem, { name, color, times }: BlockEdits): DatedItem => ({
+const withSaving = (item: DatedItem, { name, color, times }: BlockEdits): DatedItem => ({
   ...item,
   ...(name !== undefined && { title: name }),
   ...(color !== undefined && { color }),
   ...(times && { at: times.start, end: times.end }),
 });
 
-const repeats = (rule: Reminder | null | undefined) => rule != null && rule.repeat !== "never";
-
-const holdsMore = (block: PanelBlock) => block.id === null && (block.application !== null || block.contact !== null || block.notes !== null || repeats(block.rule));
-
-const draftRule = (draft: BlockDraft): Reminder => ({ ...(draft.rule ?? reminderOf({ at: draft.start, timed: true }, "never")), at: draft.start });
-
 const baseOf = (block: PanelBlock): EntityValues => ({ name: block.name, color: block.color, application: block.application, contact: block.contact, ...blockValues(block.times) });
 
-const draftValueKeys = ["color", "application", "contact", "notes"] as const;
-
-const setValues = (draft: BlockValues): EntityValues => Object.fromEntries(draftValueKeys.flatMap((key) => (key === "color" || draft[key] !== null ? [[key, draft[key]]] : [])));
-
-function draftEdits(sent: DraftValues, now: DraftValues): EntityValues | null {
-  const name = now.name.trim();
-  const edits: EntityValues = {
-    ...(name !== "" && name !== sent.name && { name }),
-    ...Object.fromEntries(draftValueKeys.flatMap((key) => (now[key] !== sent[key] ? [[key, now[key]]] : []))),
-    ...((now.start !== sent.start || now.end !== sent.end || now.rule !== sent.rule) && blockValues(now, now.rule)),
-  };
-  return Object.keys(edits).length > 0 ? edits : null;
-}
+const panelOf = ({ block }: NewBlockDraft): PanelBlock => ({
+  id: null,
+  key: block.key,
+  name: block.name,
+  times: { start: block.start, end: block.end },
+  color: block.color,
+  application: block.application,
+  contact: block.contact,
+  notes: block.notes,
+  rule: ruleOf(block),
+});
 
 const blockButton = (key: string) => shownOnly(document, `[data-slot=calendar-item][data-item-id="${key}"]`)[0];
 
@@ -268,29 +249,16 @@ function useBesideRange({ start, length, drawn }: BesideRange, settings: Setting
   return useMemo(() => (drawn ? { days, items, more, busy } : null), [drawn, days, items, more, busy]);
 }
 
-function useBackKeepsPlace(history: RouterHistory) {
-  useEffect(() => {
-    let seen = history.location;
-    return history.subscribe(({ location, action }) => {
-      const left = seen;
-      seen = location;
-      if ((action.type !== "BACK" && action.type !== "GO") || !left.state.blockPanel || location.state.blockPanel || left.pathname !== location.pathname) return;
-      const place = new URLSearchParams(left.search);
-      place.delete("block");
-      place.delete("on");
-      const href = `${location.pathname}${place.size > 0 ? `?${place}` : ""}`;
-      if (href !== location.href) history.replace(href, location.state);
-    });
-  }, [history]);
-}
-
 function CalendarDays({ settings }: { settings: Settings }) {
   const today = useToday();
   const phone = useBelow("md");
   const router = useRouter();
   const navigate = useNavigate();
   const search = useLocation({ select: (location): Search => location.search });
-  const draft = useLocation({ select: (location) => location.state.blockDraft ?? null });
+  const marker = useLocation({ select: (location) => location.state.newBlock ?? null });
+  const [newBlocks] = useState(() => new SharedValue<NewBlockDraft | null>(null));
+  const stored = useSharedValue(newBlocks);
+  const draft = stored?.block.key === marker ? stored : null;
   const day = dayOf(search, today);
   const view = isCalendarView(search.view) ? search.view : phone ? "day" : settings.calendarView;
   const selected = typeof search.block === "string" ? search.block : null;
@@ -315,11 +283,11 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const tasksShown = kinds.tasks !== null && !hidden.has(kinds.tasks);
   const press = useCallback((pressed: string, anchor: HTMLElement) => setOpenDay({ day: pressed, anchor, open: true }), []);
   const itemsOf = useCallback<ItemsOf>((all) => (all ? all.filter((each) => !hidden.has(datedGroupOf(each, kinds.groups)?.key ?? "")) : noItems), [hidden, kinds.groups]);
-  const [sent, setSent] = useState<Sent | null>(null);
+  const [saving, setSaving] = useState<Saving | null>(null);
   const items = useMemo(() => {
     const shown = itemsOf(answered);
-    return sent ? shown.map((each) => (isBlockItem(each) && sent.keys.includes(pieceKey(each)) ? withSent(each, sent.edits) : each)) : shown;
-  }, [itemsOf, answered, sent]);
+    return saving ? shown.map((each) => (isBlockItem(each) && saving.keys.includes(pieceKey(each)) ? withSaving(each, saving.edits) : each)) : shown;
+  }, [itemsOf, answered, saving]);
   const more = dated.data?.more ?? noMore;
   const dockFrom = length === 1 ? "lg" : "xl";
   const docks = !useBelow(dockFrom);
@@ -328,9 +296,9 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const writes = useBlockWrites();
   const queryClient = useQueryClient();
   const { ask, dialog: scopeDialog } = useRepeatScope(today);
-  const [undone, setUndone] = useState<string | null>(null);
-  if (undone !== null && selected !== undone) setUndone(null);
-  const record = useQuery({ ...recordQuery(blockType, selected ?? ""), enabled: selected !== null && selected !== undone });
+  const withdrawn = useUndoneCreates();
+  const undone = selected !== null && withdrawn.has(selected);
+  const record = useQuery({ ...recordQuery(blockType, selected ?? ""), enabled: selected !== null && !undone });
   const deletedDay = record.data !== undefined && isDeletedDay(record.data.values);
   const opened = deletedDay ? undefined : record.data;
   const item = answered?.find((each) => selectedKey !== null && isBlockItem(each) && pieceKey(each) === selectedKey);
@@ -338,26 +306,9 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const part = useQuery({ ...recordQuery(blockType, partId ?? ""), enabled: partId !== null }).data;
   const onPlaced = on === null || selectedKey === null ? null : placedOn(queryClient, dated.data, !dated.isFetching, on, selectedKey);
   const shut = on !== null && (dated.data === undefined || onPlaced === "away" || onPlaced === "gone");
-  const [draftName, setDraftName] = useState({ key: "", name: "", error: null as string | null });
-  if (draft && draftName.key !== draft.key) setDraftName({ key: draft.key, name: "", error: null });
   const block = useMemo<PanelBlock | null>(
-    () =>
-      selected
-        ? shut
-          ? null
-          : blockOf(opened, partId === null ? undefined : part, item, on, timeZone)
-        : draft && {
-            id: null,
-            key: draft.key,
-            name: draftName.name,
-            times: { start: draft.start, end: draft.end },
-            color: draft.color,
-            application: draft.application,
-            contact: draft.contact,
-            notes: draft.notes,
-            rule: draftRule(draft),
-          },
-    [selected, shut, opened, partId, part, item, on, timeZone, draft, draftName.name],
+    () => (selected ? (shut ? null : blockOf(opened, partId === null ? undefined : part, item, on, timeZone)) : draft && panelOf(draft)),
+    [selected, shut, opened, partId, part, item, on, timeZone, draft],
   );
   const piece = useMemo<DatedItem | null>(
     () =>
@@ -369,67 +320,46 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const fixedAddress = selected === null ? null : addressFixed(opened, { on, placed: onPlaced, today, timeZone, weekStart });
   const saved = useMemo<SavedBlock | null>(() => {
     const ruleTimes = opened && piece?.occurrence ? occurrenceTimes(opened, piece.occurrence, timeZone) : null;
-    return block?.rule && ruleTimes
-      ? { name: block.name, color: block.color, application: block.application, contact: block.contact, notes: block.notes, times: block.times, rule: block.rule, ruleTimes }
-      : null;
+    return block?.rule && ruleTimes ? { name: block.name, color: block.color, times: block.times, rule: block.rule, ruleTimes } : null;
   }, [opened, piece, block, timeZone]);
   const [drafted, setDrafted] = useState<{ key: string | null; edits: BlockEdits; fresh: number }>({ key: null, edits: {}, fresh: 0 });
   const draftKey = saved ? (block?.key ?? null) : null;
   if (drafted.key !== draftKey) setDrafted({ key: draftKey, edits: {}, fresh: drafted.fresh + 1 });
   const pending = useMemo(() => (saved && drafted.key === draftKey ? pendingEdits(saved, drafted.edits) : {}), [saved, drafted, draftKey]);
   const dirty = Object.keys(pending).length > 0;
-  const [discarded, setDiscarded] = useState<string | null>(null);
-  if (discarded !== null && block?.key !== discarded) setDiscarded(null);
-  const unsaved = block !== null && block.key !== discarded && (dirty || holdsMore(block));
-  const dirtyNow = useRef(unsaved);
-  dirtyNow.current = unsaved;
-  const [leaving, setLeaving] = useState<(() => void) | null>(null);
-  const unlessDraft = useCallback((go: () => void) => (dirtyNow.current ? setLeaving(() => go) : go()), []);
   const shownBlock = useMemo<PanelBlock | null>(() => {
     if (!block || !saved) return block;
-    const { times, rule, ...values } = { ...(sent?.keys.includes(block.key) && sent.edits), ...drafted.edits };
+    const { times, rule, ...values } = { ...(saving?.keys.includes(block.key) && saving.edits), ...drafted.edits };
     const shownTimes = times ?? block.times;
     return { ...block, ...values, times: shownTimes, rule: { ...(rule ?? saved.rule), at: shownTimes.start } };
-  }, [block, saved, sent, drafted.edits]);
+  }, [block, saved, saving, drafted.edits]);
   const draftEdit = (edit: BlockEdits) => setDrafted((was) => ({ ...was, edits: { ...was.edits, ...edit } }));
   const dropEdits = () => setDrafted((was) => ({ ...was, edits: {}, fresh: was.fresh + 1 }));
-  const latest = useRef({ draft, name: draftName.name });
-  latest.current = { draft, name: draftName.name };
-  const creating = useRef(new Map<string, DraftValues>());
-  if (draft && creating.current.has(draft.key)) creating.current.set(draft.key, { ...draft, name: draftName.name });
+  const panel = useRef<DialogHandle>(null);
+  const leavePanel = useCallback((go: () => void) => (panel.current ? panel.current.leave(go) : go()), []);
 
-  useBackKeepsPlace(router.history);
-  const here = useCallback(() => router.state.location as { search: Search; state: { blockPanel?: boolean; blockDraft?: BlockDraft } }, [router]);
+  const here = useCallback(() => router.state.location as { search: Search; state: { panel?: string[]; newBlock?: string } }, [router]);
   const show = useCallback(
-    (next: (current: Search) => Search, blockDraft?: BlockDraft) => {
+    (next: (current: Search) => Search, newBlock?: string) => {
       const { search: current, state } = here();
-      const open = typeof current.block === "string" || state.blockDraft !== undefined;
-      void navigate({ to: calendarPath, search: next, state: open ? keptPanel(blockDraft) : { blockPanel: true, blockDraft }, replace: open, resetScroll: false });
+      const open = typeof current.block === "string" || state.newBlock !== undefined;
+      void navigate({ to: calendarPath, search: next, state: open ? (was) => ({ ...was, newBlock }) : { panel: panelKeys, newBlock }, replace: open, resetScroll: false });
     },
     [here, navigate],
   );
   const close = useCallback(() => {
-    if (here().state.blockPanel) router.history.back();
+    if (here().state.panel) router.history.back({ ignoreBlocker: true });
     else void navigate({ to: calendarPath, search: withoutBlock, state: {}, replace: true, resetScroll: false });
   }, [here, navigate, router]);
-  const keepDraft = (patch: Partial<BlockDraft>, nextDay?: string) => {
-    const { state } = here();
-    if (!state.blockDraft) return;
-    void navigate({
-      to: calendarPath,
-      search: (current: Search) => (nextDay ? { ...current, day: nextDay } : current),
-      state: keptPanel({ ...state.blockDraft, ...patch }),
-      replace: true,
-      resetScroll: false,
-    });
-  };
   const follow = (times: BlockTimes) => {
     const moved = zonedWall(times.start, timeZone).day;
     return days.includes(moved) ? undefined : moved;
   };
 
   const goToday = () => navigate({ to: calendarPath, search: viewOnly, replace: true, resetScroll: false });
-  const pagerOptions = useMemo(() => ({ can: () => !dirtyNow.current }), []);
+  const unsaved = draft ? draft.sent === null && holdsInput(draft.block) : dirty;
+  const panelDraft: DialogDraft = draft ? { unsaved, save: commitNew, discard: () => newBlocks.set(null) } : { unsaved, save: () => false, discard: dropEdits };
+  const pagerOptions = { can: () => !unsaved };
   const goStep = (by: Step) =>
     navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: daysAfter(dayOf(current, today), by * length) }), replace: true, resetScroll: false });
   const blockDay = selected === null ? null : (on ?? (block ? zonedWall(block.times.start, timeZone).day : null));
@@ -439,7 +369,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     void navigate({
       to: calendarPath,
       search: (current: Search) => ({ ...current, view: picked, ...(on && { day: on }) }),
-      ...(selected !== null && { state: true as const }),
+      state: true,
       replace: true,
       resetScroll: false,
     });
@@ -467,17 +397,22 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const onOpen = useCallback(
     (opened: DatedItem) => {
       if (isBlockItem(opened)) {
-        unlessDraft(() => show((current) => ({ ...withoutBlock(current), block: opened.series ?? opened.id, ...(opened.occurrence && { on: opened.occurrence }) })));
+        leavePanel(() => show((current) => ({ ...withoutBlock(current), block: opened.series ?? opened.id, ...(opened.occurrence && { on: opened.occurrence }) })));
         return;
       }
       const type = entityTypeOf(opened.type);
       if (type) void navigate({ to: recordPath(type, opened.id) });
     },
-    [navigate, show, unlessDraft],
+    [navigate, show, leavePanel],
   );
   const onDraft = useCallback(
-    (times: BlockTimes) => unlessDraft(() => show(withoutBlock, { key: newId(), ...times, color: null, application: null, contact: null, notes: null, rule: null })),
-    [show, unlessDraft],
+    (times: BlockTimes) =>
+      leavePanel(() => {
+        const started = startDraft(times);
+        newBlocks.set(started);
+        show(withoutBlock, started.block.key);
+      }),
+    [show, newBlocks, leavePanel],
   );
   const isOpen = useCallback(
     (shown: DatedItem) => {
@@ -554,37 +489,47 @@ function CalendarDays({ settings }: { settings: Settings }) {
     onDraft(spanTimes(start === today ? nextHourSpan(start, now) : clickSpan(start, hours.from, snap), timeZone));
   };
 
-  function commitDraft(key: string) {
-    const { draft: current, name } = latest.current;
-    const typed = name.trim();
-    if (!current || current.key !== key || typed === "" || creating.current.has(key)) return;
-    const sent = { ...current, name: typed };
-    creating.current.set(key, sent);
-    const closeUndone = (created: EntityRecord) => {
-      if (here().search.block !== created.id) return;
-      setUndone(created.id);
-      close();
-    };
-    writes.create({ name: typed, ...setValues(current), ...blockValues(current, current.rule) }, closeUndone).then(
+  function commitNew(): boolean {
+    const now = newBlocks.get();
+    if (!now || now.sent !== null) return true;
+    const name = now.block.name.trim();
+    if (name === "") return false;
+    const named = { ...now.block, name };
+    const { key } = named;
+    newBlocks.set({ ...now, sent: named, error: null });
+    writes.create(createValues(named)).then(
       (created) => {
-        const edits = draftEdits(sent, creating.current.get(key) ?? sent);
+        const current = newBlocks.get();
+        if (current?.block.key !== key) return;
+        if (here().state.newBlock !== key) return newBlocks.set(null);
+        newBlocks.set({ ...current, created: created.id });
+        const edits = editsSince(named, current.block);
         if (edits) writes.save(created.id, edits, created.values).catch((error: unknown) => showErrorToast(error, copy.common.saveError));
-        const { state } = here();
-        if (state.blockDraft?.key !== key) return;
-        void navigate({ to: calendarPath, search: (search: Search) => ({ ...search, block: created.id }), state: keptPanel(undefined), replace: true, resetScroll: false });
+        const opens = repeatingDay(created, zonedWall(named.start, timeZone).day, timeZone, weekStart);
+        void navigate({
+          to: calendarPath,
+          search: (search: Search) => ({ ...search, block: created.id, ...(opens && { on: opens }) }),
+          state: (was) => ({ ...was, newBlock: undefined }),
+          replace: true,
+          resetScroll: false,
+        });
       },
       (error: unknown) => {
-        creating.current.delete(key);
-        setDraftName((was) => (was.key === key ? { ...was, error: errorMessage(error, copy.records.page.createError(copy.terms.block)) } : was));
+        const current = newBlocks.get();
+        if (current?.block.key === key) newBlocks.set({ ...current, sent: null, error: errorMessage(error, copy.records.page.createError(copy.terms.block)) });
       },
     );
+    return true;
   }
 
-  function dropDraft(key: string) {
-    unlessDraft(() => {
-      latest.current = { draft: null, name: "" };
-      if (here().state.blockDraft?.key === key) close();
-    });
+  function editNew(patch: Partial<NewBlock>, nextDay?: string) {
+    const now = newBlocks.get();
+    if (!now) return;
+    const block = { ...now.block, ...patch };
+    newBlocks.set({ ...now, block, ...(patch.name !== undefined && { error: null }) });
+    if (nextDay) void navigate({ to: calendarPath, search: (current: Search) => ({ ...current, day: nextDay }), state: true, replace: true, resetScroll: false });
+    const late = editsSince(now.block, block);
+    if (now.created !== null && late) writes.save(now.created, late, createValues(now.block)).catch((error: unknown) => showErrorToast(error, copy.common.saveError));
   }
 
   async function saveEdits() {
@@ -593,12 +538,12 @@ function CalendarDays({ settings }: { settings: Settings }) {
     const scope = await ask(piece, "save", scopesFor(piece.occurrence, today, edits));
     if (!scope) return;
     const { key } = block;
-    let sending: Sent = { keys: [key], edits };
-    setSent(sending);
+    let sending: Saving = { keys: [key], edits };
+    setSaving(sending);
     dropEdits();
     const followed = (next: string) => {
       sending = { keys: [key, next], edits };
-      setSent(sending);
+      setSaving(sending);
     };
     try {
       await changeOccurrence(piece, scope, editValues(saved, edits, scope), "changed", edits.times && follow(edits.times), followed);
@@ -607,21 +552,19 @@ function CalendarDays({ settings }: { settings: Settings }) {
       showErrorToast(error, copy.common.saveError);
       setDrafted((was) => (was.key === key ? { ...was, edits: { ...edits, ...was.edits }, fresh: was.fresh + 1 } : was));
     } finally {
-      setSent((was) => (was === sending ? null : was));
+      setSaving((was) => (was === sending ? null : was));
     }
   }
 
   async function saveTimes(times: BlockTimes): Promise<string | null> {
     if (!block) return null;
+    const refused = Object.values(endBeforeStartErrors(blockType, blockValues(times)))[0];
+    if (refused && (block.id === null || piece)) return refused;
     if (block.id === null) {
-      const refused = Object.values(endBeforeStartErrors(blockType, blockValues(times)))[0];
-      if (refused) return refused;
-      keepDraft(times, follow(times));
+      editNew(times, follow(times));
       return null;
     }
     if (piece) {
-      const refused = Object.values(endBeforeStartErrors(blockType, blockValues(times)))[0];
-      if (refused) return refused;
       if (saved) draftEdit({ times });
       return null;
     }
@@ -635,11 +578,15 @@ function CalendarDays({ settings }: { settings: Settings }) {
     if (!block) return null;
     if (key === "name" && (typeof value !== "string" || value.trim() === "")) return copy.fields.value.required(words.name);
     if (block.id === null) {
-      if (key !== "name") keepDraft({ [key]: key === "notes" ? ((value as RichTextDoc | null) ?? null) : idOf(value) });
+      editNew({ [key]: key === "notes" ? ((value as RichTextDoc | null) ?? null) : idOf(value) });
+      return null;
+    }
+    if (piece && (key === "name" || key === "color")) {
+      if (saved) draftEdit({ [key]: value } as BlockEdits);
       return null;
     }
     if (piece) {
-      if (saved) draftEdit({ [key]: value } as BlockEdits);
+      await writes.occurrence(piece, "all", { [key]: value });
       return null;
     }
     await writes.save(block.id, { [key]: value }, baseOf(block));
@@ -649,7 +596,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   async function saveRule(next: Reminder): Promise<string | null> {
     if (!block) return null;
     if (block.id === null) {
-      keepDraft({ rule: next });
+      editNew({ rule: next });
       return null;
     }
     if (saved) {
@@ -715,7 +662,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     [answered, items, days, timeZone],
   );
 
-  const gone = selected !== null && (isGone(record.error) || deletedDay);
+  const gone = selected !== null && (undone || isGone(record.error) || deletedDay);
   const seen = useRef<string | null>(null);
   const shownId = block?.id;
   useEffect(() => {
@@ -742,7 +689,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     });
   }, [fixing, dropping, fixedOn, fixedDay, navigate]);
 
-  const revealed = selectedKey ?? draft?.key ?? null;
+  const revealed = selectedKey ?? draft?.block.key ?? null;
   const placed = block !== null && (selected === null || item !== undefined);
   useEffect(() => {
     if (revealed === null || !placed) return;
@@ -756,9 +703,11 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const last = days.at(-1) ?? start;
   const year = !phone || start.slice(0, 4) !== thisYear || last.slice(0, 4) !== thisYear;
   const range = length === 1 ? formatDay(start, { weekday: "short", month: "short", day: "numeric", ...(year && { year: "numeric" }) }) : formatDayRange(start, last, year);
-  const draftTimes = useMemo(() => draft && { start: draft.start, end: draft.end }, [draft]);
+  const draftStart = draft?.block.start;
+  const draftEnd = draft?.block.end;
+  const draftTimes = useMemo(() => (draftStart && draftEnd ? { start: draftStart, end: draftEnd } : null), [draftStart, draftEnd]);
   const todayButton = (
-    <Button variant="outline" onClick={() => unlessDraft(() => pager.to(length === 1 ? today : weekOf(today, settings.weekStart).from, goToday))}>
+    <Button variant="outline" onClick={() => leavePanel(() => pager.to(length === 1 ? today : weekOf(today, settings.weekStart).from, goToday))}>
       {copy.common.when.today}
     </Button>
   );
@@ -768,7 +717,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
       icon={by < 0 ? ChevronLeftIcon : ChevronRightIcon}
       variant="outline"
       size="icon"
-      onClick={() => unlessDraft(() => pager.step(by))}
+      onClick={() => leavePanel(() => pager.step(by))}
     />
   );
   const showProps = { groups: kinds.groups, hidden, onToggle: toggle, onShowAll: showAll };
@@ -830,18 +779,18 @@ function CalendarDays({ settings }: { settings: Settings }) {
         </div>
         {panelExit.value && <CalendarPanel exit={panelExit.props} days={days} read={panelRead ?? null} adds={tasksShown} today={today} timeZone={timeZone} />}
         <BlockPanel
+          ref={panel}
           block={shownBlock}
+          fieldsKey={stored?.created != null && stored.created === shownBlock?.id ? stored.block.key : shownBlock?.key}
           timeZone={timeZone}
-          draftName={draftName.name}
-          draftError={draftName.error}
-          onDraftName={(name) => draft && setDraftName({ key: draft.key, name, error: null })}
-          onCommitDraft={commitDraft}
-          onDropDraft={dropDraft}
+          nameError={draft?.error ?? null}
+          onName={(name) => editNew({ name })}
+          onCommitName={commitNew}
           onValue={saveValue}
           onTimes={saveTimes}
           onRule={saveRule}
-          draft={saved && { fresh: drafted.fresh, dirty, onSave: () => void saveEdits(), onCancel: dropEdits }}
-          unsaved={unsaved}
+          draft={panelDraft}
+          edits={saved && { fresh: drafted.fresh, dirty, onSave: () => void saveEdits(), onCancel: dropEdits }}
           onDelete={() => void deleteOpen()}
           onClose={close}
           afterClose={afterPanel}
@@ -860,18 +809,6 @@ function CalendarDays({ settings }: { settings: Settings }) {
         />
       )}
       {scopeDialog}
-      <DiscardChangesDialog
-        open={leaving !== null}
-        onKeepEditing={() => setLeaving(null)}
-        onDiscard={() => {
-          flushSync(() => {
-            setDiscarded(block?.key ?? null);
-            dropEdits();
-            setLeaving(null);
-          });
-          leaving?.();
-        }}
-      />
     </Page>
   );
 }

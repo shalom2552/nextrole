@@ -1,5 +1,4 @@
 import { copy, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, reminderOf, taskDayField, taskType } from "@nextrole/shared";
-import { Link } from "@tanstack/react-router";
 import { CheckIcon, PlusIcon, RepeatIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -13,7 +12,6 @@ import { PickerSurface } from "../components/picker/PickerSurface";
 import { useSteadyOrder } from "../components/steady-order";
 import type { WhenTone } from "../components/when-tone";
 import { placed } from "../entities/fields/controls";
-import { recordPath } from "../entities/paths";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
 import { AddTaskRow, PendingTasks, useAddTask } from "../tasks/AddTaskRow";
 import { TaskTick, useShownDone } from "../tasks/TaskTick";
@@ -214,7 +212,7 @@ function Trailing({ task, today, timeZone }: { task: DatedItem; today: string; t
   );
 }
 
-function TaskRow({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) {
+function TaskRow({ task, today, timeZone, compact = false }: { task: DatedItem; today: string; timeZone: string; compact?: boolean }) {
   const tickable = tickableOf(task);
   const { done } = useShownDone(tickable);
   const ahead = task.ahead === true;
@@ -225,60 +223,24 @@ function TaskRow({ task, today, timeZone }: { task: DatedItem; today: string; ti
       title={task.title}
       avatar={false}
       done={!ahead && done}
+      overdue={overdueOn(task, today)}
       lead={ahead ? aheadLead : <TaskTick task={tickable} />}
       trailing={<Trailing task={task} today={today} timeZone={timeZone} />}
       inCard
+      compact={compact}
     />
-  );
-}
-
-function PanelTask({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) {
-  const tickable = tickableOf(task);
-  const { done } = useShownDone(tickable);
-  const ahead = task.ahead === true;
-  return (
-    <li data-slot="calendar-panel-task" className="flex min-h-calendar-panel-row min-w-0 items-center gap-calendar-panel-row-gap px-card">
-      {ahead ? aheadLead : <TaskTick task={tickable} />}
-      <Link
-        to={recordPath(taskType, task.id)}
-        className="flex min-w-0 flex-1 items-center gap-calendar-panel-row-gap self-stretch rounded-item outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span
-          data-slot="calendar-task-title"
-          title={task.title}
-          className={cn("min-w-0 flex-auto truncate text-body", !ahead && done && "text-faint line-through", !done && overdueOn(task, today) && "text-overdue")}
-        >
-          {task.title}
-        </span>
-        <span className="flex min-w-0 text-caption">
-          <Trailing task={task} today={today} timeZone={timeZone} />
-        </span>
-      </Link>
-    </li>
   );
 }
 
 const taskId = (task: { id: string }) => task.id;
 
-export function DayPanelTasks({ tasks, today, timeZone }: { tasks: readonly DatedItem[]; today: string; timeZone: string }) {
+export function DayTaskRows({ tasks, today, timeZone, compact = false }: { tasks: readonly DatedItem[]; today: string; timeZone: string; compact?: boolean }) {
   const shown = useSteadyOrder(tasks, taskId);
   if (shown.length === 0) return null;
   return (
     <ul className="flex flex-col">
       {shown.map((task) => (
-        <PanelTask key={task.id} task={task} today={today} timeZone={timeZone} />
-      ))}
-    </ul>
-  );
-}
-
-export function DayTaskRows({ tasks, today, timeZone }: { tasks: readonly DatedItem[]; today: string; timeZone: string }) {
-  const shown = useSteadyOrder(tasks, taskId);
-  if (shown.length === 0) return null;
-  return (
-    <ul className="flex flex-col">
-      {shown.map((task) => (
-        <TaskRow key={task.id} task={task} today={today} timeZone={timeZone} />
+        <TaskRow key={task.id} task={task} today={today} timeZone={timeZone} compact={compact} />
       ))}
     </ul>
   );
@@ -312,8 +274,13 @@ interface DayTasksSurfaceProps {
 export function DayTasksSurface({ opened, title, tasks, others, adds, today, timeZone, onOpenChange }: DayTasksSurfaceProps) {
   const rows = (
     <>
-      {adds && tasks.length === 0 && others.length === 0 && <p className={cn(pickerNote, "px-card")}>{copy.lists.empty.none(taskType.labels.title.many)}</p>}
-      {adds && <AddTaskRow values={dayValues(opened.day)} inCard />}
+      {adds && (
+        <AddTaskRow
+          values={dayValues(opened.day)}
+          inCard
+          empty={tasks.length === 0 && others.length === 0 ? <p className={cn(pickerNote, "px-card")}>{copy.lists.empty.none(taskType.labels.title.many)}</p> : undefined}
+        />
+      )}
       <DayTaskRows tasks={tasks} today={today} timeZone={timeZone} />
     </>
   );

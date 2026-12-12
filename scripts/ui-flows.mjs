@@ -116,17 +116,49 @@ function mentionState(h) {
     list: [...document.querySelectorAll("[cmdk-item]")].some(h.visible),
     panel: [...document.querySelectorAll("[role=dialog]")].some(h.visible),
     prompt: [...document.querySelectorAll("[role=alertdialog]")].some(h.visible),
+    notes: document.activeElement?.closest("[contenteditable=true]")?.textContent ?? null,
   };
 }
 
-function mentionCloseFlow(how, close) {
+function closeState(h) {
   return {
-    name: `${how} with the mention list open`,
+    panel: [...document.querySelectorAll("[role=dialog]")].some(h.visible),
+    prompt: [...document.querySelectorAll("[role=alertdialog]")].some(h.visible),
+  };
+}
+
+function nameState(h) {
+  const box = [...document.querySelectorAll("[name=blocks-name]")].find(h.visible);
+  return { focus: document.activeElement === box ? "name" : (document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName.toLowerCase()), name: box?.value ?? null };
+}
+
+const notesDoc = (text) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+const mentionEditors = {
+  "a Block's Notes": async (f) => {
+    const block = await f.make("blocks", blockOn(f.today, 10, 11, `${TAG} mention`));
+    await f.page.goto(`${BASE}/calendar?view=day&day=${f.today}&block=${block.id}`);
+    return { box: f.page.locator("[role=dialog] [contenteditable=true]"), panel: true };
+  },
+  "a Note": async (f) => {
+    const note = await f.make("notes", { title: `${TAG} mention note` });
+    await f.page.goto(`${BASE}/notes/${note.id}`);
+    return { box: f.page.locator("main [contenteditable=true]"), panel: false };
+  },
+  "a Contact's notes": async (f) => {
+    const contact = await f.make("contacts", { name: `${TAG} mention contact` });
+    await f.page.goto(`${BASE}/contacts/${contact.id}`);
+    return { box: f.page.locator("main [contenteditable=true]"), panel: false };
+  },
+};
+
+function mentionCloseFlow(how, close, where) {
+  return {
+    name: `${how} with the mention list open in ${where}`,
     async run(f) {
       const { page } = f;
-      const block = await f.make("blocks", blockOn(dayBefore(f.today), 10, 11, `${TAG} mention`, "daily"));
-      await page.goto(`${BASE}/calendar?view=day&day=${f.today}&block=${block.id}&on=${f.today}`);
-      await page.locator("[role=dialog] [contenteditable=true]").filter({ visible: true }).first().tap();
+      const { box, panel } = await mentionEditors[where](f);
+      await box.filter({ visible: true }).first().tap();
       await page.keyboard.type("note @a");
       await page.locator("[cmdk-item]").filter({ visible: true }).first().waitFor();
       f.writes.length = 0;
@@ -134,12 +166,66 @@ function mentionCloseFlow(how, close) {
       await close(page);
       const states = await f.settle();
       const end = states.at(-1).state;
-      f.expect(!end.list && end.panel && !end.prompt, `only the list should close, it ended ${JSON.stringify(end)}`);
+      f.expect(!end.list && end.panel === panel && !end.prompt, `only the list should close, it ended ${JSON.stringify(end)}`);
+      f.expect(end.notes?.includes("note @a"), `the typed text should stay, the box holds ${JSON.stringify(end.notes)}`);
       f.expect(
         states.every((s) => !s.state.prompt),
         "it asked to discard",
       );
       f.expect(f.writes.length === 0, `it saved: ${f.writes.join(", ")}`);
+      return states;
+    },
+  };
+}
+
+async function openNewBlock(f) {
+  await f.page.goto(`${BASE}/calendar?view=day`);
+  await f.page.getByRole("button", { name: "New Block", exact: true }).filter({ visible: true }).first().tap();
+  return f.page.locator("[role=dialog]").filter({ visible: true }).last();
+}
+
+const closings = {
+  Back: (page) => page.evaluate(() => history.back()),
+  Escape: (page) => page.keyboard.press("Escape"),
+  "a tap outside": (page) => page.touchscreen.tap(200, 40),
+};
+
+function unnamedCloseFlow(how) {
+  return {
+    name: `${how} on a new Block with a Contact and no name asks, and Discard saves nothing`,
+    async run(f) {
+      const { page } = f;
+      await newBlockWithContact(f);
+      f.writes.length = 0;
+      await closings[how](page);
+      await page.getByRole("button", { name: "Discard", exact: true }).tap();
+      await f.watch(closeState);
+      const states = await f.settle();
+      const end = states.at(-1).state;
+      f.expect(!end.panel && !end.prompt, `the panel should close after Discard, it ended ${JSON.stringify(end)}`);
+      f.expect(f.writes.length === 0, `it saved: ${f.writes.join(", ")}`);
+      return states;
+    },
+  };
+}
+
+function namedCloseFlow(how) {
+  return {
+    name: `${how} on a new Block with a name saves it once with no question`,
+    async run(f) {
+      await openNewBlock(f);
+      await f.page.locator("[name=blocks-name]").filter({ visible: true }).first().tap();
+      await f.page.keyboard.type(`${TAG} named ${how}`);
+      f.writes.length = 0;
+      await f.watch(closeState);
+      await closings[how](f.page);
+      const states = await f.settle();
+      f.expect(
+        states.every((s) => !s.state.prompt),
+        "it asked to discard",
+      );
+      f.expect(!states.at(-1).state.panel, "the panel should close");
+      f.expect(f.writes.length === 1 && f.writes[0] === "POST /api/entities/blocks", `one create, saw ${f.writes.join(", ") || "none"}`);
       return states;
     },
   };
@@ -242,8 +328,7 @@ const flows = [
       await page.goto(`${BASE}/calendar?view=day&day=${f.today}`);
       const selector = `button[data-slot=calendar-item][data-item-id="${block.id}"]`;
       await page.waitForFunction((s) => document.querySelector(s), selector);
-      await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center" }), selector);
-      await page.waitForTimeout(500);
+      await page.evaluate((s) => document.querySelector(s).scrollIntoView({ block: "center", behavior: "instant" }), selector);
       const box = await page.evaluate((s) => {
         const r = document.querySelector(s).getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -303,8 +388,62 @@ const flows = [
       return states;
     },
   },
-  mentionCloseFlow("Back", (page) => page.evaluate(() => history.back())),
-  mentionCloseFlow("Escape", (page) => page.keyboard.press("Escape")),
+  namedCloseFlow("Back"),
+  namedCloseFlow("Escape"),
+  namedCloseFlow("a tap outside"),
+  {
+    name: "Back on a new Block with a Contact and a name saves it once with no question",
+    async run(f) {
+      await newBlockWithContact(f);
+      await f.page.keyboard.type(`${TAG} back with contact`);
+      f.writes.length = 0;
+      await f.watch(closeState);
+      await closings.Back(f.page);
+      const states = await f.settle();
+      f.expect(
+        states.every((s) => !s.state.prompt),
+        "it asked to discard",
+      );
+      f.expect(!states.at(-1).state.panel, "the panel should close");
+      f.expect(f.writes.length === 1 && f.writes[0] === "POST /api/entities/blocks", `one create, saw ${f.writes.join(", ") || "none"}`);
+      return states;
+    },
+  },
+  ...["Back", "Escape", "a tap outside"].map(unnamedCloseFlow),
+  {
+    name: "Name after Notes on a new Block takes the typing",
+    async run(f) {
+      const { page } = f;
+      const panel = await openNewBlock(f);
+      await panel.locator("[contenteditable=true]").first().tap();
+      await page.keyboard.type("notes first");
+      await f.watch(nameState);
+      await panel.locator("[name=blocks-name]").tap();
+      await page.keyboard.type("abc");
+      const states = await f.settle();
+      const end = states.at(-1).state;
+      f.expect(end.focus === "name" && end.name === "abc", `Name should hold the typing, it ended ${JSON.stringify(end)}`);
+      return states;
+    },
+  },
+  {
+    name: "notes ending in a mention word open with no mention list",
+    async run(f) {
+      const { page } = f;
+      const block = await f.make("blocks", { ...blockOn(f.today, 10, 11, `${TAG} stored mention`), notes: notesDoc("ask @a") });
+      await page.goto(`${BASE}/calendar?view=day&day=${f.today}`);
+      await f.watch(mentionState);
+      await page.locator(`button[data-slot=calendar-item][data-item-id="${block.id}"]`).filter({ visible: true }).first().tap();
+      await page.locator("[role=dialog] [contenteditable=true]").filter({ visible: true }).first().waitFor();
+      const states = await f.settle();
+      f.expect(
+        states.every((s) => !s.state.list),
+        "the mention list showed with nothing typed",
+      );
+      return states;
+    },
+  },
+  ...Object.keys(mentionEditors).flatMap((where) => [mentionCloseFlow("Back", closings.Back, where), mentionCloseFlow("Escape", closings.Escape, where)]),
   nameEnterFlow("a Task's record name", async (f) => {
     const task = await f.make("tasks", taskOn(f.today, `${TAG} record name`));
     await f.page.goto(`${BASE}/tasks/${task.id}`);

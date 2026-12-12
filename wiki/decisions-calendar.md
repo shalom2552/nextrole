@@ -11,6 +11,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - This and Following drops the changed days after the cut; All Blocks gives changed days the new name or colour unless that day changed it itself. (user)
 - A rule change (repeat, weekdays, every, ends) is never offered This Block: a lone day cannot repeat.
 - A repeating Block's panel edits a draft; Save asks the scope question once and makes one journal change and one Undo; Cancel or leaving drops it. A one-off Block saves as it goes. (user)
+- Notes and links in a repeating Block's panel skip that draft and save at once to the whole series: a This and Following split copied the notes, so a mention listed twice.
 - Rejected: an Applies To picker in the panel, because the scope was chosen before the edit and each edit wrote alone. (user)
 - Search lists the series, not its days; an address opens the day asked for, or with no day the series' next real day.
 - A deleted day takes no write (409) and its address opens no panel, nor does a day off the series: an old address brought a deleted day back unseen.
@@ -32,7 +33,8 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Bulk Mark as Done leaves repeating Tasks out and its toast counts them: one bulk write sets one value, and each needs its own next date.
 - The Week and Day head lists each day's Tasks by name with a tick, timed or not, never in the hour grid (field setting `allDay`); past three of a kind a count opens the day sheet. (user)
 - On phones each day in Week has one count chip for every all-day item, opening the day sheet: names were too small to read or press. (user)
-- One side panel for Day from `lg` and Week from `xl`: the Blocks counted and the Tasks with their Application or Contact, in Week by day with today first and open. The Block panel takes its spot, so the grid keeps its width. Below `xl` Week has no panel and a Block opens as a dialog: seven columns beside the panel are too narrow. Tasks with no day live on the Tasks page. (user, 2026-12-12)
+- One side panel for Day from `lg` and Week from `xl`: the Blocks counted and the Tasks with their Application or Contact, in Week by day with today first and open. The Block panel takes its spot, so the grid keeps its width. Tasks with no day live on the Tasks page. (user, 2026-12-12)
+- Below `xl` Week has no panel and a Block opens as a dialog: seven columns beside the panel are too narrow.
 - A Task with a time rings through the Reminder path (`rings: "timed"`) and counts in the digest as a Reminder; with no time it never rings.
 - A Task's Application and Contact are fixed fields, not starter fields: the Tasks section on those pages reads them, so the user cannot delete them away. (user)
 - Rejected: a per-date tick table or a new Task per Done, because Done already moves a repeating Task.

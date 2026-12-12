@@ -82,7 +82,7 @@ export function placeTimed(items: readonly DatedItem[], days: readonly string[],
   return new Map([...pieces].map(([day, list]) => [day, inLanes(list.sort(byPlace), shortest)]));
 }
 
-export function allDayOrder(timeZone: string): (a: DatedItem, b: DatedItem) => number {
+function allDayOrder(timeZone: string): (a: DatedItem, b: DatedItem) => number {
   const toDo = datedDueOrder(timeZone);
   return (a, b) => toDo(a, b) || byName(a, b);
 }

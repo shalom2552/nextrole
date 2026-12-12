@@ -5,6 +5,7 @@ import { useBelow } from "../hooks/use-below";
 declare module "@tanstack/history" {
   interface HistoryState {
     layers?: string[];
+    panel?: string[];
   }
 }
 
@@ -19,6 +20,12 @@ type Location = RouterHistory["location"];
 export const layersAt = (location: Location): string[] => location.state.layers ?? [];
 const sameLayers = (a: string[], b: string[]) => a.length === b.length && a.every((id, at) => id === b[at]);
 const ownState = ({ state: { layers: _, key: _key, __TSR_key: _tsrKey, __TSR_index: _index, ...own } }: Location) => JSON.stringify(own);
+function placeBehind(panel: Location, keys: readonly string[]): string {
+  const search = new URLSearchParams(panel.search);
+  for (const key of keys) search.delete(key);
+  return `${panel.pathname}${search.size > 0 ? `?${search}` : ""}`;
+}
+
 const session = Math.random().toString(36).slice(2, 8);
 let lastId = 0;
 let lastOpened = 0;
@@ -120,8 +127,12 @@ class Layers {
     const now = layersAt(location);
     const had = layersAt(before);
     this.stepped = before.pathname === location.pathname && !sameLayers(had, now);
-    if (traversed && had.length > now.length && before.pathname === location.pathname && (before.href !== location.href || ownState(before) !== ownState(location))) {
+    const samePage = traversed && before.pathname === location.pathname;
+    if (samePage && had.length > now.length && (before.href !== location.href || ownState(before) !== ownState(location))) {
       this.history.replace(before.href, { ...before.state, layers: now }, { ignoreBlocker: true });
+    } else if (samePage && before.state.panel && !location.state.panel) {
+      const place = placeBehind(before, before.state.panel);
+      if (place !== location.href) this.history.replace(place, location.state, { ignoreBlocker: true });
     }
     for (const layer of this.restacking ? [] : [...this.open].reverse()) {
       if (now.includes(layer.id) || !had.includes(layer.id)) continue;

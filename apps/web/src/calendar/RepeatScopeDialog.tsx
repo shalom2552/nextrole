@@ -3,7 +3,7 @@ import { type ReactNode, useCallback, useRef, useState } from "react";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { scopesFor } from "./block-draft";
 
-export type ScopeQuestion = "move" | "resize" | "delete" | "save";
+type ScopeQuestion = "move" | "resize" | "delete" | "save";
 
 interface Asked {
   title: string;

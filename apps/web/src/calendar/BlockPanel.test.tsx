@@ -1,6 +1,7 @@
 import { changeToast, blockType, blockValues, copy, type EntityRecord, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
 import { api, hold, openAddress, resetPage, serve, toastOf } from "../entities/entity-pages-fixtures";
@@ -255,24 +256,54 @@ test("a new Block's panel shows Repeat before it is saved, and a repeat picked t
   );
 });
 
-test("Escape in a new Block's name asks before it drops a Contact picked for it", async () => {
+const closings = {
+  Escape: (panel: HTMLElement) => fireEvent.keyDown(within(panel).getByRole("textbox", { name: words.name }), { key: "Escape" }),
+  Close: (panel: HTMLElement) => fireEvent.click(within(panel).getByRole("button", { name: copy.common.close })),
+  Back: () => act(() => window.history.back()),
+};
+
+async function draftWithContact() {
   await openAddress("/calendar");
   fireEvent.click(await screen.findByRole("button", { name: newBlock }));
   const panel = await screen.findByRole("dialog", { name: newBlock });
   fireEvent.click(within(panel).getByRole("button", { name: copy.terms.contact.title.one }));
   fireEvent.click(await screen.findByRole("option", { name: /Dana Levi/ }));
   await waitFor(() => expect(within(panel).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi"));
+  return panel;
+}
+
+test.each(["Escape", "Close", "Back"] as const)("%s on a new Block with a Contact and no name asks: Keep Editing keeps it, Discard drops it with nothing saved", async (how) => {
+  const panel = await draftWithContact();
   const discard = copy.common.components.discardChanges;
 
-  fireEvent.keyDown(within(panel).getByRole("textbox", { name: words.name }), { key: "Escape" });
+  closings[how](panel);
   fireEvent.click(within(await screen.findByRole("alertdialog", { name: discard.title })).getByRole("button", { name: discard.cancelButton }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(screen.getByRole("dialog", { name: newBlock })).toBeDefined();
+  expect(within(panel).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi");
 
-  fireEvent.keyDown(within(panel).getByRole("textbox", { name: words.name }), { key: "Escape" });
+  closings[how](panel);
   fireEvent.click(within(await screen.findByRole("alertdialog", { name: discard.title })).getByRole("button", { name: discard.confirmButton }));
   await waitFor(() => expect(screen.queryByRole("dialog", { name: newBlock })).toBeNull());
+  await waitFor(() => expect(address()).toBe("/calendar"));
   expect(blockWrites()).toEqual([]);
+});
+
+test.each(["Escape", "Close", "Back"] as const)("%s on a new Block with a name saves it once and closes with no question", async (how) => {
+  const panel = await draftWithContact();
+  fireEvent.change(within(panel).getByRole("textbox", { name: words.name }), { target: { value: "Prep" } });
+
+  closings[how](panel);
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() =>
+    expect(blockWrites().map(({ method, body }) => [method, body])).toEqual([
+      ["POST", { name: "Prep", color: null, contact: dana.id, ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 14) }) }],
+    ]),
+  );
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await waitFor(() => expect(address()).toBe("/calendar"));
+  expect(blockButton("Prep")).toBeDefined();
 });
 
 test("Delete in the panel deletes at once and closes it, and Undo brings the Block back", async () => {
@@ -452,7 +483,20 @@ test("a click on an empty slot drafts an hour there, and Close drops a draft wit
   expect(blockWrites()).toEqual([]);
 });
 
-test("Undo in a new Block's toast closes its panel first, so the gone Block is not read again", async () => {
+test.each(["the toast", "Ctrl+Z"])("Undo of a new Block from %s closes its panel and never reads the gone Block", async (from) => {
+  const rest = globalThis.fetch;
+  let made = "";
+  let reads = 0;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/undo") || url.endsWith("/undo-latest")) {
+      api.records.blocks = [outreach];
+      return Response.json({ undone: { id: made, label: copy.changes.added(copy.terms.block, "Deep Work") } });
+    }
+    if (made !== "" && url.startsWith("/api/entities/blocks/")) reads += 1;
+    const answer: Response = await rest(url, init);
+    if (url === "/api/entities/blocks" && init?.method === "POST") made = ((await answer.clone().json()) as { change: { id: string } }).change.id;
+    return answer;
+  });
   await openAddress("/calendar");
   fireEvent.click(await screen.findByRole("button", { name: newBlock }));
   const name = within(await screen.findByRole("dialog", { name: newBlock })).getByRole("textbox", { name: words.name });
@@ -461,19 +505,14 @@ test("Undo in a new Block's toast closes its panel first, so the gone Block is n
   await screen.findByRole("dialog", { name: "Deep Work" });
   const created = api.records.blocks?.find((record) => record.values.name === "Deep Work");
   await waitFor(() => expect(address()).toBe(`/calendar?block=${created?.id}`));
-  const toast = toastOf(await screen.findByText(changeToast({ kind: "added", thing: copy.terms.block }) as string));
+  const shown = toastOf(await screen.findByText(changeToast({ kind: "added", thing: copy.terms.block }) as string));
+  reads = 0;
 
-  const rest = globalThis.fetch;
-  let reads = 0;
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-    if (url === `/api/entities/blocks/${created?.id}`) reads += 1;
-    if (url.startsWith("/api/changes/") && url.endsWith("/undo")) {
-      api.records.blocks = [outreach];
-      return Response.json({ undone: { id: "change-1", label: copy.changes.added(copy.terms.block, "Deep Work") } });
-    }
-    return rest(url, init);
-  });
-  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+  if (from === "the toast") fireEvent.click(within(shown).getByRole("button", { name: copy.common.undo }));
+  else {
+    act(() => toast.dismiss());
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+  }
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(screen.queryByRole("button", { name: /^Deep Work, / })).toBeNull());

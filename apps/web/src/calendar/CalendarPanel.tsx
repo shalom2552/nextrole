@@ -6,9 +6,9 @@ import { LoadingBlock } from "../components/LoadError";
 import { calendarPanelScrollerProps } from "../components/page-scroller";
 import type { Exit } from "../hooks/use-exit";
 import { AddTaskRow } from "../tasks/AddTaskRow";
-import { DayPanelTasks, dayValues, useCounts } from "./DayTasks";
+import { DayTaskRows, dayValues, useCounts } from "./DayTasks";
 
-export interface PanelRead {
+interface PanelRead {
   tasks: ReadonlyMap<string, readonly DatedItem[]>;
   blocks: number;
 }
@@ -35,7 +35,7 @@ export function CalendarPanel({ exit, days, read, adds, today, timeZone }: Calen
   const body = (day: string) => (
     <div className="flex flex-col">
       <AddTaskRow values={dayValues(day)} inCard />
-      {read ? <DayPanelTasks tasks={tasksOf(day)} today={today} timeZone={timeZone} /> : <LoadingBlock size="row" className="mx-card my-option-row-y w-auto" />}
+      {read ? <DayTaskRows tasks={tasksOf(day)} today={today} timeZone={timeZone} compact /> : <LoadingBlock size="row" className="mx-card my-option-row-y w-auto" />}
     </div>
   );
   return (

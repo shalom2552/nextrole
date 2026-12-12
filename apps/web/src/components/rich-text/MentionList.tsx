@@ -3,7 +3,7 @@ import type { MentionNodeAttrs } from "@tiptap/extension-mention";
 import { exitSuggestion, type SuggestionOptions, type SuggestionProps } from "@tiptap/suggestion";
 import { PluginKey } from "@tiptap/pm/state";
 import { ReactRenderer } from "@tiptap/react";
-import { type Ref, useImperativeHandle, useRef } from "react";
+import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef } from "react";
 import { Command, CommandList } from "@/components/ui/command";
 import { useBelow } from "../../hooks/use-below";
 import { useRecordIdentity } from "../../entities/use-record-identity";
@@ -14,7 +14,7 @@ import { useBackCloses } from "../history-layers";
 import { PickerError } from "../picker/PickerMenu";
 import { usePickerHighlight } from "../picker/picker-highlight";
 import { pageGutter } from "../page-gutter";
-import { scrollerOf } from "./scroller";
+import { scrollerOf } from "../page-scroller";
 
 interface MentionListHandle {
   onKeyDown: (event: KeyboardEvent) => boolean;
@@ -70,6 +70,18 @@ function MentionList({ query, exclude, command, onClose, ref }: MentionListProps
   const failure = found.current ? null : loadFailure(found);
   const shown = hits.length > 0 || failure !== null;
   useBackCloses(shown ? 1 : 0, onClose);
+  const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    onClose();
+  });
+  useEffect(() => {
+    if (!shown) return;
+    const listening = new AbortController();
+    window.addEventListener("keydown", (event) => closeOnEscape(event), { capture: true, signal: listening.signal });
+    return () => listening.abort();
+  }, [shown]);
   if (!shown) return null;
   return (
     <Command
@@ -139,6 +151,7 @@ export function mentionSuggestion(exclude: () => string | undefined): Omit<Sugge
   return {
     pluginKey,
     allowSpaces: true,
+    shouldShow: ({ editor, transaction }) => (transaction.docChanged && transaction.getMeta("preventUpdate") !== true) || pluginKey.getState(editor.state)?.active === true,
     floatingUi: { strategy: "fixed" },
     render: () => {
       let renderer: ReactRenderer<MentionListHandle, MentionListProps> | undefined;
@@ -157,15 +170,6 @@ export function mentionSuggestion(exclude: () => string | undefined): Omit<Sugge
           const { signal } = listening;
           renderer = new ReactRenderer(MentionList, { props: listProps(props), editor: props.editor, className: "z-50" });
           const element = renderer.element;
-          window.addEventListener(
-            "keydown",
-            (event) => {
-              if (event.key !== "Escape" || element.childElementCount === 0) return;
-              event.preventDefault();
-              exitSuggestion(props.editor.view, pluginKey);
-            },
-            { capture: true, signal },
-          );
           Object.assign(element.style, { position: "fixed", left: "0", top: "0", visibility: "hidden" });
           caret = props.clientRect;
           const scroller = scrollerOf(props.editor.view.dom);

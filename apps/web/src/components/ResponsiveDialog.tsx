@@ -1,7 +1,8 @@
 import { copy } from "@nextrole/shared";
 import { ArrowLeftIcon, XIcon } from "lucide-react";
 import { createPortal, flushSync } from "react-dom";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type AnyRouter, type RouterHistory, useRouter } from "@tanstack/react-router";
+import { createContext, type ReactNode, type Ref, useCallback, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -10,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { useExit } from "../hooks/use-exit";
 import { DiscardChangesDialog } from "./DiscardChangesDialog";
-import { useBackCloses } from "./history-layers";
+import { layersAt, useBackCloses } from "./history-layers";
 import { TopLayer, useNestedLayer } from "./nested-layer";
 import { IconButton } from "./IconButton";
 import { type Turn, useHeldSheetHeight } from "./held-height";
@@ -91,7 +92,19 @@ export function DialogViewBody({ footer, note, children }: { footer?: ReactNode;
   );
 }
 
+export interface DialogDraft {
+  unsaved: boolean;
+  save: () => boolean;
+  discard: () => void;
+}
+
+export interface DialogHandle {
+  leave: (go: () => void) => void;
+}
+
 interface ResponsiveDialogProps {
+  ref?: Ref<DialogHandle>;
+  draft?: DialogDraft;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -119,9 +132,16 @@ interface StackedView extends DialogViewContent {
 
 type Leaving = "back" | "out";
 
+interface Leave {
+  kind: Leaving;
+  go: () => void;
+}
+
 const rootId = 0;
 
 export function ResponsiveDialog({
+  ref,
+  draft,
   open,
   onOpenChange,
   title,
@@ -149,7 +169,7 @@ export function ResponsiveDialog({
   const descriptionId = useId();
   const [pushed, setPushed] = useState<StackedView[]>([]);
   const [dirty, setDirty] = useState<ReadonlyMap<number, ReadonlySet<string>>>(new Map());
-  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const [leaving, setLeaving] = useState<Leave | null>(null);
   const nextId = useRef(rootId + 1);
   const [wasOpen, setWasOpen] = useState(open);
   const focus = useReturnFocus(open);
@@ -185,7 +205,9 @@ export function ResponsiveDialog({
   const views: StackedView[] = [{ id: rootId, title, description, heading, content: children, opener: [] }, ...pushed];
   const top = views.at(-1) as StackedView;
   const isDirty = (id: number) => (dirty.get(id)?.size ?? 0) > 0;
-  const anyDirty = views.some((view) => isDirty(view.id));
+  const viewsDirty = views.some((view) => isDirty(view.id));
+  const unsaved = open && (viewsDirty || draft?.unsaved === true);
+  const kept = () => !viewsDirty && (!draft?.unsaved || draft.save());
 
   const markDirty = useCallback((id: number, key: string, value: boolean) => {
     setDirty((current) => {
@@ -198,7 +220,7 @@ export function ResponsiveDialog({
     });
   }, []);
 
-  useUnsavedDraft({ unsaved: () => open && anyDirty, save: async () => false, asks: true });
+  useUnsavedDraft({ unsaved: () => unsaved, save: async () => kept(), asks: true });
 
   const stack = useMemo<DialogStack>(
     () => ({
@@ -232,11 +254,34 @@ export function ResponsiveDialog({
     focusFirst([...top.opener, contentNode.current]);
   }
 
-  function request(kind: Leaving) {
-    const losing = kind === "back" ? isDirty(top.id) : anyDirty;
-    if (losing) setLeaving(kind);
-    else leave(kind);
+  function request(kind: Leaving, go = () => leave(kind)) {
+    const free = kind === "back" ? !isDirty(top.id) : kept();
+    if (free) go();
+    else setLeaving({ kind, go });
   }
+
+  function discard({ kind, go }: Leave) {
+    if (kind === "out") {
+      draft?.discard();
+      flushSync(() => setDirty(new Map()));
+    }
+    go();
+  }
+
+  useImperativeHandle(ref, () => ({ leave: (go) => request("out", go) }));
+
+  const history: RouterHistory | undefined = (useRouter({ warn: false }) as AnyRouter | undefined)?.history;
+  const [held, setHeld] = useState<((stay: boolean) => void) | null>(null);
+  useEffect(() => {
+    if (!history || !routed || !unsaved) return;
+    return history.block({
+      enableBeforeUnload: false,
+      blockerFn: ({ currentLocation, nextLocation, action }) => {
+        if (action === "PUSH" || action === "REPLACE" || currentLocation.pathname !== nextLocation.pathname || layersAt(nextLocation).length < layersAt(currentLocation).length || kept()) return false;
+        return new Promise<boolean>((resolve) => setHeld(() => resolve));
+      },
+    });
+  });
 
   const actions = useRef({ request, leave, depth: pushed.length });
   actions.current = { request, leave, depth: pushed.length };
@@ -247,7 +292,7 @@ export function ResponsiveDialog({
     else leave(kind);
   }, []);
 
-  useBackCloses(open ? pushed.length + (routed && !anyDirty ? 0 : 1) : 0, () => viewAction("cancel"));
+  useBackCloses(open ? pushed.length + (routed ? 0 : 1) : 0, () => viewAction("cancel"));
 
   const area = open ? dock?.parentElement : null;
   useEffect(() => {
@@ -430,11 +475,17 @@ export function ResponsiveDialog({
         </Dialog>
       )}
       <DiscardChangesDialog
-        open={leaving !== null}
-        onKeepEditing={() => setLeaving(null)}
-        onDiscard={() => {
-          if (leaving) leave(leaving);
+        open={leaving !== null || held !== null}
+        onKeepEditing={() => {
           setLeaving(null);
+          setHeld(null);
+          held?.(true);
+        }}
+        onDiscard={() => {
+          setLeaving(null);
+          setHeld(null);
+          if (leaving) discard(leaving);
+          else if (held) discard({ kind: "out", go: () => held(false) });
         }}
       />
     </>

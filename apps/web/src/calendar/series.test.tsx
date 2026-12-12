@@ -267,22 +267,33 @@ test("edits in a repeating Block's panel send nothing until Save, which asks onc
   expect(watched.written).toHaveLength(1);
 });
 
-test("notes typed in a repeating Block's panel show the bar before the box loses focus, wait for Save, which leaves This Block out, and go to the whole series", async () => {
+test("notes in a repeating Block's panel save to the whole series when the box is left, with no bar and no scope question", async () => {
   await openOn("2026-12-10");
-  const { editor } = notesBox();
+  const box = notesBox();
   act(() => {
-    editor.commands.focus();
-    editor.commands.insertContent("Warm intros first");
+    box.editor.commands.focus();
+    box.editor.commands.insertContent("Warm intros first");
   });
-  await waitFor(() => expect(noBar()).not.toBeNull());
-  expect(blockWrites()).toEqual([]);
+  fireEvent.blur(box);
 
-  const asked = await save();
-  expect(answers(asked)).toEqual([scope.after, scope.all]);
-  fireEvent.click(within(asked).getByRole("button", { name: scope.all }));
   await waitFor(() =>
     expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { notes: doc("Warm intros first") }, timeZone: zone, weekStart: "monday" } }]),
   );
+  expect(noBar()).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("a Contact picked in a repeating Block's panel saves to the whole series at once, with no bar and no scope question", async () => {
+  const dana = testRecord(70, { name: "Dana Levi" });
+  setup([outreach], [dana]);
+  await openOn("2026-12-10");
+
+  fireEvent.click(within(panel()).getByRole("button", { name: copy.terms.contact.title.one }));
+  fireEvent.click(await screen.findByRole("option", { name: /Dana Levi/ }));
+
+  await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { contact: dana.id }, timeZone: zone, weekStart: "monday" } }]));
+  expect(noBar()).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
 test("a changed day shows its own Contact, and the series' notes", async () => {

@@ -1,6 +1,6 @@
 import { type BlockTimes, blockType, clockMinutes, copy, type EntityRecord, type FieldDefinition, minutesInDay, type RelatedRecord, type Reminder, wallClock, wallInstant } from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { leaveBox } from "@/lib/focus-lost";
@@ -11,7 +11,7 @@ import { InlineField } from "../components/InlineField";
 import { isComposing, LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { RecordProperty } from "../components/RecordLayout";
-import { DialogViewBody, ResponsiveDialog, useDialogDraft } from "../components/ResponsiveDialog";
+import { type DialogDraft, type DialogHandle, DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
 import { showErrorToast } from "../undo/undo";
 import { EntityInlineField, type SaveField } from "../entities/EntityInlineField";
 import { DateControl, usePicks } from "../entities/fields/controls";
@@ -28,7 +28,7 @@ export interface PanelBlock extends BlockValues {
   related?: EntityRecord["related"];
 }
 
-export interface PanelDraft {
+interface PanelEdits {
   fresh: number;
   dirty: boolean;
   onSave: () => void;
@@ -38,15 +38,15 @@ export interface PanelDraft {
 export type PanelKey = "name" | keyof BlockValues;
 
 interface BlockPanelProps {
+  ref: Ref<DialogHandle>;
   block: PanelBlock | null;
-  draft: PanelDraft | null;
-  unsaved: boolean;
+  fieldsKey: string | undefined;
+  draft: DialogDraft;
+  edits: PanelEdits | null;
   timeZone: string;
-  draftName: string;
-  draftError: string | null;
-  onDraftName: (name: string) => void;
-  onCommitDraft: (key: string) => void;
-  onDropDraft: (key: string) => void;
+  nameError: string | null;
+  onName: (name: string) => void;
+  onCommitName: () => void;
   onValue: (key: PanelKey, value: unknown) => Promise<string | null>;
   onTimes: (times: BlockTimes) => Promise<string | null>;
   onRule: (rule: Reminder) => Promise<string | null>;
@@ -75,10 +75,10 @@ function kindOf(block: PanelBlock): string {
   return block.rule && block.rule.repeat !== "never" ? copy.calendar.repeatingBlock : copy.terms.block.title.one;
 }
 
-export function BlockPanel({ block, draft: edits, unsaved, onClose, afterClose, onDelete, ...props }: BlockPanelProps) {
-  const [held, setHeld] = useState(block);
-  if (block && block !== held) setHeld(block);
-  const shown = block ?? held;
+export function BlockPanel({ ref, block, fieldsKey, draft: unsaved, edits, onClose, afterClose, onDelete, ...props }: BlockPanelProps) {
+  const [held, setHeld] = useState({ block, fieldsKey });
+  if (block && block !== held.block) setHeld({ block, fieldsKey });
+  const shown = block ?? held.block;
   const draft = shown?.id === null;
   const shownId = shown?.id ? shown.key : null;
   const [picked, setPicked] = useState<Record<string, RelatedRecord>>({});
@@ -98,6 +98,8 @@ export function BlockPanel({ block, draft: edits, unsaved, onClose, afterClose, 
   const title = draft ? copy.records.page.new(copy.terms.block) : shown?.name || copy.terms.block.title.one;
   return (
     <ResponsiveDialog
+      ref={ref}
+      draft={unsaved}
       side
       routed
       open={block !== null}
@@ -110,10 +112,9 @@ export function BlockPanel({ block, draft: edits, unsaved, onClose, afterClose, 
       headEnd={!draft && <IconButton label={copy.records.delete.action(copy.terms.block)} icon={Trash2Icon} size="icon" onClick={onDelete} />}
     >
       {shown && (
-        <DialogViewBody footer={edits?.dirty && <DraftBar draft={edits} />}>
-          <DraftMark dirty={unsaved} />
+        <DialogViewBody footer={edits?.dirty && <DraftBar edits={edits} />}>
           <PanelFields
-            key={`${shown.key}:${edits?.fresh ?? 0}`}
+            key={`${block ? fieldsKey : held.fieldsKey}:${edits?.fresh ?? 0}`}
             block={{ ...shown, related: { ...shown.related, ...picked } }}
             instant={edits !== null}
             {...props}
@@ -126,32 +127,27 @@ export function BlockPanel({ block, draft: edits, unsaved, onClose, afterClose, 
   );
 }
 
-function DraftMark({ dirty }: { dirty: boolean }) {
-  useDialogDraft(dirty);
-  return null;
-}
-
-function DraftBar({ draft }: { draft: PanelDraft }) {
+function DraftBar({ edits }: { edits: PanelEdits }) {
   return (
     <>
-      <Button variant="outline" data-draft="" onClick={draft.onCancel}>
+      <Button variant="outline" data-draft="" onClick={edits.onCancel}>
         {copy.common.cancel}
       </Button>
-      <Button data-draft="" onClick={draft.onSave}>
+      <Button data-draft="" onClick={edits.onSave}>
         {copy.common.save}
       </Button>
     </>
   );
 }
 
-type FieldsProps = Omit<BlockPanelProps, "block" | "draft" | "unsaved" | "onClose" | "afterClose" | "onDelete" | "onRule"> & {
+type FieldsProps = Omit<BlockPanelProps, "ref" | "block" | "fieldsKey" | "draft" | "edits" | "onClose" | "afterClose" | "onDelete" | "onRule"> & {
   block: PanelBlock;
   instant: boolean;
   onRule: (rule: Reminder, name: string) => void;
   onRelated: (record: RelatedRecord) => void;
 };
 
-function PanelFields({ block, instant, timeZone, draftName, draftError, onDraftName, onCommitDraft, onDropDraft, onValue, onTimes, onRule, onRelated }: FieldsProps) {
+function PanelFields({ block, instant, timeZone, nameError, onName, onCommitName, onValue, onTimes, onRule, onRelated }: FieldsProps) {
   const nameId = useId();
   const notesId = useId();
   const notesBoxId = useId();
@@ -169,7 +165,7 @@ function PanelFields({ block, instant, timeZone, draftName, draftError, onDraftN
         {saved ? (
           <EntityInlineField type={blockType} id={nameId} field={nameField} value={block.name} onSave={save} />
         ) : (
-          <DraftName key={block.key} id={nameId} value={draftName} error={draftError} onChange={onDraftName} onCommit={() => onCommitDraft(block.key)} onDrop={() => onDropDraft(block.key)} />
+          <DraftName id={nameId} value={block.name} error={nameError} onChange={onName} onCommit={onCommitName} />
         )}
       </div>
       <WhenFields times={block.times} timeZone={timeZone} onSave={onTimes} />
@@ -189,7 +185,7 @@ function PanelFields({ block, instant, timeZone, draftName, draftError, onDraftN
           field={notesField}
           value={block.notes}
           placeholder={notesField.placeholder}
-          saveOn={instant ? "change" : undefined}
+          saveOn={saved ? undefined : "change"}
           onSave={save}
         />
       </section>
@@ -236,22 +232,14 @@ interface DraftNameProps {
   error: string | null;
   onChange: (name: string) => void;
   onCommit: () => void;
-  onDrop: () => void;
 }
 
-function DraftName({ id, value, error, onChange, onCommit, onDrop }: DraftNameProps) {
+function DraftName({ id, value, error, onChange, onCommit }: DraftNameProps) {
   const box = useRef<HTMLTextAreaElement>(null);
-  const mounted = useRef(true);
   const errorId = `${id}-error`;
   useEffect(() => box.current?.focus({ preventScroll: true }), []);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   return (
-    <div data-slot="inline-field" data-editing="" className="min-w-0">
+    <div data-slot="inline-field" className="min-w-0">
       <LineInput
         ref={box}
         id={id}
@@ -262,14 +250,11 @@ function DraftName({ id, value, error, onChange, onCommit, onDrop }: DraftNamePr
         aria-describedby={error ? errorId : undefined}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
-          if (isComposing(event)) return;
-          if (event.key === "Escape") onDrop();
-          if (event.key === "Enter") {
-            event.preventDefault();
-            leaveBox(event.currentTarget);
-          }
+          if (isComposing(event) || event.key !== "Enter") return;
+          event.preventDefault();
+          leaveBox(event.currentTarget);
         }}
-        onBlur={() => mounted.current && onCommit()}
+        onBlur={onCommit}
       />
       {error && (
         <ErrorText id={errorId} className="mt-label">

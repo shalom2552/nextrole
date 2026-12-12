@@ -15,7 +15,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - A `PickerSurface` popover lets the click that closes it also act on what it hit: swallowing it made the next menu need a second click. (user)
 - Radix modals set `pointer-events: none` on `body`: a toast over a sheet needs `pointer-events-auto`.
 - Sonner's `visibleToasts` only hides older toasts, whose timers keep running, so one shows again when the front one closes: `showToast` dismisses the last toast first.
-- Radix closes on Escape from a `document` capture listener, so `SubViews` goes back a view from a `window` one.
+- Radix closes on Escape from a `document` capture listener, so `SubViews` goes back a view, and `MentionList` closes its list and stops the key, from a `window` one.
 - A `SubViews` sheet shows its list again while it closes (history unwinds through `useBackCloses`), so a quick second tap picks a list item: `DayMenu` takes the first pick only.
 - Child effects run first, so a sheet opened inside an overlay registered its Back entry under its parent's and closing it closed both: `history-layers.ts` stacks entries by open order, taken in render.
 - Dashboard Edit mode's Escape listens in `window` capture, before Radix, so it still sees an open menu and leaves it alone; Escape and phone Back ask the board first, so they end a drag before Edit mode (`useLeaveEdit`). A touch drag released over a link clicks it unless that touch's `touchend` is canceled (`pressOn`; dnd-kit boards and rows: `HoldTouchSensor`). Chrome decides at touchstart whether a touch's moves can be canceled, so a listener added on pointerdown is too late: `hold` keeps a no-op one on window, and the press cancels from the pressed element, which a detached Add Widget tile still reaches.
@@ -36,7 +36,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - On a phone a swiped tab's nav `content` also mounts inert beside its neighbor tab (`TabPages`): it must not read another tab's route params, navigate, focus or save on mount.
 - `crypto.randomUUID` is missing over plain http (no secure context), so adding a Widget failed silently in dev: use `newId` (`lib/new-id.ts`).
 - React bubbles events from a portaled menu to its React parents: row handlers skip targets outside the row (`outsideRowOnly`).
-- `ResponsiveDialog` clears its dirty map with `flushSync`, since a view often navigates right after closing.
+- `ResponsiveDialog` clears its dirty map with `flushSync`, as a view often navigates right after closing. A `routed` one has no Back layer (its owner's close pops its entry); unsaved, it blocks same-page traversals.
 - With reduced motion no exit animation runs, so `useExit` drops a leaving piece when `getAnimations()` is empty.
 - A control that builds its change from the current list state passes `onChange` a function, or quick changes are lost.
 - A color input's `onChange` fires per picker move and only native `change` is final; a date or time box fires `change` per typed segment, so `usePicks` (`controls.tsx`) also wants no key press.
@@ -54,7 +54,7 @@ Traps in React, Radix, cmdk, dnd-kit, vaul, tiptap and TanStack, and why web cod
 - Search pages by offset, so a hit can repeat across loads: `useRecordSearch` keeps one per id.
 - The default search parser reads params as JSON, so `?q=42` is a number: `searchParam`.
 - History changes in one tick become one `pushState`, dropping a replace before a push: await each navigation, or write first from a history blocker (`typeSearch`).
-- A navigate drops history state unless `state: true`; on a phone that state marks an open sheet.
+- A navigate drops history state unless `state: true`; on a phone that state marks an open sheet. TanStack's own `key`, `__TSR_key` and `__TSR_index` live there too, so `Layers` compares entries without them (`ownState`).
 - `DataTable` rebuilds cells when `columns`, `rowLink` or `rowId` change identity: keep them stable.
 - A windowed list with no bounded scroll height at first measure draws every row: `useFitHeight` bounds the phone board.
 - Chrome's scroll anchoring follows a row as the spacer above grows: `overflow-anchor: none` on scroll containers.
