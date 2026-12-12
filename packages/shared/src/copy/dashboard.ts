@@ -122,6 +122,8 @@ export const dashboard = {
     timeline: {
       title: "Timeline",
       description: `${capitalized(common.near.today)}’s hours as the ${app.nav.calendar} draws them, from the current hour.`,
+      size: "Size",
+      sizes: { compact: "Compact", tall: "Tall", day: "Full Day" },
       loadError: common.loadError(common.when.today),
       ...opens,
     },

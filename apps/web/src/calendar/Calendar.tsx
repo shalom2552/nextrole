@@ -53,6 +53,7 @@ export interface CalendarEdits {
 export interface CalendarGlance {
   opens: number;
   scrolls: boolean;
+  fits?: boolean;
   onEmpty: (day: string) => void;
 }
 
@@ -227,7 +228,9 @@ export function Calendar({
   const first = days[0] ?? today;
   const oneDay = days.length === 1;
   const shape: CellShape = oneDay && !chips ? "row" : "column";
-  const style = { "--calendar-days": days.length, "--calendar-hours-shown": Math.max(1, (hours.to - hours.from) / 60), "--calendar-shortest": shortest } as CSSProperties;
+  const fit = useMemo(() => (glance?.fits ? fitAround(hours, timed) : null), [glance?.fits, hours, timed]);
+  const shownHours = fit ?? hours;
+  const style = { "--calendar-days": days.length, "--calendar-hours-shown": Math.max(1, (shownHours.to - shownHours.from) / 60), "--calendar-shortest": shortest } as CSSProperties;
   const allDayBox = useRef<HTMLDivElement>(null);
   const allDayHeight = useRef(0);
   useLayoutEffect(() => {
@@ -248,6 +251,7 @@ export function Calendar({
       aria-busy={busy}
       data-one-day={oneDay ? "" : undefined}
       data-glance={glance ? "" : undefined}
+      data-fits={fit ? "" : undefined}
       style={style}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
@@ -323,10 +327,21 @@ export function Calendar({
         parts={parts}
         edits={edits}
         glance={glance}
+        opens={fit?.from ?? glance?.opens}
         onHeld={setHeld}
       />
     </section>
   );
+}
+
+function fitAround(hours: { from: number; to: number }, timed: ReadonlyMap<string, Placed[]>) {
+  let { from, to } = hours;
+  for (const pieces of timed.values())
+    for (const { span } of pieces) {
+      from = Math.min(from, Math.floor(span.top / 60) * 60);
+      to = Math.max(to, Math.ceil(span.bottom / 60) * 60);
+    }
+  return { from, to };
 }
 
 const dayHeadLook = "flex h-calendar-day-head min-w-0 items-center justify-center gap-calendar-day-head-gap border-l max-md:flex-col md:justify-start md:px-calendar-day-head-x";
@@ -426,6 +441,7 @@ interface WeekGridProps {
   parts: ItemParts;
   edits: GridEdits | null;
   glance: CalendarGlance | undefined;
+  opens: number | undefined;
   onHeld: (id: string | null) => void;
 }
 
@@ -434,14 +450,15 @@ function GridDrag({ parts, options }: { parts: GridDragParts; options: GridDragO
   return null;
 }
 
-const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, timed, drafted, selected, held, parts, edits, glance, onHeld }: WeekGridProps) {
+const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, timed, drafted, selected, held, parts, edits, glance, opens, onHeld }: WeekGridProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const said = useRef<HTMLParagraphElement>(null);
   const dragParts = useMemo(() => ({ grid, scroller, ghost, said }), []);
   const quiet = useMemo(() => ({ "--calendar-quiet-from": percent(from), "--calendar-quiet-to": percent(to) }) as CSSProperties, [from, to]);
-  const top = useRef(glance?.opens ?? from);
+  const top = useRef(opens ?? from);
+  const scrollTo = useRef<((minutes: number) => void) | null>(null);
   useLayoutEffect(() => {
     const box = scroller.current;
     const body = grid.current;
@@ -463,6 +480,10 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, timed, d
       top.current = (box.scrollTop / height) * minutesInDay;
     };
     keep();
+    scrollTo.current = (minutes) => {
+      top.current = minutes;
+      keep();
+    };
     const observer = new ResizeObserver(([entry]) => {
       const next = entry?.borderBoxSize[0]?.blockSize ?? body.offsetHeight;
       if (next === height) return;
@@ -474,11 +495,16 @@ const WeekGrid = memo(function WeekGrid({ weeks, days, today, from, to, timed, d
     outer.observe(calendar);
     box.addEventListener("scroll", note, { passive: true });
     return () => {
+      scrollTo.current = null;
       observer.disconnect();
       outer.disconnect();
       box.removeEventListener("scroll", note);
     };
   }, []);
+  const fits = glance?.fits === true;
+  useLayoutEffect(() => {
+    if (fits && opens !== undefined) scrollTo.current?.(opens);
+  }, [fits, opens]);
 
   function onSlot(event: MouseEvent<HTMLDivElement>) {
     const target = event.target instanceof Element ? event.target : null;

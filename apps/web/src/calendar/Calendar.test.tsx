@@ -296,3 +296,23 @@ test("a glance that does not scroll keeps its hours from scrolling inside it", (
   shown.rerender(<Calendar {...glanced({ scrolls: true })} />);
   expect(shown.container.querySelector("[data-slot=calendar-scroller]")?.className).toContain("overflow-y-auto");
 });
+
+test("a glance that fits draws Day Starts to Day Ends in its height with no inner scroll, widened to whole hours around an item outside them", () => {
+  const hourHeight = 40;
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return this.dataset.slot === "calendar-grid" ? 24 * hourHeight : 0;
+  });
+  const shown = render(<Calendar {...glanced({ scrolls: false, fits: true })} />, { wrapper: WithQueries });
+  const calendar = shown.container.querySelector<HTMLElement>("[data-slot=calendar]") as HTMLElement;
+  const scroller = shown.container.querySelector<HTMLElement>("[data-slot=calendar-scroller]") as HTMLElement;
+  expect(calendar.hasAttribute("data-fits")).toBe(true);
+  expect(calendar.style.getPropertyValue("--calendar-hours-shown")).toBe("14");
+  expect(scroller.scrollTop).toBe(8 * hourHeight);
+  expect(scroller.className).toContain("overflow-y-hidden");
+
+  const early = block("Early", "2026-12-09T06:30:00.000Z", "2026-12-09T07:00:00.000Z");
+  const late = block("Late", "2026-12-09T22:00:00.000Z", "2026-12-09T22:45:00.000Z");
+  shown.rerender(<Calendar {...glanced({ scrolls: false, fits: true })} items={[wednesday, early, late]} />);
+  expect(calendar.style.getPropertyValue("--calendar-hours-shown")).toBe("17");
+  expect(scroller.scrollTop).toBe(6 * hourHeight);
+});

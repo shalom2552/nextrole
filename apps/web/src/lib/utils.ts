@@ -152,6 +152,7 @@ export const spacingTokens = [
   "picture-tile-y",
   "widget-peek",
   "widget-timeline",
+  "widget-timeline-tall",
   "widget-title-x",
   "well",
   "kanban-head",

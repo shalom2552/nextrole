@@ -281,6 +281,7 @@
   --spacing-kanban-column: 18rem;
   --spacing-widget-column: 16rem;
   --spacing-widget-timeline: 18rem;
+  --spacing-widget-timeline-tall: calc(2 * var(--spacing-widget-timeline));
   --spacing-dashboard-track: 14.5rem;
   --spacing-masonry-unit: 1px;
   --spacing-widget-peek: 2.5rem;
@@ -2745,6 +2746,9 @@ html[data-theme-switching] {
 }
 [data-slot="calendar-panel"] [data-slot="day-group"] {
   height: calc(var(--spacing-calendar-day-line) + var(--spacing-hairline));
+}
+[data-slot="calendar"][data-fits] [data-slot="calendar-grid"] {
+  --calendar-hour: calc((var(--calendar-height, 0px) - var(--spacing-calendar-head)) / var(--calendar-hours-shown));
 }
 [data-slot="calendar"][data-scrolled] > [data-slot="calendar-divider"] {
   box-shadow: var(--shadow-scrolled-under);

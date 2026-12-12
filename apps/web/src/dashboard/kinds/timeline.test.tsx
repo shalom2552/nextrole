@@ -1,7 +1,7 @@
 import { blockValues, copy, datedPath, dayOf, defaultDashboard, type EntityRecord, type Widget } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createQueryClient } from "../../api/query-client";
@@ -10,6 +10,7 @@ import { answerEmpty } from "../../notifications/fake-api";
 import { testId } from "../../option-lists/fake-api";
 import { UndoProvider } from "../../undo/undo";
 import { drawWidgetsWide } from "../fake-api";
+import { isPickOption, readOptions } from "../kind";
 import { widgetKinds } from "../kinds";
 import { WidgetFrame } from "../WidgetFrame";
 import timeline from "./timeline";
@@ -36,9 +37,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const widget: Widget = { id: testId(1), kind: timeline.slug, width: 1, home: "main", stack: 0, options: {} };
+const widgetWith = (options: Widget["options"]): Widget => ({ id: testId(1), kind: timeline.slug, width: 1, home: "main", stack: 0, options });
 
-function renderTimeline(records: { tasks?: EntityRecord[]; blocks?: EntityRecord[] }) {
+function renderTimeline(records: { tasks?: EntityRecord[]; blocks?: EntityRecord[] }, options: Widget["options"] = {}) {
+  const widget = widgetWith(options);
   const api = fakeEntitiesApi({ records, fallback: answerEmpty, dashboard: { ...defaultDashboard, widgets: [widget] } });
   vi.stubGlobal("fetch", api.fetch);
   const router = createRouter({
@@ -115,4 +117,29 @@ test("its link opens the Calendar's Day view", async () => {
       .getByRole("link", { name: words.open(words.title) })
       .getAttribute("href"),
   ).toBe("/calendar?view=day");
+});
+
+test("Size in its menu offers Compact, Tall and Full Day, and a Timeline saved before Size reads Compact", () => {
+  const size = timeline.options.size;
+  expect(isPickOption(size) && [size.label, size.choices.map((choice) => choice.label)]).toEqual([words.size, [words.sizes.compact, words.sizes.tall, words.sizes.day]]);
+  expect(readOptions(timeline, {})).toEqual({ size: "compact" });
+});
+
+test("Compact and Tall keep the hours scrolling inside on a wide screen, Tall twice as high; Full Day fits the day with no scroll", async () => {
+  const look = async (size: string) => {
+    renderTimeline({ blocks: [block(7, "Deep work", local(0, 14), local(0, 16))] }, { size });
+    const box = await region();
+    await waitFor(() => expect(items(box)).toEqual(["Deep work"]));
+    const frame = box.querySelector<HTMLElement>("[data-slot=widget-timeline]") as HTMLElement;
+    const seen = {
+      height: [...frame.classList].find((name) => name.startsWith("h-")),
+      scroll: box.querySelector("[data-slot=calendar-scroller]")?.className.match(/overflow-y-\w+/)?.[0],
+      fits: box.querySelector("[data-slot=calendar]")?.hasAttribute("data-fits"),
+    };
+    cleanup();
+    return seen;
+  };
+  expect(await look("compact")).toEqual({ height: "h-widget-timeline", scroll: "overflow-y-auto", fits: false });
+  expect(await look("tall")).toEqual({ height: "h-widget-timeline-tall", scroll: "overflow-y-auto", fits: false });
+  expect(await look("day")).toEqual({ height: "h-widget-timeline-tall", scroll: "overflow-y-hidden", fits: true });
 });
