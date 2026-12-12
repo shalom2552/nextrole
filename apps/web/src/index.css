@@ -2004,13 +2004,7 @@ html {
   @media (pointer: coarse) {
     content: "";
     position: absolute;
-    top: 50%;
-    left: 50%;
-    translate: -50% -50%;
-    min-width: var(--spacing-button-hit);
-    min-height: var(--spacing-button-hit);
-    width: 100%;
-    height: 100%;
+    inset: min(0px, 50% - var(--spacing-button-hit) / 2);
   }
 }
 [data-joined] > :is(button, a)[data-variant][data-size] {
@@ -2302,8 +2296,8 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
       margin-inline-start: var(--icon-pitch-gap);
     }
     & > :is(button, a)[data-variant][data-size]:is(:first-child, :last-child):not(:only-child)::after {
-      left: auto;
-      translate: 0 -50%;
+      inset-inline-start: auto;
+      width: var(--spacing-button-hit);
     }
     & > :is(button, a)[data-variant][data-size]:first-child:not(:only-child)::after {
       inset-inline-end: calc(var(--spacing-button-hit) - var(--spacing-control-sm) - var(--icon-pitch-gap) - var(--hit-room));
