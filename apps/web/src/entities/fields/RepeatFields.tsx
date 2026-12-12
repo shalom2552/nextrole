@@ -18,7 +18,7 @@ import {
   weekdayOf,
   whenDay,
 } from "@nextrole/shared";
-import { type AnimationEvent, type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { type AnimationEvent, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { matchesChord } from "@/lib/chord";
 import { cn } from "@/lib/utils";
 import { browserTimeZone } from "../../api/client";
@@ -136,6 +136,44 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
   commitLater.current = commit;
   useLayoutEffect(() => () => commitLater.current(), []);
 
+  const root = useRef<HTMLDivElement>(null);
+  const pressedInside = useRef(false);
+  const leaving = useRef<number | undefined>(undefined);
+  const leave = useRef(() => {});
+  leave.current = () => {
+    if (!root.current || root.current.closest("[hidden]")) return;
+    commit();
+    setOpen(false);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const forget = () => {
+      pressedInside.current = false;
+    };
+    const pressed = () => {
+      if (!pressedInside.current) leave.current();
+    };
+    document.addEventListener("pointerdown", forget, true);
+    document.addEventListener("keydown", forget, true);
+    document.addEventListener("pointerdown", pressed);
+    return () => {
+      window.clearTimeout(leaving.current);
+      document.removeEventListener("pointerdown", forget, true);
+      document.removeEventListener("keydown", forget, true);
+      document.removeEventListener("pointerdown", pressed);
+    };
+  }, [open]);
+
+  function blurred() {
+    if (!open) return;
+    window.clearTimeout(leaving.current);
+    leaving.current = window.setTimeout(() => {
+      if (!document.hasFocus() || pressedInside.current || root.current?.contains(document.activeElement)) return;
+      leave.current();
+    });
+  }
+
   function edit(patch: Partial<Draft>) {
     const next = { ...shownDraft, ...patch };
     setDraft(next);
@@ -180,8 +218,19 @@ export function RepeatFields({ id, name, reminder, property = false, instant = f
   );
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape bubbling up from the controls inside.
-    <div data-slot="repeat-fields" data-editing={open || undefined} className="flex min-w-0 flex-col" onKeyDown={cancel}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape, focus and presses from the controls inside.
+    <div
+      ref={root}
+      data-slot="repeat-fields"
+      data-editing={open || undefined}
+      className="flex min-w-0 flex-col"
+      onKeyDown={cancel}
+      onBlur={blurred}
+      onFocus={() => window.clearTimeout(leaving.current)}
+      onPointerDownCapture={() => {
+        pressedInside.current = true;
+      }}
+    >
       {!property && <div className="mb-label">{label}</div>}
       <FoldButton
         ref={button}

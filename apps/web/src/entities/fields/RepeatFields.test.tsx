@@ -198,13 +198,60 @@ test("Escape drops the changes, folds the well and gives focus back to the row",
   expect(onSave).not.toHaveBeenCalled();
 });
 
-test("focus leaving the well writes nothing; the surface closing writes the changes once", async () => {
+test("focus moving out of the well folds it and writes the changes once", async () => {
+  const { onSave } = renderRepeat(once);
+  fold();
+  act(() => unit(repeats.never).focus());
+  fireEvent.click(unit(repeats.monthly));
+  act(() => unit(repeats.monthly).focus());
+  act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
+  await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "monthly" });
+});
+
+test("a press outside the well folds it and writes the changes once", async () => {
+  const { onSave } = renderRepeat(once);
+  fold();
+  fireEvent.click(unit(repeats.daily));
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Elsewhere" }));
+  await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "daily" });
+});
+
+test("presses and focus inside the well and its Ends menu keep it open and write nothing", async () => {
+  const { onSave } = renderRepeat({ ...once, repeat: "weekly" });
+  fold();
+  fireEvent.pointerDown(day(1));
+  fireEvent.click(day(1));
+  act(() => day(1).focus());
+  act(() => more("Weeks").focus());
+  fireEvent.pointerDown(more("Weeks"));
+  fireEvent.click(more("Weeks"));
+  await endWith(words.endings.after);
+  await act(async () => {});
+  expect(row().getAttribute("aria-expanded")).toBe("true");
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+test("leaving the well with nothing changed writes nothing", async () => {
+  const { onSave, unmount } = renderRepeat({ ...once, repeat: "weekly" });
+  fold();
+  act(() => unit(repeats.weekly).focus());
+  act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
+  await waitFor(() => expect(row().getAttribute("aria-expanded")).toBe("false"));
+  fold();
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Elsewhere" }));
+  fold();
+  unmount();
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+test("the surface closing writes the changes once", () => {
   const { onSave, unmount } = renderRepeat(once);
   fold();
   fireEvent.click(unit(repeats.monthly));
-  act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
-  await act(async () => {});
-  expect(onSave).not.toHaveBeenCalled();
   unmount();
   expect(onSave).toHaveBeenCalledTimes(1);
   expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "monthly" });

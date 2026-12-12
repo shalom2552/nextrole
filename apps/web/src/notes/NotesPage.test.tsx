@@ -625,6 +625,19 @@ test("pressing the only chosen day sends nothing, and Daily takes the days away"
   );
 });
 
+test("leaving a Note's page with the Repeat well open writes its changes once", async () => {
+  await openReminder(weekly);
+  openRepeat();
+  fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }));
+  expect(api.writes).toEqual([]);
+  await openAddress("/notes");
+  await waitFor(() =>
+    expect(api.writes).toEqual([
+      { method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: { at: readReminder(weekly.values.reminder)?.at, timed: false, repeat: "daily", days: [], anchor: null } } },
+    ]),
+  );
+});
+
 test("a Note's page says when it was edited, with the exact time and when it was made in its tooltip; New has none", async () => {
   await openAddress(`/notes/${ideas.id}`);
   await screen.findByRole("heading", { level: 1, name: "Ideas" });
