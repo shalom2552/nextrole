@@ -1,12 +1,12 @@
 import { type EntityRecord, type EntityType, readReminder, type ViewCut } from "@nextrole/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import { pendingTicks, tickKey } from "./pending-ticks";
-import { datedRoot, entitiesKey, openTasksRoot, undatedRoot, viewCutRoot } from "./keys";
+import { datedRoot, entitiesKey, openTasksRoot, viewCutRoot } from "./keys";
 
 export interface Ticked {
   type: string;
   id: string;
-  field?: string;
+  field: string;
   done?: true;
   rule?: { at: string };
 }
@@ -21,10 +21,10 @@ function markDone(queryClient: QueryClient, type: EntityType, record: EntityReco
   if (!rule) return;
   const done = rule.is(record.values);
   const dated = new Set(type.fields.flatMap((field) => (field.kind === "reminder" ? [field.key] : [])));
-  const hit = (item: Ticked) => item.type === type.slug && item.id === record.id && (item.field === undefined || dated.has(item.field));
-  const moved = (item: Ticked) => item.rule !== undefined && item.field !== undefined && readReminder(record.values[item.field])?.at !== item.rule.at;
+  const hit = (item: Ticked) => item.type === type.slug && item.id === record.id && dated.has(item.field);
+  const moved = (item: Ticked) => item.rule !== undefined && readReminder(record.values[item.field])?.at !== item.rule.at;
   const doneOf = (item: Ticked) => done || moved(item);
-  for (const root of [datedRoot, undatedRoot, openTasksRoot]) {
+  for (const root of [datedRoot, openTasksRoot]) {
     queryClient.setQueriesData<{ items: Ticked[] }>({ queryKey: root }, (data) => {
       if (!data?.items.some((item) => hit(item) && (item.done === true) !== doneOf(item))) return undefined;
       return { ...data, items: data.items.map((item) => (hit(item) ? marked(item, doneOf(item)) : item)) };

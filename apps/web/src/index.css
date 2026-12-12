@@ -327,7 +327,10 @@
   --spacing-calendar-handle-below: 0.375rem;
   --spacing-calendar-handle-above: calc(var(--spacing-button-hit) - var(--spacing-calendar-handle-below));
   --spacing-calendar-min: 20rem;
-  --spacing-calendar-panel: 17.5rem;
+  --spacing-calendar-panel: 20rem;
+  --spacing-calendar-panel-x: 1rem;
+  --spacing-calendar-panel-y: 1rem;
+  --spacing-calendar-panel-gap: 0.875rem;
   --text-calendar-title: var(--text-step-2);
   --text-calendar-title--line-height: 1rem;
   --text-calendar-title--font-weight: 600;
@@ -2729,9 +2732,6 @@ html[data-theme-switching] {
 }
 [data-slot="calendar-scroller"] {
   scrollbar-gutter: stable;
-}
-[data-slot="calendar-panel"] [data-slot="day-group"] {
-  height: calc(var(--spacing-chip) + var(--spacing-calendar-cell) + var(--spacing-hairline));
 }
 [data-slot="calendar"][data-fits] [data-slot="calendar-grid"] {
   --calendar-hour: calc(var(--calendar-room, 0px) / var(--calendar-hours-shown));

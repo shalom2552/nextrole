@@ -109,6 +109,7 @@ import {
   isArchived,
   cutPerDay,
   datedFieldsOf,
+  type DatedLink,
   datedItemsOf,
   datedPath,
   dayOf,
@@ -117,9 +118,6 @@ import {
   todayCut,
   blockType,
   todayPath,
-  type UndatedCut,
-  undatedMax,
-  undatedPath,
   openTasksCut,
   openTasksPath,
   endBeforeStartErrors,
@@ -364,7 +362,6 @@ export function fakeEntitiesApi({
     if (url.startsWith(`${datedPath}?`)) return datedRoute(api, new URLSearchParams(url.slice(datedPath.length + 1)));
     if (url.startsWith(`${todayPath}?`)) return todayRoute(api, new URLSearchParams(url.slice(todayPath.length + 1)));
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
-    if (url === undatedPath) return undatedRoute(api);
     if (url.startsWith(`${openTasksPath}?`)) return openTasksRoute(api, new URLSearchParams(url.slice(openTasksPath.length + 1)));
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === archiveCountsPath) return archiveCountsRoute(api);
@@ -683,14 +680,6 @@ function linkedTasksRoute(world: RecordsAndLists, slug: string, id: string): Res
   return Response.json(found.map((record) => withRelated(record, world, taskType)));
 }
 
-function undatedRoute(world: RecordsAndLists): Response {
-  const open = (world.records[taskType.slug] ?? [])
-    .filter((record) => record.archivedAt === null && record.values.day === null && record.values.state === "open")
-    .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
-  const items = open.slice(-undatedMax).map((record) => ({ type: taskType.slug, id: record.id, title: String(record.values.title ?? "") }));
-  return Response.json({ items, total: open.length } satisfies UndatedCut);
-}
-
 function openTasksRoute(world: RecordsAndLists, params: URLSearchParams): Response {
   const open = (world.records[taskType.slug] ?? []).filter((record) => !isArchived(record) && record.values.state === "open");
   const tasks = open.map((record) => ({ id: record.id, title: String(record.values.title ?? ""), due: readReminder(record.values.day), made: record.createdAt }));
@@ -959,10 +948,18 @@ function datedRoute(world: RecordsAndLists, params: URLSearchParams): Response {
     return withParts(
       fields,
       records,
-      records.flatMap((record) => datedItemsOf(fields, record, range, today).map((item) => ({ ...item, title: oneLineIn(world, type, record), made: record.createdAt }))),
+      records.flatMap((record) =>
+        datedItemsOf(fields, record, range, today).map(({ link, ...item }) => ({ ...item, title: oneLineIn(world, type, record), made: record.createdAt, ...linkedIn(world, link) })),
+      ),
     );
   });
   return Response.json(cutPerDay(named, range));
+}
+
+function linkedIn(world: RecordsAndLists, link: DatedLink | undefined): { linked?: string } {
+  const type = link && entityTypeOf(link.type);
+  const record = type && (world.records[type.slug] ?? []).find((candidate) => candidate.id === link.id);
+  return type && record ? { linked: oneLineIn(world, type, record) } : {};
 }
 
 function todayRoute(world: RecordsAndLists, params: URLSearchParams): Response {
@@ -976,9 +973,9 @@ function todayRoute(world: RecordsAndLists, params: URLSearchParams): Response {
     records.flatMap((record) => datedItemsOf(fields, record, span, today).map((item) => ({ ...item, made: record.createdAt }))),
   );
   const { items, total } = todayCut(found, Number(params.get("show")), span.timeZone);
-  const titled = items.flatMap((item) => {
+  const titled = items.flatMap(({ link, ...item }) => {
     const record = records.find((candidate) => candidate.id === item.id);
-    return record ? [{ ...item, title: oneLineIn(world, blockType, record) }] : [];
+    return record ? [{ ...item, title: oneLineIn(world, blockType, record), ...linkedIn(world, link) }] : [];
   });
   return Response.json({ items: titled, total } satisfies TodayCut);
 }

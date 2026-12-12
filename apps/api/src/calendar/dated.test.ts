@@ -389,6 +389,21 @@ test("a repeating Task from before today is drawn on its own day with its rule; 
   expect(await strip({ from: "2026-11-23", to: "2026-11-29", timeZone: "UTC", weekStart: "monday" })).toEqual([]);
 });
 
+test("a Task names its Application, else its Contact, in the same statements however many are linked", async () => {
+  const read = () => inject("GET", datedQuery(week));
+  const acme = await application("Acme", { role: await optionNamed(testApp, "roles", "Engineer") });
+  const dana = await create("contacts", { name: "Dana" });
+  await create("tasks", { title: "Apply", day: when(at(8, "00:00"), false), application: acme.id, contact: dana.id });
+  await create("tasks", { title: "Call", day: when(at(8, "00:00"), false), contact: dana.id });
+  await create("tasks", { title: "Tidy", day: when(at(8, "00:00"), false) });
+  const few = await countStatements(read);
+  const named = async () => Object.fromEntries((await dated()).items.map((item) => [item.title, item.linked ?? null]));
+
+  expect(await named()).toEqual({ Apply: `Acme${copy.common.separator}Engineer`, Call: "Dana", Tidy: null });
+  for (let n = 0; n < 5; n++) await create("tasks", { title: `More ${n}`, day: when(at(9, "00:00"), false), application: acme.id, contact: dana.id });
+  expect(await countStatements(read)).toBe(few);
+});
+
 test("a week holding today takes a fixed number of statements, however many Tasks are overdue", async () => {
   const read = () => inject("GET", datedQuery(thisWeek));
   const add = async (n: number) => {

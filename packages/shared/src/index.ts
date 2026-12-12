@@ -7,7 +7,6 @@ export * from "./calendar/dated.js";
 export * from "./calendar/occurrences.js";
 export * from "./calendar/open-tasks.js";
 export * from "./calendar/today.js";
-export * from "./calendar/undated.js";
 export * from "./data.js";
 export { dayNumber, dayParts, daysAfter, lastDateOf, monthDay, type WeekStart, weekDays, weekdayOf, weekOf, weekStartOf } from "./days.js";
 export * from "./dashboard/index.js";

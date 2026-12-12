@@ -121,11 +121,17 @@ export async function datedOf(db: Db, registration: EntityRegistration, type: Re
 
 export async function withTitles(db: Db, stores: DatedParts["stores"], items: readonly UnnamedDatedItem[]): Promise<DatedItem[]> {
   const idsByType = new Map<string, Set<string>>();
-  for (const item of items) idsByType.set(item.type, (idsByType.get(item.type) ?? new Set()).add(item.id));
+  const want = ({ type, id }: { type: string; id: string }) => idsByType.set(type, (idsByType.get(type) ?? new Set()).add(id));
+  for (const item of items) {
+    want(item);
+    if (item.link) want(item.link);
+  }
   const names = new Map(await Promise.all([...idsByType].map(async ([slug, ids]) => [slug, await registrationOf(stores, slug).related(db, [...ids])] as const)));
-  return items.flatMap((item) => {
-    const record = names.get(item.type)?.get(item.id);
-    return record ? [{ ...item, title: record.oneLine }] : [];
+  const nameOf = ({ type, id }: { type: string; id: string }) => names.get(type)?.get(id)?.oneLine;
+  return items.flatMap(({ link, ...item }) => {
+    const title = nameOf(item);
+    const linked = link && nameOf(link);
+    return title === undefined ? [] : [{ ...item, title, ...(linked && { linked }) }];
   });
 }
 

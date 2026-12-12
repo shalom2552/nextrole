@@ -351,9 +351,18 @@ describe("a Task's day and the done mark", () => {
   const today = "2026-12-09";
   const task = (id: string, day: object, state = "open") => ({ id, values: { title: id, day: { repeat: "never", days: [], anchor: null, ...day }, state } });
 
-  test("reads the Task's state for its done rule", () => {
-    expect(tasks.reads.map((field) => field.key)).toEqual(["day", "state"]);
+  test("reads the Task's state for its done rule and its Application and Contact for its link", () => {
+    expect(tasks.reads.map((field) => field.key)).toEqual(["day", "state", "application", "contact"]);
     expect(notes.reads.map((field) => field.key)).toEqual(["reminder", "color", "state"]);
+  });
+
+  test("a Task links its Application, else its Contact; a Block's series and the Organization naming an Application are not links", () => {
+    const linked = (values: object) => datedItemsOf(tasks, { id: "t", values: { ...task("t", dayOnly("2026-12-10T00:00:00.000Z")).values, ...values } }, week, today)[0]?.link;
+    expect(linked({ application: "a1", contact: "c1" })).toEqual({ type: "applications", id: "a1" });
+    expect(linked({ application: null, contact: "c1" })).toEqual({ type: "contacts", id: "c1" });
+    expect(linked({ application: null, contact: null })).toBeUndefined();
+    expect(datedFieldsOf(plain(blockType)).links).toEqual([]);
+    expect(datedFieldsOf(plain(applicationType)).links).toEqual([]);
   });
 
   test("a Task is drawn all day, keeping its time when it has one", () => {

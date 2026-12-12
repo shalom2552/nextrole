@@ -1,4 +1,4 @@
-import { copy, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, type Reminder, reminderOf, taskDayField, taskType } from "@nextrole/shared";
+import { copy, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, reminderOf, taskDayField, taskType } from "@nextrole/shared";
 import { CheckIcon, PlusIcon, RepeatIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -31,7 +31,7 @@ export interface OpenDay {
 
 export const dayValues = (day: string): EntityValues => ({ [taskDayField.key]: reminderOf({ at: placed(day, null), timed: false }, "never") });
 
-export const overdueOn = (item: DatedItem, today: string) => item.allDay === true && item.ahead !== true && item.done !== true && item.day < today;
+const overdueOn = (item: DatedItem, today: string) => item.allDay === true && item.ahead !== true && item.done !== true && item.day < today;
 
 const tickableOf = (task: DatedItem) => ({ id: task.id, title: task.title, done: task.done === true, due: task.rule ?? null });
 
@@ -175,67 +175,72 @@ export function DayCount({ day, tasks, others, today, onOpen }: DayCountProps) {
   );
 }
 
-export function whenOf(item: DatedItem, today: string, timeZone: string): { text: string; tone: WhenTone } {
+function whenOf(item: DatedItem, today: string, timeZone: string): { text: string; tone: WhenTone } {
   const tone = item.done ? "done" : overdueOn(item, today) ? "overdue" : "due";
   if (item.at === null) return { text: "", tone };
   return { text: item.end === null ? formatClock(item.at, timeZone) : formatClockRange(item.at, item.end, timeZone), tone };
 }
 
-function When({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) {
+function Trailing({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) {
   const { text, tone } = whenOf(task, today, timeZone);
-  return text === "" && task.rule === undefined ? null : (
-    <RowWhen tone={tone} rule={task.rule}>
-      {text}
-    </RowWhen>
+  const timed = text !== "" || task.rule !== undefined;
+  if (!timed && task.linked === undefined) return null;
+  return (
+    <span className="flex min-w-0 items-center gap-inline">
+      {timed && (
+        <span className="shrink-0">
+          <RowWhen tone={tone} rule={task.rule}>
+            {text}
+          </RowWhen>
+        </span>
+      )}
+      {task.linked !== undefined && (
+        <span data-slot="task-linked" title={task.linked} className="truncate text-faint">
+          {task.linked}
+        </span>
+      )}
+    </span>
   );
 }
 
-interface ShownTask {
-  id: string;
-  title: string;
-  done?: true | undefined;
-  rule?: Reminder | undefined;
-  ahead?: true | undefined;
-}
-
-function TaskRow({ task, trailing }: { task: ShownTask; trailing?: ReactNode }) {
-  const tickable = { id: task.id, title: task.title, done: task.done === true, due: task.rule ?? null };
+function TaskRow({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) {
+  const tickable = tickableOf(task);
   const { done } = useShownDone(tickable);
   const ahead = task.ahead === true;
-  return <LinkedRecordRow type={taskType} id={task.id} title={task.title} avatar={false} done={!ahead && done} lead={ahead ? aheadLead : <TaskTick task={tickable} />} trailing={trailing} inCard />;
+  return (
+    <LinkedRecordRow
+      type={taskType}
+      id={task.id}
+      title={task.title}
+      avatar={false}
+      done={!ahead && done}
+      lead={ahead ? aheadLead : <TaskTick task={tickable} />}
+      trailing={<Trailing task={task} today={today} timeZone={timeZone} />}
+      inCard
+    />
+  );
 }
 
 const taskId = (task: { id: string }) => task.id;
 
-export function TaskRows<Task extends ShownTask>({ tasks, trailing }: { tasks: readonly Task[]; trailing?: (task: Task) => ReactNode }) {
+export function DayTaskRows({ tasks, today, timeZone }: { tasks: readonly DatedItem[]; today: string; timeZone: string }) {
   const shown = useSteadyOrder(tasks, taskId);
   if (shown.length === 0) return null;
   return (
     <ul className="flex flex-col">
       {shown.map((task) => (
-        <TaskRow key={task.id} task={task} trailing={trailing?.(task)} />
+        <TaskRow key={task.id} task={task} today={today} timeZone={timeZone} />
       ))}
     </ul>
   );
 }
 
-export const DayTaskRows = ({ tasks, today, timeZone }: { tasks: readonly DatedItem[]; today: string; timeZone: string }) => (
-  <TaskRows tasks={tasks} trailing={(task) => <When task={task} today={today} timeZone={timeZone} />} />
-);
-
-interface RowsGroupProps {
-  label: ReactNode;
-  name?: string;
-  sticky?: boolean;
-  children: ReactNode;
-}
-
-export function RowsGroup({ label, name, sticky = false, children }: RowsGroupProps) {
+function RowsGroup({ label, children }: { label: string; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col">
-      <GroupBand data-slot="day-group" className={cn("px-card", sticky && "sticky top-0 z-10")}>
-        <h3 id={id} aria-label={name} className="flex min-w-0 items-center gap-group-gap text-group">
+      <GroupBand data-slot="day-group" className="px-card">
+        <h3 id={id} className="flex min-w-0 items-center gap-group-gap text-group">
           {label}
         </h3>
       </GroupBand>

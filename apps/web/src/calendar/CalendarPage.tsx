@@ -39,7 +39,7 @@ import {
 } from "@nextrole/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { ChevronLeftIcon, ChevronRightIcon, PanelRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
@@ -55,7 +55,7 @@ import { ActionRow } from "../components/page-parts";
 import { useAllCustomFields } from "../custom-fields/api";
 import { recordQuery } from "../entities/api";
 import { recordPath } from "../entities/paths";
-import { useBelow, useMatches } from "../hooks/use-below";
+import { useBelow } from "../hooks/use-below";
 import { useExit } from "../hooks/use-exit";
 import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
@@ -66,15 +66,14 @@ import { blockFields, itemValues, type Placed, placedOn, placedKind, useBlockWri
 import { type BlockEdits, editValues, pendingEdits, type SavedBlock, scopesFor } from "./block-draft";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
 import { Calendar, type CalendarHead, dayName, itemAfter, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
+import { DayPanel } from "./DayPanel";
 import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
 import { clickSpan, headDays, nextHourSpan, pieceKey, spanTimes } from "./layout";
 import { calendarPath } from "./paths";
 import { useRepeatScope } from "./RepeatScopeDialog";
 import { ShowMenu } from "./ShowMenu";
 import { useHiddenGroups } from "./shown-groups";
-import { TasksPanel } from "./TasksPanel";
 import { type CalendarView, isCalendarView, ViewSwitch } from "./ViewSwitch";
-import { storedValue, storeValue } from "../lib/stored";
 import type { Step } from "../components/swipe";
 import { usePager } from "../components/pager";
 
@@ -96,8 +95,6 @@ type Search = Record<string, unknown>;
 
 const noItems: readonly DatedItem[] = [];
 const noMore: Readonly<Record<string, number>> = {};
-const panelKey = "calendarTasksPanel";
-const panelRoom = "(width >= 90rem)";
 const daysOf = (from: string, length: number) => Array.from({ length }, (_, index) => daysAfter(from, index));
 const withoutBlock = ({ block: _, on: _on, ...rest }: Search): Search => rest;
 const viewOnly = (search: Search): Search => (isCalendarView(search.view) ? { view: search.view } : {});
@@ -264,10 +261,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const itemsOf = useCallback<ItemsOf>((all) => (all ? all.filter((each) => !hidden.has(datedGroupOf(each, kinds.groups)?.key ?? "")) : noItems), [hidden, kinds.groups]);
   const items = useMemo(() => itemsOf(answered), [itemsOf, answered]);
   const more = dated.data?.more ?? noMore;
-  const pastInWeek = (on: string) => from <= today && today <= to && on < today;
-  const wide = useMatches(panelRoom);
-  const [panelOn, setPanelOn] = useState(() => storedValue(panelKey) === "open");
-  const panelShown = wide && panelOn;
+  const roomy = !useBelow("lg");
   const hours = useMemo(() => ({ from: clockMinutes(settings.calendarFrom), to: clockMinutes(settings.calendarTo) }), [settings.calendarFrom, settings.calendarTo]);
   const snap = Number(settings.calendarSnap);
   const writes = useBlockWrites();
@@ -603,15 +597,11 @@ function CalendarDays({ settings }: { settings: Settings }) {
     target?.focus({ preventScroll: true });
   }, [returned, answered]);
 
-  const tasksBeside = panelShown && block === null;
-  const panelExit = useExit(tasksBeside || null);
-  const togglePanel = () =>
-    unlessDraft(() => {
-      const on = !tasksBeside;
-      storeValue(panelKey, on ? "open" : "closed");
-      setPanelOn(on);
-      if (on && block !== null) close();
-    });
+  const panelExit = useExit((roomy && length === 1 && block === null) || null);
+  const dayRead = useMemo(
+    () => answered && { tasks: headDays(items, [day], timeZone).get(day)?.tasks ?? noItems, blocks: answered.filter((each) => isBlockItem(each) && each.day === day).length },
+    [answered, items, day, timeZone],
+  );
 
   const gone = selected !== null && (isGone(record.error) || deletedDay);
   const seen = useRef<string | null>(null);
@@ -683,7 +673,6 @@ function CalendarDays({ settings }: { settings: Settings }) {
             </h2>
           )}
           {!phone && <ViewSwitch view={view} onChange={pickView} />}
-          {wide && <IconButton label={copy.calendar.tasksPanel} icon={PanelRightIcon} variant="outline" size="icon" aria-pressed={tasksBeside} onClick={togglePanel} />}
           <ShowMenu groups={kinds.groups} hidden={hidden} onToggle={toggle} onShowAll={showAll} view={phone ? { view, onChange: pickView } : undefined} />
           <NewButton create={{ label: copy.records.page.new(copy.terms.block), onClick: newBlock }} phone={phone} />
         </ActionRow>
@@ -717,7 +706,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
             head={head}
           />
         </div>
-        {panelExit.value && <TasksPanel exit={panelExit.props} days={days} past={pastInWeek} answer={dated.data} today={today} timeZone={timeZone} />}
+        {panelExit.value && <DayPanel exit={panelExit.props} day={day} read={dayRead ?? null} adds={tasksShown} today={today} timeZone={timeZone} />}
       </div>
       {openDay && sheet && (
         <DayTasksSurface

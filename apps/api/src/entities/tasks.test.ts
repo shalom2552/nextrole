@@ -1,4 +1,4 @@
-import { changeLabel, copy, type CustomFieldDefinition, type EntityRecord, type SavedView, taskType, type UndatedCut, undatedMax, undatedPath } from "@nextrole/shared";
+import { changeLabel, copy, type CustomFieldDefinition, type EntityRecord, type SavedView, taskType } from "@nextrole/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { applications, contacts, mentions, organizations, tasks } from "../db/schema.js";
@@ -183,40 +183,4 @@ test("an Application's Tasks take the same statements for 2 as for 20", async ()
   expect((await tasksOf("applications", backend.id)).json()).toHaveLength(20);
 
   expect(await countStatements(() => tasksOf("applications", backend.id))).toBe(few);
-});
-
-const undated = () => request("GET", undatedPath);
-
-test("Tasks with no day are the open ones, oldest first, archived left out, cut to the newest with the older rest counted, so a Task just added shows", async () => {
-  const first = await create("tasks", { title: "Zebra first" });
-  const second = await create("tasks", { title: "Apple second" });
-  await create("tasks", { title: "Done one", state: "done" });
-  await create("tasks", { title: "Dated", day: day("2026-12-10T00:00:00.000Z") });
-  const archived = await create("tasks", { title: "Archived" });
-  await request("POST", `/api/entities/tasks/${archived.id}/archive`, {});
-
-  const answer = await undated();
-  expect(answer.statusCode, answer.body).toBe(200);
-  expect(answer.json()).toEqual({
-    items: [
-      { type: "tasks", id: first.id, title: "Zebra first" },
-      { type: "tasks", id: second.id, title: "Apple second" },
-    ],
-    total: 2,
-  });
-
-  const few = await countStatements(undated);
-  for (const at of Array.from({ length: undatedMax }, (_, index) => index)) await create("tasks", { title: `More ${at}` });
-  const added = await create("tasks", { title: "Just added" });
-  const cut = (await undated()).json() as UndatedCut;
-  expect(cut.items).toHaveLength(undatedMax);
-  expect(cut.items.map((item) => item.title)).toEqual([...Array.from({ length: undatedMax - 1 }, (_, at) => `More ${at + 1}`), "Just added"]);
-  expect(cut.items.at(-1)?.id).toBe(added.id);
-  expect(cut.items.some((item) => item.id === first.id)).toBe(false);
-  expect(cut.total).toBe(undatedMax + 3);
-  expect(await countStatements(undated)).toBe(few);
-});
-
-test("no Task with no day answers an empty cut", async () => {
-  expect((await undated()).json()).toEqual({ items: [], total: 0 });
 });

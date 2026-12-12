@@ -24,14 +24,12 @@ import {
   type TodayAsked,
   type TodayCut,
   todayQuery,
-  type UndatedTask,
-  undatedPath,
   type Written,
 } from "@nextrole/shared";
 import { type QueryClient, type QueryKey, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { apiRequest, browserTimeZone } from "../api/client";
-import { datedRoot, entitiesKey, openTasksRoot, searchKey, todayRoot, undatedRoot } from "../api/keys";
+import { datedRoot, entitiesKey, openTasksRoot, searchKey, todayRoot } from "../api/keys";
 import { keptTicks, type Ticked } from "../api/record-copies";
 import { focusMainColumnIfLost } from "../components/page-scroller";
 import { cacheRecord, recordKey } from "../entities/api";
@@ -128,10 +126,9 @@ interface Cut<Item extends Ticked> {
 }
 
 export const todayRowKey = (item: DatedItem) => `${item.type}:${item.id}:${item.at ?? ""}`;
-const undatedKey = (item: UndatedTask) => `${item.type}:${item.id}`;
 export const openTaskKey = (item: OpenTask) => `${item.type}:${item.id}`;
 
-function useKeptCut<Item extends Ticked>(queryKey: QueryKey, path: string, keyOf: (item: Item) => string, enabled = true) {
+function useKeptCut<Item extends Ticked>(queryKey: QueryKey, path: string, keyOf: (item: Item) => string) {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey,
@@ -140,13 +137,10 @@ function useKeptCut<Item extends Ticked>(queryKey: QueryKey, path: string, keyOf
       const { items, kept } = keptTicks(queryClient, answer.items, queryClient.getQueryData<Cut<Item>>(queryKey)?.items, keyOf);
       return { items, total: answer.total + kept.length };
     },
-    enabled,
   });
 }
 
 export const useTodayCut = (asked: TodayAsked) => useQuery({ queryKey: [...todayRoot, asked], queryFn: () => apiRequest<TodayCut>(todayQuery(asked)) });
-
-export const useUndated = (enabled: boolean) => useKeptCut<UndatedTask>(undatedRoot, undatedPath, undatedKey, enabled);
 
 export function useOpenTasks() {
   const timeZone = browserTimeZone();
@@ -162,8 +156,6 @@ function useTicksForgotten(root: QueryKey) {
     [queryClient, root],
   );
 }
-
-export const useUndatedTicksForgotten = () => useTicksForgotten(undatedRoot);
 
 export const useOpenTasksTicksForgotten = () => useTicksForgotten(openTasksRoot);
 
