@@ -44,6 +44,7 @@ interface InlineFieldProps<T> {
   copy?: { key: string; current: boolean };
   revertRefused?: boolean;
   keepsFocus?: boolean;
+  onEnter?: () => void;
   className?: string;
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
@@ -65,6 +66,7 @@ export function InlineField<T>({
   copy,
   revertRefused = false,
   keepsFocus = false,
+  onEnter,
   className,
   children,
 }: InlineFieldProps<T>) {
@@ -232,6 +234,7 @@ export function InlineField<T>({
       const refusal = check?.(latest.current.value) ?? null;
       if (refusal) return setError(refusal);
     }
+    if (onEnter) return void commit().then((saved) => saved && onEnter());
     if (keepsFocus || (event.target instanceof HTMLInputElement && keepsFocusOnEnter.test(event.target.type))) return void commit();
     leaveBox(event.target);
   }

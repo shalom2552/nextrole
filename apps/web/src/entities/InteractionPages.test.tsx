@@ -1,6 +1,6 @@
 import { changeToast, contactType, copy, dayOf, emptyEntityValues, type EntityRecord, interactionType, type Option, optionLists, organizationType, readDate } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fakeOptionListsApi, testId, testPalette } from "../option-lists/fake-api";
 import { fakeViewsApi } from "../views/fake-api";
 import { api, backend, json, loadedRows, openAddress, openMoreMenu, panelBeside, resetPage, resetPanelBeside, serve, setupApplications, titles } from "./entity-pages-fixtures";
@@ -142,6 +142,29 @@ test("the record page shows its made name as text, and changing the Type saves i
 
   await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: `/api/entities/interactions/${call.id}`, body: { kind: "meeting" } }]));
   expect(await screen.findByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Lena Hartmann"]) })).toBeDefined();
+});
+
+test("a Type change renames the record at once, before the server answers", async () => {
+  await openAddress(`/interactions/${call.id}`);
+  await screen.findByRole("heading", { level: 1, name: made("call", "outgoing", ["Lena Hartmann"]) });
+  const served = globalThis.fetch;
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") await answered;
+    return served(url, init);
+  });
+
+  fireEvent.click(screen.getByRole("radio", { name: kindName("meeting") }));
+
+  expect(await screen.findByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Lena Hartmann"]) })).toBeDefined();
+  expect(api.writes).toEqual([]);
+  await act(async () => answer());
+  await waitFor(() => expect(api.writes).toHaveLength(1));
+  expect(screen.getByRole("heading", { level: 1, name: made("meeting", "outgoing", ["Lena Hartmann"]) })).toBeDefined();
+  vi.unstubAllGlobals();
 });
 
 test("the record page has no Mentioned In and asks for no mentions, since nothing can mention an Interaction", async () => {

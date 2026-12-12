@@ -54,6 +54,25 @@ test("New organization opens a draft of the record's page; Save creates it and o
   ]);
 });
 
+test("Enter in the draft's name saves the record as Save does, once", async () => {
+  await openNewPage();
+  typeInto(nameLabel, "Globex");
+
+  fireEvent.keyDown(box(nameLabel), { key: "Enter" });
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Globex" })).toBeDefined();
+  expect(api.writes.filter((write) => write.method === "POST")).toEqual([expect.objectContaining({ url: "/api/entities/organizations", body: expect.objectContaining({ name: "Globex" }) })]);
+});
+
+test("Enter in the draft's name with no name shows the error there and sends nothing", async () => {
+  await openNewPage();
+
+  fireEvent.keyDown(box(nameLabel), { key: "Enter" });
+
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(api.writes).toEqual([]);
+});
+
 test("Save puts the record in the New page's place, so Back returns to the list", async () => {
   await openList();
   const list = historyIndex();

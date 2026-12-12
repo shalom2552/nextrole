@@ -1,5 +1,6 @@
-import { copy, type NotificationList, type NotificationMarked, type NotificationRef } from "@nextrole/shared";
-import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
+import { copy, type Notification, type NotificationList, type NotificationMarked, type NotificationRef, sameNotification } from "@nextrole/shared";
+import { type QueryClient, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { apiRequest, browserTimeZone } from "../api/client";
 import { notificationsKey } from "../api/keys";
 import { useQueryRefetchedAtNext } from "../entities/use-refetch-when-due";
@@ -9,12 +10,32 @@ const unreadKey = [...notificationsKey, "unread"];
 
 const listPath = (unread: boolean) => `/api/notifications?timeZone=${encodeURIComponent(browserTimeZone())}${unread ? "&unread=true" : ""}`;
 
+const stateKey = [...notificationsKey, "state"];
+
+function marked(notification: Notification, changes: readonly NotificationStateChange[]): Notification {
+  const read = changes.reduce((now, change) => (change.read !== undefined && (change.all || change.items.some((item) => sameNotification(item, notification))) ? change.read : now), notification.read);
+  return read === notification.read ? notification : { ...notification, read };
+}
+
+function useMarking(): (list: NotificationList) => NotificationList {
+  const marking = useMutationState({ filters: { mutationKey: stateKey, status: "pending" }, select: (mutation) => mutation.state.variables as NotificationStateChange });
+  return useCallback(
+    (list: NotificationList) => {
+      if (marking.length === 0) return list;
+      const notifications = list.notifications.map((notification) => marked(notification, marking));
+      const turned = notifications.reduce((sum, notification, at) => sum + Number(list.notifications[at]?.read) - Number(notification.read), 0);
+      return { ...list, notifications, unread: list.unread + turned };
+    },
+    [marking],
+  );
+}
+
 export function useNotifications() {
-  return useQueryRefetchedAtNext<NotificationList>(notificationsKey, listPath(false));
+  return useQueryRefetchedAtNext<NotificationList>(notificationsKey, listPath(false), { select: useMarking() });
 }
 
 export function useUnreadNotifications() {
-  return useQuery({ queryKey: unreadKey, queryFn: () => apiRequest<NotificationList>(listPath(true)) });
+  return useQuery({ queryKey: unreadKey, queryFn: () => apiRequest<NotificationList>(listPath(true)), select: useMarking() });
 }
 
 type Flags = { read: boolean; dismissed?: never } | { dismissed: boolean; read?: never };
@@ -39,6 +60,7 @@ function leaveUnread(queryClient: QueryClient, list: NotificationList, { items, 
 export function useNotificationState() {
   const queryClient = useQueryClient();
   return useUndoableMutation({
+    mutationKey: stateKey,
     mutationFn: async ({ items, all, undo: _undo, ...flags }: NotificationStateChange) => {
       const { data, change, marked } = await apiRequest<NotificationMarked>("/api/notifications/state", {
         method: "POST",

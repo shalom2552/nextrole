@@ -41,6 +41,7 @@ interface EntityInlineFieldProps {
   draft?: boolean;
   saveOn?: InlineSaveOn;
   onSave: SaveField;
+  onEnter?: () => void;
 }
 
 const shapeOf = (field: FieldDefinition) => [field.kind, field.list, field.target, field.several && "several"].filter(Boolean).join(":");
@@ -64,6 +65,7 @@ export function EntityInlineField({
   draft,
   saveOn,
   onSave,
+  onEnter,
 }: EntityInlineFieldProps) {
   const { Control, saveOn: kindSaveOn } = webKindPart(field);
   const shape = shapeOf(field);
@@ -79,6 +81,7 @@ export function EntityInlineField({
       copy={recordId ? { key: fieldCopyKey(type, recordId, field), current } : undefined}
       revertRefused={type.atLeastOne?.keys.some((key) => key === field.key)}
       onSave={(next) => onSave(field, next)}
+      onEnter={onEnter}
     >
       {(control) => (
         <Control

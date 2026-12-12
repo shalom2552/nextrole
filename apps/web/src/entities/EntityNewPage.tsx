@@ -24,7 +24,7 @@ import {
 } from "@nextrole/shared";
 import { useCanGoBack, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import type { LucideIcon } from "lucide-react";
-import { type ReactElement, type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useEffectEvent, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useResolvedType } from "../custom-fields/api";
@@ -136,6 +136,14 @@ function NewRecordForm({ type, icon, caption, newRow }: Omit<NewPageProps, "type
     await navigate({ to: recordPath(type, id), replace: true, ignoreBlocker: true });
   }
 
+  const [saveNext, setSaveNext] = useState(false);
+  const saveNow = useEffectEvent(() => void save());
+  useEffect(() => {
+    if (!saveNext) return;
+    setSaveNext(false);
+    saveNow();
+  }, [saveNext]);
+
   const buttons = (
     <>
       <Button variant="outline" onClick={() => (canGoBack ? router.history.back() : navigate({ to: listPath(type), replace: true }))}>
@@ -161,6 +169,7 @@ function NewRecordForm({ type, icon, caption, newRow }: Omit<NewPageProps, "type
       notesCaption={caption && <p aria-hidden className="h-(--text-caption--line-height)" />}
       headerAction={phone ? undefined : buttons}
       onSave={editField}
+      onNameEnter={() => setSaveNext(true)}
       onRelated={(record) => setPicked((current) => ({ ...current, [record.id]: record }))}
       detailsEnd={
         newRow && (

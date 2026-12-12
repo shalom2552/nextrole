@@ -32,6 +32,7 @@ interface EntityRecordViewProps {
   menu?: readonly Action[];
   fieldsPath?: string;
   onSave: SaveField;
+  onNameEnter?: () => void;
   errors?: Partial<Record<string, string>>;
   namePlaceholder?: string;
   related?: ReactNode;
@@ -144,6 +145,7 @@ export function EntityRecordView({
   menu,
   fieldsPath,
   onSave,
+  onNameEnter,
   errors = {},
   namePlaceholder,
   related,
@@ -204,6 +206,7 @@ export function EntityRecordView({
         tint={tint}
         draft={draft || undefined}
         onSave={onSave}
+        onEnter={field === name ? onNameEnter : undefined}
       />
     );
     return rule ? (
