@@ -87,8 +87,8 @@ export function EntityList({ type: builtIn, viewKey, rowLead, addRow }: { type: 
   const hiddenColumn = useMemo(() => groupHidesColumn(fields ?? noFields, state.group), [fields, state.group]);
   const boardField = kanban && deferredState ? fields?.find((field) => field.key === deferredState.group) : undefined;
   const board = useMemo(
-    () => (groups && data && boardField && deferredState ? boardColumns(groups, { type: data.type, field: boardField, state: deferredState, context: data.context, today }) : undefined),
-    [groups, data, boardField, deferredState, today],
+    () => (kept.groups && data && boardField && deferredState ? boardColumns(kept.groups, { type: data.type, field: boardField, state: deferredState, context: data.context, today }) : undefined),
+    [kept.groups, data, boardField, deferredState, today],
   );
   const { type, fields: columnFields } = data ?? (waiting ? {} : (query.shape ?? {}));
   const shownKeys = columnFields

@@ -27,6 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { type LoadingQuery, loadFailure } from "../../api/query-client";
 import { HiddenNames, OverflowList } from "../../components/OverflowList";
+import { RepeatMark } from "../../components/RepeatMark";
 import { dueTone, whenTones } from "../../components/when-tone";
 import { FixedValueMark, fixedListMarks } from "../../fixed-lists/marks";
 import { useListDefinition, useOptionList } from "../../option-lists/api";
@@ -118,8 +119,9 @@ export function ReminderCell({ field, value, values, today }: FieldCellProps<"re
   if (group === "done" && !rule?.keepsDay) return <span className={whenTones.done}>{copy.records.notes.doneMark}</span>;
   const shown = dayTimeWhen(when, day);
   return (
-    <span title={shown} className={cn("tabular-nums", group === "overdue" && whenTones.overdue, group === "done" && whenTones.done)}>
-      {shown}
+    <span title={shown} className={cn("inline-flex max-w-full items-center gap-inline tabular-nums", group === "overdue" && whenTones.overdue, group === "done" && whenTones.done)}>
+      <span className="truncate">{shown}</span>
+      <RepeatMark value={value} />
     </span>
   );
 }

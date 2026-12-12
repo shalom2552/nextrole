@@ -3,6 +3,7 @@ import { Trash2Icon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { focusLost } from "@/lib/focus-lost";
+import { ChoiceField } from "../components/ChoiceField";
 import { DateBox } from "../components/DateBox";
 import { ErrorText } from "../components/ErrorText";
 import { IconButton } from "../components/IconButton";
@@ -11,7 +12,6 @@ import { isComposing, LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { RecordProperty } from "../components/RecordLayout";
 import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
-import { SegmentedControl, segmentedFill } from "../components/SegmentedControl";
 import { EntityInlineField } from "../entities/EntityInlineField";
 import { DateControl, usePicks } from "../entities/fields/controls";
 import { RepeatFields } from "../entities/fields/RepeatFields";
@@ -110,13 +110,15 @@ function PanelFields({ block, nameId, appliesTo, timeZone, draftName, draftError
     <div data-slot="record-properties" className="flex flex-col">
       {appliesTo && (
         <RecordProperty label={words.appliesTo} htmlFor={scopeId}>
-          <SegmentedControl
+          <ChoiceField
             id={scopeId}
             label={words.appliesTo}
-            className={segmentedFill}
-            options={appliesTo.choices.map((value) => ({ value, label: scopeWords[value] }))}
             value={appliesTo.scope}
-            onChange={appliesTo.onChange}
+            choices={appliesTo.choices.map((value) => ({ value, label: scopeWords[value] }))}
+            onSave={(scope) => {
+              appliesTo.onChange(scope);
+              return null;
+            }}
           />
         </RecordProperty>
       )}

@@ -179,6 +179,18 @@ test("a repeating Task moved to Done goes through Done: one write moves its Due 
   expect(cardTitles("Done")).not.toContain("Check the job boards");
 });
 
+test("a repeating Task moved to Done on a board keeps its place in Open while the board stays open", async () => {
+  onFriday();
+  serveTasks([boards, testRecord(5, { title: "Write the cover letter", day: day("2026-12-11"), state: "open", notes: null })]);
+  await openBoard();
+  const before = cardTitles("Open");
+
+  await dragByKeys(within(boardColumn("Open")).getByRole("link", { name: /^Check the job boards/ }), ["Space", "ArrowRight", "Space"]);
+
+  await screen.findByText(taskSaid("done"));
+  await waitFor(() => expect(cardTitles("Open")).toEqual(before));
+});
+
 test("New Task in the Done column opens New on Status Done", async () => {
   await openBoard();
   expect(screen.getByRole("link", { name: copy.lists.kanban.newIn(copy.terms.task, "Done") }).getAttribute("href")).toBe("/tasks/new?state=done");
@@ -254,6 +266,22 @@ test("a tick on a repeating Task moves its Due to the next date and leaves it op
   fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
   await waitFor(() => expect(undoCalls()).toHaveLength(1));
   expect(patches()).toHaveLength(1);
+});
+
+test("a tick on a repeating Task stays ticked for a beat once the write answers, then the row shows it open on its next date", async () => {
+  onFriday();
+  serveTasks([boards]);
+  document.documentElement.style.setProperty("--duration-page", "400ms");
+  onTestFinished(() => {
+    document.documentElement.style.removeProperty("--duration-page");
+  });
+  await openAddress("/tasks");
+  await loadedRows();
+
+  fireEvent.click(await waitFor(() => tickOf("Check the job boards")));
+  await screen.findByText(taskSaid("done"));
+  expect(tickOf("Check the job boards").getAttribute("aria-checked")).toBe("true");
+  await waitFor(() => expect(tickOf("Check the job boards").getAttribute("aria-checked")).toBe("false"));
 });
 
 test("Done on a repeating Task's page moves it on", async () => {
@@ -353,7 +381,7 @@ function typeAndEnter(text: string) {
   fireEvent.keyDown(addBox(), { key: "Enter" });
 }
 
-test("the Add Task row makes a Task from its title on Enter, one write each, clears and keeps focus for the next; the new Tasks show right under it in the order typed", async () => {
+test("the Add Task row makes a Task from its title on Enter, one write each, clears and keeps focus for the next; the new Tasks show right under it in the order typed, with no toast", async () => {
   await openAddress("/tasks");
   await loadedRows();
   expect(document.activeElement).not.toBe(addBox());
@@ -366,6 +394,7 @@ test("the Add Task row makes a Task from its title on Enter, one write each, cle
   await waitFor(() => expect(creates().map((write) => write.body)).toEqual([{ title: "Call Acme" }, { title: "Email Dana" }]));
   expect(document.activeElement).toBe(addBox());
   await waitFor(() => expect(titles()).toEqual(["Call Acme", "Email Dana", "Book the mock interview", "Send the portfolio", "Thank Dana"]));
+  expect(document.querySelector("[data-sonner-toast]")).toBeNull();
 });
 
 test("the Add Task row sends nothing for an empty line, Escape clears it, and a refused title stays with the reason at the field", async () => {

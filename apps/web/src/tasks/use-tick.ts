@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { aimTick, tickKey } from "../api/pending-ticks";
 import { type Markable, useMarkDone, useMarkOpen } from "../entities/use-mark-done";
+import { durationOf } from "../settings/motion";
 
 const words = copy.records.tasks;
 
@@ -39,10 +40,13 @@ export function useTick(): (task: Tickable) => Promise<unknown> {
     async ({ id, done, due }: Tickable) => {
       const key = taskTickKey(id);
       aimTick(queryClient, key, !done);
+      const rolls = !done && due !== null && due.repeat !== "never";
       try {
         return await (done ? markOpen : markDone)({ id, reminder: due });
       } finally {
-        aimTick(queryClient, key, undefined);
+        const release = () => aimTick(queryClient, key, undefined);
+        if (rolls) window.setTimeout(release, durationOf(getComputedStyle(document.documentElement), "--duration-page"));
+        else release();
       }
     },
     [markDone, markOpen, queryClient],

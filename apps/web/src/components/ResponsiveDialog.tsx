@@ -15,7 +15,7 @@ import { TopLayer, useNestedLayer } from "./nested-layer";
 import { IconButton } from "./IconButton";
 import { type Turn, useHeldSheetHeight } from "./held-height";
 import { durationOf } from "../settings/motion";
-import { focusFirst, pressedOpener, useReturnFocus } from "./return-focus";
+import { focusFirst, openedByKey, pressedOpener, useReturnFocus } from "./return-focus";
 import { ActionRow, SectionDescription, useSidePanelSlot } from "./page-parts";
 import { useUnsavedDraft } from "./UnsavedChangesGuard";
 
@@ -286,6 +286,7 @@ export function ResponsiveDialog({
     const wasDocked = docked.current;
     docked.current = open && dock !== null;
     const active = document.activeElement;
+    if (open && dock && !wasDocked && openedByKey() && !contentNode.current?.contains(active)) contentNode.current?.focus();
     if (!open && dock && (focusLost(active) || contentNode.current?.contains(active))) restoreFocus();
     if (!open && dock && wasDocked) dockClosed.current?.();
   }, [open, dock, restoreFocus, contentNode]);
@@ -357,7 +358,15 @@ export function ResponsiveDialog({
       {dock ? (
         exit.value &&
         createPortal(
-          <section {...exit.props} ref={contentRef} data-slot="side-panel" aria-labelledby={titleId} aria-describedby={describedBy} className="flex min-h-0 w-side-panel flex-1 flex-col">
+          <section
+            {...exit.props}
+            ref={contentRef}
+            tabIndex={-1}
+            data-slot="side-panel"
+            aria-labelledby={titleId}
+            aria-describedby={describedBy}
+            className="flex min-h-0 w-side-panel flex-1 flex-col outline-none"
+          >
             {top.description ? (
               <div className="flex shrink-0 flex-col border-b px-dialog-x pb-dialog-y">
                 {described(

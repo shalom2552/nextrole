@@ -1,5 +1,5 @@
 import { copy } from "@nextrole/shared";
-import { Trash2Icon, TriangleAlertIcon } from "lucide-react";
+import { RepeatIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import {
   AlertDialog,
@@ -12,24 +12,30 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { NestedLayer } from "./nested-layer";
 import { useReturnFocus } from "./return-focus";
 
-const icons = { delete: Trash2Icon, discard: TriangleAlertIcon };
+const icons = { delete: Trash2Icon, discard: TriangleAlertIcon, repeat: RepeatIcon };
 
-interface ConfirmDialogProps {
+export interface ConfirmChoice {
+  label: string;
+  onSelect: () => void;
+}
+
+type Confirming = { confirmLabel: string; onConfirm: () => void; choices?: never } | { choices: readonly ConfirmChoice[]; confirmLabel?: never; onConfirm?: never };
+
+type ConfirmDialogProps = Confirming & {
   open: boolean;
   title: ReactNode;
   body?: ReactNode;
-  confirmLabel: string;
   cancelLabel?: string;
   confirmDisabled?: boolean;
   purpose?: keyof typeof icons;
   cancelToField?: boolean;
-  onConfirm: () => void;
   onCancel: () => void;
   children?: ReactNode;
-}
+};
 
 export function ConfirmDialog({
   open,
@@ -41,6 +47,7 @@ export function ConfirmDialog({
   purpose = "delete",
   cancelToField = false,
   onConfirm,
+  choices,
   onCancel,
   children,
 }: ConfirmDialogProps) {
@@ -66,26 +73,37 @@ export function ConfirmDialog({
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogMedia>
+          <AlertDialogMedia data-purpose={purpose}>
             <Icon />
           </AlertDialogMedia>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {body && <AlertDialogDescription>{body}</AlertDialogDescription>}
           <NestedLayer>{children}</NestedLayer>
         </AlertDialogHeader>
-        <AlertDialogFooter data-fill-row="">
-          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={confirmDisabled}
-            onClick={(event) => {
-              event.preventDefault();
-              if (open) onConfirm();
-            }}
-          >
-            {confirmLabel}
-          </AlertDialogAction>
-        </AlertDialogFooter>
+        {choices ? (
+          <AlertDialogFooter data-stacked="">
+            {choices.map((choice) => (
+              <Button key={choice.label} variant="outline" onClick={() => open && choice.onSelect()}>
+                {choice.label}
+              </Button>
+            ))}
+            <AlertDialogCancel variant="ghost">{cancelLabel}</AlertDialogCancel>
+          </AlertDialogFooter>
+        ) : (
+          <AlertDialogFooter data-fill-row="">
+            <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={confirmDisabled}
+              onClick={(event) => {
+                event.preventDefault();
+                if (open) onConfirm();
+              }}
+            >
+              {confirmLabel}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        )}
       </AlertDialogContent>
     </AlertDialog>
   );

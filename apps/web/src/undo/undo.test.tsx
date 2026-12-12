@@ -49,19 +49,13 @@ function toasterEdge() {
   return document.querySelector("[data-sonner-toaster]")?.getAttribute("data-y-position");
 }
 
-test("on a phone, toasts move to the top while a sheet is open, and back to the bottom once it closes", async () => {
+test("on a phone, toasts stay at the bottom, in reach of the thumb, while a sheet is open", async () => {
   window.innerWidth = 390;
   renderScreen();
   await screen.findByRole("dialog", { name: "Edit link" });
 
   act(() => {
     toast.success("Saved");
-  });
-  await vi.waitFor(() => expect(toasterEdge()).toBe("top"));
-
-  act(() => screen.getByRole("button", { name: "Done" }).click());
-  act(() => {
-    toast.success("Saved again");
   });
   await vi.waitFor(() => expect(toasterEdge()).toBe("bottom"));
 });
@@ -273,8 +267,7 @@ test("Ctrl+Z says what it undid in the short words of the change's own toast, no
 
   fireEvent.keyDown(window, { key: "z", ctrlKey: true });
 
-  const undone = (await screen.findByText(copy.changes.undo.undone)).closest("[data-sonner-toast]") as HTMLElement;
-  await waitFor(() => expect(undone.textContent).toContain("Block moved"));
+  const undone = (await screen.findByText(copy.changes.undo.undoneSaid("Block moved"))).closest("[data-sonner-toast]") as HTMLElement;
   expect(undone.textContent).not.toContain("Outreach");
 });
 

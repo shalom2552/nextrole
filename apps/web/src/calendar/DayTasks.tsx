@@ -88,8 +88,8 @@ function chipLabel(tasks: ReturnType<typeof countOf>, others: OthersCount) {
 const TaskIcon = entityLooks.tasks.icon;
 
 const dayRowLook =
-  "flex min-h-button-hit w-full min-w-0 items-center gap-icon-label ps-calendar-text-x pe-edge text-start text-body outline-none transition-colors hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-muted";
-const dayRowIcon = "size-control-icon shrink-0";
+  "flex min-h-button-hit w-full min-w-0 items-center gap-icon-label ps-calendar-text-x pe-edge text-start text-calendar-chip outline-none transition-colors hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-muted";
+const dayRowIcon = "size-icon shrink-0";
 const dayRowChevron = <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />;
 
 interface DayChipProps {
@@ -179,7 +179,11 @@ export function whenOf(item: DatedItem, today: string, timeZone: string): { text
 
 function When({ task, today, timeZone }: { task: DatedItem; today: string; timeZone: string }) {
   const { text, tone } = whenOf(task, today, timeZone);
-  return text === "" ? null : <RowWhen tone={tone}>{text}</RowWhen>;
+  return text === "" && task.rule === undefined ? null : (
+    <RowWhen tone={tone} rule={task.rule}>
+      {text}
+    </RowWhen>
+  );
 }
 
 interface ShownTask {

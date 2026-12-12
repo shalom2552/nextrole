@@ -35,6 +35,6 @@ test("a reorder names the whole set, and a bulk write counts what it wrote", () 
   expect(changeToast({ kind: "reordered", thing: terms.widget })).toBe("Widgets reordered");
   expect(changeToast({ kind: "reordered", thing: terms.stage })).toBe("Stages reordered");
   expect(changeToast({ kind: "done", thing: terms.task, n: 3 })).toBe("3 tasks done");
-  expect(changeToast({ kind: "deleted", thing: terms.contact, n: 1 })).toBe("1 contact deleted");
+  expect(changeToast({ kind: "deleted", thing: terms.contact, n: 1 })).toBe("Contact deleted");
   expect(changeToast({ kind: "changed", thing: terms.application, n: 12 })).toBe("12 applications changed");
 });

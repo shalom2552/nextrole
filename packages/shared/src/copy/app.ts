@@ -71,7 +71,7 @@ export const app = {
     pageTitle: "Something Went Wrong",
   },
 
-  undo: { error: "Couldn’t undo.", redoError: "Couldn’t redo.", button: common.undo },
+  undo: { error: "Couldn’t undo.", redoError: "Couldn’t redo.", button: common.undo, region: "Messages" },
 
   commands: {
     title: "Search or Create",

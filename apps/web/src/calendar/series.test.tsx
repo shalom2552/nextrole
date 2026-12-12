@@ -52,11 +52,12 @@ function drag(piece: HTMLElement, fromY: number, toY: number) {
   fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: toY });
 }
 
-const question = (title: string) => screen.findByRole("dialog", { name: title });
+const question = (title: string) => screen.findByRole("alertdialog", { name: title });
 
-test("each day of a repeating Block is its own piece: choosing one chooses only it, with its day in the address", async () => {
+test("each day of a repeating Block is its own piece, named as one that repeats: choosing one chooses only it, with its day in the address", async () => {
   await openAddress("/calendar");
   await waitFor(() => expect(pieces()).toHaveLength(5));
+  expect(pieceOn("Thursday, December 10").getAttribute("aria-label")).toMatch(/, repeats$/);
 
   fireEvent.click(pieceOn("Thursday, December 10"));
 
@@ -86,10 +87,10 @@ test("a drop of a repeating Block asks which days, and Cancel puts the piece bac
   const piece = await openDay();
   drag(piece, 910, 1110);
 
-  const asked = await question(scope.changeTitle("Outreach"));
+  const asked = await question(scope.moveTitle("Outreach"));
   fireEvent.click(within(asked).getByRole("button", { name: copy.common.cancel }));
 
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   await waitFor(() => expect(piece.hasAttribute("data-dragged")).toBe(false));
   expect((document.querySelector("[data-slot=calendar-ghost]") as HTMLElement).hidden).toBe(true);
   expect(blockWrites()).toEqual([]);
@@ -98,7 +99,7 @@ test("a drop of a repeating Block asks which days, and Cancel puts the piece bac
 test("Only This Day moves that day alone in one write, and one Ctrl+Z asks for one undo", async () => {
   const piece = await openDay();
   drag(piece, 910, 1110);
-  fireEvent.click(within(await question(scope.changeTitle("Outreach"))).getByRole("button", { name: scope.day }));
+  fireEvent.click(within(await question(scope.moveTitle("Outreach"))).getByRole("button", { name: scope.day }));
 
   await waitFor(() =>
     expect(blockWrites()).toEqual([
@@ -119,7 +120,7 @@ test.each([scope.day, scope.after])("a drop on one day of a repeating Block answ
   const piece = await openDay();
   const watched = watchUndo();
   drag(piece, 910, 1110);
-  fireEvent.click(within(await question(scope.changeTitle("Outreach"))).getByRole("button", { name: answer }));
+  fireEvent.click(within(await question(scope.moveTitle("Outreach"))).getByRole("button", { name: answer }));
 
   const undo = await waitFor(() => {
     const found = screen
@@ -137,7 +138,7 @@ test.each([scope.day, scope.after])("a drop on one day of a repeating Block answ
 test("This Day and After moves the repeat from that day with the series' own rule, and says so with Undo", async () => {
   const piece = await openDay();
   drag(piece, 910, 1110);
-  fireEvent.click(within(await question(scope.changeTitle("Outreach"))).getByRole("button", { name: scope.after }));
+  fireEvent.click(within(await question(scope.moveTitle("Outreach"))).getByRole("button", { name: scope.after }));
 
   await waitFor(() =>
     expect(blockWrites()).toEqual([
@@ -155,7 +156,7 @@ test("This Day and After moves the repeat from that day with the series' own rul
 test("All Days on a drop moves every day of the series with its own rule", async () => {
   const piece = await openDay();
   drag(piece, 910, 1110);
-  fireEvent.click(within(await question(scope.changeTitle("Outreach"))).getByRole("button", { name: scope.all }));
+  fireEvent.click(within(await question(scope.moveTitle("Outreach"))).getByRole("button", { name: scope.all }));
 
   await waitFor(() =>
     expect(blockWrites()).toEqual([
@@ -173,7 +174,7 @@ test("a drop on a past day asks Only This Day or All Days", async () => {
   const piece = await openDay("2026-12-08");
   drag(piece, 910, 1110);
 
-  const asked = await question(scope.changeTitle("Outreach"));
+  const asked = await question(scope.moveTitle("Outreach"));
   expect(within(asked).queryByRole("button", { name: scope.after })).toBeNull();
   fireEvent.click(within(asked).getByRole("button", { name: scope.day }));
   await waitFor(() =>
@@ -197,28 +198,27 @@ test("Delete on a past day asks, deletes that day alone on Only This Day, and of
   expect(within(toastOf(await screen.findByText(changeToast({ kind: "deleted", thing: copy.terms.block }) as string))).getByRole("button", { name: copy.common.undo })).toBeDefined();
 });
 
-const appliesTo = () => screen.getByRole("radiogroup", { name: copy.records.blocks.appliesTo });
+const appliesTo = () => screen.getByRole("combobox", { name: copy.records.blocks.appliesTo });
 
-test("Applies To offers the three answers on a coming day and two on a past one, Only This Day first", async () => {
+async function applyTo(name: string) {
+  fireEvent.click(appliesTo());
+  fireEvent.click(await screen.findByRole("option", { name }));
+  await waitFor(() => expect(appliesTo().textContent).toContain(name));
+}
+
+test("Applies To reads Only This Day and offers the three answers on a coming day", async () => {
   await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
   await screen.findByRole("dialog", { name: "Outreach" });
-  expect(
-    within(appliesTo())
-      .getAllByRole("radio")
-      .map((radio) => [radio.textContent, radio.getAttribute("aria-checked")]),
-  ).toEqual([
-    [scope.day, "true"],
-    [scope.after, "false"],
-    [scope.all, "false"],
-  ]);
+  expect(appliesTo().textContent).toContain(scope.day);
+  fireEvent.click(appliesTo());
+  expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([scope.day, scope.after, scope.all]);
+});
 
+test("Applies To on a past day offers Only This Day and All Days", async () => {
   await openAddress(`/calendar?block=${outreach.id}&on=2026-12-08`);
   await screen.findByRole("dialog", { name: "Outreach" });
-  expect(
-    within(appliesTo())
-      .getAllByRole("radio")
-      .map((radio) => radio.textContent),
-  ).toEqual([scope.day, scope.all]);
+  fireEvent.click(appliesTo());
+  expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([scope.day, scope.all]);
 });
 
 test("Delete in the panel uses Applies To with no question: This Day and After takes that day and the rest away at once", async () => {
@@ -226,11 +226,11 @@ test("Delete in the panel uses Applies To with no question: This Day and After t
   await screen.findByRole("dialog", { name: "Outreach" });
   await waitFor(() => expect(pieces()).toHaveLength(5));
 
-  fireEvent.click(within(appliesTo()).getByRole("radio", { name: scope.after }));
+  await applyTo(scope.after);
   fireEvent.click(screen.getByRole("button", { name: copy.records.delete.action(copy.terms.block) }));
 
   await waitFor(() => expect(pieces()).toHaveLength(3));
-  expect(screen.queryByRole("dialog", { name: scope.deleteTitle("Outreach") })).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(address()).toBe("/calendar");
   await waitFor(() => expect(blockWrites()).toEqual([{ method: "DELETE", url: `${dayPath("2026-12-10")}?scope=after&timeZone=${encodeURIComponent(zone)}&weekStart=monday`, body: undefined }]));
 });
@@ -245,7 +245,7 @@ test("a rename in the panel of one day renames that day alone, with no question"
   fireEvent.keyDown(name, { key: "Enter" });
 
   await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "day", values: { name: "Calls" }, timeZone: zone, weekStart: "monday" } }]));
-  expect(screen.queryByRole("dialog", { name: scope.changeTitle("Outreach") })).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(await screen.findByRole("button", { name: /^Calls, /, hidden: true })).toBeDefined();
   expect(pieceOn("Friday, December 11")).toBeDefined();
   expect(address()).toBe(`/calendar?block=${outreach.id}&on=2026-12-10`);
@@ -254,7 +254,7 @@ test("a rename in the panel of one day renames that day alone, with no question"
 test("All Days in the panel gives every day the new name, and the choice stays for the next edit", async () => {
   await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
   await screen.findByRole("dialog", { name: "Outreach" });
-  fireEvent.click(within(appliesTo()).getByRole("radio", { name: scope.all }));
+  await applyTo(scope.all);
   const panel = screen.getByRole("dialog", { name: "Outreach" });
   const name = within(panel).getByRole("textbox", { name: copy.records.blocks.name });
 
@@ -264,7 +264,7 @@ test("All Days in the panel gives every day the new name, and the choice stays f
 
   await waitFor(() => expect(blockWrites()).toEqual([{ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { name: "Calls" }, timeZone: zone, weekStart: "monday" } }]));
   await waitFor(() => expect(pieces("Calls")).toHaveLength(5));
-  expect(within(appliesTo()).getByRole("radio", { name: scope.all }).getAttribute("aria-checked")).toBe("true");
+  expect(appliesTo().textContent).toContain(scope.all);
 });
 
 test("a series' address with no day opens its next day from today", async () => {
@@ -324,7 +324,7 @@ test("Weekly on a one-off Block saves its repeat in one change, and the panel th
     ]),
   );
   await waitFor(() => expect(address()).toBe(`/calendar?block=${single.id}&on=2026-12-10`));
-  expect(screen.queryByRole("dialog", { name: scope.changeTitle("Prep") })).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
 test("Never from one day of a repeating Block stops it from that day on, with no question", async () => {
@@ -338,7 +338,7 @@ test("Never from one day of a repeating Block stops it from that day on, with no
       { method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "after", values: { start: reminderOf({ at: at("2026-12-10", 9), timed: true }, "never") }, timeZone: zone, weekStart: "monday" } },
     ]),
   );
-  expect(screen.queryByRole("dialog", { name: scope.changeTitle("Outreach") })).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
   await waitFor(() => expect(address()).toMatch(/^\/calendar\?block=[^&]+$/));
   expect(address()).not.toContain(outreach.id);
 });

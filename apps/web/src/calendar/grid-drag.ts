@@ -255,7 +255,7 @@ function liftDrag(grid: HTMLElement, down: PointerEvent, aim: Aim, parts: GridDr
     }
     if (column !== width) {
       width = column;
-      ghost.style.width = `calc(${column}px - var(--spacing-calendar-item-gap))`;
+      ghost.style.width = `calc(${column}px - var(--spacing-calendar-item-gap) - var(--calendar-end-inset))`;
     }
     clock.data = formatClockRange(next.times.start, next.times.end, timeZone);
   };

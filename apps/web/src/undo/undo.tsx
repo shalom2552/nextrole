@@ -3,7 +3,7 @@ import { type MutationKey, type QueryClient, type QueryKey, useMutation, useQuer
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { type ExternalToast, toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useBottomBarShown, useSheetOpen } from "@/components/open-sheets";
+import { useBottomBarShown } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { isTextEntry } from "@/lib/key-target";
@@ -153,7 +153,8 @@ function useUndo() {
         return;
       }
       const change = "undone" in moved ? moved.undone : moved.redone;
-      showToast("undone" in moved ? moveLabel.undone : moveLabel.redone, { plain: true, note: said ?? spoken.get(change.id) });
+      const words = said ?? spoken.get(change.id);
+      showToast("undone" in moved ? moveLabel.undone(words) : moveLabel.redone(words), { plain: true });
       await refetchEverything(queryClient);
       refocusIfLost(refocus);
     },
@@ -330,18 +331,18 @@ function UndoShortcut() {
   return null;
 }
 
-const toastOffset = { bottom: "var(--spacing-toast-offset)", top: "var(--spacing-toast-top)" };
+const toastOffset = { bottom: "var(--spacing-toast-offset)" };
 const toastOverBarOffset = { ...toastOffset, bottom: "var(--spacing-toast-over-bar)" };
 
 export function UndoProvider({ children }: { children: ReactNode }) {
-  const sheetOpen = useSheetOpen();
   const offset = useBottomBarShown() ? toastOverBarOffset : toastOffset;
   return (
     <>
       {children}
       <UndoShortcut />
       <Toaster
-        position={sheetOpen ? "top-center" : "bottom-center"}
+        position="bottom-center"
+        containerAriaLabel={copy.app.undo.region}
         offset={offset}
         mobileOffset={{ ...offset, left: "0", right: "0" }}
         visibleToasts={1}

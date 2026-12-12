@@ -43,6 +43,6 @@ export function changeToast(said: Said): string | null {
   if (isQuiet(said)) return null;
   const { kind, thing, n } = said;
   const verb = toast.verbs[kind];
-  if (n !== undefined) return toast.counted(n, thing, verb);
+  if (n !== undefined && n !== 1) return toast.counted(n, thing, verb);
   return kind === "reordered" ? toast.all(thing, verb) : toast.one(thing, verb);
 }

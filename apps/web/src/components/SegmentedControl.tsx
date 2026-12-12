@@ -20,7 +20,7 @@ export const segmentedTrack = "inline-flex max-w-full gap-segment rounded-contro
 export const segmentedChoice = "relative flex h-segment-choice min-w-0 items-center justify-center rounded-item px-segment-x text-button text-muted-foreground hover:text-foreground";
 export const segmentedHit = "pointer-coarse:min-w-button-hit";
 export const segmentedCurrent = "bg-segment-thumb text-foreground";
-export const segmentedFill = "flex w-full shrink-0 *:flex-auto";
+export const segmentedFill = "flex w-full shrink-0 *:flex-1 *:basis-0";
 
 const arrowSteps: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 

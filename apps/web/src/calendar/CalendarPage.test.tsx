@@ -388,6 +388,16 @@ test("on a phone Day view the head is one pressable row: All Day in the time gut
   });
 });
 
+test("on a phone Day view a press on All Day in the time gutter opens the day's sheet, as the row does", async () => {
+  setup({ tasks: someTasks() });
+  await onPhone(async () => {
+    await openAddress("/calendar?day=2026-12-09");
+    await within(await waitFor(today)).findByRole("button", { name: `${copy.calendar.toDo(4)}${copy.common.listSeparator}${copy.calendar.overdueCount(2)}` });
+    fireEvent.click(document.querySelector("[data-slot=calendar-all-day]") as HTMLElement);
+    expect(await screen.findByRole("dialog", { name: todayName })).toBeDefined();
+  });
+});
+
 test("on a phone Day view an empty day's row reads Add Task and opens the day's sheet", async () => {
   setup({ tasks: someTasks() });
   await onPhone(async () => {
@@ -967,6 +977,25 @@ test("the panel follows the pager to the next week", async () => {
     await waitFor(() => expect(within(panel()).queryByRole("region", { name: todayName })).toBeNull());
     expect(within(panel()).queryByRole("region", { name: copy.calendar.overdue })).toBeNull();
     expect(rowTitles(within(panel()).getByRole("region", { name: "Tuesday, December 15" }))).toEqual(["Next week one"]);
+  });
+});
+
+test("on a wide screen Enter on a Block moves focus into its panel; a press with the pointer leaves it on the Block", async () => {
+  await onWide(async () => {
+    await openCalendar();
+    const block = await screen.findByRole("button", { name: blockName("Outreach") });
+    act(() => block.focus());
+    fireEvent.keyDown(block, { key: "Enter" });
+    fireEvent.click(block);
+    const panel = await screen.findByRole("region", { name: "Outreach" });
+    await waitFor(() => expect(document.activeElement).toBe(panel));
+
+    fireEvent.click(within(panel).getByRole("button", { name: copy.common.close }));
+    await waitFor(() => expect(document.activeElement).toBe(block));
+    fireEvent.pointerDown(block);
+    fireEvent.click(block);
+    await screen.findByRole("region", { name: "Outreach" });
+    expect(document.activeElement).toBe(block);
   });
 });
 

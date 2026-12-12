@@ -1,17 +1,17 @@
-import { copy, type DatedItem, entityTypeOf, type Noun, type OccurrenceScope } from "@nextrole/shared";
+import { copy, type DatedItem, type OccurrenceScope } from "@nextrole/shared";
 import { type ReactNode, useCallback, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 
-export type ScopeQuestion = "change" | "delete";
+export type ScopeQuestion = "move" | "resize" | "delete";
 
 interface Asked {
   title: string;
-  thing: Noun;
+  how: ScopeQuestion;
   past: boolean;
 }
 
 const words = copy.calendar.repeatScope;
+const titles: Readonly<Record<ScopeQuestion, (name: string) => string>> = { move: words.moveTitle, resize: words.resizeTitle, delete: words.deleteTitle };
 
 export function useRepeatScope(today: string): { ask: (item: DatedItem, how: ScopeQuestion) => Promise<OccurrenceScope | null>; dialog: ReactNode } {
   const [asked, setAsked] = useState<Asked | null>(null);
@@ -23,10 +23,9 @@ export function useRepeatScope(today: string): { ask: (item: DatedItem, how: Sco
   }, []);
   const ask = useCallback(
     (item: DatedItem, how: ScopeQuestion) => {
-      const thing = entityTypeOf(item.type)?.labels;
-      if (item.occurrence === undefined || !thing) return Promise.resolve(null);
+      if (item.occurrence === undefined) return Promise.resolve(null);
       answer.current?.(null);
-      setAsked({ title: how === "change" ? words.changeTitle(item.title) : words.deleteTitle(item.title), thing, past: item.occurrence < today });
+      setAsked({ title: titles[how](item.title), how, past: item.occurrence < today });
       return new Promise<OccurrenceScope | null>((resolve) => {
         answer.current = resolve;
       });
@@ -45,29 +44,14 @@ function RepeatScopeDialog({ asked, onAnswer }: RepeatScopeDialogProps) {
   const [held, setHeld] = useState(asked);
   if (asked && asked !== held) setHeld(asked);
   const shown = asked ?? held;
+  const scopes: readonly OccurrenceScope[] = shown?.past ? ["day", "all"] : ["day", "after", "all"];
   return (
-    <ResponsiveDialog open={asked !== null} onOpenChange={(open) => !open && onAnswer(null)} title={shown?.title ?? ""} description={shown ? words.description(shown.thing) : undefined}>
-      <DialogViewBody
-        footer={
-          <Button variant="outline" onClick={() => onAnswer(null)}>
-            {copy.common.cancel}
-          </Button>
-        }
-      >
-        <div className="flex flex-col gap-buttons">
-          <Button variant="outline" onClick={() => onAnswer("day")}>
-            {words.day}
-          </Button>
-          {!shown?.past && (
-            <Button variant="outline" onClick={() => onAnswer("after")}>
-              {words.after}
-            </Button>
-          )}
-          <Button variant="outline" onClick={() => onAnswer("all")}>
-            {words.all}
-          </Button>
-        </div>
-      </DialogViewBody>
-    </ResponsiveDialog>
+    <ConfirmDialog
+      open={asked !== null}
+      title={shown?.title ?? ""}
+      purpose={shown?.how === "delete" ? "delete" : "repeat"}
+      choices={scopes.map((scope) => ({ label: words[scope], onSelect: () => onAnswer(scope) }))}
+      onCancel={() => onAnswer(null)}
+    />
   );
 }

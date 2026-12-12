@@ -172,10 +172,10 @@ export function useKeepFollowUps() {
   );
 }
 
-export function useCreateEntity(type: EntityType) {
+export function useCreateEntity(type: EntityType, said: Said = { kind: "added", thing: type.labels }) {
   return useUndoableMutation({
     mutationFn: (values: EntityValues) => apiRequest<Created>(typePath(type), { method: "POST", body: values }),
-    said: { kind: "added", thing: type.labels },
+    said,
     cache: (queryClient, record) => cacheRecord(queryClient, type, record),
     refetch: entityWrites,
     offer: useKeepFollowUps(),

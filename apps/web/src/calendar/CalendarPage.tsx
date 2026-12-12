@@ -58,6 +58,7 @@ import { useAllCustomFields } from "../custom-fields/api";
 import { recordQuery } from "../entities/api";
 import { recordPath } from "../entities/paths";
 import { useBelow, useMatches } from "../hooks/use-below";
+import { useExit } from "../hooks/use-exit";
 import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
 import { useSettings } from "../settings/api";
@@ -378,7 +379,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
 
   const goToday = () => navigate({ to: calendarPath, search: viewOnly, resetScroll: false });
   const goStep = (by: Step) => navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: daysAfter(dayOf(current, today), by * length) }), resetScroll: false });
-  const pickView = (picked: CalendarView) => navigate({ to: calendarPath, search: (current: Search) => ({ ...withoutBlock(current), view: picked }), resetScroll: false });
+  const pickView = (picked: CalendarView) => navigate({ to: calendarPath, search: (current: Search) => ({ ...withoutBlock(current), view: picked }), replace: true, resetScroll: false });
   const frame = useRef<HTMLDivElement>(null);
   const pager = usePager(frame, start, goStep);
   const besideOf = (step: Step): BesideRange => {
@@ -444,7 +445,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
         return undefined;
       }
       const moved = Date.parse(times.start) !== Date.parse(placed.at ?? "");
-      return ask(placed, "change").then((scope) => {
+      return ask(placed, moved ? "move" : "resize").then((scope) => {
         if (!scope) return false;
         const send = async () => changeOccurrence(placed, scope, moved ? blockValues(times, scope === "day" ? null : await ruleOf(placed)) : { end: times.end }, placedKind(placed, times));
         send().catch((error: unknown) => showErrorToast(error, moved ? words.moveError(placed.title) : words.timeError(placed.title)));
@@ -601,6 +602,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   }, [returned, answered]);
 
   const tasksBeside = panelShown && block === null;
+  const panelExit = useExit(tasksBeside || null);
   const togglePanel = () => {
     const on = !tasksBeside;
     storeValue(panelKey, on ? "open" : "closed");
@@ -642,7 +644,10 @@ function CalendarDays({ settings }: { settings: Settings }) {
     return () => cancelAnimationFrame(frame);
   }, [revealed, placed, selectedKey]);
 
-  const labelOf = useCallback((labelled: DatedItem) => copy.calendar.itemName(labelled.title, kinds.nounOf(labelled), whenOf(labelled, timeZone)), [kinds, timeZone]);
+  const labelOf = useCallback(
+    (labelled: DatedItem) => copy.calendar.itemName(labelled.title, kinds.nounOf(labelled), whenOf(labelled, timeZone), labelled.occurrence !== undefined || labelled.rule !== undefined),
+    [kinds, timeZone],
+  );
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
   const thisYear = today.slice(0, 4);
   const last = days.at(-1) ?? start;
@@ -681,7 +686,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
           <LoadError inline title={copy.calendar.loadError} error={failure} onRetry={() => void dated.refetch()} />
         </div>
       )}
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <div ref={frame} style={fit} className="flex min-h-0 min-w-0 flex-1 touch-pan-y touch-pinch-zoom flex-col">
           <Calendar
             days={days}
@@ -707,7 +712,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
             chips={!counted}
           />
         </div>
-        {tasksBeside && <TasksPanel days={days} past={pastInWeek} answer={dated.data} today={today} timeZone={timeZone} />}
+        {panelExit.value && <TasksPanel exit={panelExit.props} days={days} past={pastInWeek} answer={dated.data} today={today} timeZone={timeZone} />}
       </div>
       {openDay && (
         <DayTasksSurface

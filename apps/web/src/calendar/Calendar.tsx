@@ -229,9 +229,14 @@ export function Calendar({
           </div>
         )}
         <div ref={allDayBox} id={allDayRow} className="grid grid-cols-(--calendar-columns)">
-          <div className={cn("relative z-10 flex bg-background", shape === "row" ? "items-center justify-end pe-calendar-hour-x" : "items-start justify-center py-calendar-cell")}>
+          {/* biome-ignore lint/a11y/useKeyWithClickEvents: the row's own button beside it is the keyboard's way to the same sheet. */}
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: a press on the All Day label opens the day's row, as the row does. */}
+          <div
+            onClick={shape === "row" ? () => rowButton(allDayBox.current)?.click() : undefined}
+            className={cn("relative z-10 flex bg-background", shape === "row" ? "items-center justify-end pe-calendar-hour-x" : "items-start justify-center py-calendar-cell")}
+          >
             {shape === "row" && (
-              <span className="text-body">
+              <span className="text-calendar-chip">
                 <span data-slot="calendar-all-day" className="text-calendar-hour whitespace-nowrap text-muted-foreground">
                   {copy.calendar.allDayLabel}
                 </span>
@@ -303,6 +308,8 @@ export function Calendar({
     </section>
   );
 }
+
+const rowButton = (head: HTMLElement | null) => [...(head?.querySelectorAll<HTMLElement>("[data-slot=calendar-day-chip][data-row]") ?? [])].find((button) => !button.closest("[inert]"));
 
 const dayHeadLook = "flex min-w-0 items-center gap-calendar-day-head-gap";
 const weekHeadLook = "h-calendar-day-head justify-center border-l max-md:flex-col md:justify-start md:px-calendar-day-head-x";
@@ -626,7 +633,14 @@ const DayColumn = memo(function DayColumn({ day, today, placed, draft, selected,
                 aria-hidden
                 data-slot="calendar-handle"
                 data-item-id={pieceKey(item)}
-                style={{ ...spanStyle(place), top: percent(place.span.bottom), height: undefined }}
+                style={
+                  {
+                    ...spanStyle(place),
+                    "--handle-above": `min(var(--spacing-calendar-handle-above), ${percent((place.span.bottom - place.span.top) / 2)})`,
+                    top: `calc(${percent(place.span.bottom)} - var(--handle-above))`,
+                    height: undefined,
+                  } as CSSProperties
+                }
                 className="absolute z-10 pointer-fine:hidden"
               />
             )}

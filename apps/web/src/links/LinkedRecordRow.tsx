@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { cn } from "@/lib/utils";
 import { MarkedName } from "../components/ArchivedMark";
+import { RepeatMark } from "../components/RepeatMark";
 import { type WhenTone, whenTones } from "../components/when-tone";
 import { EntityAvatar } from "../entities/look";
 import { recordPath } from "../entities/paths";
@@ -120,10 +121,13 @@ export function LinkedRecordRow({
   );
 }
 
-export function RowWhen({ tone, children }: { tone?: WhenTone | undefined; children: string }) {
+export function RowWhen({ tone, rule, children }: { tone?: WhenTone | undefined; rule?: unknown; children: string }) {
   return (
-    <span data-tone={tone} className={cn("truncate text-caption tabular-nums", whenTones[tone ?? "due"])}>
-      {children}
+    <span className="flex min-w-0 items-center gap-inline text-caption tabular-nums">
+      <span data-tone={tone} className={cn("truncate", whenTones[tone ?? "due"])}>
+        {children}
+      </span>
+      <RepeatMark value={rule} />
     </span>
   );
 }

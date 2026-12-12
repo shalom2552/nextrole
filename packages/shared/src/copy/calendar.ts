@@ -1,6 +1,6 @@
 import { common } from "./common.js";
 import { quote } from "./format.js";
-import { type Noun, terms } from "./terms.js";
+import { terms } from "./terms.js";
 
 export const calendar = {
   ofType: (type: string, label: string) => `${type} ${label}`,
@@ -25,7 +25,7 @@ export const calendar = {
   dayAt: (day: string, time: string) => `${day}, ${time}`,
   todayName: (day: string) => `${common.when.today}, ${day}`,
   weekOf: (day: string) => `Week of ${day}`,
-  itemName: (title: string, kind: string, when: string) => `${title}, ${kind}, ${when}`,
+  itemName: (title: string, kind: string, when: string, repeats = false) => `${title}, ${kind}, ${when}${repeats ? ", repeats" : ""}`,
   done: (when: string) => `${when}, done`,
   tasksOn: (day: string) => `${terms.task.title.many} on ${day}`,
   openTasks: (open: number, overdue: number) => `${open} ${open === 1 ? terms.task.title.one : terms.task.title.many}${overdue > 0 ? `, ${overdue} overdue` : ""}`,
@@ -45,9 +45,9 @@ export const calendar = {
   endsLater: (days: number) => (days === 1 ? "Ends the next day." : `Ends ${days} days later.`),
   loadError: common.loadError("This Week"),
   repeatScope: {
-    changeTitle: (name: string) => `Change ${quote(name)}?`,
+    moveTitle: (name: string) => `Move ${quote(name)}?`,
+    resizeTitle: (name: string) => `Resize ${quote(name)}?`,
     deleteTitle: (name: string) => `Delete ${quote(name)}?`,
-    description: (thing: Noun) => `This ${thing.sentence.one} repeats.`,
     day: "Only This Day",
     after: "This Day and After",
     all: "All Days",
