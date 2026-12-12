@@ -739,7 +739,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
         onTimes={saveTimes}
         onColor={saveColor}
         onRule={saveRule}
-        appliesTo={piece?.occurrence === undefined ? null : { scope: appliesTo, choices: scopesOn(piece.occurrence, today), onChange: setPicked }}
+        appliesTo={piece?.occurrence === undefined ? null : { scope: appliesTo, choices: scopesOn(piece.occurrence, today), past: piece.occurrence < today, onChange: setPicked }}
         onDelete={deleteOpen}
         onClose={close}
         afterClose={afterPanel}

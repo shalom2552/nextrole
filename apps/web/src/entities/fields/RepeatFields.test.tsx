@@ -1,0 +1,240 @@
+import { copy, dayOfTimes, type FieldOfKind, formatWeekdayOf, monthAfter, noteType, type Reminder, readReminder, settingDefaults } from "@nextrole/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
+import { expect, test, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { browserTimeZone } from "../../api/client";
+import { EntityInlineField } from "../EntityInlineField";
+
+const field = noteType.fields.find((candidate) => candidate.kind === "reminder") as FieldOfKind<"reminder">;
+const words = copy.records.notes;
+const repeats = copy.optionLists.fixed.repeats;
+const dec3 = new Date(2026, 11, 3).toISOString();
+const once = { at: dec3, timed: false, repeat: "never", days: [], anchor: null };
+const thursday = 4;
+
+function Saved({ initial, onSave }: { initial: unknown; onSave: (value: unknown) => Promise<null> }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <EntityInlineField
+      type={noteType}
+      id="reminder"
+      field={field}
+      value={value}
+      values={{ title: "Pay rent", state: "open", reminder: value }}
+      onSave={async (_, next) => {
+        setValue(next);
+        return onSave(next);
+      }}
+    />
+  );
+}
+
+function renderRepeat(value: unknown, weekStart: "monday" | "sunday" = "monday") {
+  const onSave = vi.fn(async (_value: unknown) => null);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } } });
+  client.setQueryData(["settings"], { ...settingDefaults, weekStart });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider>
+        <Saved initial={value} onSave={onSave} />
+        <button type="button">Elsewhere</button>
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+  return { onSave, unmount: view.unmount };
+}
+
+const row = () => screen.getByRole("button", { name: new RegExp(`^${words.repeat}`) });
+const fold = () => fireEvent.click(row());
+const well = () => screen.getByRole("group", { name: words.repeat });
+const unit = (name: string) => within(well()).getByRole("radio", { name });
+const day = (weekday: number) => within(well()).getByRole("button", { name: formatWeekdayOf(weekday, "long") });
+const more = (things: string) => within(well()).getByRole("button", { name: `More ${things}` });
+const fewer = (things: string) => within(well()).getByRole("button", { name: `Fewer ${things}` });
+const ends = () => within(well()).getByRole("combobox", { name: words.ends });
+
+async function endWith(name: string) {
+  fireEvent.click(ends());
+  fireEvent.click(await screen.findByRole("option", { name }));
+  await waitFor(() => expect(ends().getAttribute("title")).toBe(name));
+}
+
+test("folded, the row reads the rule in two short lines with a chevron, and opens a labelled well under it", () => {
+  renderRepeat({ ...once, repeat: "weekly", days: [1, 3], every: 2, until: "2027-01-30" });
+  expect(row().getAttribute("aria-expanded")).toBe("false");
+  expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe("Every 2 weeks");
+  expect(row().querySelector("[data-slot=repeat-detail]")?.textContent).toBe("Mon, Wed, until Jan 30, 2027");
+  expect(screen.queryByRole("group", { name: words.repeat })).toBeNull();
+
+  fold();
+  expect(row().getAttribute("aria-expanded")).toBe("true");
+  expect(row().getAttribute("aria-controls")).toBe(well().id);
+  expect(unit(repeats.weekly).getAttribute("aria-checked")).toBe("true");
+  expect((within(well()).getByRole("textbox", { name: words.every }) as HTMLTextAreaElement).value).toBe("2");
+});
+
+test("a rule that does not repeat reads muted, and its well still offers the units", () => {
+  renderRepeat(once);
+  expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe(words.rule.none);
+  fold();
+  expect(unit(repeats.never).getAttribute("aria-checked")).toBe("true");
+  expect(within(well()).queryByRole("combobox", { name: words.ends })).toBeNull();
+});
+
+test("each change shows at once in the row's words, and nothing is written until the well folds; then one write holds them all", async () => {
+  const { onSave } = renderRepeat(once);
+  fold();
+  fireEvent.click(unit(repeats.weekly));
+  expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe("Every week");
+  expect(row().querySelector("[data-slot=repeat-detail]")?.textContent).toBe(formatWeekdayOf(thursday, "short"));
+  fireEvent.click(more("Weeks"));
+  fireEvent.click(day(1));
+  fireEvent.click(day(thursday));
+  expect(row().querySelector("[data-slot=repeat-beat]")?.textContent).toBe("Every 2 weeks");
+  expect(row().querySelector("[data-slot=repeat-detail]")?.textContent).toBe("Mon");
+  await act(async () => {});
+  expect(onSave).not.toHaveBeenCalled();
+
+  fold();
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "weekly", days: [1], every: 2 });
+});
+
+test("arrow keys through the units and stepper presses write nothing until the well folds", async () => {
+  const { onSave } = renderRepeat({ ...once, repeat: "daily" });
+  fold();
+  act(() => unit(repeats.daily).focus());
+  fireEvent.keyDown(unit(repeats.daily), { key: "ArrowRight" });
+  fireEvent.keyDown(unit(repeats.weekly), { key: "ArrowRight" });
+  fireEvent.click(more("Months"));
+  fireEvent.click(more("Months"));
+  fireEvent.click(fewer("Months"));
+  await act(async () => {});
+  expect(onSave).not.toHaveBeenCalled();
+  fold();
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+  expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "monthly", every: 2 });
+});
+
+test("no write when the rule ends as it began, or the well only opened and folded", async () => {
+  const { onSave } = renderRepeat({ ...once, repeat: "weekly" });
+  fold();
+  fold();
+  fold();
+  fireEvent.click(day(1));
+  fireEvent.click(day(1));
+  fireEvent.click(unit(repeats.daily));
+  fireEvent.click(unit(repeats.weekly));
+  fold();
+  await act(async () => {});
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+test("the stepper keeps Every from 1 to 99, and a typed number shows at once", async () => {
+  const { onSave } = renderRepeat({ ...once, repeat: "daily" });
+  fold();
+  expect((fewer("Days") as HTMLButtonElement).disabled).toBe(true);
+  const every = within(well()).getByRole("textbox", { name: words.every }) as HTMLTextAreaElement;
+  expect(every.inputMode).toBe("numeric");
+  fireEvent.change(every, { target: { value: "99" } });
+  expect((more("Days") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(every, { target: { value: "100" } });
+  expect(every.getAttribute("aria-invalid")).toBe("true");
+  expect(row().textContent).toContain("Every 99 days");
+  fireEvent.change(every, { target: { value: "3" } });
+  fireEvent.keyDown(every, { key: "ArrowUp" });
+  expect(row().textContent).toContain("Every 4 days");
+  fold();
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "daily", every: 4 }));
+});
+
+test("Ends After starts at 10 times, and saves the day of the 10th time as the end day, which reads back as On Date", async () => {
+  const weekly = { ...once, repeat: "weekly", every: 2 };
+  const { onSave } = renderRepeat(weekly);
+  fold();
+  expect(ends().getAttribute("title")).toBe(words.endings.never);
+  await endWith(words.endings.after);
+  expect((within(well()).getByRole("textbox", { name: words.timesLabel }) as HTMLTextAreaElement).value).toBe("10");
+  fireEvent.click(fewer("Times"));
+  const until = dayOfTimes(readReminder(weekly) as Reminder, 9, browserTimeZone(), "monday");
+  expect(row().querySelector("[data-slot=repeat-detail]")?.textContent).toContain("until");
+
+  fold();
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ ...weekly, until }));
+  fold();
+  expect(ends().getAttribute("title")).toBe(words.endings.on);
+  expect((within(well()).getByLabelText(words.endDay) as HTMLInputElement).value).toBe(until);
+});
+
+test("Ends On Date starts a month after the start day, and Never takes the end away again", async () => {
+  const daily = { ...once, repeat: "daily" };
+  const { onSave } = renderRepeat(daily);
+  fold();
+  await endWith(words.endings.on);
+  const box = within(well()).getByLabelText(words.endDay) as HTMLInputElement;
+  expect(box.value).toBe(monthAfter("2026-12-03"));
+  expect(box.min).toBe("2026-12-03");
+  fold();
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ ...daily, until: "2027-01-03" }));
+
+  fold();
+  await endWith(words.endings.never);
+  fold();
+  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(daily));
+  expect(onSave).toHaveBeenCalledTimes(2);
+});
+
+test("Escape drops the changes, folds the well and gives focus back to the row", async () => {
+  const { onSave } = renderRepeat(once);
+  fold();
+  fireEvent.click(unit(repeats.daily));
+  fireEvent.keyDown(unit(repeats.daily), { key: "Escape" });
+  expect(row().getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(row());
+  expect(row().textContent).toContain(words.rule.none);
+  await act(async () => {});
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+test("focus leaving the well writes nothing; the surface closing writes the changes once", async () => {
+  const { onSave, unmount } = renderRepeat(once);
+  fold();
+  fireEvent.click(unit(repeats.monthly));
+  act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
+  await act(async () => {});
+  expect(onSave).not.toHaveBeenCalled();
+  unmount();
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "monthly" });
+});
+
+test.each([
+  ["monday", [1, 2, 3, 4, 5, 6, 0]],
+  ["sunday", [0, 1, 2, 3, 4, 5, 6]],
+] as const)("the day chips start the week on %s, as Settings say", (weekStart, order) => {
+  renderRepeat({ ...once, repeat: "weekly" }, weekStart);
+  fold();
+  const chips = within(within(well()).getByRole("group", { name: words.days })).getAllByRole("button");
+  expect(chips.map((chip) => chip.getAttribute("aria-label"))).toEqual(order.map((weekday) => formatWeekdayOf(weekday, "long")));
+  expect(chips.map((chip) => chip.textContent)).toEqual(order.map((weekday) => formatWeekdayOf(weekday, "short")));
+  expect(day(thursday).getAttribute("aria-pressed")).toBe("true");
+});
+
+test("the last chosen day cannot be turned off", () => {
+  renderRepeat({ ...once, repeat: "weekly" });
+  fold();
+  fireEvent.click(day(thursday));
+  expect(day(thursday).getAttribute("aria-pressed")).toBe("true");
+});
+
+test("turning the card off while the well holds changes writes only the off", async () => {
+  const { onSave } = renderRepeat(once);
+  fold();
+  fireEvent.click(unit(repeats.daily));
+  fireEvent.click(screen.getByRole("switch", { name: field.label }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(null));
+  await act(async () => {});
+  expect(onSave).toHaveBeenCalledTimes(1);
+});

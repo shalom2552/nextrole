@@ -592,7 +592,7 @@ test("a weekly Reminder's days sit under Repeat, its date's own day pressed unti
   await openReminder(weekly);
   openRepeat();
   const mondayFirst = [1, 2, 3, 4, 5, 6, 0];
-  const days = within(screen.getByRole("toolbar", { name: words.days })).getAllByRole("button");
+  const days = within(screen.getByRole("group", { name: words.days })).getAllByRole("button");
   expect(days.map((day) => day.getAttribute("aria-label"))).toEqual(mondayFirst.map((day) => formatWeekdayOf(day, "long")));
   const own = new Date(past(1)).getDay();
   expect(days.map((day) => day.getAttribute("aria-pressed") === "true")).toEqual(mondayFirst.map((day) => day === own));
@@ -600,6 +600,8 @@ test("a weekly Reminder's days sit under Repeat, its date's own day pressed unti
   const other = (own + 2) % 7;
   const chosen = [own, other].toSorted((a, b) => a - b);
   fireEvent.click(days[mondayFirst.indexOf(other)] as HTMLElement);
+  expect(api.writes).toEqual([]);
+  openRepeat();
   await waitFor(() =>
     expect(api.writes).toEqual([
       { method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: { at: readReminder(weekly.values.reminder)?.at, timed: false, repeat: "weekly", days: chosen, anchor: null } } },
@@ -611,13 +613,16 @@ test("pressing the only chosen day sends nothing, and Daily takes the days away"
   await openReminder(weekly);
   openRepeat();
   const own = new Date(past(1)).getDay();
-  const days = () => within(screen.getByRole("toolbar", { name: words.days })).getAllByRole("button");
+  const days = () => within(screen.getByRole("group", { name: words.days })).getAllByRole("button");
   fireEvent.click(days()[(own + 6) % 7] as HTMLElement);
   fireEvent.click(screen.getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }));
-  await waitFor(() => expect(screen.queryByRole("toolbar", { name: words.days })).toBeNull());
-  expect(api.writes).toEqual([
-    { method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: { at: readReminder(weekly.values.reminder)?.at, timed: false, repeat: "daily", days: [], anchor: null } } },
-  ]);
+  await waitFor(() => expect(screen.queryByRole("group", { name: words.days })).toBeNull());
+  openRepeat();
+  await waitFor(() =>
+    expect(api.writes).toEqual([
+      { method: "PATCH", url: `/api/entities/notes/${weekly.id}`, body: { reminder: { at: readReminder(weekly.values.reminder)?.at, timed: false, repeat: "daily", days: [], anchor: null } } },
+    ]),
+  );
 });
 
 test("a Note's page says when it was edited, with the exact time and when it was made in its tooltip; New has none", async () => {

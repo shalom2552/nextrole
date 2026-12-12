@@ -28,6 +28,28 @@ function ruleWords({ repeat, days, anchor, every = 1 }: Rule, day: string | unde
     : unit;
 }
 
+const endDay = (rule: Rule, day: string | undefined) =>
+  rule.until === undefined ? null : formatDay(rule.until, { month: "short", day: "numeric", ...(day !== undefined && dayParts(day)[0] !== dayParts(rule.until)[0] && { year: "numeric" }) });
+
+export interface RepeatLines {
+  beat: string;
+  detail: string | null;
+}
+
+export function repeatLines(rule: Rule, day?: string): RepeatLines | null {
+  const { repeat, days, anchor, every = 1 } = rule;
+  if (repeat === "never") return null;
+  const unit = words.every(every, words.units[repeat]);
+  const shown = repeat === "weekly" ? (days.length > 0 ? days : day ? [weekdayOf(day)] : []) : [];
+  const date = repeat === "monthly" ? (anchor ?? (day && dayParts(day)[2])) : null;
+  const everyDay = repeat === "daily" ? every === 1 : every === 1 && shown.length === weekDays;
+  const weekday = repeat === "weekly" && every === 1 && shown.join() === workWeek;
+  const beat = everyDay ? words.everyDay : weekday ? words.everyWeekday : unit;
+  const lead = date ? words.landsOn(ordinal(date)) : !everyDay && !weekday && shown.length > 0 ? words.dayList(shown.map((weekday) => formatWeekdayOf(weekday, "short"))) : null;
+  const end = endDay(rule, day);
+  return { beat, detail: end === null ? lead : lead === null ? words.untilOnly(end) : words.until(lead, end) };
+}
+
 export function repeatWords(rule: Rule, day?: string): string | null {
   const text = ruleWords(rule, day);
   if (text === null || rule.until === undefined) return text;

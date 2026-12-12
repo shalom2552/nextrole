@@ -138,16 +138,17 @@ export function SegmentedToggles<V extends string>({ id, label, options, value, 
       aria-label={label}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
-      data-slot="segmented-control"
-      className={cn(segmentedTrack, "flex w-full")}
+      role="group"
+      data-slot="toggle-chips"
+      className="flex w-full min-w-0 gap-chips"
     >
       {options.map((option) => (
         <Tooltip key={option.value}>
           <ToggleGroup.Item
             value={option.value}
             aria-label={option.label}
-            data-slot="segmented-choice"
-            className={cn(segmentedChoice, "flex-1 basis-0 data-[state=on]:bg-segment-thumb data-[state=on]:text-foreground data-[state=on]:shadow-segment-thumb")}
+            data-slot="toggle-chip"
+            className="flex h-control max-w-toggle-chip min-w-0 flex-1 basis-0 items-center justify-center rounded-control bg-muted text-field-label text-muted-foreground transition-colors hover:text-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
             asChild
           >
             <TooltipTrigger>{option.short}</TooltipTrigger>

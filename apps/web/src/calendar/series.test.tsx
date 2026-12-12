@@ -293,17 +293,21 @@ test("every 2 weeks draws its days by the week start in Settings", async () => {
   await screen.findByRole("button", { name: /^Fortnight, / });
 });
 
+const repeatRow = () => screen.getByRole("button", { name: new RegExp(`^${copy.records.notes.repeat}`) });
+
 function repeatGroup() {
-  const row = screen.getByRole("button", { name: new RegExp(`^${copy.records.notes.repeat}`) });
-  if (row.getAttribute("aria-expanded") === "false") fireEvent.click(row);
+  if (repeatRow().getAttribute("aria-expanded") === "false") fireEvent.click(repeatRow());
   return screen.getByRole("radiogroup", { name: copy.records.notes.repeat });
 }
 
-function endsBox() {
+const foldRepeat = () => fireEvent.click(repeatRow());
+
+async function endWith(name: string) {
   repeatGroup();
-  const onDate = within(screen.getByRole("radiogroup", { name: copy.records.notes.ends })).getByRole("radio", { name: copy.records.notes.endings.on });
-  if (onDate.getAttribute("aria-checked") === "false") fireEvent.click(onDate);
-  return screen.getByLabelText(copy.records.notes.endDay) as HTMLInputElement;
+  const ends = () => screen.getByRole("combobox", { name: copy.records.notes.ends });
+  fireEvent.click(ends());
+  fireEvent.click(await screen.findByRole("option", { name }));
+  await waitFor(() => expect(ends().getAttribute("title")).toBe(name));
 }
 
 test("Weekly on a one-off Block saves its repeat in one change, and the panel then shows that day of it", async () => {
@@ -313,6 +317,8 @@ test("Weekly on a one-off Block saves its repeat in one change, and the panel th
   await screen.findByRole("dialog", { name: "Prep" });
 
   fireEvent.click(within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.weekly }));
+  expect(blockWrites()).toEqual([]);
+  foldRepeat();
 
   await waitFor(() =>
     expect(blockWrites()).toEqual([
@@ -332,6 +338,7 @@ test("Never from one day of a repeating Block stops it from that day on, with no
   await screen.findByRole("dialog", { name: "Outreach" });
 
   fireEvent.click(within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.never }));
+  foldRepeat();
 
   await waitFor(() =>
     expect(blockWrites()).toEqual([
@@ -343,13 +350,16 @@ test("Never from one day of a repeating Block stops it from that day on, with no
   expect(address()).not.toContain(outreach.id);
 });
 
-test("Ends from one day of a repeating Block sets the series' end day on all days, and Clear takes it away", async () => {
+test("Ends from one day of a repeating Block sets the series' end day on all days, and Never takes it away", async () => {
   await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
   await screen.findByRole("dialog", { name: "Outreach" });
-  expect(endsBox().min).toBe("2026-12-10");
+  await endWith(copy.records.notes.endings.on);
+  const box = screen.getByLabelText(copy.records.notes.endDay) as HTMLInputElement;
+  expect(box.min).toBe("2026-12-10");
+  expect(box.value).toBe("2027-01-10");
 
-  fireEvent.change(endsBox(), { target: { value: "2026-12-31" } });
-  fireEvent.keyDown(endsBox(), { key: "Enter" });
+  fireEvent.change(box, { target: { value: "2026-12-31" } });
+  foldRepeat();
 
   const onTheDay = { ...weekdays, at: at("2026-12-10", 9) };
   await waitFor(() =>
@@ -357,8 +367,38 @@ test("Ends from one day of a repeating Block sets the series' end day on all day
       { method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { start: { ...onTheDay, until: "2026-12-31" } }, timeZone: zone, weekStart: "monday" } },
     ]),
   );
-  fireEvent.click(await screen.findByRole("button", { name: copy.records.fields.clear(copy.records.notes.endDay) }));
+  await endWith(copy.records.notes.endings.never);
+  foldRepeat();
   await waitFor(() => expect(blockWrites().at(-1)).toEqual({ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "all", values: { start: onTheDay }, timeZone: zone, weekStart: "monday" } }));
+  expect(blockWrites()).toHaveLength(2);
+});
+
+test("many Repeat changes in the panel make one write, when the panel closes, from that day on", async () => {
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
+  await screen.findByRole("dialog", { name: "Outreach" });
+  const well = () => screen.getByRole("group", { name: copy.records.notes.repeat });
+  fireEvent.click(within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }));
+  fireEvent.click(within(well()).getByRole("button", { name: "More Days" }));
+  fireEvent.click(within(well()).getByRole("radio", { name: copy.optionLists.fixed.repeats.weekly }));
+  expect(within(well()).getByText(copy.records.blocks.ruleFrom.day)).toBeDefined();
+  await act(async () => {});
+  expect(blockWrites()).toEqual([]);
+
+  fireEvent.click(screen.getByRole("button", { name: copy.common.close }));
+  await waitFor(() => expect(blockWrites()).toHaveLength(1));
+  expect(blockWrites()[0]).toMatchObject({ method: "PATCH", url: dayPath("2026-12-10"), body: { scope: "after", values: { start: { ...weekdays, at: at("2026-12-10", 9), every: 2 } } } });
+});
+
+test("Escape in the Repeat well drops its changes and keeps the panel open", async () => {
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
+  const panel = await screen.findByRole("dialog", { name: "Outreach" });
+  const never = within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.never });
+  fireEvent.click(never);
+  fireEvent.keyDown(never, { key: "Escape" });
+  expect(repeatRow().getAttribute("aria-expanded")).toBe("false");
+  expect(panel.isConnected).toBe(true);
+  await act(async () => {});
+  expect(blockWrites()).toEqual([]);
 });
 
 test("Never on the first day of a repeating Block makes it a one-off, and the address drops the day", async () => {
@@ -373,11 +413,12 @@ test("Never on the first day of a repeating Block makes it a one-off, and the ad
   await screen.findByRole("dialog", { name: "Prep" });
 
   fireEvent.click(within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.never }));
+  foldRepeat();
 
   await waitFor(() => expect(blockWrites()).toHaveLength(1));
   expect(blockWrites()[0]?.url).toBe(`/api/entities/blocks/${prep.id}/days/2026-12-10`);
   await waitFor(() => expect(address()).toBe(`/calendar?block=${prep.id}`));
   await act(() => new Promise((done) => setTimeout(done, 50)));
   expect(address()).toBe(`/calendar?block=${prep.id}`);
-  expect(screen.queryByRole("radiogroup", { name: copy.records.notes.ends })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: copy.records.notes.ends })).toBeNull();
 });

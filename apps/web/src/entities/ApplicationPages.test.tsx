@@ -492,7 +492,7 @@ test("Move to stage moves every picked Application in one write, each gets a Sta
   expect(api.stageHistory[backend.id]?.[0]?.stageId).toBe(rejected.id);
   expect(api.stageHistory[elsewhere.id]?.[0]?.stageId).toBe(rejected.id);
   const undo = await screen.findByRole("button", { name: copy.common.undo });
-  expect(undo.closest("li")?.textContent).toMatch(new RegExp(escapeRegExp(count(2, copy.terms.application.sentence))));
+  expect(undo.closest("li")?.textContent).toMatch(new RegExp(escapeRegExp(count(2, copy.terms.application.title))));
 });
 
 test("Set field on Applications offers the other single choices but not Stage, which has its own action", async () => {

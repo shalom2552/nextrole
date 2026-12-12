@@ -1,6 +1,6 @@
-import { type BlockTimes, blockType, clockMinutes, copy, type FieldDefinition, minutesInDay, type OccurrenceScope, type Reminder, sameRule, wallClock, wallInstant } from "@nextrole/shared";
+import { type BlockTimes, blockType, clockMinutes, copy, type FieldDefinition, minutesInDay, type OccurrenceScope, type Reminder, wallClock, wallInstant } from "@nextrole/shared";
 import { Trash2Icon } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { focusLost } from "@/lib/focus-lost";
 import { ChoiceField } from "../components/ChoiceField";
@@ -12,6 +12,7 @@ import { isComposing, LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { RecordProperty } from "../components/RecordLayout";
 import { DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
+import { showErrorToast } from "../undo/undo";
 import { EntityInlineField } from "../entities/EntityInlineField";
 import { DateControl, usePicks } from "../entities/fields/controls";
 import { RepeatFields } from "../entities/fields/RepeatFields";
@@ -29,6 +30,7 @@ export interface PanelBlock {
 export interface AppliesTo {
   scope: OccurrenceScope;
   choices: readonly OccurrenceScope[];
+  past: boolean;
   onChange: (scope: OccurrenceScope) => void;
 }
 
@@ -79,6 +81,17 @@ export function BlockPanel({ block, onClose, afterClose, onDelete, ...props }: B
     if (was && !draft && focusLost()) document.getElementById(nameId)?.focus({ preventScroll: true });
   }, [draft, nameId]);
 
+  const shownRule = useRef(props.onRule);
+  useLayoutEffect(() => {
+    if (block) shownRule.current = props.onRule;
+  });
+  const saveRule = useCallback((rule: Reminder, name: string) => {
+    shownRule.current(rule).then(
+      (refused) => refused && showErrorToast(new Error(refused), copy.records.blocks.repeatError(name)),
+      (error: unknown) => showErrorToast(error, copy.records.blocks.repeatError(name)),
+    );
+  }, []);
+
   const title = draft ? copy.records.page.new(copy.terms.block) : shown?.name || copy.terms.block.title.one;
   return (
     <ResponsiveDialog
@@ -94,14 +107,14 @@ export function BlockPanel({ block, onClose, afterClose, onDelete, ...props }: B
     >
       {shown && (
         <DialogViewBody>
-          <PanelFields block={shown} nameId={nameId} {...props} />
+          <PanelFields block={shown} nameId={nameId} {...props} onRule={saveRule} />
         </DialogViewBody>
       )}
     </ResponsiveDialog>
   );
 }
 
-type FieldsProps = Omit<BlockPanelProps, "block" | "onClose" | "afterClose" | "onDelete"> & { block: PanelBlock; nameId: string };
+type FieldsProps = Omit<BlockPanelProps, "block" | "onClose" | "afterClose" | "onDelete" | "onRule"> & { block: PanelBlock; nameId: string; onRule: (rule: Reminder, name: string) => void };
 
 function PanelFields({ block, nameId, appliesTo, timeZone, draftName, draftError, onDraftName, onCommitDraft, onDropDraft, onName, onTimes, onColor, onRule }: FieldsProps) {
   const colorId = useId();
@@ -130,7 +143,14 @@ function PanelFields({ block, nameId, appliesTo, timeZone, draftName, draftError
         )}
       </RecordProperty>
       <WhenFields times={block.times} timeZone={timeZone} onSave={onTimes} />
-      {block.rule && <RepeatField rule={block.rule} onSave={onRule} />}
+      {block.rule && (
+        <RepeatField
+          key={block.key}
+          rule={block.rule}
+          note={appliesTo && appliesTo.scope !== "all" ? (appliesTo.past ? copy.records.blocks.ruleFrom.today : copy.records.blocks.ruleFrom.day) : undefined}
+          onSave={(rule) => onRule(rule, block.name)}
+        />
+      )}
       <RecordProperty label={words.color} htmlFor={colorId}>
         <EntityInlineField type={blockType} id={colorId} field={colorField} value={block.color} placeholder={colorField.placeholder} onSave={(_, color) => onColor(color)} />
       </RecordProperty>
@@ -138,15 +158,9 @@ function PanelFields({ block, nameId, appliesTo, timeZone, draftName, draftError
   );
 }
 
-function RepeatField({ rule, onSave }: { rule: Reminder; onSave: (rule: Reminder) => Promise<string | null> }) {
+function RepeatField({ rule, note, onSave }: { rule: Reminder; note: string | undefined; onSave: (rule: Reminder) => void }) {
   const id = useId();
-  return (
-    <InlineField<Reminder> id={`${id}-ends`} value={rule} equals={sameRule} onSave={onSave}>
-      {(control) => (
-        <RepeatFields id={id} name={inputName(blockType.slug, "repeat")} reminder={control.value} property picksSave onChange={control.onChange} onCommit={(next) => control.commit(next)} />
-      )}
-    </InlineField>
-  );
+  return <RepeatFields id={id} name={inputName(blockType.slug, "repeat")} reminder={rule} property note={note} onSave={onSave} />;
 }
 
 interface DraftNameProps {

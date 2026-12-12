@@ -1,4 +1,5 @@
 import { copy, type DayTime, doneRuleOf, type Reminder, readReminder, reminderOf, rescheduled, whenDay } from "@nextrole/shared";
+import { useRef } from "react";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { TitledCard } from "../../components/TitledCard";
@@ -13,7 +14,7 @@ import { RepeatFields } from "./RepeatFields";
 
 const words = copy.records.notes;
 
-export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, value, saved, invalid, describedBy, values, onChange, onCommit }) => {
+export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, value, saved, invalid, describedBy, values, draft, onChange, onCommit }) => {
   const reminder = readReminder(value);
   const phone = useBelow("md");
   const today = useToday();
@@ -24,6 +25,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
   const dateId = `${id}-date`;
   const kept = saved === undefined ? reminder : readReminder(saved);
   const save = (next: Reminder | null) => (onCommit ?? onChange)(next);
+  const off = useRef(false);
   const fromWhen = (when: DayTime | null) => when && rescheduled(kept, when, kept !== null && whenDay(when) === whenDay(kept));
 
   return (
@@ -44,7 +46,10 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
           aria-label={field.label}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
-          onCheckedChange={(on) => save(on ? reminderOf({ at: placed(today, null), timed: false }, "never") : null)}
+          onCheckedChange={(on) => {
+            off.current = !on;
+            void save(on ? reminderOf({ at: placed(today, null), timed: false }, "never") : null);
+          }}
         />
       }
     >
@@ -70,7 +75,7 @@ export const ReminderControl: FieldControl<"reminder"> = ({ id, name, field, val
             onCommit={async (when) => (onCommit ? onCommit(fromWhen(when)) : true)}
           />
           <div className="col-span-full mt-label">
-            <RepeatFields id={`${id}-repeat`} name={name} reminder={reminder} picksSave={phone} onChange={onChange} onCommit={save} />
+            <RepeatFields id={`${id}-repeat`} name={name} reminder={reminder} instant={draft} onSave={(next) => !off.current && save(next)} />
           </div>
         </div>
       )}

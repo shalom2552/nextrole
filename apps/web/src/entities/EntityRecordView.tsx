@@ -202,6 +202,7 @@ export function EntityRecordView({
         required={holdsLastLink(field) || undefined}
         values={values}
         tint={tint}
+        draft={draft || undefined}
         onSave={onSave}
       />
     );

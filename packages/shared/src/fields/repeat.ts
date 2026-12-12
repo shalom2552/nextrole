@@ -8,6 +8,8 @@ function stepped(day: string, anchor: number, times: number): string {
   return monthDay(year, month - 1 + times, Math.min(anchor, lastDateOf(year, month - 1 + times)));
 }
 
+export const monthAfter = (day: string): string => stepped(day, dayParts(day)[2], 1);
+
 function monthsBetween(day: string, later: string): number {
   const [year, month] = dayParts(day);
   const [laterYear, laterMonth] = dayParts(later);

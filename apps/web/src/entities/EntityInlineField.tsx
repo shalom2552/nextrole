@@ -38,6 +38,7 @@ interface EntityInlineFieldProps {
   required?: boolean;
   values?: EntityValues;
   tint?: string;
+  draft?: boolean;
   onSave: SaveField;
 }
 
@@ -45,7 +46,7 @@ const shapeOf = (field: FieldDefinition) => [field.kind, field.list, field.targe
 
 export const fieldCopyKey = (type: EntityType, recordId: string, field: FieldDefinition) => `${recordCopyPrefix(type, recordId)}${field.key}/${shapeOf(field)}`;
 
-export function EntityInlineField({ type, id, recordId, current = false, related, onRelated, field, value, placeholder, error, required, values, tint, onSave }: EntityInlineFieldProps) {
+export function EntityInlineField({ type, id, recordId, current = false, related, onRelated, field, value, placeholder, error, required, values, tint, draft, onSave }: EntityInlineFieldProps) {
   const { Control, saveOn } = webKindPart(field);
   const shape = shapeOf(field);
   return (
@@ -78,6 +79,7 @@ export function EntityInlineField({ type, id, recordId, current = false, related
           onRelated={onRelated}
           values={values}
           tint={tint}
+          draft={draft}
           onChange={control.onChange}
           onCommit={control.commit}
         />

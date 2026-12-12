@@ -242,7 +242,7 @@ describe("bulk actions", () => {
 
     await waitFor(() => expect(api.writes).toEqual([{ method: "PATCH", url: "/api/entities/organizations", body: { ids: [acme.id, bootcamp.id], values: { kind: course.id } } }]));
     const undo = await screen.findByRole("button", { name: copy.common.undo });
-    expect(toastOf(undo).textContent).toMatch(new RegExp(countOf(2, copy.terms.organization.sentence)));
+    expect(toastOf(undo).textContent).toMatch(new RegExp(countOf(2, copy.terms.organization.title)));
     await waitFor(() => expect(screen.queryByRole("toolbar")).toBeNull());
   });
 
@@ -284,7 +284,7 @@ describe("bulk actions", () => {
 
     await waitFor(() => expect(api.writes).toEqual([{ method: "POST", url: "/api/entities/organizations/delete", body: { ids: [acme.id, bootcamp.id] } }]));
     const undo = await screen.findByRole("button", { name: copy.common.undo });
-    expect(toastOf(undo).textContent).toMatch(new RegExp(countOf(2, copy.terms.organization.sentence)));
+    expect(toastOf(undo).textContent).toMatch(new RegExp(countOf(2, copy.terms.organization.title)));
     await waitFor(() => expect(screen.queryByRole("link", { name: "Acme" })).toBeNull());
     expect(screen.queryByRole("link", { name: "Bootcamp" })).toBeNull();
     expect(screen.queryByRole("toolbar")).toBeNull();

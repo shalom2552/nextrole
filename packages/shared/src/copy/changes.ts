@@ -60,7 +60,7 @@ export const changes = {
     },
     one: (thing: Noun, verb: string) => `${capitalized(thing.sentence.one)} ${verb}`,
     all: (things: Noun, verb: string) => `${capitalized(things.sentence.many)} ${verb}`,
-    counted: (n: number, things: Noun, verb: string) => `${count(n, things.sentence)} ${verb}`,
+    counted: (n: number, things: Noun, verb: string) => `${count(n, things.title)} ${verb}`,
   },
 
   undo: {

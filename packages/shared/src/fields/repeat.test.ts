@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { WeekStart } from "../days.js";
 import { zonedInstant, localDateTime } from "../zone.js";
 import { reminderOf } from "./reminder.js";
-import { datesBetween, dayOfTimes, movedRule, nextReminder, occurrenceFrom, onItsDays, opensOn, sameRepeat, sameRule } from "./repeat.js";
+import { datesBetween, dayOfTimes, monthAfter, movedRule, nextReminder, occurrenceFrom, onItsDays, opensOn, sameRepeat, sameRule } from "./repeat.js";
 
 type When = { at: string; timed: boolean };
 type Rule = { repeat: "daily" | "weekly" | "monthly"; anchor: number | null; days: readonly number[] };
@@ -384,5 +384,13 @@ describe("a series moved or changed from one of its days", () => {
     expect(sameRepeat(weekly, { ...weekly, until: "2026-12-31" })).toBe(true);
     expect(sameRule(weekly, { ...weekly, until: "2026-12-31" })).toBe(false);
     expect(sameRepeat(weekly, { ...weekly, every: 2 })).toBe(false);
+  });
+});
+
+describe("the day a month after a day", () => {
+  test("keeps the date, or the month's last day when it has none", () => {
+    expect(monthAfter("2026-12-11")).toBe("2027-01-11");
+    expect(monthAfter("2027-01-31")).toBe("2027-02-28");
+    expect(monthAfter("2028-01-30")).toBe("2028-02-29");
   });
 });
