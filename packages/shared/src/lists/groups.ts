@@ -7,6 +7,7 @@ export interface ListGroup<Row = EntityRecord> {
   label: string | null;
   color?: GroupColor;
   refusesDrops?: true;
+  opensAt?: true;
   rows: readonly Row[];
 }
 

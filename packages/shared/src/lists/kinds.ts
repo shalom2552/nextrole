@@ -41,6 +41,7 @@ export interface GroupHead {
   label: string;
   color?: GroupColor;
   refusesDrops?: true;
+  opensAt?: true;
 }
 
 export interface ListGrouping {
@@ -174,10 +175,12 @@ export const beforeGroupKey = "~before";
 export const afterGroupKey = "~after";
 const boardReach = 3;
 
+const dayLabel = (day: string, today: string) => readDate(day, today, { weekday: false });
+
 export function dayGroupLabel(key: string, today: string): string {
-  if (key === beforeGroupKey) return lists.state.beforeDay(readDate(daysAfter(today, -boardReach), today));
-  if (key === afterGroupKey) return lists.state.afterDay(readDate(daysAfter(today, boardReach), today));
-  return readDate(key, today);
+  if (key === beforeGroupKey) return lists.state.beforeDay(dayLabel(daysAfter(today, -boardReach), today));
+  if (key === afterGroupKey) return lists.state.afterDay(dayLabel(daysAfter(today, boardReach), today));
+  return dayLabel(key, today);
 }
 
 const boardDays = (today: string) => Array.from({ length: boardReach * 2 + 1 }, (_, index) => daysAfter(today, index - boardReach));
@@ -198,7 +201,7 @@ export const byDay = (noneLabel: string, read: (record: EntityRecord) => unknown
       board: {
         groups: (_context, _records, _sorted, today) => [
           { key: beforeGroupKey, label: dayGroupLabel(beforeGroupKey, today), refusesDrops: true },
-          ...boardDays(today).map((key) => ({ key, label: dayGroupLabel(key, today) })),
+          ...boardDays(today).map((key) => ({ key, label: dayGroupLabel(key, today), ...(key === today && { opensAt: true as const }) })),
           { key: afterGroupKey, label: dayGroupLabel(afterGroupKey, today), refusesDrops: true },
         ],
         keysOf: (record, context, today) => {
@@ -213,7 +216,11 @@ export const byDay = (noneLabel: string, read: (record: EntityRecord) => unknown
 
 const zoneOf = (context: ListContext) => context.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-const sameClockOn = (at: string, day: string, zone: string) => wallInstant(day, zonedWall(at, zone).minutes, zone);
+function sameClockOn(at: string, day: string, zone: string): string {
+  const wall = zonedWall(at, zone);
+  const withinMinute = Date.parse(at) - Date.parse(wallInstant(wall.day, wall.minutes, zone));
+  return new Date(Date.parse(wallInstant(day, wall.minutes, zone)) + withinMinute).toISOString();
+}
 
 const dateDrop =
   (field: FieldOfKind<"date">): ListGrouping["dropValue"] =>

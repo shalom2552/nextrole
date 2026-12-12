@@ -270,6 +270,19 @@ describe("a date", () => {
     expect(byDay([record("Acme", { founded: "2024-02-01" })], read).map((group) => group.label)).toEqual([copy.common.when.today, copy.lists.state.noValue("founded")]);
   });
 
+  test("a day reads Today, Tomorrow or Yesterday, else its date, never a weekday", () => {
+    const rows = ["2024-01-31", "2024-02-01", "2024-02-02", "2024-02-03", "2024-02-06", "2025-02-03"].map((day) => record(day, { founded: day }));
+    expect(byDay(rows, { group: "founded", sort: { field: "founded", direction: "asc" } }).map((group) => group.label)).toEqual([
+      copy.common.when.yesterday,
+      copy.common.when.today,
+      copy.common.when.tomorrow,
+      "Feb 3",
+      "Feb 6",
+      "Feb 3, 2025",
+      copy.lists.state.noValue("founded"),
+    ]);
+  });
+
   test("on a board, columns run from three days before today to three after, each shown when empty, between a Before and an After column that hold the rest, then no date", () => {
     const rows = [
       record("Ancient", { founded: "2023-06-01" }),
@@ -286,16 +299,17 @@ describe("a date", () => {
       { key: "2024-01-31", label: copy.common.when.yesterday, names: [] },
       { key: "2024-02-01", label: copy.common.when.today, names: ["Now"] },
       { key: "2024-02-02", label: copy.common.when.tomorrow, names: [] },
-      { key: "2024-02-03", label: "Saturday", names: [] },
-      { key: "2024-02-04", label: "Sunday", names: ["Last"] },
-      { key: "~after", label: "After Sunday", names: ["Later"] },
+      { key: "2024-02-03", label: "Feb 3", names: [] },
+      { key: "2024-02-04", label: "Feb 4", names: ["Last"] },
+      { key: "~after", label: "After Feb 4", names: ["Later"] },
       { key: null, label: copy.lists.state.noValue("founded"), names: ["Never"] },
     ]);
   });
 
-  test("on a board, only the Before and After columns refuse drops, and a column hidden on a board stays hidden", () => {
+  test("on a board, only the Before and After columns refuse drops, the board opens at today, and a column hidden on a board stays hidden", () => {
     const result = applyListState([], { ...state({}), ...board({}) }, dated, context, today);
     expect(result.groups.filter((group) => group.refusesDrops).map((group) => group.key)).toEqual(["~before", "~after"]);
+    expect(result.groups.filter((group) => group.opensAt).map((group) => group.key)).toEqual(["2024-02-01"]);
     expect(resolveListState({ ...state({}), ...board({ hiddenColumns: ["~before", "2024-02-02", "2020-01-01"] }) }, dated, context, today).hiddenColumns).toEqual(["~before", "2024-02-02"]);
   });
 
@@ -322,6 +336,12 @@ describe("a card dropped on a day", () => {
     expect(drop(dated, "met")("2024-02-03", "2024-01-10T14:30:00.000Z")).toBe("2024-02-03T14:30:00.000Z");
     expect(drop(dated, "met")("2024-07-03", "2024-01-10T14:30:00.000Z")).toBe("2024-07-03T13:30:00.000Z");
     expect(drop(dated, "met")("2024-02-03", null)).toBe("2024-02-03T05:00:00.000Z");
+  });
+
+  test("a drop changes only the day: seconds and milliseconds stay", () => {
+    expect(drop(dated, "met")("2024-02-03", "2024-01-10T14:31:02.103Z")).toBe("2024-02-03T14:31:02.103Z");
+    const contacts = listFieldsOf(resolveEntityType(contactType, []));
+    expect(drop(contacts, "followUp")("2024-02-03", { at: "2024-01-10T14:31:02.103Z", timed: true })).toEqual({ at: "2024-02-03T14:31:02.103Z", timed: true });
   });
 
   test("a follow-up keeps its time and its note", () => {

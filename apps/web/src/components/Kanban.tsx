@@ -6,6 +6,7 @@ import {
   DndContext,
   type DragCancelEvent,
   type DragEndEvent,
+  type DragMoveEvent,
   DragOverlay,
   type DragStartEvent,
   KeyboardCode,
@@ -21,10 +22,11 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import { getEventCoordinates } from "@dnd-kit/utilities";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { memo, type ReactNode, type RefObject, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, type ReactNode, type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { LoadingQuery } from "../api/query-client";
@@ -237,6 +239,64 @@ function useStillColumn(board: RefObject<HTMLElement | null>, spacer: RefObject<
   return hold;
 }
 
+function useOpeningColumn(board: RefObject<HTMLElement | null>, key: string | null | undefined, centered: boolean) {
+  const center = useRef(centered);
+  center.current = centered;
+  useLayoutEffect(() => {
+    const box = board.current;
+    const node = key === undefined ? null : columnNode(box, columnId(key));
+    if (!box || !node) return;
+    const shown = box.getBoundingClientRect();
+    const at = node.getBoundingClientRect();
+    const inset = center.current ? (box.clientWidth - at.width) / 2 : Number.parseFloat(getComputedStyle(box).scrollPaddingLeft) || 0;
+    box.scrollLeft += at.left - shown.left - box.clientLeft - inset;
+  }, [board, key]);
+}
+
+const turnAfter = 800;
+
+function edgeSide(box: HTMLElement, x: number): -1 | 0 | 1 {
+  const left = box.getBoundingClientRect().left + box.clientLeft;
+  const right = left + box.clientWidth;
+  const inView = [...box.querySelectorAll("[data-slot=kanban-column]")].map((column) => column.getBoundingClientRect()).filter((rect) => rect.left >= left - 0.5 && rect.right <= right + 0.5);
+  if (inView.length === 0) return 0;
+  if (x > Math.max(...inView.map((rect) => rect.right))) return 1;
+  if (x < Math.min(...inView.map((rect) => rect.left))) return -1;
+  return 0;
+}
+
+function useEdgeTurns(board: RefObject<HTMLElement | null>) {
+  const held = useRef({ side: 0, x: 0, timer: 0 });
+  const stop = useCallback(() => {
+    window.clearTimeout(held.current.timer);
+    held.current.side = 0;
+  }, []);
+  const turn = useCallback(() => {
+    const box = board.current;
+    const now = held.current;
+    if (!box || edgeSide(box, now.x) !== now.side) return stop();
+    turnBoard(box, now.side);
+    now.timer = window.setTimeout(turn, turnAfter);
+  }, [board, stop]);
+  const move = useCallback(
+    ({ activatorEvent, delta }: DragMoveEvent) => {
+      const box = board.current;
+      const start = getEventCoordinates(activatorEvent);
+      if (!box || !start) return;
+      const now = held.current;
+      now.x = start.x + delta.x;
+      const side = edgeSide(box, now.x);
+      if (side === now.side) return;
+      stop();
+      now.side = side;
+      if (side !== 0) now.timer = window.setTimeout(turn, turnAfter);
+    },
+    [board, stop, turn],
+  );
+  useEffect(() => stop, [stop]);
+  return { move, stop };
+}
+
 interface HeadDragged {
   label: string;
   count: number;
@@ -260,6 +320,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, lead, onMove,
   const revealed = dragged !== null && hasEmpty;
   const columns = useMemo(() => all.filter((column) => !column.hidden || (revealed && column.hidden === "empty")), [all, revealed]);
   const hold = useStillColumn(board, spacer, revealed);
+  useOpeningColumn(board, columns.find((column) => column.opensAt)?.key, snaps);
   const [focused, setFocused] = useState<string | null>(null);
   const focusedRef = useRef<string | null>(null);
   const keep = useCallback((id: string) => {
@@ -293,6 +354,8 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, lead, onMove,
   const words = useMemo(() => columnWords(stops), []);
   const announcements = useDragAnnouncements(words, ownColumn);
   const accessibility = useMemo(() => ({ announcements, screenReaderInstructions: { draggable: copy.lists.kanban.instructions } }), [announcements]);
+  const turns = useEdgeTurns(board);
+  const autoScroll = useMemo(() => ({ canScroll: (element: Element) => element !== board.current }), []);
   const started = ({ active }: DragStartEvent) => {
     if (isHead(active)) {
       const from = active.data.current;
@@ -308,6 +371,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, lead, onMove,
     setDragged(null);
   };
   const ended = ({ active, over }: DragEndEvent) => {
+    turns.stop();
     const from = active.data.current;
     const into = over?.data.current;
     if (isHead(active)) {
@@ -320,6 +384,7 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, lead, onMove,
     onMove(from.row as Row, into.key as string | null);
   };
   const cancelled = ({ active, activatorEvent }: DragCancelEvent) => {
+    turns.stop();
     if (isHead(active)) return setHeadDragged(null);
     settle(ownColumn(active));
     const card = activatorEvent?.target;
@@ -328,7 +393,16 @@ function Board<Row>({ columns: all, rowId, rowLink, rowName, card, lead, onMove,
   const kept = [focused, dragged === null ? null : String(dragged.id)];
 
   return (
-    <DndContext sensors={sensors} collisionDetection={collision} accessibility={accessibility} onDragStart={started} onDragEnd={ended} onDragCancel={cancelled}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={collision}
+      accessibility={accessibility}
+      autoScroll={autoScroll}
+      onDragStart={started}
+      onDragMove={turns.move}
+      onDragEnd={ended}
+      onDragCancel={cancelled}
+    >
       <div
         ref={board}
         data-slot="kanban"
@@ -385,6 +459,8 @@ const columnStep = (box: HTMLElement) => {
   return column ? column.offsetWidth + (Number.parseFloat(getComputedStyle(box).columnGap) || 0) : box.clientWidth;
 };
 
+const turnBoard = (box: HTMLElement, step: number) => box.scrollBy({ left: step * columnStep(box), behavior: motionIsReduced() ? "instant" : "smooth" });
+
 function useUnderTwoColumns(board: RefObject<HTMLElement | null>, on: boolean): boolean {
   const [under, setUnder] = useState(false);
   useLayoutEffect(() => {
@@ -411,7 +487,7 @@ function ColumnTurns({ board, more, words }: ColumnTurnsProps) {
   const edges = more.split(" ");
   const turn = (step: number, open: boolean) => {
     const box = board.current;
-    if (open && box) box.scrollBy({ left: step * columnStep(box), behavior: motionIsReduced() ? "instant" : "smooth" });
+    if (open && box) turnBoard(box, step);
   };
   const back = edges.includes("start");
   const ahead = edges.includes("end");

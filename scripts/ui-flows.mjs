@@ -6,6 +6,7 @@ const THROTTLED = process.env.UI_FLOWS_THROTTLE !== "0";
 const QUIET_MS = 1000;
 const SETTLE_MS = 15000;
 const HOLD_MS = 1500;
+const AIM_MS = 400;
 const TAG = "ui-flows";
 const filters = process.argv.slice(2).map((a) => a.toLowerCase());
 
@@ -125,6 +126,15 @@ function closeState(h) {
     panel: [...document.querySelectorAll("[role=dialog]")].some(h.visible),
     prompt: [...document.querySelectorAll("[role=alertdialog]")].some(h.visible),
   };
+}
+
+function pickedState(h, label) {
+  return [...document.querySelectorAll(`[role=combobox][aria-label="${CSS.escape(label)}"]`)].filter(h.visible).map((trigger) => trigger.textContent);
+}
+
+function lateZeroTimers() {
+  const later = window.setTimeout;
+  window.setTimeout = (run, ms, ...rest) => later(run, ms || 300, ...rest);
 }
 
 function nameState(h) {
@@ -317,7 +327,68 @@ function repeatSaveFlow(scope) {
   };
 }
 
+function dayAfter(day) {
+  const date = new Date(`${day}T12:00:00`);
+  date.setDate(date.getDate() + 1);
+  return localDay(date);
+}
+
+function boardDropFlow(where, group, moved) {
+  return {
+    name: `a card held on the next column of ${where} drops there`,
+    fullSpeed: true,
+    async run(f) {
+      const { page, cdp } = f;
+      const task = await f.make("tasks", taskOn(f.today, `${TAG} board drop`));
+      await page.goto(`${BASE}/tasks?type=kanban&${group}`);
+      const card = page.locator("[data-slot=kanban-card]", { hasText: task.values.title }).first();
+      await card.waitFor();
+      await page.waitForTimeout(QUIET_MS);
+      const from = await card.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+      const to = { x: page.viewportSize().width - 16, y: from.y };
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+      await page.waitForTimeout(HOLD_MS / 3);
+      for (let step = 1; step <= 4; step++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + ((to.x - from.x) * step) / 4, y: from.y }] });
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(AIM_MS);
+      const written = page.waitForResponse((response) => response.request().method() === "PATCH", { timeout: SETTLE_MS }).catch(() => null);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await (await written)?.finished();
+      const now = await api("GET", `/api/entities/tasks/${task.id}`);
+      f.expect(moved(now, f), `the card should land on the column next to its own, it holds ${JSON.stringify({ state: now.values.state, day: now.values.day?.at })}`);
+      return [];
+    },
+  };
+}
+
 const flows = [
+  {
+    name: "pick an option in a phone sheet shows it once, with zero-delay timers late",
+    async run(f) {
+      const { page } = f;
+      const organization = await f.make("organizations", { name: `${TAG} option pick` });
+      const [kind] = await api("GET", "/api/option-lists/organization-kinds");
+      await page.addInitScript(lateZeroTimers);
+      await page.goto(`${BASE}/organizations/${organization.id}`);
+      const trigger = page.getByRole("combobox", { name: "Kind", exact: true }).filter({ visible: true }).first();
+      await trigger.waitFor();
+      await f.watch(pickedState, "Kind");
+      await trigger.tap();
+      await page.getByRole("option", { name: kind.name, exact: true }).filter({ visible: true }).first().tap();
+      const states = await f.settle();
+      const shown = states.map((s) => s.state[0]).filter((text, at, all) => text !== all[at - 1]);
+      f.expect(shown.at(-1) === kind.name, `the pick never showed: ${shown.join(", ")}`);
+      f.expect(shown.indexOf(kind.name) === shown.length - 1, `the field went back after showing the pick: ${shown.join(" -> ")}`);
+      return states;
+    },
+  },
+  boardDropFlow("a day board", "group=day", (task, f) => task.values.day?.at?.slice(0, 10) === dayAfter(f.today)),
+  boardDropFlow("a status board", "group=state", (task) => task.values.state === "done"),
   tickFlow("the Calendar day sheet", "/calendar?view=day", "[data-slot=calendar-day-summary]"),
   tickFlow("the Tasks list", "/tasks"),
   {
@@ -460,7 +531,7 @@ async function runFlow(browser, flow) {
   page.setDefaultTimeout(20000);
   page.setDefaultNavigationTimeout(90000);
   const cdp = await context.newCDPSession(page);
-  if (THROTTLED) await cdp.send("Emulation.setCPUThrottlingRate", { rate: phoneThrottling.cpu });
+  if (THROTTLED && !flow.fullSpeed) await cdp.send("Emulation.setCPUThrottlingRate", { rate: phoneThrottling.cpu });
   const isApi = (request) => new URL(request.url()).pathname.startsWith("/api/");
   const changes = [];
   const answers = [];
@@ -518,8 +589,8 @@ async function runFlow(browser, flow) {
   } catch (error) {
     failures.push(`stopped: ${error.message.split("\n")[0]}`);
   } finally {
-    await context.close();
     await Promise.all(answers);
+    await context.close();
     for (const id of changes.filter(Boolean).reverse()) {
       await api("POST", `/api/changes/${id}/undo`, {}).catch((error) => failures.push(`could not undo change ${id}: ${error.message}`));
     }
