@@ -2784,11 +2784,11 @@ html[data-theme-switching] {
   &::before {
     content: "";
     position: absolute;
-    top: var(--handle-above);
+    bottom: var(--spacing-calendar-handle-below);
     left: 50%;
     width: var(--spacing-calendar-handle);
     height: var(--spacing-calendar-handle);
-    translate: -50% -50%;
+    translate: -50% 50%;
     border: calc(2 * var(--spacing-hairline)) solid var(--ring);
     border-radius: 9999px;
     background-color: var(--card);
