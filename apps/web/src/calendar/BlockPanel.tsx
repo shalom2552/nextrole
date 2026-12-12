@@ -3,7 +3,6 @@ import { Trash2Icon } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { focusLost } from "@/lib/focus-lost";
 import { DateBox } from "../components/DateBox";
 import { ErrorText } from "../components/ErrorText";
 import { IconButton } from "../components/IconButton";
@@ -71,14 +70,7 @@ export function BlockPanel({ block, draft: edits, onClose, afterClose, onDelete,
   const shown = block ?? held;
   const draft = shown?.id === null;
   const nameId = useId();
-  const wasDraft = useRef(draft);
   const shownId = shown?.id ? shown.key : null;
-
-  useLayoutEffect(() => {
-    const was = wasDraft.current;
-    wasDraft.current = draft;
-    if (was && !draft && focusLost()) document.getElementById(nameId)?.focus({ preventScroll: true });
-  }, [draft, nameId]);
 
   const shownRule = useRef(props.onRule);
   useLayoutEffect(() => {
@@ -200,7 +192,7 @@ function DraftName({ id, value, error, onChange, onCommit, onDrop }: DraftNamePr
           if (event.key === "Escape") onDrop();
           if (event.key === "Enter") {
             event.preventDefault();
-            onCommit();
+            event.currentTarget.blur();
           }
         }}
         onBlur={() => mounted.current && onCommit()}

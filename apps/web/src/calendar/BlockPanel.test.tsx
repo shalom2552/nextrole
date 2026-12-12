@@ -247,6 +247,20 @@ test("a draft is saved once when its name is committed, then the panel is the ne
   expect(blockButton("Deep Work")).toBeDefined();
 });
 
+test("Enter on a draft's name saves it and leaves the box, as Enter does in any name field", async () => {
+  await openAddress("/calendar");
+  fireEvent.click(await screen.findByRole("button", { name: newBlock }));
+  const name = within(await screen.findByRole("dialog", { name: newBlock })).getByRole("textbox", { name: words.name });
+  await waitFor(() => expect(document.activeElement).toBe(name));
+
+  fireEvent.change(name, { target: { value: "Deep Work" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+
+  const panel = await screen.findByRole("dialog", { name: "Deep Work" });
+  await waitFor(() => expect(blockWrites()).toHaveLength(1));
+  expect(panel.contains(document.activeElement) && document.activeElement?.matches("textarea")).toBe(false);
+});
+
 test("a draft's color and times are kept until the name saves them all in one go", async () => {
   await openAddress("/calendar");
   fireEvent.click(await screen.findByRole("button", { name: newBlock }));
@@ -259,6 +273,7 @@ test("a draft's color and times are kept until the name saves them all in one go
   expect(blockWrites()).toEqual([]);
 
   const name = within(panel).getByRole("textbox", { name: words.name });
+  act(() => name.focus());
   fireEvent.change(name, { target: { value: "Reading" } });
   fireEvent.keyDown(name, { key: "Enter" });
 
