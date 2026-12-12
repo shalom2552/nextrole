@@ -118,7 +118,7 @@ Notifications and the Dashboard (D82 to D86, D89, D92 to D94, D110) are on [deci
 - The Notes page is its own list screen, the `list` web part, against D32's "no pages per entity": routes, record and New pages, undo and custom fields stay generic, and its search runs the D35 function.
 - Repeat is D109; Done moves it to the next date. (user)
 - A monthly one keeps its day: the Reminder's `anchor` holds it while a short month moved the date earlier (Jan 31, Feb 28, Mar 31). An overdue one skips the missed dates.
-- A repeating Reminder is never done, whatever its stored State: a stale Done would stop it ringing.
+- A repeating Reminder with State Done is done; the last Done keeps its rule (decisions-calendar D96), and a new date writes State Open.
 - Rejected: a separate Reminders type on the generic list, because it gives no Notes page, and moving to Notes later rewrites the type, page and seed.
 - Rejected: one thing where a Follow-Up is a Reminder on a record, because the user kept them two things and Follow-Ups unchanged. (user)
 - Rejected: a cards view type on every list with the segments as built-in views, because it is bigger and the list toolkit is heavier than one page of cards needs.

@@ -146,8 +146,6 @@ test("a past day takes the overdue tone in a list; a done Task keeps its day fai
   expect(shown().className).not.toContain(whenTones.overdue);
   rerender(cell(null, "done"));
   expect(container.textContent).toBe("");
-  rerender(<ReminderCell field={field} value={once(dec3)} values={{ state: "done", reminder: { ...once(dec3), repeat: "daily" } }} today="2026-12-11" />);
-  expect(container.textContent).toBe("Dec 3");
   rerender(<ReminderCell field={field} value={once(dec3)} values={{ state: "done", reminder: once(dec3) }} today="2026-12-11" />);
   expect(container.textContent).toBe(words.doneMark);
 });

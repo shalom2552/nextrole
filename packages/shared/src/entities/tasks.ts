@@ -1,7 +1,7 @@
 import { records } from "../copy/records.js";
 import { terms } from "../copy/terms.js";
 import { defineEntityType, type FieldDefinition, type FieldOfKind } from "../entity-types.js";
-import { isRepeatingReminder } from "../fields/reminder.js";
+import { readReminder } from "../fields/reminder.js";
 import type { ReminderState } from "../fixed-lists.js";
 
 const words = records.tasks;
@@ -11,9 +11,11 @@ type Values = Readonly<Record<string, unknown>>;
 const done: ReminderState = "done";
 const open: ReminderState = "open";
 
-function editLabel(written: Values, name: string): string | undefined {
+const dayAt = (value: unknown) => Date.parse(readReminder(value)?.at ?? "");
+
+function editLabel(written: Values, name: string, before: Values): string | undefined {
   const keys = Object.keys(written);
-  if (keys.length === 2 && written.day !== undefined && written.state !== undefined) return words.markDone(name);
+  if (keys.length === 2 && written.day !== undefined && written.state !== undefined) return dayAt(written.day) > dayAt(before.day) ? words.markDone(name) : words.markOpen(name);
   if (keys.length !== 1) return undefined;
   if (written.state === done) return words.markDone(name);
   if (written.state === open) return words.markOpen(name);
@@ -43,7 +45,7 @@ export const taskType = defineEntityType({
   recordPage: { facts: [], notes: "notes", fieldCards: ["day"] },
   capabilities: { taggable: false, linkable: true, inNav: true, savedViews: true },
   list: { sort: { field: "day", direction: "asc" }, kanban: "state", cardFields: ["day"], columnsOff: ["state"] },
-  done: { reads: ["state", "day"], is: (values) => values.state === done && !isRepeatingReminder(values.day), keepsDay: true },
+  done: { reads: ["state"], is: (values) => values.state === done, keepsDay: true },
   editLabel,
   bulkLabel,
 });

@@ -293,23 +293,30 @@ test("Done on a repeating Task's page moves it on", async () => {
   await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(4)}`, body: { day: repeating("2026-12-12", "daily"), state: "open" } }));
 });
 
-test("Done on a repeating Task past its end day makes it done, one-time, on the date it had", async () => {
+test("Done on a repeating Task past its end day makes it done on the date it had and keeps its repeat, so a reopen gives back the repeating Task", async () => {
   onFriday();
-  serveTasks([testRecord(5, { title: "Send the weekly update", day: repeating("2026-12-04", "weekly", { days: [5], until: "2026-12-10" }), state: "open", notes: null })]);
+  const rule = repeating("2026-12-04", "weekly", { days: [5], until: "2026-12-10" });
+  serveTasks([testRecord(5, { title: "Send the weekly update", day: rule, state: "open", notes: null })]);
   await openAddress(`/tasks/${testId(5)}`);
   await screen.findByRole("heading", { level: 1, name: "Send the weekly update" });
   fireEvent.click(screen.getByRole("button", { name: copy.records.notes.markDone.tooltip }));
-  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(5)}`, body: { day: day("2026-12-04"), state: "done" } }));
-  expect(await screen.findByRole("button", { name: words.reopen })).toBeDefined();
+  await waitFor(() => expect(api.writes).toContainEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(5)}`, body: { state: "done" } }));
+  fireEvent.click(await screen.findByRole("button", { name: words.reopen }));
+  await waitFor(() => expect(api.writes.at(-1)).toEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(5)}`, body: { state: "open", day: rule } }));
 });
 
-test("the bulk bar leaves repeating Tasks out of Mark as Done, and its toast counts the ones marked; with only repeating ones picked it is not offered", async () => {
+test("the bulk bar leaves repeating Tasks out of Mark as Done, and its toast counts the ones marked; with only repeating ones picked it keeps its place and says why nothing was ticked", async () => {
   serveTasks([boards]);
   await openAddress("/tasks");
   await loadedRows();
   pick("Check the job boards");
   const alone = await screen.findByRole("toolbar", { name: copy.lists.bulk.selected(1) });
-  expect(within(alone).queryByRole("button", { name: copy.lists.bulk.markDone })).toBeNull();
+  const firstButton = (bar: HTMLElement) => within(bar).getAllByRole("button")[0]?.textContent;
+  expect(firstButton(alone)).toBe(copy.lists.bulk.markDone);
+  fireEvent.click(within(alone).getByRole("button", { name: copy.lists.bulk.markDone }));
+  expect(await screen.findByText(copy.lists.bulk.repeatingLeftOpen(1))).toBeDefined();
+  expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([]);
+  expect(screen.getByRole("toolbar", { name: copy.lists.bulk.selected(1) })).toBeDefined();
 
   pick("Send the portfolio");
   pick("Book the mock interview");

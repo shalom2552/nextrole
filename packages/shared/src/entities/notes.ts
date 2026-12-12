@@ -18,7 +18,7 @@ const done: ReminderState = "done";
 
 export const isRepeating = (values: Values): boolean => isRepeatingReminder(values.reminder);
 
-export const isDoneReminder = (values: Values): boolean => isDated(values) && !isRepeating(values) && values.state === done;
+export const isDoneReminder = (values: Values): boolean => isDated(values) && values.state === done;
 
 export const isPinned = (values: Values): boolean => values.pinned === true;
 

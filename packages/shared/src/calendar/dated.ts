@@ -206,7 +206,7 @@ export function datedItemsOf(dated: DatedFields, record: DatedRecord, range: Dat
       const end = length === null ? null : new Date(Date.parse(at) + length).toISOString();
       const before = day < range.from;
       if (day > range.to || (before && (end === null || Date.parse(end) <= Date.parse(datedBounds(range).start)))) return [];
-      const ahead = moves && day > after;
+      const ahead = moves && !done && day > after;
       if (moves && day !== stored && !ahead) return [];
       const late = allDay && isOverdue(day, done, today);
       if (late && holdsToday(range, today)) return [];

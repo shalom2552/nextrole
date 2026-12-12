@@ -35,12 +35,22 @@ describe("what a Task edit is called", () => {
   test("a tick and an untick say so", () => {
     expect(label({ state: "done" })).toBe(records.tasks.markDone("Send the portfolio"));
     expect(label({ state: "open" })).toBe(records.tasks.markOpen("Send the portfolio"));
-    expect(records.tasks.markOpen("Send the portfolio")).toBe("Task “Send the portfolio” marked open");
+    expect(records.tasks.markOpen("Send the portfolio")).toBe("Task “Send the portfolio” reopened");
     expect([taskType.bulkLabel?.({ state: "done" }, 3), taskType.bulkLabel?.({ state: "open" }, 1), taskType.bulkLabel?.({ title: "x" }, 3)]).toEqual([
       "3 Tasks marked done",
       "1 Task marked open",
       undefined,
     ]);
+  });
+
+  test("Done on a repeating Task moves its day on and says done; a reopen that puts the day back says reopened", () => {
+    const [earlier, later] = [
+      { ...once, repeat: "daily" },
+      { ...once, at: "2026-12-12T00:00:00.000Z", repeat: "daily" },
+    ];
+    expect(taskType.editLabel?.({ day: later, state: "open" }, "Water", { day: earlier, state: "open" })).toBe(records.tasks.markDone("Water"));
+    expect(taskType.editLabel?.({ state: "open", day: earlier }, "Water", { day: later, state: "open" })).toBe(records.tasks.markOpen("Water"));
+    expect(taskType.editLabel?.({ state: "open", day: earlier }, "Water", { day: earlier, state: "done" })).toBe(records.tasks.markOpen("Water"));
   });
 
   test("any other write keeps the field's own label", () => {
@@ -50,17 +60,18 @@ describe("what a Task edit is called", () => {
 });
 
 describe("which records are done", () => {
-  test("a Task is done when ticked, with a day or without, unless its day repeats, since Done moves it to the next date", () => {
+  test("a Task is done when ticked, with a day or without, a repeating one too, which keeps its repeat", () => {
     expect(taskType.done?.is({ state: "done", day: null })).toBe(true);
     expect(taskType.done?.is({ state: "done", day: once })).toBe(true);
     expect(taskType.done?.is({ state: "open", day: once })).toBe(false);
-    expect(taskType.done?.is({ state: "done", day: { ...once, repeat: "daily" } })).toBe(false);
+    expect(taskType.done?.is({ state: "done", day: { ...once, repeat: "daily" } })).toBe(true);
+    expect(taskType.done?.is({ state: "open", day: { ...once, repeat: "daily" } })).toBe(false);
   });
 
-  test("a Note is done only as a dated Reminder that does not repeat", () => {
+  test("a Note is done only as a dated Reminder, a repeating one too", () => {
     expect(noteType.done?.is({ state: "done", reminder: once })).toBe(true);
     expect(noteType.done?.is({ state: "done", reminder: null })).toBe(false);
-    expect(noteType.done?.is({ state: "done", reminder: { ...once, repeat: "weekly", days: [1] } })).toBe(false);
+    expect(noteType.done?.is({ state: "done", reminder: { ...once, repeat: "weekly", days: [1] } })).toBe(true);
   });
 
   test("a date field finds its own type's rule, so a Task's Due reads the Task rule and a Note's Reminder the Note rule", () => {
@@ -76,7 +87,7 @@ describe("which records are done", () => {
   });
 
   test("each rule names the fields it reads", () => {
-    expect(taskType.done?.reads).toEqual(["state", "day"]);
+    expect(taskType.done?.reads).toEqual(["state"]);
     expect(noteType.done?.reads).toEqual(["reminder", "state"]);
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { blockType } from "../entities/blocks.js";
 import { noteType } from "../entities/notes.js";
 import { taskType } from "../entities/tasks.js";
-import { doneFieldsOf, doneValues, movesOnDone } from "./done.js";
+import { doneFieldsOf, doneValues, movesOnDone, reopenValues } from "./done.js";
 import { reminderOf } from "./reminder.js";
 
 const utc = "UTC";
@@ -48,9 +48,10 @@ describe.each([
     expect(first && doneValues(type, first, "2027-02-28", utc, "monday").next?.at).toBe("2027-03-31T00:00:00.000Z");
   });
 
-  test("with no date left before its end it turns done, one-time, on the date it had", () => {
+  test("with no date left before its end it turns done on the date it had, keeping its repeat", () => {
     const ending = reminderOf(dayOnly("2026-12-10"), "daily", { until: "2026-12-11", every: 2 });
-    expect(doneValues(type, ending, today, utc, "monday")).toEqual({ values: { [due]: reminderOf(dayOnly("2026-12-10"), "never"), state: "done" }, next: null });
+    expect(doneValues(type, ending, today, utc, "monday")).toEqual({ values: { state: "done" }, next: null });
+    expect(reopenValues(type, ending)).toEqual({ state: "open", [due]: ending });
     expect(doneValues(type, reminderOf(dayOnly("2026-12-11"), "daily", { until: "2026-12-12" }), today, utc, "monday").next?.at).toBe("2026-12-12T00:00:00.000Z");
   });
 
@@ -62,8 +63,9 @@ describe.each([
 });
 
 test("the change is named as done for a Task and a Note, whatever the Done writes", () => {
-  const moved = doneValues(taskType, reminderOf(dayOnly("2026-12-11"), "daily"), today, utc, "monday").values;
-  expect(taskType.editLabel?.(moved, "Water", {})).toBe(taskType.editLabel?.({ state: "done" }, "Water", {}));
+  const daily = reminderOf(dayOnly("2026-12-11"), "daily");
+  const moved = doneValues(taskType, daily, today, utc, "monday").values;
+  expect(taskType.editLabel?.(moved, "Water", { day: daily, state: "open" })).toBe(taskType.editLabel?.({ state: "done" }, "Water", {}));
   const ended = doneValues(noteType, reminderOf(dayOnly("2026-12-10"), "daily", { until: "2026-12-10" }), today, utc, "monday").values;
   expect(noteType.editLabel?.(ended, "Water", {})).toBe(noteType.editLabel?.({ state: "done" }, "Water", {}));
 });

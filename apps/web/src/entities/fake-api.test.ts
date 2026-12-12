@@ -211,7 +211,7 @@ test("Quiet in the fake reads its Quiet After setting, a planned Interaction hol
   expect((await read("contacts", lena.id)).updatedAt > lena.updatedAt).toBe(true);
 });
 
-test("the fake's Note Reminders follow the shared rules: a stored Done on a repeating one still notifies, and a written Reminder writes State Open", async () => {
+test("the fake's Note Reminders follow the shared rules: a stored Done on a repeating one is done, and a written Reminder writes State Open", async () => {
   const on = (repeat: string) => ({ at: "2026-11-01T00:00:00.000Z", timed: false, repeat, days: [], anchor: null });
   const api = fakeEntitiesApi({
     records: structuredClone({
@@ -226,11 +226,11 @@ test("the fake's Note Reminders follow the shared rules: a stored Done on a repe
     ((await send(api, "GET", "/api/notifications?timeZone=UTC")).body.notifications as { kind: string; facts: { title: string } }[]).flatMap((found) =>
       found.kind === "reminderDue" ? [found.facts.title] : [],
     );
-  expect(await titles()).toEqual(["Weekly review"]);
+  expect(await titles()).toEqual([]);
 
   const repeated = await send(api, "PATCH", `/api/entities/notes/${testId(21)}`, { reminder: on("daily") });
   expect(repeated.body.data.values).toMatchObject({ reminder: on("daily"), state: "open" });
-  expect((await titles()).toSorted()).toEqual(["Booked", "Weekly review"]);
+  expect(await titles()).toEqual(["Booked"]);
 });
 
 test("one day of a series changes and the days after it go as the api does it, and the dated read shows both", async () => {

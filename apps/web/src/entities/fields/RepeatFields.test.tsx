@@ -99,7 +99,22 @@ test("each change shows at once in the row's words, and nothing is written until
 
   fold();
   await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-  expect(onSave).toHaveBeenCalledWith({ ...once, repeat: "weekly", days: [1], every: 2 });
+  expect(onSave).toHaveBeenCalledWith({ ...once, at: "2026-12-07T00:00:00.000Z", repeat: "weekly", days: [1], every: 2 });
+});
+
+test("weekdays that leave out the start day move it to the first chosen one on or after it, and After counts from there", async () => {
+  const { onSave } = renderRepeat(once);
+  fold();
+  fireEvent.click(unit(repeats.weekly));
+  fireEvent.click(more("Weeks"));
+  fireEvent.click(day(1));
+  fireEvent.click(day(3));
+  fireEvent.click(day(thursday));
+  await endWith(words.endings.after);
+  for (let n = 0; n < 6; n++) fireEvent.click(fewer("Times"));
+
+  fold();
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith({ ...once, at: "2026-12-07T00:00:00.000Z", repeat: "weekly", days: [1, 3], every: 2, until: "2026-12-23" }));
 });
 
 test("arrow keys through the units and stepper presses write nothing until the well folds", async () => {

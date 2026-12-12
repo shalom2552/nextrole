@@ -371,6 +371,15 @@ describe("a series moved or changed from one of its days", () => {
     expect(onItsDays(kept, utc, "monday")).toBe(kept);
   });
 
+  test("every 2 weeks, it starts on the first chosen weekday on or after its day, and its weeks count from there", () => {
+    const saturday = reminderOf(timed("2026-12-12T09:00:00.000Z"), "weekly", { days: [1, 3], every: 2 });
+    const started = onItsDays(saturday, utc, "monday");
+    expect(started.at).toBe("2026-12-14T09:00:00.000Z");
+    expect(datesBetween(started, "2026-12-12", "2027-01-03", utc, "monday").map((at) => at.slice(0, 10))).toEqual(["2026-12-14", "2026-12-16", "2026-12-28", "2026-12-30"]);
+    const thursday = reminderOf(dayOnly("2026-12-03T00:00:00.000Z"), "weekly", { days: [1], every: 2 });
+    expect(onItsDays(thursday, utc, "monday").at).toBe("2026-12-07T00:00:00.000Z");
+  });
+
   test("a series opens on its next day from today, or its first day once it has ended", () => {
     const daily = reminderOf(timed("2026-11-02T09:00:00.000Z"), "daily");
     expect(opensOn(daily, "2026-11-23", utc, "monday")).toBe("2026-11-23");

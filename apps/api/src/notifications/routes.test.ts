@@ -320,7 +320,7 @@ test("a repeating Reminder rings on its date until the end day of its repeat, an
   expect(await list()).toMatchObject({ notifications: [], total: 0 });
 });
 
-test("the loader's open Reminders are exactly the dated ones isDoneReminder calls not done, a stored Done on a repeating one included", async () => {
+test("the loader's open Reminders are exactly the dated ones isDoneReminder calls not done, a stored Done on a repeating one left out", async () => {
   const rows = ["never", "daily", "weekly", "monthly"].flatMap((repeat) =>
     ["open", "done"].flatMap((state) => [true, false].map((dated) => ({ title: `${repeat} ${state} ${dated}`, repeat, state, dated }))),
   );
@@ -334,8 +334,8 @@ test("the loader's open Reminders are exactly the dated ones isDoneReminder call
   const shown = (await listed()).map((found) => (found.facts as { title: string }).title).toSorted();
   const expected = rows.filter(({ dated, repeat, state }) => dated && !isDoneReminder({ reminder: { at: iso(22), timed: false, repeat }, state })).map(({ title }) => title);
   expect(shown).toEqual(expected.toSorted());
-  expect(shown).toContain("weekly done true");
-  expect(shown).not.toContain("never done true");
+  expect(shown).toContain("weekly open true");
+  expect(shown).not.toContain("weekly done true");
 });
 
 const task = (title: string, day: { at: string; timed: boolean } | null = null) => create("tasks", { title, day });

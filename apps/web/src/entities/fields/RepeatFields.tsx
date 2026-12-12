@@ -6,6 +6,7 @@ import {
   formatDay,
   formatWeekdayOf,
   monthAfter,
+  onItsDays,
   ordinal,
   plural,
   type Reminder,
@@ -14,6 +15,7 @@ import {
   repeatLines,
   repeats,
   sameRule,
+  type WeekStart,
   weekDays,
   weekdayOf,
   whenDay,
@@ -66,13 +68,14 @@ const draftOf = (reminder: Reminder): Draft => ({
   times: firstTimes,
 });
 
-function ruleOf(reminder: Reminder, draft: Draft, weekStart: Parameters<typeof dayOfTimes>[3]): Reminder {
+function ruleOf(reminder: Reminder, draft: Draft, weekStart: WeekStart): Reminder {
   const anchor = draft.repeat === reminder.repeat ? draft.anchor : null;
-  const open = reminderOf(reminder, draft.repeat, { days: draft.days, anchor, every: draft.every });
+  const timeZone = browserTimeZone();
+  const open = onItsDays(reminderOf(reminder, draft.repeat, { days: draft.days, anchor, every: draft.every }), timeZone, weekStart);
   if (draft.repeat === "never" || draft.ending === "never") return open;
-  const day = whenDay(reminder);
-  const until = draft.ending === "on" ? [draft.until, day].sort()[1] : dayOfTimes(open, draft.times, browserTimeZone(), weekStart);
-  return reminderOf(reminder, draft.repeat, { ...open, until });
+  const day = whenDay(open);
+  const until = draft.ending === "on" ? [draft.until, day].sort()[1] : dayOfTimes(open, draft.times, timeZone, weekStart);
+  return reminderOf(open, draft.repeat, { ...open, until });
 }
 
 const plainDays = (rule: Reminder) => (rule.repeat === "weekly" && rule.days.length === 1 && rule.days[0] === weekdayOf(whenDay(rule)) ? { ...rule, days: [] } : rule);

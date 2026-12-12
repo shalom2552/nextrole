@@ -368,13 +368,22 @@ describe("a Task's day and the done mark", () => {
     ]);
   });
 
-  test("a ticked Task and a done one-time Reminder carry the done mark; open and repeating ones do not", () => {
+  test("a ticked Task and a done Reminder carry the done mark; open ones do not", () => {
     expect(datedItemsOf(tasks, task("t", dayOnly("2026-12-08T00:00:00.000Z"), "done"), week, today)[0]).toMatchObject({ day: "2026-12-08", done: true });
     expect(datedItemsOf(tasks, task("t", dayOnly("2026-12-10T00:00:00.000Z")), week, today)[0]?.done).toBeUndefined();
     expect(datedItemsOf(notes, { id: "n", values: { reminder: timed("2026-12-08T09:00:00.000Z", { repeat: "never" }), state: "done" } }, week, today)[0]?.done).toBe(true);
     expect(datedItemsOf(notes, { id: "n", values: { reminder: timed("2026-12-08T09:00:00.000Z", { repeat: "never" }), state: "open" } }, week, today)[0]?.done).toBeUndefined();
-    const daily = datedItemsOf(notes, { id: "r", values: { reminder: timed("2026-12-01T09:00:00.000Z", { repeat: "daily", days: [], anchor: null }), state: "done" } }, week, today);
-    expect(daily.some((item) => item.done)).toBe(false);
+  });
+
+  test("a done repeating Task or Reminder draws its one day, done, and no later dates", () => {
+    const finished = { repeat: "daily", days: [], anchor: null, until: "2026-12-10" };
+    const lastDay = datedItemsOf(tasks, task("t", { ...dayOnly("2026-12-10T00:00:00.000Z"), ...finished }, "done"), week, today);
+    expect(lastDay.map((item) => [item.day, item.done, item.ahead])).toEqual([["2026-12-10", true, undefined]]);
+    const early = datedItemsOf(tasks, task("t", { ...dayOnly("2026-12-11T00:00:00.000Z"), ...finished, until: "2026-12-13" }, "done"), week, today);
+    expect(early.map((item) => [item.day, item.done, item.ahead])).toEqual([["2026-12-11", true, undefined]]);
+    expect(overdueItemsOf(tasks, task("t", { ...dayOnly("2026-12-01T00:00:00.000Z"), ...finished }, "done"), week, today)).toEqual([]);
+    const reminder = datedItemsOf(notes, { id: "r", values: { reminder: timed("2026-12-10T09:00:00.000Z", finished), state: "done" } }, week, today);
+    expect(reminder.map((item) => [item.day, item.done, item.ahead])).toEqual([["2026-12-10", true, undefined]]);
   });
 
   test("an open Task before today is drawn on its own day, red, only when the range does not hold today", () => {

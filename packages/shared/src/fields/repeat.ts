@@ -111,7 +111,7 @@ export function movedRule(rule: Reminder, from: string, to: DayTime, timeZone: s
 export function onItsDays(rule: Reminder, timeZone: string, weekStart: WeekStart): Reminder {
   const [day] = storedDay(rule, timeZone);
   if (rule.repeat !== "weekly" || rule.days.length === 0 || rule.days.includes(weekdayOf(day))) return rule;
-  const found = laterDays(rule, day, day, weekStart).next();
+  const found = laterDays({ ...rule, every: 1 }, day, day, weekStart).next();
   return found.done ? rule : reminderOn(rule, found.value, timeZone);
 }
 

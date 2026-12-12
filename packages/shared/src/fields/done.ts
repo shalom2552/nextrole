@@ -2,7 +2,7 @@ import type { Noun } from "../copy/terms.js";
 import type { WeekStart } from "../days.js";
 import type { EntityType } from "../entity-types.js";
 import type { ReminderState } from "../fixed-lists.js";
-import { isRepeatingReminder, type Reminder, reminderOf } from "./reminder.js";
+import { isRepeatingReminder, type Reminder } from "./reminder.js";
 import { nextReminder } from "./repeat.js";
 
 export interface DoneFields {
@@ -41,7 +41,7 @@ export function doneValues(type: Pick<EntityType, "slug" | "fields">, rule: Remi
   const { due, state } = fieldsOf(type);
   if (rule === null || rule.repeat === "never") return { values: { [state]: done }, next: null };
   const next = nextReminder(rule, today, timeZone, weekStart);
-  if (next === null) return { values: { [due]: reminderOf(rule, "never"), [state]: done }, next: null };
+  if (next === null) return { values: { [state]: done }, next: null };
   return { values: { [due]: next, [state]: open }, next };
 }
 

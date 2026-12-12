@@ -49,7 +49,7 @@ const insert = (rows: { title: string; at: Date }[]) =>
 test("the answer is every open Reminder, the due ones oldest first, then the ones ahead soonest first, with a weekly one's chosen days, and counts them all", async () => {
   const cv = await note("Update CV", { at: iso(23, 9), timed: true });
   const rent = await note("Pay rent", { at: iso(20, 0), timed: false });
-  const weekly = await note("Weekly review", { at: iso(22, 0), timed: false, repeat: "weekly", days: [1, 3] }, { state: "done" });
+  const weekly = await note("Weekly review", { at: iso(22, 0), timed: false, repeat: "weekly", days: [1, 3] });
   const domain = await note("Domain", { at: iso(24, 0), timed: false });
   const mock = await note("Mock interview", { at: iso(25, 15), timed: true });
   await note("Ideas");
