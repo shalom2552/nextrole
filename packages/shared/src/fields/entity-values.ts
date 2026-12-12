@@ -79,7 +79,8 @@ export function recordIdentity(type: EntityType, record: Pick<EntityRecord, "val
   const value = field && record.values[field.key];
   const subtitle = field && !isEmptyValue(value) ? { field, value } : null;
   const ownText = subtitle && subtitle.field.kind !== "singleOption" && subtitle.field.kind !== "multiOption" && typeof subtitle.value === "string" ? subtitle.value : "";
-  const tail = type.subtitleField === undefined ? "" : record.subtitleText !== undefined ? (record.subtitleText ?? "") : ownText;
+  const dated = field?.kind === "date" || field?.kind === "reminder";
+  const tail = type.subtitleField === undefined || dated ? "" : record.subtitleText !== undefined ? (record.subtitleText ?? "") : ownText;
   return { title, subtitle, oneLine: tail ? `${title}${copy.common.separator}${tail}` : title };
 }
 
