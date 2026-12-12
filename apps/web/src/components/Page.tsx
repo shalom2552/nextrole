@@ -33,7 +33,6 @@ type PageProps = PageLayout & {
   title: string;
   documentTitle?: readonly string[];
   parent?: PageParent;
-  beside?: ReactNode;
   actions?: readonly BarAction[];
   children: ReactNode;
 };
@@ -52,7 +51,7 @@ const pageTitle = "min-w-0 truncate text-page-title";
 
 const home: PageParent = { to: "/", label: "" };
 
-export function Page({ title, documentTitle, parent, beside, actions = [], children, ...layout }: PageProps) {
+export function Page({ title, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
   const parentLabel = parent?.label;
   const back = parent ?? (layout.layout === "config" ? home : undefined);
   const tab = copy.app.tabTitle(documentTitle ?? [title, parentLabel ?? ""].filter(Boolean));
@@ -75,11 +74,6 @@ export function Page({ title, documentTitle, parent, beside, actions = [], child
             {back && <BackButton parent={back} />}
             {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
           </div>
-          {beside && (
-            <div data-slot="bar-beside" className="flex shrink-0 items-center">
-              {beside}
-            </div>
-          )}
           {middle && (
             <div data-slot="bar-middle" className="ms-auto hidden min-w-bar-search-min max-w-bar-search flex-1 @bar-search/main:flex @bar-search/main:group-data-[crowded]/bar:hidden">
               {middle}

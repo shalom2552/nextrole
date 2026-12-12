@@ -39,7 +39,7 @@ import {
 } from "@nextrole/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
@@ -49,10 +49,7 @@ import { useFitHeight } from "../components/fit-height";
 import { useReturnedFrom } from "../components/history-trail";
 import { IconButton } from "../components/IconButton";
 import { Loaded, LoadError, LoadingBlock } from "../components/LoadError";
-import { NewButton } from "../components/NewButton";
 import { Page } from "../components/Page";
-import type { BarAction } from "../components/Actions";
-import { ActionRow } from "../components/page-parts";
 import { useAllCustomFields } from "../custom-fields/api";
 import { recordQuery } from "../entities/api";
 import { recordPath } from "../entities/paths";
@@ -75,6 +72,7 @@ import { useRepeatScope } from "./RepeatScopeDialog";
 import { ShowMenu } from "./ShowMenu";
 import { useHiddenGroups } from "./shown-groups";
 import { type CalendarView, isCalendarView, ViewSwitch } from "./ViewSwitch";
+import { ToolbarShell } from "../lists/ToolbarShell";
 import type { Step } from "../components/swipe";
 import { usePager } from "../components/pager";
 
@@ -643,7 +641,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
   const thisYear = today.slice(0, 4);
   const last = days.at(-1) ?? start;
-  const year = start.slice(0, 4) !== thisYear || last.slice(0, 4) !== thisYear;
+  const year = !phone || start.slice(0, 4) !== thisYear || last.slice(0, 4) !== thisYear;
   const range = length === 1 ? formatDay(start, { weekday: "short", month: "short", day: "numeric", ...(year && { year: "numeric" }) }) : formatDayRange(start, last, year);
   const draftTimes = useMemo(() => draft && { start: draft.start, end: draft.end }, [draft]);
   const todayButton = (
@@ -662,47 +660,32 @@ function CalendarDays({ settings }: { settings: Settings }) {
   );
   const showProps = { groups: kinds.groups, hidden, onToggle: toggle, onShowAll: showAll };
   const create = { label: copy.records.page.new(copy.terms.block), onClick: newBlock };
-  const bar: BarAction[] = phone
-    ? []
-    : [
-        {
-          key: "range",
-          control: (
-            <h2 aria-live="polite" className="whitespace-nowrap text-calendar-range">
-              {range}
-            </h2>
-          ),
-        },
-        {
-          key: "step",
-          control: (
-            <div data-joined="" className="flex">
-              {stepButton(-1)}
-              {todayButton}
-              {stepButton(1)}
-            </div>
-          ),
-        },
-        { key: "show", control: <ShowMenu {...showProps} /> },
-        { ...create, icon: PlusIcon, primary: true },
-      ];
+  const tools = (
+    <>
+      {todayButton}
+      <div data-joined="" className="flex max-md:me-auto">
+        {stepButton(-1)}
+        {stepButton(1)}
+      </div>
+      {phone ? (
+        <p aria-live="polite" className="sr-only">
+          {range}
+        </p>
+      ) : (
+        <h2 aria-live="polite" className="min-w-0 flex-1 truncate text-group-title">
+          {range}
+        </h2>
+      )}
+      {!phone && <ViewSwitch view={view} onChange={pickView} />}
+      <ShowMenu {...showProps} view={phone ? { view, onChange: pickView } : undefined} />
+    </>
+  );
 
   return (
-    <Page title={phone ? range : copy.app.nav.calendar} documentTitle={[copy.app.nav.calendar]} beside={!phone && <ViewSwitch view={view} onChange={pickView} />} actions={bar} layout="fill">
-      {phone && (
-        <ActionRow className="border-b px-edge py-list-toolbar-y">
-          {todayButton}
-          <div data-joined="" className="me-auto flex">
-            {stepButton(-1)}
-            {stepButton(1)}
-          </div>
-          <p aria-live="polite" className="sr-only">
-            {range}
-          </p>
-          <ShowMenu {...showProps} view={{ view, onChange: pickView }} />
-          <NewButton create={create} phone />
-        </ActionRow>
-      )}
+    <Page title={phone ? range : copy.app.nav.calendar} documentTitle={[copy.app.nav.calendar]} layout="fill">
+      <div className="border-b px-edge">
+        <ToolbarShell phone={phone} create={create} tools={tools} />
+      </div>
       {failure && (
         <div className="border-b px-edge py-list-toolbar-y">
           <LoadError inline title={copy.calendar.loadError} error={failure} onRetry={() => void dated.refetch()} />

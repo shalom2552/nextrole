@@ -355,9 +355,6 @@
   --text-calendar-date: var(--text-step-3);
   --text-calendar-date--line-height: 1.25rem;
   --text-calendar-date--font-weight: 600;
-  --text-calendar-range: var(--text-step-3);
-  --text-calendar-range--line-height: 1.25rem;
-  --text-calendar-range--font-weight: 600;
   --shadow-kanban-card: var(--kanban-card-shadow);
   --spacing-list-toolbar-y: 0.75rem;
   --spacing-list-toolbar-rows: 0.625rem;

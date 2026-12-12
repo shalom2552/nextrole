@@ -210,29 +210,26 @@ test("a day in the address opens its week", async () => {
   expect(screen.getByRole("region", { name: copy.calendar.weekOf("Dec 14") })).toBeDefined();
 });
 
-const dayTitle = (day: string) => formatDay(day, { weekday: "short", month: "short", day: "numeric" });
-const pageBar = () => document.querySelector("header") as HTMLElement;
+const dayTitle = (day: string) => formatDay(day, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
-test("from a tablet up one page bar holds the view switch beside the title, then the dates, Previous, Today, Next, Show and New Block; the year shows only when not this year", async () => {
+test("from a tablet up the page header holds only what every page's does, and the Calendar's controls sit in the toolbar row under it: Today, Previous, Next, the dates, Day | Week, Show and New Block", async () => {
   await openCalendar("/calendar?day=2026-12-10");
   await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
-  const bar = within(pageBar());
-  const title = bar.getByRole("heading", { level: 1, name: copy.app.nav.calendar });
+  const header = document.querySelector("header") as HTMLElement;
+  const toolbar = document.querySelector("[data-slot=list-toolbar]") as HTMLElement;
+  expect(within(header).getByRole("heading", { level: 1, name: copy.app.nav.calendar })).toBeDefined();
+  const row = within(toolbar);
   const shown = [
-    bar.getByRole("radiogroup", { name: copy.calendar.view }),
-    bar.getByRole("heading", { level: 2, name: formatDayRange("2026-12-07", "2026-12-13", false) }),
-    bar.getByRole("button", { name: copy.calendar.previousWeek }),
-    bar.getByRole("button", { name: copy.common.when.today }),
-    bar.getByRole("button", { name: copy.calendar.nextWeek }),
-    bar.getByRole("button", { name: copy.calendar.show }),
-    bar.getByRole("button", { name: copy.records.page.new(copy.terms.block) }),
+    row.getByRole("button", { name: copy.common.when.today }),
+    row.getByRole("button", { name: copy.calendar.previousWeek }),
+    row.getByRole("button", { name: copy.calendar.nextWeek }),
+    row.getByRole("heading", { level: 2, name: formatDayRange("2026-12-07", "2026-12-13", true) }),
+    row.getByRole("radiogroup", { name: copy.calendar.view }),
+    row.getByRole("button", { name: copy.calendar.show }),
+    row.getByRole("button", { name: copy.records.page.new(copy.terms.block) }),
   ];
-  for (const [index, each] of shown.entries()) expect((shown[index - 1] ?? title).compareDocumentPosition(each) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(document.querySelectorAll("[data-action-row]").length).toBe(document.querySelectorAll("header [data-action-row], header[data-action-row]").length);
-  cleanup();
-
-  await openCalendar("/calendar?view=day&day=2027-01-02");
-  expect(within(pageBar()).getByRole("heading", { level: 2, name: formatDay("2027-01-02", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) })).toBeDefined();
+  for (const [index, each] of shown.entries()) if (index > 0) expect((shown[index - 1] as HTMLElement).compareDocumentPosition(each) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  for (const each of shown) expect(header.contains(each)).toBe(false);
 });
 const viewSwitch = () => screen.getByRole("radiogroup", { name: copy.calendar.view });
 
