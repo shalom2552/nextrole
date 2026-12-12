@@ -17,6 +17,8 @@ import {
   isBlockItem,
   occurrenceDeletePath,
   occurrencePath,
+  type OpenTask,
+  openTasksQuery,
   type OccurrenceScope,
   resolveEntityType,
   seriesShapeOf,
@@ -29,7 +31,7 @@ import {
 import { type QueryClient, type QueryKey, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { apiRequest, browserTimeZone } from "../api/client";
-import { datedRoot, entitiesKey, searchKey, todayRoot, undatedRoot } from "../api/keys";
+import { datedRoot, entitiesKey, openTasksRoot, searchKey, todayRoot, undatedRoot } from "../api/keys";
 import { keptTicks, type Ticked } from "../api/record-copies";
 import { focusMainColumnIfLost } from "../components/page-scroller";
 import { cacheRecord, recordKey } from "../entities/api";
@@ -116,6 +118,7 @@ interface Cut<Item extends Ticked> {
 
 export const todayRowKey = (item: DatedItem) => `${item.type}:${item.id}:${item.at ?? ""}`;
 const undatedKey = (item: UndatedTask) => `${item.type}:${item.id}`;
+export const openTaskKey = (item: OpenTask) => `${item.type}:${item.id}`;
 
 function useKeptCut<Item extends Ticked>(queryKey: QueryKey, path: string, keyOf: (item: Item) => string, enabled = true) {
   const queryClient = useQueryClient();
@@ -134,6 +137,11 @@ export const useTodayCut = (asked: TodayAsked) => useKeptCut<DatedItem>([...toda
 
 export const useUndated = (enabled: boolean) => useKeptCut<UndatedTask>(undatedRoot, undatedPath, undatedKey, enabled);
 
+export function useOpenTasks() {
+  const timeZone = browserTimeZone();
+  return useKeptCut<OpenTask>([...openTasksRoot, timeZone], openTasksQuery(timeZone), openTaskKey);
+}
+
 function useTicksForgotten(root: QueryKey) {
   const queryClient = useQueryClient();
   useEffect(
@@ -147,6 +155,8 @@ function useTicksForgotten(root: QueryKey) {
 export const useTodayTicksForgotten = () => useTicksForgotten(todayRoot);
 
 export const useUndatedTicksForgotten = () => useTicksForgotten(undatedRoot);
+
+export const useOpenTasksTicksForgotten = () => useTicksForgotten(openTasksRoot);
 
 export function useDatedTicksForgotten() {
   const queryClient = useQueryClient();

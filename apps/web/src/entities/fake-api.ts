@@ -125,6 +125,8 @@ import {
   type UndatedCut,
   undatedMax,
   undatedPath,
+  openTasksCut,
+  openTasksPath,
   endBeforeStartErrors,
   searchTypes,
   withParts,
@@ -368,6 +370,7 @@ export function fakeEntitiesApi({
     if (url.startsWith(`${todayPath}?`)) return todayRoute(api, new URLSearchParams(url.slice(todayPath.length + 1)));
     if (url.startsWith(`${noteChoicesPath}?`)) return noteChoicesRoute(api, new URLSearchParams(url.slice(noteChoicesPath.length + 1)));
     if (url === undatedPath) return undatedRoute(api);
+    if (url.startsWith(`${openTasksPath}?`)) return openTasksRoute(api, new URLSearchParams(url.slice(openTasksPath.length + 1)));
     if (url === stageCountsPath) return stageCountsRoute(api);
     if (url === archiveCountsPath) return archiveCountsRoute(api);
     const archivedList = (init?.method ?? "GET") === "GET" && url.match(/^\/api\/entities\/([^/?]+)\?archived=(true|false)$/);
@@ -691,6 +694,12 @@ function undatedRoute(world: RecordsAndLists): Response {
     .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
   const items = open.slice(-undatedMax).map((record) => ({ type: taskType.slug, id: record.id, title: String(record.values.title ?? "") }));
   return Response.json({ items, total: open.length } satisfies UndatedCut);
+}
+
+function openTasksRoute(world: RecordsAndLists, params: URLSearchParams): Response {
+  const open = (world.records[taskType.slug] ?? []).filter((record) => !isArchived(record) && record.values.state === "open");
+  const tasks = open.map((record) => ({ id: record.id, title: String(record.values.title ?? ""), due: readReminder(record.values.day), made: record.createdAt }));
+  return Response.json(openTasksCut(tasks, params.get("timeZone") ?? "UTC"));
 }
 
 function stageCountsRoute(world: RecordsAndLists): Response {

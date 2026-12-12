@@ -138,7 +138,7 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
 
   const dashboard = (await testApp.app.inject({ url: "/api/dashboard" })).json<Dashboard>();
   expect(dashboard.sides).toBe("both");
-  for (const { kind } of defaultDashboard.widgets)
+  for (const kind of [...defaultDashboard.widgets.map((widget) => widget.kind), "tasks"])
     expect(
       dashboard.widgets.some((widget) => widget.kind === kind),
       kind,

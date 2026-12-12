@@ -747,7 +747,8 @@ async function main() {
   const pinned = { id: crypto.randomUUID(), kind: "stickyNote", options: { note: ownNoteIds[0] }, width: 1, home: "left", stack: 0 };
   const viewWidget = (name: string, show: number, width: number) => ({ id: crypto.randomUUID(), kind: "savedView", options: { view: viewIds.get(name), show }, width, home: "main", stack: 0 });
   const viewWidgets = [viewWidget("Deadline in 2 Weeks", 5, 1), viewWidget("Open Pipeline", 10, 2)];
-  await call("PUT", "/api/dashboard", { ...defaultDashboard, sides: "both", widgets: [pinned, ...defaultDashboard.widgets, ...viewWidgets] });
+  const placed = (kind: string, home: string) => ({ id: crypto.randomUUID(), kind, options: {}, width: 1, home, stack: 0 });
+  await call("PUT", "/api/dashboard", { ...defaultDashboard, sides: "both", widgets: [pinned, placed("tasks", "main"), ...defaultDashboard.widgets, ...viewWidgets] });
 
   const { notifications } = await call<{ notifications: { key: string; cause: string; kind: string }[] }>("GET", "/api/notifications?timeZone=UTC");
   const marks: [kind: string, change: Json][] = [

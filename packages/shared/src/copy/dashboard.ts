@@ -121,6 +121,14 @@ export const dashboard = {
       loadError: common.loadError(`${block.title.many} and ${task.title.many}`),
       ...opens,
     },
+    tasks: {
+      title: task.title.many,
+      description: `Open ${task.sentence.many}, overdue first, then by date, those with no date last.`,
+      shown: (n: number) => count(n, task.title),
+      empty: { title: `No Open ${task.title.many}`, description: `${capitalized(task.sentence.many)} you add show here until they’re done.` },
+      loadError: common.loadError(task.title.many),
+      ...opens,
+    },
     stickyNote: {
       title: stickyNote,
       description: `One of your ${note.sentence.many}, to read and edit here.`,

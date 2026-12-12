@@ -1,4 +1,4 @@
-import { applicationType, contactType, taskDayField, taskLinkField, taskType, type UndatedCut, undatedMax, undatedPath } from "@nextrole/shared";
+import { applicationType, contactType, type OpenTasksCut, openTasksCut, openTasksPath, taskDayField, taskLinkField, taskType, type UndatedCut, undatedMax, undatedPath } from "@nextrole/shared";
 import { and, desc, eq, isNull, type SQL, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
@@ -8,6 +8,7 @@ import { type EntityRegistration, registrationOf } from "../entities/registratio
 import type { EntityStore } from "../entities/store.js";
 import { live } from "../entities/table.js";
 import { reminderColumns } from "../notes/reminders.js";
+import { queryOf, timeZoneOf } from "../query.js";
 
 export function linkedTaskRoutes(db: Db, registrations: readonly EntityRegistration[], stores: readonly EntityStore[]) {
   return async (app: FastifyInstance) => {
@@ -34,6 +35,23 @@ export function undatedTaskRoutes(db: Db, registrations: readonly EntityRegistra
         .orderBy(desc(table.createdAt), desc(table.id))
         .limit(undatedMax);
       return { items: rows.toReversed().map((row) => ({ type: taskType.slug, id: row.id as string, title: row.title })), total: Number(rows[0]?.total ?? 0) };
+    });
+  };
+}
+
+export function openTaskRoutes(db: Db, registrations: readonly EntityRegistration[]) {
+  return async (app: FastifyInstance) => {
+    const { table, title } = registrationOf(registrations, taskType.slug);
+    const { openState, columns, read } = reminderColumns(table, taskType, taskDayField);
+    app.get<{ Querystring: { timeZone?: string } }>(openTasksPath, { schema: queryOf("timeZone") }, async (request): Promise<OpenTasksCut> => {
+      const rows = await db
+        .select({ id: table.id, title: sql<string>`${title()}`, made: table.createdAt, ...columns })
+        .from(table)
+        .where(and(live(table), openState));
+      return openTasksCut(
+        rows.map((row) => ({ id: row.id as string, title: row.title, due: read(row), made: (row.made as Date).toISOString() })),
+        timeZoneOf(request.query.timeZone),
+      );
     });
   };
 }
