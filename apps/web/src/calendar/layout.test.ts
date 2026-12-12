@@ -1,6 +1,6 @@
 import { type DatedItem, daysAfter } from "@nextrole/shared";
 import { expect, test } from "vitest";
-import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, nextHourSpan, packAllDay, type Placed, placeTimed, rangeSpan, resizeTimes, snapTo, spanOf, spanTimes } from "./layout";
+import { clickSpan, dayAt, grabOf, minutesAt, moveTimes, headDays, nextHourSpan, type Placed, placeTimed, rangeSpan, resizeTimes, snapTo, spanOf, spanTimes } from "./layout";
 
 const shortest = 30;
 
@@ -256,36 +256,6 @@ test("an Asia/Jerusalem week places items by Jerusalem's wall clock, over midnig
   expect(shape(autumn.get("2026-10-25"))).toEqual([["Repeat", 90, 150, 0, 1, false]]);
 });
 
-test("the all-day row shows the first rows items A to Z per day and counts the rest as folded", () => {
-  const days = daysFrom("2026-12-07");
-  const { shown, folded } = packAllDay(
-    [
-      allDay("Echo", "2026-12-07"),
-      allDay("delta", "2026-12-07"),
-      allDay("Charlie", "2026-12-07"),
-      allDay("bravo", "2026-12-07"),
-      allDay("Alpha", "2026-12-07"),
-      allDay("Solo", "2026-12-08"),
-      allDay("One", "2026-12-09"),
-      allDay("Two", "2026-12-09"),
-      allDay("Three", "2026-12-09"),
-      allDay("Outside", "2026-12-14"),
-      chip("Timed", "2026-12-08T10:00:00.000Z"),
-    ],
-    days,
-    3,
-    "UTC",
-  );
-  expect([...shown.keys()]).toEqual(days);
-  expect([...folded.keys()]).toEqual(days);
-  expect(shown.get("2026-12-07")?.map((item) => item.title)).toEqual(["Alpha", "bravo", "Charlie"]);
-  expect(folded.get("2026-12-07")).toBe(2);
-  expect(shown.get("2026-12-08")?.map((item) => item.title)).toEqual(["Solo"]);
-  expect(shown.get("2026-12-09")?.map((item) => item.title)).toEqual(["One", "Three", "Two"]);
-  expect(days.slice(1).map((day) => folded.get(day))).toEqual(days.slice(1).map(() => 0));
-  expect(shown.get("2026-12-13")).toEqual([]);
-});
-
 const task = (title: string, day: string, at: string | null, more: Partial<DatedItem> = {}): DatedItem => ({
   type: "tasks",
   id: `t-${title}`,
@@ -299,22 +269,44 @@ const task = (title: string, day: string, at: string | null, more: Partial<Dated
   ...more,
 });
 
-test("a Task sits in the all-day row with or without a time, never in the hour grid; today shows overdue ones first, then the To Do order, done ones last", () => {
+test("the head lists each shown day's all-day items A to Z, Tasks apart from the rest, and leaves out timed items and days not shown", () => {
+  const days = daysFrom("2026-12-07");
+  const head = headDays(
+    [
+      allDay("Echo", "2026-12-07"),
+      allDay("delta", "2026-12-07"),
+      allDay("Charlie", "2026-12-07"),
+      allDay("bravo", "2026-12-07"),
+      allDay("Alpha", "2026-12-07"),
+      allDay("Solo", "2026-12-08"),
+      task("Pack", "2026-12-08", null),
+      allDay("Outside", "2026-12-14"),
+      chip("Timed", "2026-12-08T10:00:00.000Z"),
+    ],
+    days,
+    "UTC",
+  );
+  expect([...head.keys()]).toEqual(days);
+  expect(head.get("2026-12-07")?.chips.map((item) => item.title)).toEqual(["Alpha", "bravo", "Charlie", "delta", "Echo"]);
+  expect(head.get("2026-12-08")?.chips.map((item) => item.title)).toEqual(["Solo"]);
+  expect(head.get("2026-12-08")?.tasks.map((item) => item.title)).toEqual(["Pack"]);
+  expect(head.get("2026-12-13")).toEqual({ chips: [], tasks: [] });
+});
+
+test("a Task sits in the head with or without a time, never in the hour grid, in the To Do order with done ones last", () => {
   const days = daysFrom("2026-12-07");
   const items = [
     task("Done", "2026-12-09", null, { done: true }),
     task("Evening", "2026-12-09", "2026-12-09T18:00:00.000Z"),
     allDay("Deadline", "2026-12-09"),
     task("Untimed", "2026-12-09", null),
-    task("Old timed", "2026-12-09", "2026-12-08T09:00:00.000Z", { overdue: "2026-12-08" }),
     task("Morning", "2026-12-09", "2026-12-09T08:00:00.000Z"),
-    task("Oldest", "2026-12-09", null, { overdue: "2026-12-01" }),
     chip("Call", "2026-12-09T10:00:00.000Z"),
   ];
-  const { shown, folded } = packAllDay(items, days, Number.POSITIVE_INFINITY, "UTC");
+  const head = headDays(items, days, "UTC").get("2026-12-09");
 
-  expect(shown.get("2026-12-09")?.map((item) => item.title)).toEqual(["Oldest", "Old timed", "Deadline", "Untimed", "Morning", "Evening", "Done"]);
-  expect(folded.get("2026-12-09")).toBe(0);
+  expect(head?.tasks.map((item) => item.title)).toEqual(["Untimed", "Morning", "Evening", "Done"]);
+  expect(head?.chips.map((item) => item.title)).toEqual(["Deadline"]);
   expect(shape(placeTimed(items, days, "UTC", shortest).get("2026-12-09"))).toEqual([["Call", 600, 630, 0, 1, false]]);
 });
 

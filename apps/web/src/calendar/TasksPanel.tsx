@@ -1,4 +1,4 @@
-import { carriedOver, copy, type DatedAnswer, type DatedItem, formatDay, taskType } from "@nextrole/shared";
+import { copy, type DatedAnswer, type DatedItem, formatDay, taskType } from "@nextrole/shared";
 import { useMemo } from "react";
 import type { Exit } from "../hooks/use-exit";
 import { cn } from "@/lib/utils";
@@ -8,7 +8,8 @@ import { pickerNote } from "../components/picker/PickerMenu";
 import { AddTaskRow } from "../tasks/AddTaskRow";
 import { useUndated, useUndatedTicksForgotten } from "./api";
 import { dayName } from "./Calendar";
-import { DayTaskRows, dayTasksOf, dayValues, RowsGroup, TaskRows } from "./DayTasks";
+import { DayTaskRows, dayValues, RowsGroup, TaskRows } from "./DayTasks";
+import { headDays } from "./layout";
 
 interface TasksPanelProps {
   exit: Exit<true>["props"];
@@ -19,7 +20,7 @@ interface TasksPanelProps {
   timeZone: string;
 }
 
-const noTasks: readonly DatedItem[] = [];
+const noItems: readonly DatedItem[] = [];
 
 const loading = <LoadingBlock size="row" className="mx-card my-option-row-y w-auto" />;
 
@@ -35,35 +36,25 @@ function DayLine({ day, today }: { day: string; today: string }) {
 }
 
 export function TasksPanel({ exit, days, past, answer, today, timeZone }: TasksPanelProps) {
-  const tasks = useMemo(() => dayTasksOf(answer, timeZone), [answer, timeZone]);
+  const head = useMemo(() => headDays(answer?.items ?? noItems, days, timeZone), [answer, days, timeZone]);
   const undated = useUndated(true);
   useUndatedTicksForgotten();
-  const late = days.includes(today) ? tasks.get(today) : undefined;
-  const overdue = late?.tasks.filter(carriedOver) ?? [];
-  const rest = late?.rest ?? 0;
   return (
     <aside {...exit} aria-label={copy.calendar.tasksPanel} data-slot="calendar-panel" className="flex w-calendar-panel shrink-0 flex-col border-l bg-background">
       <div {...calendarPanelScrollerProps} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {answer === undefined
           ? loading
-          : overdue.length + rest > 0 && (
-              <RowsGroup label={copy.calendar.overdue} tone="overdue" sticky>
-                <DayTaskRows tasks={overdue} today={today} timeZone={timeZone} />
-                <More more={rest} />
-              </RowsGroup>
-            )}
-        {answer !== undefined &&
-          days.map((day) => {
-            const listed = tasks.get(day)?.tasks.filter((task) => !carriedOver(task)) ?? noTasks;
-            const before = past(day);
-            if (before && listed.length === 0) return null;
-            return (
-              <RowsGroup key={day} label={<DayLine day={day} today={today} />} name={dayName(day, today)} sticky>
-                <DayTaskRows tasks={listed} today={today} timeZone={timeZone} />
-                {!before && <AddTaskRow values={dayValues(day)} inCard />}
-              </RowsGroup>
-            );
-          })}
+          : days.map((day) => {
+              const listed = head.get(day)?.tasks ?? noItems;
+              const before = past(day);
+              if (before && listed.length === 0) return null;
+              return (
+                <RowsGroup key={day} label={<DayLine day={day} today={today} />} name={dayName(day, today)} sticky>
+                  <DayTaskRows tasks={listed} today={today} timeZone={timeZone} />
+                  {!before && <AddTaskRow values={dayValues(day)} inCard />}
+                </RowsGroup>
+              );
+            })}
         <RowsGroup label={copy.calendar.noDate} sticky>
           <Loaded query={undated} title={copy.common.loadError(taskType.labels.title.many)} inline loading={loading}>
             {(cut) => (

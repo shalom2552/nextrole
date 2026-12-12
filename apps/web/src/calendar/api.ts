@@ -1,5 +1,4 @@
 import {
-  carriedOver,
   type BlockTimes,
   blockType,
   blockValues,
@@ -50,7 +49,7 @@ export interface DatedWeek extends DatedAnswer {
 
 const datedRowKey = (item: DatedItem) => `${item.type}:${item.id}:${item.field}:${item.day}`;
 
-const heldWhenTicked = (item: DatedItem) => carriedOver(item) || item.rule !== undefined;
+const heldWhenTicked = (item: DatedItem) => item.rule !== undefined;
 
 function datedOptions(queryClient: QueryClient, range: DatedRange) {
   const queryKey = datedKey(range);

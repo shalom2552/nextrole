@@ -36,7 +36,7 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Scope question**: the alert asking which Blocks of a Series a change reaches: This Block, This and Following Blocks, All Blocks; the code's scopes `day`, `after`, `all`. _Avoid_: Applies To.
 **Goal**: a weekly number for one activity the app counts itself ("10 Applications a week") (decisions-calendar D97). _Avoid_: Target, Quota.
 **Task**: a to-do the user ticks, with an optional day and time; with a time it rings as a Reminder does (decisions-calendar D96). _Avoid_: Todo.
-**To Do**: the Tasks page's starter saved view, Status is Open; on the Calendar a day's open Tasks read "N to do". _Avoid_: Todo, Inbox.
+**To Do**: the Tasks page's starter saved view, Status is Open. _Avoid_: Todo, Inbox.
 **To Do order**: the one order of Tasks and Reminders everywhere: by day, then time, then oldest made first (`toDoOrder`); in lists done ones last. _Avoid_: Due order.
 **Today Widget**: the Dashboard Widget titled Today: today's Blocks in time order (decisions-dashboard D110). The Top Band's landmark is Summary, so the two never share a name. _Avoid_: Today's Plan, Agenda.
 **Tasks Widget**: the Dashboard Widget titled Tasks: open Tasks in To Do order with ticks, tied to no saved view (decisions-dashboard D110).

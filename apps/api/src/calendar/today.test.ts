@@ -44,7 +44,7 @@ async function today(ask: Partial<TodayAsked> = {}): Promise<TodayCut> {
   return response.json();
 }
 
-const lines = async (ask?: Partial<TodayAsked>) => (await today(ask)).items.map((item) => [item.at?.slice(11, 16), item.title, item.end?.slice(11, 16), item.overdue].filter(Boolean).join(" "));
+const lines = async (ask?: Partial<TodayAsked>) => (await today(ask)).items.map((item) => [item.at?.slice(11, 16), item.title, item.end?.slice(11, 16)].filter(Boolean).join(" "));
 
 test("answers today's Blocks only, in time order, one from last night first; other days and archived ones left out, and no Task at all", async () => {
   await block("Deep work", at(11, "09:00"), at(11, "11:00"));

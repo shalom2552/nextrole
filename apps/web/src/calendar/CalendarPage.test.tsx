@@ -11,7 +11,6 @@ import {
   noteType,
   optionLists,
   organizationType,
-  overdueMax,
   settingDefaults,
   taskType,
   undatedPath,
@@ -62,6 +61,11 @@ const datedReads = () => api.fetch.mock.calls.filter(([url]) => url.startsWith("
 const dayGroup = (name: string) => screen.getByRole("group", { name });
 const allDayGroup = (name: string) => screen.getByRole("group", { name: copy.calendar.allDayOf(name) });
 const blockName = (title: string) => new RegExp(`^${title}, ${copy.terms.block.title.one}, `);
+const contactFollowUp = new RegExp(`, ${copy.terms.followUp.title.one}, `);
+const fiveFollowUps = () =>
+  ["Alpha", "Bravo", "Charlie", "Delta", "Echo"].map((name, index) =>
+    testRecord(300 + index, { ...emptyEntityValues(contactType), name, followUp: { at: at("2026-12-11", 0), timed: false, note: null } }),
+  );
 const followUpName = new RegExp(`Northpeak.*, ${copy.terms.followUp.title.one}, ${copy.calendar.allDay}$`);
 const address = () => `${window.location.pathname}${window.location.search}`;
 
@@ -355,69 +359,32 @@ test("a drag of a Block says it moved, with Undo, and Undo takes back that chang
   expect(watched.written).toHaveLength(1);
 });
 
-test("on a phone Day view shows one count button for all the day's all-day items, with no name chips, and it opens the day's sheet", async () => {
+test("on a phone Day view the head is the Week head: the date, then the day's all-day items and Tasks by name, three of each, then how many more, which opens the day's sheet", async () => {
   setup({ tasks: [taskRecord(410, "Send the deck", taskDay("2026-12-11"))], contacts: fiveFollowUps() });
   await onPhone(async () => {
     await openAddress("/calendar?day=2026-12-11");
     await screen.findByRole("region", { name: "Friday, December 11" });
 
     const friday = allDayGroup("Friday, December 11");
-    const count = await within(friday).findByRole("button", { name: copy.calendar.toDo(6) });
-    expect(within(friday).getAllByRole("button")).toEqual([count]);
-    expect(document.getElementById(count.getAttribute("aria-describedby") ?? "")?.textContent).toBe(`${copy.calendar.openTasks(1, 0)}, ${copy.calendar.allDayItems(5)}`);
-    expect(screen.queryByRole("button", { name: new RegExp(`, ${copy.terms.followUp.title.one}, `) })).toBeNull();
-    expect(screen.queryByText(copy.calendar.moreShort(2))).toBeNull();
+    expect(await within(friday).findByRole("checkbox", { name: "Send the deck" })).toBeDefined();
+    expect(within(friday).getAllByRole("button", { name: contactFollowUp })).toHaveLength(3);
+    expect(friday.querySelector("[data-slot=calendar-day-head]")?.textContent).toContain("11");
+    expect(within(friday).queryByRole("button", { name: "Friday, December 11" })).toBeNull();
 
-    fireEvent.click(count);
+    fireEvent.click(within(friday).getByRole("button", { name: copy.calendar.more(2) }));
     const sheet = await screen.findByRole("dialog", { name: "Friday, December 11" });
     expect(rowTitles(within(sheet).getAllByRole("region")[1] as HTMLElement)).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
   });
 });
 
-test("on a phone Day view the head is one pressable row: an empty time gutter, what is left to do and how much is overdue, and no weekday or date, which the page title carries; it opens the day's sheet", async () => {
-  setup({ tasks: someTasks() });
-  await onPhone(async () => {
-    await openAddress("/calendar?day=2026-12-09");
-    const count = await within(await waitFor(today)).findByRole("button", { name: `${copy.calendar.toDo(4)}${copy.common.listSeparator}${copy.calendar.overdueCount(2)}` });
-    expect(count.querySelector(".text-overdue")?.textContent).toBe(copy.calendar.overdueCount(2));
-    const head = document.querySelector<HTMLElement>("[data-slot=calendar-head]") as HTMLElement;
-    expect(head.querySelector("[data-slot=calendar-day-head]")).toBeNull();
-    expect(head.textContent).not.toMatch(/Wednesday|Wed|\b9\b|All Day/);
-
-    fireEvent.click(count);
-    expect(await screen.findByRole("dialog", { name: todayName })).toBeDefined();
-  });
-});
-
-test("on a phone Day view a row whose open items are all overdue reads only how many are overdue", async () => {
-  setup({ tasks: [taskRecord(420, "Send the deck", taskDay("2026-12-07")), taskRecord(421, "Call Nora", taskDay("2026-12-08"))] });
-  await onPhone(async () => {
-    await openAddress("/calendar?day=2026-12-09");
-    const count = await within(await waitFor(today)).findByRole("button", { name: copy.calendar.overdueCount(2) });
-    expect(count.querySelector(".text-overdue")?.textContent).toBe(copy.calendar.overdueCount(2));
-  });
-});
-
-test("on a phone Day view an empty day's row reads Add Task and opens the day's sheet", async () => {
-  setup({ tasks: someTasks() });
-  await onPhone(async () => {
-    await openAddress("/calendar?day=2026-12-12");
-    const saturday = await waitFor(() => allDayGroup("Saturday, December 12"));
-    const add = await within(saturday).findByRole("button", { name: copy.records.tasks.add });
-    expect(add.dataset.tone).toBe("empty");
-    expect(within(saturday).getAllByRole("button")).toEqual([add]);
-    fireEvent.click(add);
-    expect(await screen.findByRole("dialog", { name: "Saturday, December 12" })).toBeDefined();
-  });
-});
-
-test("in Day view today's chip counts the Tasks from before, and its header opens them", async () => {
+test("in Day view today lists only its own Tasks; open ones from before stay on their own days", async () => {
   setup({ tasks: someTasks() });
   await openCalendar("/calendar?view=day");
 
-  expect(await within(today()).findByRole("button", { name: copy.calendar.openTasks(4, 2) })).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: copy.calendar.tasksOn(todayName) }));
-  expect(rowTitles(await dayTasks(todayName))).toEqual(["Renew", "Late reply", "Tidy", "Call back"]);
+  await within(today()).findByRole("checkbox", { name: "Tidy" });
+  expect(headTicks(today())).toEqual(["Tidy", "Call back"]);
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.previousDay }));
+  expect(headTicks(await waitFor(() => allDayGroup("Tuesday, December 8")))).toEqual(["Late reply"]);
 });
 
 test("hiding a group in Show takes its items off without a new read, and stays hidden on this device", async () => {
@@ -552,18 +519,16 @@ test("a busy day keeps every item, with overlapping ones side by side", async ()
 });
 
 test("more than three all-day items fold behind Show All, which shows the rest", async () => {
-  const followUps = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"].map((name, index) =>
-    testRecord(300 + index, { ...emptyEntityValues(contactType), name, followUp: { at: at("2026-12-11", 0), timed: false, note: null } }),
-  );
-  setup({ contacts: followUps });
+  setup({ contacts: fiveFollowUps() });
   await openCalendar();
 
   const friday = () => allDayGroup("Friday, December 11");
-  await waitFor(() => expect(within(friday()).getAllByRole("button")).toHaveLength(3));
-  expect(within(friday()).getByText(copy.calendar.more(2))).toBeDefined();
+  await waitFor(() => expect(within(friday()).getAllByRole("button", { name: contactFollowUp })).toHaveLength(3));
+  expect(within(friday()).getByRole("button", { name: copy.calendar.more(2) })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: copy.calendar.showAll }));
-  expect(within(friday()).getAllByRole("button")).toHaveLength(5);
+  expect(within(friday()).getAllByRole("button", { name: contactFollowUp })).toHaveLength(5);
+  expect(within(friday()).queryByRole("button", { name: copy.calendar.more(2) })).toBeNull();
   expect(screen.getByRole("button", { name: copy.calendar.showLess }).getAttribute("aria-expanded")).toBe("true");
 });
 
@@ -573,7 +538,20 @@ const taskName = (title: string) => new RegExp(`^${title}, ${copy.terms.task.tit
 const tick = (title: string) => screen.getByRole("checkbox", { name: title });
 const todayName = copy.calendar.todayName("Wednesday, December 9");
 const today = () => allDayGroup(todayName);
-const dayTasks = (name: string) => screen.findByRole("dialog", { name: copy.calendar.tasksOn(name) });
+const headTicks = (group: HTMLElement) =>
+  within(group)
+    .queryAllByRole("checkbox")
+    .map((box) => box.getAttribute("aria-label"));
+const headTask = (group: HTMLElement, title: string) => within(group).getByRole("button", { name: taskName(title) });
+const addInHead = (group: HTMLElement, title: string) => {
+  fireEvent.click(within(group).getByRole("button", { name: copy.records.tasks.add }));
+  const box = within(group).getByRole("textbox", { name: copy.records.tasks.add });
+  fireEvent.change(box, { target: { value: title } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  return box;
+};
+const posts = () => api.writes.filter((write) => write.method === "POST");
+const patches = () => api.writes.filter((write) => write.method === "PATCH");
 const rowTitles = (surface: HTMLElement) =>
   within(surface)
     .getAllByRole("link")
@@ -587,25 +565,23 @@ const someTasks = () => [
   taskRecord(405, "Someday", null),
 ];
 
-test("a day shows its Tasks as one chip counting the open ones; today counts open ones from before and is red; a day with only done ones looks done; a day with none has none", async () => {
+test("each day lists its own Tasks by name with a tick; one open from before today reads overdue, a done one is struck through, and Tasks with no day stay off the Calendar", async () => {
   setup({ tasks: someTasks() });
   await openCalendar();
 
-  const chip = await within(today()).findByRole("button", { name: copy.calendar.openTasks(4, 2) });
-  expect(chip.dataset.tone).toBe("overdue");
-  expect(within(allDayGroup("Monday, December 7")).getByRole("button", { name: copy.calendar.doneTasks(1) }).dataset.tone).toBe("done");
-  expect(
-    within(allDayGroup("Tuesday, December 8"))
-      .getAllByRole("button")
-      .map((button) => button.getAttribute("aria-label")),
-  ).toEqual([expect.stringMatching(followUpName)]);
-  expect(within(allDayGroup("Thursday, December 10")).queryByRole("button")).toBeNull();
-  for (const title of ["Call back", "Renew", "Late reply", "Filed", "Tidy", "Someday"]) expect(screen.queryByRole("button", { name: taskName(title) })).toBeNull();
-  expect(screen.queryByRole("checkbox")).toBeNull();
-  expect(screen.queryByRole("link", { name: new RegExp(copy.records.page.new(copy.terms.task)) })).toBeNull();
+  await within(today()).findByRole("checkbox", { name: "Tidy" });
+  expect(headTicks(today())).toEqual(["Tidy", "Call back"]);
+  expect(headTicks(allDayGroup("Tuesday, December 8"))).toEqual(["Late reply"]);
+  expect(headTask(allDayGroup("Tuesday, December 8"), "Late reply").className).toContain("text-overdue");
+  expect(headTask(today(), "Tidy").className).not.toContain("text-overdue");
+  expect(tick("Filed").getAttribute("aria-checked")).toBe("true");
+  expect(headTask(allDayGroup("Monday, December 7"), "Filed").className).toContain("line-through");
+  expect(screen.queryByRole("button", { name: taskName("Renew") })).toBeNull();
+  expect(screen.queryByRole("button", { name: taskName("Someday") })).toBeNull();
+  expect(document.querySelector("[data-slot=calendar-day-count]")).toBeNull();
 });
 
-test("the chip opens the day's Tasks, overdue first with their day, then by time; a tick writes once and the count follows at once; a Task opens its page, and Back comes to the chip", async () => {
+test("a tick in the head writes once and its row stays where it was, so a quick second tap ticks the next row; a Task's name opens its page, and Back comes to it", async () => {
   setup({ tasks: someTasks() });
   const held = hold();
   const rest = globalThis.fetch;
@@ -614,142 +590,104 @@ test("the chip opens the day's Tasks, overdue first with their day, then by time
     return rest(url, init);
   });
   await openCalendar();
+  await within(today()).findByRole("checkbox", { name: "Tidy" });
 
-  fireEvent.click(await within(today()).findByRole("button", { name: copy.calendar.openTasks(4, 2) }));
-  const surface = await dayTasks(todayName);
-  expect(rowTitles(surface)).toEqual(["Renew", "Late reply", "Tidy", "Call back"]);
-  expect(within(surface).getByRole("link", { name: /^Renew/ }).textContent).toContain("Dec 2");
-  expect(within(surface).getByRole("textbox", { name: copy.records.tasks.add })).toBeDefined();
-
-  fireEvent.click(within(surface).getByRole("checkbox", { name: "Tidy" }));
-  expect(await within(today()).findByRole("button", { name: copy.calendar.openTasks(3, 2) })).toBeDefined();
+  fireEvent.click(tick("Tidy"));
   expect(tick("Tidy").getAttribute("aria-checked")).toBe("true");
+  expect(headTicks(today())).toEqual(["Tidy", "Call back"]);
+  fireEvent.click(tick("Call back"));
   await act(async () => held.release());
-  const patches = () => api.writes.filter((write) => write.method === "PATCH");
-  await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(404)}`, body: { state: "done" } }]));
-  await waitFor(() => expect(tick("Tidy").getAttribute("aria-checked")).toBe("true"));
-  expect(within(today()).getByRole("button", { name: copy.calendar.openTasks(3, 2) })).toBeDefined();
+  await waitFor(() => expect(patches().map((write) => write.url)).toEqual([`/api/entities/tasks/${testId(404)}`, `/api/entities/tasks/${testId(400)}`]));
+  expect(patches()[0]?.body).toEqual({ state: "done" });
+  await waitFor(() => expect(tick("Call back").getAttribute("aria-checked")).toBe("true"));
+  expect(headTicks(today())).toEqual(["Tidy", "Call back"]);
   expect(address()).toBe("/calendar");
 
-  fireEvent.click(within(await dayTasks(todayName)).getByRole("link", { name: /^Call back/ }));
+  fireEvent.click(headTask(today(), "Call back"));
   await waitFor(() => expect(address()).toBe(`/tasks/${testId(400)}`));
   act(() => window.history.back());
   await waitFor(() => expect(address()).toBe("/calendar"));
-  await waitFor(() => expect(document.activeElement).toBe(within(today()).getByRole("button", { name: copy.calendar.openTasks(3, 2) })));
+  await waitFor(() => expect(document.activeElement).toBe(headTask(today(), "Call back")));
 });
 
-test("in a day's Tasks a tick leaves every row where it was, so a quick second tap on the next row ticks that row", async () => {
-  setup({ tasks: someTasks() });
-  await openCalendar();
-  fireEvent.click(await within(today()).findByRole("button", { name: copy.calendar.openTasks(4, 2) }));
-  const surface = await dayTasks(todayName);
-  expect(rowTitles(surface)).toEqual(["Renew", "Late reply", "Tidy", "Call back"]);
-  const reads = datedReads().length;
-
-  fireEvent.click(within(surface).getAllByRole("checkbox")[0] as HTMLElement);
-  await waitFor(() => expect(datedReads().length).toBeGreaterThan(reads));
-  await waitFor(() => expect(tick("Renew").getAttribute("aria-checked")).toBe("true"));
-  expect(rowTitles(surface)).toEqual(["Renew", "Late reply", "Tidy", "Call back"]);
-  fireEvent.click(within(surface).getAllByRole("checkbox")[1] as HTMLElement);
-
-  await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH").map((write) => write.url)).toEqual([`/api/entities/tasks/${testId(401)}`, `/api/entities/tasks/${testId(402)}`]));
-  await waitFor(() => expect(tick("Late reply").getAttribute("aria-checked")).toBe("true"));
-  expect(rowTitles(surface)).toEqual(["Renew", "Late reply", "Tidy", "Call back"]);
-  expect(tick("Tidy").getAttribute("aria-checked")).toBe("false");
-});
-
-test("a repeating Task from before today counts once, on today, and on each later day ahead, where its row has no tick and opens the Task; its missed days show nothing", async () => {
+test("a repeating Task shows on its own day, overdue when before today, and on each day after today, where it has no tick and its name opens the Task; the days between show nothing", async () => {
   setup({ tasks: [taskRecord(410, "Stretch", { ...taskDay("2026-12-07"), repeat: "daily" })] });
   await openCalendar();
 
-  expect(await within(today()).findByRole("button", { name: copy.calendar.openTasks(1, 1) })).toBeDefined();
-  expect(
-    within(allDayGroup("Tuesday, December 8"))
-      .getAllByRole("button")
-      .map((button) => button.getAttribute("aria-label")),
-  ).toEqual([expect.stringMatching(followUpName)]);
-  for (const day of ["Thursday, December 10", "Sunday, December 13"]) expect(within(allDayGroup(day)).getByRole("button", { name: copy.calendar.openTasks(1, 0) })).toBeDefined();
+  const monday = allDayGroup("Monday, December 7");
+  expect(await within(monday).findByRole("checkbox", { name: "Stretch" })).toBeDefined();
+  expect(headTask(monday, "Stretch").className).toContain("text-overdue");
+  for (const day of ["Tuesday, December 8", todayName]) expect(within(allDayGroup(day)).queryByRole("button", { name: taskName("Stretch") })).toBeNull();
+  for (const day of ["Thursday, December 10", "Sunday, December 13"]) {
+    expect(headTask(allDayGroup(day), "Stretch")).toBeDefined();
+    expect(headTicks(allDayGroup(day))).toEqual([]);
+  }
 
-  fireEvent.click(within(allDayGroup("Thursday, December 10")).getByRole("button", { name: copy.calendar.openTasks(1, 0) }));
-  const ahead = await dayTasks("Thursday, December 10");
-  expect(rowTitles(ahead)).toEqual(["Stretch"]);
-  expect(within(ahead).queryByRole("checkbox")).toBeNull();
-  fireEvent.click(within(ahead).getByRole("link", { name: /^Stretch/ }));
+  fireEvent.click(headTask(allDayGroup("Thursday, December 10"), "Stretch"));
   await waitFor(() => expect(address()).toBe(`/tasks/${testId(410)}`));
 });
 
-test("a tick on a repeating Task carried to today moves it to its next day, and its row stays ticked where it was until the Calendar is left", async () => {
-  setup({ tasks: [taskRecord(410, "Stretch", { ...taskDay("2026-12-07"), repeat: "daily" }), taskRecord(411, "Tidy", taskDay("2026-12-09"))] });
+test("a tick on a repeating Task moves it to its next day, and its row stays ticked where it was until the Calendar is left", async () => {
+  setup({ tasks: [taskRecord(410, "Stretch", { ...taskDay("2026-12-07"), repeat: "daily" })] });
   await openCalendar();
-  fireEvent.click(await within(today()).findByRole("button", { name: copy.calendar.openTasks(2, 1) }));
-  const surface = await dayTasks(todayName);
-  expect(rowTitles(surface)).toEqual(["Stretch", "Tidy"]);
+  const monday = () => allDayGroup("Monday, December 7");
   const reads = datedReads().length;
 
-  fireEvent.click(tick("Stretch"));
+  fireEvent.click(await within(monday()).findByRole("checkbox", { name: "Stretch" }));
 
-  await waitFor(() =>
-    expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([
-      { method: "PATCH", url: `/api/entities/tasks/${testId(410)}`, body: { day: { ...taskDay("2026-12-10"), repeat: "daily" }, state: "open" } },
-    ]),
-  );
+  await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(410)}`, body: { day: { ...taskDay("2026-12-10"), repeat: "daily" }, state: "open" } }]));
   await waitFor(() => expect(datedReads().length).toBeGreaterThan(reads));
-  await waitFor(() => expect(tick("Stretch").getAttribute("aria-checked")).toBe("true"));
-  expect(rowTitles(surface)).toEqual(["Stretch", "Tidy"]);
-  expect(within(allDayGroup("Thursday, December 10")).getByRole("button", { name: copy.calendar.openTasks(1, 0) })).toBeDefined();
+  await waitFor(() => expect(within(monday()).getByRole("checkbox", { name: "Stretch" }).getAttribute("aria-checked")).toBe("true"));
+  expect(within(allDayGroup("Thursday, December 10")).getByRole("checkbox", { name: "Stretch" })).toBeDefined();
 });
 
 test("unticking the held row of a repeating Task puts it back on the day it had, open", async () => {
   setup({ tasks: [taskRecord(410, "Stretch", { ...taskDay("2026-12-07"), repeat: "daily" })] });
   await openCalendar();
-  fireEvent.click(await within(today()).findByRole("button", { name: copy.calendar.openTasks(1, 1) }));
-  await dayTasks(todayName);
-  const patches = () => api.writes.filter((write) => write.method === "PATCH");
+  const box = () => within(allDayGroup("Monday, December 7")).getByRole("checkbox", { name: "Stretch" });
+  await waitFor(box);
 
-  fireEvent.click(tick("Stretch"));
+  fireEvent.click(box());
   await waitFor(() => expect(patches()).toHaveLength(1));
-  await waitFor(() => expect(tick("Stretch").getAttribute("aria-checked")).toBe("true"));
-  fireEvent.click(tick("Stretch"));
+  await waitFor(() => expect(box().getAttribute("aria-checked")).toBe("true"));
+  fireEvent.click(box());
 
   await waitFor(() => expect(patches()[1]).toEqual({ method: "PATCH", url: `/api/entities/tasks/${testId(410)}`, body: { day: { ...taskDay("2026-12-07"), repeat: "daily" }, state: "open" } }));
 });
 
-test("a day's header opens its Tasks, where Add Task makes a Task on that day; Tasks hidden in Show take the chip and the header off", async () => {
+test("+ Task in a day's head opens a box that makes Tasks on that day and stays open for the next; Escape closes it back to + Task; Tasks hidden in Show take the Tasks and + Task off", async () => {
+  await openCalendar();
+  await screen.findByRole("button", { name: blockName("Outreach") });
+  const thursday = () => allDayGroup("Thursday, December 10");
+
+  const box = addInHead(thursday(), "Plan the week");
+  expect(document.activeElement).toBe(box);
+  await waitFor(() => expect(posts()).toHaveLength(1));
+  expect(posts()[0]?.url).toBe("/api/entities/tasks");
+  expect(posts()[0]?.body).toMatchObject({ title: "Plan the week", day: { at: "2026-12-10T00:00:00.000Z", timed: false, repeat: "never" } });
+  expect(await within(thursday()).findByRole("checkbox", { name: "Plan the week" })).toBeDefined();
+
+  fireEvent.keyDown(within(thursday()).getByRole("textbox", { name: copy.records.tasks.add }), { key: "Escape" });
+  await waitFor(() => expect(document.activeElement).toBe(within(thursday()).getByRole("button", { name: copy.records.tasks.add })));
+  expect(within(thursday()).queryByRole("textbox")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: copy.terms.task.title.many }));
+  await waitFor(() => expect(within(thursday()).queryByRole("checkbox")).toBeNull());
+  expect(within(thursday()).queryByRole("button", { name: copy.records.tasks.add })).toBeNull();
+});
+
+test("in Week a day's date opens that day in Day view", async () => {
   await openCalendar();
   await screen.findByRole("button", { name: blockName("Outreach") });
 
-  fireEvent.click(screen.getByRole("button", { name: copy.calendar.tasksOn("Thursday, December 10") }));
-  const surface = await dayTasks("Thursday, December 10");
-  expect(within(surface).queryByRole("link")).toBeNull();
-  const box = within(surface).getByRole("textbox", { name: copy.records.tasks.add });
-  fireEvent.change(box, { target: { value: "Plan the week" } });
-  fireEvent.keyDown(box, { key: "Enter" });
-
-  await waitFor(() => expect(api.writes.filter((write) => write.method === "POST")).toHaveLength(1));
-  const [posted] = api.writes.filter((write) => write.method === "POST");
-  expect(posted?.url).toBe("/api/entities/tasks");
-  expect(posted?.body).toMatchObject({ title: "Plan the week", day: { at: "2026-12-10T00:00:00.000Z", timed: false, repeat: "never" } });
-  expect(await within(allDayGroup("Thursday, December 10")).findByRole("button", { name: copy.calendar.openTasks(1, 0) })).toBeDefined();
-  expect(rowTitles(await dayTasks("Thursday, December 10"))).toEqual(["Plan the week"]);
-
-  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-  fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
-  fireEvent.click(await screen.findByRole("checkbox", { name: copy.terms.task.title.many }));
-  await waitFor(() => expect(within(allDayGroup("Thursday, December 10")).queryByRole("button")).toBeNull());
-  expect(screen.queryByRole("button", { name: copy.calendar.tasksOn("Thursday, December 10") })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Thursday, December 10" }));
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get("view")).toBe("day"));
+  expect(new URLSearchParams(window.location.search).get("day")).toBe("2026-12-10");
+  expect(await screen.findByRole("region", { name: "Thursday, December 10" })).toBeDefined();
 });
 
-test("open Tasks from before today past the first ten count on today's chip, and its list says how many more", async () => {
-  setup({ tasks: Array.from({ length: overdueMax + 2 }, (_, n) => taskRecord(400 + n, `Old ${n}`, taskDay(`2026-11-${String(10 + n).padStart(2, "0")}`))) });
-  await openCalendar();
-
-  fireEvent.click(await within(today()).findByRole("button", { name: copy.calendar.openTasks(overdueMax + 2, overdueMax + 2) }));
-  const surface = await dayTasks(todayName);
-  expect(rowTitles(surface)).toHaveLength(overdueMax);
-  expect(rowTitles(surface)[0]).toBe("Old 0");
-  expect(within(surface).getByText(copy.calendar.more(2))).toBeDefined();
-});
-
+const dayCount = (group: HTMLElement) => group.querySelector<HTMLElement>("[data-slot=calendar-day-count]");
 const onPhone = async (run: () => Promise<void>) => {
   const width = window.innerWidth;
   window.innerWidth = 360;
@@ -759,27 +697,25 @@ const onPhone = async (run: () => Promise<void>) => {
     window.innerWidth = width;
   }
 };
-const fiveFollowUps = () =>
-  ["Alpha", "Bravo", "Charlie", "Delta", "Echo"].map((name, index) =>
-    testRecord(300 + index, { ...emptyEntityValues(contactType), name, followUp: { at: at("2026-12-11", 0), timed: false, note: null } }),
-  );
 
-test("on a phone each day shows one chip counting its open Tasks and other all-day items, with no name chips and nothing folded", async () => {
+test("on a phone Week each day shows one count of its open Tasks and other all-day items, with no names and nothing folded", async () => {
   setup({ tasks: someTasks(), contacts: fiveFollowUps() });
   await onPhone(async () => {
     await openAddress("/calendar?view=week");
     await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
 
-    const chip = await within(today()).findByRole("button", { name: copy.calendar.openTasks(4, 2) });
-    expect(chip.dataset.tone).toBe("overdue");
-    expect(chip.textContent).toContain("4");
-    expect(within(allDayGroup("Tuesday, December 8")).getByRole("button", { name: copy.calendar.allDayItems(1) }).dataset.tone).toBe("open");
-    expect(within(allDayGroup("Friday, December 11")).getByRole("button", { name: copy.calendar.allDayItems(5) }).textContent).toContain("5");
+    const chip = await within(today()).findByRole("button", { name: copy.calendar.openTasks(2, 0) });
+    expect(chip.dataset.tone).toBe("open");
+    expect(chip.textContent).toBe("2");
+    const tuesday = within(allDayGroup("Tuesday, December 8")).getByRole("button", { name: `${copy.calendar.openTasks(1, 1)}, ${copy.calendar.allDayItems(1)}` });
+    expect(tuesday.dataset.tone).toBe("overdue");
+    expect(within(allDayGroup("Friday, December 11")).getByRole("button", { name: copy.calendar.allDayItems(5) }).textContent).toBe("5");
     expect(within(allDayGroup("Monday, December 7")).getByRole("button", { name: copy.calendar.doneTasks(1) }).dataset.tone).toBe("done");
-    expect(within(allDayGroup("Thursday, December 10")).queryByRole("button")).toBeNull();
+    expect(dayCount(allDayGroup("Thursday, December 10"))).toBeNull();
     expect(screen.queryByRole("button", { name: followUpName })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: copy.records.tasks.add })).toBeNull();
     expect(screen.queryByRole("button", { name: copy.calendar.showAll })).toBeNull();
-    expect(screen.queryByText(copy.calendar.more(2))).toBeNull();
   });
 });
 
@@ -806,7 +742,7 @@ test("on a phone the chip opens the day's sheet: Tasks first with Add Task, then
   });
 });
 
-test("on a phone with Tasks hidden the chip counts the other items and its sheet has no Add Task", async () => {
+test("on a phone with Tasks hidden the count is of the other items and its sheet has no Add Task", async () => {
   setup({ tasks: someTasks() });
   localStorage.setItem("calendarHidden", JSON.stringify(["day"]));
   await onPhone(async () => {
@@ -814,7 +750,7 @@ test("on a phone with Tasks hidden the chip counts the other items and its sheet
     await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
 
     const chip = await within(allDayGroup("Tuesday, December 8")).findByRole("button", { name: copy.calendar.allDayItems(1) });
-    expect(within(today()).queryByRole("button")).toBeNull();
+    expect(dayCount(today())).toBeNull();
     fireEvent.click(chip);
     const sheet = await screen.findByRole("dialog", { name: "Tuesday, December 8" });
     expect(within(sheet).queryByRole("textbox")).toBeNull();
@@ -822,18 +758,14 @@ test("on a phone with Tasks hidden the chip counts the other items and its sheet
   });
 });
 
-test("on a phone with Tasks hidden a day's header opens its sheet when the day holds an all-day item, and is plain when it holds none", async () => {
-  setup({ tasks: someTasks() });
-  localStorage.setItem("calendarHidden", JSON.stringify(["day"]));
+test("on a phone Week a day's date opens that day in Day view", async () => {
   await onPhone(async () => {
     await openAddress("/calendar?view=week");
     await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
-    await within(allDayGroup("Tuesday, December 8")).findByRole("button", { name: copy.calendar.allDayItems(1) });
 
-    expect(screen.queryByRole("button", { name: "Thursday, December 10" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Tuesday, December 8" }));
-    const sheet = await screen.findByRole("dialog", { name: "Tuesday, December 8" });
-    expect(within(sheet).getByRole("link", { name: /Northpeak/ })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Thursday, December 10" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("view")).toBe("day"));
+    expect(new URLSearchParams(window.location.search).get("day")).toBe("2026-12-10");
   });
 });
 
@@ -853,37 +785,32 @@ test("on a phone a day's count leaves out what is done, of every kind, and looks
   });
 });
 
-test("in a week before today an open Task shows on its own day, red, in the chip, the sheet and the panel, and one added to a day there stays", async () => {
+test("in a week before today an open Task shows on its own day, overdue, in the head and the panel, and one added to a day there stays", async () => {
   setup({ tasks: [taskRecord(440, "Missed", taskDay("2026-12-02"))] });
   localStorage.setItem("calendarTasksPanel", "open");
   await onWide(async () => {
     await openCalendar("/calendar?day=2026-12-02");
-    const wednesday = allDayGroup("Wednesday, December 2");
-    const chip = await within(wednesday).findByRole("button", { name: copy.calendar.openTasks(1, 1) });
-    expect(chip.dataset.tone).toBe("overdue");
-    expect(within(panel()).queryByRole("region", { name: copy.calendar.overdue })).toBeNull();
+    const wednesday = () => allDayGroup("Wednesday, December 2");
+    await within(wednesday()).findByRole("checkbox", { name: "Missed" });
+    expect(headTask(wednesday(), "Missed").className).toContain("text-overdue");
     expect(rowTitles(within(panel()).getByRole("region", { name: "Wednesday, December 2" }))).toEqual(["Missed"]);
 
-    fireEvent.click(chip);
-    const surface = await dayTasks("Wednesday, December 2");
-    expect(rowTitles(surface)).toEqual(["Missed"]);
-    const box = within(surface).getByRole("textbox", { name: copy.records.tasks.add });
-    fireEvent.change(box, { target: { value: "Late too" } });
-    fireEvent.keyDown(box, { key: "Enter" });
+    addInHead(wednesday(), "Late too");
     await waitFor(() => expect(rowTitles(within(panel()).getByRole("region", { name: "Wednesday, December 2" })).toSorted()).toEqual(["Late too", "Missed"]));
-    expect(await within(wednesday).findByRole("button", { name: copy.calendar.openTasks(2, 2) })).toBeDefined();
+    expect(headTicks(wednesday()).toSorted()).toEqual(["Late too", "Missed"]);
   });
 });
 
-test("in the week holding today a day before today offers no Add Task, so nothing added there leaves its sheet", async () => {
+test("in the week holding today a day before today offers + Task too, and what is added there stays on that day", async () => {
   setup({ tasks: someTasks() });
   await openCalendar();
-  await within(today()).findByRole("button", { name: copy.calendar.openTasks(4, 2) });
+  await within(today()).findByRole("checkbox", { name: "Tidy" });
 
-  fireEvent.click(within(allDayGroup("Monday, December 7")).getByRole("button", { name: copy.calendar.doneTasks(1) }));
-  const surface = await dayTasks("Monday, December 7");
-  expect(rowTitles(surface)).toEqual(["Filed"]);
-  expect(within(surface).queryByRole("textbox")).toBeNull();
+  addInHead(allDayGroup("Monday, December 7"), "Back fill");
+  await waitFor(() => expect(posts()).toHaveLength(1));
+  expect(posts()[0]?.body).toMatchObject({ title: "Back fill", day: { at: "2026-12-07T00:00:00.000Z", timed: false } });
+  expect(await within(allDayGroup("Monday, December 7")).findByRole("checkbox", { name: "Back fill" })).toBeDefined();
+  expect(headTicks(today())).toEqual(["Tidy", "Call back"]);
 });
 
 const undatedReads = () => api.fetch.mock.calls.filter(([url]) => url === undatedPath);
@@ -922,8 +849,8 @@ test("the Tasks panel is offered only on a wide screen, reads Tasks with no day 
     expect(undatedReads()).toHaveLength(1);
     expect(datedReads()).toHaveLength(3);
     expect(groups().map((group) => group.getAttribute("aria-labelledby") && within(group).getByRole("heading").getAttribute("aria-label"))).toEqual([
-      null,
       "Monday, December 7",
+      "Tuesday, December 8",
       todayName,
       "Thursday, December 10",
       "Friday, December 11",
@@ -931,7 +858,7 @@ test("the Tasks panel is offered only on a wide screen, reads Tasks with no day 
       "Sunday, December 13",
       null,
     ]);
-    expect(rowTitles(within(panel()).getByRole("region", { name: copy.calendar.overdue }))).toEqual(["Renew", "Late reply"]);
+    expect(rowTitles(within(panel()).getByRole("region", { name: "Tuesday, December 8" }))).toEqual(["Late reply"]);
     expect(rowTitles(within(panel()).getByRole("region", { name: todayName }))).toEqual(["Tidy", "Call back"]);
     expect(rowTitles(within(panel()).getByRole("region", { name: "Monday, December 7" }))).toEqual(["Filed"]);
     expect(within(panel()).getByRole("region", { name: "Saturday, December 12" }).querySelector("li")).toBeNull();
@@ -944,7 +871,7 @@ test("the Tasks panel is offered only on a wide screen, reads Tasks with no day 
   });
 });
 
-test("a tick in the panel moves the day's chip at once; Add Task in a day fills that day, in No Date none", async () => {
+test("a tick in the panel ticks the head's row at once; Add Task in a day fills that day, in No Date none", async () => {
   setup({ tasks: someTasks() });
   localStorage.setItem("calendarTasksPanel", "open");
   const held = hold();
@@ -955,12 +882,13 @@ test("a tick in the panel moves the day's chip at once; Add Task in a day fills 
   });
   await onWide(async () => {
     await openCalendar();
-    await within(today()).findByRole("button", { name: copy.calendar.openTasks(4, 2) });
+    const inHead = () => within(today()).getByRole("checkbox", { name: "Tidy" });
+    await waitFor(inHead);
 
     fireEvent.click(within(panel()).getByRole("checkbox", { name: "Tidy" }));
-    expect(await within(today()).findByRole("button", { name: copy.calendar.openTasks(3, 2) })).toBeDefined();
+    expect(inHead().getAttribute("aria-checked")).toBe("true");
     await act(async () => held.release());
-    await waitFor(() => expect(api.writes.filter((write) => write.method === "PATCH")).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(404)}`, body: { state: "done" } }]));
+    await waitFor(() => expect(patches()).toEqual([{ method: "PATCH", url: `/api/entities/tasks/${testId(404)}`, body: { state: "done" } }]));
 
     const add = (group: string, title: string) => {
       const box = within(within(panel()).getByRole("region", { name: group })).getByRole("textbox", { name: copy.records.tasks.add });
@@ -968,10 +896,10 @@ test("a tick in the panel moves the day's chip at once; Add Task in a day fills 
       fireEvent.keyDown(box, { key: "Enter" });
     };
     add("Thursday, December 10", "Plan the week");
-    await waitFor(() => expect(api.writes.filter((write) => write.method === "POST")).toHaveLength(1));
+    await waitFor(() => expect(posts()).toHaveLength(1));
     add(copy.calendar.noDate, "Someday too");
-    await waitFor(() => expect(api.writes.filter((write) => write.method === "POST")).toHaveLength(2));
-    const [day, none] = api.writes.filter((write) => write.method === "POST");
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    const [day, none] = posts();
     expect(day?.body).toMatchObject({ title: "Plan the week", day: { at: "2026-12-10T00:00:00.000Z", timed: false } });
     expect(none?.body).toEqual({ title: "Someday too" });
     expect(await within(within(panel()).getByRole("region", { name: "Thursday, December 10" })).findByRole("link", { name: /^Plan the week/ })).toBeDefined();
@@ -979,20 +907,18 @@ test("a tick in the panel moves the day's chip at once; Add Task in a day fills 
   });
 });
 
-test("in Day view the Tasks panel lists the shown day, Overdue only on today, and a past day of this week with no Add Task", async () => {
+test("in Day view the Tasks panel lists the shown day, and a past day of this week with no Add Task", async () => {
   setup({ tasks: someTasks() });
   localStorage.setItem("calendarTasksPanel", "open");
   await onWide(async () => {
     const groups = () => within(panel()).getAllByRole("region").length;
     await openCalendar("/calendar?view=day");
-    await within(panel()).findByRole("region", { name: todayName });
-    expect(rowTitles(within(panel()).getByRole("region", { name: copy.calendar.overdue }))).toEqual(["Renew", "Late reply"]);
-    expect(groups()).toBe(3);
+    expect(rowTitles(await within(panel()).findByRole("region", { name: todayName }))).toEqual(["Tidy", "Call back"]);
+    expect(groups()).toBe(2);
     cleanup();
 
     await openCalendar("/calendar?view=day&day=2026-12-07");
     await within(panel()).findByRole("region", { name: "Monday, December 7" });
-    expect(within(panel()).queryByRole("region", { name: copy.calendar.overdue })).toBeNull();
     expect(groups()).toBe(2);
     expect(within(within(panel()).getByRole("region", { name: "Monday, December 7" })).queryByRole("textbox")).toBeNull();
   });
@@ -1007,7 +933,6 @@ test("the panel follows the pager to the next week", async () => {
 
     fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextWeek }));
     await waitFor(() => expect(within(panel()).queryByRole("region", { name: todayName })).toBeNull());
-    expect(within(panel()).queryByRole("region", { name: copy.calendar.overdue })).toBeNull();
     expect(rowTitles(within(panel()).getByRole("region", { name: "Tuesday, December 15" }))).toEqual(["Next week one"]);
   });
 });

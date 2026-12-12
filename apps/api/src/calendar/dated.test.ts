@@ -1,6 +1,5 @@
-import { blockValues, copy, type CustomFieldDefinition, type DatedAnswer, type DatedRange, datedQuery, defineEntityType, type EntityRecord, overdueMax } from "@nextrole/shared";
+import { blockValues, copy, type CustomFieldDefinition, type DatedAnswer, type DatedRange, datedQuery, defineEntityType, type EntityRecord } from "@nextrole/shared";
 import Fastify from "fastify";
-import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { applications, blocks, contacts, interactions, notes, organizations, tasks } from "../db/schema.js";
 import { relatedRecords } from "../entities/registration.js";
@@ -354,13 +353,9 @@ const task = (title: string, day: object | null, state = "open") => create("task
 const strip = async (range: DatedRange) =>
   (await dated(range)).items
     .filter((item) => item.type === "tasks")
-    .map((item) =>
-      [item.day, item.at?.slice(11, 16) ?? "--:--", item.title, item.overdue ?? "", item.done ? "done" : "", item.allDay ? "strip" : "", item.ahead ? "ahead" : ""]
-        .filter((part) => part !== "")
-        .join(" "),
-    );
+    .map((item) => [item.day, item.at?.slice(11, 16) ?? "--:--", item.title, item.done ? "done" : "", item.allDay ? "strip" : "", item.ahead ? "ahead" : ""].filter((part) => part !== "").join(" "));
 
-test("a Task is drawn all day with its time; an open one before today is drawn once, on today, naming its own day; a ticked one stays on its day as done", async () => {
+test("a Task is drawn all day with its time on its own day, an open one before today too, and nothing is carried to today", async () => {
   await task("Call back", when(at(5, "15:00"), true));
   await task("Renew", when("2026-11-20T00:00:00.000Z", false));
   await task("Filed", when("2026-12-02T00:00:00.000Z", false), "done");
@@ -371,70 +366,30 @@ test("a Task is drawn all day with its time; an open one before today is drawn o
   const gone = await task("Gone", when(at(3, "00:00"), false));
   expect((await inject("POST", `/api/entities/tasks/${gone.id}/archive`)).statusCode).toBe(200);
 
-  expect(await strip(thisWeek)).toEqual([
-    "2026-12-02 --:-- Filed done strip",
-    "2026-12-06 --:-- Renew 2026-11-20 strip",
-    "2026-12-06 --:-- Tidy strip",
-    "2026-12-06 15:00 Call back 2026-12-05 strip",
-    "2026-12-06 09:30 Send CV strip",
-  ]);
+  expect(await strip(thisWeek)).toEqual(["2026-12-02 --:-- Filed done strip", "2026-12-05 15:00 Call back strip", "2026-12-06 --:-- Tidy strip", "2026-12-06 09:30 Send CV strip"]);
   expect(await strip(week)).toEqual(["2026-12-08 --:-- Next strip"]);
-  expect(await strip({ from: "2026-11-30", to: "2026-12-05", timeZone: "UTC", weekStart: "monday" })).toEqual(["2026-12-02 --:-- Filed done strip", "2026-12-05 15:00 Call back 2026-12-05 strip"]);
+  expect(await strip({ from: "2026-11-16", to: "2026-11-22", timeZone: "UTC", weekStart: "monday" })).toEqual(["2026-11-20 --:-- Renew strip"]);
 });
 
-test("a Task added to a past day of a week not holding today stays on that day, red", async () => {
-  const pastWeek: DatedRange = { from: "2026-11-23", to: "2026-11-29", timeZone: "UTC", weekStart: "monday" };
-  await task("Missed", when("2026-11-25T00:00:00.000Z", false));
-  expect(await strip(pastWeek)).toEqual(["2026-11-25 --:-- Missed 2026-11-25 strip"]);
-});
-
-test("a day-only Task is overdue by its own day in any zone, a timed one by the asked zone's day", async () => {
-  await task("Today", when(at(6, "00:00"), false));
+test("a timed Task falls on the asked zone's day", async () => {
   await task("Late last night", when(at(6, "01:00"), true));
-
-  expect(await strip({ ...thisWeek, timeZone: "America/Los_Angeles" })).toEqual(["2026-12-06 --:-- Today strip", "2026-12-06 01:00 Late last night 2026-12-05 strip"]);
-  expect(await strip({ ...thisWeek, timeZone: "Asia/Jerusalem" })).toEqual(["2026-12-06 --:-- Today strip", "2026-12-06 01:00 Late last night strip"]);
+  expect(await strip({ ...thisWeek, timeZone: "America/Los_Angeles" })).toEqual(["2026-12-05 01:00 Late last night strip"]);
+  expect(await strip({ ...thisWeek, timeZone: "Asia/Jerusalem" })).toEqual(["2026-12-06 01:00 Late last night strip"]);
 });
 
-test("overdue Tasks on today are cut to the first ones in the To Do order and the rest are counted on today", async () => {
-  for (let n = 0; n < overdueMax + 3; n++) await task(`Old ${n}`, when(`2026-11-${String(10 + n).padStart(2, "0")}T00:00:00.000Z`, false));
-  await task("Today", when(at(6, "00:00"), false));
-
-  const answer = await dated(thisWeek);
-  expect(answer.items.filter((item) => item.overdue).map((item) => item.title)).toEqual(Array.from({ length: overdueMax }, (_, n) => `Old ${n}`));
-  expect(answer.items.some((item) => item.title === "Today")).toBe(true);
-  expect(answer.more).toEqual({});
-  expect(answer.overdueMore).toEqual([{ type: "tasks", field: "day", day: today, more: 3 }]);
-  expect((await dated(week)).overdueMore).toEqual([]);
-});
-
-test("overdue Tasks on one day are cut to the ones made first, as the Calendar orders them", async () => {
-  const made: EntityRecord[] = [];
-  for (let n = 0; n < overdueMax + 2; n++) made.push(await task(`Same ${n}`, when("2026-11-20T00:00:00.000Z", false)));
-  await withoutJournal(testApp.database.db, async (tx) => {
-    for (const [at, record] of made.entries())
-      await tx
-        .update(tasks)
-        .set({ createdAt: new Date(Date.UTC(2026, 10, 1, 0, made.length - at)) })
-        .where(eq(tasks.id, record.id));
-  });
-  const answer = await dated(thisWeek);
-  expect(new Set(answer.items.filter((item) => item.overdue).map((item) => item.title))).toEqual(new Set(Array.from({ length: overdueMax }, (_, n) => `Same ${overdueMax + 1 - n}`)));
-});
-
-test("a repeating Task from before today is drawn once, on today, with its rule; its later dates are drawn ahead, and its missed dates not at all", async () => {
+test("a repeating Task from before today is drawn on its own day with its rule; its later dates are drawn ahead, and its missed dates not at all", async () => {
   const stretch = when("2026-12-02T00:00:00.000Z", false, { repeat: "daily" });
   await task("Stretch", stretch);
   await task("Review", when(at(6, "17:00"), true, { repeat: "weekly", days: [0] }));
 
-  expect(await strip(thisWeek)).toEqual(["2026-12-06 --:-- Stretch 2026-12-02 strip", "2026-12-06 17:00 Review strip"]);
+  expect(await strip(thisWeek)).toEqual(["2026-12-02 --:-- Stretch strip", "2026-12-06 17:00 Review strip"]);
   expect((await dated(thisWeek)).items.find((item) => item.title === "Stretch")?.rule).toMatchObject(stretch);
   expect(await strip(week)).toEqual([...[7, 8, 9, 10, 11, 12, 13].map((day) => `2026-12-${String(day).padStart(2, "0")} --:-- Stretch strip ahead`), "2026-12-13 17:00 Review strip ahead"]);
   expect((await dated(week)).items.some((item) => item.rule !== undefined)).toBe(false);
   expect(await strip({ from: "2026-11-23", to: "2026-11-29", timeZone: "UTC", weekStart: "monday" })).toEqual([]);
 });
 
-test("a week holding today takes as many statements as before Tasks were drawn on it, however many Tasks are overdue", async () => {
+test("a week holding today takes a fixed number of statements, however many Tasks are overdue", async () => {
   const read = () => inject("GET", datedQuery(thisWeek));
   const add = async (n: number) => {
     await task(`Old ${n}`, when("2026-11-02T00:00:00.000Z", false));

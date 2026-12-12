@@ -25,14 +25,14 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 ## D96 A Task is its own record type with an optional day and, on it, an optional time; a repeating Task moves to its next date on Done
 - Why: recurring Tasks reuse the Reminder repeat. (user)
 - Done moves a repeating Task to its next date, skipping missed ones, as it does a Reminder (decisions D88); past its end day Done finishes it on the date it had and keeps the rule, so a reopen repeats again.
-- A past open Task stays on its day, shown first as Overdue; nothing rolls forward.
+- A past open Task stays on its day, red; nothing rolls forward, on the Calendar either. (user)
 - Tasks open on All; To Do (Status is Open) is a starter view, installed once, that the user may change or delete. (user)
-- On the Calendar an open past Task counts once, on today, while the range holds today; otherwise on its own day, red. Ticked, a one-time Task goes back to its day as done; a repeating one moves to its next date.
+- Ticked on the Calendar, a one-time Task stays on its day as done; a repeating one moves to its next date, its row held ticked until the Calendar is left.
 - A repeating Task's later dates draw read-only with a repeat mark and missed dates not at all; Note Reminders follow the same rule.
 - Bulk Mark as Done leaves repeating Tasks out and its toast counts them: one bulk write sets one value, and each needs its own next date.
-- A day shows its Tasks as one count chip in the all-day strip, timed or not, never per Task nor in the hour grid (field setting `allDay`): Task chips made the day too tall. (user)
-- On phones each day in Week has one count chip for every all-day item, opening the day sheet: name chips were too small to read or press. Day view has one row instead (D108). (user)
-- From 1440 wide a Tasks panel lists the shown days' Tasks by day, Overdue first, No Date last; narrower, day columns lose readable chips. It and the Block panel share one side, one at a time.
+- The Week and Day head lists each day's Tasks by name with a tick, timed or not, never in the hour grid (field setting `allDay`); past three of a kind a count opens the day sheet. (user)
+- On phones each day in Week has one count chip for every all-day item, opening the day sheet: names were too small to read or press. (user)
+- From 1440 wide a Tasks panel lists the shown days' Tasks by day, No Date last; narrower, day columns lose readable chips. It and the Block panel share one side, one at a time.
 - A Task with a time rings through the Reminder path (`rings: "timed"`) and counts in the digest as a Reminder; with no time it never rings.
 - A Task's Application and Contact are fixed fields, not starter fields: the Tasks section on those pages reads them, so the user cannot delete them away. (user)
 - Rejected: a per-date tick table or a new Task per Done, because Done already moves a repeating Task.
@@ -73,6 +73,6 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Why: no new request shape, the cache is shared with Week, and a Block over midnight from the day before still draws.
 - Phones always open on Day; Default View in Settings applies from `md` up, since seven columns do not fit a phone. (user)
 - The Day | Week switch is a segmented control in the bar from `md`; on phones it is a View choice in Show, as the bar has no room.
-- From `md` the Day head is the Week column head, one piece for both. On phones it is one quiet row, "N to do" or "Add Task", opening the day sheet, with an empty time gutter; no weekday or date, which the page title carries. (user)
+- The Day head is the Week column head, one piece for both, on phones too. (user)
 - Hour labels sit under their line, not centred on it as the design draws, so the first hour starts right under the head divider with its label whole.
 - Rejected: one request per day, because it adds a request shape and loses the cache shared with Week.

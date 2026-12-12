@@ -1,46 +1,26 @@
-import { copy, type DatedAnswer, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, readDate, type Reminder, reminderOf, taskDayField, taskType } from "@nextrole/shared";
-import { CheckIcon, ChevronRightIcon, PlusIcon, RepeatIcon } from "lucide-react";
-import { type MouseEvent, type ReactNode, useId } from "react";
+import { copy, type DatedItem, type EntityValues, entityTypeOf, formatClock, formatClockRange, type Reminder, reminderOf, taskDayField, taskType } from "@nextrole/shared";
+import { CheckIcon, PlusIcon, RepeatIcon } from "lucide-react";
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { usePendingTicks } from "../api/pending-ticks";
+import { ErrorText } from "../components/ErrorText";
 import { GroupBand } from "../components/GroupBand";
+import { LineInput } from "../components/LineInput";
+import { inputName, nativeInput } from "../components/native-input";
 import { bleedVar, MenuScroller, pickerNote } from "../components/picker/PickerMenu";
 import { PickerSurface } from "../components/picker/PickerSurface";
-import { entityLooks } from "../entities/look";
-import { placed } from "../entities/fields/controls";
-import type { WhenTone } from "../components/when-tone";
-import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
-import { AddTaskRow } from "../tasks/AddTaskRow";
-import { usePendingTicks } from "../api/pending-ticks";
 import { useSteadyOrder } from "../components/steady-order";
+import type { WhenTone } from "../components/when-tone";
+import { placed } from "../entities/fields/controls";
+import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
+import { AddTaskRow, useAddTask } from "../tasks/AddTaskRow";
 import { TaskTick, useShownDone } from "../tasks/TaskTick";
 import { taskTickKey } from "../tasks/use-tick";
-import { allDayOrder } from "./layout";
-
-export interface DayTasks {
-  tasks: DatedItem[];
-  rest: number;
-}
 
 export interface DayGroup {
   key: string;
   label: string;
   items: readonly DatedItem[];
-}
-
-export interface DayOthers {
-  groups: readonly DayGroup[];
-  more: number;
-}
-
-export interface OthersCount {
-  open: number;
-  done: number;
-}
-
-export function othersCount({ groups, more }: DayOthers): OthersCount {
-  const items = groups.flatMap((group) => group.items);
-  const done = items.filter((item) => item.done === true).length;
-  return { open: items.length - done + more, done };
 }
 
 export interface OpenDay {
@@ -49,131 +29,154 @@ export interface OpenDay {
   open: boolean;
 }
 
-const isTask = (item: Pick<DatedItem, "allDay">) => item.allDay === true;
-
 export const dayValues = (day: string): EntityValues => ({ [taskDayField.key]: reminderOf({ at: placed(day, null), timed: false }, "never") });
 
-export function dayTasksOf(answer: DatedAnswer | undefined, timeZone: string): ReadonlyMap<string, DayTasks> {
-  const days = new Map<string, DayTasks>();
-  const of = (day: string) => {
-    const known = days.get(day);
-    if (known) return known;
-    const made = { tasks: [], rest: 0 };
-    days.set(day, made);
-    return made;
+export const overdueOn = (item: DatedItem, today: string) => item.allDay === true && item.ahead !== true && item.done !== true && item.day < today;
+
+const tickableOf = (task: DatedItem) => ({ id: task.id, title: task.title, done: task.done === true, due: task.rule ?? null });
+
+const aheadLead = <RepeatIcon aria-hidden className="size-row-lead text-muted-foreground" />;
+
+interface HeadTaskProps {
+  task: DatedItem;
+  today: string;
+  label: string;
+  onOpen: (task: DatedItem, opener: HTMLElement) => void;
+}
+
+export function HeadTask({ task, today, label, onOpen }: HeadTaskProps) {
+  const tickable = tickableOf(task);
+  const { done } = useShownDone(tickable);
+  const ahead = task.ahead === true;
+  return (
+    <div data-slot="calendar-task" className="flex min-h-calendar-task min-w-0 items-center gap-calendar-task-gap px-calendar-head-x">
+      {ahead ? <RepeatIcon aria-hidden className="size-icon shrink-0 text-muted-foreground" /> : <TaskTick task={tickable} />}
+      <button
+        type="button"
+        data-item-type={task.type}
+        data-item-id={task.id}
+        aria-label={label}
+        title={task.title}
+        onClick={(event) => onOpen(task, event.currentTarget)}
+        className={cn(
+          "min-w-0 flex-1 self-stretch truncate rounded-item text-start text-calendar-task outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring max-md:text-clip",
+          !ahead && done && "text-faint line-through",
+          !done && overdueOn(task, today) && "text-overdue",
+        )}
+      >
+        {task.title}
+      </button>
+    </div>
+  );
+}
+
+const headLineLook =
+  "flex min-h-calendar-task items-center gap-calendar-task-gap self-start rounded-item px-calendar-head-x text-calendar-task text-faint outline-none hover:bg-row-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
+
+export function HeadMore({ day, hidden, onOpen }: { day: string; hidden: number; onOpen: (day: string, opener: HTMLElement) => void }) {
+  return (
+    <button type="button" data-slot="calendar-more" data-day={day} onClick={(event) => onOpen(day, event.currentTarget)} className={headLineLook}>
+      {copy.calendar.more(hidden)}
+    </button>
+  );
+}
+
+export function HeadAddTask({ day }: { day: string }) {
+  const [adding, setAdding] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const close = (refocus: boolean) => {
+    setAdding(false);
+    if (refocus) requestAnimationFrame(() => opener.current?.focus());
   };
-  for (const item of answer?.items ?? []) if (isTask(item)) of(item.day).tasks.push(item);
-  for (const rest of answer?.overdueMore ?? []) of(rest.day).rest += rest.more;
-  const order = allDayOrder(timeZone);
-  for (const { tasks } of days.values()) tasks.sort(order);
-  return days;
+  if (adding) return <HeadAddBox day={day} onClose={close} />;
+  return (
+    <button ref={opener} type="button" data-slot="calendar-add-task" aria-label={copy.records.tasks.add} onClick={() => setAdding(true)} className={headLineLook}>
+      <PlusIcon aria-hidden className="size-icon shrink-0" />
+      {taskType.labels.title.one}
+    </button>
+  );
 }
 
-export const withoutTasks = (items: readonly DatedItem[]) => items.filter((item) => !isTask(item));
-
-function countOf(tasks: DayTasks | undefined, pending: ReadonlyMap<string, boolean>) {
-  const open = tasks?.tasks.filter((task) => task.ahead === true || !(pending.get(taskTickKey(task.id)) ?? task.done === true)) ?? [];
-  const rest = tasks?.rest ?? 0;
-  return { open: open.length + rest, overdue: open.filter((task) => task.overdue !== undefined).length + rest, done: (tasks?.tasks.length ?? 0) - open.length };
+function HeadAddBox({ day, onClose }: { day: string; onClose: (refocus: boolean) => void }) {
+  const { error, errorId, input } = useAddTask(dayValues(day));
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    void input.onKeyDown(event);
+    if (event.key === "Escape") onClose(true);
+  }
+  return (
+    <div data-slot="calendar-add-task" className="flex flex-col">
+      <LineInput
+        autoFocus
+        {...nativeInput.text}
+        {...input}
+        onKeyDown={onKeyDown}
+        onBlur={() => input.value.trim() === "" && onClose(false)}
+        name={inputName(taskType.slug, "add")}
+        aria-label={copy.records.tasks.add}
+        placeholder={copy.records.tasks.add}
+        className="h-calendar-add"
+      />
+      {error && <ErrorText id={errorId}>{error}</ErrorText>}
+    </div>
+  );
 }
 
-const noOthers: OthersCount = { open: 0, done: 0 };
+interface Counts {
+  open: number;
+  overdue: number;
+  done: number;
+}
 
-function chipLabel(tasks: ReturnType<typeof countOf>, others: OthersCount) {
+function countOf(items: readonly DatedItem[], today: string, pending: ReadonlyMap<string, boolean>): Counts {
+  const isDone = (item: DatedItem) => item.ahead !== true && (pending.get(taskTickKey(item.id)) ?? item.done === true);
+  const open = items.filter((item) => !isDone(item));
+  return { open: open.length, overdue: open.filter((item) => overdueOn(item, today)).length, done: items.length - open.length };
+}
+
+function countLabel(tasks: Counts, others: Counts) {
   const open = [tasks.open > 0 && copy.calendar.openTasks(tasks.open, tasks.overdue), others.open > 0 && copy.calendar.allDayItems(others.open)];
   const done = [tasks.done > 0 && copy.calendar.doneTasks(tasks.done), others.done > 0 && copy.calendar.allDayDone(others.done)];
   return (tasks.open + others.open > 0 ? open : done).filter(Boolean).join(", ");
 }
 
-const TaskIcon = entityLooks.tasks.icon;
-
-const dayRowLook =
-  "flex min-h-button-hit w-full min-w-0 items-center gap-icon-label ps-calendar-text-x pe-edge text-start text-calendar-chip outline-none transition-colors hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-muted";
-const dayRowIcon = "size-icon shrink-0";
-const dayRowChevron = <ChevronRightIcon aria-hidden className="size-icon shrink-0 text-faint" />;
-
-interface DayChipProps {
+interface DayCountProps {
   day: string;
-  tasks: DayTasks | undefined;
-  others?: OthersCount;
+  tasks: readonly DatedItem[];
+  others: readonly DatedItem[];
+  today: string;
   onOpen: (day: string, opener: HTMLElement) => void;
-  button?: boolean;
-  adds?: boolean;
 }
 
-export function DayChip({ day, tasks, others = noOthers, onOpen, button = false, adds = false }: DayChipProps) {
-  const counts = countOf(tasks, usePendingTicks());
-  const detailId = useId();
-  const shown = counts.open + others.open;
-  const done = counts.done + others.done;
-  const empty = shown === 0 && done === 0;
-  if (empty && !(button && adds)) return null;
-  const tone = counts.overdue > 0 ? "overdue" : shown > 0 ? "open" : "done";
-  const allLate = counts.overdue > 0 && counts.overdue >= shown;
-  const Icon = shown > 0 ? TaskIcon : CheckIcon;
-  const number = shown > 0 ? shown : done;
-  const { labels } = taskType;
-  if (button) {
-    const open = (event: MouseEvent<HTMLButtonElement>) => onOpen(day, event.currentTarget);
-    if (empty)
-      return (
-        <button type="button" data-slot="calendar-day-chip" data-row="" data-day={day} data-tone="empty" onClick={open} className={cn(dayRowLook, "text-muted-foreground")}>
-          <PlusIcon aria-hidden className={dayRowIcon} />
-          <span className="flex-1 truncate">{copy.records.tasks.add}</span>
-          {dayRowChevron}
-        </button>
-      );
-    return (
-      <>
-        <button type="button" data-slot="calendar-day-chip" data-row="" data-day={day} data-tone={tone} aria-describedby={detailId} onClick={open} className={cn(dayRowLook, "tabular-nums")}>
-          <Icon aria-hidden className={cn(dayRowIcon, tone === "done" ? "text-faint" : "text-muted-foreground")} />
-          <span className="flex-1 truncate">
-            {!allLate && <span className={cn(tone === "done" && "text-faint")}>{shown > 0 ? copy.calendar.toDo(shown) : copy.calendar.doneCount(done)}</span>}
-            {counts.overdue > 0 && (
-              <>
-                {!allLate && copy.common.listSeparator}
-                <span className="text-overdue">{copy.calendar.overdueCount(counts.overdue)}</span>
-              </>
-            )}
-          </span>
-          {dayRowChevron}
-        </button>
-        <span id={detailId} hidden>
-          {chipLabel(counts, others)}
-        </span>
-      </>
-    );
-  }
+export function DayCount({ day, tasks, others, today, onOpen }: DayCountProps) {
+  const pending = usePendingTicks();
+  const taskCount = countOf(tasks, today, pending);
+  const otherCount = countOf(others, today, pending);
+  const open = taskCount.open + otherCount.open;
+  const done = taskCount.done + otherCount.done;
+  if (open + done === 0) return null;
+  const tone = taskCount.overdue > 0 ? "overdue" : open > 0 ? "open" : "done";
   return (
     <button
       type="button"
-      data-slot="calendar-day-chip"
+      data-slot="calendar-day-count"
       data-day={day}
       data-tone={tone}
-      aria-label={chipLabel(counts, others)}
+      aria-label={countLabel(taskCount, otherCount)}
       onClick={(event) => onOpen(day, event.currentTarget)}
       className={cn(
-        "relative flex h-chip w-full max-w-full shrink-0 items-center gap-calendar-chip rounded-item border border-transparent px-calendar-item-x text-calendar-chip tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:justify-center max-md:gap-calendar-chips max-md:rounded-full max-md:px-0 md:w-fit",
+        "relative flex h-chip w-full shrink-0 items-center justify-center gap-calendar-chips rounded-full text-calendar-chip tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
         tone === "done" ? "text-faint" : "bg-muted",
-        "hover:border-rule-strong",
         tone === "overdue" && "text-overdue",
       )}
     >
-      <Icon aria-hidden className={cn("size-icon shrink-0", shown > 0 && "max-md:hidden")} />
-      <span className="truncate">
-        {number}
-        <span data-slot="calendar-chip-noun" className="max-md:hidden">
-          {" "}
-          {number === 1 ? labels.title.one : labels.title.many}
-        </span>
-      </span>
+      {open === 0 && <CheckIcon aria-hidden className="size-icon shrink-0" />}
+      {open > 0 ? open : done}
     </button>
   );
 }
 
 export function whenOf(item: DatedItem, today: string, timeZone: string): { text: string; tone: WhenTone } {
-  const tone = item.done ? "done" : item.overdue !== undefined ? "overdue" : "due";
-  if (item.overdue !== undefined) return { text: readDate(item.at ?? item.overdue, today, { time: item.at !== null }), tone };
+  const tone = item.done ? "done" : overdueOn(item, today) ? "overdue" : "due";
   if (item.at === null) return { text: "", tone };
   return { text: item.end === null ? formatClock(item.at, timeZone) : formatClockRange(item.at, item.end, timeZone), tone };
 }
@@ -195,9 +198,7 @@ interface ShownTask {
   ahead?: true | undefined;
 }
 
-const aheadLead = <RepeatIcon aria-hidden className="size-row-lead text-muted-foreground" />;
-
-export function TaskRow({ task, trailing }: { task: ShownTask; trailing?: ReactNode }) {
+function TaskRow({ task, trailing }: { task: ShownTask; trailing?: ReactNode }) {
   const tickable = { id: task.id, title: task.title, done: task.done === true, due: task.rule ?? null };
   const { done } = useShownDone(tickable);
   const ahead = task.ahead === true;
@@ -225,17 +226,16 @@ export const DayTaskRows = ({ tasks, today, timeZone }: { tasks: readonly DatedI
 interface RowsGroupProps {
   label: ReactNode;
   name?: string;
-  tone?: "overdue";
   sticky?: boolean;
   children: ReactNode;
 }
 
-export function RowsGroup({ label, name, tone, sticky = false, children }: RowsGroupProps) {
+export function RowsGroup({ label, name, sticky = false, children }: RowsGroupProps) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col">
       <GroupBand data-slot="day-group" className={cn("px-card", sticky && "sticky top-0 z-10")}>
-        <h3 id={id} aria-label={name} className={cn("flex min-w-0 items-center gap-group-gap text-group", tone === "overdue" && "text-overdue")}>
+        <h3 id={id} aria-label={name} className="flex min-w-0 items-center gap-group-gap text-group">
           {label}
         </h3>
       </GroupBand>
@@ -247,34 +247,30 @@ export function RowsGroup({ label, name, tone, sticky = false, children }: RowsG
 interface DayTasksSurfaceProps {
   opened: OpenDay;
   title: string;
-  tasks: DayTasks | undefined;
+  tasks: readonly DatedItem[];
+  others: readonly DayGroup[];
   adds: boolean;
-  listsTasks: boolean;
-  others?: DayOthers | undefined;
   today: string;
   timeZone: string;
   onOpenChange: (open: boolean) => void;
 }
 
-export function DayTasksSurface({ opened, title, tasks, adds, listsTasks, others, today, timeZone, onOpenChange }: DayTasksSurfaceProps) {
-  const none = listsTasks && (tasks?.tasks.length ?? 0) + (tasks?.rest ?? 0) === 0;
+export function DayTasksSurface({ opened, title, tasks, others, adds, today, timeZone, onOpenChange }: DayTasksSurfaceProps) {
   const rows = (
     <>
-      {none && <p className={cn(pickerNote, "px-card")}>{copy.lists.empty.none(taskType.labels.title.many)}</p>}
+      {adds && tasks.length === 0 && others.length === 0 && <p className={cn(pickerNote, "px-card")}>{copy.lists.empty.none(taskType.labels.title.many)}</p>}
       {adds && <AddTaskRow values={dayValues(opened.day)} inCard />}
-      {tasks && <DayTaskRows tasks={tasks.tasks} today={today} timeZone={timeZone} />}
-      {tasks && tasks.rest > 0 && <p className={cn(pickerNote, "px-card")}>{copy.calendar.more(tasks.rest)}</p>}
+      <DayTaskRows tasks={tasks} today={today} timeZone={timeZone} />
     </>
   );
-  const grouped = others && (others.groups.length > 0 || others.more > 0) ? others : undefined;
   return (
     <PickerSurface open={opened.open} onOpenChange={onOpenChange} anchor={opened.anchor} title={title} slot="day-tasks" className="w-picker-menu-max">
       {(inSheet) => (
         <MenuScroller className={cn(bleedVar, "-mx-(--bleed)", inSheet && "[--spacing-card:var(--spacing-dialog-x)]")}>
-          {grouped ? (
+          {others.length > 0 ? (
             <>
-              {(adds || (tasks?.tasks.length ?? 0) > 0) && <RowsGroup label={taskType.labels.title.many}>{rows}</RowsGroup>}
-              {grouped.groups.map((group) => (
+              {(adds || tasks.length > 0) && <RowsGroup label={taskType.labels.title.many}>{rows}</RowsGroup>}
+              {others.map((group) => (
                 <RowsGroup key={group.key} label={group.label}>
                   <ul className="flex flex-col">
                     {group.items.map((item) => (
@@ -283,7 +279,6 @@ export function DayTasksSurface({ opened, title, tasks, adds, listsTasks, others
                   </ul>
                 </RowsGroup>
               ))}
-              {grouped.more > 0 && <p className={cn(pickerNote, "px-card")}>{copy.calendar.more(grouped.more)}</p>}
             </>
           ) : (
             rows

@@ -6,7 +6,6 @@ import {
   clockMinutes,
   type ChangeKind,
   copy,
-  type DatedAnswer,
   type DatedItem,
   datedColor,
   datedGroupOf,
@@ -41,7 +40,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon, PanelRightIcon } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
 import { browserTimeZone, errorMessage } from "../api/client";
@@ -66,9 +65,9 @@ import { showErrorToast, showMessageToast } from "../undo/undo";
 import { blockFields, itemValues, type Placed, placedOn, placedKind, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
 import { type BlockEdits, editValues, pendingEdits, type SavedBlock, scopesFor } from "./block-draft";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
-import { Calendar, type DayPress, dayName, itemAfter, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
-import { DayChip, type DayOthers, type DayTasks, DayTasksSurface, dayTasksOf, type OpenDay, othersCount, withoutTasks } from "./DayTasks";
-import { allDayOrder, clickSpan, inStrip, nextHourSpan, pieceKey, spanTimes } from "./layout";
+import { Calendar, type CalendarHead, dayName, itemAfter, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
+import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
+import { clickSpan, headDays, nextHourSpan, pieceKey, spanTimes } from "./layout";
 import { calendarPath } from "./paths";
 import { useRepeatScope } from "./RepeatScopeDialog";
 import { ShowMenu } from "./ShowMenu";
@@ -97,8 +96,6 @@ type Search = Record<string, unknown>;
 
 const noItems: readonly DatedItem[] = [];
 const noMore: Readonly<Record<string, number>> = {};
-const noTasks: ReadonlyMap<string, DayTasks> = new Map();
-const noOthers: ReadonlyMap<string, DayOthers> = new Map();
 const panelKey = "calendarTasksPanel";
 const panelRoom = "(width >= 90rem)";
 const daysOf = (from: string, length: number) => Array.from({ length }, (_, index) => daysAfter(from, index));
@@ -213,12 +210,7 @@ function reveal(selector: string) {
   if (by !== 0) scroller.scrollBy({ top: by, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
-interface Shown {
-  itemsOf: (all: readonly DatedItem[] | undefined) => readonly DatedItem[];
-  tasksOf: (answer: DatedAnswer | undefined) => ReadonlyMap<string, DayTasks>;
-  othersOf: (items: readonly DatedItem[], more: Readonly<Record<string, number>>) => ReadonlyMap<string, DayOthers>;
-  leadOf: (tasks: ReadonlyMap<string, DayTasks>, others: ReadonlyMap<string, DayOthers>) => WeekItems["lead"];
-}
+type ItemsOf = (all: readonly DatedItem[] | undefined) => readonly DatedItem[];
 
 interface BesideRange {
   start: string;
@@ -226,7 +218,7 @@ interface BesideRange {
   drawn: boolean;
 }
 
-function useBesideRange({ start, length, drawn }: BesideRange, settings: Settings, timeZone: string, { itemsOf, tasksOf, othersOf, leadOf }: Shown): WeekItems | null {
+function useBesideRange({ start, length, drawn }: BesideRange, settings: Settings, timeZone: string, itemsOf: ItemsOf): WeekItems | null {
   const { from, to } = weekOf(start, settings.weekStart);
   const { weekStart } = settings;
   const range = useMemo(() => ({ from, to, timeZone, weekStart }), [from, to, timeZone, weekStart]);
@@ -235,9 +227,8 @@ function useBesideRange({ start, length, drawn }: BesideRange, settings: Setting
   const more = read?.more ?? noMore;
   const days = useMemo(() => daysOf(start, length), [start, length]);
   const items = useMemo(() => itemsOf(answered), [itemsOf, answered]);
-  const lead = useMemo(() => leadOf(tasksOf(read), othersOf(items, more)), [leadOf, tasksOf, othersOf, read, items, more]);
   const busy = answered === undefined;
-  return useMemo(() => (drawn ? { days, items, more, busy, lead } : null), [drawn, days, items, more, busy, lead]);
+  return useMemo(() => (drawn ? { days, items, more, busy } : null), [drawn, days, items, more, busy]);
 }
 
 function CalendarDays({ settings }: { settings: Settings }) {
@@ -256,7 +247,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const length = lengthOf(view);
   const start = length === 1 ? day : from;
   const days = useMemo(() => daysOf(start, length), [start, length]);
-  const counted = phone;
+  const counted = phone && length > 1;
   const timeZone = browserTimeZone();
   const { weekStart } = settings;
   const ahead = useMemo(() => [-weekDays, weekDays].map((by) => ({ from: daysAfter(from, by), to: daysAfter(to, by), timeZone, weekStart })), [from, to, timeZone, weekStart]);
@@ -270,48 +261,9 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const [openDay, setOpenDay] = useState<OpenDay | null>(null);
   const tasksShown = kinds.tasks !== null && !hidden.has(kinds.tasks);
   const press = useCallback((pressed: string, anchor: HTMLElement) => setOpenDay({ day: pressed, anchor, open: true }), []);
-  const shown = useMemo<Shown>(() => {
-    const groupOf = (each: Pick<DatedItem, "type" | "field">) => datedGroupOf(each, kinds.groups)?.key ?? "";
-    const order = allDayOrder(timeZone);
-    return {
-      itemsOf: (all) => (all ? withoutTasks(all.filter((each) => !hidden.has(groupOf(each)))) : noItems),
-      tasksOf: (answer) => (tasksShown ? dayTasksOf(answer, timeZone) : noTasks),
-      othersOf: (items, more) => {
-        if (!counted) return noOthers;
-        const days = new Map<string, DatedItem[]>();
-        for (const item of items) if (inStrip(item)) days.set(item.day, [...(days.get(item.day) ?? []), item]);
-        for (const day of Object.keys(more)) if (!days.has(day)) days.set(day, []);
-        return new Map(
-          [...days].map(([day, list]) => {
-            const sorted = list.toSorted(order);
-            const groups = kinds.groups.flatMap((group) => {
-              const inGroup = sorted.filter((item) => groupOf(item) === group.key);
-              return inGroup.length > 0 ? [{ key: group.key, label: group.label, items: inGroup }] : [];
-            });
-            return [day, { groups, more: more[day] ?? 0 }];
-          }),
-        );
-      },
-      leadOf: (tasks, others) =>
-        tasksShown || counted
-          ? (on: string): ReactNode => {
-              const one = tasks.get(on);
-              const rest = others.get(on);
-              const head = counted && length === 1;
-              return (one || rest || (head && tasksShown)) && <DayChip day={on} tasks={one} others={rest && othersCount(rest)} onOpen={press} button={head} adds={tasksShown} />;
-            }
-          : undefined,
-    };
-  }, [hidden, kinds.groups, tasksShown, counted, length, press, timeZone]);
-  const items = useMemo(() => shown.itemsOf(answered), [shown, answered]);
+  const itemsOf = useCallback<ItemsOf>((all) => (all ? all.filter((each) => !hidden.has(datedGroupOf(each, kinds.groups)?.key ?? "")) : noItems), [hidden, kinds.groups]);
+  const items = useMemo(() => itemsOf(answered), [itemsOf, answered]);
   const more = dated.data?.more ?? noMore;
-  const tasks = useMemo(() => shown.tasksOf(dated.data), [shown, dated.data]);
-  const others = useMemo(() => shown.othersOf(items, more), [shown, items, more]);
-  const lead = useMemo(() => shown.leadOf(tasks, others), [shown, tasks, others]);
-  const onDay = useMemo<DayPress | undefined>(() => {
-    if (tasksShown) return { label: counted ? (name) => name : copy.calendar.tasksOn, press };
-    return counted ? { label: (name) => name, press, opens: (on) => others.has(on) } : undefined;
-  }, [tasksShown, counted, press, others]);
   const pastInWeek = (on: string) => from <= today && today <= to && on < today;
   const wide = useMatches(panelRoom);
   const [panelOn, setPanelOn] = useState(() => storedValue(panelKey) === "open");
@@ -403,16 +355,26 @@ function CalendarDays({ settings }: { settings: Settings }) {
     navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: daysAfter(dayOf(current, today), by * length) }), replace: true, resetScroll: false });
   const blockDay = selected === null ? null : (on ?? (block ? zonedWall(block.times.start, timeZone).day : null));
   const [switched, setSwitched] = useState<CalendarView | null>(null);
-  const pickView = (picked: CalendarView) => {
+  const pickView = (picked: CalendarView, on = picked === "day" ? blockDay : null) => {
     setSwitched(picked);
     void navigate({
       to: calendarPath,
-      search: (current: Search) => ({ ...current, view: picked, ...(picked === "day" && blockDay && { day: blockDay }) }),
+      search: (current: Search) => ({ ...current, view: picked, ...(on && { day: on }) }),
       ...(selected !== null && { state: true as const }),
       replace: true,
       resetScroll: false,
     });
   };
+  const head: CalendarHead = { openDay: length > 1 ? (on) => pickView("day", on) : undefined, openMore: press, adds: tasksShown, counted };
+  const sheet = useMemo(() => {
+    if (!openDay) return null;
+    const { chips, tasks } = headDays(items, [openDay.day], timeZone).get(openDay.day) ?? { chips: [], tasks: [] };
+    const others = kinds.groups.flatMap((group): DayGroup[] => {
+      const inGroup = chips.filter((item) => datedGroupOf(item, kinds.groups)?.key === group.key);
+      return inGroup.length > 0 ? [{ key: group.key, label: group.label, items: inGroup }] : [];
+    });
+    return { tasks, others };
+  }, [openDay, items, timeZone, kinds.groups]);
   const frame = useRef<HTMLDivElement>(null);
   const pager = usePager(frame, start, goStep, pagerOptions);
   const besideOf = (step: Step): BesideRange => {
@@ -421,8 +383,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
     const drawn = settled === start || pager.beside?.at === at || (settled !== null && [-length, 0, length].some((by) => daysAfter(settled, by) === at));
     return { start: at, length, drawn };
   };
-  const previous = useBesideRange(besideOf(-1), settings, timeZone, shown);
-  const next = useBesideRange(besideOf(1), settings, timeZone, shown);
+  const previous = useBesideRange(besideOf(-1), settings, timeZone, itemsOf);
+  const next = useBesideRange(besideOf(1), settings, timeZone, itemsOf);
   const onOpen = useCallback(
     (opened: DatedItem) => {
       if (isBlockItem(opened)) {
@@ -636,7 +598,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
     const target =
       first(`[data-slot=calendar-panel] a[href="${returned}"]`) ??
       (opened &&
-        (first(`[data-slot=calendar] button[data-item-type="${opened.type}"][data-item-id="${opened.id}"]`) ?? first(`[data-slot=calendar] [data-slot=calendar-day-chip][data-day="${opened.day}"]`)));
+        (first(`[data-slot=calendar] button[data-item-type="${opened.type}"][data-item-id="${opened.id}"]`) ??
+          first(`[data-slot=calendar] :is([data-slot=calendar-more], [data-slot=calendar-day-count])[data-day="${opened.day}"]`)));
     target?.focus({ preventScroll: true });
   }, [returned, answered]);
 
@@ -751,21 +714,18 @@ function CalendarDays({ settings }: { settings: Settings }) {
             onPlace={onPlace}
             onLift={writes.pause}
             onDelete={onDelete}
-            lead={lead}
-            onDay={onDay}
-            chips={!counted}
+            head={head}
           />
         </div>
         {panelExit.value && <TasksPanel exit={panelExit.props} days={days} past={pastInWeek} answer={dated.data} today={today} timeZone={timeZone} />}
       </div>
-      {openDay && (
+      {openDay && sheet && (
         <DayTasksSurface
           opened={openDay}
-          title={counted ? dayName(openDay.day, today) : copy.calendar.tasksOn(dayName(openDay.day, today))}
-          tasks={tasks.get(openDay.day)}
-          adds={tasksShown && !pastInWeek(openDay.day)}
-          listsTasks={tasksShown}
-          others={others.get(openDay.day)}
+          title={dayName(openDay.day, today)}
+          tasks={sheet.tasks}
+          others={sheet.others}
+          adds={tasksShown}
           today={today}
           timeZone={timeZone}
           onOpenChange={(open) => setOpenDay((was) => was && { ...was, open })}

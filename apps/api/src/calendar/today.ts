@@ -19,7 +19,7 @@ export function todayRoutes(db: Db, { registrations, stores }: TodayParts) {
     app.get<{ Querystring: CutQuery & { weekStart?: string } }>(todayPath, { schema: queryOf("show", "today", "timeZone", "weekStart") }, async (request): Promise<TodayCut> => {
       const { show, today, timeZone } = askedOf(request.query);
       const span = { from: today, to: today, timeZone, weekStart: weekStartIn(request.query.weekStart), today };
-      const { items, total } = todayCut((await datedOf(db, blocks, type, span)).items, show, timeZone);
+      const { items, total } = todayCut(await datedOf(db, blocks, type, span), show, timeZone);
       return { items: await withTitles(db, stores, items), total };
     });
   };

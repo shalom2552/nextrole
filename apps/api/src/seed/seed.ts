@@ -654,11 +654,11 @@ async function main() {
     { title: "Renew the portfolio certificate", day: taskDay(-3) },
     {
       title: "Send the take-home to Northpeak",
-      day: { at: wallInstant(daysFromNow(-1), 15 * 60, zone), timed: true },
+      day: { at: wallInstant(daysFromNow(-2), 15 * 60, zone), timed: true },
       application: applicationNamed("Northpeak Software", "Platform Engineering"),
     },
     { title: "Plan next week's outreach", day: taskDay(7) },
-    { title: "Check the job boards", day: { ...taskDay(-1), repeat: "daily", every: 3 } },
+    { title: "Check the job boards", day: { ...taskDay(-2), repeat: "daily", every: 3 } },
     { title: "Scan the new job alerts", day: { ...taskDay(0), repeat: "daily" } },
     { title: "Practice a coding problem", day: { ...taskDay(-3), repeat: "daily" } },
     { title: "Log the week's applications", day: { at: wallInstant(friday, 17 * 60, zone), timed: true, repeat: "weekly", days: [5] } },

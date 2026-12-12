@@ -12,10 +12,10 @@ import { useAddedHere } from "../lists/kept-places";
 const label = copy.records.tasks.add;
 const shownInPlace: Said = { kind: "saved" };
 
-export function AddTaskRow({ values, inCard = false }: { values?: EntityValues; inCard?: boolean }) {
+export function useAddTask(values?: EntityValues) {
   const { mutateAsync } = useCreateEntity(taskType, shownInPlace);
   const added = useAddedHere();
-  const { error, errorId, input } = useAddLine((typed) =>
+  return useAddLine((typed) =>
     mutateAsync({ ...values, [taskType.titleField]: typed.trim() }).then(
       (written) => {
         added?.(written.data.id);
@@ -24,6 +24,10 @@ export function AddTaskRow({ values, inCard = false }: { values?: EntityValues; 
       (failure: unknown) => errorMessage(failure),
     ),
   );
+}
+
+export function AddTaskRow({ values, inCard = false }: { values?: EntityValues; inCard?: boolean }) {
+  const { error, errorId, input } = useAddTask(values);
 
   return (
     <div data-slot="add-task" className={cn("border-b last:border-b-0", inCard ? "px-card py-linked-row-y" : "px-edge py-stacked-y")}>

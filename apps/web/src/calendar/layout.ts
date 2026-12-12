@@ -87,14 +87,25 @@ export function allDayOrder(timeZone: string): (a: DatedItem, b: DatedItem) => n
   return (a, b) => toDo(a, b) || byName(a, b);
 }
 
-export const inStrip = (item: DatedItem) => item.at === null || item.allDay === true;
+const inStrip = (item: DatedItem) => item.at === null || item.allDay === true;
 
-export function packAllDay(items: readonly DatedItem[], days: readonly string[], rows: number, timeZone: string): { shown: ReadonlyMap<string, DatedItem[]>; folded: ReadonlyMap<string, number> } {
-  const byDay = new Map(days.map((day) => [day, [] as DatedItem[]]));
-  for (const item of items) if (inStrip(item)) byDay.get(item.day)?.push(item);
+export interface HeadDay {
+  chips: DatedItem[];
+  tasks: DatedItem[];
+}
+
+export function headDays(items: readonly DatedItem[], days: readonly string[], timeZone: string): ReadonlyMap<string, HeadDay> {
+  const byDay = new Map<string, HeadDay>(days.map((day) => [day, { chips: [], tasks: [] }]));
+  for (const item of items) {
+    const day = inStrip(item) ? byDay.get(item.day) : undefined;
+    (item.allDay ? day?.tasks : day?.chips)?.push(item);
+  }
   const order = allDayOrder(timeZone);
-  const sorted = [...byDay].map(([day, list]) => [day, list.sort(order)] as const);
-  return { shown: new Map(sorted.map(([day, list]) => [day, list.slice(0, rows)])), folded: new Map(sorted.map(([day, list]) => [day, Math.max(0, list.length - rows)])) };
+  for (const { chips, tasks } of byDay.values()) {
+    chips.sort(order);
+    tasks.sort(order);
+  }
+  return byDay;
 }
 
 export const snapTo = (minutes: number, step: number) => Math.round(minutes / step) * step;
