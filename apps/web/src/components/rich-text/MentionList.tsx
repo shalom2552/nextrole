@@ -1,6 +1,7 @@
 import { type EntityType, linkableTypeOf, linkableTypes, copy, type RecordHit } from "@nextrole/shared";
 import type { MentionNodeAttrs } from "@tiptap/extension-mention";
-import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
+import { exitSuggestion, type SuggestionOptions, type SuggestionProps } from "@tiptap/suggestion";
+import { PluginKey } from "@tiptap/pm/state";
 import { ReactRenderer } from "@tiptap/react";
 import { type Ref, useImperativeHandle, useRef } from "react";
 import { Command, CommandList } from "@/components/ui/command";
@@ -9,6 +10,7 @@ import { useRecordIdentity } from "../../entities/use-record-identity";
 import { useRecordSearch } from "../../search/api";
 import { HitRow, hitValue } from "../../search/HitRow";
 import { loadFailure } from "../../api/query-client";
+import { useBackCloses } from "../history-layers";
 import { PickerError } from "../picker/PickerMenu";
 import { usePickerHighlight } from "../picker/picker-highlight";
 import { pageGutter } from "../page-gutter";
@@ -22,13 +24,14 @@ interface MentionListProps {
   query: string;
   exclude: string | undefined;
   command: (attrs: MentionNodeAttrs) => void;
+  onClose: () => void;
   ref?: Ref<MentionListHandle>;
 }
 
 const typeOf = (hit: RecordHit) => linkableTypeOf(hit.type) as EntityType;
 const mentionGap = 4;
 
-function MentionList({ query, exclude, command, ref }: MentionListProps) {
+function MentionList({ query, exclude, command, onClose, ref }: MentionListProps) {
   const touch = useBelow("md");
   const identify = useRecordIdentity();
   const found = useRecordSearch({ q: query, types: linkableTypes });
@@ -65,7 +68,9 @@ function MentionList({ query, exclude, command, ref }: MentionListProps) {
   }));
 
   const failure = found.current ? null : loadFailure(found);
-  if (hits.length === 0 && !failure) return null;
+  const shown = hits.length > 0 || failure !== null;
+  useBackCloses(shown ? 1 : 0, onClose);
+  if (!shown) return null;
   return (
     <Command
       ref={box}
@@ -130,26 +135,44 @@ function place(element: HTMLElement, scroller: Element, caret: DOMRect | null | 
 }
 
 export function mentionSuggestion(exclude: () => string | undefined): Omit<SuggestionOptions<RecordHit, MentionNodeAttrs>, "editor"> {
+  const pluginKey = new PluginKey("mention");
   return {
+    pluginKey,
     allowSpaces: true,
     floatingUi: { strategy: "fixed" },
     render: () => {
       let renderer: ReactRenderer<MentionListHandle, MentionListProps> | undefined;
       let unmount: (() => void) | undefined;
       let caret: (() => DOMRect | null) | null | undefined;
-      const view = new AbortController();
-      const listProps = (props: SuggestionProps<RecordHit, MentionNodeAttrs>) => ({ query: props.query, exclude: exclude(), command: props.command });
+      let listening: AbortController | undefined;
+      const listProps = (props: SuggestionProps<RecordHit, MentionNodeAttrs>) => ({
+        query: props.query,
+        exclude: exclude(),
+        command: props.command,
+        onClose: () => exitSuggestion(props.editor.view, pluginKey),
+      });
       return {
         onStart(props) {
+          listening = new AbortController();
+          const { signal } = listening;
           renderer = new ReactRenderer(MentionList, { props: listProps(props), editor: props.editor, className: "z-50" });
           const element = renderer.element;
+          window.addEventListener(
+            "keydown",
+            (event) => {
+              if (event.key !== "Escape" || element.childElementCount === 0) return;
+              event.preventDefault();
+              exitSuggestion(props.editor.view, pluginKey);
+            },
+            { capture: true, signal },
+          );
           Object.assign(element.style, { position: "fixed", left: "0", top: "0", visibility: "hidden" });
           caret = props.clientRect;
           const scroller = scrollerOf(props.editor.view.dom);
           const update = () => place(element, scroller, caret?.());
           unmount = props.mount(element, { onPosition: update });
-          window.visualViewport?.addEventListener("resize", update, { signal: view.signal });
-          window.visualViewport?.addEventListener("scroll", update, { signal: view.signal });
+          window.visualViewport?.addEventListener("resize", update, { signal });
+          window.visualViewport?.addEventListener("scroll", update, { signal });
         },
         onUpdate(props) {
           caret = props.clientRect;
@@ -159,7 +182,7 @@ export function mentionSuggestion(exclude: () => string | undefined): Omit<Sugge
           return renderer?.ref?.onKeyDown(event) ?? false;
         },
         onExit() {
-          view.abort();
+          listening?.abort();
           unmount?.();
           renderer?.destroy();
         },
