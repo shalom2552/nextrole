@@ -72,6 +72,6 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Why: no new request shape, the cache is shared with Week, and a Block over midnight from the day before still draws.
 - Phones always open on Day; Default View in Settings applies from `md` up, since seven columns do not fit a phone. (user)
 - The Day | Week switch is a segmented control in the bar from `md`; on phones it is a View choice in Show, as the bar has no room.
-- The head is one row at every size. On phones it is one quiet row, "N to do" or "Add Task", opening the day sheet; no weekday or date, which the page title carries. (user)
+- From `md` the Day head is the Week column head, one piece for both. On phones it is one quiet row, "N to do" or "Add Task", opening the day sheet, with an empty time gutter; no weekday or date, which the page title carries. (user)
 - Hour labels sit under their line, not centred on it as the design draws, so the first hour starts right under the head divider with its label whole.
 - Rejected: one request per day, because it adds a request shape and loses the cache shared with Week.

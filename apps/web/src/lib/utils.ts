@@ -185,7 +185,6 @@ export const spacingTokens = [
   "calendar-hour-y",
   "calendar-row-chip",
   "calendar-day-line",
-  "calendar-day-row",
   "calendar-head",
   "calendar-now-line",
   "calendar-now-dot",

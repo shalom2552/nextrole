@@ -1,5 +1,5 @@
-import { type DatedItem, daysAfter } from "@nextrole/shared";
-import { fireEvent, render } from "@testing-library/react";
+import { copy, type DatedItem, daysAfter } from "@nextrole/shared";
+import { fireEvent, render, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { WithQueries } from "../test-queries";
 import { Calendar, type CalendarEdits, type CalendarGlance, type CalendarProps } from "./Calendar";
@@ -100,13 +100,27 @@ test("in Week and in Day one divider sets the head apart from the hours, and the
   }
 });
 
-test("in Day view the day's name and its all-day items share one row", () => {
-  const shown = render(<Calendar {...props({ days: days.slice(0, 1), items: [{ ...monday, at: null, end: null, type: "notes", field: "due" }] })} />, { wrapper: WithQueries });
-  const head = shown.container.querySelector<HTMLElement>("[data-slot=calendar-head]") as HTMLElement;
-  const row = head.querySelector("[data-slot=calendar-day-cell]")?.parentElement;
-  expect(row?.querySelector("[data-slot=calendar-day-head]")).not.toBeNull();
-  expect(head.querySelectorAll("[data-slot=calendar-day-head]")).toHaveLength(1);
-  expect(head.querySelector("[data-slot=calendar-all-day]")).toBeNull();
+test("in Day view with name chips the head is the Week column head: the day's name in its own row over the all-day cell, chips full width, folding the same way", () => {
+  const allDay = (title: string): DatedItem => ({ ...monday, id: title, title, at: null, end: null, type: "notes", field: "due" });
+  const items = ["A", "B", "C", "D", "E"].map(allDay);
+  const shapes = [days, days.slice(0, 1)].map((shownDays) => {
+    const shown = render(<Calendar {...props({ days: shownDays, items })} />, { wrapper: WithQueries });
+    const head = shown.container.querySelector<HTMLElement>("[data-slot=calendar-head]") as HTMLElement;
+    const name = head.querySelector("[data-slot=calendar-day-head]") as HTMLElement;
+    const cell = head.querySelector("[data-slot=calendar-day-cell]") as HTMLElement;
+    const shape = {
+      apart: !name.closest("[data-pager]")?.contains(cell),
+      nameLook: name.className,
+      cellLook: cell.className,
+      chipLook: cell.querySelector("[data-slot=calendar-chip]")?.className,
+      folds: within(head).queryByRole("button", { name: copy.calendar.showAll }) !== null,
+    };
+    shown.unmount();
+    return shape;
+  });
+  expect(shapes[1]).toEqual(shapes[0]);
+  expect(shapes[0]?.apart).toBe(true);
+  expect(shapes[0]?.folds).toBe(true);
 });
 
 test("in Day view with the all-day items counted, the row has no day name and the time gutter beside it is empty", () => {
