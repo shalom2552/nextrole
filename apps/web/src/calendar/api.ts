@@ -304,7 +304,7 @@ const spanOf = ({ start, end }: BlockTimes) => Date.parse(end) - Date.parse(star
 export const placedKind = (item: DatedItem, times: BlockTimes): ChangeKind => (item.at && item.end && spanOf(times) !== spanOf({ start: item.at, end: item.end }) ? "resized" : "moved");
 
 export interface BlockWrites {
-  create: (values: EntityValues) => Promise<EntityRecord>;
+  create: (values: EntityValues, beforeUndo?: (record: EntityRecord) => void) => Promise<EntityRecord>;
   save: (id: string, values: EntityValues, base: EntityValues, kind?: ChangeKind) => Promise<void>;
   place: (item: DatedItem, times: BlockTimes) => void;
   pause: () => () => void;
@@ -317,7 +317,8 @@ export function useBlockWrites(): BlockWrites {
   const queryClient = useQueryClient();
   const weekStart = useWeekStart();
   const { mutateAsync: post } = useUndoableMutation({
-    mutationFn: (values: EntityValues) => apiRequest<Written<EntityRecord>>(blocksPath, { method: "POST", body: values }),
+    mutationFn: ({ values }: { values: EntityValues; beforeUndo?: (record: EntityRecord) => void }) => apiRequest<Written<EntityRecord>>(blocksPath, { method: "POST", body: values }),
+    beforeUndo: ({ beforeUndo }, record) => beforeUndo?.(record),
     said: said("added"),
     cache: (client, record) => cacheAnswer(client, record, 0),
     refetch: [],
@@ -365,10 +366,10 @@ export function useBlockWrites(): BlockWrites {
       await enqueue(queryClient, id, line, datedRoot, (write) => patch({ id, values, write, kind }));
     };
     return {
-      create: async (values) => {
+      create: async (values, beforeUndo) => {
         const release = hold(queryClient);
         try {
-          const { data } = await post(values);
+          const { data } = await post({ values, beforeUndo });
           markStale(gate, entitiesKey);
           return data;
         } finally {

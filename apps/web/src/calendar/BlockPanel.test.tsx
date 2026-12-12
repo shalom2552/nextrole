@@ -1,4 +1,4 @@
-import { changeToast, blockType, blockValues, copy, type EntityRecord, optionLists, settingDefaults, wallInstant } from "@nextrole/shared";
+import { changeToast, blockType, blockValues, copy, type EntityRecord, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -232,6 +232,29 @@ test("a new Block's panel has the parts a saved one has, and a Contact and notes
   expect(within(saved).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi");
 });
 
+test("a new Block's panel shows Repeat before it is saved, and a repeat picked there goes out with the name", async () => {
+  await openAddress("/calendar");
+  fireEvent.click(await screen.findByRole("button", { name: newBlock }));
+  const panel = await screen.findByRole("dialog", { name: newBlock });
+  const repeatRow = () => within(panel).getByRole("button", { name: new RegExp(`^${copy.records.notes.repeat}`) });
+
+  fireEvent.click(repeatRow());
+  fireEvent.click(within(screen.getByRole("radiogroup", { name: copy.records.notes.repeat })).getByRole("radio", { name: copy.optionLists.fixed.repeats.daily }));
+  fireEvent.click(repeatRow());
+  await act(async () => {});
+  expect(blockWrites()).toEqual([]);
+
+  const name = within(panel).getByRole("textbox", { name: words.name });
+  act(() => name.focus());
+  fireEvent.change(name, { target: { value: "Prep" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+
+  const start = at("2026-12-09", 13);
+  await waitFor(() =>
+    expect(blockWrites().map((write) => write.body)).toEqual([{ name: "Prep", color: null, ...blockValues({ start, end: at("2026-12-09", 14) }, reminderOf({ at: start, timed: true }, "daily")) }]),
+  );
+});
+
 test("Escape in a new Block's name asks before it drops a Contact picked for it", async () => {
   await openAddress("/calendar");
   fireEvent.click(await screen.findByRole("button", { name: newBlock }));
@@ -427,6 +450,35 @@ test("a click on an empty slot drafts an hour there, and Close drops a draft wit
   fireEvent.click(screen.getByRole("button", { name: copy.common.close }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(blockWrites()).toEqual([]);
+});
+
+test("Undo in a new Block's toast closes its panel first, so the gone Block is not read again", async () => {
+  await openAddress("/calendar");
+  fireEvent.click(await screen.findByRole("button", { name: newBlock }));
+  const name = within(await screen.findByRole("dialog", { name: newBlock })).getByRole("textbox", { name: words.name });
+  fireEvent.change(name, { target: { value: "Deep Work" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+  await screen.findByRole("dialog", { name: "Deep Work" });
+  const created = api.records.blocks?.find((record) => record.values.name === "Deep Work");
+  await waitFor(() => expect(address()).toBe(`/calendar?block=${created?.id}`));
+  const toast = toastOf(await screen.findByText(changeToast({ kind: "added", thing: copy.terms.block }) as string));
+
+  const rest = globalThis.fetch;
+  let reads = 0;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === `/api/entities/blocks/${created?.id}`) reads += 1;
+    if (url.startsWith("/api/changes/") && url.endsWith("/undo")) {
+      api.records.blocks = [outreach];
+      return Response.json({ undone: { id: "change-1", label: copy.changes.added(copy.terms.block, "Deep Work") } });
+    }
+    return rest(url, init);
+  });
+  fireEvent.click(within(toast).getByRole("button", { name: copy.common.undo }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("button", { name: /^Deep Work, / })).toBeNull());
+  expect(address()).toBe("/calendar");
+  expect(reads).toBe(0);
 });
 
 test("a Block gone by an undo elsewhere closes its panel after one read of it", async () => {

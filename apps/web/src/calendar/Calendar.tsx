@@ -362,6 +362,8 @@ function DayDate({ day, name, today, openDay }: { day: string; name: string; tod
 function DaySummary({ day, name, today, content, parts, onOpen }: { day: string; name: string; today: string; content: HeadDay; parts: ItemParts; onOpen: CalendarHead["openMore"] }) {
   const counts = useDayCounts(content.tasks, content.chips, today);
   const { open, overdue, done } = counts.tasks;
+  const [first, ...rest] = content.chips;
+  const firstHex = first && parts.hexOf(first.color);
   return (
     <button
       type="button"
@@ -372,16 +374,12 @@ function DaySummary({ day, name, today, content, parts, onOpen }: { day: string;
       className={cn("relative flex min-w-0 flex-1 items-center gap-calendar-day-head-gap rounded-item px-calendar-head-x py-calendar-date-y", pressLook)}
     >
       <DateFace day={day} today={day === today} />
-      {content.chips.length > 0 && (
-        <span className="flex min-w-0 gap-calendar-chips overflow-hidden">
-          {content.chips.map((item) => {
-            const hex = parts.hexOf(item.color);
-            return (
-              <span key={`${item.type}:${pieceKey(item)}:${item.field}`} style={hex === undefined ? undefined : colorStyle(hex)} className={cn(itemLook, summaryChipLook)}>
-                <ChipText item={item} />
-              </span>
-            );
-          })}
+      {first && (
+        <span className="flex min-w-0 gap-calendar-chips">
+          <span style={firstHex === undefined ? undefined : colorStyle(firstHex)} className={cn(itemLook, summaryChipLook)}>
+            <ChipText item={first} />
+          </span>
+          {rest.length > 0 && <span className={cn(itemLook, summaryChipLook, "shrink-0 tabular-nums")}>{`+${rest.length}`}</span>}
         </span>
       )}
       {open + done > 0 && (
@@ -461,7 +459,7 @@ function DayCell({ day, today, content, limit, more, busy, selected, held, parts
 }
 
 const chipLook = "relative flex h-chip w-full shrink-0 items-center gap-calendar-chip overflow-visible border-0 px-calendar-chip-x text-calendar-chip";
-const summaryChipLook = "flex h-chip min-w-0 max-w-full shrink-0 items-center gap-calendar-chip border-0 px-calendar-chip-x text-calendar-chip";
+const summaryChipLook = "flex h-chip min-w-0 items-center gap-calendar-chip border-0 px-calendar-chip-x text-calendar-chip";
 
 function AllDayChip({ item, selected, parts }: { item: DatedItem; selected: boolean; parts: ItemParts }) {
   return (

@@ -40,6 +40,7 @@ export type PanelKey = "name" | keyof BlockValues;
 interface BlockPanelProps {
   block: PanelBlock | null;
   draft: PanelDraft | null;
+  unsaved: boolean;
   timeZone: string;
   draftName: string;
   draftError: string | null;
@@ -69,14 +70,12 @@ const daysLater = (bottom: number) => Math.max(0, Math.ceil(bottom / minutesInDa
 const timesOf = (span: Span, timeZone: string): BlockTimes =>
   span.bottom > span.top ? spanTimes(span, timeZone) : { start: wallInstant(span.day, span.top, timeZone), end: wallInstant(span.day, span.bottom, timeZone) };
 
-export const holdsMore = (block: PanelBlock) => block.id === null && (block.application !== null || block.contact !== null || block.notes !== null);
-
 function kindOf(block: PanelBlock): string {
   if (block.id === null) return copy.records.page.new(copy.terms.block);
   return block.rule && block.rule.repeat !== "never" ? copy.calendar.repeatingBlock : copy.terms.block.title.one;
 }
 
-export function BlockPanel({ block, draft: edits, onClose, afterClose, onDelete, ...props }: BlockPanelProps) {
+export function BlockPanel({ block, draft: edits, unsaved, onClose, afterClose, onDelete, ...props }: BlockPanelProps) {
   const [held, setHeld] = useState(block);
   if (block && block !== held) setHeld(block);
   const shown = block ?? held;
@@ -112,7 +111,7 @@ export function BlockPanel({ block, draft: edits, onClose, afterClose, onDelete,
     >
       {shown && (
         <DialogViewBody footer={edits?.dirty && <DraftBar draft={edits} />}>
-          <DraftMark dirty={edits?.dirty === true || holdsMore(shown)} />
+          <DraftMark dirty={unsaved} />
           <PanelFields
             key={`${shown.key}:${edits?.fresh ?? 0}`}
             block={{ ...shown, related: { ...shown.related, ...picked } }}
@@ -145,7 +144,7 @@ function DraftBar({ draft }: { draft: PanelDraft }) {
   );
 }
 
-type FieldsProps = Omit<BlockPanelProps, "block" | "draft" | "onClose" | "afterClose" | "onDelete" | "onRule"> & {
+type FieldsProps = Omit<BlockPanelProps, "block" | "draft" | "unsaved" | "onClose" | "afterClose" | "onDelete" | "onRule"> & {
   block: PanelBlock;
   instant: boolean;
   onRule: (rule: Reminder, name: string) => void;
@@ -175,7 +174,7 @@ function PanelFields({ block, instant, timeZone, draftName, draftError, onDraftN
       </div>
       <WhenFields times={block.times} timeZone={timeZone} onSave={onTimes} />
       <div data-slot="record-properties" className="flex flex-col">
-        {block.rule && <RepeatField rule={block.rule} instant={instant} onSave={(rule) => onRule(rule, block.name)} />}
+        {block.rule && <RepeatField rule={block.rule} instant={instant || !saved} onSave={(rule) => onRule(rule, block.name)} />}
         {property(colorField)}
         {linkFields.map(property)}
       </div>

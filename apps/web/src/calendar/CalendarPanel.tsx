@@ -6,7 +6,7 @@ import { LoadingBlock } from "../components/LoadError";
 import { calendarPanelScrollerProps } from "../components/page-scroller";
 import type { Exit } from "../hooks/use-exit";
 import { AddTaskRow } from "../tasks/AddTaskRow";
-import { DayPanelTasks, dayValues } from "./DayTasks";
+import { DayPanelTasks, dayValues, useCounts } from "./DayTasks";
 
 export interface PanelRead {
   tasks: ReadonlyMap<string, readonly DatedItem[]>;
@@ -55,7 +55,7 @@ export function CalendarPanel({ exit, days, read, adds, today, timeZone }: Calen
             {oneDay
               ? body(first)
               : [lead, ...days.filter((day) => day !== lead)].map((day) => (
-                  <PanelDay key={day} label={dayTitle(day)} count={read ? tasksOf(day).length : null} open={day === lead}>
+                  <PanelDay key={day} label={dayTitle(day)} tasks={read ? tasksOf(day) : null} today={today} open={day === lead}>
                     {body(day)}
                   </PanelDay>
                 ))}
@@ -67,8 +67,17 @@ export function CalendarPanel({ exit, days, read, adds, today, timeZone }: Calen
   );
 }
 
-function PanelDay({ label, count, open: opensOpen, children }: { label: string; count: number | null; open: boolean; children: ReactNode }) {
+interface PanelDayProps {
+  label: string;
+  tasks: readonly DatedItem[] | null;
+  today: string;
+  open: boolean;
+  children: ReactNode;
+}
+
+function PanelDay({ label, tasks, today, open: opensOpen, children }: PanelDayProps) {
   const [open, setOpen] = useState(opensOpen);
+  const counts = useCounts(tasks ?? noTasks, today);
   const contentId = useId();
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col">
@@ -76,7 +85,7 @@ function PanelDay({ label, count, open: opensOpen, children }: { label: string; 
         <CollapsibleTrigger asChild>
           <FoldButton open={open} controls={contentId} className="text-group">
             {label}
-            {count !== null && <span className="text-count text-faint">{count}</span>}
+            {tasks && <span className="text-count text-faint">{counts.open}</span>}
           </FoldButton>
         </CollapsibleTrigger>
       </h4>

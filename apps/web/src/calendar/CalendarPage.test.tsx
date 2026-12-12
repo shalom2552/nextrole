@@ -400,6 +400,19 @@ test("on a phone Day view the head is one row: the date, the day's all-day items
   });
 });
 
+test("on a phone Day view the head shows the first all-day item whole or cut with an ellipsis, and the rest as one +N", async () => {
+  setup({ contacts: fiveFollowUps() });
+  await onPhone(async () => {
+    await openAddress("/calendar?day=2026-12-11");
+    await screen.findByRole("region", { name: "Friday, December 11" });
+    const row = await within(allDayGroup("Friday, December 11")).findByRole("button", { name: `Friday, December 11, ${copy.calendar.allDayItems(5)}` });
+    expect(row.textContent).toContain("+4");
+    const shown = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"].filter((name) => row.textContent?.includes(name));
+    expect(shown).toHaveLength(1);
+    expect(within(row).getByText(new RegExp(shown[0] ?? "")).className).toContain("truncate");
+  });
+});
+
 test("on a phone Day view a day with no Tasks shows only its date, and the row still opens the sheet to add one", async () => {
   setup({ tasks: someTasks() });
   await onPhone(async () => {
@@ -539,6 +552,27 @@ test("an open Block stays open through a Day and Week switch, and Day shows the 
   await waitFor(() => expect(new URLSearchParams(window.location.search).get("view")).toBe("week"));
   expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7"), hidden: true })).toBeDefined();
   expect(screen.getByRole("dialog", { name: "Interview Prep" })).toBeDefined();
+});
+
+test("closing a Block keeps the view picked while it was open, by Close and by Back", async () => {
+  await openCalendar("/calendar?view=week");
+  fireEvent.click(await screen.findByRole("button", { name: blockName("Interview Prep") }));
+  await screen.findByRole("dialog", { name: "Interview Prep" });
+  fireEvent.click(pickedView(copy.calendar.dayView));
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get("view")).toBe("day"));
+
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Interview Prep" })).getByRole("button", { name: copy.common.close }));
+  await waitFor(() => expect(address()).toBe("/calendar?view=day&day=2026-12-09"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  fireEvent.click(await screen.findByRole("button", { name: blockName("Interview Prep") }));
+  await screen.findByRole("dialog", { name: "Interview Prep" });
+  fireEvent.click(pickedView(copy.calendar.weekView));
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get("view")).toBe("week"));
+
+  act(() => window.history.back());
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(address()).toBe("/calendar?view=week&day=2026-12-09"));
 });
 
 test("a busy day keeps every item, with overlapping ones side by side", async () => {
@@ -895,7 +929,7 @@ test("in Day view a day panel names the day, counts its Blocks and lists its Tas
   });
 });
 
-test("from xl Week has the same panel: the week's Blocks counted and its Tasks by day, today first and open, the other days folded and each opening on its own", async () => {
+test("from xl Week has the same panel: the week's Blocks counted and its Tasks by day, today first and open, the other days folded with their open Tasks counted and each opening on its own", async () => {
   setup({ tasks: someTasks() });
   await onWide(async () => {
     await openCalendar("/calendar?view=week");
@@ -905,7 +939,7 @@ test("from xl Week has the same panel: the week's Blocks counted and its Tasks b
       within(panel())
         .getAllByRole("heading", { level: 4 })
         .map((heading) => heading.textContent),
-    ).toEqual(["Wednesday, Dec 92", "Monday, Dec 71", "Tuesday, Dec 81", "Thursday, Dec 100", "Friday, Dec 110", "Saturday, Dec 120", "Sunday, Dec 130"]);
+    ).toEqual(["Wednesday, Dec 92", "Monday, Dec 70", "Tuesday, Dec 81", "Thursday, Dec 100", "Friday, Dec 110", "Saturday, Dec 120", "Sunday, Dec 130"]);
     expect(
       within(panel())
         .getAllByRole("button", { expanded: true })
@@ -935,6 +969,30 @@ test("a day with no Blocks says how to add one, and Add Task in the day panel fi
   await waitFor(() => expect(posts()).toHaveLength(1));
   expect(posts()[0]?.body).toMatchObject({ title: "Plan the week", day: { at: "2026-12-10T00:00:00.000Z", timed: false } });
   await waitFor(() => expect(panelTitles(panel())).toEqual(["Plan the week"]));
+});
+
+test("a Task added in the day panel shows as waiting under the box until the day is read again, so the typed title never just vanishes", async () => {
+  await openCalendar("/calendar?view=day&day=2026-12-10");
+  const panel = () => dayPanel("Thursday, Dec 10");
+  const box = await within(panel()).findByRole("textbox", { name: copy.records.tasks.add });
+  const rest = globalThis.fetch;
+  const read = hold();
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url.startsWith("/api/dated?") && posts().length > 0) await read.promise;
+    return rest(url, init);
+  });
+
+  fireEvent.change(box, { target: { value: "Plan the week" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect((box as HTMLTextAreaElement).value).toBe("");
+  await waitFor(() => expect(posts()).toHaveLength(1));
+  await act(async () => {});
+  expect(within(panel()).getByText("Plan the week").closest("[data-slot=pending-task]")).not.toBeNull();
+  expect(panelTitles(panel())).toEqual([]);
+
+  act(() => read.release());
+  await waitFor(() => expect(panelTitles(panel())).toEqual(["Plan the week"]));
+  expect(panel().querySelector("[data-slot=pending-task]")).toBeNull();
 });
 
 test("a tick in the day panel ticks the head's row at once", async () => {

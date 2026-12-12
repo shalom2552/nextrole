@@ -1,5 +1,6 @@
 import { copy, type EntityValues, type Said, taskType } from "@nextrole/shared";
 import { PlusIcon } from "lucide-react";
+import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "../api/client";
 import { ErrorText } from "../components/ErrorText";
@@ -12,22 +13,49 @@ import { useAddedHere } from "../lists/kept-places";
 const label = copy.records.tasks.add;
 const shownInPlace: Said = { kind: "saved" };
 
+interface PendingTask {
+  key: number;
+  title: string;
+}
+
 export function useAddTask(values?: EntityValues) {
-  const { mutateAsync } = useCreateEntity(taskType, shownInPlace);
   const added = useAddedHere();
-  return useAddLine((typed) =>
-    mutateAsync({ ...values, [taskType.titleField]: typed.trim() }).then(
-      (written) => {
-        added?.(written.data.id);
-        return null;
-      },
-      (failure: unknown) => errorMessage(failure),
-    ),
+  const { mutateAsync } = useCreateEntity(taskType, shownInPlace, { waitsForRefetch: added === null });
+  const [pending, setPending] = useState<readonly PendingTask[]>([]);
+  const nextKey = useRef(0);
+  const line = useAddLine((typed) => {
+    const title = typed.trim();
+    nextKey.current += 1;
+    const key = nextKey.current;
+    setPending((was) => [...was, { key, title }]);
+    return mutateAsync({ ...values, [taskType.titleField]: title })
+      .then(
+        (written) => {
+          added?.(written.data.id);
+          return null;
+        },
+        (failure: unknown) => errorMessage(failure),
+      )
+      .finally(() => setPending((was) => was.filter((each) => each.key !== key)));
+  });
+  return { ...line, pending };
+}
+
+export function PendingTasks({ pending, className }: { pending: readonly PendingTask[]; className?: string }) {
+  if (pending.length === 0) return null;
+  return (
+    <ul aria-busy="true" className={cn("flex min-w-0 flex-col", className)}>
+      {pending.map((task) => (
+        <li key={task.key} data-slot="pending-task" className="truncate text-faint">
+          {task.title}
+        </li>
+      ))}
+    </ul>
   );
 }
 
 export function AddTaskRow({ values, inCard = false }: { values?: EntityValues; inCard?: boolean }) {
-  const { error, errorId, input } = useAddTask(values);
+  const { error, errorId, input, pending } = useAddTask(values);
 
   return (
     <div data-slot="add-task" className={cn("border-b last:border-b-0", inCard ? "px-card py-linked-row-y" : "px-edge py-stacked-y")}>
@@ -43,6 +71,7 @@ export function AddTaskRow({ values, inCard = false }: { values?: EntityValues; 
             {error}
           </ErrorText>
         )}
+        <PendingTasks pending={pending} className="col-start-2 text-body" />
       </div>
     </div>
   );

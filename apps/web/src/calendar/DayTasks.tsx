@@ -15,7 +15,7 @@ import type { WhenTone } from "../components/when-tone";
 import { placed } from "../entities/fields/controls";
 import { recordPath } from "../entities/paths";
 import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
-import { AddTaskRow, useAddTask } from "../tasks/AddTaskRow";
+import { AddTaskRow, PendingTasks, useAddTask } from "../tasks/AddTaskRow";
 import { TaskTick, useShownDone } from "../tasks/TaskTick";
 import { taskTickKey } from "../tasks/use-tick";
 
@@ -100,7 +100,7 @@ export function HeadAddTask({ day }: { day: string }) {
 }
 
 function HeadAddBox({ day, onClose }: { day: string; onClose: (refocus: boolean) => void }) {
-  const { error, errorId, input } = useAddTask(dayValues(day));
+  const { error, errorId, input, pending } = useAddTask(dayValues(day));
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     void input.onKeyDown(event);
     if (event.key === "Escape") onClose(true);
@@ -119,6 +119,7 @@ function HeadAddBox({ day, onClose }: { day: string; onClose: (refocus: boolean)
         className="h-calendar-add"
       />
       {error && <ErrorText id={errorId}>{error}</ErrorText>}
+      <PendingTasks pending={pending} className="px-calendar-head-x text-calendar-task" />
     </div>
   );
 }
@@ -149,10 +150,13 @@ interface DayCountProps {
   onOpen: (day: string, opener: HTMLElement) => void;
 }
 
+export function useCounts(items: readonly DatedItem[], today: string): Counts {
+  return countOf(items, today, usePendingTicks());
+}
+
 export function useDayCounts(tasks: readonly DatedItem[], others: readonly DatedItem[], today: string) {
-  const pending = usePendingTicks();
-  const taskCount = countOf(tasks, today, pending);
-  const otherCount = countOf(others, today, pending);
+  const taskCount = useCounts(tasks, today);
+  const otherCount = useCounts(others, today);
   return { tasks: taskCount, others: otherCount, label: countLabel(taskCount, otherCount) };
 }
 

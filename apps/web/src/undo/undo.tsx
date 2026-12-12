@@ -250,12 +250,25 @@ interface UndoableMutationOptions<Data, Variables> {
   cache: (queryClient: QueryClient, data: Data, variables: Variables) => void;
   refetch: Refetch | ((variables: Variables) => Refetch);
   onSuccess?: (data: Data) => unknown;
+  beforeUndo?: (variables: Variables, data: Data) => void;
+  waitsForRefetch?: boolean;
   said: Said | ((variables: Variables, data: Data) => Said);
   errorToast?: string | ((variables: Variables) => string);
   offer?: (answer: Written<Data>) => ToastOffer | undefined;
 }
 
-export function useUndoableMutation<Data, Variables>({ mutationKey, mutationFn, cache, refetch, onSuccess, said, errorToast, offer: offers }: UndoableMutationOptions<Data, Variables>) {
+export function useUndoableMutation<Data, Variables>({
+  mutationKey,
+  mutationFn,
+  cache,
+  refetch,
+  onSuccess,
+  beforeUndo,
+  waitsForRefetch = false,
+  said,
+  errorToast,
+  offer: offers,
+}: UndoableMutationOptions<Data, Variables>) {
   const undo = useUndo();
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -274,13 +287,18 @@ export function useUndoableMutation<Data, Variables>({ mutationKey, mutationFn, 
       if (change) forgetToastUndo();
       if (change && words !== null) spoken.set(change.id, words);
       if (change && words !== null) {
-        showUndoToast(words, () => undo.mutate({ kind: "change", id: change.id, refocus: pressed, said: words }), {
+        const onUndo = () => {
+          beforeUndo?.(variables, data);
+          undo.mutate({ kind: "change", id: change.id, refocus: pressed, said: words });
+        };
+        showUndoToast(words, onUndo, {
           note: offer?.note ?? ("note" in told ? told.note : undefined),
           other: offer && { label: offer.action, onPress: () => void offer.onAction().then(() => refocusIfLost(pressed)) },
         });
       }
       await onSuccess?.(data);
-      void refetchAfterWrite(queryClient, keys, overMove);
+      const refetched = refetchAfterWrite(queryClient, keys, overMove);
+      if (waitsForRefetch) await refetched;
     },
     onError: errorToast === undefined ? undefined : (error, variables) => showErrorToast(error, typeof errorToast === "function" ? errorToast(variables) : errorToast),
   });

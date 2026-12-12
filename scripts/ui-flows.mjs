@@ -107,6 +107,55 @@ function savedNameState(h, { tag, on }) {
   return { panel: box ? box.value : (panel?.textContent ?? null), grid };
 }
 
+function promptState(h) {
+  return [...document.querySelectorAll("[role=alertdialog]")].filter(h.visible).map((dialog) => dialog.querySelector("h2")?.textContent ?? "alert");
+}
+
+function mentionState(h) {
+  return {
+    list: [...document.querySelectorAll("[cmdk-item]")].some(h.visible),
+    panel: [...document.querySelectorAll("[role=dialog]")].some(h.visible),
+    prompt: [...document.querySelectorAll("[role=alertdialog]")].some(h.visible),
+  };
+}
+
+function mentionCloseFlow(how, close) {
+  return {
+    name: `${how} with the mention list open`,
+    async run(f) {
+      const { page } = f;
+      const block = await f.make("blocks", blockOn(dayBefore(f.today), 10, 11, `${TAG} mention`, "daily"));
+      await page.goto(`${BASE}/calendar?view=day&day=${f.today}&block=${block.id}&on=${f.today}`);
+      await page.locator("[role=dialog] [contenteditable=true]").filter({ visible: true }).first().tap();
+      await page.keyboard.type("note @a");
+      await page.locator("[cmdk-item]").filter({ visible: true }).first().waitFor();
+      f.writes.length = 0;
+      await f.watch(mentionState);
+      await close(page);
+      const states = await f.settle();
+      const end = states.at(-1).state;
+      f.expect(!end.list && end.panel && !end.prompt, `only the list should close, it ended ${JSON.stringify(end)}`);
+      f.expect(
+        states.every((s) => !s.state.prompt),
+        "it asked to discard",
+      );
+      f.expect(f.writes.length === 0, `it saved: ${f.writes.join(", ")}`);
+      return states;
+    },
+  };
+}
+
+async function newBlockWithContact(f) {
+  const { page } = f;
+  await page.goto(`${BASE}/calendar?view=day`);
+  await page.getByRole("button", { name: "New Block", exact: true }).filter({ visible: true }).first().tap();
+  const panel = page.locator("[role=dialog]").filter({ visible: true }).last();
+  await panel.locator("[data-slot=record-property]").filter({ hasText: "Contact" }).locator("button").first().tap();
+  await page.locator("[role=option]").filter({ visible: true }).nth(1).tap();
+  await page.locator("[role=option]").first().waitFor({ state: "hidden" });
+  await page.locator("[name=blocks-name]").filter({ visible: true }).first().tap();
+}
+
 const show = (states) => states.map((s) => `${JSON.stringify(s.state)} @${s.at - states[0].at}ms`).join(" -> ");
 
 function tickFlow(where, path, opener) {
@@ -223,6 +272,39 @@ const flows = [
     await f.page.getByRole("button", { name: "New Block", exact: true }).filter({ visible: true }).first().tap();
     return f.page.locator("[name=blocks-name]").filter({ visible: true }).first();
   }),
+  {
+    name: "save a new Block that holds a Contact",
+    async run(f) {
+      await newBlockWithContact(f);
+      await f.page.keyboard.type(`${TAG} new with contact`);
+      f.writes.length = 0;
+      await f.watch(promptState);
+      await f.page.keyboard.press("Enter");
+      const states = await f.settle();
+      const prompted = states.filter((s) => s.state.length > 0);
+      f.expect(prompted.length === 0, `saving asked ${JSON.stringify(prompted[0]?.state)}`);
+      f.expect(f.writes.length === 1, `one save request, saw ${f.writes.length}: ${f.writes.join(", ") || "none"}`);
+      return states;
+    },
+  },
+  {
+    name: "drop a new Block that holds a Contact",
+    async run(f) {
+      const { page } = f;
+      await newBlockWithContact(f);
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Discard", exact: true }).tap();
+      await f.watch(promptState);
+      const states = await f.settle();
+      const prompted = states.filter((s) => s.state.length > 0);
+      f.expect(prompted.length === 0, `after Discard it asked again: ${JSON.stringify(prompted[0]?.state)}`);
+      const open = await page.locator("[role=dialog]").filter({ visible: true }).count();
+      f.expect(open === 0, "the panel should close after Discard");
+      return states;
+    },
+  },
+  mentionCloseFlow("Back", (page) => page.evaluate(() => history.back())),
+  mentionCloseFlow("Escape", (page) => page.keyboard.press("Escape")),
   nameEnterFlow("a Task's record name", async (f) => {
     const task = await f.make("tasks", taskOn(f.today, `${TAG} record name`));
     await f.page.goto(`${BASE}/tasks/${task.id}`);

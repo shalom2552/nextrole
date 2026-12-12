@@ -7,6 +7,12 @@ import { installLayers, useBackCloses } from "./history-layers";
 import { PickerSurface } from "./picker/PickerSurface";
 import { DialogViewBody, ResponsiveDialog, useDialogDraft, useDialogStack, useDialogView } from "./ResponsiveDialog";
 
+declare module "@tanstack/history" {
+  interface HistoryState {
+    marked?: boolean;
+  }
+}
+
 function Body({ dirty }: { dirty: boolean }) {
   const stack = useDialogStack();
   const view = useDialogView();
@@ -23,6 +29,9 @@ function Body({ dirty }: { dirty: boolean }) {
       </button>
       <button type="button" onClick={() => void navigate({ to: "/", search: { q: "a" }, replace: true, state: true })}>
         Filter
+      </button>
+      <button type="button" onClick={() => void navigate({ to: "/", search: { q: "c" }, replace: true, state: (was) => ({ ...was, marked: true }) })}>
+        Mark
       </button>
       <button type="button" onClick={() => void navigate({ to: "/", search: { q: "b" }, replace: true })}>
         Reset
@@ -234,6 +243,21 @@ test("a change to the page's URL made in the sheet keeps it open, and stays once
   userBack();
   await waitFor(() => expect(sheet()).toBeNull());
   await waitFor(() => expect(at()).toEqual({ path: "/?q=a", index: 0 }));
+});
+
+test("a change to the page's state made in the sheet stays once it closes", async () => {
+  const { router, at, userBack } = renderPage();
+  await openSheet();
+  await waitFor(() => expect(at().index).toBe(1));
+
+  fireEvent.click(screen.getByRole("button", { name: "Mark" }));
+  await waitFor(() => expect(at().path).toBe("/?q=c"));
+  expect(sheet()).not.toBeNull();
+
+  userBack();
+  await waitFor(() => expect(sheet()).toBeNull());
+  await waitFor(() => expect(at()).toEqual({ path: "/?q=c", index: 0 }));
+  expect(router.history.location.state.marked).toBe(true);
 });
 
 test("a replace that drops the entry's state closes the sheet and leaves the page one entry", async () => {
