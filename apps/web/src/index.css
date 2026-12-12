@@ -2831,3 +2831,19 @@ html[data-theme-switching] {
     opacity: 0;
   }
 }
+[data-view-switched="day"] {
+  animation: calendar-day-in var(--duration-surface) var(--ease-out);
+}
+[data-view-switched="week"] {
+  animation: calendar-week-in var(--duration-surface) var(--ease-out);
+}
+@keyframes calendar-day-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes calendar-week-in {
+  from {
+    opacity: 0;
+  }
+}

@@ -148,7 +148,9 @@ test("a tick on a repeating Task writes its next date and keeps it open, and the
   renderTasks([task(1, "Check the job boards", daily), task(2, "Tidy the desk", untimed(0)), task(3, "Later", untimed(4))]);
   const box = await region();
   await waitFor(() => expect(rowTitles(box)).toEqual(["Check the job boards", "Tidy the desk", "Later"]));
-  expect(within(box).getByText(repeatWords({ ...daily, repeat: "daily" }, whenDay(daily)) as string)).toBeDefined();
+  const said = repeatWords({ ...daily, repeat: "daily" }, whenDay(daily)) as string;
+  expect(within(box).getByRole("img", { name: said })).toBeDefined();
+  expect(within(box).queryByText(said)).toBeNull();
   const before = reads();
 
   fireEvent.click(tickOf(box, "Check the job boards"));

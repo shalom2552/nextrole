@@ -27,6 +27,8 @@ export function blockTimes(values: Values): BlockTimes | null {
   return start && typeof values.end === "string" ? { start: start.at, end: values.end } : null;
 }
 
+export const isDeletedDay = (values: Values) => values.skipped === true;
+
 const length = ({ start, end }: BlockTimes) => Date.parse(end) - Date.parse(start);
 
 function editLabel(written: Values, name: string, before: Values): string | undefined {

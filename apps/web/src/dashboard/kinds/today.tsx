@@ -4,7 +4,7 @@ import { CalendarCheckIcon, CalendarDaysIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { browserTimeZone } from "../../api/client";
 import { todayRowKey, useTodayCut } from "../../calendar/api";
-import { calendarPath } from "../../calendar/paths";
+import { blockInDay, calendarPath } from "../../calendar/paths";
 import { Loaded } from "../../components/LoadError";
 import { useMinuteClock } from "../../hooks/use-minute-clock";
 import { useToday } from "../../hooks/use-today";
@@ -60,6 +60,7 @@ export default defineWidgetKind({
                 <WidgetRecordRow
                   key={todayRowKey(block)}
                   record={{ type: block.type, id: block.id }}
+                  link={{ to: calendarPath, search: blockInDay(block, today) }}
                   title={block.title}
                   when={block.at && block.end ? formatClockRange(block.at, block.end, timeZone) : ""}
                   tone={over ? "done" : "due"}

@@ -65,6 +65,17 @@ function datedOptions(queryClient: QueryClient, range: DatedRange) {
   });
 }
 
+export type Placed = "drawn" | "away" | "gone" | null;
+
+export function placedOn(queryClient: QueryClient, week: DatedWeek | undefined, settled: boolean, on: string, key: string): Placed {
+  const holds = (items: readonly DatedItem[] | undefined) => items?.some((item) => isBlockItem(item) && pieceKey(item) === key) === true;
+  if (!week) return null;
+  if (holds(week.items)) return "drawn";
+  if (on < week.range.from || on > week.range.to) return "away";
+  if (!settled || queryClient.isFetching({ queryKey: datedRoot }) > 0) return null;
+  return queryClient.getQueriesData<DatedWeek>({ queryKey: datedRoot }).some(([, each]) => holds(each?.items)) ? "drawn" : "gone";
+}
+
 export function useBesideDated(range: DatedRange, drawn: boolean) {
   const queryClient = useQueryClient();
   return useQuery({ ...datedOptions(queryClient, range), enabled: (query) => drawn && query.state.data === undefined });

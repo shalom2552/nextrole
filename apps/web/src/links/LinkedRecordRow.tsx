@@ -9,9 +9,15 @@ import { type WhenTone, whenTones } from "../components/when-tone";
 import { EntityAvatar } from "../entities/look";
 import { recordPath } from "../entities/paths";
 
+export interface RowLink {
+  to: string;
+  search: Record<string, string>;
+}
+
 interface LinkedRecordRowProps {
   type: EntityType;
   id: string;
+  link?: RowLink | undefined;
   title: string;
   emptyTitle?: string;
   subtitle?: ReactNode;
@@ -34,6 +40,7 @@ interface LinkedRecordRowProps {
 export function LinkedRecordRow({
   type,
   id,
+  link,
   title,
   emptyTitle,
   subtitle,
@@ -73,7 +80,7 @@ export function LinkedRecordRow({
         </span>
       )}
       <Link
-        to={recordPath(type, id)}
+        {...(link ?? { to: recordPath(type, id) })}
         className={cn(
           "flex min-w-0 flex-1 items-center gap-linked-row self-stretch py-linked-row-y",
           lead ? "ps-linked-row" : inCard ? "ps-card" : "ps-linked-row-x",

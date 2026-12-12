@@ -140,6 +140,7 @@ export function occurrenceWrite(
   const { keys, start } = shape;
   const rule = readReminder(series.values[start.key]);
   if (!rule || !isOccurrence(rule, day, timeZone, weekStart)) return refused(400, words.notOccurrenceError);
+  if (part?.values[keys.skipped] === true) return refused(409, words.deletedError);
   const edits = given && withoutSeries(shape, given);
   const sent = edits && Object.hasOwn(edits, start.key) ? readReminder(edits[start.key]) : null;
   const kept = sent === null || sameRule(sent, rule);

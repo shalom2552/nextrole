@@ -109,6 +109,7 @@ export function DayChip({ day, tasks, others = noOthers, onOpen, button = false,
   const empty = shown === 0 && done === 0;
   if (empty && !(button && adds)) return null;
   const tone = counts.overdue > 0 ? "overdue" : shown > 0 ? "open" : "done";
+  const allLate = counts.overdue > 0 && counts.overdue >= shown;
   const Icon = shown > 0 ? TaskIcon : CheckIcon;
   const number = shown > 0 ? shown : done;
   const { labels } = taskType;
@@ -127,10 +128,10 @@ export function DayChip({ day, tasks, others = noOthers, onOpen, button = false,
         <button type="button" data-slot="calendar-day-chip" data-row="" data-day={day} data-tone={tone} aria-describedby={detailId} onClick={open} className={cn(dayRowLook, "tabular-nums")}>
           <Icon aria-hidden className={cn(dayRowIcon, tone === "done" ? "text-faint" : "text-muted-foreground")} />
           <span className="flex-1 truncate">
-            <span className={cn(tone === "done" && "text-faint")}>{shown > 0 ? copy.calendar.toDo(shown) : copy.calendar.doneCount(done)}</span>
+            {!allLate && <span className={cn(tone === "done" && "text-faint")}>{shown > 0 ? copy.calendar.toDo(shown) : copy.calendar.doneCount(done)}</span>}
             {counts.overdue > 0 && (
               <>
-                {copy.common.listSeparator}
+                {!allLate && copy.common.listSeparator}
                 <span className="text-overdue">{copy.calendar.overdueCount(counts.overdue)}</span>
               </>
             )}

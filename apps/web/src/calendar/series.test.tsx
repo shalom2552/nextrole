@@ -1,4 +1,4 @@
-import { blockType, blockValues, changeToast, copy, type EntityRecord, emptyEntityValues, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
+import { blockType, blockValues, changeToast, copy, type EntityRecord, emptyEntityValues, formatWeekdayOf, optionLists, reminderOf, settingDefaults, wallInstant } from "@nextrole/shared";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browserTimeZone } from "../api/client";
@@ -273,10 +273,38 @@ test("a series' address with no day opens its next day from today", async () => 
   await waitFor(() => expect(address()).toBe(`/calendar?block=${outreach.id}&on=2026-12-09`));
 });
 
-test("an address whose day is not one of the series' days opens the next day that is", async () => {
+test("an address whose day is not one of the series' days opens no panel and stays on its days", async () => {
   await openAddress(`/calendar?block=${outreach.id}&on=2026-12-12`);
-  await waitFor(() => expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({ block: outreach.id, on: "2026-12-14", day: "2026-12-14" }));
+  await waitFor(() => expect(address()).toBe("/calendar"));
+  expect(screen.queryByRole("dialog", { name: "Outreach" })).toBeNull();
+  expect(pieces()).toHaveLength(5);
+});
+
+const deletedDay = testRecord(91, { ...outreach.values, ...blockValues({ start: at("2026-12-10", 9), end: at("2026-12-10", 10) }), series: outreach.id, seriesDay: "2026-12-10", skipped: true });
+
+test("an address of a deleted day by the series and day opens no panel", async () => {
+  setup([outreach, deletedDay]);
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
+  await waitFor(() => expect(pieces()).toHaveLength(4));
+  await waitFor(() => expect(address()).toBe("/calendar"));
+  expect(screen.queryByRole("dialog", { name: "Outreach" })).toBeNull();
+  expect(blockWrites()).toEqual([]);
+});
+
+test("an address of a deleted day by its own id opens no panel and says the Block doesn't exist", async () => {
+  setup([outreach, deletedDay]);
+  await openAddress(`/calendar?block=${deletedDay.id}`);
+  expect(await screen.findByText(copy.calendar.blockGone)).toBeDefined();
+  await waitFor(() => expect(address()).toBe("/calendar"));
+  expect(screen.queryByRole("dialog", { name: "Outreach" })).toBeNull();
+  expect(blockWrites()).toEqual([]);
+});
+
+test("an address of a day outside the shown days shows that day with its panel", async () => {
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-17`);
+  await waitFor(() => expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({ block: outreach.id, on: "2026-12-17", day: "2026-12-17" }));
   await screen.findByRole("dialog", { name: "Outreach" });
+  expect(pieceOn("Thursday, December 17")).toBeDefined();
 });
 
 test("every 2 weeks draws its days by the week start in Settings", async () => {
@@ -331,6 +359,25 @@ test("Weekly on a one-off Block saves its repeat in one change, and the panel th
   );
   await waitFor(() => expect(address()).toBe(`/calendar?block=${single.id}&on=2026-12-10`));
   expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("Weekly on days that leave out a one-off Block's day moves the Block to the first chosen day on or after it, keeping its length", async () => {
+  const single = testRecord(93, { ...emptyEntityValues(blockType), name: "Prep", color: null, ...blockValues({ start: at("2026-12-10", 13), end: at("2026-12-10", 14) }) });
+  setup([single]);
+  await openAddress(`/calendar?block=${single.id}`);
+  await screen.findByRole("dialog", { name: "Prep" });
+
+  fireEvent.click(within(repeatGroup()).getByRole("radio", { name: copy.optionLists.fixed.repeats.weekly }));
+  const well = screen.getByRole("group", { name: copy.records.notes.repeat });
+  fireEvent.click(within(well).getByRole("button", { name: formatWeekdayOf(1, "long") }));
+  fireEvent.click(within(well).getByRole("button", { name: formatWeekdayOf(4, "long") }));
+  foldRepeat();
+
+  const moved = { start: at("2026-12-14", 13), end: at("2026-12-14", 14) };
+  await waitFor(() =>
+    expect(blockWrites()).toEqual([{ method: "PATCH", url: `/api/entities/blocks/${single.id}`, body: blockValues(moved, reminderOf({ at: moved.start, timed: true }, "weekly", { days: [1] })) }]),
+  );
+  await waitFor(() => expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({ block: single.id, on: "2026-12-14", day: "2026-12-14" }));
 });
 
 test("Never from one day of a repeating Block stops it from that day on, with no question", async () => {

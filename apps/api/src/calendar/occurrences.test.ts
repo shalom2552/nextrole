@@ -109,6 +109,26 @@ describe("only this day", () => {
     expect(await rows()).toEqual(before);
   });
 
+  test("a deleted day refuses every write, by the series or by its own id, and Undo still brings it back", async () => {
+    const series = await outreach();
+    const { data: part, change: made } = await written(await remove(series.id, "2026-11-24", "day"));
+    const after = await rows();
+
+    for (const scope of ["day", "after", "all"] as const) {
+      for (const id of [series.id, part.id]) {
+        const changed = await change(id, "2026-11-24", scope, { name: "Ghost" });
+        expect(changed.statusCode).toBe(409);
+        expect(changed.json().message).toBe(words.deletedError);
+        expect((await remove(id, "2026-11-24", scope)).statusCode).toBe(409);
+      }
+    }
+    expect(await rows()).toEqual(after);
+
+    await undo(made.id);
+    expect(await week("2026-11-23")).toEqual(outreachWeek);
+    await written(await change(series.id, "2026-11-24", "day", { name: "Back" }));
+  });
+
   test("a past day changes on its own, and a changed past day can be deleted", async () => {
     const series = await outreach();
     const { data: part } = await written(await change(series.id, "2026-11-18", "day", { name: "Earlier" }));

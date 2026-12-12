@@ -3,7 +3,7 @@ import { createContext, Fragment, type ReactNode, useCallback, useContext, useLa
 import { cn } from "@/lib/utils";
 import { useBelow } from "../hooks/use-below";
 import { useReaches } from "../hooks/use-main-reaches";
-import { LinkedRecordRow, RowWhen } from "../links/LinkedRecordRow";
+import { LinkedRecordRow, type RowLink, RowWhen } from "../links/LinkedRecordRow";
 import { canMove } from "../settings/motion";
 import { type Handoff, type ListRow, moveRows, noMoves, nextRows, type RowMoves, resize } from "./row-motion";
 import { useKeepHeight } from "./landed";
@@ -140,6 +140,8 @@ export function WidgetMoreSpace() {
 
 interface WidgetRecordRowProps {
   record: RecordRef<string>;
+  link?: RowLink;
+  rule?: unknown;
   title: string;
   detail?: string | null;
   when: string;
@@ -150,17 +152,23 @@ interface WidgetRecordRowProps {
   actions?: ((write: RowWrite) => ReactNode) | undefined;
 }
 
-export function WidgetRecordRow({ record, title, detail, when, tone, lead, done, muted, actions }: WidgetRecordRowProps) {
+export function WidgetRecordRow({ record, link, rule, title, detail, when, tone, lead, done, muted, actions }: WidgetRecordRowProps) {
   const type = entityTypeOf(record.type);
   const narrow = useNarrowRows();
   const write = useRowWrite();
   if (!type) return null;
-  const lines = narrow ? { subtitle: when, subtitleTone: tone, note: detail || undefined } : { subtitle: detail || undefined, trailing: <RowWhen tone={tone}>{when}</RowWhen> };
+  const shownWhen = (
+    <RowWhen tone={tone} rule={rule}>
+      {when}
+    </RowWhen>
+  );
+  const lines = narrow ? { subtitle: rule === undefined ? when : shownWhen, subtitleTone: tone, note: detail || undefined } : { subtitle: detail || undefined, trailing: shownWhen };
   const whenFirst = { "data-when-first": narrow || undefined };
   return (
     <LinkedRecordRow
       type={type}
       id={record.id}
+      link={link}
       title={title}
       {...lines}
       twoLines

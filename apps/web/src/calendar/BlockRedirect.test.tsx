@@ -70,3 +70,11 @@ test("a changed day's address opens its series on that day", async () => {
 
   await waitFor(() => expect(address()).toBe(`/calendar?day=2026-12-10&block=${series.id}&on=2026-12-10`));
 });
+
+test("a deleted day's address opens the Calendar and says the Block doesn't exist, as for any deleted Block", async () => {
+  serveBlocks([series, { ...changedDay, values: { ...changedDay.values, skipped: true } }]);
+  await openAddress(`/blocks/${changedDay.id}`);
+
+  expect(await screen.findByText(copy.calendar.blockGone)).toBeDefined();
+  expect(address()).toBe("/calendar");
+});

@@ -93,7 +93,7 @@ test("it lists today's Blocks only, in time order with their span, one from last
   const box = await region();
 
   await waitFor(() => expect(rowTitles(box)).toEqual(["Late shift", "Deep work"]));
-  expect(rowLinks(box).map((link) => link.getAttribute("href"))).toEqual([`/blocks/${testId(9)}`, `/blocks/${testId(7)}`]);
+  expect(rowLinks(box).map((link) => link.getAttribute("href"))).toEqual([`/calendar?view=day&day=${day}&block=${testId(9)}`, `/calendar?view=day&day=${day}&block=${testId(7)}`]);
   expect(rowLinks(box).map((link) => link.querySelector("[data-tone]")?.textContent)).toEqual([
     formatClockRange(local(-1, 23), local(0, 1), browserTimeZone()),
     formatClockRange(local(0, 14), local(0, 16), browserTimeZone()),
@@ -122,12 +122,20 @@ test("a Block already over is muted, struck through never, and the next one is n
   ).toBe("done");
 });
 
-test("today's day of a repeating Block is listed", async () => {
-  renderToday({ blocks: [block(7, "Outreach", local(-5, 15), local(-5, 16), { start: { at: local(-5, 15), timed: true, repeat: "daily", days: [], anchor: null } })] });
+const daily = (at: string) => ({ start: { at, timed: true, repeat: "daily", days: [], anchor: null } });
+
+test("today's days of a repeating Block are listed, each opening the day it shows in the Calendar's Day view", async () => {
+  renderToday({ blocks: [block(7, "Outreach", local(-5, 15), local(-5, 16), daily(local(-5, 15))), block(8, "Late reading", local(-5, 23), local(-4, 0, 30), daily(local(-5, 23)))] });
   const box = await region();
 
-  await waitFor(() => expect(rowTitles(box)).toEqual(["Outreach"]));
-  expect(rowLinks(box)[0]?.querySelector("[data-tone]")?.textContent).toBe(formatClockRange(local(0, 15), local(0, 16), browserTimeZone()));
+  await waitFor(() => expect(rowTitles(box)).toEqual(["Late reading", "Outreach", "Late reading"]));
+  expect(rowLinks(box)[1]?.querySelector("[data-tone]")?.textContent).toBe(formatClockRange(local(0, 15), local(0, 16), browserTimeZone()));
+  const yesterday = dayOf(new Date(2026, 11, 10));
+  expect(rowLinks(box).map((link) => link.getAttribute("href"))).toEqual([
+    `/calendar?view=day&day=${day}&block=${testId(8)}&on=${yesterday}`,
+    `/calendar?view=day&day=${day}&block=${testId(7)}&on=${day}`,
+    `/calendar?view=day&day=${day}&block=${testId(8)}&on=${day}`,
+  ]);
 });
 
 test("Show 5 asks for five rows and the count line reads the server's total", async () => {

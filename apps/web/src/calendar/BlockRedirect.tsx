@@ -1,4 +1,4 @@
-import { blockTimes, blockType, copy, type EntityRecord, opensOn, readReminder, seriesShapeOf, type WeekStart, zonedWall } from "@nextrole/shared";
+import { blockTimes, blockType, copy, type EntityRecord, isDeletedDay, opensOn, readReminder, seriesShapeOf, type WeekStart, zonedWall } from "@nextrole/shared";
 import { Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useToday } from "../hooks/use-today";
@@ -33,10 +33,11 @@ export function BlockRedirect() {
   const { id } = useParams({ strict: false }) as { id: string };
   const query = useEntity(blockType, id);
   const navigate = useNavigate();
-  const gone = isGone(query.error);
+  const deleted = query.data !== undefined && isDeletedDay(query.data.values);
+  const gone = isGone(query.error) || deleted;
   const loaded = query.data !== undefined;
   const today = useToday();
-  const record = query.data;
+  const record = deleted ? undefined : query.data;
   const weekStart = useWeekStart();
   const left = useRef(false);
 

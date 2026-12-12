@@ -21,6 +21,7 @@ import {
   formatDayRange,
   isBlockItem,
   isCalendarDay,
+  isDeletedDay,
   occurrenceOn,
   type OccurrenceScope,
   isOccurrence,
@@ -62,7 +63,7 @@ import { useToday } from "../hooks/use-today";
 import { newId } from "../lib/new-id";
 import { useSettings } from "../settings/api";
 import { showErrorToast, showMessageToast } from "../undo/undo";
-import { blockFields, itemValues, placedKind, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
+import { blockFields, itemValues, type Placed, placedOn, placedKind, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
 import { BlockPanel, type PanelBlock } from "./BlockPanel";
 import { Calendar, type DayPress, dayName, itemAfter, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
 import { DayChip, type DayOthers, type DayTasks, DayTasksSurface, dayTasksOf, type OpenDay, othersCount, withoutTasks } from "./DayTasks";
@@ -164,19 +165,23 @@ function repeatingDay(record: EntityRecord | undefined, from: string, timeZone: 
   return rule && rule.repeat !== "never" ? opensOn(rule, from, timeZone, weekStart) : null;
 }
 
-interface FixedAddress {
+type FixedAddress = { on: string | null; day: string | null } | "drop";
+
+interface Address {
   on: string | null;
-  day: string | null;
+  placed: Placed;
+  today: string;
+  timeZone: string;
+  weekStart: WeekStart;
 }
 
-function addressFixed(record: EntityRecord | undefined, on: string | null, today: string, timeZone: string, weekStart: WeekStart): FixedAddress | null {
+function addressFixed(record: EntityRecord | undefined, { on, placed, today, timeZone, weekStart }: Address): FixedAddress | null {
   const rule = record ? readReminder(record.values[startKey]) : null;
   if (!rule) return null;
   if (rule.repeat === "never") return on === null ? null : { on: null, day: null };
   if (on === null) return { on: opensOn(rule, today, timeZone, weekStart), day: null };
-  if (isOccurrence(rule, on, timeZone, weekStart)) return null;
-  const day = opensOn(rule, on, timeZone, weekStart);
-  return { on: day, day };
+  if (!isOccurrence(rule, on, timeZone, weekStart) || placed === "gone") return "drop";
+  return placed === "away" ? { on, day: on } : null;
 }
 
 const scopesOn = (on: string, today: string): readonly OccurrenceScope[] => (on < today ? ["day", "all"] : ["day", "after", "all"]);
@@ -318,12 +323,17 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const queryClient = useQueryClient();
   const { ask, dialog: scopeDialog } = useRepeatScope(today);
   const record = useQuery({ ...recordQuery(blockType, selected ?? ""), enabled: selected !== null });
+  const deletedDay = record.data !== undefined && isDeletedDay(record.data.values);
+  const opened = deletedDay ? undefined : record.data;
   const item = answered?.find((each) => selectedKey !== null && isBlockItem(each) && pieceKey(each) === selectedKey);
+  const onPlaced = on === null || selectedKey === null ? null : placedOn(queryClient, dated.data, !dated.isFetching, on, selectedKey);
+  const shut = on !== null && (dated.data === undefined || onPlaced === "away" || onPlaced === "gone");
   const [draftName, setDraftName] = useState({ key: "", name: "", error: null as string | null });
   if (draft && draftName.key !== draft.key) setDraftName({ key: draft.key, name: "", error: null });
   const block = useMemo<PanelBlock | null>(
-    () => (selected ? blockOf(record.data, item, on, timeZone) : draft && { id: null, key: draft.key, name: draftName.name, times: { start: draft.start, end: draft.end }, color: draft.color }),
-    [selected, record.data, item, on, timeZone, draft, draftName.name],
+    () =>
+      selected ? (shut ? null : blockOf(opened, item, on, timeZone)) : draft && { id: null, key: draft.key, name: draftName.name, times: { start: draft.start, end: draft.end }, color: draft.color },
+    [selected, shut, opened, item, on, timeZone, draft, draftName.name],
   );
   const piece = useMemo<DatedItem | null>(
     () =>
@@ -332,7 +342,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
         : (item ?? { type: blockType.slug, id: block.id, title: block.name, field: startKey, day: on, at: block.times.start, end: block.times.end, color: block.color, occurrence: on }),
     [on, block, item],
   );
-  const fixedAddress = selected === null ? null : addressFixed(record.data, on, today, timeZone, weekStart);
+  const fixedAddress = selected === null ? null : addressFixed(opened, { on, placed: onPlaced, today, timeZone, weekStart });
   const [picked, setPicked] = useState<OccurrenceScope>("day");
   const appliesTo = piece?.occurrence !== undefined && scopesOn(piece.occurrence, today).includes(picked) ? picked : "day";
   const latest = useRef({ draft, name: draftName.name });
@@ -370,9 +380,21 @@ function CalendarDays({ settings }: { settings: Settings }) {
     return days.includes(moved) ? undefined : moved;
   };
 
-  const goToday = () => navigate({ to: calendarPath, search: viewOnly, resetScroll: false });
-  const goStep = (by: Step) => navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: daysAfter(dayOf(current, today), by * length) }), resetScroll: false });
-  const pickView = (picked: CalendarView) => navigate({ to: calendarPath, search: (current: Search) => ({ ...withoutBlock(current), view: picked }), replace: true, resetScroll: false });
+  const goToday = () => navigate({ to: calendarPath, search: viewOnly, replace: true, resetScroll: false });
+  const goStep = (by: Step) =>
+    navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: daysAfter(dayOf(current, today), by * length) }), replace: true, resetScroll: false });
+  const blockDay = selected === null ? null : (on ?? (block ? zonedWall(block.times.start, timeZone).day : null));
+  const [switched, setSwitched] = useState<CalendarView | null>(null);
+  const pickView = (picked: CalendarView) => {
+    setSwitched(picked);
+    void navigate({
+      to: calendarPath,
+      search: (current: Search) => ({ ...current, view: picked, ...(picked === "day" && blockDay && { day: blockDay }) }),
+      ...(selected !== null && { state: true as const }),
+      replace: true,
+      resetScroll: false,
+    });
+  };
   const frame = useRef<HTMLDivElement>(null);
   const pager = usePager(frame, start, goStep);
   const besideOf = (step: Step): BesideRange => {
@@ -545,7 +567,9 @@ function CalendarDays({ settings }: { settings: Settings }) {
   async function saveRule(next: Reminder): Promise<string | null> {
     if (!block?.id) return null;
     if (!piece?.occurrence) {
-      await writes.save(block.id, blockValues(block.times, next), baseOf(block));
+      const by = Date.parse(next.at) - Date.parse(block.times.start);
+      const times = { start: next.at, end: new Date(Date.parse(block.times.end) + by).toISOString() };
+      await writes.save(block.id, blockValues(times, next), baseOf(block));
       return null;
     }
     const change = record.data && ruleChange(blockType, record.data.values, piece.occurrence, next, appliesTo, today, timeZone, weekStart);
@@ -603,7 +627,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     if (on && block !== null) close();
   };
 
-  const gone = selected !== null && isGone(record.error);
+  const gone = selected !== null && (isGone(record.error) || deletedDay);
   const seen = useRef<string | null>(null);
   const shownId = block?.id;
   useEffect(() => {
@@ -616,18 +640,19 @@ function CalendarDays({ settings }: { settings: Settings }) {
   }, [gone, selected, close]);
 
   const fixing = fixedAddress !== null;
-  const fixedOn = fixedAddress?.on ?? null;
-  const fixedDay = fixedAddress?.day ?? null;
+  const dropping = fixedAddress === "drop";
+  const fixedOn = fixedAddress === "drop" ? null : (fixedAddress?.on ?? null);
+  const fixedDay = fixedAddress === "drop" ? null : (fixedAddress?.day ?? null);
   useEffect(() => {
     if (!fixing) return;
     void navigate({
       to: calendarPath,
-      search: ({ on: _, ...current }: Search) => ({ ...current, ...(fixedOn && { on: fixedOn }), ...(fixedDay && { day: fixedDay }) }),
+      search: dropping ? withoutBlock : ({ on: _, ...current }: Search) => ({ ...current, ...(fixedOn && { on: fixedOn }), ...(fixedDay && { day: fixedDay }) }),
       state: true,
       replace: true,
       resetScroll: false,
     });
-  }, [fixing, fixedOn, fixedDay, navigate]);
+  }, [fixing, dropping, fixedOn, fixedDay, navigate]);
 
   const revealed = selectedKey ?? draft?.key ?? null;
   const placed = block !== null && (selected === null || item !== undefined);
@@ -677,7 +702,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
         </div>
       )}
       <div className="relative flex min-h-0 flex-1">
-        <div ref={frame} style={fit} className="flex min-h-0 min-w-0 flex-1 touch-pan-y touch-pinch-zoom flex-col">
+        <div ref={frame} style={fit} data-view-switched={switched === view ? view : undefined} className="flex min-h-0 min-w-0 flex-1 touch-pan-y touch-pinch-zoom flex-col">
           <Calendar
             days={days}
             items={items}

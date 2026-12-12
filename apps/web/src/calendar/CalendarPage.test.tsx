@@ -255,9 +255,11 @@ test("the Day and Week switch sits in the bar, keeps the day, and the view stays
   await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
   expect(within(viewSwitch()).getByRole("radio", { name: copy.calendar.weekView }).getAttribute("aria-checked")).toBe("true");
 
+  expect(document.querySelector("[data-view-switched]")).toBeNull();
   fireEvent.click(within(viewSwitch()).getByRole("radio", { name: copy.calendar.dayView }));
   await waitFor(() => expect(address()).toBe("/calendar?day=2026-12-10&view=day"));
   expect(await screen.findByRole("region", { name: "Thursday, December 10" })).toBeDefined();
+  expect(document.querySelector("[data-view-switched]")?.getAttribute("data-view-switched")).toBe("day");
 
   fireEvent.click(within(viewSwitch()).getByRole("radio", { name: copy.calendar.weekView }));
   await waitFor(() => expect(address()).toBe("/calendar?day=2026-12-10&view=week"));
@@ -388,6 +390,15 @@ test("on a phone Day view the head is one pressable row: All Day in the time gut
   });
 });
 
+test("on a phone Day view a row whose open items are all overdue reads only how many are overdue", async () => {
+  setup({ tasks: [taskRecord(420, "Send the deck", taskDay("2026-12-07")), taskRecord(421, "Call Nora", taskDay("2026-12-08"))] });
+  await onPhone(async () => {
+    await openAddress("/calendar?day=2026-12-09");
+    const count = await within(await waitFor(today)).findByRole("button", { name: copy.calendar.overdueCount(2) });
+    expect(count.querySelector(".text-overdue")?.textContent).toBe(copy.calendar.overdueCount(2));
+  });
+});
+
 test("on a phone Day view a press on All Day in the time gutter opens the day's sheet, as the row does", async () => {
   setup({ tasks: someTasks() });
   await onPhone(async () => {
@@ -502,6 +513,38 @@ test("a Block chooses itself in the address, stays on its week and opens its pan
   act(() => window.history.back());
   await waitFor(() => expect(address()).toBe("/calendar"));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("date steps take the place of the address, so Back leaves the Calendar rather than walking back through days", async () => {
+  await openCalendar();
+  await screen.findByRole("button", { name: blockName("Outreach") });
+  const entries = window.history.length;
+
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextWeek }));
+  await waitFor(() => expect(address()).toBe("/calendar?day=2026-12-16"));
+  fireEvent.click(screen.getByRole("button", { name: copy.calendar.nextWeek }));
+  await waitFor(() => expect(address()).toBe("/calendar?day=2026-12-23"));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.when.today }));
+  await waitFor(() => expect(address()).toBe("/calendar"));
+  expect(window.history.length).toBe(entries);
+});
+
+const pickedView = (name: string) => within(document.querySelector(`[role=radiogroup][aria-label="${copy.calendar.view}"]`) as HTMLElement).getByRole("radio", { name, hidden: true });
+
+test("an open Block stays open through a Day and Week switch, and Day shows the Block's day", async () => {
+  await openCalendar("/calendar?view=week");
+  fireEvent.click(await screen.findByRole("button", { name: blockName("Interview Prep") }));
+  await screen.findByRole("dialog", { name: "Interview Prep" });
+
+  fireEvent.click(pickedView(copy.calendar.dayView));
+  await waitFor(() => expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({ view: "day", block: prep.id, day: "2026-12-09" }));
+  expect(await screen.findByRole("heading", { level: 2, name: dayTitle("2026-12-09"), hidden: true })).toBeDefined();
+  expect(screen.getByRole("dialog", { name: "Interview Prep" })).toBeDefined();
+
+  fireEvent.click(pickedView(copy.calendar.weekView));
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get("view")).toBe("week"));
+  expect(await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7"), hidden: true })).toBeDefined();
+  expect(screen.getByRole("dialog", { name: "Interview Prep" })).toBeDefined();
 });
 
 test("a busy day keeps every item, with overlapping ones side by side", async () => {

@@ -6,7 +6,7 @@ import { browserTimeZone } from "../../api/client";
 import { Calendar, type CalendarGlance, itemLabel, nounsOf } from "../../calendar/Calendar";
 import { useDated } from "../../calendar/api";
 import { withoutTasks } from "../../calendar/DayTasks";
-import { calendarPath } from "../../calendar/paths";
+import { blockInDay, calendarPath } from "../../calendar/paths";
 import { LoadError } from "../../components/LoadError";
 import { recordPath } from "../../entities/paths";
 import { useBelow } from "../../hooks/use-below";
@@ -41,7 +41,7 @@ function Timeline() {
   const onOpen = useCallback(
     (opened: DatedItem) => {
       if (isBlockItem(opened)) {
-        void navigate({ to: calendarPath, search: { ...dayView, day: today, block: opened.series ?? opened.id, ...(opened.occurrence && { on: opened.occurrence }) } });
+        void navigate({ to: calendarPath, search: blockInDay(opened, today) });
         return;
       }
       const type = entityTypeOf(opened.type);

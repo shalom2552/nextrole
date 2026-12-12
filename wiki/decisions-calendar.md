@@ -11,7 +11,8 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - "This day and after" drops the changed days after the cut; "all days" gives changed days the new name or colour unless that day changed it itself. (user)
 - A rule change (repeat, weekdays, every, ends) applies from that day on, with no question.
 - The Block panel never asks: its Applies To picks the days, default Only This Day. The question is only for a drag, resize or Delete on the grid: asked from the panel it stacked two surfaces.
-- Search lists the series, not its days; an address opens the day asked for, else the series' next real day.
+- Search lists the series, not its days; an address opens the day asked for, or with no day the series' next real day.
+- A deleted day takes no write (409) and its address opens no panel, nor does a day off the series: an old address brought a deleted day back unseen.
 - Known limit: `until` is a day with no zone, so a day split in one time zone and read in another draws twice; a fix needs a table change.
 - No number, tick, Tasks inside or custom fields, and not in Fields & Lists, mentions or link pickers; Search finds them by name. (user)
 - A Block opens in the Calendar side panel, because the generic record page would edit past days.
@@ -22,7 +23,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 
 ## D96 A Task is its own record type with an optional day and, on it, an optional time; a repeating Task moves to its next date on Done
 - Why: recurring Tasks reuse the Reminder repeat. (user)
-- Done moves a repeating Task to its next date, skipping missed ones, as it does a Reminder (decisions D88); past its end day Done finishes it on the date it had.
+- Done moves a repeating Task to its next date, skipping missed ones, as it does a Reminder (decisions D88); past its end day Done finishes it on the date it had and keeps the rule, so a reopen repeats again.
 - A past open Task stays on its day, shown first as Overdue; nothing rolls forward.
 - Tasks open on All; To Do (Status is Open) is a starter view, installed once, that the user may change or delete. (user)
 - On the Calendar an open past Task counts once, on today, while the range holds today; otherwise on its own day, red. Ticked, a one-time Task goes back to its day as done; a repeating one moves to its next date.

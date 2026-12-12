@@ -1,4 +1,4 @@
-import { copy, type OpenTask, repeatWords, taskType, whenDay, whenText } from "@nextrole/shared";
+import { copy, type OpenTask, taskType, whenText } from "@nextrole/shared";
 import { openTaskKey, useOpenTasks, useOpenTasksTicksForgotten } from "../../calendar/api";
 import { Loaded } from "../../components/LoadError";
 import { useSteadyOrder } from "../../components/steady-order";
@@ -32,7 +32,7 @@ function TaskRows({ items, total, show }: { items: readonly OpenTask[]; total: n
             key={openTaskKey(task)}
             record={{ type: task.type, id: task.id }}
             title={task.title}
-            detail={task.rule && repeatWords(task.rule, whenDay(task.rule))}
+            rule={task.rule}
             when={dayTimeText(task.due, today) ?? ""}
             tone={done ? "done" : task.due ? dueTone(whenText(task.due), today) : "due"}
             done={done}
