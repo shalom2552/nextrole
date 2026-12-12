@@ -1,4 +1,4 @@
-import { type QueryClient, useQueryClient } from "@tanstack/react-query";
+import { notifyManager, type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 
 interface Pending {
@@ -24,7 +24,9 @@ export function aimTick(queryClient: QueryClient, key: string, aim: boolean | un
   if (aim === undefined) aims.delete(key);
   else aims.set(key, aim);
   store.aims = aims;
-  for (const listener of store.listeners) listener();
+  notifyManager.schedule(() => {
+    for (const listener of store.listeners) listener();
+  });
 }
 
 export const pendingTicks = (queryClient: QueryClient): ReadonlyMap<string, boolean> => storeOf(queryClient).aims;
