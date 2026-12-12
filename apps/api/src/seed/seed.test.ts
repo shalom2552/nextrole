@@ -251,7 +251,21 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   expect(ownBlocks.every((item) => item.at !== null && item.end !== null && item.end > item.at)).toBe(true);
   expect(ownBlocks.some((item) => item.color !== null)).toBe(true);
   expect(ownBlocks.some((item) => item.color === null)).toBe(true);
-  type Block = { id: string; values: { name: string; color: string | null; start: Reminder; end: string; series: string | null; seriesDay: string | null; skipped: boolean } };
+  type Block = {
+    id: string;
+    values: {
+      name: string;
+      color: string | null;
+      start: Reminder;
+      end: string;
+      series: string | null;
+      seriesDay: string | null;
+      skipped: boolean;
+      application: string | null;
+      contact: string | null;
+      notes: unknown;
+    };
+  };
   const blockRecords = (await testApp.app.inject({ url: "/api/entities/blocks" })).json<Block[]>();
   const allBlocks = blockRecords.map(({ values }) => values);
   expect(allBlocks.length).toBeGreaterThan(10);
@@ -267,6 +281,9 @@ test("the seed runs on a fresh install, fills the starter fields and makes no se
   const parts = allBlocks.filter((values) => values.series !== null);
   const byId = new Map(blockRecords.map((record) => [record.id, record.values]));
   expect(parts.some((part) => !part.skipped && part.color !== null && byId.get(part.series ?? "")?.color === part.color && byId.get(part.series ?? "")?.name !== part.name)).toBe(true);
+  expect(allBlocks.some((values) => values.application !== null && values.contact !== null && JSON.stringify(values.notes).includes('"mention"'))).toBe(true);
+  expect(series.some((values) => values.notes !== null && parts.some((part) => byId.get(part.series ?? "") === values))).toBe(true);
+  expect(parts.every((part) => part.notes === null)).toBe(true);
   expect(parts.map((values) => [values.skipped, (values.seriesDay ?? "") > today])).toEqual(
     expect.arrayContaining([
       [false, true],

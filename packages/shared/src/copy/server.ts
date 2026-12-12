@@ -85,6 +85,7 @@ export const server = {
     deletedError: "That day was deleted.",
     repeatError: `The repeat can’t change on one ${terms.block.sentence.one} alone.`,
     pastError: "A past day can change only on its own.",
+    notesError: `Notes belong to every day of a repeating ${terms.block.sentence.one}, not one day alone.`,
   },
 
   followUps: {

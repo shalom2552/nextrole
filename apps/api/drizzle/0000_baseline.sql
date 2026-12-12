@@ -40,6 +40,10 @@ CREATE TABLE "blocks" (
 	"start_every" smallint,
 	"end" timestamp with time zone NOT NULL,
 	"color_id" uuid,
+	"application_id" uuid,
+	"contact_id" uuid,
+	"notes" jsonb,
+	"notes_text" text,
 	"series_id" uuid,
 	"series_day" date,
 	"skipped" boolean DEFAULT false NOT NULL,
@@ -450,6 +454,8 @@ ALTER TABLE "applications" ADD CONSTRAINT "applications_organization_id_organiza
 ALTER TABLE "applications" ADD CONSTRAINT "applications_role_id_roles_id_fk" FOREIGN KEY ("role_id") REFERENCES "public"."roles"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "applications" ADD CONSTRAINT "applications_stage_id_stages_id_fk" FOREIGN KEY ("stage_id") REFERENCES "public"."stages"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "blocks" ADD CONSTRAINT "blocks_color_id_palette_id_fk" FOREIGN KEY ("color_id") REFERENCES "public"."palette"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "blocks" ADD CONSTRAINT "blocks_application_id_applications_id_fk" FOREIGN KEY ("application_id") REFERENCES "public"."applications"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "blocks" ADD CONSTRAINT "blocks_contact_id_contacts_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "blocks" ADD CONSTRAINT "blocks_series_id_blocks_id_fk" FOREIGN KEY ("series_id") REFERENCES "public"."blocks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "change_rows" ADD CONSTRAINT "change_rows_change_id_changes_id_fk" FOREIGN KEY ("change_id") REFERENCES "public"."changes"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "contact_application_links" ADD CONSTRAINT "contact_application_links_contact_id_contacts_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -493,6 +499,8 @@ CREATE INDEX "applications_role_id" ON "applications" USING btree ("role_id");--
 CREATE INDEX "applications_stage_id" ON "applications" USING btree ("stage_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "blocks_series_unique" ON "blocks" USING btree ("series_id","series_day");--> statement-breakpoint
 CREATE INDEX "blocks_color_id" ON "blocks" USING btree ("color_id");--> statement-breakpoint
+CREATE INDEX "blocks_application_id" ON "blocks" USING btree ("application_id");--> statement-breakpoint
+CREATE INDEX "blocks_contact_id" ON "blocks" USING btree ("contact_id");--> statement-breakpoint
 CREATE INDEX "change_rows_change_seq" ON "change_rows" USING btree ("change_id","seq");--> statement-breakpoint
 CREATE INDEX "changes_created_at" ON "changes" USING btree ("created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "contact_application_links_unique" ON "contact_application_links" USING btree ("contact_id","application_id");--> statement-breakpoint

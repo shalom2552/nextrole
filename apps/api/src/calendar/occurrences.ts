@@ -2,6 +2,7 @@ import {
   changeLabel,
   copy,
   dayOf,
+  duplicateValues,
   type EntityRecord,
   type EntityValues,
   isCalendarDay,
@@ -61,6 +62,8 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
         return { series, part: part ?? null };
       }
 
+      const copyOf = (record: EntityRecord) => ({ id: record.id, values: accepted(parseEntityValues(type, duplicateValues(type, record.values), "create")) });
+
       async function apply(tx: JournalTx, series: EntityRecord, part: EntityRecord | null, write: OccurrenceWrite): Promise<EntityRecord> {
         if (write.kind === "part") return part ? store.update(tx, part.id, write.values) : store.create(tx, write.values);
         if (write.kind === "delete") {
@@ -107,7 +110,7 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
           async (_, done) => done.label,
           async (tx) => {
             const { series, part } = await occurrenceAt(tx, params);
-            const planned = occurrenceWrite(type, { series, part, day: params.day, today, timeZone, weekStart }, scope, edits);
+            const planned = occurrenceWrite(type, { series: copyOf(series), part: part && copyOf(part), day: params.day, today, timeZone, weekStart }, scope, edits);
             if (isOccurrenceRefusal(planned)) throw new Refusal(planned.status, planned.message);
             const name = await store.oneLine(tx, part ?? series);
             return { record: await apply(tx, series, part, planned), label: changeLabel.occurrence(type.labels, name, params.day, scope, edits === null ? "deleted" : "changed") };

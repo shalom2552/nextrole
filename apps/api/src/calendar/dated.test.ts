@@ -404,6 +404,18 @@ test("a Task names its Application, else its Contact, in the same statements how
   expect(await countStatements(read)).toBe(few);
 });
 
+test("a Block names its Application, else its Contact, on each of its days, as a Task does", async () => {
+  const acme = await application("Acme", { role: await optionNamed(testApp, "roles", "Engineer") });
+  const dana = await create("contacts", { name: "Dana" });
+  await create("blocks", { name: "Prep", application: acme.id, contact: dana.id, start: when(at(8, "09:00"), true, { repeat: "daily" }), end: at(8, "10:00") });
+  await create("blocks", { name: "Call", contact: dana.id, ...blockValues({ start: at(9, "13:00"), end: at(9, "14:00") }) });
+
+  const linked = (await dated()).items.filter((item) => item.type === "blocks").map((item) => `${item.day} ${item.title} ${item.linked ?? "-"}`);
+  expect(linked).toContain(`2026-12-08 Prep Acme${copy.common.separator}Engineer`);
+  expect(linked).toContain(`2026-12-10 Prep Acme${copy.common.separator}Engineer`);
+  expect(linked).toContain("2026-12-09 Call Dana");
+});
+
 test("a week holding today takes a fixed number of statements, however many Tasks are overdue", async () => {
   const read = () => inject("GET", datedQuery(thisWeek));
   const add = async (n: number) => {

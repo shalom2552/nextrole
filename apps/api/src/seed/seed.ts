@@ -605,7 +605,20 @@ async function main() {
   const thirtyFirst = (back: number) => monthDay(thisYear, thisMonth - 1 - back, 31);
   let monthsBack = 0;
   while (lastDateOf(thisYear, thisMonth - 1 - monthsBack) !== 31 || thirtyFirst(monthsBack) > today) monthsBack++;
-  const outreach = await addBlock({ name: "Outreach", ...repeating(daysAfter(monday, -21), "09:00", "10:00", "weekly", [1, 2, 3, 4, 5]), color: null });
+  const outreach = await addBlock({
+    name: "Outreach",
+    ...repeating(daysAfter(monday, -21), "09:00", "10:00", "weekly", [1, 2, 3, 4, 5]),
+    color: null,
+    notes: note(paragraph(text("Three messages before ten. Warm intros first, then the shortlist."))),
+  });
+  await addBlock({
+    name: "Brightwave Prep",
+    ...blockValues(blockTimes(daysAfter(monday, 1), "15:00", "16:00")),
+    color: blockColors.prep,
+    application: applicationIds[0],
+    contact: contactIds[0],
+    notes: note(paragraph(text("Questions for "), mention("contacts", contactIds[0] as string, contacts[0]?.[0] as string), text(": team size, on-call, the platform roadmap."))),
+  });
   await addBlock({ name: "Follow-Ups", ...repeating(daysAfter(monday, -14), "16:00", "17:00", "weekly", [1, 3, 5]), color: blockColors.followUps });
   await addBlock({ name: "Monthly Review", ...repeating(thirtyFirst(monthsBack), "17:00", "18:00", "monthly") });
   await addBlock({ name: "Late Reading", ...repeating(daysAfter(monday, -7), "23:00", "00:30", "daily") });

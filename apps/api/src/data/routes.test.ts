@@ -65,6 +65,8 @@ async function seeded(): Promise<TestApp> {
     name: "Outreach",
     ...blockValues({ start: "2026-12-08T09:00:00.000Z", end: "2026-12-08T10:00:00.000Z" }),
     color: await optionNamed(app, "palette", copy.starter.options.palette.teal),
+    contact: dana.id,
+    notes: { type: "doc", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { type: "contacts", id: dana.id, label: "Dana Levi" } }] }] },
   });
   await answer(app, "PATCH", "/api/settings", { quietDays: 9 });
   await answer(app, "PATCH", "/api/profile", { fullName: "Sam Okafor" });
@@ -217,7 +219,7 @@ test("the export names the file and holds readable records with text values, arc
   expect(file.records.contacts).toEqual([expect.objectContaining({ Name: "Dana Levi", Nickname: "Dee" })]);
   expect(file.records.applications).toEqual([expect.objectContaining({ Organization: "Acme" })]);
   expect(file.records["contact-organizations"]).toEqual([{ Contact: "Dana Levi", Organization: "Acme", Role: "Recruiter" }]);
-  expect(file.records.blocks).toEqual([expect.objectContaining({ Name: "Outreach", Color: copy.starter.options.palette.teal })]);
+  expect(file.records.blocks).toEqual([expect.objectContaining({ Name: "Outreach", Color: copy.starter.options.palette.teal, Contact: "Dana Levi", Notes: expect.stringContaining("Dana Levi") })]);
   expect(file.tables.blocks).toHaveLength(1);
   expect(Object.keys(file.tables)).toContain("installed_starter_fields");
   expect(Object.keys(file.tables)).not.toContain("changes");
