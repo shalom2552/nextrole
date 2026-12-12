@@ -510,11 +510,10 @@
   --spacing-confirm-top-pad: 1.125rem;
   --spacing-confirm-x: 1.25rem;
   --spacing-confirm-bottom-pad: 0.375rem;
-  --spacing-confirm-icon: 2.125rem;
+  --spacing-confirm-icon: calc(var(--text-dialog-title) * var(--text-dialog-title--line-height));
   --spacing-confirm-gap: 0.75rem;
   --spacing-confirm-note: 0.25rem;
   --spacing-confirm-foot-y: 0.875rem;
-  --container-confirm-beside: 23rem;
   --radius-frame: 0.5rem;
   --spacing-toast-offset: calc(1.5rem + var(--spacing-safe-bottom));
   --spacing-toast-x: 0.875rem;
@@ -2312,7 +2311,6 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
   right: var(--spacing-dialog-close-inset);
 }
 [data-slot="alert-dialog-content"] {
-  container: confirm / inline-size;
   max-width: min(var(--spacing-confirm), calc(100% - 2 * var(--spacing-dialog-gutter)));
   gap: 0;
   padding: 0;
@@ -2333,7 +2331,7 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
   text-align: left;
 }
 [data-slot="alert-dialog-media"] {
-  grid-row: span 2;
+  grid-row: auto;
   width: var(--spacing-confirm-icon);
   height: var(--spacing-confirm-icon);
   margin: 0;
@@ -2347,18 +2345,6 @@ tbody [data-slot="table-row"]:not([data-state="selected"]):active {
 }
 [data-slot="alert-dialog-header"] > :not([data-slot="alert-dialog-media"]) {
   grid-column: 2;
-}
-@container confirm (width < --theme(--container-confirm-beside)) {
-  [data-slot="alert-dialog-header"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  [data-slot="alert-dialog-media"] {
-    grid-row: auto;
-    margin-bottom: calc(var(--spacing-confirm-gap) - var(--spacing-confirm-note));
-  }
-  [data-slot="alert-dialog-header"] > :not([data-slot="alert-dialog-media"]) {
-    grid-column: 1;
-  }
 }
 [data-slot="alert-dialog-title"] {
   font-size: var(--text-dialog-title);
