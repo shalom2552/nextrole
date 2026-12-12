@@ -41,10 +41,9 @@ async function firstId(path) {
   return (await getJson(path))[0]?.id;
 }
 
-async function dueNoteId() {
-  const notes = await getJson("/api/entities/notes");
-  return (notes.find((note) => note.values.reminder && note.values.state === "open") ?? notes[0])?.id;
-}
+const dueNote = (notes) => notes.find((note) => note.values.reminder && note.values.state === "open") ?? notes[0];
+
+const nameOf = (record) => [record.values.name, record.values.title, record.related?.[record.values.organization]?.title].find((text) => typeof text === "string") ?? "";
 
 async function railLinks(browser, path, prefix) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -74,9 +73,12 @@ async function targets(browser) {
   for (const type of TYPES) {
     list.push({ path: `/${type}` });
     if (!NO_BOARD.has(type)) list.push({ path: `/${type}?type=kanban`, label: `/${type} (kanban)` });
-    const id = linked?.[type]?.[0] ?? (type === "notes" ? await dueNoteId() : await firstId(`/api/entities/${type}`));
+    const records = await getJson(`/api/entities/${type}`);
+    const id = linked?.[type]?.[0] ?? (type === "notes" ? dueNote(records) : records[0])?.id;
     if (id) list.push({ path: `/${type}/${id}`, label: `/${type}/:id` });
     else console.log(`note: no ${type} record, record page not checked`);
+    const longest = records.toSorted((a, b) => nameOf(b).length - nameOf(a).length)[0];
+    if (longest) list.push({ path: `/${type}/${longest.id}`, label: `/${type}/:id (longest name, lengthened)`, long: true });
     list.push({ path: `/${type}/new` });
   }
   for (const show of ["notes", "reminders"]) list.push({ path: `/notes?show=${show}`, label: `/notes (${show})` });
@@ -436,7 +438,10 @@ function measure(viewport) {
     if (!visible(name) || name === document.activeElement) continue;
     const s = getComputedStyle(name);
     const lines = (name.clientHeight - Number.parseFloat(s.paddingTop) - Number.parseFloat(s.paddingBottom)) / Number.parseFloat(s.lineHeight);
-    if (lines > 3.05) add("name-lines", `record name "${(name.value ?? name.textContent).slice(0, 30)}" shows ${tenths(lines)} lines at rest, more than 3`);
+    const text = (name.value ?? name.textContent).slice(0, 30);
+    if (lines > 3.05) add("name-lines", `record name "${text}" shows ${tenths(lines)} lines at rest, more than 3`);
+    else if (lines < 2.95 && !name.matches("button") && name.scrollHeight > name.clientHeight + 1)
+      add("name-lines", `record name "${text}" is cut at ${tenths(lines)} lines, its text needs ${tenths(name.scrollHeight)}px`);
   }
 
   for (const surface of document.querySelectorAll("[role=dialog], [data-slot=side-panel]")) {
@@ -588,6 +593,81 @@ function measureContrast() {
   }));
 }
 
+function pointerBoxes(phase) {
+  const GROWTH = 8;
+  const root = getComputedStyle(document.documentElement);
+  const floor = Number.parseFloat(root.getPropertyValue("--spacing-button-hit")) * Number.parseFloat(root.fontSize);
+  const CONTROL = "button, a[data-variant], input, textarea, [role=checkbox], [role=switch], [role=tab]";
+  const tenths = (n) => Math.round(n * 10) / 10;
+  const visible = (e) => {
+    const r = e.getBoundingClientRect();
+    const s = getComputedStyle(e);
+    return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && !e.closest("[hidden], [data-beside], .sr-only, [data-slot=sidebar], [data-slot=tab-bar]");
+  };
+  const textBoxes = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() ? 1 : 2) });
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    let owner = n.parentElement;
+    while (owner.parentElement && getComputedStyle(owner).display === "inline") owner = owner.parentElement;
+    textBoxes.add(owner);
+  }
+  for (const e of document.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=hidden]), textarea")) if (e.value.trim()) textBoxes.add(e);
+  const boxes = new Map();
+  for (const e of new Set([...document.querySelectorAll(`[data-slot], ${CONTROL}`), ...textBoxes])) {
+    if (!visible(e)) continue;
+    const s = getComputedStyle(e);
+    const cutY = s.overflowY !== "visible" && e.scrollHeight > e.clientHeight + 1;
+    const cutX = s.overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1;
+    boxes.set(e, { height: e.getBoundingClientRect().height, text: textBoxes.has(e), cut: cutY ? "height" : cutX ? "width" : "" });
+  }
+  window.__pointerBoxes ??= {};
+  window.__pointerBoxes[phase] = boxes;
+  if (phase !== "fine") return [];
+  const coarse = window.__pointerBoxes.coarse;
+  const fine = boxes;
+  const name = (e) => (e.getAttribute("aria-label") || e.value || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30);
+  const desc = (e) => `${e.dataset.slot ?? e.getAttribute("role") ?? e.tagName.toLowerCase()} "${name(e)}"`;
+  const issues = [];
+  const depth = (e) => {
+    let d = 0;
+    for (let p = e.parentElement; p; p = p.parentElement) d++;
+    return d;
+  };
+  const growth = new Map();
+  for (const [e, touch] of coarse) if (fine.has(e) && e.isConnected) growth.set(e, touch.height - fine.get(e).height);
+  const most = new Map();
+  const flagged = new Set();
+  for (const e of [...growth.keys()].sort((a, b) => depth(b) - depth(a))) {
+    const [touch, mouse, grew] = [coarse.get(e), fine.get(e), growth.get(e)];
+    if (touch.text && grew < -1) issues.push({ rule: "touch-text", what: `${desc(e)} is ${tenths(touch.height)}px tall on touch, ${tenths(mouse.height)}px with a mouse` });
+    else if (touch.text && touch.cut && !mouse.cut) issues.push({ rule: "touch-text", what: `${desc(e)} cuts its text's ${touch.cut} on touch, not with a mouse` });
+    const within = most.get(e) ?? 0;
+    if (e.dataset.slot && !e.matches(CONTROL) && !flagged.has(e) && touch.height > floor + 0.5 && grew - within > GROWTH) {
+      issues.push({ rule: "touch-grow", what: `${desc(e)} grows ${tenths(mouse.height)} to ${tenths(touch.height)}px on touch; no one piece inside it grows more than ${tenths(within)}px` });
+      flagged.add(e);
+    }
+    let up = e.parentElement;
+    while (up && !growth.has(up)) up = up.parentElement;
+    if (!up) continue;
+    most.set(up, Math.max(most.get(up) ?? 0, grew, within));
+    if (flagged.has(e)) flagged.add(up);
+  }
+  return issues;
+}
+
+async function comparePointers(page) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await page.evaluate(pointerBoxes, "coarse");
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+    await settle(page);
+    return await page.evaluate(pointerBoxes, "fine");
+  } finally {
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    await cdp.detach();
+  }
+}
+
 function measureMenu() {
   const panel = [...document.querySelectorAll("[role=dialog][data-state=open]")].at(-1);
   if (!panel) return null;
@@ -706,6 +786,7 @@ const failed = [];
 const pages = await targets(browser);
 const found = [];
 const blocked = new Set();
+let lengthenNow = false;
 for (const [theme, width, height] of themes.flatMap((theme) =>
   widths.flatMap((width) => [
     [theme, width, TALL],
@@ -726,7 +807,7 @@ for (const [theme, width, height] of themes.flatMap((theme) =>
         return route.abort();
       }
       const path = new URL(req.url()).pathname;
-      const lengthen = LONG && /^\/api\/(entities|option-lists)\//.test(path);
+      const lengthen = (LONG || lengthenNow) && /^\/api\/(entities|option-lists)\//.test(path);
       if (path !== "/api/settings" && !lengthen) return route.continue();
       const response = await route.fetch().catch(() => null);
       if (!response) return route.abort();
@@ -742,6 +823,7 @@ for (const [theme, width, height] of themes.flatMap((theme) =>
     const size = height === TALL ? width : `${width}x${height}`;
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
+        lengthenNow = target.long === true;
         await page.goto(BASE + target.path);
         await settle(page);
         const applied = await page.evaluate(() => (document.documentElement.classList.contains("dark") ? "dark" : "light"));
@@ -769,6 +851,7 @@ for (const [theme, width, height] of themes.flatMap((theme) =>
               .catch(() => {});
         }
         const issues = target.menu ? await walkMenu(page, target, height === TALL) : [...(await page.evaluate(measure, width)), ...(await page.evaluate(measureContrast))];
+        if (phone && !target.menu && height === TALL && theme === themes[0]) issues.push(...(await comparePointers(page)));
         for (const issue of issues) found.push({ label, width: size, theme, ...issue });
         break;
       } catch (error) {
