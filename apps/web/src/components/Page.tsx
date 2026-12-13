@@ -31,6 +31,7 @@ export interface PageParent {
 
 type PageProps = PageLayout & {
   title: string;
+  subtitle?: string;
   documentTitle?: readonly string[];
   parent?: PageParent;
   actions?: readonly BarAction[];
@@ -51,7 +52,7 @@ const pageTitle = "min-w-0 truncate text-page-title";
 
 const home: PageParent = { to: "/", label: "" };
 
-export function Page({ title, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
+export function Page({ title, subtitle, documentTitle, parent, actions = [], children, ...layout }: PageProps) {
   const parentLabel = parent?.label;
   const back = parent ?? (layout.layout === "config" ? home : undefined);
   const tab = copy.app.tabTitle(documentTitle ?? [title, parentLabel ?? ""].filter(Boolean));
@@ -72,7 +73,8 @@ export function Page({ title, documentTitle, parent, actions = [], children, ...
         <div data-slot="bar-lead" className="flex min-w-0 flex-1 items-center gap-buttons">
           <div data-slot="bar-title" className="flex min-w-0 items-center gap-buttons">
             {back && <BackButton parent={back} />}
-            {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={pageTitle}>{title}</h1>}
+            {parent ? <PageBreadcrumb parent={parent} title={title} /> : <h1 className={cn(pageTitle, subtitle && "shrink-0")}>{title}</h1>}
+            {subtitle && <p className="min-w-0 truncate text-page-subtitle text-muted-foreground">{subtitle}</p>}
           </div>
           {middle && (
             <div data-slot="bar-middle" className="ms-auto hidden min-w-bar-search-min max-w-bar-search flex-1 @bar-search/main:flex @bar-search/main:group-data-[crowded]/bar:hidden">

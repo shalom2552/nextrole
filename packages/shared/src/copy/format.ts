@@ -75,8 +75,11 @@ export const formatDay = (day: string, options: Omit<Intl.DateTimeFormatOptions,
 
 export const formatLongDay = (day: string) => formatDay(day, { weekday: "long", month: "long", day: "numeric" });
 
-export const formatDayRange = (from: string, to: string, year: boolean) =>
-  dateFormat({ month: "short", day: "numeric", ...(year && { year: "numeric" }), timeZone: "UTC" }).formatRange(dayNoon(from), dayNoon(to));
+export function formatDayRange(from: string, to: string, year: boolean) {
+  const parts = dateFormat({ month: "short", day: "numeric", ...(year && { year: "numeric" }), timeZone: "UTC" }).formatRangeToParts(dayNoon(from), dayNoon(to));
+  const shown = year ? parts : parts.filter((part, at) => part.type !== "year" && !(part.type === "literal" && parts[at + 1]?.type === "year"));
+  return shown.map((part) => part.value).join("");
+}
 
 export function formatHour(hour: number): string {
   return dateFormat(twelveHour() ? { hour: "numeric", timeZone: "UTC" } : { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }).format(new Date(Date.UTC(2023, 0, 1, hour)));

@@ -179,25 +179,27 @@ test("a week beside whose read a write cut off reads itself again once the write
   expect(await screen.findByRole("button", { name: blockName("Later Week"), hidden: true })).toBeDefined();
 });
 
-test("on a phone the page title is the dates shown, the year only when not this year, and the tab still says Calendar", async () => {
+test("on a phone the page title is Calendar with the dates shown beside it, the year only when not this year and not across two years", async () => {
   const width = window.innerWidth;
   window.innerWidth = 360;
+  const dates = (text: string) => waitFor(() => expect(document.querySelector("header p")?.textContent).toBe(text));
   try {
     await openAddress("/calendar?view=week");
     await screen.findByRole("region", { name: copy.calendar.weekOf("Dec 7") });
-    await screen.findByRole("heading", { level: 1, name: formatDayRange("2026-12-07", "2026-12-13", false) });
+    await screen.findByRole("heading", { level: 1, name: copy.app.nav.calendar });
+    await dates(formatDayRange("2026-12-07", "2026-12-13", false));
     expect(document.title).toBe(copy.app.tabTitle([copy.app.nav.calendar]));
     expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
 
     await openAddress("/calendar?view=week&day=2026-12-30");
-    await screen.findByRole("heading", { level: 1, name: formatDayRange("2026-12-28", "2027-01-03", true) });
+    await dates(formatDayRange("2026-12-28", "2027-01-03", false));
     cleanup();
 
     await openAddress("/calendar?day=2026-12-30");
-    await screen.findByRole("heading", { level: 1, name: formatDay("2026-12-30", { weekday: "short", month: "short", day: "numeric" }) });
+    await dates(formatDay("2026-12-30", { weekday: "short", month: "short", day: "numeric" }));
     cleanup();
     await openAddress("/calendar?day=2027-01-02");
-    await screen.findByRole("heading", { level: 1, name: formatDay("2027-01-02", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) });
+    await dates(formatDay("2027-01-02", { weekday: "short", month: "short", day: "numeric", year: "numeric" }));
   } finally {
     window.innerWidth = width;
   }

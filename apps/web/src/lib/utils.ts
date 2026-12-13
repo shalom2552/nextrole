@@ -12,6 +12,7 @@ export const typeRoles = [
   "step-phone-title",
   "step-phone-record",
   "page-title",
+  "page-subtitle",
   "record-title",
   "section-title",
   "setting-title",

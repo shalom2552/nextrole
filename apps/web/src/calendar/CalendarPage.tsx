@@ -208,7 +208,8 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const fit = useFitHeight(frame, phone, "var(--spacing-calendar-min)");
   const thisYear = today.slice(0, 4);
   const last = days.at(-1) ?? start;
-  const year = start.slice(0, 4) !== thisYear || last.slice(0, 4) !== thisYear;
+  const twoYears = start.slice(0, 4) !== last.slice(0, 4);
+  const year = (start.slice(0, 4) !== thisYear || twoYears) && !(phone && twoYears);
   const range = length === 1 ? formatDay(start, { weekday: "short", month: "short", day: "numeric", ...(year && { year: "numeric" }) }) : formatDayRange(start, last, year);
   const todayButton = (
     <Button variant="outline" onClick={() => leavePanel(() => pager.to(length === 1 ? today : weekOf(today, settings.weekStart).from, goToday))}>
@@ -248,7 +249,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   );
 
   return (
-    <Page title={phone ? range : copy.app.nav.calendar} documentTitle={[copy.app.nav.calendar]} layout="fill">
+    <Page title={copy.app.nav.calendar} subtitle={range} layout="fill">
       <div className="border-b px-edge">
         <ToolbarShell phone={phone} create={create} tools={tools} />
       </div>
