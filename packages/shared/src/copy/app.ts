@@ -230,7 +230,7 @@ export const app = {
       title: terms.goal.title.many,
       description: "Weekly numbers to aim for. The app counts these from your records.",
       byYou: "Counted by You",
-      byYouDescription: `Add your own and count them with + on the ${terms.goal.title.many} Widget.`,
+      byYouDescription: `Add your own and count them with + on the ${terms.goal.title.many} Widget or in the ${calendarTitle} side panel.`,
       applied: terms.application.title.many,
       messagesSent: "Messages Sent",
       callsHeld: "Calls and Meetings",

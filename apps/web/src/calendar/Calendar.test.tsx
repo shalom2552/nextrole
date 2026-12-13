@@ -31,7 +31,7 @@ const props = (more: Partial<CalendarProps & CalendarEdits> = {}): CalendarProps
   onPlace: () => undefined,
   onLift: lift,
   onDelete: keep,
-  head: { openMore: nothing, adds: false, look: "names" },
+  head: { openMore: nothing, openTasks: nothing, look: "names" },
   ...more,
 });
 
@@ -112,37 +112,40 @@ test("in Week and in Day one divider sets the head apart from the hours, and the
 const note = (title: string): DatedItem => ({ ...monday, id: title, title, at: null, end: null, type: "notes", field: "due" });
 const task = (title: string, more: Partial<DatedItem> = {}): DatedItem => ({ ...monday, id: title, title, at: null, end: null, type: "tasks", field: "day", allDay: true, ...more });
 
-test("a day's head names it, then lists its other all-day items and its Tasks by name with a tick, three of each, then one count of the rest that opens the day; Day view the same", () => {
-  const items = [...["A", "B", "C", "D"].map(note), ...["Call", "Email", "Pack", "Read", "Write"].map((title) => task(title))];
-  for (const shownDays of [days, days.slice(0, 1)]) {
-    const openMore = vi.fn();
-    const shown = render(<Calendar {...props({ days: shownDays, items, head: { openMore, adds: false, look: "names" } })} />, { wrapper: WithQueries });
-    const cell = within(shown.getByRole("group", { name: copy.calendar.allDayOf("Monday, December 7") }));
-    expect(cell.getAllByRole("button", { name: /^[A-D]$/ }).map((chip) => chip.textContent)).toEqual(["A", "B", "C"]);
-    expect(cell.getAllByRole("checkbox").map((tick) => tick.getAttribute("aria-label"))).toEqual(["Call", "Email", "Pack"]);
-    expect(cell.getByRole("button", { name: "Call" }).textContent).toBe("Call");
-    fireEvent.click(cell.getByRole("button", { name: copy.calendar.more(3) }));
-    expect(openMore).toHaveBeenCalledWith("2026-12-07", expect.any(HTMLElement), false);
+test("a day's head names it with one count of its Tasks that opens them, then two of its other all-day items and one count of the rest that opens the day; no Task names or ticks", () => {
+  const items = [...["A", "B", "C", "D"].map(note), ...["Call", "Email", "Pack"].map((title) => task(title))];
+  const openMore = vi.fn();
+  const openTasks = vi.fn();
+  const shown = render(<Calendar {...props({ items, head: { openMore, openTasks, look: "names" } })} />, { wrapper: WithQueries });
+  const cell = within(shown.getByRole("group", { name: copy.calendar.allDayOf("Monday, December 7") }));
+  expect(cell.getAllByRole("button", { name: /^[A-D]$/ }).map((chip) => chip.textContent)).toEqual(["A", "B"]);
+  expect(cell.queryByRole("checkbox")).toBeNull();
+  expect(cell.queryByRole("button", { name: "Call" })).toBeNull();
 
-    fireEvent.click(shown.getByRole("button", { name: copy.calendar.showAll }));
-    expect(cell.getAllByRole("checkbox")).toHaveLength(5);
-    expect(cell.queryByRole("button", { name: copy.calendar.more(3) })).toBeNull();
-    shown.unmount();
-  }
+  const rest = cell.getByRole("button", { name: copy.calendar.more(2) });
+  expect(rest.textContent).toBe("+2");
+  fireEvent.click(rest);
+  expect(openMore).toHaveBeenCalledWith("2026-12-07", rest, false);
+
+  const tasks = cell.getByRole("button", { name: copy.calendar.openTasks(3, 0) });
+  expect(tasks.textContent).toBe(`3 ${copy.terms.task.title.many}`);
+  fireEvent.click(tasks);
+  expect(openTasks).toHaveBeenCalledWith("2026-12-07", tasks, false);
+  expect(shown.getByRole("group", { name: copy.calendar.allDayOf("Tuesday, December 8") }).querySelector("[data-slot=calendar-head-tasks]")).toBeNull();
 });
 
-test("a done Task is struck through, an open one from before today reads overdue, and a repeating Task's day ahead has no tick", () => {
-  const items = [task("Filed", { done: true }), task("Late"), task("Stretch", { ahead: true })];
+test("the Tasks count reads overdue when an open one is from before today, counts a repeating Task's day ahead as open, and with all done counts them done", () => {
+  const items = [task("Filed", { done: true }), task("Late"), { ...task("Stretch", { ahead: true }), day: "2026-12-10" }, { ...task("Sent", { done: true }), day: "2026-12-08" }];
   const shown = render(<Calendar {...props({ today: "2026-12-09", items })} />, { wrapper: WithQueries });
-  const cell = within(shown.getByRole("group", { name: copy.calendar.allDayOf("Monday, December 7") }));
-  expect(cell.getByRole("button", { name: "Filed" }).className).toContain("line-through");
-  expect(cell.getByRole("button", { name: "Late" }).className).toContain("text-overdue");
-  expect(cell.getAllByRole("checkbox").map((tick) => tick.getAttribute("aria-label"))).toEqual(["Late", "Filed"]);
+  const count = (day: string, name: string) => within(shown.getByRole("group", { name: copy.calendar.allDayOf(day) })).getByRole("button", { name });
+  expect(count("Monday, December 7", copy.calendar.openTasks(1, 1)).className).toContain("text-overdue");
+  expect(count("Tuesday, December 8", copy.calendar.doneTasks(1)).className).toContain("text-faint");
+  expect(count("Thursday, December 10", copy.calendar.openTasks(1, 0)).className).toContain("text-muted-foreground");
 });
 
 test("in Week a day's date opens that day; in Day view the date is no button", () => {
   const openDay = vi.fn();
-  const week = render(<Calendar {...props({ head: { openDay, openMore: nothing, adds: false, look: "names" } })} />, { wrapper: WithQueries });
+  const week = render(<Calendar {...props({ head: { openDay, openMore: nothing, openTasks: nothing, look: "names" } })} />, { wrapper: WithQueries });
   fireEvent.click(week.getByRole("button", { name: "Wednesday, December 9" }));
   expect(openDay).toHaveBeenCalledWith("2026-12-09");
   week.unmount();
@@ -155,7 +158,7 @@ test("in Week a day's date opens that day; in Day view the date is no button", (
 test("counted, each day shows one count of its all-day items instead of names, opening the day", () => {
   const openMore = vi.fn();
   const items = [note("A"), task("Call"), task("Filed", { done: true })];
-  const shown = render(<Calendar {...props({ items, head: { openMore, adds: true, look: "counts" } })} />, { wrapper: WithQueries });
+  const shown = render(<Calendar {...props({ items, head: { openMore, openTasks: nothing, look: "counts" } })} />, { wrapper: WithQueries });
   const cell = within(shown.getByRole("group", { name: copy.calendar.allDayOf("Monday, December 7") }));
   const count = cell.getByRole("button", { name: `${copy.calendar.openTasks(1, 0)}, ${copy.calendar.allDayItems(1)}` });
   expect(count.textContent).toBe("2");

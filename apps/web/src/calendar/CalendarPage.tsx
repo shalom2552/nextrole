@@ -120,7 +120,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const listing = view === "list";
   const start = listing || length === 1 ? day : from;
   const days = useMemo(() => daysOf(start, length), [start, length]);
-  const headLook: HeadLook = !phone ? "names" : length > 1 ? "counts" : "summary";
+  const headLook: HeadLook = length === 1 ? "summary" : phone ? "counts" : "names";
   const timeZone = browserTimeZone();
   const { weekStart } = settings;
   const ahead = useMemo(
@@ -177,7 +177,13 @@ function CalendarDays({ settings }: { settings: Settings }) {
       resetScroll: false,
     });
   };
-  const head: CalendarHead = { openDay: length > 1 ? (on) => pickView("day", on) : undefined, openMore: press, adds: tasksShown, look: headLook };
+  const panelShown = docks && !editing.open && !listing;
+  const lead = days.includes(today) ? today : start;
+  const [panelPick, setPanelPick] = useState({ start, day: lead });
+  const panelDay = panelPick.start === start && days.includes(panelPick.day) ? panelPick.day : lead;
+  const pickPanelDay = useCallback((picked: string) => setPanelPick({ start, day: picked }), [start]);
+  const openTasks = useCallback<CalendarHead["openTasks"]>((on, anchor, overBlocks) => (panelShown ? pickPanelDay(on) : press(on, anchor, overBlocks)), [panelShown, pickPanelDay, press]);
+  const head: CalendarHead = { openDay: length > 1 ? (on) => pickView("day", on) : undefined, openMore: press, openTasks, look: headLook };
   const sheet = useMemo(() => {
     if (!openDay) return null;
     const { chips, tasks } = headDays(items, [openDay.day], timeZone, openDay.overBlocks).get(openDay.day) ?? { chips: [], tasks: [] };
@@ -213,11 +219,11 @@ function CalendarDays({ settings }: { settings: Settings }) {
       first(`:is([data-slot=calendar-panel], [data-slot=calendar-list]) a[href="${returned}"]`) ??
       (opened &&
         (first(`[data-slot=calendar] button[data-item-type="${opened.type}"][data-item-id="${opened.id}"]`) ??
-          first(`[data-slot=calendar] :is([data-slot=calendar-more], [data-slot=calendar-day-count])[data-day="${opened.day}"]`)));
+          first(`[data-slot=calendar] :is([data-slot=calendar-head-tasks], [data-slot=calendar-more], [data-slot=calendar-day-count], [data-slot=calendar-day-summary])[data-day="${opened.day}"]`)));
     target?.focus({ preventScroll: true });
   }, [returned, answered]);
 
-  const panelExit = useExit((docks && !editing.open && !listing) || null);
+  const panelExit = useExit(panelShown || null);
   const panelRead = useMemo(
     () =>
       answered && {
@@ -318,7 +324,19 @@ function CalendarDays({ settings }: { settings: Settings }) {
             />
           )}
         </div>
-        {panelExit.value && <CalendarPanel exit={panelExit.props} days={days} read={panelRead ?? null} adds={tasksShown} today={today} timeZone={timeZone} />}
+        {panelExit.value && (
+          <CalendarPanel
+            exit={panelExit.props}
+            days={days}
+            picked={panelDay}
+            onPick={pickPanelDay}
+            read={panelRead ?? null}
+            adds={tasksShown}
+            today={today}
+            timeZone={timeZone}
+            weekStart={weekStart}
+          />
+        )}
         {editing.panel}
       </WithSidePanel>
       {openDay && sheet && (

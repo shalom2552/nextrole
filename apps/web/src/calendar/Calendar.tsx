@@ -17,19 +17,17 @@ import {
   weekdayOf,
   zonedWall,
 } from "@nextrole/shared";
-import { type ComponentProps, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, type ReactNode, type RefObject, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type CSSProperties, type KeyboardEvent, memo, type MouseEvent, type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { grip } from "../components/drag-start";
-import { FoldButton } from "../components/FoldButton";
-import { useSteadyOrder } from "../components/steady-order";
 import { entityLooks } from "../entities/look";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { usePaletteHex } from "../option-lists/colors";
 import { colorStyle } from "../option-lists/OptionBadge";
 import { type GridDragOptions, type GridDragParts, useGridDrag } from "./grid-drag";
-import { DayCount, HeadAddTask, HeadMore, HeadTask, useDayCounts } from "./DayTasks";
+import { DayCount, HeadTasks, useDayCounts } from "./DayTasks";
 import { chipLanes, chipsFit, clickSpan, type HeadDay, headDays, minutesAt, pieceKey, type Placed, placeTimed, shortestMinutes as shortest, spanTimes } from "./layout";
 
 export interface WeekItems {
@@ -41,14 +39,18 @@ export interface WeekItems {
 
 export type HeadLook = "names" | "counts" | "summary";
 
+type OpenFromHead = (day: string, opener: HTMLElement, overBlocks: boolean) => void;
+
 export interface CalendarHead {
   openDay?: ((day: string) => void) | undefined;
-  openMore: (day: string, opener: HTMLElement, overBlocks: boolean) => void;
-  adds: boolean;
+  openMore: OpenFromHead;
+  openTasks: OpenFromHead;
   look: HeadLook;
 }
 
-type DayHead = Omit<CalendarHead, "openMore"> & { openMore: (day: string, opener: HTMLElement) => void };
+type OpenFromDay = (day: string, opener: HTMLElement) => void;
+
+type DayHead = Omit<CalendarHead, "openMore" | "openTasks"> & { openMore: OpenFromDay; openTasks: OpenFromDay };
 
 export interface CalendarEdits {
   snap: number;
@@ -95,7 +97,7 @@ interface ItemParts {
   hexOf: (id: string | null) => string | undefined;
 }
 
-const foldRows = 3;
+const headChips = 2;
 const hourLabels = Array.from({ length: 24 }, (_, index) => index);
 const hourMarks = hourLabels.slice(1);
 const percent = (minutes: number) => `${(minutes / minutesInDay) * 100}%`;
@@ -254,7 +256,6 @@ export function Calendar({
   glance,
 }: CalendarProps) {
   const hexOf = usePaletteHex();
-  const [unfolded, setUnfolded] = useState(false);
   const current = useMemo(() => ({ days, items, more, busy }), [days, items, more, busy]);
   const calendar = useRef<HTMLElement>(null);
   const scale = useChipScale(calendar, days.length);
@@ -266,12 +267,12 @@ export function Calendar({
   const shown = usePlaced(0, current, shownTimed, timeZone, fits) as PlacedWeek;
   const before = usePlaced(-1, previous, beforeTimed, timeZone, fitsWith(beforeTimed));
   const after = usePlaced(1, next, afterTimed, timeZone, fitsWith(afterTimed));
-  const dayHead = useMemo<DayHead | undefined>(() => head && { ...head, openMore: (day, opener) => head.openMore(day, opener, !fits) }, [head, fits]);
+  const dayHead = useMemo<DayHead | undefined>(
+    () => head && { ...head, openMore: (day, opener) => head.openMore(day, opener, !fits), openTasks: (day, opener) => head.openTasks(day, opener, !fits) },
+    [head, fits],
+  );
   const weeks = useMemo(() => [before, shown, after].filter((week) => week !== null), [before, shown, after]);
   const { timed } = shown;
-  const folds = head?.look === "names" && [...shown.head.values()].some(({ chips, tasks }) => chips.length > foldRows || tasks.length > foldRows);
-  const limit = unfolded ? Number.POSITIVE_INFINITY : foldRows;
-  const headId = useId();
   const [held, setHeld] = useState<string | null>(null);
   const parts = useMemo<ItemParts>(() => ({ timeZone, labelOf, onOpen, onDelete, hexOf }), [timeZone, labelOf, onOpen, onDelete, hexOf]);
   const edits = useMemo<GridEdits | null>(
@@ -315,17 +316,12 @@ export function Calendar({
     >
       {!glance && (
         <>
-          <div ref={headBox} id={headId} data-slot="calendar-head" className="grid shrink-0 grid-cols-(--calendar-columns)">
+          <div ref={headBox} data-slot="calendar-head" className="grid shrink-0 grid-cols-(--calendar-columns)">
             <div className="relative z-10 flex items-start justify-center bg-background py-calendar-cell">
               {busy && (
                 <span role="status" className="sr-only">
                   {copy.common.loadingLabel}
                 </span>
-              )}
-              {(folds || unfolded) && (
-                <FoldButton open={unfolded} controls={headId} onClick={() => setUnfolded((open) => !open)} className="ms-0 h-calendar-today px-0">
-                  <span className="sr-only">{unfolded ? copy.calendar.showLess : copy.calendar.showAll}</span>
-                </FoldButton>
               )}
             </div>
             <div className="min-w-0 overflow-x-clip">
@@ -338,7 +334,6 @@ export function Calendar({
                         day={day}
                         today={today}
                         content={week.head.get(day) ?? noHead}
-                        limit={limit}
                         more={week.more[day] ?? 0}
                         busy={week.busy}
                         selected={week.step === 0 ? selected : null}
@@ -465,7 +460,6 @@ interface DayCellProps {
   day: string;
   today: string;
   content: HeadDay;
-  limit: number;
   more: number;
   busy: boolean;
   selected: string | null;
@@ -474,15 +468,25 @@ interface DayCellProps {
   head: DayHead | undefined;
 }
 
-const taskKey = (task: DatedItem) => `${task.id}:${task.field}`;
 const headLine = "flex min-h-calendar-task min-w-0 items-center";
 
-function DayCell({ day, today, content, limit, more, busy, selected, held, parts, head }: DayCellProps) {
+function DayCell({ day, today, content, more, busy, selected, held, parts, head }: DayCellProps) {
   const name = dayName(day, today);
-  const tasks = useSteadyOrder(content.tasks, taskKey);
-  const chips = content.chips.slice(0, limit);
-  const shownTasks = tasks.slice(0, limit);
-  const hidden = content.chips.length - chips.length + tasks.length - shownTasks.length + more;
+  const chips = content.chips.slice(0, headChips);
+  const hidden = content.chips.length - chips.length + more;
+  const summary = head?.look === "summary";
+  const rest = head && hidden > 0 && (
+    <button
+      type="button"
+      data-slot="calendar-more"
+      data-day={day}
+      aria-label={copy.calendar.more(hidden)}
+      onClick={(event) => head.openMore(day, event.currentTarget)}
+      className={cn("relative flex h-calendar-task shrink-0 items-center rounded-item px-calendar-chip-x text-calendar-chip text-muted-foreground tabular-nums hover:text-foreground", pressLook)}
+    >
+      {`+${hidden}`}
+    </button>
+  );
   return (
     <fieldset
       aria-label={copy.calendar.allDayOf(name)}
@@ -490,12 +494,15 @@ function DayCell({ day, today, content, limit, more, busy, selected, held, parts
       data-today={day === today ? "" : undefined}
       className="flex min-w-0 flex-col gap-calendar-rows border-l p-calendar-cell"
     >
-      {head?.look === "summary" ? (
+      {summary ? (
         <DaySummary day={day} name={name} today={today} content={busy ? noHead : content} parts={parts} onOpen={head.openMore} />
       ) : (
-        <DayDate day={day} name={name} today={day === today} openDay={head?.openDay} />
+        <div className="flex min-w-0 flex-wrap items-center">
+          <DayDate day={day} name={name} today={day === today} openDay={head?.openDay} />
+          {head?.look === "names" && !busy && <HeadTasks day={day} tasks={content.tasks} today={today} onOpen={head.openTasks} />}
+        </div>
       )}
-      {head?.look === "summary" ? null : busy ? (
+      {summary ? null : busy ? (
         <Skeleton aria-hidden className="h-chip w-full shrink-0 rounded-item" />
       ) : head?.look === "counts" ? (
         <div className={headLine}>
@@ -503,23 +510,20 @@ function DayCell({ day, today, content, limit, more, busy, selected, held, parts
         </div>
       ) : (
         <>
-          {chips.map((item) => (
-            <div key={`${item.type}:${pieceKey(item)}:${item.field}`} className={headLine}>
+          {chips.map((item, index) => (
+            <div key={`${item.type}:${pieceKey(item)}:${item.field}`} className={cn(headLine, "gap-calendar-chips")}>
               <AllDayChip item={item} selected={marked(item, selected, held)} parts={parts} />
+              {index === chips.length - 1 && rest}
             </div>
           ))}
-          {shownTasks.map((task) => (
-            <HeadTask key={taskKey(task)} task={task} today={today} label={parts.labelOf(task)} onOpen={parts.onOpen} />
-          ))}
-          {head && hidden > 0 && <HeadMore day={day} hidden={hidden} onOpen={head.openMore} />}
-          {head?.adds && <HeadAddTask day={day} />}
+          {chips.length === 0 && rest && <div className={headLine}>{rest}</div>}
         </>
       )}
     </fieldset>
   );
 }
 
-const chipLook = "relative flex h-calendar-task w-full shrink-0 items-center gap-calendar-chip overflow-visible border-0 px-calendar-chip-x text-calendar-chip";
+const chipLook = "relative flex h-calendar-task min-w-0 flex-1 items-center gap-calendar-chip overflow-visible border-0 px-calendar-chip-x text-calendar-chip";
 const summaryChipLook = "flex h-chip min-w-0 items-center gap-calendar-chip border-0 px-calendar-chip-x text-calendar-chip";
 
 function AllDayChip({ item, selected, parts }: { item: DatedItem; selected: boolean; parts: ItemParts }) {

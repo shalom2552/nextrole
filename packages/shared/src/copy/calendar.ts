@@ -27,7 +27,6 @@ export const calendar = {
   onCalendar: "On the Calendar",
   showHidden: (hidden: number) => `Show, ${hidden} hidden`,
   showAll: "Show All",
-  showLess: "Show Less",
   more: (hidden: number) => `${hidden} more`,
   linkedMore: (more: number) => `+${more}`,
   linked: (title: string, more: number) => (more > 0 ? `${title} +${more}` : title),

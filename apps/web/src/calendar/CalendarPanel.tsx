@@ -1,13 +1,14 @@
-import { copy, type DatedItem, formatDay, taskType } from "@nextrole/shared";
-import { type ReactNode, useId, useState } from "react";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { copy, type DatedItem, formatDay, formatWeekdayOf, taskType, type WeekStart, weekdayOf, weekOf } from "@nextrole/shared";
+import { Tabs } from "radix-ui";
+import { useId } from "react";
 import { cn } from "@/lib/utils";
-import { FoldButton } from "../components/FoldButton";
 import { LoadingBlock } from "../components/LoadError";
 import { calendarPanelScrollerProps } from "../components/page-scroller";
+import { WeekGoals } from "../goals/WeekGoals";
 import type { Exit } from "../hooks/use-exit";
 import { AddTaskRow } from "../tasks/AddTaskRow";
-import { DayTaskRows, dayValues, useCounts } from "./DayTasks";
+import { dayName } from "./Calendar";
+import { DayTaskRows, dayValues, tasksLabel, useCounts } from "./DayTasks";
 
 interface PanelRead {
   tasks: ReadonlyMap<string, readonly DatedItem[]>;
@@ -17,22 +18,25 @@ interface PanelRead {
 interface CalendarPanelProps {
   exit: Exit<true>["props"];
   days: readonly string[];
+  picked: string;
+  onPick: (day: string) => void;
   read: PanelRead | null;
   adds: boolean;
   today: string;
   timeZone: string;
+  weekStart: WeekStart;
 }
 
 const noTasks: readonly DatedItem[] = [];
 
-export function CalendarPanel({ exit, days, read, adds, today, timeZone }: CalendarPanelProps) {
+export function CalendarPanel({ exit, days, picked, onPick, read, adds, today, timeZone, weekStart }: CalendarPanelProps) {
   const titleId = useId();
   const tasksId = useId();
   const first = days[0] ?? today;
   const oneDay = days.length === 1;
-  const lead = days.includes(today) ? today : first;
   const dayTitle = (day: string) => formatDay(day, { weekday: "long", month: "short", day: "numeric", ...(day.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" }) });
   const tasksOf = (day: string) => read?.tasks.get(day) ?? noTasks;
+  const thisWeek = weekOf(first, weekStart).from === weekOf(today, weekStart).from;
   const body = (day: string) => (
     <div className="flex flex-col">
       <AddTaskRow values={dayValues(day)} inCard ruled={false} />
@@ -48,18 +52,28 @@ export function CalendarPanel({ exit, days, read, adds, today, timeZone }: Calen
           </h2>
           {read && <p className="text-caption text-muted-foreground">{copy.calendar.blockCount(read.blocks)}</p>}
         </div>
+        <WeekGoals asked={{ day: first, timeZone, weekStart }} counts={thisWeek} />
         {adds && (
           <section aria-labelledby={tasksId} className="flex flex-col gap-label">
             <h3 id={tasksId} className="px-card text-field-label text-faint">
               {taskType.labels.title.many}
             </h3>
-            {oneDay
-              ? body(first)
-              : [lead, ...days.filter((day) => day !== lead)].map((day) => (
-                  <PanelDay key={day} label={dayTitle(day)} tasks={read ? tasksOf(day) : null} today={today} open={day === lead} current={day === today}>
+            {oneDay ? (
+              <div className="mx-card overflow-hidden rounded-card border">{body(first)}</div>
+            ) : (
+              <Tabs.Root value={picked} onValueChange={onPick} className="mx-card overflow-hidden rounded-card border">
+                <Tabs.List aria-labelledby={tasksId} className="grid grid-cols-7 p-segment">
+                  {days.map((day) => (
+                    <DayTab key={day} day={day} name={dayName(day, today)} tasks={read ? tasksOf(day) : null} today={today} />
+                  ))}
+                </Tabs.List>
+                {days.map((day) => (
+                  <Tabs.Content key={day} value={day} className="border-t outline-none">
                     {body(day)}
-                  </PanelDay>
+                  </Tabs.Content>
                 ))}
+              </Tabs.Root>
+            )}
           </section>
         )}
         {read?.blocks === 0 && <p className="px-card text-help text-muted-foreground">{copy.calendar.addHint}</p>}
@@ -68,30 +82,24 @@ export function CalendarPanel({ exit, days, read, adds, today, timeZone }: Calen
   );
 }
 
-interface PanelDayProps {
-  label: string;
-  tasks: readonly DatedItem[] | null;
-  today: string;
-  open: boolean;
-  current: boolean;
-  children: ReactNode;
-}
-
-function PanelDay({ label, tasks, today, open: opensOpen, current, children }: PanelDayProps) {
-  const [open, setOpen] = useState(opensOpen);
+function DayTab({ day, name, tasks, today }: { day: string; name: string; tasks: readonly DatedItem[] | null; today: string }) {
   const counts = useCounts(tasks ?? noTasks, today);
-  const contentId = useId();
+  const label = [name, tasks && counts.open > 0 && tasksLabel(counts)].filter(Boolean).join(copy.calendar.countJoin);
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col">
-      <h4 className="px-card">
-        <CollapsibleTrigger asChild>
-          <FoldButton open={open} controls={contentId} className={cn("text-row-title", current ? "text-foreground" : "text-muted-foreground")}>
-            {label}
-            {counts.open > 0 && <span className="text-count text-faint">{counts.open}</span>}
-          </FoldButton>
-        </CollapsibleTrigger>
-      </h4>
-      <CollapsibleContent id={contentId}>{children}</CollapsibleContent>
-    </Collapsible>
+    <Tabs.Trigger
+      value={day}
+      aria-label={label}
+      className="flex min-w-0 flex-col items-center rounded-item py-segment outline-none hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-muted"
+    >
+      <span aria-hidden className="text-calendar-weekday text-faint uppercase">
+        {formatWeekdayOf(weekdayOf(day), "narrow")}
+      </span>
+      <span aria-hidden className={cn("grid size-calendar-today place-items-center rounded-full text-calendar-date", day === today && "bg-primary text-primary-foreground")}>
+        {formatDay(day, { day: "numeric" })}
+      </span>
+      <span aria-hidden className={cn("min-h-lh text-count tabular-nums", counts.overdue > 0 ? "text-overdue" : "text-faint")}>
+        {counts.open > 0 ? counts.open : ""}
+      </span>
+    </Tabs.Trigger>
   );
 }

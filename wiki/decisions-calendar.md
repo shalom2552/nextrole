@@ -32,9 +32,9 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Ticked on the Calendar, a one-time Task stays on its day as done; a repeating one moves to its next date, its row held ticked until the Calendar is left.
 - A repeating Task's later dates draw read-only with a repeat mark and missed dates not at all; Note Reminders follow the same rule.
 - Bulk Mark as Done leaves repeating Tasks out and its toast counts them: one bulk write sets one value, and each needs its own next date.
-- The Week and Day head lists each day's Tasks by name with a tick, timed or not, never in the hour grid (field setting `allDay`); past three of a kind a count opens the day sheet. (user)
+- Tasks, timed or not, never draw in the hour grid (field setting `allDay`). From `md` a Week day's head counts its Tasks, which picks that day in the side panel, or opens the day sheet where no panel shows, and holds two other all-day items, then +N for the day sheet: the panel lists and ticks the Tasks, and names in the head crowded it. (user, 2026-12-13)
 - On phones each day in Week has one count chip for every all-day item, opening the day sheet: names were too small to read or press. (user)
-- One side panel for Day from `lg` and Week from `xl`: the Blocks counted and the Tasks with their first Link and how many more, in Week by day with today first and open. The Block panel takes its spot, so the grid keeps its width. Tasks with no day live on the Tasks page. (user, 2026-12-12)
+- One side panel for Day from `lg` and Week from `xl`: the Blocks counted and the Tasks with their first Link and how many more, in Week a strip of its seven days in order, each with its open Tasks counted, showing one day's Tasks at a time, today's first. The Block panel takes its spot, so the grid keeps its width. Tasks with no day live on the Tasks page. (user, 2026-12-12)
 - Below `xl` Week has no panel and a Block opens as a dialog: seven columns beside the panel are too narrow.
 - A Task with a time rings through the Reminder path (`rings: "timed"`) and counts in the digest as a Reminder; with no time it never rings.
 - A Task's Links is a fixed field, not a starter field: a linked record's Tasks section reads it, so the user cannot delete it away. (user)
@@ -47,6 +47,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - A hand Goal (`goals` table) saves each + as a row in `goal_ticks` with its time, so its weeks follow week start and time zone and past weeks stay (user, 2026-12-13).
 - No per-week numbers: last week is scored against today's number.
 - Replies Received is not a Goal, since the user cannot make it happen. (user, 2026-12-13)
+- The Calendar side panel shows the Goals of the week on screen, any week, so stepping weeks does not jump; + and − only in this week, since a press counts now. (user, 2026-12-13)
 - Rejected: Targets on Blocks and a per-week override, because each adds a number to keep or reconcile.
 - Rejected: one number per hand Goal reset each week, because last week's count would be lost.
 
@@ -75,7 +76,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Why: no new request shape, the cache is shared with Week, and a Block over midnight from the day before still draws.
 - Phones always open on Day; Default View in Settings applies from `md` up, since seven columns do not fit a phone. (user)
 - The Calendar keeps the app's page shape, not the design's single bar: its controls sit in the `ToolbarShell` row under the page header. Day | Week is a segmented control there from `md`; on phones it is a View choice in Show. (user, 2026-12-12)
-- The Day head is the Week column head, one piece for both. On phones it is one row that opens the day sheet, with no Tasks by name: names were too small to read or press. (user, 2026-12-12)
+- The Day head is the Week column head, one piece for both. In Day view it is one row that opens the day sheet, at every width: names were too small to read or press on phones, and the panel lists the Tasks. (user, 2026-12-13)
 - Hour labels sit under their line, not centred on it as the design draws, so the first hour starts right under the head divider with its label whole.
 - Rejected: one request per day, because it adds a request shape and loses the cache shared with Week.
 
