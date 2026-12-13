@@ -6,6 +6,7 @@ import { datedRoutes } from "./calendar/dated.js";
 import { occurrenceRoutes } from "./calendar/occurrences.js";
 import { todayRoutes } from "./calendar/today.js";
 import { goalRoutes } from "./goals/routes.js";
+import { createHandGoalStore } from "./goals/store.js";
 import type { Database } from "./db/database.js";
 import { compress } from "./compress.js";
 import { answerErrors } from "./errors.js";
@@ -148,7 +149,7 @@ export function buildApp(database: Database, options: FastifyServerOptions = {},
   app.register(dependentRoutes(database.db, parts.entities, entities));
   app.register(linkedTaskRoutes(database.db, parts.entities, entities, relations.links));
   app.register(openTaskRoutes(database.db, parts.entities));
-  app.register(goalRoutes(database.db, parts.entities, applicationStageHistory, now));
+  app.register(goalRoutes(database.db, { registrations: parts.entities, history: applicationStageHistory, goals: createHandGoalStore(), journal, now }));
   app.register(recentInteractionRoutes(database.db, parts.entities, entities, now));
   app.register(noteChoiceRoutes(database.db, parts.entities, relations));
   app.register(archiveRoutes(database.db, parts.entities));

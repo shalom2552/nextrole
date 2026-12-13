@@ -1,6 +1,10 @@
 import {
   goalNumberKey,
   goalOnKey,
+  goalTicksPath,
+  type HandGoal,
+  handGoalPath,
+  handGoalsPath,
   applicationAppliedField,
   blockValues,
   copy,
@@ -257,6 +261,12 @@ async function main() {
   const priorities = await optionIds(orgFields.interest.list, []);
   await call("PATCH", `/api/option-lists/${orgFields.interest.list}`, { colored: true });
   await call("PATCH", "/api/settings", { organizationKindsColor: true, [goalOnKey("callsHeld")]: true, [goalNumberKey("callsHeld")]: 4 });
+  const gym = await written<HandGoal>("POST", handGoalsPath, { name: "Gym" });
+  await call("PATCH", handGoalPath(gym.id), { number: 3 });
+  await call("POST", goalTicksPath(gym.id), {});
+  await call("POST", goalTicksPath(gym.id), {});
+  const reading = await written<HandGoal>("POST", handGoalsPath, { name: "Read an Industry Article" });
+  await call("PATCH", handGoalPath(reading.id), { on: false });
   const priorityNames = copy.starter.lists.priorities.options;
   const techs = await listOptions(orgFields.techStack.list);
   const contactFields = {

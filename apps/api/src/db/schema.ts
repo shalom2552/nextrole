@@ -9,6 +9,7 @@ import { baseColumns } from "./columns.js";
 export { applicationStageHistory } from "../entities/parts.js";
 export { customFieldDefinitions, installedStarterFields } from "../custom-fields/table.js";
 export { dashboard } from "../dashboard/table.js";
+export { goals, goalTicks } from "../goals/table.js";
 export { changeRows, changes } from "../journal/tables.js";
 export { contactApplicationLinks, contactOrganizationLinks } from "../links/parts.js";
 export { contactKinds, hiringRoles, locations, mediums, organizationKinds, roles, stages } from "../option-lists/parts.js";

@@ -1,5 +1,6 @@
 import type { FieldsResult } from "@nextrole/shared";
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { InlineField, type InlineFieldControl, type InlineSaveOn } from "./InlineField";
 import { fillsRow, SettingRow, type SettingRowLayout } from "./SettingRow";
 
@@ -38,10 +39,13 @@ interface SettingFieldProps<T> {
   check: (value: T) => string | null;
   onSave: (value: T) => Promise<string | null>;
   beside?: ReactNode;
+  after?: ReactNode;
   children: (control: InlineFieldControl<T>) => ReactNode;
 }
 
-export function SettingField<T>({ id, label, description, layout, value, saveOn, equals, check, onSave, beside, children }: SettingFieldProps<T>) {
+const columns = ["", "", "grid-cols-[auto_auto]", "grid-cols-[auto_auto_auto]"];
+
+export function SettingField<T>({ id, label, description, layout, value, saveOn, equals, check, onSave, beside, after, children }: SettingFieldProps<T>) {
   const descriptionId = description ? `${id}-description` : undefined;
   const field = (
     <InlineField id={id} value={value} saveOn={saveOn} equals={equals} check={check} onSave={onSave} boxed className={layout && fillsRow.has(layout) ? "w-full" : undefined}>
@@ -50,10 +54,16 @@ export function SettingField<T>({ id, label, description, layout, value, saveOn,
   );
   return (
     <SettingRow label={label} htmlFor={id} description={description} descriptionId={descriptionId} layout={layout}>
-      {beside ? (
-        <div className="grid grid-cols-[auto_auto] items-center gap-x-setting-columns *:contents [&_[role=alert]]:col-span-full [&_[role=alert]]:row-start-2 [&_[role=alert]]:w-0 [&_[role=alert]]:min-w-full [&_[role=alert]]:text-end">
+      {beside || after ? (
+        <div
+          className={cn(
+            "grid items-center gap-x-setting-columns *:contents [&_[role=alert]]:col-span-full [&_[role=alert]]:row-start-2 [&_[role=alert]]:w-0 [&_[role=alert]]:min-w-full [&_[role=alert]]:text-end",
+            columns[[beside, true, after].filter(Boolean).length],
+          )}
+        >
           {beside}
           {field}
+          {after && <div>{after}</div>}
         </div>
       ) : (
         field

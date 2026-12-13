@@ -135,6 +135,16 @@ export const dashboard = {
       loadError: common.loadError(task.title.many),
       ...opens,
     },
+    goals: {
+      title: terms.goal.title.many,
+      description: `Each ${terms.goal.sentence.one} you have on, counted this week or last, with + and − on the ones you count yourself.`,
+      week: "Week",
+      thisWeek: "This Week",
+      lastWeek: "Last Week",
+      empty: { title: `No ${terms.goal.title.many} On`, description: `Switch ${terms.goal.sentence.many} on, or add your own, in Settings.` },
+      settings: `${terms.goal.title.many} Settings`,
+      ...opens,
+    },
     stickyNote: {
       title: stickyNote,
       description: `One of your ${note.sentence.many}, to read and edit here.`,
