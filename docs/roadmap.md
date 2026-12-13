@@ -87,6 +87,7 @@ Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Mon
 - [x] #34 Recurring Tasks
 - [ ] #115 Calendar List view
 - [ ] #35 Goals
+- [ ] #116 Goals counted by hand
 - [ ] #110 Goals Widget
 - [ ] #112 Focus on Applications
 - [x] #32 Block notes
