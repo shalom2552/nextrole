@@ -610,6 +610,8 @@
   --spacing-note-toolbar: calc(2rem + 2 * var(--spacing-toolbar) + var(--spacing-hairline));
   --spacing-note: calc(4lh + var(--spacing-rich-text-y));
   --spacing-note-cap: calc(16lh + var(--spacing-rich-text-y));
+  --spacing-fold: 10lh;
+  --spacing-fold-tall: max(12lh, 60svh);
   --spacing-note-line: 75ch;
   --spacing-note-preview: calc(3 * var(--text-body--line-height));
   --spacing-dialog-tall: calc(32rem + var(--spacing-dialog-head));
@@ -778,6 +780,21 @@
 }
 [data-slot="tall-notes"] .rich-text {
   min-height: var(--spacing-note-body);
+}
+@property --fold-cap {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+[data-slot="fold-content"] {
+  --fold-cap: var(--spacing-fold);
+  &:not([data-open]) {
+    max-height: var(--fold-cap);
+    overflow: clip;
+  }
+}
+[data-slot="tall-notes"] [data-slot="fold-content"] {
+  --fold-cap: var(--spacing-fold-tall);
 }
 [data-slot="sticky-note"]::after {
   content: "";

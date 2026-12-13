@@ -106,6 +106,7 @@ export const common = {
       moveTooltip: "Drag to Reorder",
     },
     picker: { showMore: "Show More" },
+    fold: { more: "Show More", less: "Show Less" },
     richText: {
       bold: "Bold",
       italic: "Italic",

@@ -3,9 +3,10 @@ import type Mention from "@tiptap/extension-mention";
 import { Extension } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { type Editor, EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
-import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { tokenWidth } from "../../hooks/use-main-reaches";
+import { FoldContent } from "../Fold";
 import { useScrollEdges } from "../scroll-edges";
 import { autoDirection } from "./auto-direction";
 import { mentionSuggestion } from "./MentionList";
@@ -133,11 +134,17 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
     if (!showsValue(editor, value)) editor.commands.setContent(value, { emitUpdate: false });
   }, [editor, value]);
 
-  return (
+  const frame = (content: ReactNode) => (
     <RichTextFrame tint={tint} className={cn("transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[[aria-invalid=true]]:border-destructive", className)}>
       <RichTextToolbar editor={editor} />
-      {capped ? <CappedContent editor={editor} /> : <EditorContent editor={editor} />}
+      {content}
     </RichTextFrame>
+  );
+  if (capped) return frame(<CappedContent editor={editor} />);
+  return frame(
+    <FoldContent className={richTextSize}>
+      <EditorContent editor={editor} />
+    </FoldContent>,
   );
 }
 

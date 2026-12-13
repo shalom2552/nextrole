@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Children, type ReactNode, useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { Fold, FoldTrigger } from "./Fold";
 import { Button } from "./ui/button";
 
 interface RecordLayoutProps {
@@ -86,13 +87,14 @@ export function RecordLayout({ icon: Icon, initials, name, facts, action, menu, 
         )}
         {switches && actions}
       </div>
-      {caption ? (
-        <div className="flex min-w-0 flex-col gap-label">
+      {notes && (
+        <Fold className="gap-label">
           {notes}
-          {caption}
-        </div>
-      ) : (
-        notes
+          <div data-slot="notes-footer" className="flex min-w-0 items-center gap-x-buttons empty:hidden">
+            {caption}
+            <FoldTrigger className="ms-auto -me-button-x text-caption" />
+          </div>
+        </Fold>
       )}
       {children}
     </div>

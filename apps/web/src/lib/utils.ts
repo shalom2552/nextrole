@@ -391,6 +391,8 @@ export const spacingTokens = [
   "toolbar-gap",
   "note-toolbar",
   "note-cap",
+  "fold",
+  "fold-tall",
   "note-line",
   "note",
   "note-preview",
