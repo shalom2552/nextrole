@@ -14,7 +14,7 @@ const storedMention = Mention.extend({
 });
 
 export const richTextExtensions = [
-  StarterKit,
+  StarterKit.configure({ link: { markdownLinks: true, openOnClick: false } }),
   storedMention.extend({
     addAttributes() {
       return {

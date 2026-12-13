@@ -9,6 +9,7 @@ import { tokenWidth } from "../../hooks/use-main-reaches";
 import { FoldContent } from "../Fold";
 import { useScrollEdges } from "../scroll-edges";
 import { autoDirection } from "./auto-direction";
+import { links } from "./links";
 import { mentionSuggestion } from "./MentionList";
 import { MentionView } from "./MentionView";
 import { RichTextFrame, richTextEditorContent, richTextSize } from "./RichTextFrame";
@@ -118,7 +119,7 @@ export function RichTextEditor({ label, value, onChange, placeholder, className,
   const editorRef = useRef<Editor | null>(null);
   const [room] = useState(() => caretRoom(() => editorRef.current?.view.dom));
   const editor = useEditor({
-    extensions: [...webExtensions(() => recordIdRef.current), saveKey, edgeKeys, autoDirection, Placeholder.configure({ placeholder })],
+    extensions: [...webExtensions(() => recordIdRef.current), saveKey, edgeKeys, autoDirection, links, Placeholder.configure({ placeholder })],
     content: value,
     editorProps: { attributes: contentAttributes(label, invalid, describedBy, focused), scrollThreshold: room, scrollMargin: room },
     onFocus: () => setFocused(true),

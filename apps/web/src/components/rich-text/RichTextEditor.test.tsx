@@ -2,7 +2,7 @@ import { applicationType, blockType, blockValues, contactType, copy, organizatio
 import type { Editor } from "@tiptap/core";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createQueryClient } from "../../api/query-client";
@@ -373,4 +373,61 @@ test("each paragraph and list item takes its direction from its own text, and th
   expect([...textbox.querySelectorAll("p")].map((line) => line.getAttribute("dir"))).toEqual(["auto", null, null]);
   expect([...textbox.querySelectorAll("li")].map((listItem) => listItem.getAttribute("dir"))).toEqual(["auto", "auto"]);
   expect(JSON.stringify(onChange.mock.calls)).not.toContain("dir");
+});
+
+function editorOf(textbox: HTMLElement): Editor {
+  return (textbox as HTMLElement & { editor: Editor }).editor;
+}
+
+const linked = (href: string): RichTextDoc => ({
+  type: "doc",
+  content: [{ type: "paragraph", content: [{ type: "text", text: "Careers", marks: [{ type: "link", attrs: { href } }] }] }],
+});
+
+test("the Heading button steps the paragraph through three heading sizes and back to text", async () => {
+  const { textbox, onChange } = renderEditor(notes("Round one"));
+  const heading = () => screen.getByRole("button", { name: copy.common.components.richText.heading });
+  const shown = () => {
+    const block = onChange.mock.lastCall?.[0].content[0];
+    return block.type === "heading" ? block.attrs.level : block.type;
+  };
+
+  act(() => editorOf(textbox).commands.focus(3));
+  const steps = [];
+  for (let press = 0; press < 4; press += 1) {
+    fireEvent.click(heading());
+    steps.push(shown());
+    await waitFor(() => expect(heading().getAttribute("aria-pressed")).toBe(String(press < 3)));
+  }
+
+  expect(steps).toEqual([1, 2, 3, "paragraph"]);
+});
+
+test("the Divider button adds a divider line", () => {
+  const { textbox, onChange } = renderEditor(notes("Round one"));
+
+  act(() => editorOf(textbox).commands.focus("end"));
+  fireEvent.click(screen.getByRole("button", { name: copy.common.components.richText.divider }));
+
+  expect(onChange.mock.lastCall?.[0].content.map((block: RichTextDoc) => block.type)).toContain("horizontalRule");
+});
+
+test("a link opens on click while reading, places the cursor while typing, and opens on Ctrl+click while typing", () => {
+  const open = vi.fn();
+  vi.stubGlobal("open", open);
+  const { textbox } = renderEditor(linked("https://acme.com/"));
+  const link = within(textbox).getByRole("link", { name: "Careers" });
+
+  fireEvent.mouseDown(link);
+  fireEvent.click(link);
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(open).toHaveBeenLastCalledWith("https://acme.com/", "_blank", "noopener,noreferrer");
+
+  act(() => textbox.focus());
+  fireEvent.click(link);
+  expect(open).toHaveBeenCalledTimes(1);
+
+  fireEvent.mouseDown(link, { ctrlKey: true });
+  fireEvent.click(link, { ctrlKey: true });
+  expect(open).toHaveBeenCalledTimes(2);
 });

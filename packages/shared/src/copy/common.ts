@@ -114,6 +114,8 @@ export const common = {
       bulletList: "Bullet List",
       numberedList: "Numbered List",
       quote: "Quote",
+      heading: "Heading",
+      divider: "Divider",
       toolbar: "Formatting",
     },
     breadcrumb: { label: "Breadcrumb", more: "More" },
