@@ -6,7 +6,7 @@ How every string a user sees or hears reads. Strings live in `packages/shared/sr
 
 ## Voice
 
-Apple's interface voice: short, plain and calm, saying what happened. (user)
+Short, plain and calm, saying what happened. (user)
 
 - Plain words; no code names (kind, several, entity), jargon or idioms.
 - Never "Error" as a title.
@@ -18,7 +18,7 @@ Apple's interface voice: short, plain and calm, saying what happened. (user)
 
 ## Capitals and punctuation
 
-- Title-style, as Apple does: buttons, menu items, tabs, labels, tooltips, titles, names the app gives. (user)
+- Title-style: buttons, menu items, tabs, labels, tooltips, titles, names the app gives. (user)
 - Title-style lowercases only articles, short conjunctions, "to" before a verb, and prepositions of four letters or fewer.
 - Sentence-style: descriptions, hints, placeholders, errors, toasts, confirm bodies, server messages, announcements.
 - In a sentence a thing's name is a lowercase noun ("Keep at least one open stage."); a place keeps its title.

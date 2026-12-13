@@ -7,7 +7,7 @@ What every screen follows where the code cannot say why. Text: [ui-writing](ui-w
 ## Standards
 
 - Phone first. (user)
-- When sources disagree: the user, this page and `decisions` win; then the design (`docs/design/README.md`); then Linear, Attio and Notion; then WCAG 2.2 AA. (user)
+- When sources disagree: the user, this page and `decisions` win; then the design (`docs/design/README.md`); then the taste of calm, dense, fast work tools; then WCAG 2.2 AA. (user)
 - Match the design's look; improve on it only where clearly better, and say so; a settled choice stays until the user approves changing it, even where the design differs. (user)
 
 ## Feedback and editing
