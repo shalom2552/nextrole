@@ -41,6 +41,7 @@ export const settingsLayout = [
   section({
     id: "goals",
     title: copy.app.settings.goals.title,
+    description: copy.app.settings.goals.description,
     icon: TargetIcon,
     groups: [
       {

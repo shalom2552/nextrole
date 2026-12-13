@@ -228,6 +228,7 @@ export const app = {
     },
     goals: {
       title: terms.goal.title.many,
+      description: "Weekly numbers to aim for. The app counts each one from your records.",
       applied: terms.application.title.many,
       messagesSent: "Messages Sent",
       callsHeld: "Calls and Meetings",
