@@ -10,6 +10,8 @@ const SHORT = 600;
 const WORKERS = 6;
 const CHUNK = 8;
 const QUIET = 200;
+const STILL = 3000;
+const LOADING_CAP = 60000;
 
 const args = process.argv.slice(2);
 const pathFilters = args.filter((a) => a.startsWith("/"));
@@ -846,11 +848,12 @@ async function settle(page) {
   const quietFor = quiet.get(page);
   const since = Date.now();
   while (quietFor(since) < QUIET && Date.now() < since + 5000) await page.waitForTimeout(25);
-  await page
-    .waitForFunction(() => ![...document.querySelectorAll("[data-slot$=-loading], [data-slot=skeleton], [aria-busy=true]")].some((e) => e.checkVisibility()), null, { timeout: 3000 })
-    .catch(() => {
-      throw new Error("still loading after 3 s");
-    });
+  const loaded = () => ![...document.querySelectorAll("[data-slot$=-loading], [data-slot=skeleton], [aria-busy=true]")].some((e) => e.checkVisibility());
+  while (!(await page.evaluate(loaded))) {
+    if (quietFor(since) >= STILL) throw new Error("still loading 3 s after its last request");
+    if (Date.now() > since + LOADING_CAP) throw new Error("still loading after 60 s of requests");
+    await page.waitForTimeout(50);
+  }
   await page
     .waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect?.getTiming().iterations === Infinity), null, {
       timeout: 3000,
