@@ -28,6 +28,7 @@ interface LinkedRecordRowProps {
   actions?: ReactNode;
   lead?: ReactNode;
   inCard?: boolean;
+  ruled?: boolean;
   compact?: boolean;
   twoLines?: boolean;
   icon?: LucideIcon;
@@ -53,6 +54,7 @@ export function LinkedRecordRow({
   actions,
   lead,
   inCard = false,
+  ruled = inCard,
   compact = false,
   twoLines = false,
   icon,
@@ -73,7 +75,8 @@ export function LinkedRecordRow({
       data-compact={compact || undefined}
       className={cn(
         "flex min-w-0 items-center transition-colors hover:bg-row-hover has-[>a:active]:bg-muted data-[state=selected]:bg-primary-tint",
-        inCard ? !compact && "border-b last:border-b-0" : "-mx-linked-row-x rounded-item",
+        ruled && !compact && "border-b last:border-b-0",
+        !inCard && "-mx-linked-row-x rounded-item",
         compact ? "min-h-compact-row" : inCard && !second && !twoLines ? "min-h-option-row" : "min-h-linked-row-min",
       )}
     >
@@ -95,7 +98,7 @@ export function LinkedRecordRow({
         )}
       >
         {avatar && <EntityAvatar type={type} title={title} icon={icon} />}
-        <span className="flex min-w-0 flex-auto flex-col">
+        <span className={cn("flex min-w-0 flex-col", trailing ? "flex-[0_1_auto]" : "flex-auto")}>
           <MarkedName
             archived={archived}
             name={
@@ -133,7 +136,7 @@ export function LinkedRecordRow({
             </span>
           )}
         </span>
-        {trailing && <span className="flex min-w-0 max-w-linked-row-note shrink-0 justify-end text-caption">{trailing}</span>}
+        {trailing && <span className="ms-auto flex max-w-linked-row-note flex-[1_1000_auto] justify-end text-caption">{trailing}</span>}
       </Link>
       {actions && <span className={cn("flex shrink-0", inCard ? "pe-card" : "pe-linked-row-x")}>{actions}</span>}
     </li>

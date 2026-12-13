@@ -1,6 +1,7 @@
 import { copy, type DatedItem, formatDay, taskType } from "@nextrole/shared";
 import { type ReactNode, useId, useState } from "react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { cn } from "@/lib/utils";
 import { FoldButton } from "../components/FoldButton";
 import { LoadingBlock } from "../components/LoadError";
 import { calendarPanelScrollerProps } from "../components/page-scroller";
@@ -34,7 +35,7 @@ export function CalendarPanel({ exit, days, read, adds, today, timeZone }: Calen
   const tasksOf = (day: string) => read?.tasks.get(day) ?? noTasks;
   const body = (day: string) => (
     <div className="flex flex-col">
-      <AddTaskRow values={dayValues(day)} inCard />
+      <AddTaskRow values={dayValues(day)} inCard ruled={false} />
       {read ? <DayTaskRows tasks={tasksOf(day)} today={today} timeZone={timeZone} compact /> : <LoadingBlock size="row" className="mx-card my-option-row-y w-auto" />}
     </div>
   );
@@ -55,7 +56,7 @@ export function CalendarPanel({ exit, days, read, adds, today, timeZone }: Calen
             {oneDay
               ? body(first)
               : [lead, ...days.filter((day) => day !== lead)].map((day) => (
-                  <PanelDay key={day} label={dayTitle(day)} tasks={read ? tasksOf(day) : null} today={today} open={day === lead}>
+                  <PanelDay key={day} label={dayTitle(day)} tasks={read ? tasksOf(day) : null} today={today} open={day === lead} current={day === today}>
                     {body(day)}
                   </PanelDay>
                 ))}
@@ -72,10 +73,11 @@ interface PanelDayProps {
   tasks: readonly DatedItem[] | null;
   today: string;
   open: boolean;
+  current: boolean;
   children: ReactNode;
 }
 
-function PanelDay({ label, tasks, today, open: opensOpen, children }: PanelDayProps) {
+function PanelDay({ label, tasks, today, open: opensOpen, current, children }: PanelDayProps) {
   const [open, setOpen] = useState(opensOpen);
   const counts = useCounts(tasks ?? noTasks, today);
   const contentId = useId();
@@ -83,9 +85,9 @@ function PanelDay({ label, tasks, today, open: opensOpen, children }: PanelDayPr
     <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col">
       <h4 className="px-card">
         <CollapsibleTrigger asChild>
-          <FoldButton open={open} controls={contentId} className="text-group">
+          <FoldButton open={open} controls={contentId} className={cn("text-row-title", current ? "text-foreground" : "text-muted-foreground")}>
             {label}
-            {tasks && <span className="text-count text-faint">{counts.open}</span>}
+            {counts.open > 0 && <span className="text-count text-faint">{counts.open}</span>}
           </FoldButton>
         </CollapsibleTrigger>
       </h4>

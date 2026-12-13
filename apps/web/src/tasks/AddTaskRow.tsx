@@ -54,13 +54,13 @@ export function PendingTasks({ pending, className }: { pending: readonly Pending
   );
 }
 
-export function AddTaskRow({ values, inCard = false, empty }: { values?: EntityValues; inCard?: boolean; empty?: ReactNode }) {
+export function AddTaskRow({ values, inCard = false, ruled = true, empty }: { values?: EntityValues; inCard?: boolean; ruled?: boolean; empty?: ReactNode }) {
   const { error, errorId, input, pending } = useAddTask(values);
 
   return (
     <>
       {pending.length === 0 && empty}
-      <div data-slot="add-task" className={cn("border-b last:border-b-0", inCard ? "px-card py-linked-row-y" : "px-edge py-stacked-y")}>
+      <div data-slot="add-task" className={cn(ruled && "border-b last:border-b-0", inCard ? "px-card py-linked-row-y" : "px-edge py-stacked-y")}>
         <div className={cn("grid grid-cols-[auto_minmax(0,1fr)] items-center", inCard ? "gap-x-linked-row" : "gap-x-lead-title")}>
           <span aria-hidden className={cn("flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-icon", inCard ? "w-avatar" : "w-row-lead")}>
             <PlusIcon />

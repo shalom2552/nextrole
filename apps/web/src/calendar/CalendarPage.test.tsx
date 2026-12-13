@@ -1007,7 +1007,7 @@ test("from xl Week has the same panel: the week's Blocks counted and its Tasks b
       within(panel())
         .getAllByRole("heading", { level: 4 })
         .map((heading) => heading.textContent),
-    ).toEqual(["Wednesday, Dec 92", "Monday, Dec 70", "Tuesday, Dec 81", "Thursday, Dec 100", "Friday, Dec 110", "Saturday, Dec 120", "Sunday, Dec 130"]);
+    ).toEqual(["Wednesday, Dec 92", "Monday, Dec 7", "Tuesday, Dec 81", "Thursday, Dec 10", "Friday, Dec 11", "Saturday, Dec 12", "Sunday, Dec 13"]);
     expect(
       within(panel())
         .getAllByRole("button", { expanded: true })

@@ -4,7 +4,6 @@ import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "rea
 import { cn } from "@/lib/utils";
 import { usePendingTicks } from "../api/pending-ticks";
 import { ErrorText } from "../components/ErrorText";
-import { GroupBand } from "../components/GroupBand";
 import { LineInput } from "../components/LineInput";
 import { inputName, nativeInput } from "../components/native-input";
 import { bleedVar, MenuScroller, pickerNote } from "../components/picker/PickerMenu";
@@ -196,18 +195,20 @@ function Trailing({ task, today, timeZone }: { task: DatedItem; today: string; t
   const { linked } = task;
   if (!timed && !linked) return null;
   return (
-    <span className="flex min-w-0 items-center gap-inline">
+    <span className="flex min-w-0 flex-1 items-center justify-end gap-inline">
+      {linked && (
+        <span data-slot="task-linked" title={copy.calendar.linked(linked.title, linked.more)} className="flex min-w-0 flex-1 gap-inline text-faint">
+          <span className="flex min-w-0 flex-1 justify-end contain-inline-size">
+            <span className="truncate">{linked.title}</span>
+          </span>
+          {linked.more > 0 && <span className="shrink-0">{copy.calendar.linkedMore(linked.more)}</span>}
+        </span>
+      )}
       {timed && (
         <span className="shrink-0">
           <RowWhen tone={tone} rule={task.rule}>
             {text}
           </RowWhen>
-        </span>
-      )}
-      {linked && (
-        <span data-slot="task-linked" title={copy.calendar.linked(linked.title, linked.more)} className="flex min-w-0 gap-inline text-faint">
-          <span className="truncate">{linked.title}</span>
-          {linked.more > 0 && <span className="shrink-0">{copy.calendar.linkedMore(linked.more)}</span>}
         </span>
       )}
     </span>
@@ -229,6 +230,7 @@ function TaskRow({ task, today, timeZone, compact = false }: { task: DatedItem; 
       lead={ahead ? aheadLead : <TaskTick task={tickable} />}
       trailing={<Trailing task={task} today={today} timeZone={timeZone} />}
       inCard
+      ruled={false}
       compact={compact}
     />
   );
@@ -251,12 +253,10 @@ export function DayTaskRows({ tasks, today, timeZone, compact = false }: { tasks
 function RowsGroup({ label, children }: { label: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col">
-      <GroupBand data-slot="day-group" className="px-card">
-        <h3 id={id} className="flex min-w-0 items-center gap-group-gap text-group">
-          {label}
-        </h3>
-      </GroupBand>
+    <section aria-labelledby={id} className="flex flex-col gap-label">
+      <h3 id={id} data-slot="day-group" className="truncate px-card text-field-label text-faint">
+        {label}
+      </h3>
       {children}
     </section>
   );
@@ -280,6 +280,7 @@ export function DayTasksSurface({ opened, title, tasks, others, adds, today, tim
         <AddTaskRow
           values={dayValues(opened.day)}
           inCard
+          ruled={false}
           empty={tasks.length === 0 && others.length === 0 ? <p className={cn(pickerNote, "px-card")}>{copy.lists.empty.none(taskType.labels.title.many)}</p> : undefined}
         />
       )}
@@ -291,7 +292,7 @@ export function DayTasksSurface({ opened, title, tasks, others, adds, today, tim
       {(inSheet) => (
         <MenuScroller className={cn(bleedVar, "-mx-(--bleed)", inSheet && "[--spacing-card:var(--spacing-dialog-x)]")}>
           {others.length > 0 ? (
-            <>
+            <div className="flex flex-col gap-calendar-panel-gap pt-calendar-panel-gap">
               {(adds || tasks.length > 0) && <RowsGroup label={taskType.labels.title.many}>{rows}</RowsGroup>}
               {others.map((group) => (
                 <RowsGroup key={group.key} label={group.label}>
@@ -302,7 +303,7 @@ export function DayTasksSurface({ opened, title, tasks, others, adds, today, tim
                   </ul>
                 </RowsGroup>
               ))}
-            </>
+            </div>
           ) : (
             rows
           )}
@@ -315,5 +316,5 @@ export function DayTasksSurface({ opened, title, tasks, others, adds, today, tim
 function OtherRow({ item }: { item: DatedItem }) {
   const type = entityTypeOf(item.type);
   if (!type) return null;
-  return <LinkedRecordRow type={type} id={item.id} title={item.title} done={item.done === true} inCard />;
+  return <LinkedRecordRow type={type} id={item.id} title={item.title} done={item.done === true} inCard ruled={false} />;
 }
