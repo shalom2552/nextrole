@@ -42,6 +42,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   labelOf.mockClear();
@@ -73,7 +74,6 @@ test("a Block that has ended reads as past, on earlier days and earlier today, a
   const shown = render(<Calendar {...props({ today: "2026-12-09", items: [monday, early, wednesday, later, friday] })} />, { wrapper: WithQueries });
   const past = shown.container.querySelectorAll<HTMLElement>("[data-slot=calendar-item][data-past]");
   expect([...past].map((item) => item.title).toSorted()).toEqual(["Early", "Monday"]);
-  vi.useRealTimers();
 });
 
 test("the now line sits in today's column only", () => {

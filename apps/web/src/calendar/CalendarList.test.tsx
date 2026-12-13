@@ -308,9 +308,9 @@ test("a later week that can't be read says so with Retry, and Retry reads it", a
   expect(within(alert).getByText(copy.calendar.loadError)).toBeDefined();
   expect(dayNames()[0]).toBe(copy.common.when.today);
   refuse = false;
-  fireEvent.click(within(alert).getByRole("button", { name: copy.common.retry }));
+  fireEvent.click(await screen.findByRole("button", { name: copy.common.retry }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   await waitFor(() => expect(dayNames()).toContain("Tuesday, December 15"));
-  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("a nightly Block shows its carried part first and its own start after, with no clash on a week's first day", async () => {
@@ -338,7 +338,7 @@ test("with everything hidden in Show the empty list says so, and Show All brings
   fireEvent.click(screen.getByRole("button", { name: copy.calendar.show }));
   fireEvent.click(await screen.findByRole("checkbox", { name: copy.terms.task.title.many }));
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-  expect(await screen.findByText(/Some kinds are hidden in Show/, {}, { timeout: 3000 })).toBeDefined();
+  expect(await screen.findByText(/Some kinds are hidden in Show/)).toBeDefined();
   fireEvent.click(within(list()).getByRole("button", { name: copy.calendar.showAll }));
   expect(await within(list()).findByText("Plan")).toBeDefined();
 });
