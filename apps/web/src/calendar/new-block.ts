@@ -1,5 +1,6 @@
 import { type BlockTimes, blockValues, type EntityValues, type Reminder, reminderOf } from "@nextrole/shared";
 import { newId } from "../lib/new-id";
+import type { SharedValue } from "../lib/shared-value";
 import type { BlockValues } from "./block-draft";
 
 export interface NewBlock extends BlockTimes, BlockValues {
@@ -14,6 +15,8 @@ export interface NewBlockDraft {
   created: string | null;
   error: string | null;
 }
+
+export type NewBlockDrafts = ReadonlyMap<string, NewBlockDraft>;
 
 const valueKeys = ["color", "application", "contact", "notes"] as const;
 
@@ -46,4 +49,36 @@ export function editsSince(sent: NewBlock, now: NewBlock): EntityValues | null {
     ...((now.start !== sent.start || now.end !== sent.end || now.rule !== sent.rule) && blockValues(now, now.rule)),
   };
   return Object.keys(edits).length > 0 ? edits : null;
+}
+
+const sending = (draft: NewBlockDraft) => draft.sent !== null && draft.created === null;
+
+export const anySending = (drafts: NewBlockDrafts) => [...drafts.values()].some(sending);
+
+export const withDraft = (drafts: NewBlockDrafts, draft: NewBlockDraft): NewBlockDrafts => new Map(drafts).set(draft.block.key, draft);
+
+export function withoutDraft(drafts: NewBlockDrafts, key: string): NewBlockDrafts {
+  const next = new Map(drafts);
+  next.delete(key);
+  return next;
+}
+
+export const startedBeside = (drafts: NewBlockDrafts, started: NewBlockDraft): NewBlockDrafts => withDraft(new Map([...drafts].filter(([, each]) => sending(each))), started);
+
+export const failedDraft = (drafts: NewBlockDrafts, shown: string | null): NewBlock | null =>
+  [...drafts.values()].find((each) => each.error !== null && each.sent === null && each.block.key !== shown)?.block ?? null;
+
+export function whenSent(drafts: SharedValue<NewBlockDrafts>): Promise<boolean> {
+  return new Promise((resolve) => {
+    const settled = () => {
+      const now = [...drafts.get().values()];
+      if (now.some(sending)) return false;
+      resolve(!now.some((each) => each.error !== null));
+      return true;
+    };
+    if (settled()) return;
+    const stop = drafts.subscribe(() => {
+      if (settled()) stop();
+    });
+  });
 }

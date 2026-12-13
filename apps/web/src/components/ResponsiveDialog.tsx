@@ -96,6 +96,8 @@ export interface DialogDraft {
   unsaved: boolean;
   save: () => boolean;
   discard: () => void;
+  sending: boolean;
+  sent: () => Promise<boolean>;
 }
 
 export interface DialogHandle {
@@ -220,7 +222,7 @@ export function ResponsiveDialog({
     });
   }, []);
 
-  useUnsavedDraft({ unsaved: () => unsaved, save: async () => kept(), asks: true });
+  useUnsavedDraft({ unsaved: () => unsaved || draft?.sending === true, save: async () => kept() && (!draft || (await draft.sent())), asks: true });
 
   const stack = useMemo<DialogStack>(
     () => ({

@@ -12,6 +12,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - A rule change (repeat, weekdays, every, ends) is never offered This Block: a lone day cannot repeat.
 - A repeating Block's panel edits a draft; Save asks the scope question once and makes one journal change and one Undo; Cancel or leaving drops it. A one-off Block saves as it goes. (user)
 - Notes and links in a repeating Block's panel skip that draft and save at once to the whole series: a This and Following split copied the notes, so a mention listed twice.
+- A named new Block's panel closes before its save is answered, since a Back blocker that waited wrote the next entry onto the popped one; a failed save brings it back open with its error, and leaving the Calendar waits for saves on the way (`whenSent`).
 - Rejected: an Applies To picker in the panel, because the scope was chosen before the edit and each edit wrote alone. (user)
 - Search lists the series, not its days; an address opens the day asked for, or with no day the series' next real day.
 - A deleted day takes no write (409) and its address opens no panel, nor does a day off the series: an old address brought a deleted day back unseen.

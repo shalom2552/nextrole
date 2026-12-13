@@ -41,7 +41,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { focusLost } from "@/lib/focus-lost";
 import { browserTimeZone, errorMessage } from "../api/client";
@@ -62,7 +62,22 @@ import { showErrorToast, showMessageToast, useUndoneCreates } from "../undo/undo
 import { blockFields, itemValues, type Placed, placedOn, placedKind, useBlockWrites, useBesideDated, useDated, useDatedTicksForgotten } from "./api";
 import { type BlockEdits, type BlockValues, editValues, pendingEdits, type SavedBlock, scopesFor } from "./block-draft";
 import { BlockPanel, type PanelBlock, type PanelKey } from "./BlockPanel";
-import { createValues, editsSince, holdsInput, type NewBlock, type NewBlockDraft, ruleOf, startDraft } from "./new-block";
+import {
+  anySending,
+  createValues,
+  editsSince,
+  failedDraft,
+  holdsInput,
+  type NewBlock,
+  type NewBlockDraft,
+  type NewBlockDrafts,
+  ruleOf,
+  startDraft,
+  startedBeside,
+  whenSent,
+  withDraft,
+  withoutDraft,
+} from "./new-block";
 import { Calendar, type CalendarHead, dayName, type HeadLook, itemAfter, itemLabel, nounsOf, shownOnly, type WeekItems } from "./Calendar";
 import { CalendarPanel } from "./CalendarPanel";
 import { type DayGroup, DayTasksSurface, type OpenDay } from "./DayTasks";
@@ -256,9 +271,9 @@ function CalendarDays({ settings }: { settings: Settings }) {
   const navigate = useNavigate();
   const search = useLocation({ select: (location): Search => location.search });
   const marker = useLocation({ select: (location) => location.state.newBlock ?? null });
-  const [newBlocks] = useState(() => new SharedValue<NewBlockDraft | null>(null));
+  const [newBlocks] = useState(() => new SharedValue<NewBlockDrafts>(new Map()));
   const stored = useSharedValue(newBlocks);
-  const draft = stored?.block.key === marker ? stored : null;
+  const draft = marker === null ? null : (stored.get(marker) ?? null);
   const day = dayOf(search, today);
   const view = isCalendarView(search.view) ? search.view : phone ? "day" : settings.calendarView;
   const selected = typeof search.block === "string" ? search.block : null;
@@ -358,11 +373,14 @@ function CalendarDays({ settings }: { settings: Settings }) {
 
   const goToday = () => navigate({ to: calendarPath, search: viewOnly, replace: true, resetScroll: false });
   const unsaved = draft ? draft.sent === null && holdsInput(draft.block) : dirty;
-  const panelDraft: DialogDraft = draft ? { unsaved, save: commitNew, discard: () => newBlocks.set(null) } : { unsaved, save: () => false, discard: dropEdits };
+  const sends = { sending: anySending(stored), sent: () => whenSent(newBlocks) };
+  const panelDraft: DialogDraft = draft
+    ? { unsaved, save: commitNew, discard: () => newBlocks.set(withoutDraft(newBlocks.get(), draft.block.key)), ...sends }
+    : { unsaved, save: () => false, discard: dropEdits, ...sends };
   const pagerOptions = { can: () => !unsaved };
   const goStep = (by: Step) =>
     navigate({ to: calendarPath, search: (current: Search) => ({ ...viewOnly(current), day: daysAfter(dayOf(current, today), by * length) }), replace: true, resetScroll: false });
-  const blockDay = selected === null ? null : (on ?? (block ? zonedWall(block.times.start, timeZone).day : null));
+  const blockDay = block ? (on ?? zonedWall(block.times.start, timeZone).day) : null;
   const [switched, setSwitched] = useState<CalendarView | null>(null);
   const pickView = (picked: CalendarView, on = picked === "day" ? blockDay : null) => {
     setSwitched(picked);
@@ -409,7 +427,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     (times: BlockTimes) =>
       leavePanel(() => {
         const started = startDraft(times);
-        newBlocks.set(started);
+        newBlocks.set(startedBeside(newBlocks.get(), started));
         show(withoutBlock, started.block.key);
       }),
     [show, newBlocks, leavePanel],
@@ -489,22 +507,25 @@ function CalendarDays({ settings }: { settings: Settings }) {
     onDraft(spanTimes(start === today ? nextHourSpan(start, now) : clickSpan(start, hours.from, snap), timeZone));
   };
 
+  const shownDraft = () => (marker === null ? undefined : newBlocks.get().get(marker));
+  const putDraft = (next: NewBlockDraft) => newBlocks.set(withDraft(newBlocks.get(), next));
+
   function commitNew(): boolean {
-    const now = newBlocks.get();
+    const now = shownDraft();
     if (!now || now.sent !== null) return true;
     const name = now.block.name.trim();
     if (name === "") return false;
     const named = { ...now.block, name };
     const { key } = named;
-    newBlocks.set({ ...now, sent: named, error: null });
+    putDraft({ ...now, sent: named, error: null });
     writes.create(createValues(named)).then(
       (created) => {
-        const current = newBlocks.get();
-        if (current?.block.key !== key) return;
-        if (here().state.newBlock !== key) return newBlocks.set(null);
-        newBlocks.set({ ...current, created: created.id });
+        const current = newBlocks.get().get(key);
+        if (!current) return;
         const edits = editsSince(named, current.block);
         if (edits) writes.save(created.id, edits, created.values).catch((error: unknown) => showErrorToast(error, copy.common.saveError));
+        if (here().state.newBlock !== key) return newBlocks.set(withoutDraft(newBlocks.get(), key));
+        putDraft({ ...current, created: created.id });
         const opens = repeatingDay(created, zonedWall(named.start, timeZone).day, timeZone, weekStart);
         void navigate({
           to: calendarPath,
@@ -515,18 +536,18 @@ function CalendarDays({ settings }: { settings: Settings }) {
         });
       },
       (error: unknown) => {
-        const current = newBlocks.get();
-        if (current?.block.key === key) newBlocks.set({ ...current, sent: null, error: errorMessage(error, copy.records.page.createError(copy.terms.block)) });
+        const current = newBlocks.get().get(key);
+        if (current) putDraft({ ...current, sent: null, error: errorMessage(error, copy.records.page.createError(copy.terms.block)) });
       },
     );
     return true;
   }
 
   function editNew(patch: Partial<NewBlock>, nextDay?: string) {
-    const now = newBlocks.get();
+    const now = shownDraft();
     if (!now) return;
     const block = { ...now.block, ...patch };
-    newBlocks.set({ ...now, block, ...(patch.name !== undefined && { error: null }) });
+    putDraft({ ...now, block, ...(patch.name !== undefined && { error: null }) });
     if (nextDay) void navigate({ to: calendarPath, search: (current: Search) => ({ ...current, day: nextDay }), state: true, replace: true, resetScroll: false });
     const late = editsSince(now.block, block);
     if (now.created !== null && late) writes.save(now.created, late, createValues(now.block)).catch((error: unknown) => showErrorToast(error, copy.common.saveError));
@@ -613,6 +634,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
   }
 
   const focusAfterClose = useRef<HTMLElement | null>(null);
+  const createId = useId();
   async function deleteOpen() {
     if (!block?.id) return;
     const { id, key } = block;
@@ -630,8 +652,17 @@ function CalendarDays({ settings }: { settings: Settings }) {
     const next = focusAfterClose.current;
     focusAfterClose.current = null;
     if (next?.isConnected) next.focus({ preventScroll: true });
-    else if (focusLost()) (id ? blockButton(id) : null)?.focus({ preventScroll: true });
+    else if (focusLost()) (id ? blockButton(id) : document.getElementById(createId))?.focus({ preventScroll: true });
   }
+
+  const failed = failedDraft(stored, marker);
+  const failedKey = failed?.key ?? null;
+  const failedDay = failed ? zonedWall(failed.start, timeZone).day : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `marker` runs it again once a panel that held it back with a question has closed.
+  useEffect(() => {
+    if (failedKey === null || failedDay === null) return;
+    leavePanel(() => show((current) => ({ ...withoutBlock(current), day: failedDay }), failedKey));
+  }, [failedKey, failedDay, marker, leavePanel, show]);
 
   const returned = useReturnedFrom();
   const refocused = useRef(false);
@@ -721,7 +752,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
     />
   );
   const showProps = { groups: kinds.groups, hidden, onToggle: toggle, onShowAll: showAll };
-  const create = { label: copy.records.page.new(copy.terms.block), onClick: newBlock };
+  const create = { id: createId, label: copy.records.page.new(copy.terms.block), onClick: newBlock };
   const tools = (
     <>
       {todayButton}
@@ -781,7 +812,7 @@ function CalendarDays({ settings }: { settings: Settings }) {
         <BlockPanel
           ref={panel}
           block={shownBlock}
-          fieldsKey={stored?.created != null && stored.created === shownBlock?.id ? stored.block.key : shownBlock?.key}
+          fieldsKey={[...stored.values()].find((each) => each.created !== null && each.created === shownBlock?.id)?.block.key ?? shownBlock?.key}
           timeZone={timeZone}
           nameError={draft?.error ?? null}
           onName={(name) => editNew({ name })}

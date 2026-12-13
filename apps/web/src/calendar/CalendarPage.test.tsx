@@ -634,6 +634,46 @@ test("a new Block keeps what was typed through a Day and Week switch", async () 
   expect(api.writes.filter((write) => write.url.startsWith("/api/entities/blocks"))).toEqual([]);
 });
 
+test("Day picked with a new Block open shows the new Block's day", async () => {
+  await openCalendar("/calendar?view=week");
+  fireEvent.click(dayGroup("Thursday, December 10"));
+  await screen.findByRole("dialog", { name: copy.records.page.new(copy.terms.block) });
+
+  fireEvent.click(pickedView(copy.calendar.dayView));
+
+  await waitFor(() => expect(new URLSearchParams(window.location.search).get("view")).toBe("day"));
+  expect(new URLSearchParams(window.location.search).get("day")).toBe("2026-12-10");
+  expect(screen.getByRole("dialog", { name: copy.records.page.new(copy.terms.block) })).toBeDefined();
+});
+
+test("a new Block opened from the grid hands focus to New Block when it closes before its save is answered, or when empty, never to the page", async () => {
+  await openCalendar("/calendar?view=day&day=2026-12-09");
+  const create = await screen.findByRole("button", { name: copy.records.page.new(copy.terms.block) });
+  const answered = hold();
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/entities/blocks" && init?.method === "POST") await answered.promise;
+    return rest(url, init);
+  });
+  fireEvent.click(dayGroup(todayName));
+  const named = await screen.findByRole("dialog", { name: copy.records.page.new(copy.terms.block) });
+  fireEvent.change(within(named).getByRole("textbox", { name: copy.records.blocks.name }), { target: { value: "Deep Work" } });
+
+  fireEvent.keyDown(named, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(create));
+  act(() => answered.release());
+  await screen.findByRole("button", { name: blockName("Deep Work") });
+
+  fireEvent.click(dayGroup(todayName));
+  const empty = await screen.findByRole("dialog", { name: copy.records.page.new(copy.terms.block) });
+  fireEvent.keyDown(empty, { key: "Escape" });
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(create));
+});
+
 test("a busy day keeps every item, with overlapping ones side by side", async () => {
   const busy = Array.from({ length: 12 }, (_, index) =>
     testRecord(200 + index, { name: `Busy ${index}`, color: null, ...blockValues({ start: at("2026-12-10", 9, index * 10), end: at("2026-12-10", 11) }) }),

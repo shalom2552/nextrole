@@ -14,6 +14,7 @@ import { RecordProperty } from "../components/RecordLayout";
 import { type DialogDraft, type DialogHandle, DialogViewBody, ResponsiveDialog } from "../components/ResponsiveDialog";
 import { showErrorToast } from "../undo/undo";
 import { EntityInlineField, type SaveField } from "../entities/EntityInlineField";
+import { newLabel } from "../entities/paths";
 import { DateControl, usePicks } from "../entities/fields/controls";
 import { RepeatFields } from "../entities/fields/RepeatFields";
 import type { BlockValues } from "./block-draft";
@@ -246,6 +247,7 @@ function DraftName({ id, value, error, onChange, onCommit }: DraftNameProps) {
         {...nativeInput.text}
         name={inputName(blockType.slug, nameField.key)}
         value={value}
+        placeholder={newLabel(blockType)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         onChange={(event) => onChange(event.target.value)}

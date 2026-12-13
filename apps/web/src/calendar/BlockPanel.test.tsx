@@ -306,6 +306,86 @@ test.each(["Escape", "Close", "Back"] as const)("%s on a new Block with a name s
   expect(blockButton("Prep")).toBeDefined();
 });
 
+test.each(["Escape", "Close", "Back"] as const)("%s on a new Block whose save then fails brings it back open with its name, its Contact and the error", async (how) => {
+  const panel = await draftWithContact();
+  fireEvent.change(within(panel).getByRole("textbox", { name: words.name }), { target: { value: "Prep" } });
+  const answered = hold();
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url !== `/api/entities/${blockType.slug}` || init?.method !== "POST") return rest(url, init);
+    await answered.promise;
+    return Response.json({ message: "The server is down" }, { status: 500 });
+  });
+
+  closings[how](panel);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(address()).toBe("/calendar"));
+  act(() => answered.release());
+
+  const back = await screen.findByRole("dialog", { name: newBlock });
+  await waitFor(() => expect(within(back).getByText("The server is down")).toBeDefined());
+  expect((within(back).getByRole("textbox", { name: words.name }) as HTMLTextAreaElement).value).toBe("Prep");
+  expect(within(back).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi");
+});
+
+test("a link away while a closed new Block's save is on its way waits for it, and when it fails stays with the Block open and asks", async () => {
+  const panel = await draftWithContact();
+  fireEvent.change(within(panel).getByRole("textbox", { name: words.name }), { target: { value: "Prep" } });
+  const answered = hold();
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url !== `/api/entities/${blockType.slug}` || init?.method !== "POST") return rest(url, init);
+    await answered.promise;
+    return Response.json({ message: "The server is down" }, { status: 500 });
+  });
+  closings.Escape(panel);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  fireEvent.click(screen.getAllByRole("link", { name: copy.app.nav.dashboard })[0] as HTMLElement);
+  await act(async () => {});
+  expect(window.location.pathname).toBe("/calendar");
+  act(() => answered.release());
+
+  const discard = copy.common.components.discardChanges;
+  fireEvent.click(within(await screen.findByRole("alertdialog", { name: discard.title })).getByRole("button", { name: discard.cancelButton }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  const back = await screen.findByRole("dialog", { name: newBlock });
+  expect((within(back).getByRole("textbox", { name: words.name }) as HTMLTextAreaElement).value).toBe("Prep");
+  expect(within(back).getByText("The server is down")).toBeDefined();
+  expect(window.location.pathname).toBe("/calendar");
+});
+
+test("a Contact picked while a new Block's first save is on its way is saved after it, also when the panel closed first", async () => {
+  await openAddress("/calendar");
+  fireEvent.click(await screen.findByRole("button", { name: newBlock }));
+  const panel = await screen.findByRole("dialog", { name: newBlock });
+  const created = hold();
+  const rest = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === `/api/entities/${blockType.slug}` && init?.method === "POST") await created.promise;
+    return rest(url, init);
+  });
+  const name = within(panel).getByRole("textbox", { name: words.name });
+  act(() => name.focus());
+  fireEvent.change(name, { target: { value: "Prep" } });
+  fireEvent.keyDown(name, { key: "Enter" });
+  fireEvent.click(within(panel).getByRole("button", { name: copy.terms.contact.title.one }));
+  fireEvent.click(await screen.findByRole("option", { name: /Dana Levi/ }));
+  await waitFor(() => expect(within(panel).getByRole("button", { name: copy.terms.contact.title.one }).textContent).toBe("Dana Levi"));
+
+  closings.Escape(panel);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  act(() => created.release());
+
+  await waitFor(() =>
+    expect(blockWrites().map(({ method, body }) => [method, body])).toEqual([
+      ["POST", { name: "Prep", color: null, ...blockValues({ start: at("2026-12-09", 13), end: at("2026-12-09", 14) }) }],
+      ["PATCH", { contact: dana.id }],
+    ]),
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
 test("Delete in the panel deletes at once and closes it, and Undo brings the Block back", async () => {
   await openBlock();
   const rest = globalThis.fetch;
