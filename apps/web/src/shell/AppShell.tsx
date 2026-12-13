@@ -122,7 +122,7 @@ export function AppShell({ nav }: AppShellProps) {
                 <Brand toggle={full} />
                 {full && <SidebarToggle />}
               </SidebarHeader>
-              <MenuOpener look="sidebar" />
+              <MenuOpener look="sidebar" className="pb-nav-group-bottom" />
               <SidebarContent className="group-data-[collapsible=icon]:overflow-auto">
                 {nav.sections.map((section) => (
                   <NavGroup key={section.label} section={section} allItems={sidebarItems} />
