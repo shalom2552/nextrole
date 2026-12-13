@@ -19,8 +19,8 @@ interface PendingTask {
 }
 
 export function useAddTask(values?: EntityValues) {
-  const added = useAddedHere();
-  const { mutateAsync } = useCreateEntity(taskType, shownInPlace, { waitsForRefetch: added === null });
+  const keepAdded = useAddedHere();
+  const { mutateAsync } = useCreateEntity(taskType, shownInPlace, { waitsForRefetch: keepAdded === null });
   const [pending, setPending] = useState<readonly PendingTask[]>([]);
   const nextKey = useRef(0);
   const line = useAddLine((typed) => {
@@ -31,7 +31,7 @@ export function useAddTask(values?: EntityValues) {
     return mutateAsync({ ...values, [taskType.titleField]: title })
       .then(
         (written) => {
-          added?.(written.data.id);
+          keepAdded?.(written.data.id);
           return null;
         },
         (failure: unknown) => errorMessage(failure),

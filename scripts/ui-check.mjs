@@ -848,12 +848,16 @@ async function settle(page) {
   while (quietFor(since) < QUIET && Date.now() < since + 5000) await page.waitForTimeout(25);
   await page
     .waitForFunction(() => ![...document.querySelectorAll("[data-slot$=-loading], [data-slot=skeleton], [aria-busy=true]")].some((e) => e.checkVisibility()), null, { timeout: 3000 })
-    .catch(() => {});
+    .catch(() => {
+      throw new Error("still loading after 3 s");
+    });
   await page
     .waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.timeline !== document.timeline || a.effect?.getTiming().iterations === Infinity), null, {
       timeout: 3000,
     })
-    .catch(() => {});
+    .catch(() => {
+      throw new Error("an animation still runs after 3 s");
+    });
   await page.waitForTimeout(150);
 }
 

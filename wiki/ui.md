@@ -76,4 +76,4 @@ Check from a screenshot at every width `scripts/ui-check.mjs` runs; code alone m
 4. Focus is visible and in order, and every control is named.
 5. Every hint is true of what the screen does now.
 6. Every other screen with the same pattern got the same fix.
-7. `scripts/ui-check.mjs` passes on the pages you touched, or each hit is reported with its reason.
+7. `scripts/ui-check.mjs` passes on the pages you touched, and `scripts/ui-flows.mjs` on the presses you changed, or each hit is reported with its reason.
