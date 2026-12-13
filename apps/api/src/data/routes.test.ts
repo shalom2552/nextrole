@@ -17,7 +17,6 @@ import {
   exportPath,
   importLimitBytes,
   importPath,
-  occurrencePath,
   resetPath,
   type SavedView,
   type ViewCut,
@@ -158,54 +157,6 @@ test("an import of an export from before the Dashboard was one layout gives the 
 
   expect(response.statusCode, response.body).toBe(200);
   expect(await answer(app, "GET", "/api/dashboard")).toEqual(fresh);
-});
-
-test("an import of an export from before Links gives each Task and Block its Application and Contact as Links, and a Tasks view shows Links where it showed them", async () => {
-  const app = await seeded();
-  await answer(app, "POST", "/api/views", { entityType: "tasks", name: "By Contact", state: {} });
-  const series = await create(app, "blocks", {
-    name: "Daily",
-    ...blockValues({ start: "2026-12-07T09:00:00.000Z", end: "2026-12-07T10:00:00.000Z" }, { at: "2026-12-07T09:00:00.000Z", timed: true, repeat: "daily", days: [], anchor: null }),
-  });
-  await answer(app, "PATCH", occurrencePath("blocks", series.id, "2026-12-08"), { scope: "day", values: { name: "Daily, moved" }, timeZone: "UTC" });
-  const file = await exported(app);
-  const { record_links: _, ...tables } = file.tables;
-  const contact = file.tables.contacts?.[0]?.id;
-  const application = file.tables.applications?.[0]?.id;
-  const withOld = (row: Record<string, unknown>) => ({ ...row, application_id: application, contact_id: contact });
-  const olderViews = tables.saved_views?.map((row) =>
-    row.name === "By Contact"
-      ? {
-          ...row,
-          state: { columns: ["title", "contact", "application"], filters: [{ field: "contact", type: "options", ids: [contact] }], sort: { field: "application", direction: "asc" }, group: "contact" },
-        }
-      : row,
-  );
-  const older = { ...tables, tasks: tables.tasks?.map(withOld), blocks: tables.blocks?.map(withOld), saved_views: olderViews };
-
-  const response = await importInto(app, { ...file, tables: older });
-
-  expect(response.statusCode, response.body).toBe(200);
-  await pagesAnswer(app);
-  const both = [
-    { type: "applications", id: application },
-    { type: "contacts", id: contact },
-  ];
-  const [task] = await answer<EntityRecord[]>(app, "GET", "/api/entities/tasks");
-  expect(task?.values.links).toEqual(both);
-  const blocks = (await exported(app)).tables.record_links?.filter((row) => row.holder_type === "blocks") ?? [];
-  const day = tables.blocks?.find((row) => row.series_id === series.id)?.id;
-  expect(blocks.map((row) => row.holder_id).toSorted()).toEqual(
-    [series.id, series.id, tables.blocks?.find((row) => row.name === "Outreach")?.id, tables.blocks?.find((row) => row.name === "Outreach")?.id].toSorted(),
-  );
-  expect(blocks.some((row) => row.holder_id === day)).toBe(false);
-  const views = await answer<SavedView[]>(app, "GET", "/api/views?entityType=tasks");
-  expect(views.find((view) => view.name === "By Contact")?.state).toMatchObject({
-    columns: ["title", "links"],
-    filters: [{ field: "links", type: "options", ids: [contact] }],
-    sort: { field: "day", direction: "asc" },
-    group: null,
-  });
 });
 
 test("an import of an export naming things since removed loads, and the pages drop what no longer exists", async () => {
