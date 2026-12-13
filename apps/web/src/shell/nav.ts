@@ -3,11 +3,15 @@ import type { ReactElement } from "react";
 import { cn } from "@/lib/utils";
 import type { PageNavItem } from "../components/PageNav";
 
+export type PageComponent = () => ReactElement;
+
+export type LoadPage = () => Promise<PageComponent>;
+
 export interface NavItem {
   path: string;
   label: string;
   icon: LucideIcon;
-  page?: () => ReactElement;
+  load?: LoadPage;
   pages?: readonly [PageRoute, ...PageRoute[]];
   phoneTab?: boolean;
   shortcut?: string;
@@ -16,7 +20,7 @@ export interface NavItem {
 
 export interface PageRoute {
   path: string;
-  page: () => ReactElement;
+  load: LoadPage;
 }
 
 export interface NavSection {

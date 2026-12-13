@@ -1,10 +1,6 @@
 import { calendarSettingKeys, copy, notificationToggleKeys, notificationTimeKeys, type SettingKey } from "@nextrole/shared";
 import { BellIcon, CalendarDaysIcon, CircleHelpIcon, DatabaseIcon, KeyboardIcon, type LucideIcon, SettingsIcon, UserIcon } from "lucide-react";
-import type { ComponentType } from "react";
-import { HelpSection, shortcutsPart } from "../commands/HelpSection";
 import type { PagePart } from "../components/PageNav";
-import { DataSection } from "../data/DataSection";
-import { ProfileSection } from "../profile/ProfileSection";
 import { themeIcons } from "../theme";
 import type { OptionIcons } from "./controls/types";
 
@@ -23,13 +19,14 @@ interface SectionBase<Id extends string> {
   parts?: readonly PagePart[];
 }
 
-export type SettingsSectionLayout<Id extends string = string> = SectionBase<Id> &
-  ({ groups: readonly [SettingsGroupLayout, ...SettingsGroupLayout[]]; Body?: never } | { Body: ComponentType; groups?: never });
+export type SettingsSectionLayout<Id extends string = string> = SectionBase<Id> & { groups?: readonly [SettingsGroupLayout, ...SettingsGroupLayout[]] };
 
-const section = <const Id extends string>(layout: SettingsSectionLayout<Id>) => layout;
+const section = <const Layout extends SettingsSectionLayout>(layout: Layout): Layout & SettingsSectionLayout<Layout["id"]> => layout;
+
+export const shortcutsPart = "keyboard-shortcuts";
 
 export const settingsLayout = [
-  section({ id: "profile", title: copy.app.settings.profile.title, icon: UserIcon, Body: ProfileSection }),
+  section({ id: "profile", title: copy.app.settings.profile.title, icon: UserIcon }),
   section({
     id: "general",
     title: copy.app.settings.general,
@@ -49,18 +46,19 @@ export const settingsLayout = [
       { title: copy.app.settings.notifications.timing, keys: notificationTimeKeys },
     ],
   }),
-  section({ id: "data", title: copy.app.settings.data.title, icon: DatabaseIcon, Body: DataSection }),
+  section({ id: "data", title: copy.app.settings.data.title, icon: DatabaseIcon }),
   section({
     id: "help",
     title: copy.app.settings.help,
     icon: CircleHelpIcon,
     parts: [{ id: shortcutsPart, label: copy.app.settings.keyboardShortcuts, icon: KeyboardIcon, shortcut: "?" }],
-    Body: HelpSection,
   }),
 ] as const;
 
 export const settingIcons: Partial<Record<SettingKey, OptionIcons>> = { theme: themeIcons };
 
 type SettingsSectionId = (typeof settingsLayout)[number]["id"];
+
+export type BodySectionId = Exclude<(typeof settingsLayout)[number], { groups: unknown }>["id"];
 
 export const settingsSections = Object.fromEntries(settingsLayout.map((layout) => [layout.id, layout])) as Record<SettingsSectionId, SettingsSectionLayout>;

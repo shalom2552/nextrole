@@ -1,18 +1,23 @@
 import { copy, settingDefinitions } from "@nextrole/shared";
-import { Page, PageSection, type SectionsNav } from "../components/Page";
+import { Page, PageSection } from "../components/Page";
 import { RowGroup } from "../components/RowGroup";
 import { useSettings, useUpdateSettings } from "./api";
-import { type SettingsGroupLayout, type SettingsSectionLayout, settingIcons } from "./layout";
+import type { ComponentType } from "react";
+import { HelpSection } from "../commands/HelpSection";
+import { DataSection } from "../data/DataSection";
+import { ProfileSection } from "../profile/ProfileSection";
+import { type BodySectionId, type SettingsGroupLayout, type SettingsSectionLayout, settingIcons } from "./layout";
+import { settingsNav } from "./sections-nav";
 import { SettingsRows } from "./SettingsRows";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 
-export const settingsBasePath = "/settings";
+const settingsBodies: Record<BodySectionId, ComponentType> = { profile: ProfileSection, data: DataSection, help: HelpSection };
 
-export function settingsSectionPath(section: SettingsSectionLayout): string {
-  return `${settingsBasePath}/${section.id}`;
-}
+const bodyOf = (section: SettingsSectionLayout): ComponentType | undefined => (settingsBodies as Partial<Record<string, ComponentType>>)[section.id];
 
-export function SettingsPage({ section, nav }: { section: SettingsSectionLayout; nav: SectionsNav }) {
+const nav = settingsNav((section) => () => <SettingsSection section={section} />);
+
+export function SettingsPage({ section }: { section: SettingsSectionLayout }) {
   return (
     <Page title={copy.app.settings.title} layout="config" nav={nav}>
       <SettingsSection section={section} />
@@ -20,10 +25,11 @@ export function SettingsPage({ section, nav }: { section: SettingsSectionLayout;
   );
 }
 
-export function SettingsSection({ section }: { section: SettingsSectionLayout }) {
+function SettingsSection({ section }: { section: SettingsSectionLayout }) {
+  const Body = bodyOf(section);
   return (
     <PageSection id={section.id} title={section.title} description={section.description}>
-      {section.Body ? <section.Body /> : <SettingGroups groups={section.groups} />}
+      {Body ? <Body /> : section.groups && <SettingGroups groups={section.groups} />}
     </PageSection>
   );
 }

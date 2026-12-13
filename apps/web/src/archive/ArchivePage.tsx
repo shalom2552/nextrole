@@ -31,11 +31,9 @@ import { optionSourceOf } from "../lists/entity-columns";
 import { useTypeOptions } from "../lists/use-list-data";
 import { useListDefinitionOf } from "../option-lists/api";
 import { useOptionColors } from "../option-lists/colors";
+import { archivedPath } from "./paths";
 
 const words = copy.records.archive;
-
-export const archivePagePath = "/archive";
-export const archivedPath = (type: EntityType) => `${archivePagePath}/${type.slug}`;
 
 const previews = new Map(shownTypes.map((each) => [each.slug, () => <ArchivedPreview type={each} />]));
 

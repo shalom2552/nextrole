@@ -34,7 +34,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { allLoaded, isGone, type LoadingQuery, settledQuery } from "../../api/query-client";
-import { pipelinePath } from "../../applications/PipelinePage";
+import { pipelinePath } from "../../applications/paths";
 import { DataTable } from "../../components/DataTable";
 import { GroupBand } from "../../components/GroupBand";
 import { SkeletonLines } from "../../components/SkeletonLines";

@@ -28,6 +28,7 @@ import { followUpText } from "../entities/fields/cells";
 import { newLabel, newPath } from "../entities/paths";
 import { useRefetchAt } from "../entities/use-refetch-when-due";
 import { useBelow } from "../hooks/use-below";
+import { interactionLinkKey } from "./link-key";
 import { useMinuteClock } from "../hooks/use-minute-clock";
 import { useToday } from "../hooks/use-today";
 import { useListDefinition, useOptionList } from "../option-lists/api";
@@ -41,10 +42,6 @@ const words = copy.records.interactions;
 const logCooldown = 1000;
 
 const loggedNowSlack = 60_000;
-
-export function interactionLinkKey(slug: string): string | undefined {
-  return interactionType.fields.find((candidate) => candidate.kind === "relation" && candidate.several && candidate.target === slug)?.key;
-}
 
 function linkKeyTo(of: EntityType): string {
   const key = interactionLinkKey(of.slug);

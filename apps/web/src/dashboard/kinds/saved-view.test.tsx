@@ -22,7 +22,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { App } from "../../App";
 import { dragByKeys } from "../../components/kanban-fixtures";
-import { pipelinePath } from "../../applications/PipelinePage";
+import { pipelinePath } from "../../applications/paths";
 import { fakeEntitiesApi, testRecord } from "../../entities/fake-api";
 import { listPath, recordPath } from "../../entities/paths";
 import { answerEmpty } from "../../notifications/fake-api";

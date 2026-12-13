@@ -47,7 +47,7 @@ test("an entry is current on its path and below it; the root only on itself", ()
 });
 
 test("an item links to its first section's page, and replaces the entry only on that very page", () => {
-  const settings = { path: "/settings", label: "Settings", icon: Settings, pages: [{ path: "/settings/general", page: () => null as never }] } as const;
+  const settings = { path: "/settings", label: "Settings", icon: Settings, pages: [{ path: "/settings/general", load: () => null as never }] } as const;
   expect(navLink(settings, "/contacts")).toEqual({ to: "/settings/general", replace: false });
   expect(navLink(settings, "/settings/general")).toEqual({ to: "/settings/general", replace: true });
 

@@ -26,6 +26,8 @@ Traps in Docker, compose, Vite, TypeScript config, the service worker, Tailscale
 - Vite's watcher in `web-dev` misses some edits made by `sed -i` or a script, and then serves the old module (`index.css` too): `touch` the file (as of 2026-12-05).
 - A new `@tiptap/*` package must pin `@tiptap/core`'s exact version, or it nests a second core.
 - `public/theme.js` and `public/startup.js` are files, not inline scripts: the built app's CSP blocks inline scripts and the dev server's does not.
+- A page module (a registry `load` target) exports only its page: a path or nav piece the shell imports from it drags the whole page into startup. Put those in `paths.ts` or `sections*.ts`.
+- `libraryChunks` (`apps/web/vite.config.ts`): a group takes its modules' dependencies too, so a shared dependency belongs to a higher-priority group, or a page-only chunk (`table`, `drag`) loads at startup.
 
 ## Service worker and PWA
 

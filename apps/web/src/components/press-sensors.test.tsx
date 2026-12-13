@@ -1,7 +1,8 @@
 import { DndContext, useDraggable, useSensors } from "@dnd-kit/core";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { dragStart, grip, usePressSensors } from "./drag-start";
+import { dragStart, grip } from "./drag-start";
+import { usePressSensors } from "./press-sensors";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

@@ -32,7 +32,7 @@ function renderPages(path: string) {
   const entityPages = [
     {
       path: "/things",
-      page: () => (
+      load: async () => () => (
         <Page title="Things" layout="collection">
           list
         </Page>
@@ -40,7 +40,7 @@ function renderPages(path: string) {
     },
     {
       path: "/setup",
-      page: () => (
+      load: async () => () => (
         <Page title="Setup" layout="config" nav={setupNav}>
           config
         </Page>
@@ -48,7 +48,7 @@ function renderPages(path: string) {
     },
     {
       path: "/setup-two",
-      page: () => (
+      load: async () => () => (
         <Page title="Setup" layout="config" nav={setupNav}>
           config two
         </Page>
@@ -56,7 +56,7 @@ function renderPages(path: string) {
     },
     {
       path: "/things/1",
-      page: () => (
+      load: async () => () => (
         <Page title="Thing one" layout="record" parent={{ to: "/things", label: "Things" }}>
           record
         </Page>

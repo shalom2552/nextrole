@@ -2,6 +2,7 @@
 
 _Cap: 60 lines._
 
+- **Editor library in the startup set**: `fields/values.ts` parses notes with the shared rich-text schema, so Tiptap loads at startup (`editor` chunk). The fix loads notes rules on first use; the user kept it (as of 2026-12-13). (user)
 - **Hand edits in generated pieces**: `components/ui/*` is CLI-only and `tokens.test.ts` skips it, so a re-add silently undoes these:
   - `card.tsx` padding bound to a token; `button.tsx` cut to two heights; the Drawer handle styled by position.
   - `tooltip.tsx` opens on focus only with `:focus-visible` and hover; its arrow is dropped.

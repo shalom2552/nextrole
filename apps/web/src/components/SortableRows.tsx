@@ -8,7 +8,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { cardRow } from "./CardRow";
 import { IconButton } from "./IconButton";
-import { grip, usePressSensors } from "./drag-start";
+import { grip } from "./drag-start";
+import { usePressSensors } from "./press-sensors";
 
 export const ruledRow = cn(cardRow, "col-span-full grid grid-cols-subgrid items-center px-option-row-x py-option-row-y");
 

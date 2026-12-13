@@ -7,8 +7,7 @@ import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
 import { type Command, commandGroups } from "./commands";
 import { useCommands } from "./context";
-
-export const shortcutsPart = "keyboard-shortcuts";
+import { shortcutsPart } from "../settings/layout";
 
 const help = copy.app.settings.helpPage;
 

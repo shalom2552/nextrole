@@ -82,7 +82,7 @@ test("a page that fails to render shows an error inside the shell, without the b
   vi.spyOn(console, "warn").mockImplementation(() => {});
   let broken = true;
   const page = () => (broken ? <Broken /> : <h1>Recovered</h1>);
-  renderApp({ records: [{ path: "/flaky", label: "Flaky", icon: Users }], library: [] }, [{ path: "/flaky", page }]);
+  renderApp({ records: [{ path: "/flaky", label: "Flaky", icon: Users }], library: [] }, [{ path: "/flaky", load: async () => page }]);
 
   fireEvent.click(await screen.findByRole("link", { name: "Flaky" }));
 

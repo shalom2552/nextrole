@@ -89,7 +89,7 @@ afterEach(() => {
 
 const json = (value: unknown) => encodeURIComponent(JSON.stringify(value));
 
-const pages = [...entityPageRoutes([applicationType], webEntityParts), { path: "/board", page: () => <EntityList type={applicationType} viewKey="pipeline" /> }];
+const pages = [...entityPageRoutes([applicationType], webEntityParts), { path: "/board", load: async () => () => <EntityList type={applicationType} viewKey="pipeline" /> }];
 
 function openAt(path: string) {
   const router = createAppRouter({ entityNav: { records: [], library: [] }, entityPages: pages });

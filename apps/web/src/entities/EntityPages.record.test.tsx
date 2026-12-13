@@ -29,7 +29,7 @@ import {
   website,
 } from "./entity-pages-fixtures";
 import { testRecord } from "./fake-api";
-import { webEntityParts } from "./parts";
+import { entityPageParts } from "./page-parts";
 
 beforeEach(() => setup());
 afterEach(resetPage);
@@ -68,8 +68,9 @@ test("a record's page renders with no React warning about a spread key", async (
 });
 
 test("a type's related records show in a record's panel, and not on a draft", async () => {
-  const { related } = webEntityParts.organizations;
-  webEntityParts.organizations.related = (record) => <section aria-label="Related">Related to {record.values.name as string}</section>;
+  const parts = entityPageParts.organizations ?? {};
+  const { related } = parts;
+  parts.related = (record) => <section aria-label="Related">Related to {record.values.name as string}</section>;
   try {
     await openAcme();
     const panel = screen.getByRole("complementary");
@@ -80,7 +81,7 @@ test("a type's related records show in a record's panel, and not on a draft", as
     await screen.findByRole("heading", { level: 1, name: newOrganizationLabel });
     expect(screen.queryByRole("region", { name: "Related" })).toBeNull();
   } finally {
-    webEntityParts.organizations.related = related;
+    parts.related = related;
   }
 });
 

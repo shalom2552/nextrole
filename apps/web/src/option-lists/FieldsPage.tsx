@@ -1,27 +1,20 @@
-import { copy, type EntityType, managedFields, paletteList, shownTypes } from "@nextrole/shared";
+import { copy, type EntityType, managedFields, paletteList } from "@nextrole/shared";
 import { useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
-import { KanbanSquare, ListIcon, LockIcon, type LucideIcon, PaletteIcon } from "lucide-react";
 import type { ReactElement } from "react";
 import { FieldRows, type OpenedField } from "../custom-fields/FieldRows";
 import { BuiltInFieldSheet, CustomFieldSheet } from "../custom-fields/FieldSheet";
-import { Page, PageSection, type SectionsNav } from "../components/Page";
+import { Page, PageSection } from "../components/Page";
 import { useHeldWhileDocked } from "../components/ResponsiveDialog";
 import { RowGroup } from "../components/RowGroup";
 import { SegmentedNav } from "../components/SegmentedNav";
 import { FixedListsSection } from "../fixed-lists/FixedListsSection";
 import { OptionListEditor } from "./OptionListEditor";
 import { ListsIndex } from "./ListsIndex";
+import { type FieldsSection, fieldsNav, typeLinks } from "./sections";
 import { builtInSlug, colorsSlug, fieldPath, fieldsPagePath, listsSlug, stagesSlug } from "./paths";
 import { StagesSection } from "./StagesSection";
 
 const text = copy.optionLists;
-
-export interface FieldsSection {
-  slug: string;
-  label: string;
-  icon: LucideIcon;
-  content: () => ReactElement;
-}
 
 declare module "@tanstack/history" {
   interface HistoryState {
@@ -29,7 +22,7 @@ declare module "@tanstack/history" {
   }
 }
 
-export function TypeSection({ type }: { type: EntityType }) {
+function TypeSection({ type }: { type: EntityType }) {
   const router = useRouter();
   const navigate = useNavigate();
   const { field: opened } = useParams({ strict: false }) as { field?: string };
@@ -57,16 +50,16 @@ export function TypeSection({ type }: { type: EntityType }) {
   );
 }
 
-export const typeLinks = shownTypes.map((type) => ({ label: type.labels.title.many, to: fieldsPagePath(type.slug) }));
+const sectionContent: Record<FieldsSection["slug"], () => ReactElement> = {
+  [listsSlug]: () => <ListsIndex />,
+  [stagesSlug]: () => <StagesSection />,
+  [colorsSlug]: () => <ColorsSection />,
+  [builtInSlug]: () => <FixedListsSection />,
+};
 
-export const fieldsSections: readonly FieldsSection[] = [
-  { slug: listsSlug, label: text.sections.lists, icon: ListIcon, content: () => <ListsIndex /> },
-  { slug: stagesSlug, label: text.sections.stages, icon: KanbanSquare, content: () => <StagesSection /> },
-  { slug: colorsSlug, label: text.sections.colors, icon: PaletteIcon, content: () => <ColorsSection /> },
-  { slug: builtInSlug, label: text.sections.builtIn, icon: LockIcon, content: () => <FixedListsSection /> },
-];
+const nav = fieldsNav({ type: (type) => () => <TypeSection type={type} />, section: (section) => sectionContent[section.slug] });
 
-export function TypeFieldsPage({ type, nav }: { type: EntityType; nav: SectionsNav }) {
+export function TypeFieldsPage({ type }: { type: EntityType }) {
   return (
     <Page title={text.page.title} layout="config" nav={nav}>
       <TypeSection type={type} />
@@ -74,10 +67,10 @@ export function TypeFieldsPage({ type, nav }: { type: EntityType; nav: SectionsN
   );
 }
 
-export function FieldsPage({ section, nav }: { section: FieldsSection; nav: SectionsNav }) {
+export function FieldsPage({ section }: { section: FieldsSection }) {
   return (
     <Page title={text.page.title} layout="config" nav={nav}>
-      {section.content()}
+      {sectionContent[section.slug]()}
     </Page>
   );
 }

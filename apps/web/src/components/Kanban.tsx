@@ -42,7 +42,7 @@ import { SkeletonLines } from "./SkeletonLines";
 import { useFitHeight } from "./fit-height";
 import { kanbanColumnScrollerProps, kanbanColumnSelector } from "./page-scroller";
 import { useScrollEdges, useSidewaysWheel } from "./scroll-edges";
-import { usePressSensors } from "./drag-start";
+import { usePressSensors } from "./press-sensors";
 import { type DragWords, useDragAnnouncements } from "./SortableRows";
 
 interface KanbanAdd {
