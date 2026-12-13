@@ -88,8 +88,8 @@ Blocks and the Routine, Tasks and Goals on one editable Calendar (Day, Week, Mon
 - [x] #115 Calendar List view
 - [x] #117 Smaller first load: split the web bundle
 - [x] #35 Goals
-- [ ] #116 Goals counted by hand
-- [ ] #110 Goals Widget
+- [x] #116 Goals counted by hand
+- [x] #110 Goals Widget
 - [ ] #77 Planner: week plan
 - [x] #112 Focus on Applications (not planned)
 - [x] #32 Block notes

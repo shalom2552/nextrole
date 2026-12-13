@@ -42,10 +42,13 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Rejected: Tasks for a week or inside a Block, because the Calendar's all-day strip covers them.
 - Blocks and Tasks hold Links of any linkable type in one generic table, per decisions D12, replacing their fixed Application and Contact fields; reverses the rejected any-type relation. (user, 2026-12-13)
 
-## D97 A Goal is a weekly number per countable activity, stored in Settings and counted on read
+## D97 A Goal is a weekly number: one per countable activity in Settings, counted on read, or one the user names and counts by hand
 - Why: each Goal can be switched off and its number changed. (user)
-- No history: last week is scored against today's number.
-- Rejected: Targets on Blocks, manual counters, a per-week override and a goals table, because each adds a number to keep or reconcile.
+- A hand Goal (`goals` table) saves each + as a row in `goal_ticks` with its time, so its weeks follow week start and time zone and past weeks stay (user, 2026-12-13).
+- No per-week numbers: last week is scored against today's number.
+- Replies Received is not a Goal, since the user cannot make it happen; the Goals Widget shows it as a plain count for last week. (user, 2026-12-13)
+- Rejected: Targets on Blocks and a per-week override, because each adds a number to keep or reconcile.
+- Rejected: one number per hand Goal reset each week, because last week's count would be lost.
 
 ## D98 One Calendar component serves the Calendar page and a list's Calendar view type
 - Why: both must look and edit alike; two components drift.

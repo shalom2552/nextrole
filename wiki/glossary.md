@@ -34,12 +34,13 @@ Terms are the user's. Terms for features not built yet say what the user asked f
 **Series**: a repeating Block, one record whose days are worked out on read; a changed or deleted day is a Block naming it (decisions-calendar D95). _Avoid_: Recurring event.
 **Occurrence**: one day of a Series or of a repeating Task or Reminder; a code word, the UI says "Block" ("This Block"). _Avoid_: Instance.
 **Scope question**: the alert asking which Blocks of a Series a change reaches: This Block, This and Following Blocks, All Blocks; the code's scopes `day`, `after`, `all`. _Avoid_: Applies To.
-**Goal**: a weekly number for one activity the app counts itself ("10 Applications a week") (decisions-calendar D97). _Avoid_: Target, Quota.
+**Goal**: a weekly number for one activity, either counted by the app ("10 Applications a week") or named and counted by hand with + and − ("Gym, 3 a week") (decisions-calendar D97). _Avoid_: Target, Quota.
 **Task**: a to-do the user ticks, with an optional day and time; with a time it rings as a Reminder does (decisions-calendar D96). _Avoid_: Todo.
 **To Do**: the Tasks page's starter saved view, Status is Open. _Avoid_: Todo, Inbox.
 **To Do order**: the one order of Tasks and Reminders everywhere: by day, then time, then oldest made first (`toDoOrder`); in lists done ones last. _Avoid_: Due order.
 **Today Widget**: the Dashboard Widget titled Today: today's Blocks in time order (decisions-dashboard D110). The Top Band's landmark is Summary, so the two never share a name. _Avoid_: Today's Plan, Agenda.
 **Tasks Widget**: the Dashboard Widget titled Tasks: open Tasks in To Do order with ticks, tied to no saved view (decisions-dashboard D110).
+**Goals Widget**: the Dashboard Widget titled Goals: each Goal on against its number for this week or last, with + and − on hand Goals.
 **Timeline**: the Dashboard Widget that draws today's Calendar column read-only; a press opens the Calendar (decisions-dashboard D110). Not Stage history. _Avoid_: Agenda, Day Widget.
 **Dashboard**: the home page at `/`: a Top Band over Widgets in Main and side columns, arranged in Edit mode. _Avoid_: Home, Overview.
 **Widget**: one Dashboard tile. _Avoid_: Card, Panel.
