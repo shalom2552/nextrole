@@ -144,6 +144,26 @@ test("Delete goes to the record's list when the page it was opened from is delet
   expect(window.location.pathname).toBe("/organizations");
 });
 
+test("Delete steps back past a page deleted with the record, so Back never lands on it", async () => {
+  setup([acme, bootcamp], { [acme.id]: { deleted: [{ type: "applications", count: 1 }] } });
+  await openList();
+  const list = historyIndex();
+  const visit = (index: number, path: string) =>
+    act(() => {
+      window.history.pushState({ ...window.history.state, __TSR_index: index, __TSR_key: path, key: path }, "", path);
+      fireEvent.popState(window);
+    });
+  visit(list + 1, `/applications/${testId(9)}`);
+  await screen.findByRole("heading", { level: 1 });
+  visit(list + 2, `/organizations/${acme.id}`);
+  await screen.findByRole("heading", { level: 1, name: "Acme" });
+  await deleteFromMenu();
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: copy.common.delete }));
+
+  await listShown();
+  expect(historyIndex()).toBe(list);
+});
+
 test("going back to a record deleted from its own page does not show it while it loads", async () => {
   await openAcme();
   await deleteFromMenu();

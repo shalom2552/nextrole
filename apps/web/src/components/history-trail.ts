@@ -80,13 +80,26 @@ export function returnTo(router: AnyRouter, pathname: string, options: Omit<Dest
   return backOr(router, left.previous, { ...options, to: pathname, search: left.search });
 }
 
-export function backOr(router: AnyRouter, back: boolean, destination: Destination): Promise<void> {
-  if (!back) return router.navigate(destination);
+export function returnPast(router: AnyRouter, gone: (pathname: string) => boolean, pathname: string, options: Omit<Destination, "to" | "search"> = {}): Promise<void> {
+  const trail = trails.get(router);
+  const { location } = router.history;
+  const index = location.state.__TSR_index - layersAt(location).length;
+  let at = index - 1;
+  while (at >= 0 && gone(trail?.get(at)?.pathname ?? "")) at -= 1;
+  const visit = trail?.get(at);
+  return visit?.pathname === pathname ? goBy(router, at - index, options.ignoreBlocker) : router.navigate({ ...options, to: pathname, search: leftAt(router, pathname).search });
+}
+
+function goBy(router: AnyRouter, steps: number, ignoreBlocker: boolean | undefined): Promise<void> {
   return new Promise((resolve) => {
     const stop = router.subscribe("onResolved", () => {
       stop();
       resolve();
     });
-    router.history.back({ ignoreBlocker: destination.ignoreBlocker });
+    router.history.go(steps, { ignoreBlocker });
   });
+}
+
+export function backOr(router: AnyRouter, back: boolean, destination: Destination): Promise<void> {
+  return back ? goBy(router, -1, destination.ignoreBlocker) : router.navigate(destination);
 }
