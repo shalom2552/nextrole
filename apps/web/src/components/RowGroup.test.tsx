@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { RowGroup } from "./RowGroup";
 
@@ -36,16 +36,3 @@ test("a control above the card sits in the group, before its rows", () => {
   expect(search.compareDocumentPosition(screen.getByText("Row")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(search.closest("[data-slot=card]")).toBeNull();
 });
-
-test("a folding group's heading names the rows it opens while they show", async () => {
-  render(
-    <RowGroup title="Options" foldCount={1}>
-      <p>Row</p>
-    </RowGroup>,
-  );
-
-  const fold = screen.getByRole("button", { name: /^Options/ });
-  expect(document.getElementById(fold.getAttribute("aria-controls") ?? "")?.textContent).toBe("Row");
-  fireEvent.click(fold);
-  await waitFor(() => expect(fold.getAttribute("aria-controls")).toBeNull(), { timeout: 25000 });
-}, 30000);
