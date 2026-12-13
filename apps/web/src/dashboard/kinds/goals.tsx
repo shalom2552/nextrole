@@ -11,7 +11,7 @@ import { SegmentedControl, segmentedFill } from "../../components/SegmentedContr
 import { newPath } from "../../entities/paths";
 import { type GoalPress, useGoalPress, useGoalWeek } from "../../goals/api";
 import { useToday } from "../../hooks/use-today";
-import { useSettings } from "../../settings/api";
+import { useSettings, useWeekStart } from "../../settings/api";
 import { settingsSections } from "../../settings/layout";
 import { settingsSectionPath } from "../../settings/paths";
 import { defineWidgetKind } from "../kind";
@@ -126,9 +126,7 @@ function GoalsBody() {
   const [week, setWeek] = useState<Week>("this");
   const today = useToday();
   const settings = useSettings();
-  const weekStart = settings.data?.weekStart;
-  const timeZone = browserTimeZone();
-  const thisWeek: WeekAsked = { day: today, timeZone, weekStart: weekStart ?? "monday" };
+  const thisWeek: WeekAsked = { day: today, timeZone: browserTimeZone(), weekStart: useWeekStart() };
   const asked = week === "this" ? thisWeek : { ...thisWeek, day: daysAfter(today, -7) };
   const answer = useGoalWeek(asked);
   const counting = useHandCount(thisWeek);
