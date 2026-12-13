@@ -708,6 +708,8 @@
   --shadow-md: var(--overlay-shadow);
   --shadow-lg: var(--overlay-shadow);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-out: exit var(--tw-animation-duration, var(--tw-duration, 0.15s)) var(--tw-ease, ease) var(--tw-animation-delay, 0s) var(--tw-animation-iteration-count, 1)
+    var(--tw-animation-direction, normal) forwards;
   --default-transition-duration: var(--duration-quick);
   --default-transition-timing-function: var(--ease-out);
 }
@@ -2171,9 +2173,6 @@ html {
     --tw-enter-translate-x: calc(-1 * var(--motion-shift));
     --tw-exit-translate-x: calc(-1 * var(--motion-shift));
   }
-}
-[data-state="closed"] {
-  --tw-animation-fill-mode: forwards;
 }
 :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"]) {
   --tw-duration: var(--duration-surface);

@@ -7,7 +7,6 @@ import { useBottomBarShown } from "@/components/open-sheets";
 import { Toaster } from "@/components/ui/sonner";
 import { focusLostOrOnToast, focusPastToast } from "@/lib/focus-lost";
 import { isTextEntry } from "@/lib/key-target";
-import { SharedValue, useSharedValue } from "@/lib/shared-value";
 import { apiRequest, failureMessage, isRefusal } from "../api/client";
 import { isGone } from "../api/query-client";
 import { matchesChord } from "@/lib/chord";
@@ -25,43 +24,6 @@ const undoToastDuration = 6500;
 const toastDuration = 2800;
 
 let toastUndo: { id: string | number; run: () => void } | null = null;
-
-interface Created {
-  id: string;
-  queryKey: QueryKey;
-}
-
-interface CreatedRecords {
-  by: Map<string, Created>;
-  undone: SharedValue<ReadonlySet<string>>;
-}
-
-const createdRecords = new WeakMap<QueryClient, CreatedRecords>();
-
-function createdOf(queryClient: QueryClient): CreatedRecords {
-  const known = createdRecords.get(queryClient);
-  if (known) return known;
-  const fresh = { by: new Map(), undone: new SharedValue<ReadonlySet<string>>(new Set()) };
-  createdRecords.set(queryClient, fresh);
-  return fresh;
-}
-
-export function useUndoneCreates(): ReadonlySet<string> {
-  return useSharedValue(createdOf(useQueryClient()).undone);
-}
-
-function noteCreateMoved(queryClient: QueryClient, moved: Moved) {
-  const change = "undone" in moved ? moved.undone : "redone" in moved ? moved.redone : null;
-  const records = createdOf(queryClient);
-  const created = change && records.by.get(change.id);
-  if (!created) return;
-  const undone = new Set(records.undone.get());
-  if ("undone" in moved) {
-    undone.add(created.id);
-    queryClient.removeQueries({ queryKey: created.queryKey, exact: true });
-  } else undone.delete(created.id);
-  records.undone.set(undone);
-}
 
 function forgetToastUndo() {
   toastUndo = null;
@@ -195,7 +157,6 @@ function useUndo() {
       const change = "undone" in moved ? moved.undone : moved.redone;
       const words = said ?? spoken.get(change.id);
       showToast("undone" in moved ? moveLabel.undone(words) : moveLabel.redone(words), { plain: true });
-      noteCreateMoved(queryClient, moved);
       await refetchEverything(queryClient);
       refocusIfLost(refocus);
     },
@@ -289,7 +250,6 @@ interface UndoableMutationOptions<Data, Variables> {
   cache: (queryClient: QueryClient, data: Data, variables: Variables) => void;
   refetch: Refetch | ((variables: Variables) => Refetch);
   onSuccess?: (data: Data) => unknown;
-  creates?: (data: Data) => Created;
   waitsForRefetch?: boolean;
   said: Said | ((variables: Variables, data: Data) => Said);
   errorToast?: string | ((variables: Variables) => string);
@@ -302,7 +262,6 @@ export function useUndoableMutation<Data, Variables>({
   cache,
   refetch,
   onSuccess,
-  creates,
   waitsForRefetch = false,
   said,
   errorToast,
@@ -324,7 +283,6 @@ export function useUndoableMutation<Data, Variables>({
       const words = changeToast(told);
       const pressed = document.activeElement;
       if (change) forgetToastUndo();
-      if (change && creates) createdOf(queryClient).by.set(change.id, creates(data));
       if (change && words !== null) spoken.set(change.id, words);
       if (change && words !== null) {
         const onUndo = () => undo.mutate({ kind: "change", id: change.id, refocus: pressed, said: words });

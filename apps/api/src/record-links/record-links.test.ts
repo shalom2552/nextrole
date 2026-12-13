@@ -72,7 +72,7 @@ test("Links keep their order through a reorder, an add and a remove, each one ch
   expect((await get("tasks", task.id)).values.links).toEqual([a, b]);
 });
 
-test("Links refuse a type that is not linkable, a record twice, and a record that is gone", async () => {
+test("Links refuse a type that is not linkable, a record twice, a record that is gone, and the record itself", async () => {
   const { backend } = await world();
   const block = await create("blocks", { name: "Focus", start: { at: "2026-12-10T09:00:00.000Z", timed: true }, end: "2026-12-10T10:00:00.000Z" });
   const refused = async (links: object) => (await request("POST", "/api/entities/tasks", { title: "Bad", links })).statusCode;
@@ -85,6 +85,10 @@ test("Links refuse a type that is not linkable, a record twice, and a record tha
   expect(await refused([twice, twice])).toBe(400);
   expect(await refused([{ type: "contacts", id: "019b0000-0000-7000-8000-000000000000" }])).toBe(409);
   expect(await refused([{ type: "contacts", id: backend.id }])).toBe(409);
+  const task = await create("tasks", { title: "Prep" });
+  const itself = await request("PATCH", `/api/entities/tasks/${task.id}`, { links: [{ type: "tasks", id: task.id }] });
+  expect(itself.statusCode).toBe(400);
+  expect(itself.json().message).toBe(copy.server.links.selfLinkError(copy.terms.task));
 });
 
 test("deleting a linked record takes it out of every Links, and its undo puts each back in its place", async () => {
@@ -110,9 +114,17 @@ test("deleting a linked record takes it out of every Links, and its undo puts ea
   expect((await get("blocks", block.id)).values.links).toEqual([links[1]]);
 });
 
-test("deleting an Organization takes its cascaded Applications out of Links too, and undo brings them back", async () => {
+test("deleting an Organization counts and takes its cascaded Applications out of Links too, and undo brings them back", async () => {
   const { acme, backend } = await world();
   const task = await create("tasks", { title: "Prep", links: [{ type: "applications", id: backend.id }] });
+  await create("tasks", {
+    title: "Call",
+    links: [
+      { type: "organizations", id: acme.id },
+      { type: "applications", id: backend.id },
+    ],
+  });
+  expect((await request("GET", `/api/entities/organizations/${acme.id}/references`)).json().removedFrom).toBe(2);
 
   const deleted = await request("DELETE", `/api/entities/organizations/${acme.id}`);
   expect(deleted.statusCode, deleted.body).toBe(200);

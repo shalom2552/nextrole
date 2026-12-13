@@ -71,7 +71,8 @@ export function createRelations(entities: readonly EntityRegistration[]): Relati
 
     async count(db, target, ids, going = []) {
       const found = await holders(db, target, ids, sql`count(*)::int AS n`, going);
-      return found.reduce((total, { rows }) => total + Number((rows[0] as { n: number }).n), await links.count(db, ids));
+      const cascaded = going.map((column) => sql`(SELECT id FROM ${column.table} WHERE ${column} IN ${anyOf(ids)})`);
+      return found.reduce((total, { rows }) => total + Number((rows[0] as { n: number }).n), await links.count(db, ids, cascaded));
     },
 
     async holding(db, target, id) {

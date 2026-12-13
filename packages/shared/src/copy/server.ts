@@ -53,6 +53,7 @@ export const server = {
   links: {
     recordGoneError: `A chosen ${record.sentence.one} doesn’t exist. ${reload}`,
     alreadyLinkedError: "It’s already added.",
+    selfLinkError: (type: Noun) => `${article(type.sentence.one, { start: true })} ${type.sentence.one} can’t link to itself.`,
     oneSideError: (sides: readonly string[]) =>
       `Name either ${joined(
         sides.map((name) => `${article(name)} ${name}`),

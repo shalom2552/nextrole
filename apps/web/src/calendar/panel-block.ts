@@ -75,7 +75,7 @@ export function repeatingDay(record: EntityRecord | undefined, from: string, tim
   return rule && rule.repeat !== "never" ? opensOn(rule, from, timeZone, weekStart) : null;
 }
 
-export type FixedAddress = { on: string | null; day: string | null } | "drop";
+type FixedAddress = { on: string | null; day: string | null } | "drop";
 
 interface Address {
   on: string | null;

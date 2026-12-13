@@ -212,7 +212,7 @@ export function ResponsiveDialog({
   const isDirty = (id: number) => (dirty.get(id)?.size ?? 0) > 0;
   const viewsDirty = views.some((view) => isDirty(view.id));
   const unsaved = open && (viewsDirty || draft?.unsaved === true);
-  const kept = () => !viewsDirty && (!draft?.unsaved || draft.save());
+  const saveToLeave = () => !viewsDirty && (!draft?.unsaved || draft.save());
 
   const markDirty = useCallback((id: number, key: string, value: boolean) => {
     setDirty((current) => {
@@ -225,7 +225,7 @@ export function ResponsiveDialog({
     });
   }, []);
 
-  useUnsavedDraft({ unsaved: () => unsaved || draft?.sending === true, save: async () => kept() && (!draft || (await draft.sent())), asks: true });
+  useUnsavedDraft({ unsaved: () => unsaved || draft?.sending === true, save: async () => saveToLeave() && (!draft || (await draft.sent())), asks: true });
 
   const stack = useMemo<DialogStack>(
     () => ({
@@ -260,7 +260,7 @@ export function ResponsiveDialog({
   }
 
   function request(kind: Leaving, go = () => leave(kind)) {
-    const free = kind === "back" ? !isDirty(top.id) : kept();
+    const free = kind === "back" ? !isDirty(top.id) : saveToLeave();
     if (free) go();
     else setLeaving({ kind, go });
   }
@@ -277,16 +277,28 @@ export function ResponsiveDialog({
 
   const history: RouterHistory | undefined = (useRouter({ warn: false }) as AnyRouter | undefined)?.history;
   const [held, setHeld] = useState<((stay: boolean) => void) | null>(null);
+  const leaveSaved = useRef(saveToLeave);
+  leaveSaved.current = saveToLeave;
+  const asking = useRef<((stay: boolean) => void) | null>(null);
+  useEffect(() => () => asking.current?.(true), []);
   useEffect(() => {
     if (!history || !routed || !unsaved) return;
     return history.block({
       enableBeforeUnload: false,
       blockerFn: ({ currentLocation, nextLocation, action }) => {
-        if (action === "PUSH" || action === "REPLACE" || currentLocation.pathname !== nextLocation.pathname || layersAt(nextLocation).length < layersAt(currentLocation).length || kept()) return false;
-        return new Promise<boolean>((resolve) => setHeld(() => resolve));
+        if (action === "PUSH" || action === "REPLACE" || currentLocation.pathname !== nextLocation.pathname || layersAt(nextLocation).length < layersAt(currentLocation).length || leaveSaved.current())
+          return false;
+        return new Promise<boolean>((resolve) => {
+          const answer = (stay: boolean) => {
+            asking.current = null;
+            resolve(stay);
+          };
+          asking.current = answer;
+          setHeld(() => answer);
+        });
       },
     });
-  });
+  }, [history, routed, unsaved]);
 
   const actions = useRef({ request, leave, depth: pushed.length });
   actions.current = { request, leave, depth: pushed.length };

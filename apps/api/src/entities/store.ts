@@ -380,7 +380,9 @@ export function createEntityStore(registration: EntityRegistration, { lists, ref
     }
     for (const field of recordLinkFields) {
       if (!Object.hasOwn(values, field.key)) continue;
-      for (const recordId of await relations.links.write(tx, type.slug, ids, field.key, readRecordLinks(values[field.key]))) changed.add(recordId);
+      const links = readRecordLinks(values[field.key]);
+      if (links.some((link) => ids.includes(link.id))) throw new Refusal(400, copy.server.links.selfLinkError(type.labels), { [field.key]: copy.server.links.selfLinkError(type.labels) });
+      for (const recordId of await relations.links.write(tx, type.slug, ids, field.key, links)) changed.add(recordId);
     }
     return changed;
   }

@@ -318,7 +318,6 @@ export function useBlockWrites(): BlockWrites {
   const weekStart = useWeekStart();
   const { mutateAsync: post } = useUndoableMutation({
     mutationFn: (values: EntityValues) => apiRequest<Written<EntityRecord>>(blocksPath, { method: "POST", body: values }),
-    creates: (record) => ({ id: record.id, queryKey: recordKey(blockType, record.id) }),
     said: said("added"),
     cache: (client, record) => cacheAnswer(client, record, 0),
     refetch: [],

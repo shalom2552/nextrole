@@ -1,5 +1,5 @@
 import { type EntitySlug, entityTypeOf, type RecordRef } from "@nextrole/shared";
-import { and, asc, count, eq, inArray, notInArray, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, countDistinct, eq, inArray, notInArray, or, type SQL, sql } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { inBatches, rowParameters } from "../db/batches.js";
 import { compareKeys, inIdOrder } from "../db/lock-order.js";
@@ -24,7 +24,7 @@ export interface RecordLinks {
   write: (tx: JournalTx, holderType: string, holderIds: readonly string[], field: string, links: readonly RecordRef[]) => Promise<string[]>;
   drop: (tx: JournalTx, ids: readonly string[]) => Promise<void>;
   holding: (db: JournalReader, targetId: string) => Promise<LinkHolder[]>;
-  count: (db: JournalReader, targetIds: readonly string[]) => Promise<number>;
+  count: (db: JournalReader, targetIds: readonly string[], cascaded?: readonly SQL[]) => Promise<number>;
   first: (db: JournalReader, field: string, holderIds: readonly string[]) => Promise<Map<string, FirstLink>>;
   holdersOf: (holderType: string, targetId: string) => SQL;
   named: NamedRows;
@@ -110,12 +110,12 @@ export function createRecordLinks(entities: readonly Pick<EntityRegistration, "t
       return rows.map((row) => ({ type: row.type as EntitySlug, id: row.id, field: entityTypeOf(row.type)?.fields.find((field) => field.key === row.field)?.label ?? row.field }));
     },
 
-    async count(db, targetIds) {
+    async count(db, targetIds, cascaded = []) {
       if (targetIds.length === 0) return 0;
       const [row] = await db
-        .select({ n: count() })
+        .select({ n: countDistinct(recordLinks.holderId) })
         .from(recordLinks)
-        .where(and(inArray(recordLinks.targetId, [...targetIds]), notInArray(recordLinks.holderId, [...targetIds])));
+        .where(and(or(inArray(recordLinks.targetId, [...targetIds]), ...cascaded.map((ids) => inArray(recordLinks.targetId, ids))), notInArray(recordLinks.holderId, [...targetIds])));
       return row?.n ?? 0;
     },
 

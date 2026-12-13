@@ -1,4 +1,4 @@
-import { type BlockTimes, byText, type DatedItem, datedDueOrder, dayNumber, daysAfter, minutesInDay, wallInstant, zonedWall } from "@nextrole/shared";
+import { type BlockTimes, byText, type DatedItem, datedDueOrder, dayNumber, daysAfter, minutesInDay, taskType, wallInstant, zonedWall } from "@nextrole/shared";
 import { byTitle } from "../api/cache";
 
 export interface Span {
@@ -134,7 +134,7 @@ export function headDays(items: readonly DatedItem[], days: readonly string[], t
   const byDay = new Map<string, HeadDay>(days.map((day) => [day, { chips: [], tasks: [] }]));
   for (const item of items) {
     const day = inStrip(item) ? byDay.get(item.day) : undefined;
-    (item.allDay ? day?.tasks : day?.chips)?.push(item);
+    (item.type === taskType.slug ? day?.tasks : day?.chips)?.push(item);
   }
   const order = allDayOrder(timeZone);
   for (const { chips, tasks } of byDay.values()) {

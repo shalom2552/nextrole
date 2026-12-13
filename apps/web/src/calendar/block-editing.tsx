@@ -29,7 +29,7 @@ import type { DialogDraft, DialogHandle } from "../components/ResponsiveDialog";
 import { recordQuery } from "../entities/api";
 import { recordPath } from "../entities/paths";
 import { SharedValue, useSharedValue } from "../lib/shared-value";
-import { showErrorToast, showMessageToast, useUndoneCreates } from "../undo/undo";
+import { showErrorToast, showMessageToast } from "../undo/undo";
 import { type DatedWeek, itemValues, placedKind, placedOn, useBlockWrites } from "./api";
 import { type BlockEdits, editValues, pendingEdits, type SavedBlock, scopesFor } from "./block-draft";
 import { BlockPanel, type PanelBlock, type PanelKey } from "./BlockPanel";
@@ -140,9 +140,7 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     [seriesOf],
   );
   const { ask, dialog } = useRepeatScope(today, seriesName);
-  const withdrawn = useUndoneCreates();
-  const undone = selected !== null && withdrawn.has(selected);
-  const record = useQuery({ ...recordQuery(blockType, selected ?? ""), enabled: selected !== null && !undone });
+  const record = useQuery({ ...recordQuery(blockType, selected ?? ""), enabled: selected !== null });
   const deletedDay = record.data !== undefined && isDeletedDay(record.data.values);
   const opened = deletedDay ? undefined : record.data;
   const item = answered?.find((each) => selectedKey !== null && isBlockItem(each) && pieceKey(each) === selectedKey);
@@ -326,7 +324,9 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
       },
       (error: unknown) => {
         const current = newBlocks.get().get(key);
-        if (current) putDraft({ ...current, sent: null, error: errorMessage(error, copy.records.page.createError(copy.terms.block)) });
+        if (!current) return;
+        putDraft({ ...current, sent: null, error: errorMessage(error, copy.records.page.createError(copy.terms.block)) });
+        reopenFailed();
       },
     );
     return true;
@@ -437,23 +437,21 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     else writes.remove(id, baseOf(block));
   }
 
+  function reopenFailed(): boolean {
+    const failed = failedDraft(newBlocks.get(), here().state.newBlock ?? null);
+    if (failed) leavePanel(() => show((current) => ({ ...withoutBlock(current), day: zonedWall(failed.start, timeZone).day }), failed.key));
+    return failed !== null;
+  }
+
   function afterPanel(id: string | null) {
     const next = focusAfterClose.current;
     focusAfterClose.current = null;
+    if (reopenFailed()) return;
     if (next?.isConnected) next.focus({ preventScroll: true });
     else if (focusLost()) (id ? blockButton(id) : document.getElementById(createId))?.focus({ preventScroll: true });
   }
 
-  const failed = failedDraft(stored, marker);
-  const failedKey = failed?.key ?? null;
-  const failedDay = failed ? zonedWall(failed.start, timeZone).day : null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `marker` runs it again once a panel that held it back with a question has closed.
-  useEffect(() => {
-    if (failedKey === null || failedDay === null) return;
-    leavePanel(() => show((current) => ({ ...withoutBlock(current), day: failedDay }), failedKey));
-  }, [failedKey, failedDay, marker, leavePanel, show]);
-
-  const gone = selected !== null && (undone || isGone(record.error) || deletedDay);
+  const gone = selected !== null && (isGone(record.error) || deletedDay);
   const seen = useRef<string | null>(null);
   const shownId = block?.id;
   useEffect(() => {

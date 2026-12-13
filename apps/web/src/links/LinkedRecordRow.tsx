@@ -98,7 +98,7 @@ export function LinkedRecordRow({
         )}
       >
         {avatar && <EntityAvatar type={type} title={title} icon={icon} />}
-        <span className={cn("flex min-w-0 flex-col", trailing ? "flex-[0_1_auto]" : "flex-auto")}>
+        <span className={cn("flex min-w-0 flex-col", trailing ? "flex-initial" : "flex-auto")}>
           <MarkedName
             archived={archived}
             name={
@@ -136,7 +136,7 @@ export function LinkedRecordRow({
             </span>
           )}
         </span>
-        {trailing && <span className="ms-auto flex max-w-linked-row-note flex-[1_1000_auto] justify-end text-caption">{trailing}</span>}
+        {trailing && <span className="ms-auto flex max-w-linked-row-note flex-1 justify-end text-caption">{trailing}</span>}
       </Link>
       {actions && <span className={cn("flex shrink-0", inCard ? "pe-card" : "pe-linked-row-x")}>{actions}</span>}
     </li>

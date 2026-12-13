@@ -644,7 +644,7 @@ test("a click on an empty slot drafts an hour there, and Close drops a draft wit
   expect(blockWrites()).toEqual([]);
 });
 
-test.each(["the toast", "Ctrl+Z"])("Undo of a new Block from %s closes its panel and never reads the gone Block", async (from) => {
+test.each(["the toast", "Ctrl+Z"])("Undo of a new Block from %s closes its panel after one read of the gone Block", async (from) => {
   const rest = globalThis.fetch;
   let made = "";
   let reads = 0;
@@ -678,7 +678,8 @@ test.each(["the toast", "Ctrl+Z"])("Undo of a new Block from %s closes its panel
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(screen.queryByRole("button", { name: /^Deep Work, / })).toBeNull());
   expect(address()).toBe("/calendar");
-  expect(reads).toBe(0);
+  expect(screen.queryByText(copy.calendar.blockGone)).toBeNull();
+  expect(reads).toBe(1);
 });
 
 test("a Block gone by an undo elsewhere closes its panel after one read of it", async () => {
