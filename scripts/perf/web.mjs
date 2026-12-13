@@ -595,6 +595,24 @@ async function goto(session, path) {
   await session.net.idle(500);
 }
 
+const displayButton = (page) => page.getByRole("button", { name: /^Display\b/ });
+
+const unpicked = { sort: "Relevance", group: "No Grouping" };
+
+async function display(session, path, row, option) {
+  const { page } = session;
+  await goto(session, path);
+  await displayButton(page).click();
+  const opener = page.locator(`[data-sub-view-row=${row}]`);
+  if ((await opener.textContent()) === option) {
+    await opener.click();
+    await page.getByRole("option", { name: unpicked[row], exact: true }).click();
+  }
+  await opener.click();
+  await page.getByRole("option", { name: option, exact: true }).waitFor();
+  await page.waitForTimeout(400);
+}
+
 if (flowsWanted) {
   const session = await open();
   const { page } = session;
@@ -741,22 +759,15 @@ if (flowsWanted) {
     watch: "[role=dialog]",
     settle: true,
   });
-  const display = async (trigger, option, path = "/contacts") => {
-    await goto(session, path);
-    await tap(page.getByRole("button", { name: "Display", exact: true }));
-    await tap(page.locator(`[data-sub-view-row=${trigger}]`));
-    await page.getByRole("option", { name: option, exact: true }).waitFor();
-    await page.waitForTimeout(400);
-  };
   await flow(session, "sort (Contacts by Email)", {
-    setup: () => display("sort", "Email"),
+    setup: () => display(session, "/contacts", "sort", "Email"),
     act: () => tap(page.getByRole("option", { name: "Email", exact: true })),
     done: settled,
     watch: "[data-slot=table-frame]",
     settle: true,
   });
   await flow(session, "group (Contacts by Kind)", {
-    setup: () => display("group", "Kind"),
+    setup: () => display(session, "/contacts", "group", "Kind"),
     act: () => tap(page.getByRole("option", { name: "Kind", exact: true })),
     done: settled,
     watch: "[data-slot=table-frame]",
@@ -776,7 +787,7 @@ if (flowsWanted) {
     settle: true,
   });
   await flow(session, "group (Interactions by Contacts)", {
-    setup: () => display("group", "Contacts", "/interactions"),
+    setup: () => display(session, "/interactions", "group", "Contacts"),
     act: () => tap(page.getByRole("option", { name: "Contacts", exact: true })),
     done: settled,
     watch: "[data-slot=table-frame]",
@@ -796,7 +807,7 @@ if (flowsWanted) {
     settle: true,
   });
   await flow(session, "group (Applications by Organization)", {
-    setup: () => display("group", "Organization", "/applications"),
+    setup: () => display(session, "/applications", "group", "Organization"),
     act: () => tap(page.getByRole("option", { name: "Organization", exact: true })),
     done: settled,
     watch: "[data-slot=table-frame]",
@@ -1072,7 +1083,7 @@ if (probesWanted) {
   await probe(session, "list: open and close the Display menu (Applications)", {
     setup: () => at("/applications"),
     act: async () => {
-      await tap(page.getByRole("button", { name: "Display", exact: true }));
+      await tap(displayButton(page));
       await page.locator("[data-sub-view-row=sort]").waitFor();
       await calm();
       await page.keyboard.press("Escape");
@@ -1092,13 +1103,7 @@ if (probesWanted) {
     answer: "main",
   });
   await probe(session, "list: sort (Applications by Organization)", {
-    setup: async () => {
-      await goto(session, "/applications");
-      await tap(page.getByRole("button", { name: "Display", exact: true }));
-      await tap(page.locator("[data-sub-view-row=sort]"));
-      await page.getByRole("option", { name: "Organization", exact: true }).waitFor();
-      await page.waitForTimeout(400);
-    },
+    setup: () => display(session, "/applications", "sort", "Organization"),
     act: () => tap(page.getByRole("option", { name: "Organization", exact: true })),
     answer: "main",
   });
