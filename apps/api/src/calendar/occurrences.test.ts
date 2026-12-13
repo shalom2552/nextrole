@@ -418,6 +418,15 @@ describe("all days", () => {
     expect(await rows()).toHaveLength(1);
   });
 
+  test("on a renamed day a change to all days is journaled by the series' name, and one to that day by the day's", async () => {
+    const series = await outreach();
+    await written(await change(series.id, "2026-11-24", "day", { name: "Calls" }));
+    const { change: all } = await written(await change(series.id, "2026-11-24", "all", { name: "Morning" }));
+    expect(all.label).toBe("All blocks “Outreach” changed");
+    const { change: day } = await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "11:00", "12:00")));
+    expect(day.label).toBe("Block “Calls” on Nov 24 changed");
+  });
+
   test("a past day may change all days, and a delete deletes the series with its days; one Undo restores the exact rows", async () => {
     const series = await outreach();
     await written(await change(series.id, "2026-11-24", "day", times("2026-11-24", "11:00", "12:00")));

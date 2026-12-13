@@ -739,9 +739,16 @@ const DayColumn = memo(function DayColumn({ day, today, pastUntil, placed, draft
   );
 }, sameColumn);
 
-export function itemAfter(button: HTMLElement): HTMLElement | undefined {
+export function inSight(element: HTMLElement): boolean {
+  const area = element.closest("[data-slot=calendar-scroller]")?.getBoundingClientRect();
+  const box = element.getBoundingClientRect();
+  return area === undefined || (box.bottom >= area.top && box.top <= area.bottom);
+}
+
+export function itemAfter(button: HTMLElement, series?: string): HTMLElement | undefined {
   const calendar = button.closest("[data-slot=calendar]");
-  const others = (calendar ? shownOnly(calendar, "button[data-item-id]") : []).filter((other) => other.dataset.itemId !== button.dataset.itemId);
+  const going = (id = "") => id === button.dataset.itemId || (series !== undefined && (id === series || id.startsWith(`${series}:`)));
+  const others = (calendar ? shownOnly(calendar, "button[data-item-id]") : []).filter((other) => !going(other.dataset.itemId));
   return others.find((other) => button.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) ?? others.at(-1);
 }
 

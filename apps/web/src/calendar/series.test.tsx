@@ -324,6 +324,26 @@ test("a changed day shows the series' Links and notes", async () => {
   expect(notesBox().textContent).toBe("Warm intros first");
 });
 
+test("on a renamed day the delete question names the series", async () => {
+  const part = testRecord(91, {
+    ...outreach.values,
+    name: "Calls",
+    series: outreach.id,
+    seriesDay: "2026-12-10",
+    skipped: false,
+    ...blockValues({ start: at("2026-12-10", 9), end: at("2026-12-10", 10) }),
+  });
+  setup([outreach, part]);
+  await openAddress(`/calendar?block=${outreach.id}&on=2026-12-10`);
+  await screen.findByRole("dialog", { name: "Calls" });
+
+  fireEvent.click(inPanel(copy.records.delete.action(copy.terms.block)));
+  fireEvent.click(within(await question(scope.deleteTitle("Outreach"))).getByRole("button", { name: copy.common.cancel }));
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(blockWrites()).toEqual([]);
+});
+
 test("This Block renames that day alone", async () => {
   await openOn("2026-12-10");
   edit(copy.records.blocks.name, "Calls");

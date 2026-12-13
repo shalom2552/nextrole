@@ -112,7 +112,7 @@ export function occurrenceRoutes(db: Db, registrations: readonly EntityRegistrat
             const { series, part } = await occurrenceAt(tx, params);
             const planned = occurrenceWrite(type, { series: copyOf(series), part: part && copyOf(part), day: params.day, today, timeZone, weekStart }, scope, edits);
             if (isOccurrenceRefusal(planned)) throw new Refusal(planned.status, planned.message);
-            const name = await store.oneLine(tx, part ?? series);
+            const name = await store.oneLine(tx, scope === "day" ? (part ?? series) : series);
             return { record: await apply(tx, series, part, planned), label: changeLabel.occurrence(type.labels, name, params.day, scope, edits === null ? "deleted" : "changed") };
           },
         );

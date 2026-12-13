@@ -485,7 +485,7 @@ function occurrenceRoute(world: RecordsAndLists, slug: string, id: string, day: 
   if (edits instanceof Response) return edits;
   const planned = occurrenceWrite(type, { series, part, day, today: dayOf(new Date(), timeZone), timeZone, weekStart: weekStartSent(weekStart) }, scope, edits);
   if (isOccurrenceRefusal(planned)) return Response.json({ message: planned.message }, { status: planned.status });
-  const label = changeLabel.occurrence(type.labels, oneLineIn(world, type, part ?? series), day, scope, changing ? "changed" : "deleted");
+  const label = changeLabel.occurrence(type.labels, oneLineIn(world, type, scope === "day" ? (part ?? series) : series), day, scope, changing ? "changed" : "deleted");
   const updatedAt = new Date().toISOString();
   const put = (record: EntityRecord, values: EntityValues) => ({ ...record, updatedAt, values: settled(world, type, { ...record.values, ...values }) });
   let data = series;

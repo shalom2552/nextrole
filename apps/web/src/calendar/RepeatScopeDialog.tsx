@@ -16,7 +16,7 @@ const titles: Readonly<Record<ScopeQuestion, (name: string) => string>> = { move
 
 type Ask = (item: DatedItem, how: ScopeQuestion, scopes?: readonly OccurrenceScope[]) => Promise<OccurrenceScope | null>;
 
-export function useRepeatScope(today: string): { ask: Ask; dialog: ReactNode } {
+export function useRepeatScope(today: string, seriesName: (item: DatedItem) => Promise<string>): { ask: Ask; dialog: ReactNode } {
   const [asked, setAsked] = useState<Asked | null>(null);
   const answer = useRef<((scope: OccurrenceScope | null) => void) | null>(null);
   const reply = useCallback((scope: OccurrenceScope | null) => {
@@ -25,15 +25,17 @@ export function useRepeatScope(today: string): { ask: Ask; dialog: ReactNode } {
     setAsked(null);
   }, []);
   const ask = useCallback<Ask>(
-    (item, how, scopes) => {
-      if (item.occurrence === undefined) return Promise.resolve(null);
+    async (item, how, scopes) => {
+      const day = item.occurrence;
+      if (day === undefined) return null;
+      const name = item.series === undefined ? item.title : await seriesName(item).catch(() => item.title);
       answer.current?.(null);
-      setAsked({ title: titles[how](item.title), how, scopes: scopes ?? scopesFor(item.occurrence, today) });
+      setAsked({ title: titles[how](name), how, scopes: scopes ?? scopesFor(day, today) });
       return new Promise<OccurrenceScope | null>((resolve) => {
         answer.current = resolve;
       });
     },
-    [today],
+    [today, seriesName],
   );
   return { ask, dialog: <RepeatScopeDialog asked={asked} onAnswer={reply} /> };
 }

@@ -33,7 +33,7 @@ import { showErrorToast, showMessageToast, useUndoneCreates } from "../undo/undo
 import { type DatedWeek, itemValues, placedKind, placedOn, useBlockWrites } from "./api";
 import { type BlockEdits, editValues, pendingEdits, type SavedBlock, scopesFor } from "./block-draft";
 import { BlockPanel, type PanelBlock, type PanelKey } from "./BlockPanel";
-import { type CalendarEdits, itemAfter, shownOnly } from "./Calendar";
+import { type CalendarEdits, inSight, itemAfter, shownOnly } from "./Calendar";
 import { clickSpan, nextHourSpan, pieceKey, spanTimes } from "./layout";
 import {
   anySending,
@@ -131,7 +131,15 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
   const items = useMemo(() => (saving ? shown.map((each) => (isBlockItem(each) && saving.keys.includes(pieceKey(each)) ? withSaving(each, saving.edits) : each)) : shown), [shown, saving]);
   const writes = useBlockWrites();
   const queryClient = useQueryClient();
-  const { ask, dialog } = useRepeatScope(today);
+  const seriesOf = useCallback((of: DatedItem) => queryClient.ensureQueryData(recordQuery(blockType, of.series ?? of.id)), [queryClient]);
+  const seriesName = useCallback(
+    async (of: DatedItem) => {
+      const { name } = (await seriesOf(of)).values;
+      return typeof name === "string" ? name : of.title;
+    },
+    [seriesOf],
+  );
+  const { ask, dialog } = useRepeatScope(today, seriesName);
   const withdrawn = useUndoneCreates();
   const undone = selected !== null && withdrawn.has(selected);
   const record = useQuery({ ...recordQuery(blockType, selected ?? ""), enabled: selected !== null && !undone });
@@ -243,7 +251,7 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     },
     [writes, followOccurrence, timeZone, today],
   );
-  const seriesRule = useCallback(async (of: DatedItem) => readReminder((await queryClient.ensureQueryData(recordQuery(blockType, of.series ?? of.id))).values[startKey]), [queryClient]);
+  const seriesRule = useCallback(async (of: DatedItem) => readReminder((await seriesOf(of)).values[startKey]), [seriesOf]);
   const onPlace = useCallback(
     (placed: DatedItem, times: BlockTimes) => {
       if (placed.occurrence === undefined) {
@@ -422,8 +430,8 @@ export function useBlockEditing({ dated, shown, days, today, timeZone, weekStart
     const scope = piece ? await ask(piece, "delete") : null;
     if (piece && !scope) return;
     const button = blockButton(key);
-    const next = (button && itemAfter(button)) ?? null;
-    focusAfterClose.current = next;
+    const next = button ? itemAfter(button, scope === "day" ? undefined : id) : undefined;
+    focusAfterClose.current = next && inSight(next) ? next : null;
     close();
     if (piece && scope) writes.occurrence(piece, scope, null).catch(() => {});
     else writes.remove(id, baseOf(block));
