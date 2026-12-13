@@ -248,15 +248,15 @@ export function TaskRow({ task, today, timeZone, compact = false, ref, item }: T
   );
 }
 
-const taskId = (task: { id: string }) => task.id;
+const taskKey = (task: DatedItem) => `${task.id}:${task.field}`;
 
 export function DayTaskRows({ tasks, today, timeZone, compact = false }: { tasks: readonly DatedItem[]; today: string; timeZone: string; compact?: boolean }) {
-  const shown = useSteadyOrder(tasks, taskId);
+  const shown = useSteadyOrder(tasks, taskKey);
   if (shown.length === 0) return null;
   return (
     <ul className="flex flex-col">
       {shown.map((task) => (
-        <TaskRow key={task.id} task={task} today={today} timeZone={timeZone} compact={compact} />
+        <TaskRow key={taskKey(task)} task={task} today={today} timeZone={timeZone} compact={compact} />
       ))}
     </ul>
   );

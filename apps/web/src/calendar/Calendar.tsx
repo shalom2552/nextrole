@@ -261,10 +261,11 @@ export function Calendar({
   const shownTimed = useTimed(current, timeZone, scale.minutes);
   const beforeTimed = useTimed(previous, timeZone, scale.minutes);
   const afterTimed = useTimed(next, timeZone, scale.minutes);
-  const fits = glance !== undefined || scale.width === 0 || chipsFit(scale.width, scale.rem, chipLanes(shownTimed));
+  const fitsWith = (placed: ReadonlyMap<string, Placed[]>) => glance !== undefined || scale.width === 0 || chipsFit(scale.width, scale.rem, chipLanes(placed));
+  const fits = fitsWith(shownTimed);
   const shown = usePlaced(0, current, shownTimed, timeZone, fits) as PlacedWeek;
-  const before = usePlaced(-1, previous, beforeTimed, timeZone, fits);
-  const after = usePlaced(1, next, afterTimed, timeZone, fits);
+  const before = usePlaced(-1, previous, beforeTimed, timeZone, fitsWith(beforeTimed));
+  const after = usePlaced(1, next, afterTimed, timeZone, fitsWith(afterTimed));
   const dayHead = useMemo<DayHead | undefined>(() => head && { ...head, openMore: (day, opener) => head.openMore(day, opener, !fits) }, [head, fits]);
   const weeks = useMemo(() => [before, shown, after].filter((week) => week !== null), [before, shown, after]);
   const { timed } = shown;
@@ -473,7 +474,7 @@ interface DayCellProps {
   head: DayHead | undefined;
 }
 
-const taskKey = (task: DatedItem) => task.id;
+const taskKey = (task: DatedItem) => `${task.id}:${task.field}`;
 const headLine = "flex min-h-calendar-task min-w-0 items-center";
 
 function DayCell({ day, today, content, limit, more, busy, selected, held, parts, head }: DayCellProps) {
@@ -508,7 +509,7 @@ function DayCell({ day, today, content, limit, more, busy, selected, held, parts
             </div>
           ))}
           {shownTasks.map((task) => (
-            <HeadTask key={task.id} task={task} today={today} label={parts.labelOf(task)} onOpen={parts.onOpen} />
+            <HeadTask key={taskKey(task)} task={task} today={today} label={parts.labelOf(task)} onOpen={parts.onOpen} />
           ))}
           {head && hidden > 0 && <HeadMore day={day} hidden={hidden} onOpen={head.openMore} />}
           {head?.adds && <HeadAddTask day={day} />}
