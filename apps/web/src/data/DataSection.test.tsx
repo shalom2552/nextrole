@@ -76,7 +76,7 @@ test("the tab shows a count per record type and the storage facts", async () => 
     expect(within(counts).getByText(type.labels.title.many).closest("li")?.textContent).toBe(`${type.labels.title.many}${index + 3}`);
   }
   expect(within(counts).getAllByRole("listitem").at(-1)?.textContent).toBe(`${words.total}${records}`);
-  expect(await fact(tab, words.databaseSize)).toBe("14.1 MB");
+  expect(await fact(tab, words.databaseSize)).toBe("13.4 MB");
   expect(await fact(tab, words.lastBackup)).toMatch(new RegExp(`^${copy.common.when.today}`));
   expect(await fact(tab, words.backupFolder)).toBe("/srv/nextrole/backups");
 });
@@ -88,30 +88,36 @@ test("with no backup the tab says so and names no folder", async () => {
   expect(await fact(tab, words.backupFolder)).toBeNull();
 });
 
-function pick(file: File) {
-  const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+function pick(dialog: HTMLElement, file: File) {
+  const input = dialog.querySelector<HTMLInputElement>('input[type="file"]');
   if (!input) throw new Error("no file input");
   fireEvent.change(input, { target: { files: [file] } });
 }
 
-test("Import sends the picked file only after the confirm, and shows the server's refusal", async () => {
+test("Import opens a dialog that warns of the loss, sends only the chosen file, and keeps it after the server's refusal", async () => {
   const refusal = "Unknown table “widgets”.";
   serve(backedUp, () => Response.json({ message: refusal }, { status: 400 }));
   const tab = await openTab();
-  await within(tab).findByRole("button", { name: words.import.button });
   const file = new File(['{"app":"nextrole"}'], "old.json", { type: "application/json" });
 
-  pick(file);
-  const dialog = await screen.findByRole("alertdialog", { name: words.import.confirmTitle });
-  expect(dialog.textContent).toContain(words.import.confirmBody(records));
+  fireEvent.click(await within(tab).findByRole("button", { name: words.import.button }));
+  let dialog = await screen.findByRole("dialog", { name: words.import.dialogTitle });
+  const warning = within(dialog).getByText(words.import.dialogBody(records));
+  const chooser = within(dialog).getByRole("button", { name: new RegExp(copy.common.components.fileDrop.chooseInline(false)) });
+  expect(chooser.getAttribute("aria-describedby")?.split(" ")).toContain(warning.id);
+  pick(dialog, file);
   fireEvent.click(within(dialog).getByRole("button", { name: copy.common.cancel }));
-  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(api.sent(importPath)).toHaveLength(0);
 
-  pick(file);
-  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: words.import.button }));
+  fireEvent.click(within(tab).getByRole("button", { name: words.import.button }));
+  dialog = await screen.findByRole("dialog", { name: words.import.dialogTitle });
+  pick(dialog, file);
+  fireEvent.click(within(dialog).getByRole("button", { name: words.import.button }));
   expect(await screen.findByText(`${words.import.failed} ${refusal}`)).toBeDefined();
   expect(api.sent(importPath).map((request) => request.body)).toEqual([file]);
+  expect(screen.getByRole("dialog", { name: words.import.dialogTitle })).toBe(dialog);
+  expect(within(dialog).getByRole("button", { name: copy.common.components.fileDrop.remove("old.json") })).toBeDefined();
 });
 
 test("a wipe has no time limit, and one that ends in anything but a refusal still reads everything again", async () => {

@@ -1,9 +1,11 @@
-import { copy, type DataSummary, entityTypeOf, readDate } from "@nextrole/shared";
+import { backupFileKind, copy, type DataSummary, entityTypeOf, readDate } from "@nextrole/shared";
 import { DownloadIcon, LoaderCircleIcon, type LucideIcon, UploadIcon } from "lucide-react";
-import { Fragment, type ReactNode, useRef, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { sizeText } from "@/lib/size-text";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { FileDropDialog } from "../components/FileDropDialog";
 import { Loaded, LoadingBlock } from "../components/LoadError";
 import { RowGroup } from "../components/RowGroup";
 import { SettingRow } from "../components/SettingRow";
@@ -12,13 +14,6 @@ import { useToday } from "../hooks/use-today";
 import { type DataWipe, useDataSummary, useDataWipe, useDownloadExport } from "./api";
 
 const words = copy.app.settings.data;
-
-const byteUnits = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
-
-function sizeText(bytes: number): string {
-  const step = Math.min(byteUnits.length - 1, Math.floor(Math.log10(Math.max(bytes, 1)) / 3));
-  return new Intl.NumberFormat(undefined, { style: "unit", unit: byteUnits[step], unitDisplay: "short", maximumFractionDigits: 1 }).format(bytes / 1000 ** step);
-}
 
 type Action = "export" | DataWipe["kind"];
 
@@ -29,7 +24,7 @@ const actionLooks: Record<Action, { variant: "default" | "outline" | "destructiv
   reset: { variant: "destructive" },
 };
 
-const confirmPurposes = { import: "discard", deleteRecords: "delete", reset: "delete" } as const;
+type Wipe = Extract<DataWipe, { kind: "deleteRecords" | "reset" }>;
 
 export function DataSection() {
   const summary = useDataSummary();
@@ -43,26 +38,25 @@ export function DataSection() {
 function DataGroups({ summary }: { summary: DataSummary }) {
   const download = useDownloadExport();
   const wipe = useDataWipe();
-  const [asking, setAsking] = useState<DataWipe | null>(null);
+  const [asking, setAsking] = useState<Wipe | null>(null);
   const [open, setOpen] = useState(false);
-  const picker = useRef<HTMLInputElement>(null);
+  const [importing, setImporting] = useState(false);
   const running: Action | null = download.isPending ? "export" : wipe.isPending ? wipe.variables.kind : null;
   const records = summary.counts.reduce((total, { count }) => total + count, 0);
   const tiles = [...summary.counts.map(({ type, count }) => ({ key: type, label: entityTypeOf(type)?.labels.title.many, count })), { key: "total", label: words.total, count: records }];
 
-  function ask(next: DataWipe) {
+  function ask(next: Wipe) {
     setAsking(next);
     setOpen(true);
   }
 
-  function row(action: Action, run: () => void, extra?: ReactNode) {
+  function row(action: Action, run: () => void) {
     const { label, description, button } = words[action];
     return (
       <SettingRow label={label} description={description} layout="under-on-phone">
         <ActionButton action={action} running={running} onPress={() => running === null && run()}>
           {button}
         </ActionButton>
-        {extra}
       </SettingRow>
     );
   }
@@ -82,35 +76,29 @@ function DataGroups({ summary }: { summary: DataSummary }) {
       <Storage summary={summary} />
       <RowGroup title={words.transfer}>
         {row("export", () => download.mutate())}
-        {row(
-          "import",
-          () => picker.current?.click(),
-          <input
-            ref={picker}
-            type="file"
-            accept=".json,application/json"
-            tabIndex={-1}
-            aria-hidden
-            className="sr-only"
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file) ask({ kind: "import", file });
-            }}
-          />,
-        )}
+        {row("import", () => setImporting(true))}
       </RowGroup>
       <RowGroup title={words.dangerZone} danger>
         {row("deleteRecords", () => ask({ kind: "deleteRecords" }))}
         {row("reset", () => ask({ kind: "reset" }))}
       </RowGroup>
+      <FileDropDialog
+        open={importing}
+        onOpenChange={setImporting}
+        title={words.import.dialogTitle}
+        warning={words.import.dialogBody(records)}
+        kind={backupFileKind}
+        actionLabel={words.import.button}
+        destructive
+        onSubmit={([file]) => file && wipe.mutateAsync({ kind: "import", file })}
+      />
       {asking && (
         <ConfirmDialog
           open={open}
           title={words[asking.kind].confirmTitle}
           body={words[asking.kind].confirmBody(records)}
           confirmLabel={words[asking.kind].button}
-          purpose={confirmPurposes[asking.kind]}
+          purpose="delete"
           onConfirm={() => {
             setOpen(false);
             wipe.mutate(asking);

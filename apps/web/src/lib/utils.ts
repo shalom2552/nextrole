@@ -313,6 +313,8 @@ export const spacingTokens = [
   "dialog-wide",
   "dialog-height",
   "drawer-height",
+  "drop",
+  "drop-icon",
   "dialog-top",
   "confirm-top",
   "dialog-gutter",
@@ -406,7 +408,26 @@ export const spacingTokens = [
   "switch-knob",
   "switch-inset",
 ] as const;
-export const radiusTokens = ["inset", "panel", "control", "tile", "chip", "frame", "more-item", "sheet", "tab", "rich-code", "menu", "item", "card", "input", "checkbox", "dialog", "key"] as const;
+export const radiusTokens = [
+  "inset",
+  "panel",
+  "control",
+  "tile",
+  "chip",
+  "frame",
+  "more-item",
+  "sheet",
+  "tab",
+  "rich-code",
+  "menu",
+  "item",
+  "card",
+  "input",
+  "checkbox",
+  "dialog",
+  "key",
+  "drop",
+] as const;
 export const opacityTokens = ["idle", "past", "disabled", "inert", "menu-icon"] as const;
 
 export const cn = createCn({

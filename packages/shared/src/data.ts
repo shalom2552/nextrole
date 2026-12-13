@@ -1,3 +1,4 @@
+import { megabyteBytes } from "./bytes.js";
 import type { EntitySlug } from "./registry.js";
 
 export const dataPath = "/api/data";
@@ -9,7 +10,7 @@ export const resetPath = "/api/data/reset";
 export const exportApp = "nextrole";
 export const exportFormat = 1;
 export const importLimitMegabytes = 100;
-export const importLimitBytes = importLimitMegabytes * 1024 * 1024;
+export const importLimitBytes = importLimitMegabytes * megabyteBytes;
 
 export type ExportRow = Record<string, unknown>;
 
