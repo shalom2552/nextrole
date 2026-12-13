@@ -117,8 +117,6 @@ test("counts each activity from the week's start up to now", async () => {
     to: "2026-12-20",
     counts: { applied: 2, messagesSent: 2, callsHeld: 3, peopleAdded: 1 },
     hand: [],
-    repliesReceived: 2,
-    tasks: { done: 0, total: 0 },
   });
 });
 
@@ -283,17 +281,4 @@ test("deleting a hand Goal takes its counts with it, and Undo brings both back",
 
   await undo(deleted.json().change.id);
   expect(await handCounts()).toEqual([["Gym", 2]]);
-});
-
-test("the week answers its Tasks due in it, done of all, by the asked time zone", async () => {
-  await task("Send CV", { at: "2026-12-14T00:00:00.000Z", timed: false }, "done");
-  await task("Call Nora", { at: "2026-12-20T22:30:00.000Z", timed: true });
-  await task("Tidy", { at: "2026-12-20T00:00:00.000Z", timed: false }, "done");
-  await task("Before", { at: "2026-12-13T00:00:00.000Z", timed: false }, "done");
-  await task("After", { at: "2026-12-21T00:00:00.000Z", timed: false });
-  const gone = await task("Gone", { at: "2026-12-15T00:00:00.000Z", timed: false });
-  expect((await request("POST", `/api/entities/tasks/${gone}/archive`)).statusCode).toBe(200);
-
-  expect((await counts()).tasks).toEqual({ done: 2, total: 3 });
-  expect((await counts("2026-12-16", "Asia/Jerusalem")).tasks).toEqual({ done: 2, total: 2 });
 });

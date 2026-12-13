@@ -121,6 +121,4 @@ export interface GoalWeek {
   to: string;
   counts: GoalCounts;
   hand: HandGoalCount[];
-  repliesReceived: number;
-  tasks: { done: number; total: number };
 }

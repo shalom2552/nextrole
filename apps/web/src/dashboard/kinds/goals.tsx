@@ -1,6 +1,6 @@
-import { copy, daysAfter, formatDay, goalActivities, goalNumberKey, goalOnKey, type GoalWeek, noteType, type Settings, type WeekAsked } from "@nextrole/shared";
+import { copy, daysAfter, goalActivities, goalNumberKey, goalOnKey, type GoalWeek, type Settings, type WeekAsked } from "@nextrole/shared";
 import { Link } from "@tanstack/react-router";
-import { MinusIcon, NotebookPenIcon, PlusIcon, SettingsIcon, TargetIcon } from "lucide-react";
+import { MinusIcon, PlusIcon, SettingsIcon, TargetIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { bothLoaded } from "../../api/query-client";
@@ -8,7 +8,6 @@ import { browserTimeZone } from "../../api/client";
 import { IconButton } from "../../components/IconButton";
 import { Loaded } from "../../components/LoadError";
 import { SegmentedControl, segmentedFill } from "../../components/SegmentedControl";
-import { newPath } from "../../entities/paths";
 import { type GoalPress, useGoalPress, useGoalWeek } from "../../goals/api";
 import { useToday } from "../../hooks/use-today";
 import { useSettings, useWeekStart } from "../../settings/api";
@@ -93,35 +92,6 @@ function GoalRow({ line, counting }: { line: GoalLine; counting?: ReturnType<typ
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex min-h-control items-center gap-x-icon-label border-b px-card py-linked-row-y">
-      <dt className="min-w-0 flex-1 truncate text-body text-muted-foreground">{label}</dt>
-      <dd className="shrink-0 text-body tabular-nums">{value}</dd>
-    </div>
-  );
-}
-
-function LastWeekFacts({ week }: { week: GoalWeek }) {
-  const review = words.reviewTitle(formatDay(week.from, { month: "short", day: "numeric" }));
-  return (
-    <>
-      <dl className="flex flex-col border-t">
-        <Fact label={words.replies} value={String(week.repliesReceived)} />
-        <Fact label={words.tasksDone} value={week.tasks.total === 0 ? words.noneDue : words.of(week.tasks.done, week.tasks.total)} />
-      </dl>
-      <div className="px-card py-linked-row-y">
-        <Button asChild variant="outline" className="max-md:w-full">
-          <Link to={newPath(noteType)} search={{ title: review }}>
-            <NotebookPenIcon />
-            {words.review}
-          </Link>
-        </Button>
-      </div>
-    </>
-  );
-}
-
 function GoalsBody() {
   const [week, setWeek] = useState<Week>("this");
   const today = useToday();
@@ -150,14 +120,11 @@ function GoalsBody() {
               </WidgetEmpty>
             );
           return (
-            <>
-              <ul className="flex flex-col">
-                {lines.map((line) => (
-                  <GoalRow key={line.key} line={line} counting={line.hand && week === "this" ? counting : undefined} />
-                ))}
-              </ul>
-              {week === "last" && <LastWeekFacts week={shown} />}
-            </>
+            <ul className="flex flex-col">
+              {lines.map((line) => (
+                <GoalRow key={line.key} line={line} counting={line.hand && week === "this" ? counting : undefined} />
+              ))}
+            </ul>
           );
         }}
       </Loaded>

@@ -1,7 +1,6 @@
 import {
   appliedAt,
   changeLabel,
-  dayMs,
   contactType,
   copy,
   daysAfter,
@@ -11,17 +10,12 @@ import {
   goalWeekPath,
   handGoalPath,
   handGoalsPath,
-  hasDirection,
   type InteractionDirection,
   type InteractionKind,
-  interactionKinds,
   interactionType,
   isCalendarDay,
   parseHandGoalCreate,
   parseHandGoalPatch,
-  reminderDay,
-  taskDayField,
-  taskType,
   wallInstant,
   weekOf,
 } from "@nextrole/shared";
@@ -29,11 +23,9 @@ import { and, count, eq, gte, inArray, lt, type SQL, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "../db/database.js";
 import { type EntityRegistration, registrationOf } from "../entities/registration.js";
-import { live } from "../entities/table.js";
 import { accepted, Refusal, refusingViolations } from "../errors.js";
 import { happened, interactionColumns } from "../interactions/happened.js";
 import type { Journal } from "../journal/journal.js";
-import { reminderColumns } from "../notes/reminders.js";
 import { queryOf, timeZoneOf, weekStartIn } from "../query.js";
 import { stageHistories } from "../stage-history/applied.js";
 import type { stageHistoryTable } from "../stage-history/table.js";
@@ -74,13 +66,10 @@ const goalWords = copy.app.settings.goals;
 export function goalRoutes(db: Db, { registrations, history, goals, journal, now }: GoalParts) {
   const interactions = registrationOf(registrations, interactionType.slug).table;
   const contacts = registrationOf(registrations, contactType.slug).table;
-  const tasks = registrationOf(registrations, taskType.slug).table;
-  const taskDay = reminderColumns(tasks, taskType, taskDayField);
   const { occurredAt, kind, direction } = interactionColumns({ table: interactions });
   const histories = stageHistories(history);
   const isKind = (...kinds: InteractionKind[]) => inArray(kind, kinds);
   const isDirection = (value: InteractionDirection) => eq(direction, value);
-  const directed = interactionKinds.values.map(({ value }) => value).filter(hasDirection);
 
   const tally = (where: SQL | undefined) => sql<number>`(${db.select({ n: count() }).from(interactions).where(where)})`.mapWith(Number);
 
@@ -90,7 +79,6 @@ export function goalRoutes(db: Db, { registrations, history, goals, journal, now
       .select({
         messagesSent: tally(and(inWeek, isKind("message"), isDirection("outgoing"))),
         callsHeld: tally(and(inWeek, isKind("call", "meeting"))),
-        repliesReceived: tally(and(inWeek, isKind(...directed), isDirection("incoming"))),
         peopleAdded: sql<number>`(${db
           .select({ n: count() })
           .from(contacts)
@@ -114,32 +102,13 @@ export function goalRoutes(db: Db, { registrations, history, goals, journal, now
     }).length;
   }
 
-  async function taskCounts(from: string, to: string, start: Date, end: Date, timeZone: string) {
-    const rows = await db
-      .select({ ...taskDay.columns, state: taskDay.column("state") })
-      .from(tasks)
-      .where(and(live(tasks), gte(taskDay.at, new Date(start.getTime() - dayMs)), lt(taskDay.at, new Date(end.getTime() + dayMs))));
-    const due = rows.filter((row) => {
-      const when = taskDay.read(row);
-      if (!when) return false;
-      const day = reminderDay(when, timeZone);
-      return day >= from && day <= to;
-    });
-    return { done: due.filter((row) => row.state === "done").length, total: due.length };
-  }
-
   return async (app: FastifyInstance) => {
     app.get<{ Querystring: WeekQuery }>(goalWeekPath, { schema: weekQuery }, async (request): Promise<GoalWeek> => {
-      const { from, to, timeZone, start, end } = weekAsked(request.query);
+      const { from, to, start, end } = weekAsked(request.query);
       const at = now();
-      const [{ repliesReceived, ...activities }, applied, hand, taskTotals] = await Promise.all([
-        activityCounts(start, end, at),
-        appliedCount(start, end, at),
-        goals.counted(db, start, end, at),
-        taskCounts(from, to, start, end, timeZone),
-      ]);
+      const [activities, applied, hand] = await Promise.all([activityCounts(start, end, at), appliedCount(start, end, at), goals.counted(db, start, end, at)]);
       const counts: GoalCounts = { applied, ...activities };
-      return { from, to, counts, hand, repliesReceived, tasks: taskTotals };
+      return { from, to, counts, hand };
     });
 
     app.get(handGoalsPath, () => goals.all(db));

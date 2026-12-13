@@ -46,7 +46,7 @@ Phase 2's shape, chosen by the agent under the user's mandate of 2026-12-06: sim
 - Why: each Goal can be switched off and its number changed. (user)
 - A hand Goal (`goals` table) saves each + as a row in `goal_ticks` with its time, so its weeks follow week start and time zone and past weeks stay (user, 2026-12-13).
 - No per-week numbers: last week is scored against today's number.
-- Replies Received is not a Goal, since the user cannot make it happen; the Goals Widget shows it as a plain count for last week. (user, 2026-12-13)
+- Replies Received is not a Goal, since the user cannot make it happen. (user, 2026-12-13)
 - Rejected: Targets on Blocks and a per-week override, because each adds a number to keep or reconcile.
 - Rejected: one number per hand Goal reset each week, because last week's count would be lost.
 

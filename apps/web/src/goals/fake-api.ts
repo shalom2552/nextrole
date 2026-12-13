@@ -33,7 +33,7 @@ export function fakeGoalsApi({ goals = [], today, settings: own = {}, fallback }
     goals: structuredClone(goals),
     ticks: [],
     writes: [],
-    week: { counts: { applied: 0, messagesSent: 0, callsHeld: 0, peopleAdded: 0 }, repliesReceived: 0, tasks: { done: 0, total: 0 } },
+    week: { counts: { applied: 0, messagesSent: 0, callsHeld: 0, peopleAdded: 0 } },
     fetch: vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;

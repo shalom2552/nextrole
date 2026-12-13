@@ -1,4 +1,4 @@
-import { copy, dayOf, daysAfter, formatDay, goalOnKey, goalWeekPath, type HandGoal, settingDefaults, type Widget, weekOf } from "@nextrole/shared";
+import { copy, dayOf, daysAfter, goalOnKey, goalWeekPath, type HandGoal, type Widget } from "@nextrole/shared";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -83,21 +83,15 @@ test("plus and minus on a Goal you count change its count at once, one write eac
   expect(screen.queryByRole("button", { name: copy.common.undo })).toBeNull();
 });
 
-test("Last Week asks for the week before, has no plus or minus, and shows replies, Tasks done and a review Note titled with its first day", async () => {
+test("Last Week asks for the week before and has no plus or minus", async () => {
   const box = await renderGoals();
-  api.week.repliesReceived = 3;
-  api.week.tasks = { done: 2, total: 5 };
   await within(box).findByRole("button", { name: words.more("Gym") });
 
   fireEvent.click(within(box).getByRole("radio", { name: words.lastWeek }));
 
   await waitFor(() => expect(weekAsks().at(-1)).toContain(`day=${daysAfter(today, -7)}`));
-  expect(await within(box).findByText(words.replies)).toBeDefined();
-  expect(within(box).queryByRole("button", { name: words.more("Gym") })).toBeNull();
-  expect(within(box).getByText(words.of(2, 5))).toBeDefined();
-  const { from } = weekOf(daysAfter(today, -7), settingDefaults.weekStart);
-  const title = words.reviewTitle(formatDay(from, { month: "short", day: "numeric" }));
-  expect(within(box).getByRole("link", { name: words.review }).getAttribute("href")).toBe(`/notes/new?${new URLSearchParams({ title })}`);
+  await waitFor(() => expect(within(box).queryByRole("button", { name: words.more("Gym") })).toBeNull());
+  expect(rows(box).at(-1)).toBe("Gym0 / 3");
 });
 
 test("with no Goal on, the Widget says so and leads to Goals in Settings", async () => {
