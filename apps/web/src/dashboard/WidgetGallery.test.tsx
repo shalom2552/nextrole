@@ -146,7 +146,9 @@ test("the registry offers Today, Tasks, Timeline, a Saved View, then Pipeline, a
 
   const { kinds } = words;
   expect(await order()).toEqual(
-    [kinds.today, kinds.tasks, kinds.timeline, kinds.savedView, kinds.pipeline, kinds.stickyNote, kinds.reminders, kinds.followUpsDue, kinds.recentInteractions, kinds.quiet].map((kind) => kind.title),
+    [kinds.today, kinds.tasks, kinds.timeline, kinds.savedView, kinds.pipeline, kinds.stickyNote, kinds.reminders, kinds.followUpsDue, kinds.recentInteractions, kinds.quiet, kinds.goals].map(
+      (kind) => kind.title,
+    ),
   );
 });
 

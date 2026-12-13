@@ -18,7 +18,7 @@ export interface FakeGoalsApi {
 
 const refused = (message: string, status: number) => Response.json({ message }, { status });
 
-export function fakeGoalsApi({ goals = [], today, fallback }: { goals?: HandGoal[]; today: string; fallback?: Fetch }): FakeGoalsApi {
+export function fakeGoalsApi({ goals = [], today, settings: own = {}, fallback }: { goals?: HandGoal[]; today: string; settings?: Record<string, unknown>; fallback?: Fetch }): FakeGoalsApi {
   const journal: Change[] = [];
   let next = 1;
   const record = (label: string, data: unknown, restore: () => void) => {
@@ -26,7 +26,7 @@ export function fakeGoalsApi({ goals = [], today, fallback }: { goals?: HandGoal
     journal.push(change);
     return Response.json({ data, change: { id: change.id, label } });
   };
-  const settings: Record<string, unknown> = { ...settingDefaults };
+  const settings: Record<string, unknown> = { ...settingDefaults, ...own };
   const taken = (name: string, own?: string) => api.goals.some((goal) => goal.id !== own && goal.name.toLowerCase() === name.toLowerCase());
 
   const api: FakeGoalsApi = {
